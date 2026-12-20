@@ -13,6 +13,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/hub_mode_picker.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_map.dart';
@@ -78,7 +79,6 @@ class MentalRotationScreen extends StatefulWidget {
   final Rng rng;
   final FixedRotationTask? fixedTask;
 
-
   @override
   State<MentalRotationScreen> createState() => _MentalRotationScreenState();
 }
@@ -96,12 +96,13 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
   /// Длина партии. Шаг зарядки и «Оценка» шлют её адресом (`trials=5`, `stepToParams` в
   /// `warmup.ts`), веб читает `num('trials', 10)`. Натив до 08.10.2026 его не читал и в шаге на
   /// полторы минуты играл десять проб вместо пяти (сторож `web_params_reach_native_test.dart`).
-  late int _trials = widget.fixedTask == null ? math.max(1, GamePreset.num('trials', 10)) : 1;
+  late int _trials = widget.fixedTask == null
+      ? math.max(1, GamePreset.num('trials', 10))
+      : 1;
 
   /// Отработка одного вида; `null` — вперемешку, как в обычной партии.
   TaskKind? _chosenKind;
   TaskKind? _practice;
-  bool _kindListOpen = false;
 
   List<TaskKind> _plan = const [];
   int _level = 1;
@@ -175,7 +176,10 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
   // ─── партия ─────────────────────────────────────────────────────────────
 
   bool get _studying =>
-      _phase == Phase.playing && _task is MemoryTask && !_memoryHidden && _feedback == null;
+      _phase == Phase.playing &&
+      _task is MemoryTask &&
+      !_memoryHidden &&
+      _feedback == null;
 
   /// Разбор показывается ПОСЛЕ ПРОМАХА: верный ответ объяснять нечего, а лишняя задержка ломает
   /// темп партии и портит замер времени.
@@ -202,8 +206,11 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
     LessonUsed.reset();
     final fixed = widget.fixedTask;
     final practice = fixed?.kind ?? _chosenKind;
-    final level = fixed?.level ??
-        (practice != null ? practiceLevel(practice, _ladder.level) : _ladder.level);
+    final level =
+        fixed?.level ??
+        (practice != null
+            ? practiceLevel(practice, _ladder.level)
+            : _ladder.level);
     setState(() {
       _practice = practice;
       _level = level;
@@ -245,12 +252,12 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
     setState(() {
       _phase = Phase.config;
       _task = null;
-      _kindListOpen = false;
     });
   }
 
   void _retry() {
-    if (widget.fixedTask == null && (!_countedWin || _ladder.lastUnlock?.from != _attemptLevel)) {
+    if (widget.fixedTask == null &&
+        (!_countedWin || _ladder.lastUnlock?.from != _attemptLevel)) {
       _ladder.selectForSetup(_attemptLevel);
     }
     _startRun();
@@ -265,8 +272,11 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
       _finish();
       return;
     }
-    final kind = _plan.length > _records.length ? _plan[_records.length] : TaskKind.rotation;
-    final task = widget.fixedTask?.build() ?? buildTask(kind, _level, widget.rng);
+    final kind = _plan.length > _records.length
+        ? _plan[_records.length]
+        : TaskKind.rotation;
+    final task =
+        widget.fixedTask?.build() ?? buildTask(kind, _level, widget.rng);
     setState(() {
       _task = task;
       _round = _records.length + 1;
@@ -313,12 +323,15 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
   }
 
   void _saveTrail() {
-    if (_trailCheckpoint == null || _trailLeft ||
-        _phase != Phase.playing || _task == null) {
+    if (_trailCheckpoint == null ||
+        _trailLeft ||
+        _phase != Phase.playing ||
+        _task == null) {
       return;
     }
     final now = gameNow();
-    int? remaining(int? moment) => moment == null ? null : math.max(0, moment - now);
+    int? remaining(int? moment) =>
+        moment == null ? null : math.max(0, moment - now);
     _trailCheckpoint!.write({
       'task': widget.fixedTask!.id,
       'run': math.max(0, now - _runStartMs),
@@ -336,7 +349,9 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
   bool _restoreTrail() {
     final saved = _trailCheckpoint?.read();
     final task = _task;
-    if (saved == null || task == null || saved['task'] != widget.fixedTask?.id) {
+    if (saved == null ||
+        task == null ||
+        saved['task'] != widget.fixedTask?.id) {
       return false;
     }
     final run = saved['run'];
@@ -350,12 +365,22 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
     final replay = saved['replay'];
     int? delay(Object? raw, int limit) =>
         raw is int && raw >= 0 && raw <= limit ? raw : null;
-    if (run is! int || trial is! int || trial < 0 || run < trial ||
-        hidden is! bool || (!hidden && task is! MemoryTask) ||
-        review is! int || review < 0 || review > math.max(0, _frames.length - 1) ||
-        (answer != null && (answer is! int || answer < 0 ||
-            answer >= _optionsOf(task).length || rt is! int || rt < 0 ||
-            !hidden))) {
+    if (run is! int ||
+        trial is! int ||
+        trial < 0 ||
+        run < trial ||
+        hidden is! bool ||
+        (!hidden && task is! MemoryTask) ||
+        review is! int ||
+        review < 0 ||
+        review > math.max(0, _frames.length - 1) ||
+        (answer != null &&
+            (answer is! int ||
+                answer < 0 ||
+                answer >= _optionsOf(task).length ||
+                rt is! int ||
+                rt < 0 ||
+                !hidden))) {
       return false;
     }
     final studying = !hidden && task is MemoryTask;
@@ -376,9 +401,14 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
       _reviewStep = review;
       if (answer is int && rt is int) {
         _feedback = (idx: answer, ok: correct);
-        _records.add(TrialRecord(
-          kind: task.kind, angle: _angleOf(task), rt: rt, correct: correct,
-        ));
+        _records.add(
+          TrialRecord(
+            kind: task.kind,
+            angle: _angleOf(task),
+            rt: rt,
+            correct: correct,
+          ),
+        );
       }
     });
     if (exposure != null) _startExposure(exposure);
@@ -399,7 +429,13 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
 
   void _pick(int idx) {
     final task = _task;
-    if (_phase != Phase.playing || task == null || _feedback != null || _studying || isGameHeld()) return;
+    if (_phase != Phase.playing ||
+        task == null ||
+        _feedback != null ||
+        _studying ||
+        isGameHeld()) {
+      return;
+    }
     final ok = _optionIsMatch(task, idx);
     _records.add(
       TrialRecord(
@@ -446,7 +482,11 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
         if (widget.fixedTask case final task?) 'trail_task': task.id,
       };
       if (passed) {
-        counted = await _ladder.win(errors: errors, timeSeconds: time, details: details);
+        counted = await _ladder.win(
+          errors: errors,
+          timeSeconds: time,
+          details: details,
+        );
       } else {
         await _ladder.fail(errors: errors, timeSeconds: time, details: details);
       }
@@ -515,9 +555,18 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
       art = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox.square(dimension: 100, child: CustomPaint(painter: ShapePainter(task.base))),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.rotate_right)),
-          SizedBox.square(dimension: 100, child: CustomPaint(painter: ShapePainter(frames.last.shape))),
+          SizedBox.square(
+            dimension: 100,
+            child: CustomPaint(painter: ShapePainter(task.base)),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(Icons.rotate_right),
+          ),
+          SizedBox.square(
+            dimension: 100,
+            child: CustomPaint(painter: ShapePainter(frames.last.shape)),
+          ),
         ],
       );
     } else {
@@ -538,7 +587,9 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
         text: '',
         rule: task is PrismNetTask
             ? prismReview()
-            : kind == TaskKind.rotation ? L.t('teachRotationAnchor') : reviewHint(kind),
+            : kind == TaskKind.rotation
+            ? L.t('teachRotationAnchor')
+            : reviewHint(kind),
         art: art,
       ),
     ];
@@ -546,15 +597,25 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!_ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final hits = _records.where((r) => r.correct).length;
     final task = _task;
-    final personalSetup = _phase == Phase.config && !GamePreset.autostart && !GamePreset.isTransit;
+    final personalSetup =
+        _phase == Phase.config &&
+        !GamePreset.autostart &&
+        !GamePreset.isTransit;
 
     final shell = GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: widget.fixedTask == null
-          ? LevelRuleSpot(gameId: 'mental_rotation', level: _ladder.level, state: widget.state, calm: _phase != Phase.playing)
+          ? LevelRuleSpot(
+              gameId: 'mental_rotation',
+              level: _ladder.level,
+              state: widget.state,
+              calm: _phase != Phase.playing,
+            )
           : null,
       title: _title,
       allowPause: _phase == Phase.playing || GamePreset.isWarmup,
@@ -562,30 +623,56 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
           ? GameStartAction(key: const Key('начать'), onTap: _startRun)
           : null,
       levelMap: widget.fixedTask == null && _chosenKind == null,
-      onLesson: _phase == Phase.result ? null : () async {
-        final lesson = openDemoLesson(context, title: _title, trials: _demoTrials(),
-            markRound: _phase == Phase.playing);
-        _saveTrail();
-        await lesson;
-      },
-      playLevel: widget.fixedTask != null || _chosenKind != null ? null : (level) async {
-        _ladder.selectForSetup(level);
-        _openSetup();
-      },
+      onLesson: _phase == Phase.result
+          ? null
+          : () async {
+              final lesson = openDemoLesson(
+                context,
+                title: _title,
+                trials: _demoTrials(),
+                markRound: _phase == Phase.playing,
+              );
+              _saveTrail();
+              await lesson;
+            },
+      playLevel: widget.fixedTask != null || _chosenKind != null
+          ? null
+          : (level) async {
+              _ladder.selectForSetup(level);
+              _openSetup();
+            },
       onRules: () => _showRules(context),
       hud: _phase == Phase.playing
           ? [
-              HudItem(label: L.t('round'), value: '$_round/$_trials', icon: Icons.tag),
-              HudItem(label: L.t('hud_correct'), value: '$hits', icon: Icons.check),
-              HudItem(label: L.t('errors'), value: '${_records.length - hits}', icon: Icons.close),
+              HudItem(
+                label: L.t('round'),
+                value: '$_round/$_trials',
+                icon: Icons.tag,
+              ),
+              HudItem(
+                label: L.t('hud_correct'),
+                value: '$hits',
+                icon: Icons.check,
+              ),
+              HudItem(
+                label: L.t('errors'),
+                value: '${_records.length - hits}',
+                icon: Icons.close,
+              ),
               HudItem(
                 label: L.t('time'),
                 value: _secondsText(_elapsed),
                 icon: Icons.timer_outlined,
               ),
             ]
-          : personalSetup ? const [] : [
-              HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+          : personalSetup
+          ? const []
+          : [
+              HudItem(
+                label: L.t('level'),
+                value: '${_ladder.level}',
+                icon: Icons.flag_outlined,
+              ),
               HudItem(
                 label: L.t('personalBest'),
                 value: '${_ladder.best}',
@@ -614,7 +701,12 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
       auxRow: _phase == Phase.playing
           ? AuxBar(
               children: [
-                AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _startRun),
+                AuxAction(
+                  inPause: true,
+                  icon: Icons.refresh,
+                  label: L.t('restart'),
+                  onPressed: _startRun,
+                ),
                 // 🔴 «Следующий раунд» — в тулбаре, а не кнопкой под вариантами: она растила
                 // нижнюю панель, и поле с эталоном прыгало вверх-вниз (жалоба e30392f6, 11.10).
                 // Управление — в тулбар (CHATS_RULES.md §1в). Высота ряда от неё не меняется.
@@ -622,13 +714,18 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
                   AuxAction(
                     key: const Key('следующий-раунд'),
                     icon: Icons.arrow_forward,
-                    label: _records.length < _trials ? mrWord('reviewNextRound') : mrWord('reviewFinishLevel'),
+                    label: _records.length < _trials
+                        ? mrWord('reviewNextRound')
+                        : mrWord('reviewFinishLevel'),
                     onPressed: _nextTrial,
                   ),
                 AuxAction(
                   icon: Icons.rotate_right,
                   label: mrWord('rotateManually'),
-                  onPressed: _reviewing && _frames.length > 1 && _reviewStep + 1 < _frames.length
+                  onPressed:
+                      _reviewing &&
+                          _frames.length > 1 &&
+                          _reviewStep + 1 < _frames.length
                       ? () {
                           _replay?.cancel();
                           _reviewAt = null;
@@ -641,25 +738,33 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
             )
           : null,
       toolbar: switch (_phase) {
-        Phase.config => personalSetup ? null : Padding(
-          padding: const EdgeInsets.all(12),
-          child: FilledButton.icon(
-            key: const Key('начать'),
-            onPressed: _startRun,
-            icon: const Icon(Icons.play_arrow),
-            label: Text(L.t('start')),
-          ),
-        ),
+        Phase.config =>
+          personalSetup
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: FilledButton.icon(
+                    key: const Key('начать'),
+                    onPressed: _startRun,
+                    icon: const Icon(Icons.play_arrow),
+                    label: Text(L.t('start')),
+                  ),
+                ),
         Phase.playing => task == null ? null : _options(context, task),
         Phase.result => null,
       },
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _startRun),
-        if (widget.fixedTask == null) PauseAction(
-          label: L.t('settings'),
-          icon: Icons.tune,
-          onPressed: _openSetup,
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: _startRun,
         ),
+        if (widget.fixedTask == null)
+          PauseAction(
+            label: L.t('settings'),
+            icon: Icons.tune,
+            onPressed: _openSetup,
+          ),
       ],
     );
     if (_trailCheckpoint == null) return shell;
@@ -684,7 +789,10 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
         title: Text('${mrWord('taskLabel')}: ${kindWord(kind)}'),
         content: Text(_task is PrismNetTask ? prismReview() : reviewHint(kind)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(L.t('btn_got_it'))),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(L.t('btn_got_it')),
+          ),
         ],
       ),
     );
@@ -692,138 +800,228 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
 
   // ─── настройка ──────────────────────────────────────────────────────────
 
+  void _openModeSettings(BuildContext context, HubModeOption mode) {
+    final kind = mode.route == 'mixed'
+        ? null
+        : TaskKind.values.byName(mode.route);
+    final selectedLevel = _ladder.level.clamp(1, _ladder.maxLevel);
+    final level = kind == null
+        ? selectedLevel
+        : practiceLevel(kind, selectedLevel);
+    final example = buildTask(
+      kind ?? TaskKind.rotation,
+      level,
+      createRng('mode-settings|${mode.route}|$level'),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: StatefulBuilder(
+          builder: (context, update) => SingleChildScrollView(
+            key: Key('mental-rotation-settings-${mode.route}'),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(mode.name, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 160,
+                  child: RotationSetupPreview(task: example),
+                ),
+                Text('${L.t('level')} $level', textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                Text(L.t('trialsLabel')),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final n in const [5, 10, 15])
+                      ChoiceChip(
+                        key: Key('заданий$n'),
+                        label: Text('$n'),
+                        selected: _trials == n,
+                        onSelected: (_) {
+                          setState(() => _trials = n);
+                          update(() {});
+                        },
+                      ),
+                  ],
+                ),
+                TextButton.icon(
+                  key: const Key('mental-rotation-settings-levels'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SpatialRotationTrail(
+                        state: widget.state,
+                        initialKind: kind ?? TaskKind.rotation,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.route_outlined),
+                  label: Text(L.t('levelMap')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _config(BuildContext context, double height, bool personalSetup) {
     final scheme = Theme.of(context).colorScheme;
     final chosen = _chosenKind;
     final selectedLevel = _ladder.level.clamp(1, _ladder.maxLevel);
-    final level = chosen == null ? selectedLevel : practiceLevel(chosen, selectedLevel);
+    final level = chosen == null
+        ? selectedLevel
+        : practiceLevel(chosen, selectedLevel);
     final rng = createRng('setup|$level|${chosen?.name ?? 'mixed'}');
     final kind = chosen ?? planTaskKinds(level, _trials, rng).first;
     final example = buildTask(kind, level, rng);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (personalSetup)
-          GameSetupLead(
-            slug: 'mental-rotation',
-            icon: Icons.view_in_ar_outlined,
-            preview: Column(
-              key: ValueKey('rotation-preview-$level-${kind.name}'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(kindWord(kind), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 4),
-                _TaskField(
-                  task: example, height: 146, studying: example is MemoryTask,
-                  reviewing: false, reviewStep: 0, frames: const [],
-                )._reference(context, 80),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (personalSetup)
+            GameSetupLead(
+              slug: 'mental-rotation',
+              icon: Icons.view_in_ar_outlined,
+              preview: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  key: ValueKey('rotation-preview-$level-${kind.name}'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      kindWord(kind),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    _TaskField(
+                      task: example,
+                      height: 146,
+                      studying: example is MemoryTask,
+                      reviewing: false,
+                      reviewStep: 0,
+                      frames: const [],
+                    )._reference(context, 80),
+                  ],
+                ),
+              ),
+              trail: _chosenKind != null
+                  ? null
+                  : LadderSetupTrail(
+                      ladder: _ladder,
+                      current: _ladder.level,
+                      onPick: (level) =>
+                          setState(() => _ladder.selectForSetup(level)),
+                    ),
             ),
-            trail: _chosenKind != null ? null : LadderSetupTrail(
-              ladder: _ladder,
-              current: _ladder.level,
-              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
-            ),
+          GameModeList(
+            key: const Key('список-видов'),
+            options: [
+              (
+                route: 'mixed',
+                name: mrWord('practiceMixed'),
+                description: levelSummary(selectedLevel),
+                art: null,
+                icon: Icons.shuffle_outlined,
+                level: selectedLevel,
+                levelKey: 'mental_rotation',
+              ),
+              for (final k in kindUnlock.keys)
+                (
+                  route: k.name,
+                  name: kindWord(k),
+                  description: reviewHint(k),
+                  art: null,
+                  icon: switch (k) {
+                    TaskKind.rotation => Icons.rotate_right,
+                    TaskKind.projection => Icons.grid_on,
+                    TaskKind.net => Icons.view_in_ar_outlined,
+                    TaskKind.viewpoint => Icons.visibility_outlined,
+                    TaskKind.same => Icons.compare_outlined,
+                    TaskKind.assembly => Icons.extension_outlined,
+                    TaskKind.memory => Icons.memory_outlined,
+                    TaskKind.formation => Icons.widgets_outlined,
+                    TaskKind.section => Icons.content_cut_outlined,
+                    TaskKind.missing => Icons.broken_image_outlined,
+                    TaskKind.oblique => Icons.rotate_90_degrees_ccw,
+                  },
+                  level: practiceLevel(k, selectedLevel),
+                  levelKey: null,
+                ),
+            ],
+            selectedRoute: chosen?.name ?? 'mixed',
+            onSelect: (mode) => setState(() {
+              _chosenKind = mode.route == 'mixed'
+                  ? null
+                  : TaskKind.values.byName(mode.route);
+            }),
+            settingsFor: (mode) =>
+                () => _openModeSettings(context, mode),
           ),
-        Text('${L.t('level')} ${_ladder.level}', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 4),
-        Text(levelSummary(_ladder.level), style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Text(
+            L.t('btn_rules'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            chosen == null ? levelSummary(selectedLevel) : reviewHint(chosen),
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+          TextButton.icon(
+            key: const Key('mental-rotation-fixed-levels'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SpatialRotationTrail(
+                  state: widget.state,
+                  initialKind: _chosenKind ?? TaskKind.rotation,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.route_outlined),
+            label: Text(L.t('levelMap')),
+          ),
+          if (_chosenKind != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                mrFill('practiceNote', {
+                  'level': practiceLevel(_chosenKind!, _ladder.level),
+                }),
+                key: const Key('про-отработку'),
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+              ),
+            ),
 
-        // 🔴 ВЫБОР ВИДА — ВЫПАДАЮЩИМ СПИСКОМ (решение Дениса 17.09.2026, отчёт 1263dc58:
-        // «в настройках нельзя запустить отработку одного вида заданий»). Одиннадцать видов
-        // рядами занимали пол-экрана, и до кнопки «Начать» приходилось прокручивать.
-        Text(mrWord('practiceTitle'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        OutlinedButton(
-          key: const Key('вид-заданий'),
-          onPressed: () => setState(() => _kindListOpen = !_kindListOpen),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 16),
+          Text(
+            L.t('trialsLabel'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
             children: [
-              Text(_chosenKind == null ? mrWord('practiceMixed') : kindWord(_chosenKind!)),
-              Icon(_kindListOpen ? Icons.expand_less : Icons.expand_more),
+              for (final n in const [5, 10, 15])
+                ChoiceChip(
+                  key: Key('заданий$n'),
+                  label: Text('$n'),
+                  selected: _trials == n,
+                  onSelected: (_) => setState(() => _trials = n),
+                ),
             ],
           ),
-        ),
-        if (_kindListOpen)
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            // ⚠️ Список прокручивается ВНУТРИ СЕБЯ и не выше половины поля. Двенадцать строк,
-            // выложенных в столбец страницы, уводили последний вид («Сечение») на 210 px ниже
-            // нижнего края окна 390×844 — проба нашла это тычком, а не чтением вёрстки.
-            constraints: BoxConstraints(maxHeight: height * 0.5),
-            decoration: BoxDecoration(
-              border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ListView(
-              key: const Key('список-видов'),
-              shrinkWrap: true,
-              children: [
-                _kindRow(null, mrWord('practiceMixed'), null),
-                for (final k in kindUnlock.keys) _kindRow(k, kindWord(k), kindUnlock[k]!),
-              ],
-            ),
-          ),
-        TextButton.icon(
-          key: const Key('mental-rotation-fixed-levels'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => SpatialRotationTrail(
-              state: widget.state,
-              initialKind: _chosenKind ?? TaskKind.rotation,
-            ),
-          )),
-          icon: const Icon(Icons.route_outlined),
-          label: Text(L.t('levelMap')),
-        ),
-        if (_chosenKind != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              mrFill('practiceNote', {'level': practiceLevel(_chosenKind!, _ladder.level)}),
-              key: const Key('про-отработку'),
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
-            ),
-          ),
-
-        const SizedBox(height: 16),
-        Text(L.t('trialsLabel'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final n in const [5, 10, 15])
-              ChoiceChip(
-                key: Key('заданий$n'),
-                label: Text('$n'),
-                selected: _trials == n,
-                onSelected: (_) => setState(() => _trials = n),
-              ),
-          ],
-        ),
-      ]),
-    );
-  }
-
-  Widget _kindRow(TaskKind? kind, String label, int? from) {
-    final selected = _chosenKind == kind;
-    return ListTile(
-      // Имя ключа — латиницей: кириллица только в видимом тексте (решение Дениса 23.09).
-      key: Key('kind-${kind?.name ?? 'mixed'}'),
-      dense: true,
-      selected: selected,
-      leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 18),
-      title: Text(label),
-      // Уровень открытия — подпись, а не запрет: выбрать можно ЛЮБОЙ вид, задания при этом
-      // строятся не ниже его порога (решение Дениса 17.09.2026).
-      subtitle: from == null || from <= _ladder.level
-          ? null
-          : Text(L.f('ladderLockedAt', {'n': '$from'})),
-      onTap: () => setState(() {
-        _chosenKind = kind;
-        _kindListOpen = false;
-      }),
+        ],
+      ),
     );
   }
 
@@ -853,20 +1051,34 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_practice != null)
-              Text(widget.fixedTask == null ? '${mrWord('practiceTitle')}: ${kindWord(_practice!)}' : kindWord(_practice!),
-                  textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                widget.fixedTask == null
+                    ? '${mrWord('practiceTitle')}: ${kindWord(_practice!)}'
+                    : kindWord(_practice!),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             _line(L.t('time'), _secondsText(_elapsed)),
             // 🔴 НАКЛОН СЧИТАЕТСЯ ТОЛЬКО ПО ПОВОРОТНЫМ ПРОБАМ. Рядом с ним — на скольких пробах он
             // посчитан: иначе «наклон 0, потому что человек ровный» не отличить от «точек было мало».
             _line(
               L.t('mrSlopeLabel'),
               samples >= 2
-                  ? L.f('mrSlopeValue', {'v': slope.toStringAsFixed(2), 'n': '$samples'})
+                  ? L.f('mrSlopeValue', {
+                      'v': slope.toStringAsFixed(2),
+                      'n': '$samples',
+                    })
                   : L.t('mrSlopeTooFew'),
             ),
-            _line(L.t('mrMeanRotationRt'), samples > 0 ? '${meanSlopeRt(_records)} ${L.t('msShort')}' : '—'),
+            _line(
+              L.t('mrMeanRotationRt'),
+              samples > 0 ? '${meanSlopeRt(_records)} ${L.t('msShort')}' : '—',
+            ),
             const SizedBox(height: 12),
-            Text(L.t('mrRunTasks'), style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              L.t('mrRunTasks'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             for (final e in counts.entries)
               if (e.value > 0) _line(kindWord(e.key), '${e.value}'),
           ],
@@ -912,9 +1124,11 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
     return LayoutBuilder(
       builder: (context, c) {
         const chrome = 4 * 2 + 3 * 2;
-        final side = ((c.maxWidth - 24 - (options.length - 1) * 8) / options.length - chrome)
-            .clamp(44.0, 132.0)
-            .toDouble();
+        final side =
+            ((c.maxWidth - 24 - (options.length - 1) * 8) / options.length -
+                    chrome)
+                .clamp(44.0, 132.0)
+                .toDouble();
         // Неподвижные варианты рисуются ОДНИМ масштабом на всё задание: свой масштаб у каждого выдавал
         // бы пару «фигура + зеркало» одинаковым габаритом.
         final unit = _stillUnitFor(task, side);
@@ -944,7 +1158,10 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
                         width: feedback == null ? 1 : 3,
                         note: feedback == null
                             ? null
-                            : flawNote(options[i], oblique: task is ObliqueTask),
+                            : flawNote(
+                                options[i],
+                                oblique: task is ObliqueTask,
+                              ),
                         onTap: () => _pick(i),
                         child: _optionArt(task, options[i], side, unit),
                       ),
@@ -971,10 +1188,21 @@ class _MentalRotationScreenState extends State<MentalRotationScreen>
     return shapes.isEmpty ? null : stillUnit(shapes, side);
   }
 
-  Widget _optionArt(MentalRotationTask task, Object option, double side, double? unit) {
+  Widget _optionArt(
+    MentalRotationTask task,
+    Object option,
+    double side,
+    double? unit,
+  ) {
     // «Память»: пока эталон виден, в карточке пустое место РАЗМЕРОМ С РИСУНОК. Без него карточка
     // схлопывалась бы в полоску и ряд прыгал ровно тогда, когда человек переводит на него взгляд.
-    if (_studying) return SizedBox(width: side, height: side, key: const Key('пусто-память'));
+    if (_studying) {
+      return SizedBox(
+        width: side,
+        height: side,
+        key: const Key('пусто-память'),
+      );
+    }
     if (option is SameOption) {
       return SizedBox(
         width: side,
@@ -1099,8 +1327,12 @@ class RotationSetupPreview extends StatelessWidget {
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
     child: _TaskField(
-      task: task, height: 146, studying: task is MemoryTask,
-      reviewing: false, reviewStep: 0, frames: const [],
+      task: task,
+      height: 146,
+      studying: task is MemoryTask,
+      reviewing: false,
+      reviewStep: 0,
+      frames: const [],
     )._reference(context, 110),
   );
 }
@@ -1155,16 +1387,20 @@ class _TaskField extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          task is PrismNetTask ? prismPrompt() : promptOf(
-            task.kind,
-            view: switch (task) {
-              ProjectionTask t => t.view,
-              SectionTask t => t.view,
-              _ => null,
-            },
-            studying: studying,
-            exposureMs: task is MemoryTask ? (task as MemoryTask).exposureMs : 0,
-          ),
+          task is PrismNetTask
+              ? prismPrompt()
+              : promptOf(
+                  task.kind,
+                  view: switch (task) {
+                    ProjectionTask t => t.view,
+                    SectionTask t => t.view,
+                    _ => null,
+                  },
+                  studying: studying,
+                  exposureMs: task is MemoryTask
+                      ? (task as MemoryTask).exposureMs
+                      : 0,
+                ),
           key: const Key('вопрос'),
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
@@ -1173,7 +1409,10 @@ class _TaskField extends StatelessWidget {
         Center(child: _reference(context, base)),
         if (reviewing) ...[
           const SizedBox(height: 10),
-          Text(mrWord('reviewTitle'), style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            mrWord('reviewTitle'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           Text(
             task is PrismNetTask ? prismReview() : reviewHint(task.kind),
             key: const Key('разбор'),
@@ -1201,16 +1440,23 @@ class _TaskField extends StatelessWidget {
                         child: SizedBox(
                           width: 44,
                           height: 44,
-                          child: CustomPaint(painter: ShapePainter(frames[i].shape)),
+                          child: CustomPaint(
+                            painter: ShapePainter(frames[i].shape),
+                          ),
                         ),
                       ),
                     ),
                 ],
               ),
             ),
-          if (frames.length > 1 && reviewStep > 0 && frames[reviewStep].axis != null)
+          if (frames.length > 1 &&
+              reviewStep > 0 &&
+              frames[reviewStep].axis != null)
             Text(
-              mrFill('reviewStep', {'n': reviewStep, 'axis': axisWord(frames[reviewStep].axis!)}),
+              mrFill('reviewStep', {
+                'n': reviewStep,
+                'axis': axisWord(frames[reviewStep].axis!),
+              }),
               key: const Key('шаг-разбора'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
@@ -1236,7 +1482,10 @@ class _TaskField extends StatelessWidget {
         children: [
           child,
           if (label != null)
-            Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
         ],
       ),
     );
@@ -1343,7 +1592,13 @@ class _TaskField extends StatelessWidget {
                       ),
                       size * 0.28,
                     ),
-                    Text(v.$2, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                    Text(
+                      v.$2,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1356,7 +1611,10 @@ class _TaskField extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             art(ShapePainter(a.parts[0]), size * 0.44),
-            const Text('+', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const Text(
+              '+',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
             art(ShapePainter(a.parts[1]), size * 0.44),
           ],
         ),
@@ -1367,7 +1625,10 @@ class _TaskField extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             art(ShapePainter(s.left), size * 0.44),
-            const Text('?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const Text(
+              '?',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
             art(ShapePainter(s.right), size * 0.44),
           ],
         ),

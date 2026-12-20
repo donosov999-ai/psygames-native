@@ -19,6 +19,8 @@ void main() {
           for (final card in cards as List) card['route'] as String,
         ...(hubs['extra'] as Map).keys.cast<String>(),
         ...?((hubs['nestedGameOwners'] as Map?)?.keys.cast<String>()),
+        '/games/anagrams?course=native',
+        '/games/anagrams?course=foreign',
       };
       final art = await HubArt.load();
       final mapped = (art['byRoute'] as Map).keys.cast<String>().toSet();
@@ -39,6 +41,27 @@ void main() {
           expect(frame.image.height, 256, reason: asset);
           frame.image.dispose();
           image.dispose();
+        }
+      }
+    },
+  );
+
+  test(
+    'new anagram trails and solitaire use their commissioned covers',
+    () async {
+      final art = await HubArt.load();
+      const expected = {
+        '/games/anagrams?course=native': 'anagrams-trail-native.webp',
+        '/games/anagrams?course=foreign': 'anagrams-trail-foreign.webp',
+        '/games/card-solitaire': 'card-solitaire.webp',
+      };
+      for (final entry in expected.entries) {
+        for (final theme in Brightness.values) {
+          expect(
+            HubArt.resolve(art, entry.key, theme),
+            'assets/hub_art/${theme.name}/${entry.value}',
+            reason: '${entry.key} ${theme.name}',
+          );
         }
       }
     },

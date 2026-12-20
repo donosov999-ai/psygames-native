@@ -15,33 +15,55 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Ссылки приходят в разном виде: с расширением и без, с запросом и якорем.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('issued owners preserve native routing for every default playlist entry', () {
-    final data = jsonDecode(File('../frontend/src/constants/defaultPlaylists.json').readAsStringSync());
-    var checked = 0;
-    final missing = <String>{};
-    void walk(Object? value) {
-      if (value is Map) {
-        final path = value['game_route'];
-        if (path is String) {
-          final original = Uri.parse(path);
-          final query = <String, String>{
-            ...original.queryParameters,
-            if (value['settings'] is Map)
-              for (final entry in (value['settings'] as Map).entries) '${entry.key}': '${entry.value}',
-            if (value['mode'] != null) 'mode': '${value['mode']}',
-            'wu': '1', 'wuRun': 'run', 'wuStep': '0', 'wuAttempt': 'attempt',
-          };
-          final route = HybridApp.routeOf(original.replace(queryParameters: query).toString());
-          checked++;
-          if (route == null || !HybridApp.native.containsKey(route)) missing.add('$path $query');
+  test(
+    'issued owners preserve native routing for every default playlist entry',
+    () {
+      final data = jsonDecode(
+        File('../frontend/src/constants/defaultPlaylists.json')
+            .readAsStringSync(),
+      );
+      var checked = 0;
+      final missing = <String>{};
+      void walk(Object? value) {
+        if (value is Map) {
+          final path = value['game_route'];
+          if (path is String) {
+            final original = Uri.parse(path);
+            final query = <String, String>{
+              ...original.queryParameters,
+              if (value['settings'] is Map)
+                for (final entry in (value['settings'] as Map).entries)
+                  '${entry.key}': '${entry.value}',
+              if (value['mode'] != null) 'mode': '${value['mode']}',
+              'wu': '1',
+              'wuRun': 'run',
+              'wuStep': '0',
+              'wuAttempt': 'attempt',
+            };
+            final route = HybridApp.routeOf(
+              original.replace(queryParameters: query).toString(),
+            );
+            checked++;
+            if (route == null || !HybridApp.native.containsKey(route)) {
+              missing.add('$path $query');
+            }
+          }
+          value.values.forEach(walk);
+        } else if (value is List) {
+          value.forEach(walk);
         }
-        value.values.forEach(walk);
-      } else if (value is List) { value.forEach(walk); }
-    }
-    walk(data);
-    expect(checked, greaterThan(80));
-    expect(missing, isEmpty, reason: 'these default steps still need a pure-WEB attempt-start binding');
-  });
+      }
+
+      walk(data);
+      expect(checked, greaterThan(80));
+      expect(
+        missing,
+        isEmpty,
+        reason:
+            'these default steps still need a pure-WEB attempt-start binding',
+      );
+    },
+  );
   test('🔴 перенесённые игры узнаются во всех видах ссылок', () {
     const origin = 'http://127.0.0.1:54321';
     for (final url in [
@@ -176,34 +198,59 @@ void main() {
 
   /// 🔴 Развилки «Слова» и «Языки» перехватываются ТОЛЬКО вместе с зарядкой
   /// раздела в шапке: без неё перехват молча отнял бы у человека рабочую серию.
-  test('🔴 развилки со своей зарядкой перехватываются с мостом к ней в шапке', () {
-    const origin = 'http://127.0.0.1:54321';
-    for (final route in ['/games/words-hub', '/games/languages-hub']) {
-      expect(HybridApp.routeOf('$origin$route'), route);
-    }
-    expect(HybridApp.routeOf('$origin/games/hearing-hub'), '/games/hearing-hub');
-  });
+  test(
+    '🔴 развилки со своей зарядкой перехватываются с мостом к ней в шапке',
+    () {
+      const origin = 'http://127.0.0.1:54321';
+      for (final route in ['/games/words-hub', '/games/languages-hub']) {
+        expect(HybridApp.routeOf('$origin$route'), route);
+      }
+      expect(
+        HybridApp.routeOf('$origin/games/hearing-hub'),
+        '/games/hearing-hub',
+      );
+    },
+  );
 
   /// 🔴 НАСТРОЙКИ ШАГА СНИМАЕТ ТОЛЬКО ТОТ ЭКРАН, ЧЬИ ОНИ. Живой прогон 30.09.2026:
   /// развилка «Языки» → зарядка → «Словарь» открылся экраном настроек, потому что
   /// закрытие развилки досрабатывало ПОСЛЕ открытия «Словаря» и стирало его `wu=1`.
   test('🔴 закрытие старого экрана не стирает настройки шага нового', () {
-    expect(routeOwnsPreset('/games/languages-hub', '/games/languages-hub'), isTrue,
-        reason: 'поверх никого — свои настройки снимаются');
-    expect(routeOwnsPreset('/games/vocab-srs', '/games/languages-hub'), isFalse,
-        reason: 'страница ушла вперёд, открыт «Словарь» — его настройки не трогать');
+    expect(
+      routeOwnsPreset('/games/languages-hub', '/games/languages-hub'),
+      isTrue,
+      reason: 'поверх никого — свои настройки снимаются',
+    );
+    expect(
+      routeOwnsPreset('/games/vocab-srs', '/games/languages-hub'),
+      isFalse,
+      reason:
+          'страница ушла вперёд, открыт «Словарь» — его настройки не трогать',
+    );
   });
 
   /// ⚠️ Фрактал и ГЛУБОКИЙ фрактал — РАЗНЫЕ экраны. Перехват одного не должен утаскивать
   /// второй: он ещё в вебе, и подмена показала бы человеку другую игру.
   test('🔴 фрактал перехватывается, а глубокий фрактал остаётся в вебе', () {
     const origin = 'http://127.0.0.1:54321';
-    expect(HybridApp.routeOf('$origin/games/sudoku-fractal'), '/games/sudoku-fractal');
-    expect(HybridApp.routeOf('$origin/games/sudoku-fractal.html'), '/games/sudoku-fractal');
-    expect(HybridApp.routeOf('$origin/games/sudoku-fractal?level=6'), '/games/sudoku-fractal');
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku-fractal'),
+      '/games/sudoku-fractal',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku-fractal.html'),
+      '/games/sudoku-fractal',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku-fractal?level=6'),
+      '/games/sudoku-fractal',
+    );
     // ⚠️ Глубокий фрактал — ОТДЕЛЬНЫЙ экран и отдельный маршрут: перехват одного не
     // должен утаскивать второй, иначе человек увидит не ту игру.
-    expect(HybridApp.routeOf('$origin/games/sudoku-fractal-deep'), '/games/sudoku-fractal-deep');
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku-fractal-deep'),
+      '/games/sudoku-fractal-deep',
+    );
   });
 
   test('🔴 самурай перехватывается: и ссылкой, и файлом, и с якорем', () {
@@ -221,27 +268,61 @@ void main() {
   /// «Небоскрёбы» обычной судоку — человек жмёт одно, получает другое.
   test('🔴 режимы судоку узнаются по хвосту адреса, а не теряются', () {
     const origin = 'http://127.0.0.1:54321';
-    expect(HybridApp.routeOf('$origin/games/sudoku?mode=towers'), '/games/sudoku?mode=towers');
-    expect(HybridApp.routeOf('$origin/games/sudoku?mode=unequal'), '/games/sudoku?mode=unequal');
-    expect(HybridApp.routeOf('$origin/games/sudoku.html?mode=towers'), '/games/sudoku?mode=towers',
-        reason: 'и в виде .html тоже');
-    expect(HybridApp.routeOf('$origin/games/sudoku'), '/games/sudoku',
-        reason: 'без хвоста — обычная судоку');
-    expect(HybridApp.routeOf('$origin/games/sudoku?mode=killer'), '/games/sudoku?mode=killer');
-    expect(HybridApp.routeOf('$origin/games/sudoku?mode=free'), '/games/sudoku?mode=free');
-    for (final tail in ['mode=towers&lang=ru', 'lang=ru&mode=towers&level=3', 'wu=1&mode=towers']) {
-      expect(HybridApp.routeOf('$origin/games/sudoku?$tail'), '/games/sudoku?mode=towers');
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku?mode=towers'),
+      '/games/sudoku?mode=towers',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku?mode=unequal'),
+      '/games/sudoku?mode=unequal',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku.html?mode=towers'),
+      '/games/sudoku?mode=towers',
+      reason: 'и в виде .html тоже',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku'),
+      '/games/sudoku',
+      reason: 'без хвоста — обычная судоку',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku?mode=killer'),
+      '/games/sudoku?mode=killer',
+    );
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku?mode=free'),
+      '/games/sudoku?mode=free',
+    );
+    for (final tail in [
+      'mode=towers&lang=ru',
+      'lang=ru&mode=towers&level=3',
+      'wu=1&mode=towers',
+    ]) {
+      expect(
+        HybridApp.routeOf('$origin/games/sudoku?$tail'),
+        '/games/sudoku?mode=towers',
+      );
     }
-    expect(HybridApp.routeOf('$origin/games/sudoku?mode=zigzag'), '/games/sudoku',
-        reason: 'неизвестный режим ведёт на обычный экран, а не в никуда');
+    expect(
+      HybridApp.routeOf('$origin/games/sudoku?mode=zigzag'),
+      '/games/sudoku',
+      reason: 'неизвестный режим ведёт на обычный экран, а не в никуда',
+    );
     // Игру без режимов хвост не задевает.
-    expect(HybridApp.routeOf('$origin/games/one-line?autostart=1'), '/games/one-line');
+    expect(
+      HybridApp.routeOf('$origin/games/one-line?autostart=1'),
+      '/games/one-line',
+    );
   });
 
   test('🔴 развилки раздела открываются нативно', () {
     const origin = 'http://127.0.0.1:54321';
     expect(HybridApp.routeOf('$origin/games/sudoku-hub'), '/games/sudoku-hub');
-    expect(HybridApp.routeOf('$origin/games/spatial-hub'), '/games/spatial-hub');
+    expect(
+      HybridApp.routeOf('$origin/games/spatial-hub'),
+      '/games/spatial-hub',
+    );
   });
 
   test('🔴 неперенесённые игры и прочие страницы остаются в вебе', () {
@@ -251,8 +332,8 @@ void main() {
       '$origin/index.html',
       '$origin/collection',
       '$origin/statistics',
-      '$origin/games/one-liner',   // похожее имя — не наша игра
-      '$origin/games/mental-rotation-lab',   // и это: лаборатория ещё в вебе
+      '$origin/games/one-liner', // похожее имя — не наша игра
+      '$origin/games/mental-rotation-lab', // и это: лаборатория ещё в вебе
     ]) {
       expect(HybridApp.routeOf(url), isNull, reason: url);
     }
@@ -263,7 +344,10 @@ void main() {
     // означают, что кто-то проверяет устаревший, и проба краснеет на любой
     // следующей игре. Набор пересобирается из карты перехвата при вливании.
     expect(HybridApp.native.keys.toSet(), {
-      if (const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true)) ...{
+      if (const bool.fromEnvironment(
+        'PSYGAMES_HUB_TRAILS_PREVIEW',
+        defaultValue: true,
+      )) ...{
         '/games/counting-trail',
         '/games/search-trail',
         '/games/chess-trail',
@@ -279,14 +363,17 @@ void main() {
       '/games/span-trail',
       '/games/words-trail',
       '/games/sudoku-classic',
-      // 🔴 Анаграммы — ЧЕТЫРЕ игры за одним адресом; голый адрес ведёт на
-      // классику, как и на экране настройки. Все пять ключей появились одним
-      // заходом: один ключ без хвоста накрыл бы все режимы разом.
+      // Пять standalone-режимов и две тропы делят один адрес с хвостами;
+      // голый адрес по-прежнему ведёт на классику.
+      '/games/anagrams?course=native',
+      '/games/anagrams?course=foreign',
       '/games/anagrams',
       '/games/anagrams?mode=all',
       '/games/anagrams?mode=classic',
       '/games/anagrams?mode=cross',
       '/games/anagrams?mode=square',
+      // «Угадай слово» (19.12.2026) — пятый режим, слово дня; в разделе не карточкой, а листом «Режим».
+      '/games/anagrams?mode=guess',
       // MindLab (30.09.2026): «Очередь зверей» и «Цвета и формы» — только нативные.
       '/games/animal-queue',
       '/games/ant',
@@ -376,6 +463,8 @@ void main() {
       '/games/inhibition',
       '/games/iowa',
       '/games/kids-sort',
+      // «Косынка» (19.12.2026) — карточный пасьянс, только нативный.
+      '/games/card-solitaire',
       // MindLab у координатора (задача f5034811): четыре игры только нативные.
       '/games/traffic-jam',
       '/games/monster-traits',
@@ -476,54 +565,83 @@ void main() {
    * собой), а то, что КАЖДАЯ карточка головоломок во всех тематических развилках (с 07.10.2026 «Головоломок» нет)
    * узнаётся разбором адреса. Разойдётся кодировка хвоста — проба назовёт карточку.
    */
-  test('🔴 каждая карточка головоломок с развилки узнаётся разбором адреса', () {
-    final hubs = jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map<String, dynamic>;
-    final cards = <String>[];
-    for (final list in (hubs['hubs'] as Map<String, dynamic>).values) {
-      for (final c in list as List<dynamic>) {
-        final route = (c as Map<String, dynamic>)['route'] as String;
-        if (route.startsWith('/games/puzzles') && !route.endsWith('-hub')) cards.add(route);
+  test(
+    '🔴 каждая карточка головоломок с развилки узнаётся разбором адреса',
+    () {
+      final hubs = jsonDecode(
+        File('assets/hubs.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final cards = <String>[];
+      for (final list in (hubs['hubs'] as Map<String, dynamic>).values) {
+        for (final c in list as List<dynamic>) {
+          final route = (c as Map<String, dynamic>)['route'] as String;
+          if (route.startsWith('/games/puzzles') && !route.endsWith('-hub')) {
+            cards.add(route);
+          }
+        }
       }
-    }
-    expect(cards.length, greaterThanOrEqualTo(42), reason: 'карточек головоломок найдено ${cards.length}');
-    final missed = <String>[];
-    for (final route in cards) {
-      if (HybridApp.routeOf('https://app.local$route') == null) missed.add(route);
-      // Тот же адрес в раскодированном виде — так его отдаёт `location.href`.
-      final decoded = Uri.decodeFull(route);
-      if (HybridApp.routeOf('https://app.local$decoded') == null) missed.add('$decoded (раскодированный)');
-    }
-    expect(missed, isEmpty);
-  });
+      expect(
+        cards.length,
+        greaterThanOrEqualTo(42),
+        reason: 'карточек головоломок найдено ${cards.length}',
+      );
+      final missed = <String>[];
+      for (final route in cards) {
+        if (HybridApp.routeOf('https://app.local$route') == null) {
+          missed.add(route);
+        }
+        // Тот же адрес в раскодированном виде — так его отдаёт `location.href`.
+        final decoded = Uri.decodeFull(route);
+        if (HybridApp.routeOf('https://app.local$decoded') == null) {
+          missed.add('$decoded (раскодированный)');
+        }
+      }
+      expect(missed, isEmpty);
+    },
+  );
 
-  test('🔴 у анаграмм КАЖДЫЙ режим ведёт на свой экран, а не все на классику', () async {
-    /*
+  test(
+    '🔴 у анаграмм КАЖДЫЙ режим ведёт на свой экран, а не все на классику',
+    () async {
+      /*
      * 📍 За `/games/anagrams` стоят четыре разные игры. Пока в карте был бы один
      * ключ без хвоста, человек, выбравший кроссворд, получил бы классику — и ни
      * одна проба этого не увидела бы: маршрут-то открывается. Поэтому сверяется
      * не «узнаётся ли адрес», а КАКОЙ ЭКРАН за ним стоит.
      */
-    SharedPreferences.setMockInitialValues({});
-    final state = await SharedState.open();
-    final cases = {
-      '/games/anagrams': 'AnagramsScreen',
-      '/games/anagrams?mode=classic': 'AnagramsScreen',
-      '/games/anagrams?mode=all': 'AllWordsScreen',
-      '/games/anagrams?mode=cross': 'CrosswordScreen',
-      '/games/anagrams?mode=square': 'RingScreen',
-    };
-    cases.forEach((url, want) {
-      final route = HybridApp.routeOf('https://psygames.app$url');
-      expect(route, isNotNull, reason: '$url не узнан');
-      final widget = HybridApp.native[route]!(state);
-      expect(widget.runtimeType.toString(), want, reason: '$url открывает не тот экран');
-    });
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      final cases = {
+        '/games/anagrams?course=native': 'AnagramCourseScreen',
+        '/games/anagrams?course=foreign': 'AnagramCourseScreen',
+        '/games/anagrams': 'AnagramsScreen',
+        '/games/anagrams?mode=classic': 'AnagramsScreen',
+        '/games/anagrams?mode=all': 'AllWordsScreen',
+        '/games/anagrams?mode=cross': 'CrosswordScreen',
+        '/games/anagrams?mode=square': 'RingScreen',
+        '/games/anagrams?mode=guess': 'GuessWordScreen',
+      };
+      cases.forEach((url, want) {
+        final route = HybridApp.routeOf('https://psygames.app$url');
+        expect(route, isNotNull, reason: '$url не узнан');
+        final widget = HybridApp.native[route]!(state);
+        expect(
+          widget.runtimeType.toString(),
+          want,
+          reason: '$url открывает не тот экран',
+        );
+      });
 
-    // И ссылка из веба с языком в хвосте тоже попадает в свой режим.
-    expect(HybridApp.routeOf('https://psygames.app/games/anagrams?lang=ru&mode=cross'),
+      // И ссылка из веба с языком в хвосте тоже попадает в свой режим.
+      expect(
+        HybridApp.routeOf(
+          'https://psygames.app/games/anagrams?lang=ru&mode=cross',
+        ),
         '/games/anagrams?mode=cross',
-        reason: 'хвост с двумя параметрами не должен терять режим');
-  });
+        reason: 'хвост с двумя параметрами не должен терять режим',
+      );
+    },
+  );
 
   test('«Пауза» открывается нативно и с набором в хвосте адреса', () async {
     SharedPreferences.setMockInitialValues({});
@@ -535,29 +653,43 @@ void main() {
     ]) {
       final route = HybridApp.routeOf(url);
       expect(route, '/games/pause', reason: url);
-      expect(HybridApp.native[route]!(state).runtimeType.toString(), 'PauseScreen', reason: url);
+      expect(
+        HybridApp.native[route]!(state).runtimeType.toString(),
+        'PauseScreen',
+        reason: url,
+      );
     }
   });
 
-  test('«Дыхание» открывается «Паузой» в режиме дыхания, с техникой в хвосте', () async {
-    SharedPreferences.setMockInitialValues({});
-    final state = await SharedState.open();
-    for (final url in [
-      'https://psygames.app/games/breathing',
-      'https://psygames.app/games/breathing?tech=sigh&wu=1',
-    ]) {
-      final route = HybridApp.routeOf(url);
-      expect(route, '/games/breathing', reason: url);
-      final screen = HybridApp.native[route]!(state);
-      expect(screen, isA<PauseScreen>(), reason: url);
-      expect((screen as PauseScreen).flavor, PauseFlavor.breathing, reason: url);
-    }
-  });
+  test(
+    '«Дыхание» открывается «Паузой» в режиме дыхания, с техникой в хвосте',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      for (final url in [
+        'https://psygames.app/games/breathing',
+        'https://psygames.app/games/breathing?tech=sigh&wu=1',
+      ]) {
+        final route = HybridApp.routeOf(url);
+        expect(route, '/games/breathing', reason: url);
+        final screen = HybridApp.native[route]!(state);
+        expect(screen, isA<PauseScreen>(), reason: url);
+        expect(
+          (screen as PauseScreen).flavor,
+          PauseFlavor.breathing,
+          reason: url,
+        );
+      }
+    },
+  );
 
   test('«Гимнастика для глаз» открывается «Паузой» в режиме глаз', () async {
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
-    for (final url in ['https://psygames.app/games/eye-gym', 'https://psygames.app/games/eye-gym?wu=1']) {
+    for (final url in [
+      'https://psygames.app/games/eye-gym',
+      'https://psygames.app/games/eye-gym?wu=1',
+    ]) {
       final route = HybridApp.routeOf(url);
       expect(route, '/games/eye-gym', reason: url);
       final screen = HybridApp.native[route]!(state);

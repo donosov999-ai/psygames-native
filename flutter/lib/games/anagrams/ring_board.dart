@@ -21,6 +21,7 @@ class RingBoard extends StatelessWidget {
     required this.onPick,
     this.wrong = false,
     this.showDirections = false,
+    this.translations = const {},
   });
 
   final Ring ring;
@@ -38,6 +39,7 @@ class RingBoard extends StatelessWidget {
   final ValueChanged<int> onPick;
   final bool wrong;
   final bool showDirections;
+  final Map<String, String> translations;
 
   /// Какая буква стоит в клетке рамки, если её сторона уже отгадана.
   String? _letterAt(int r, int c) {
@@ -58,8 +60,9 @@ class RingBoard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     const draftH = 26.0;
     const gaps = 16.0;
-    final frameH = fieldHeight * 0.44;
-    final wheelH = fieldHeight - frameH - draftH - gaps;
+    final cluesH = translations.isEmpty ? 0.0 : 80.0;
+    final frameH = (fieldHeight - cluesH) * 0.52;
+    final wheelH = fieldHeight - cluesH - frameH - draftH - gaps;
 
     return LayoutBuilder(
       builder: (context, c) {
@@ -67,10 +70,42 @@ class RingBoard extends StatelessWidget {
         final cell = min(
           (frameH - markers * 2) / ring.length,
           (c.maxWidth - markers * 2) / ring.length,
-        ).clamp(18.0, 52.0).toDouble();
+        ).clamp(18.0, 64.0).toDouble();
         final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
         return Column(
           children: [
+            if (translations.isNotEmpty)
+              SizedBox(
+                height: cluesH,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      for (final (index, side) in Ring.sides.indexed)
+                        Row(
+                          children: [
+                            Text('${index + 1}'),
+                            Icon(switch (side) {
+                              'top' => Icons.arrow_upward,
+                              'right' => Icons.arrow_forward,
+                              'bottom' => Icons.arrow_downward,
+                              _ => Icons.arrow_back,
+                            }, size: 16),
+                            Expanded(
+                              child: Text(
+                                translations[ring.words[index]]!,
+                                key: ValueKey('ring-translation-$side'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             SizedBox(
               height: frameH,
               child: Center(
@@ -126,14 +161,21 @@ class RingBoard extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
             SizedBox(
-              width: side,
-              height: side,
-              child: LetterRing(
-                letters: letters,
-                picked: picked,
-                side: side,
-                onPick: onPick,
+              height: wheelH,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(
+                  width: side,
+                  height: side,
+                  child: LetterRing(
+                    letters: letters,
+                    picked: picked,
+                    side: side,
+                    onPick: onPick,
+                  ),
+                ),
               ),
             ),
           ],
@@ -154,31 +196,17 @@ class RingBoard extends StatelessWidget {
   }
 
   Widget _cell(BuildContext context, int r, int c, double size) {
-    final scheme = Theme.of(context).colorScheme;
     if (!_onFrame(r, c)) return SizedBox(width: size, height: size);
     final letter = _letterAt(r, c);
     const gap = 1.0; // размер ВМЕСТЕ с отступом, иначе ряд шире рамки
-    return Container(
+    return AnagramCell(
       key: ValueKey('ring-cell-$r-$c'),
+      text: letter?.toUpperCase() ?? '',
       width: size - gap * 2,
       height: size - gap * 2,
       margin: const EdgeInsets.all(gap),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: letter != null ? scheme.primaryContainer : scheme.surface,
-        border: Border.all(
-          color: letter != null ? scheme.primary : scheme.outlineVariant,
-        ),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        letter?.toUpperCase() ?? '',
-        style: TextStyle(
-          fontSize: size * 0.5,
-          fontWeight: FontWeight.w800,
-          color: scheme.onPrimaryContainer,
-        ),
-      ),
+      filled: letter != null,
+      fontSize: size * 0.5,
     );
   }
 }

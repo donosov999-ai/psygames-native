@@ -202,7 +202,9 @@ class PuzzleLearning {
               eligible: forms.keys.toSet(),
               newLimit: 0,
             ),
-            ..._store.rank(language, _catalog, profile).where(forms.containsKey),
+            ..._store
+                .rank(language, _catalog, profile)
+                .where(forms.containsKey),
           }.where((id) => quota > 0 || known(id)).toList();
     Crossword? grid;
     var tiles = <String>[];

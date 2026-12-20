@@ -66,6 +66,7 @@ class _AnagramSetupExampleState extends State<AnagramSetupExample> {
           AnagramMode.all => const {'hi', 'zh'}.contains(lang),
           AnagramMode.cross => const {'ar', 'hi', 'zh'}.contains(lang),
           AnagramMode.square => !RingPacks.locales.contains(lang),
+          AnagramMode.guess => false,
         };
     PuzzleLearning? samples;
     if (generated) {
@@ -80,6 +81,8 @@ class _AnagramSetupExampleState extends State<AnagramSetupExample> {
 
     switch (mode) {
       case AnagramMode.classic:
+      // «Угадай слово» показывает свой пример на своей настройке (guess/screen.dart).
+      case AnagramMode.guess:
         return null;
       case AnagramMode.all:
         final pack = samples == null

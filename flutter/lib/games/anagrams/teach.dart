@@ -190,14 +190,16 @@ List<TeachStep> anagramLesson(
     final place = _indexesFor(wheel, piece, taken);
     if (place.isEmpty) return false;
     built += piece;
-    steps.add(TeachStep(
-      technique: technique,
-      place: place,
-      built: built,
-      piece: piece,
-      words: words,
-      of: up.length,
-    ));
+    steps.add(
+      TeachStep(
+        technique: technique,
+        place: place,
+        built: built,
+        piece: piece,
+        words: words,
+        of: up.length,
+      ),
+    );
     return true;
   }
 
@@ -210,10 +212,14 @@ List<TeachStep> anagramLesson(
     final end = chars.skip(endStart).join();
     final middle = chars.sublist(edge, endStart);
     for (var i = 0; i < middle.length && !broken; i += 2) {
-      final piece = middle.sublist(i, i + 2 > middle.length ? middle.length : i + 2).join();
+      final piece = middle
+          .sublist(i, i + 2 > middle.length ? middle.length : i + 2)
+          .join();
       if (!add(TeachTechnique.middle, piece, 0)) broken = true;
     }
-    if (!broken && !add(TeachTechnique.end, end, _withEnd(up, end))) broken = true;
+    if (!broken && !add(TeachTechnique.end, end, _withEnd(up, end))) {
+      broken = true;
+    }
   }
 
   return broken ? const [] : steps;
@@ -239,21 +245,22 @@ const teachAnagramKeys = <String>[
 /// Ключ словаря для приёма. Ключ, а не готовая строка: экран говорит на двенадцати
 /// языках, и разбор обязан говорить на том же.
 String teachStepKey(TeachTechnique t) => switch (t) {
-      TeachTechnique.look => 'teachAnagramLook',
-      TeachTechnique.start => 'teachAnagramStart',
-      TeachTechnique.middle => 'teachAnagramMiddle',
-      TeachTechnique.end => 'teachAnagramEnd',
-    };
+  TeachTechnique.look => 'teachAnagramLook',
+  TeachTechnique.start => 'teachAnagramStart',
+  TeachTechnique.middle => 'teachAnagramMiddle',
+  TeachTechnique.end => 'teachAnagramEnd',
+};
 
 /// Объяснение шага словами игрока. Перенос `текстШагаАнаграмм`.
 ///
 /// ⚠️ Числа подставляются ВСЕГДА, даже когда они скромные: «встречается в 611 словах
 /// из 888» — тоже ответ, и он честнее умолчания. Скрывать неудобное число значило бы
 /// учить не логике игры, а вере в подсказку.
-String teachStepText(TeachStep step, String Function(String) t) => t(teachStepKey(step.technique))
-    .replaceAll('{piece}', step.piece)
-    .replaceAll('{n}', '${step.words}')
-    .replaceAll('{total}', '${step.of}');
+String teachStepText(TeachStep step, String Function(String) t) =>
+    t(teachStepKey(step.technique))
+        .replaceAll('{piece}', step.piece)
+        .replaceAll('{n}', '${step.words}')
+        .replaceAll('{total}', '${step.of}');
 
 /* ═══════════ «ВСЕ СЛОВА»: СЕМЬИ ПО НАЧАЛУ ═══════════
  *
@@ -377,11 +384,16 @@ List<AllWordsTeachStep> allWordsLesson(
 }) {
   if (targets.length < 2) return const [];
   int byWord(String a, String b) {
-    final l = _wordParts(a, graphemes).length.compareTo(_wordParts(b, graphemes).length);
+    final l = _wordParts(
+      a,
+      graphemes,
+    ).length.compareTo(_wordParts(b, graphemes).length);
     return l != 0 ? l : a.compareTo(b);
   }
 
-  (List<MapEntry<String, List<String>>>, List<String>) familiesBy(String Function(String) pieceOf) {
+  (List<MapEntry<String, List<String>>>, List<String>) familiesBy(
+    String Function(String) pieceOf,
+  ) {
     final families = <String, List<String>>{};
     for (final w in targets) {
       families.putIfAbsent(pieceOf(w), () => []).add(w);
@@ -398,12 +410,14 @@ List<AllWordsTeachStep> allWordsLesson(
     return (big, singles);
   }
 
-  String prefix(String w) => _wordParts(w, graphemes).take(allWordsPrefixLength).join();
+  String prefix(String w) =>
+      _wordParts(w, graphemes).take(allWordsPrefixLength).join();
   String suffix(String w) {
     final letters = _wordParts(w, graphemes);
     final skip = letters.length - allWordsPrefixLength;
     return letters.skip(skip < 0 ? 0 : skip).join();
   }
+
   final byStart = familiesBy(prefix);
   final atEnd = byStart.$1.isEmpty;
   final (big, singles) = atEnd ? familiesBy(suffix) : byStart;
@@ -427,28 +441,38 @@ List<AllWordsTeachStep> allWordsLesson(
   for (final e in big) {
     for (final w in [...e.value]..sort(byWord)) {
       final place = _tilesFor(w, letters, graphemes);
-      if (place.isEmpty) return const []; // слово не из этого колеса — разбор врал бы
-      steps.add(AllWordsTeachStep(
-        technique: atEnd ? AllWordsTechnique.familyEnd : AllWordsTechnique.family,
-        word: w,
-        prefix: e.key,
-        place: place,
-        n: e.value.length,
-        total: targets.length,
-      ));
+      if (place.isEmpty) {
+        return const []; // слово не из этого колеса — разбор врал бы
+      }
+      steps.add(
+        AllWordsTeachStep(
+          technique: atEnd
+              ? AllWordsTechnique.familyEnd
+              : AllWordsTechnique.family,
+          word: w,
+          prefix: e.key,
+          place: place,
+          n: e.value.length,
+          total: targets.length,
+        ),
+      );
     }
   }
   for (final w in singles) {
     final place = _tilesFor(w, letters, graphemes);
     if (place.isEmpty) return const [];
-    steps.add(AllWordsTeachStep(
-      technique: atEnd ? AllWordsTechnique.singleEnd : AllWordsTechnique.single,
-      word: w,
-      prefix: pieceOf(w),
-      place: place,
-      n: 1,
-      total: targets.length,
-    ));
+    steps.add(
+      AllWordsTeachStep(
+        technique: atEnd
+            ? AllWordsTechnique.singleEnd
+            : AllWordsTechnique.single,
+        word: w,
+        prefix: pieceOf(w),
+        place: place,
+        n: 1,
+        total: targets.length,
+      ),
+    );
   }
   return steps;
 }
@@ -464,13 +488,13 @@ const teachAllWordsKeys = <String>[
 ];
 
 String teachAllWordsKey(AllWordsTechnique t) => switch (t) {
-      AllWordsTechnique.look => 'teachAllWordsLook',
-      AllWordsTechnique.family => 'teachAllWordsFamily',
-      AllWordsTechnique.single => 'teachAllWordsSingle',
-      AllWordsTechnique.lookEnd => 'teachAllWordsLookEnd',
-      AllWordsTechnique.familyEnd => 'teachAllWordsFamilyEnd',
-      AllWordsTechnique.singleEnd => 'teachAllWordsSingleEnd',
-    };
+  AllWordsTechnique.look => 'teachAllWordsLook',
+  AllWordsTechnique.family => 'teachAllWordsFamily',
+  AllWordsTechnique.single => 'teachAllWordsSingle',
+  AllWordsTechnique.lookEnd => 'teachAllWordsLookEnd',
+  AllWordsTechnique.familyEnd => 'teachAllWordsFamilyEnd',
+  AllWordsTechnique.singleEnd => 'teachAllWordsSingleEnd',
+};
 
 /// Объяснение шага. Подстановки: {piece} — кусок семьи (начало или конец), {word} —
 /// слово, {n}, {total}.
@@ -548,19 +572,24 @@ const _ringCorners = <String, List<String>>{
 };
 
 String _ringWordOf(Ring r, String side) => switch (side) {
-      't' => r.top,
-      'r' => r.right,
-      'b' => r.bottom,
-      _ => r.left,
-    };
+  't' => r.top,
+  'r' => r.right,
+  'b' => r.bottom,
+  _ => r.left,
+};
 
 /// Разбор кольца: осмотр, первое слово на редкую букву, остальные по углам.
 ///
 /// [dictionary] — слова колец языка (`RingPacks.dictionary`), в нём бывают повторы.
 List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
   final bank = ring.bank;
-  final candidates = ({...dictionary}.where((w) => w.characters.length == ring.length && madeOfBank(w, bank)).toList())
-    ..sort();
+  final candidates =
+      ({...dictionary}
+            .where(
+              (w) => w.characters.length == ring.length && madeOfBank(w, bank),
+            )
+            .toList())
+        ..sort();
   // Все четыре истинных слова обязаны быть среди кандидатов — иначе счёт врёт.
   for (final w in ring.words) {
     if (!candidates.contains(w)) return const [];
@@ -568,10 +597,18 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
   const order = ['t', 'r', 'b', 'l'];
   final total = candidates.length;
   final steps = <RingTeachStep>[
-    RingTeachStep(technique: RingTechnique.look, side: '', word: '', piece: '', n: total, total: total),
+    RingTeachStep(
+      technique: RingTechnique.look,
+      side: '',
+      word: '',
+      piece: '',
+      n: total,
+      total: total,
+    ),
   ];
 
-  int startCount(String letter) => candidates.where((w) => w.characters.first == letter).length;
+  int startCount(String letter) =>
+      candidates.where((w) => w.characters.first == letter).length;
   var first = order.first;
   var firstN = startCount(_ringWordOf(ring, first).characters.first);
   for (final s in order.skip(1)) {
@@ -585,7 +622,9 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
   List<String> readingCorners(String side) {
     final ends = _ringCorners[side]!;
     final fullSide = Ring.sides[order.indexOf(side)];
-    return ring.reversedSides.contains(fullSide) ? ends.reversed.toList() : ends;
+    return ring.reversedSides.contains(fullSide)
+        ? ends.reversed.toList()
+        : ends;
   }
 
   void place(String side) {
@@ -596,14 +635,16 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
   }
 
   final firstWord = _ringWordOf(ring, first);
-  steps.add(RingTeachStep(
-    technique: RingTechnique.first,
-    side: first,
-    word: firstWord,
-    piece: firstWord.characters.first,
-    n: firstN,
-    total: total,
-  ));
+  steps.add(
+    RingTeachStep(
+      technique: RingTechnique.first,
+      side: first,
+      word: firstWord,
+      piece: firstWord.characters.first,
+      n: firstN,
+      total: total,
+    ),
+  );
   place(first);
   final placed = {first};
 
@@ -615,7 +656,11 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
       final a = corners[readingCorners(s).first];
       final b = corners[readingCorners(s).last];
       final n = candidates
-          .where((w) => (a == null || w.characters.first == a) && (b == null || w.characters.last == b))
+          .where(
+            (w) =>
+                (a == null || w.characters.first == a) &&
+                (b == null || w.characters.last == b),
+          )
           .length;
       if (n < bestN) {
         best = s;
@@ -625,14 +670,16 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
     final s = best!;
     final a = corners[readingCorners(s).first];
     final b = corners[readingCorners(s).last];
-    steps.add(RingTeachStep(
-      technique: RingTechnique.corner,
-      side: s,
-      word: _ringWordOf(ring, s),
-      piece: '${a ?? '·'}${'·' * (ring.length - 2)}${b ?? '·'}',
-      n: bestN,
-      total: total,
-    ));
+    steps.add(
+      RingTeachStep(
+        technique: RingTechnique.corner,
+        side: s,
+        word: _ringWordOf(ring, s),
+        piece: '${a ?? '·'}${'·' * (ring.length - 2)}${b ?? '·'}',
+        n: bestN,
+        total: total,
+      ),
+    );
     place(s);
     placed.add(s);
   }
@@ -647,17 +694,18 @@ const teachRingKeys = <String>[
 ];
 
 String teachRingKey(RingTechnique t) => switch (t) {
-      RingTechnique.look => 'teachRingLook',
-      RingTechnique.first => 'teachRingFirst',
-      RingTechnique.corner => 'teachRingCorner',
-    };
+  RingTechnique.look => 'teachRingLook',
+  RingTechnique.first => 'teachRingFirst',
+  RingTechnique.corner => 'teachRingCorner',
+};
 
 /// Объяснение шага. Подстановки: {piece}, {word}, {n}, {total}.
-String teachRingText(RingTeachStep s, String Function(String) t) => t(teachRingKey(s.technique))
-    .replaceAll('{piece}', s.piece.toUpperCase())
-    .replaceAll('{word}', s.word.toUpperCase())
-    .replaceAll('{n}', '${s.n}')
-    .replaceAll('{total}', '${s.total}');
+String teachRingText(RingTeachStep s, String Function(String) t) =>
+    t(teachRingKey(s.technique))
+        .replaceAll('{piece}', s.piece.toUpperCase())
+        .replaceAll('{word}', s.word.toUpperCase())
+        .replaceAll('{n}', '${s.n}')
+        .replaceAll('{total}', '${s.total}');
 
 /* ═══════════ КРОССВОРД: САМОЕ ПЕРЕКРЁСТНОЕ, ПОТОМ САМОЕ ОТКРЫТОЕ ═══════════
  *
@@ -718,7 +766,8 @@ List<int> _crossCells(Crossword cw, PlacedWord w) {
   final dr = w.d == crossHoriz ? 0 : 1;
   final dc = w.d == crossHoriz ? 1 : 0;
   return [
-    for (var i = 0; i < w.tiles.length; i++) (w.r + dr * i) * cw.cols + (w.c + dc * i),
+    for (var i = 0; i < w.tiles.length; i++)
+      (w.r + dr * i) * cw.cols + (w.c + dc * i),
   ];
 }
 
@@ -767,20 +816,24 @@ List<CrossTeachStep> crosswordLesson(Crossword cw, List<String> letters) {
 
   bool add(PlacedWord w, CrossTechnique technique) {
     final place = _crossTiles(w.tiles, letters);
-    if (place.isEmpty) return false; // слово не из этого колеса — разбор врал бы
+    if (place.isEmpty) {
+      return false; // слово не из этого колеса — разбор врал бы
+    }
     final c = cells[w]!;
     final opened = c.where(open.contains).length;
     final pattern = [
       for (var i = 0; i < c.length; i++) open.contains(c[i]) ? w.tiles[i] : '·',
     ].join();
-    steps.add(CrossTeachStep(
-      technique: technique,
-      word: w.word,
-      piece: technique == CrossTechnique.first ? '' : pattern,
-      n: technique == CrossTechnique.first ? crossings(w) : opened,
-      total: w.tiles.length,
-      place: place,
-    ));
+    steps.add(
+      CrossTeachStep(
+        technique: technique,
+        word: w.word,
+        piece: technique == CrossTechnique.first ? '' : pattern,
+        n: technique == CrossTechnique.first ? crossings(w) : opened,
+        total: w.tiles.length,
+        place: place,
+      ),
+    );
     open.addAll(c);
     done.add(w);
     return true;
@@ -819,14 +872,15 @@ const teachCrossKeys = <String>[
 ];
 
 String teachCrossKey(CrossTechnique t) => switch (t) {
-      CrossTechnique.look => 'teachCrossLook',
-      CrossTechnique.first => 'teachCrossFirst',
-      CrossTechnique.next => 'teachCrossNext',
-    };
+  CrossTechnique.look => 'teachCrossLook',
+  CrossTechnique.first => 'teachCrossFirst',
+  CrossTechnique.next => 'teachCrossNext',
+};
 
 /// Объяснение шага. Подстановки: {word}, {piece}, {n}, {total}.
-String teachCrossText(CrossTeachStep s, String Function(String) t) => t(teachCrossKey(s.technique))
-    .replaceAll('{word}', s.word)
-    .replaceAll('{piece}', s.piece)
-    .replaceAll('{n}', '${s.n}')
-    .replaceAll('{total}', '${s.total}');
+String teachCrossText(CrossTeachStep s, String Function(String) t) =>
+    t(teachCrossKey(s.technique))
+        .replaceAll('{word}', s.word)
+        .replaceAll('{piece}', s.piece)
+        .replaceAll('{n}', '${s.n}')
+        .replaceAll('{total}', '${s.total}');

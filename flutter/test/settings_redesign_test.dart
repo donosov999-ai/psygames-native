@@ -226,7 +226,11 @@ void main() {
         t.widget<ListTile>(current).key,
       );
       expect(
-        find.text(L.t('auroraProfilesLibrary').replaceAll('{n}', '131')),
+        find.text(
+          L
+              .t('auroraProfilesLibrary')
+              .replaceAll('{n}', '${Profiles.current.publicGameCount}'),
+        ),
         findsOneWidget,
       );
       expect(find.byKey(const Key('feedback-fab')), findsNothing);
@@ -235,28 +239,57 @@ void main() {
     },
   );
 
-  testWidgets('each profile card previews its own saved crystal, not the active profile', (t) async {
-    const custom = CrystalPalette(
-      enabled: true,
-      recipe: GemPalettePreset(id: 'custom', label: '', stone: '', hue: 290, saturation: .53, lightness: .15),
-    );
-    await open(t, profile: 'execs', extra: {
-      crystalEnabledKey: '1',
-      '${crystalKeyPrefix}kids': custom.encode(),
-    });
-    await tap(t, 'settings-open-profiles');
-    ColorFilter? card(String id) {
-      final widget = t.widget<Container>(find.byKey(ValueKey('settings-profile-card-$id')));
-      return (widget.decoration as BoxDecoration).image?.colorFilter;
-    }
-    expect(card('kids'), custom.chromeSurface());
-    expect(card('seniors'), CrystalPalette.read(state, profileId: 'seniors').chromeSurface());
-    expect(card('execs'), CrystalPalette.read(state).chromeSurface(emphasized: true));
-    expect(card('kids'), isNot(card('seniors')));
-    expect(state.activeProfile, 'execs');
-    expect(find.byKey(const Key('settings-profile-card-odv999')), findsNothing);
-    expect(find.byKey(const Key('settings-profile-card-whatsnew')), findsNothing);
-  });
+  testWidgets(
+    'each profile card previews its own saved crystal, not the active profile',
+    (t) async {
+      const custom = CrystalPalette(
+        enabled: true,
+        recipe: GemPalettePreset(
+          id: 'custom',
+          label: '',
+          stone: '',
+          hue: 290,
+          saturation: .53,
+          lightness: .15,
+        ),
+      );
+      await open(
+        t,
+        profile: 'execs',
+        extra: {
+          crystalEnabledKey: '1',
+          '${crystalKeyPrefix}kids': custom.encode(),
+        },
+      );
+      await tap(t, 'settings-open-profiles');
+      ColorFilter? card(String id) {
+        final widget = t.widget<Container>(
+          find.byKey(ValueKey('settings-profile-card-$id')),
+        );
+        return (widget.decoration as BoxDecoration).image?.colorFilter;
+      }
+
+      expect(card('kids'), custom.chromeSurface());
+      expect(
+        card('seniors'),
+        CrystalPalette.read(state, profileId: 'seniors').chromeSurface(),
+      );
+      expect(
+        card('execs'),
+        CrystalPalette.read(state).chromeSurface(emphasized: true),
+      );
+      expect(card('kids'), isNot(card('seniors')));
+      expect(state.activeProfile, 'execs');
+      expect(
+        find.byKey(const Key('settings-profile-card-odv999')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('settings-profile-card-whatsnew')),
+        findsNothing,
+      );
+    },
+  );
 
   if (readableCapture.isNotEmpty) {
     for (final mode in ['light', 'dark']) {
@@ -334,7 +367,10 @@ void main() {
       expect(t.widget<Switch>(voice).value, isTrue);
       await tap(t, 'settings-arcade-announcer');
       expect(arcadeAnnouncerEnabled(await SharedState.open()), isFalse);
-      expect(t.widget<Switch>(find.byKey(const Key('settings-sound'))).value, isTrue);
+      expect(
+        t.widget<Switch>(find.byKey(const Key('settings-sound'))).value,
+        isTrue,
+      );
       expect(state.get(SettingsScreen.music), isNull);
       expect(state.get(SettingsScreen.haptic), isNull);
       await tap(t, 'settings-sound');

@@ -83,4 +83,30 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('bilingual tasks mix both languages and retain native hints', () async {
+    final course = await LanguageTrailCourse.load();
+    final source = publishedAnagramSources(
+      course,
+      baseLanguage: 'ru',
+      targetLanguage: 'en',
+      secondLanguage: 'de',
+    ).first;
+    final prompts = source.prompts(course);
+    expect(prompts.map((prompt) => prompt.language), [
+      'en',
+      'de',
+      'en',
+      'en',
+      'de',
+      'de',
+    ]);
+    for (final prompt in prompts) {
+      final original = course
+          .prompts(source.stage, prompt.language!, 'ru')
+          .singleWhere((candidate) => candidate.answer == prompt.answer);
+      expect(prompt.text, original.text);
+      expect(prompt.options, original.options);
+    }
+  });
 }

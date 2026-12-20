@@ -201,23 +201,29 @@ class _Field {
     final own = d == crossHoriz ? horiz : vert;
     // Правило 3: торцы.
     if (letters.containsKey(_key(r - dr, c - dc))) return null;
-    if (letters.containsKey(_key(r + dr * tiles.length, c + dc * tiles.length))) return null;
+    if (letters.containsKey(_key(r + dr * tiles.length, c + dc * tiles.length))) {
+      return null;
+    }
     var crossings = 0;
     for (var i = 0; i < tiles.length; i++) {
       final rr = r + dr * i;
       final cc = c + dc * i;
       final k = _key(rr, cc);
-      if (own.contains(k)) return null;   // вдоль своего направления не наслаиваются
+      if (own.contains(k)) {
+        return null; // вдоль своего направления не наслаиваются
+      }
       final here = letters[k];
       if (here != null) {
-        if (here != tiles[i]) return null;   // правило 2
+        if (here != tiles[i]) return null; // правило 2
         crossings += 1;
       } else if (d == crossHoriz) {
         // Правило 4: пустая клетка не касается боком чужой буквы.
-        if (letters.containsKey(_key(rr - 1, cc)) || letters.containsKey(_key(rr + 1, cc))) {
+        if (letters.containsKey(_key(rr - 1, cc)) ||
+            letters.containsKey(_key(rr + 1, cc))) {
           return null;
         }
-      } else if (letters.containsKey(_key(rr, cc - 1)) || letters.containsKey(_key(rr, cc + 1))) {
+      } else if (letters.containsKey(_key(rr, cc - 1)) ||
+          letters.containsKey(_key(rr, cc + 1))) {
         return null;
       }
     }
@@ -233,7 +239,9 @@ class _Field {
       letters[k] = word.tiles[i];
       own.add(k);
     }
-    words.add(PlacedWord(word: word.word, r: r, c: c, d: d, graphemes: word.tiles));
+    words.add(
+      PlacedWord(word: word.word, r: r, c: c, d: d, graphemes: word.tiles),
+    );
   }
 
   /// Границы занятого прямоугольника: `[rmin, cmin, rows, cols]`.
@@ -252,7 +260,11 @@ class _Field {
   }
 }
 
-({_Field field, List<String> outside}) _layout(List<_CrossWord> words, List<int> order, int limit) {
+({_Field field, List<String> outside}) _layout(
+  List<_CrossWord> words,
+  List<int> order,
+  int limit,
+) {
   final field = _Field();
   field.place(words[order[0]], 0, 0, crossHoriz);
   var rest = [for (final i in order.skip(1)) words[i]];
@@ -272,16 +284,24 @@ class _Field {
             final r = d == crossVert ? rr - i : rr;
             final c = d == crossHoriz ? cc - i : cc;
             final n = field.fits(word.tiles, r, c, d);
-            if (n == null || n == 0) continue;   // без пересечения не годится
+            if (n == null || n == 0) continue; // без пересечения не годится
             final f = field.frame();
             final r2 = r + (d == crossVert ? word.tiles.length - 1 : 0);
             final c2 = c + (d == crossHoriz ? word.tiles.length - 1 : 0);
-            final h = (f[0] + f[2] - 1 > r2 ? f[0] + f[2] - 1 : r2) - (f[0] < r ? f[0] : r) + 1;
-            final w = (f[1] + f[3] - 1 > c2 ? f[1] + f[3] - 1 : c2) - (f[1] < c ? f[1] : c) + 1;
+            final h =
+                (f[0] + f[2] - 1 > r2 ? f[0] + f[2] - 1 : r2) -
+                (f[0] < r ? f[0] : r) +
+                1;
+            final w =
+                (f[1] + f[3] - 1 > c2 ? f[1] + f[3] - 1 : c2) -
+                (f[1] < c ? f[1] : c) +
+                1;
             if (limit != 0 && (h > limit || w > limit)) continue;
             // Компактность важнее числа пересечений: на телефоне решает сторона.
             final score = h * w * 1000 - n * 10 + (h - w).abs();
-            if (best == null || score < best.score) best = (score: score, r: r, c: c, d: d);
+            if (best == null || score < best.score) {
+              best = (score: score, r: r, c: c, d: d);
+            }
           }
         }
       }
@@ -292,17 +312,28 @@ class _Field {
       }
     }
     if (failed.isEmpty) return (field: field, outside: const []);
-    if (failed.length == rest.length) return (field: field, outside: failed.map((word) => word.word).toList());
+    if (failed.length == rest.length) {
+      return (field: field, outside: failed.map((word) => word.word).toList());
+    }
     rest = failed;
   }
   return (field: field, outside: rest.map((word) => word.word).toList());
 }
 
 /// Собрать сетку. Уровень служит зерном: та же сетка при том же уровне.
-Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int limit = 0, bool graphemes = false}) {
+Crossword buildCrossword(
+  List<String> words,
+  int seed, {
+  int restarts = 24,
+  int limit = 0,
+  bool graphemes = false,
+}) {
   final list = [
     for (final word in words)
-      (word: word, tiles: graphemes ? word.characters.toList() : word.split('')),
+      (
+        word: word,
+        tiles: graphemes ? word.characters.toList() : word.split(''),
+      ),
   ];
   final rnd = _seeded(seed);
   final byLength = [for (var i = 0; i < list.length; i++) i]
@@ -313,7 +344,8 @@ Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int l
     final order = k == 0 ? byLength : _shuffleOrder(list.length, rnd);
     final laid = _layout(list, order, limit);
     final f = laid.field.frame();
-    final score = laid.outside.length * 1000000 +
+    final score =
+        laid.outside.length * 1000000 +
         f[2] * f[3] * 100 +
         (f[2] > f[3] ? f[2] : f[3]);
     if (best == null || score < best.score) {
@@ -321,7 +353,7 @@ Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int l
     }
     final bf = best.field.frame();
     final side = bf[2] > bf[3] ? bf[2] : bf[3];
-    if (best.outside.isEmpty && side <= 9) break;   // уже компактно
+    if (best.outside.isEmpty && side <= 9) break; // уже компактно
   }
 
   final field = best!.field;
@@ -336,7 +368,13 @@ Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int l
   return Crossword(
     words: [
       for (final w in field.words)
-        PlacedWord(word: w.word, r: w.r - rmin, c: w.c - cmin, d: w.d, graphemes: w.tiles),
+        PlacedWord(
+          word: w.word,
+          r: w.r - rmin,
+          c: w.c - cmin,
+          d: w.d,
+          graphemes: w.tiles,
+        ),
     ],
     rows: rows,
     cols: cols,

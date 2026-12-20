@@ -30,6 +30,7 @@ void main(List<String> args) => syncTrailManifest(
         ('hanoi', 13),
         ('animal-queue', 20),
         ('kids-sort', 20),
+        ('card-solitaire', 20),
       ])
         [for (var level = 1; level <= count; level++) _task(slug, level)],
       for (final (mode, bias) in [('Flood', 56000), ('Same Game', 56100)])

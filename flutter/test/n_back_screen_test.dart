@@ -288,7 +288,7 @@ void main() {
     tester,
   ) async {
     await boot(tester, level: 1);
-    final toggle = find.byKey(const Key('nb-self-paced'));
+    final toggle = find.byKey(const Key('hub-mode-self'));
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
@@ -344,7 +344,7 @@ void main() {
         {'wu': '1', 'progress': '1'},
       ]) {
         await boot(tester, level: 1, preset: preset);
-        expect(find.byKey(const Key('nb-self-paced')), findsNothing);
+        expect(find.byKey(const Key('hub-mode-self')), findsNothing);
         expect(find.byKey(const Key('nb-next-trial')), findsNothing);
         await tester.pumpWidget(const SizedBox());
         GamePreset.clear();
@@ -359,7 +359,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await boot(tester, level: 9, voice: true);
-      final toggle = find.byKey(const Key('nb-self-paced'));
+      final toggle = find.byKey(const Key('hub-mode-self'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -433,7 +433,7 @@ void main() {
         for (final mode in ['self', 'cross']) {
           await boot(tester, level: 9, voice: true);
           final toggle = find.byKey(
-            Key(mode == 'self' ? 'nb-self-paced' : 'nb-cross-practice'),
+            Key(mode == 'self' ? 'hub-mode-self' : 'hub-mode-cross'),
           );
           await tester.ensureVisible(toggle);
           await tester.tap(toggle);
@@ -498,7 +498,7 @@ void main() {
       ]) {
         await boot(tester, level: 9, voice: true, textScale: 1.3);
         final toggle = find.byKey(
-          Key(mode == 'self' ? 'nb-self-paced' : 'nb-$mode-practice'),
+          Key(mode == 'self' ? 'hub-mode-self' : 'hub-mode-$mode'),
         );
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
@@ -543,14 +543,14 @@ void main() {
   testWidgets('every practice mode excludes the others', (tester) async {
     await boot(tester, level: 2, voice: true);
     const keys = [
-      'nb-shape-practice',
-      'nb-color-practice',
-      'nb-multi-practice',
-      'nb-cross-practice',
-      'nb-reverse-practice',
-      'nb-count-practice',
-      'nb-arithmetic-practice',
-      'nb-self-paced',
+      'hub-mode-shape',
+      'hub-mode-color',
+      'hub-mode-multi',
+      'hub-mode-cross',
+      'hub-mode-reverse',
+      'hub-mode-count',
+      'hub-mode-arithmetic',
+      'hub-mode-self',
     ];
     for (final key in keys) {
       final toggle = find.byKey(Key(key));
@@ -559,7 +559,7 @@ void main() {
       await tester.pump();
       for (final other in keys) {
         expect(
-          tester.widget<SwitchListTile>(find.byKey(Key(other))).value,
+          tester.widget<ListTile>(find.byKey(Key(other))).selected,
           other == key,
           reason: '$key versus $other',
         );
@@ -568,9 +568,9 @@ void main() {
       expect(shell.practice, isTrue);
       expect(shell.levelMap, isFalse);
     }
-    final last = find.byKey(Key(keys.last));
-    await tester.ensureVisible(last);
-    await tester.tap(last);
+    final classic = find.byKey(const Key('hub-mode-classic'));
+    await tester.ensureVisible(classic);
+    await tester.tap(classic);
     await tester.pump();
     final normal = tester.widget<GameShell>(find.byType(GameShell));
     expect(normal.practice, isNull);
@@ -600,7 +600,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await boot(tester, level: 2);
-        final toggle = find.byKey(Key('nb-$mode-practice'));
+        final toggle = find.byKey(Key('hub-mode-$mode'));
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
         await tester.pump();
@@ -674,7 +674,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await boot(tester, level: 9);
-      final toggle = find.byKey(const Key('nb-arithmetic-practice'));
+      final toggle = find.byKey(const Key('hub-mode-arithmetic'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -727,7 +727,7 @@ void main() {
     'arithmetic records an incorrect answer and reviews the operands',
     (tester) async {
       await boot(tester, level: 9);
-      final toggle = find.byKey(const Key('nb-arithmetic-practice'));
+      final toggle = find.byKey(const Key('hub-mode-arithmetic'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -786,7 +786,7 @@ void main() {
     'arithmetic practice computes using remembered and current numbers',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-arithmetic-practice'));
+      final toggle = find.byKey(const Key('hub-mode-arithmetic'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -824,7 +824,7 @@ void main() {
     'count practice asks only after the block and checks the actual matches',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-count-practice'));
+      final toggle = find.byKey(const Key('hub-mode-count'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -870,7 +870,7 @@ void main() {
     'count practice handles a wrong answer and opens lesson and review',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-count-practice'));
+      final toggle = find.byKey(const Key('hub-mode-count'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -908,7 +908,7 @@ void main() {
     'reverse blocks compare each stimulus to the mirrored prior block',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-reverse-practice'));
+      final toggle = find.byKey(const Key('hub-mode-reverse'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -958,7 +958,7 @@ void main() {
     'shape practice plays visual matches without changing personal records',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-shape-practice'));
+      final toggle = find.byKey(const Key('hub-mode-shape'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -1002,7 +1002,7 @@ void main() {
     'shape lesson and solution use shapes; assessments keep regular mode',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-shape-practice'));
+      final toggle = find.byKey(const Key('hub-mode-shape'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -1028,7 +1028,7 @@ void main() {
       expect(sent, isEmpty);
       await tester.pumpWidget(const SizedBox());
       await boot(tester, level: 1, preset: {'wu': '1', 'mode': '2-back'});
-      expect(find.byKey(const Key('nb-shape-practice')), findsNothing);
+      expect(find.byKey(const Key('hub-mode-shape')), findsNothing);
       expect(find.byType(NbGrid), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
@@ -1053,7 +1053,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-shape-practice'));
+      final toggle = find.byKey(const Key('hub-mode-shape'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -1137,7 +1137,7 @@ void main() {
     'color practice matches position and color independently without personal record',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-color-practice'));
+      final toggle = find.byKey(const Key('hub-mode-color'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -1186,31 +1186,31 @@ void main() {
     'color and shape modes are exclusive; color solution shows color stream',
     (tester) async {
       await boot(tester, level: 1);
-      await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
-      await tester.tap(find.byKey(const Key('nb-color-practice')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-color')));
+      await tester.tap(find.byKey(const Key('hub-mode-color')));
       await tester.pump();
       expect(
         tester
-            .widget<SwitchListTile>(find.byKey(const Key('nb-color-practice')))
-            .value,
+            .widget<ListTile>(find.byKey(const Key('hub-mode-color')))
+            .selected,
         isTrue,
       );
-      await tester.ensureVisible(find.byKey(const Key('nb-shape-practice')));
-      await tester.tap(find.byKey(const Key('nb-shape-practice')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-shape')));
+      await tester.tap(find.byKey(const Key('hub-mode-shape')));
       await tester.pump();
       expect(
         tester
-            .widget<SwitchListTile>(find.byKey(const Key('nb-color-practice')))
-            .value,
+            .widget<ListTile>(find.byKey(const Key('hub-mode-color')))
+            .selected,
         isFalse,
       );
-      await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
-      await tester.tap(find.byKey(const Key('nb-color-practice')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-color')));
+      await tester.tap(find.byKey(const Key('hub-mode-color')));
       await tester.pump();
       expect(
         tester
-            .widget<SwitchListTile>(find.byKey(const Key('nb-shape-practice')))
-            .value,
+            .widget<ListTile>(find.byKey(const Key('hub-mode-shape')))
+            .selected,
         isFalse,
       );
       await tester.tap(find.byKey(const Key('game-start')));
@@ -1242,8 +1242,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await boot(tester, level: 9, voice: true);
-      await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
-      await tester.tap(find.byKey(const Key('nb-color-practice')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-color')));
+      await tester.tap(find.byKey(const Key('hub-mode-color')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('game-start')));
       await tester.pump(const Duration(milliseconds: 650));
@@ -1325,7 +1325,7 @@ void main() {
       ]) {
         await L.load(locale);
         await boot(tester, level: 9, voice: true);
-        final toggle = find.byKey(const Key('nb-color-practice'));
+        final toggle = find.byKey(const Key('hub-mode-color'));
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
         await tester.pump();
@@ -1399,7 +1399,7 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           await boot(tester, level: level, voice: true, textScale: 1.3);
-          final toggle = find.byKey(const Key('nb-color-practice'));
+          final toggle = find.byKey(const Key('hub-mode-color'));
           await tester.ensureVisible(toggle);
           await tester.tap(toggle);
           await tester.pump();
@@ -1464,8 +1464,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await boot(tester, level: 43, voice: true);
-      await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
-      await tester.tap(find.byKey(const Key('nb-color-practice')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-color')));
+      await tester.tap(find.byKey(const Key('hub-mode-color')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('game-start')));
       await tester.pump(const Duration(milliseconds: 650));
@@ -1504,7 +1504,7 @@ void main() {
     'two objects play and score independently without changing records',
     (tester) async {
       await boot(tester, level: 1);
-      final toggle = find.byKey(const Key('nb-multi-practice'));
+      final toggle = find.byKey(const Key('hub-mode-multi'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -1557,7 +1557,7 @@ void main() {
     tester,
   ) async {
     await boot(tester, level: 1);
-    final toggle = find.byKey(const Key('nb-multi-practice'));
+    final toggle = find.byKey(const Key('hub-mode-multi'));
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
@@ -1601,8 +1601,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await boot(tester, level: 43);
-    await tester.ensureVisible(find.byKey(const Key('nb-multi-practice')));
-    await tester.tap(find.byKey(const Key('nb-multi-practice')));
+    await tester.ensureVisible(find.byKey(const Key('hub-mode-multi')));
+    await tester.tap(find.byKey(const Key('hub-mode-multi')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump(const Duration(milliseconds: 650));
@@ -1634,7 +1634,7 @@ void main() {
     'cross-modal practice compares sound and sight in both directions',
     (tester) async {
       await boot(tester, level: 1, voice: true);
-      final toggle = find.byKey(const Key('nb-cross-practice'));
+      final toggle = find.byKey(const Key('hub-mode-cross'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -1699,9 +1699,9 @@ void main() {
     'cross-modal mode refuses missing voice and stops on playback failure',
     (tester) async {
       await boot(tester, level: 1, voice: false);
-      final toggle = find.byKey(const Key('nb-cross-practice'));
+      final toggle = find.byKey(const Key('hub-mode-cross'));
       await tester.ensureVisible(toggle);
-      expect(tester.widget<SwitchListTile>(toggle).onChanged, isNull);
+      expect(tester.widget<ListTile>(toggle).enabled, isFalse);
       await tester.pumpWidget(const SizedBox());
       await boot(tester, level: 1, voice: true, voiceFailure: true);
       await tester.ensureVisible(toggle);
@@ -1799,7 +1799,7 @@ void main() {
     tester,
   ) async {
     await boot(tester, level: 1, voice: true);
-    final toggle = find.byKey(const Key('nb-cross-practice'));
+    final toggle = find.byKey(const Key('hub-mode-cross'));
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
@@ -1841,7 +1841,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await boot(tester, level: 9, voice: true);
-      final toggle = find.byKey(const Key('nb-cross-practice'));
+      final toggle = find.byKey(const Key('hub-mode-cross'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
@@ -2617,7 +2617,7 @@ void main() {
       addTearDown(tester.view.reset);
       for (final mode in ['shape', 'cross', 'arithmetic', 'count']) {
         await boot(tester, level: 34, voice: true);
-        final toggle = find.byKey(Key('nb-$mode-practice'));
+        final toggle = find.byKey(Key('hub-mode-$mode'));
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
         await tester.pump();
@@ -2850,7 +2850,7 @@ void main() {
         await boot(tester, level: level, voice: true);
         if (mode != 'main') {
           final toggle = find.byKey(
-            Key(mode == 'self' ? 'nb-self-paced' : 'nb-$mode-practice'),
+            Key(mode == 'self' ? 'hub-mode-self' : 'hub-mode-$mode'),
           );
           expect(toggle, findsOneWidget, reason: '$level $mode');
           await tester.ensureVisible(toggle);

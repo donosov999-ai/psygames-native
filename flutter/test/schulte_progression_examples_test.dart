@@ -232,7 +232,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+      await tester.tap(find.byKey(const Key('hub-mode-speed')));
       await tester.pump();
       await tester.pump();
       expect(tester.takeException(), isNull, reason: locale);

@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/animal_queue/screen.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/cake_sort/board.dart';
+import 'package:psygames_flutter/games/card_solitaire/klondike.dart' show Klondike;
+import 'package:psygames_flutter/games/card_solitaire/screen.dart';
 import 'package:psygames_flutter/games/goods_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/screen.dart';
 import 'package:psygames_flutter/games/hanoi/board.dart';
@@ -49,6 +51,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'design/tatham_independent_win_audit_test.dart' show sortingPuzzleTaps;
 import 'support/game_clock_fake.dart';
+import 'support/klondike_taps.dart';
 
 const _hostId = 'sorting_transit_test';
 const _open = Key('sorting-test-open');
@@ -900,6 +903,7 @@ void main() {
     ('/games/hanoi', '', 'hanoi'),
     ('/games/animal-queue', '', 'animal_queue'),
     ('/games/kids-sort', '', 'kids_sort'),
+    ('/games/card-solitaire', '', 'card_solitaire'),
     ('/games/puzzles?mode=Flood', 'Flood', 'puzzles_flood'),
     ('/games/puzzles?mode=Same%20Game', 'Same Game', 'puzzles_samegame'),
   ]) {
@@ -949,6 +953,7 @@ void main() {
         'hanoi' => find.byType(HanoiBoard),
         'animal_queue' => find.byType(AnimalQueueBoard),
         'kids_sort' => find.byKey(const Key('ks-card')),
+        'card_solitaire' => find.byType(KlondikeBoard),
         _ => find.byKey(const Key('board')),
       };
       Future<void> enter() async {
@@ -1037,6 +1042,19 @@ void main() {
                 await resume();
                 expect(checkpoint.read()!['boxes'], [box]);
               }
+            }
+          }
+        case 'card_solitaire':
+          Klondike board() => t.widget<KlondikeBoard>(field).game;
+          final path = klondikeTapPath(board());
+          expect(path, isNotNull, reason: 'раздача шага решается нажатиями');
+          for (final (i, tap) in path!.indexed) {
+            await playKlondikeTap(t, board(), tap);
+            if (i == 2) {
+              final expected = board().key();
+              expect(checkpoint.read()!['moves'], hasLength(greaterThanOrEqualTo(3)));
+              await resume();
+              expect(board().key(), expected, reason: 'шаг тропы продолжается с того же расклада');
             }
           }
         default:

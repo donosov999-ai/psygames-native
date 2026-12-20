@@ -36,12 +36,14 @@ class GameModeList extends StatelessWidget {
     required this.selectedRoute,
     required this.onSelect,
     this.settingsFor,
+    this.enabledFor,
   });
 
   final List<HubModeOption> options;
   final String selectedRoute;
   final ValueChanged<HubModeOption> onSelect;
   final VoidCallback? Function(HubModeOption)? settingsFor;
+  final bool Function(HubModeOption)? enabledFor;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +83,7 @@ class GameModeList extends StatelessWidget {
                 selected: mode.route == selectedRoute,
                 child: ListTile(
                   key: ValueKey('hub-mode-${mode.route}'),
+                  enabled: enabledFor?.call(mode) ?? true,
                   selected: mode.route == selectedRoute,
                   selectedColor: aurora
                       ? scheme.onSurface

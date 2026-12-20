@@ -95,11 +95,15 @@ String wordCourseGameRoute(
   TrailStage board, {
   String? base,
   String? target,
+  String? secondTarget,
+  bool bilingual = false,
 }) => Uri(
   path: '/games/${board.mode.id}',
   queryParameters: {
     'sourceLang': ?base,
     'targetLang': ?target,
+    if (bilingual) 'bilingual': '1',
+    if (bilingual) 'lang2': ?secondTarget,
     if (board.mode == TrailMode.vocabulary) 'direction': 'recognize',
     if (board.mode == TrailMode.sorting) 'mode': 'baskets',
   },
@@ -109,6 +113,8 @@ AuthoredTrailStep wordCourseStep(
   TrailStage board, {
   String? base,
   String? target,
+  String? secondTarget,
+  bool bilingual = false,
 }) {
   final id = languageCourseTaskId(board.key);
   return AuthoredTrailStep(
@@ -119,7 +125,13 @@ AuthoredTrailStep wordCourseStep(
       state: state,
       host: host,
       step: LadderTransit(
-        game: wordCourseGameRoute(board, base: base, target: target),
+        game: wordCourseGameRoute(
+          board,
+          base: base,
+          target: target,
+          secondTarget: secondTarget,
+          bilingual: bilingual,
+        ),
         taskId: id,
       ),
       skipAction: skipAction,

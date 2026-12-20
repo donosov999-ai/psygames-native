@@ -159,6 +159,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   TrailCreditService? _trailCredit;
   bool _editingTrailSettings = false;
   bool _openingGameStep = false;
+  bool _trailQueueActive = false;
   SudokuBoard? _board;
   bool _startedFromSetup = false;
   bool _startingFromSetup = false;
@@ -1955,6 +1956,21 @@ class _SudokuScreenState extends State<SudokuScreen> {
         if (step.taskId != null) {
           await _adaptive?.recordOutcome(step.taskId!, passed: true, self: true);
         }
+        final adaptive = _adaptive;
+        if (_trailQueueActive && adaptive != null && trail != null) {
+          final saved = await _ladder.stars();
+          if (saved.length < trail.levels.lastStep) {
+            final stars = {
+              for (final entry in saved.entries)
+                if (entry.key <= trail.levels.lastStep)
+                  _trailTaskId(entry.key): entry.value,
+            };
+            final pick = adaptive.pickNext(stars: stars, nextIndex: played);
+            _ladder.restoreAttemptLevel(pick.index + 1);
+            _setupReplay = false;
+            _setupPick = null;
+          }
+        }
         await _bossAfter(played);
       }
       if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
@@ -2435,6 +2451,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
             _trailTaskId(entry.key): entry.value,
       };
       final pick = adaptive.pickNext(stars: stars, nextIndex: current - 1);
+      _trailQueueActive = true;
       _ladder.restoreAttemptLevel(pick.index + 1);
       _setupReplay = false;
       _setupPick = null;

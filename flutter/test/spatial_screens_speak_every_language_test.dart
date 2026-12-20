@@ -39,8 +39,14 @@ void main() {
   /// это ключ, не нашедший строки.
   final keyNames = <String>{};
   setUpAll(() {
-    for (final file in ['en.json', 'mental-rotation.json', 'dots-connect.json']) {
-      final json = jsonDecode(File('assets/l10n/$file').readAsStringSync()) as Map<String, dynamic>;
+    for (final file in [
+      'en.json',
+      'mental-rotation.json',
+      'dots-connect.json',
+    ]) {
+      final json = jsonDecode(
+        File('assets/l10n/$file').readAsStringSync(),
+      ) as Map<String, dynamic>;
       final dict = (json['en'] ?? json) as Map<String, dynamic>;
       keyNames.addAll(dict.keys);
     }
@@ -67,7 +73,9 @@ void main() {
 
   /// Имя ключа по виду: `camelCase` с горбом или `snake_case` без пробелов. Ловит и ключ с
   /// опечаткой, которого нет ни в одном словаре, — по списку имён его не узнать.
-  final keyShaped = RegExp(r'^([a-z][a-z0-9]*([A-Z][a-z0-9]*)+|[a-z][a-z0-9]*(_[a-z0-9]+)+)$');
+  final keyShaped = RegExp(
+    r'^([a-z][a-z0-9]*([A-Z][a-z0-9]*)+|[a-z][a-z0-9]*(_[a-z0-9]+)+)$',
+  );
 
   /*
    * 🔴 НЕ ТОЛЬКО ВИДИМЫЙ ТЕКСТ. Подписи счётчиков полоса каркаса (`_HudRow`) рисует ИКОНКОЙ, а
@@ -92,7 +100,8 @@ void main() {
   });
 
   List<String> texts(WidgetTester tester) => [
-    for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? t.textSpan?.toPlainText() ?? '',
+    for (final t in tester.widgetList<Text>(find.byType(Text)))
+      t.data ?? t.textSpan?.toPlainText() ?? '',
     for (final s in tester.widgetList<Semantics>(find.byType(Semantics)))
       if (s.properties.label != null) s.properties.label!,
     for (final t in tester.widgetList<Tooltip>(find.byType(Tooltip)))
@@ -105,7 +114,9 @@ void main() {
     for (final t in texts(tester))
       if (code != 'ru' && cyrillic.hasMatch(t))
         '$code, $phase: по-русски «$t»'
-      else if ([t, ...t.split(': ')].map((p) => p.trim()).any((p) => keyNames.contains(p) || keyShaped.hasMatch(p)))
+      else if ([t, ...t.split(': ')]
+          .map((p) => p.trim())
+          .any((p) => keyNames.contains(p) || keyShaped.hasMatch(p)))
         '$code, $phase: ключ вместо текста «$t»',
   ];
 
@@ -128,7 +139,11 @@ void main() {
 
   /// Доски «Одной линии» и «Точек» читают уровни `loadString`, а он от 50 КБ уходит в изолят,
   /// которого поддельное время не ждёт: ждём доску настоящим временем.
-  Future<void> openWithRealTime(WidgetTester tester, Widget screen, Type board) async {
+  Future<void> openWithRealTime(
+    WidgetTester tester,
+    Widget screen,
+    Type board,
+  ) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -153,79 +168,122 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('🔴 «Вращение»: настройка, список видов и партия — на языке игрока', (tester) async {
-    final bad = <String>[];
-    for (final code in L.locales) {
-      await useLanguage(tester, code);
-      await open(tester, MentalRotationScreen(state: state));
-      expect(tester.takeException(), isNull, reason: '$code: раскладка настройки');
-      bad.addAll(faults(tester, code, 'настройка'));
-      await tapKey(tester, 'вид-заданий');
-      bad.addAll(faults(tester, code, 'список видов'));
-      await tapKey(tester, 'начать');
-      expect(tester.takeException(), isNull, reason: '$code: раскладка партии');
-      bad.addAll(faults(tester, code, 'партия'));
-    }
-    expect(bad, isEmpty);
-  });
-
-  testWidgets('🔴 «Пространственный ряд»: до показа и во время показа — на языке игрока', (tester) async {
-    final bad = <String>[];
-    for (final code in L.locales) {
-      await useLanguage(tester, code);
-      await open(tester, SpatialSpanScreen(state: state));
-      expect(tester.takeException(), isNull, reason: '$code: раскладка до показа');
-      bad.addAll(faults(tester, code, 'до показа'));
-      await tapKey(tester, 'показать-ряд');
-      expect(tester.takeException(), isNull, reason: '$code: раскладка показа');
-      bad.addAll(faults(tester, code, 'показ'));
-      // Показ идёт таймером: доводим его до ввода, чтобы экран не ушёл из пробы с живым таймером.
-      await tester.pump(const Duration(seconds: 10));
-      bad.addAll(faults(tester, code, 'ввод'));
-    }
-    expect(bad, isEmpty);
-  });
-
-  testWidgets('🔴 «Лаборатория»: описания ступеней всех четырёх упражнений и партия — на языке игрока',
-      (tester) async {
-    final bad = <String>[];
-    for (final code in L.locales) {
-      await useLanguage(tester, code);
-      await open(tester, SpatialLabScreen(state: state));
-      for (final mode in LabMode.values) {
-        await tapKey(tester, 'упражнение-${mode.name}');
-        expect(tester.takeException(), isNull, reason: '$code: раскладка настройки ${mode.name}');
-        bad.addAll(faults(tester, code, 'настройка ${mode.name}'));
+  testWidgets(
+    '🔴 «Вращение»: настройка, список видов и партия — на языке игрока',
+    (tester) async {
+      final bad = <String>[];
+      for (final code in L.locales) {
+        await useLanguage(tester, code);
+        await open(tester, MentalRotationScreen(state: state));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$code: раскладка настройки',
+        );
+        bad.addAll(faults(tester, code, 'настройка'));
+        await tapKey(tester, 'hub-mode-mixed');
+        bad.addAll(faults(tester, code, 'список видов'));
+        await tapKey(tester, 'начать');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$code: раскладка партии',
+        );
+        bad.addAll(faults(tester, code, 'партия'));
       }
-      await tapKey(tester, 'начать-ступень');
-      expect(tester.takeException(), isNull, reason: '$code: раскладка партии');
-      bad.addAll(faults(tester, code, 'партия'));
-    }
-    expect(bad, isEmpty);
-  });
+      expect(bad, isEmpty);
+    },
+  );
 
-  testWidgets('🔴 «Одна линия» и «Соедини точки»: партия и решение — на языке игрока', (tester) async {
-    final bad = <String>[];
-    for (final code in L.locales) {
-      await useLanguage(tester, code);
-      for (final (name, screen, board) in [
-        ('одна линия', OneLineScreen(state: state) as Widget, OneLineBoard),
-        ('точки', DotsConnectScreen(state: state) as Widget, DotsBoard),
-      ]) {
-        await openWithRealTime(tester, screen, board);
-        if (board == OneLineBoard) {
-          bad.addAll(faults(tester, code, '$name, настройки'));
-          await tapKey(tester, 'game-start');
+  testWidgets(
+    '🔴 «Пространственный ряд»: до показа и во время показа — на языке игрока',
+    (tester) async {
+      final bad = <String>[];
+      for (final code in L.locales) {
+        await useLanguage(tester, code);
+        await open(tester, SpatialSpanScreen(state: state));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$code: раскладка до показа',
+        );
+        bad.addAll(faults(tester, code, 'до показа'));
+        await tapKey(tester, 'показать-ряд');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$code: раскладка показа',
+        );
+        bad.addAll(faults(tester, code, 'показ'));
+        // Показ идёт таймером: доводим его до ввода, чтобы экран не ушёл из пробы с живым таймером.
+        await tester.pump(const Duration(seconds: 10));
+        bad.addAll(faults(tester, code, 'ввод'));
+      }
+      expect(bad, isEmpty);
+    },
+  );
+
+  testWidgets(
+    '🔴 «Лаборатория»: описания ступеней всех четырёх упражнений и партия — на языке игрока',
+    (tester) async {
+      final bad = <String>[];
+      for (final code in L.locales) {
+        await useLanguage(tester, code);
+        await open(tester, SpatialLabScreen(state: state));
+        for (final mode in LabMode.values) {
+          await tapKey(tester, 'упражнение-${mode.name}');
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '$code: раскладка настройки ${mode.name}',
+          );
+          bad.addAll(faults(tester, code, 'настройка ${mode.name}'));
         }
-        expect(find.byType(board), findsOneWidget, reason: '$code, $name: экран дошёл до доски');
-        expect(tester.takeException(), isNull, reason: '$code, $name: раскладка партии');
-        bad.addAll(faults(tester, code, '$name, партия'));
-        // «Показать решение» ставит на экран кнопку перехода дальше — её подпись тоже из словаря.
-        await tester.tap(find.byTooltip(L.t('puzzleShowSolution')).first);
-        await tester.pump();
-        bad.addAll(faults(tester, code, '$name, решение показано'));
+        await tapKey(tester, 'начать-ступень');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$code: раскладка партии',
+        );
+        bad.addAll(faults(tester, code, 'партия'));
       }
-    }
-    expect(bad, isEmpty);
-  });
+      expect(bad, isEmpty);
+    },
+  );
+
+  testWidgets(
+    '🔴 «Одна линия» и «Соедини точки»: партия и решение — на языке игрока',
+    (tester) async {
+      final bad = <String>[];
+      for (final code in L.locales) {
+        await useLanguage(tester, code);
+        for (final (name, screen, board) in [
+          ('одна линия', OneLineScreen(state: state) as Widget, OneLineBoard),
+          ('точки', DotsConnectScreen(state: state) as Widget, DotsBoard),
+        ]) {
+          await openWithRealTime(tester, screen, board);
+          if (board == OneLineBoard) {
+            bad.addAll(faults(tester, code, '$name, настройки'));
+            await tapKey(tester, 'game-start');
+          }
+          expect(
+            find.byType(board),
+            findsOneWidget,
+            reason: '$code, $name: экран дошёл до доски',
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '$code, $name: раскладка партии',
+          );
+          bad.addAll(faults(tester, code, '$name, партия'));
+          // «Показать решение» ставит на экран кнопку перехода дальше — её подпись тоже из словаря.
+          await tester.tap(find.byTooltip(L.t('puzzleShowSolution')).first);
+          await tester.pump();
+          bad.addAll(faults(tester, code, '$name, решение показано'));
+        }
+      }
+      expect(bad, isEmpty);
+    },
+  );
 }

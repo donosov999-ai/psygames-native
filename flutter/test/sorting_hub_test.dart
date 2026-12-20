@@ -130,7 +130,7 @@ void main() {
     expect((popped! as HubCardTap).route, '/games/nut-sort');
   });
 
-  testWidgets('all 12 solo games open a home and retain their exact native launch route', (tester) async {
+  testWidgets('all 13 solo games open a home and retain their exact native launch route', (tester) async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'kids',
       'psygames_goods_sort_level___shared__': '7',
@@ -145,7 +145,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
-    expect(SortingHubScreen.homeRoutes, hasLength(12));
+    expect(SortingHubScreen.homeRoutes, hasLength(13));
     for (final route in SortingHubScreen.homeRoutes) {
       expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
       final result = nav.currentState!.push<HubCardTap>(

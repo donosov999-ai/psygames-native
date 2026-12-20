@@ -1,5 +1,11 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/anagrams/board.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/games/cloze/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
@@ -30,6 +36,31 @@ const _words = 'words_hub_trail_ru_en';
 const _profile = 'nzt48';
 const _story = 'story-recall/standard/l1';
 const _fluency = 'phonemic-fluency/letter/60s';
+const _captureDir = String.fromEnvironment('PSYGAMES_WORDS_CAPTURE_DIR');
+
+Future<void> _capture(WidgetTester t, GlobalKey frame, String name) async {
+  if (_captureDir.isEmpty) return;
+  await t.runAsync(() async {
+    await Future.wait([
+      for (final element in find.byType(Image).evaluate())
+        if ((element.widget as Image).image is AssetImage ||
+            (element.widget as Image).image is ExactAssetImage)
+          precacheImage((element.widget as Image).image, element),
+    ]);
+    await t.pump();
+    final boundary =
+        frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('$_captureDir/$name.png');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(data!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
 
 Future<void> _until(WidgetTester t, String key) async {
   final widget = find.byKey(Key(key));
@@ -70,14 +101,27 @@ Future<void> _walk(WidgetTester t) async {
 }
 
 void main() {
-  setUpAll(() async => L.load('ru'));
+  setUpAll(() async {
+    await L.load('ru');
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    final font = File('/System/Library/Fonts/Supplemental/Arial.ttf');
+    if (font.existsSync()) {
+      final bytes = (await font.readAsBytes()).buffer.asByteData();
+      for (final family in ['Roboto', '.SF Pro Text']) {
+        await (FontLoader(family)..addFont(Future.value(bytes))).load();
+      }
+    }
+  });
 
   Future<NavigatorState> open(
     WidgetTester t,
     SharedState s,
     String hub,
-    String route,
-  ) async {
+    String route, {
+    GlobalKey? captureFrame,
+  }) async {
     final resolve = LevelTransition.resolve;
     final time = gameWallMs;
     final effects = LevelResult.effects;
@@ -94,7 +138,17 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final key = GlobalKey<NavigatorState>();
-    await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
+    final frame = captureFrame ?? GlobalKey();
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          navigatorKey: key,
+          home: const Scaffold(),
+        ),
+      ),
+    );
     final nav = key.currentState!;
     final tapped = nav.push<HubCardTap>(
       MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(s)),
@@ -116,6 +170,11 @@ void main() {
     );
     await _until(t, 'hub-trail-settings');
     await t.pumpAndSettle();
+    await _capture(
+      t,
+      frame,
+      route == '/games/words-trail' ? 'words-map' : 'languages-map',
+    );
     return nav;
   }
 
@@ -132,11 +191,13 @@ void main() {
         deck: 'keep exact SRS bytes',
       });
       final state = await SharedState.open();
+      final frame = GlobalKey();
       final nav = await open(
         t,
         state,
         '/games/words-hub',
         '/games/words-trail',
+        captureFrame: frame,
       );
       Future<void> start(String key) async {
         await _tap(t, 'language-trail-start');
@@ -152,22 +213,42 @@ void main() {
 
       await _tap(t, 'hub-trail-settings');
       await t.pumpAndSettle();
+      await _capture(t, frame, 'words-settings-default');
       final options = t
           .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
           .toList();
       expect(options, hasLength(7));
-      for (final option in options) {
+      bool typingGame(CheckboxListTile option) {
         final id = option.key.toString();
-        expect(option.value, isTrue);
-        if (id.contains('/games/story-recall') ||
-            id.contains('/games/phonemic-fluency')) {
-          continue;
-        }
+        return id.contains('/games/story-recall') ||
+            id.contains('/games/phonemic-fluency');
+      }
+
+      for (final option in options) {
+        expect(option.value, typingGame(option) ? isFalse : isTrue);
+      }
+      for (final option in options.where(typingGame)) {
         final item = find.byKey(option.key!);
         await t.ensureVisible(item);
         await t.tap(item);
         await t.pump();
       }
+      for (final option in options.where((option) => !typingGame(option))) {
+        final item = find.byKey(option.key!);
+        await t.ensureVisible(item);
+        await t.tap(item);
+        await t.pump();
+      }
+      expect(
+        t
+            .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+            .where((option) => option.value == true)
+            .map((option) => option.key.toString()),
+        unorderedEquals([
+          contains('/games/story-recall'),
+          contains('/games/phonemic-fluency'),
+        ]),
+      );
       await _tap(t, 'trail-settings-apply');
       await t.pumpAndSettle();
       await start('pf-input');
@@ -231,6 +312,60 @@ void main() {
       expect(state.get('psygames_phonemic_fluency_level_nzt48'), '6');
       nav.pop();
       await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Words saves a bilingual pair and passes it to the running game',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': _profile,
+      });
+      final state = await SharedState.open();
+      final frame = GlobalKey();
+      await open(
+        t,
+        state,
+        '/games/words-hub',
+        '/games/words-trail',
+        captureFrame: frame,
+      );
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pump();
+      final toggle = find.byKey(const Key('words-trail-bilingual'));
+      await t.ensureVisible(toggle);
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(toggle).value, isFalse);
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(
+        state.get(SharedState.gamePreferenceKey('words_trail_bilingual_v1')),
+        '1',
+      );
+      final second = find.byKey(const Key('words-trail-lang2-es'));
+      await t.ensureVisible(second);
+      await t.pumpAndSettle();
+      await t.tap(second.hitTestable());
+      await t.pumpAndSettle();
+      await t.tap(find.text('DE').last);
+      await t.pumpAndSettle();
+      expect(
+        state.get(SharedState.gamePreferenceKey('words_trail_second_v1')),
+        'de',
+      );
+      await _capture(t, frame, 'words-map-bilingual-en-de');
+      await _tap(t, 'language-trail-start');
+      await t.pumpAndSettle();
+      await _capture(t, frame, '01b-vocab-srs-bilingual-en-de');
+      expect(find.byType(VocabSrsScreen), findsOneWidget);
+      expect(GamePreset.str('sourceLang'), 'ru');
+      expect(GamePreset.str('targetLang'), 'en');
+      expect(GamePreset.str('lang2'), 'de');
+      expect(GamePreset.str('bilingual'), '1');
     },
   );
 
@@ -369,6 +504,9 @@ void main() {
       'psygames_active_profile': _profile,
     });
     final state = await SharedState.open();
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     addTearDown(() {
       GameRules.currentRoute = null;
       GamePreset.clear();
@@ -381,8 +519,13 @@ void main() {
       TrailMode.lexical: LexicalDecisionScreen,
       TrailMode.cloze: ClozeScreen,
     };
-    expect(course.stages.map((stage) => stage.mode).toSet(), screens.keys.toSet());
-    for (final stage in course.stages) {
+    expect(
+      course.stages.map((stage) => stage.mode).toSet(),
+      screens.keys.toSet(),
+    );
+    final frame = GlobalKey();
+    final captured = <TrailMode>{};
+    for (final (index, stage) in course.stages.indexed) {
       final route = wordCourseGameRoute(stage, base: 'ru', target: 'en');
       final uri = Uri.parse(route);
       GameRules.currentRoute = route;
@@ -392,15 +535,32 @@ void main() {
         'ladderGame': _words,
         'trailTask': languageCourseTaskId(stage.key),
       });
-      await t.pumpWidget(MaterialApp(
-        theme: applyUiTemplate(
-          classicShellTheme(Brightness.light),
-          UiTemplate.aurora,
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: frame,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: applyUiTemplate(
+              classicShellTheme(Brightness.light),
+              UiTemplate.aurora,
+            ),
+            home: HybridApp.native[HybridApp.routeOf(route)]!(state),
+          ),
         ),
-        home: HybridApp.native[HybridApp.routeOf(route)]!(state),
-      ));
+      );
       await t.pumpAndSettle();
-      expect(find.byType(screens[stage.mode]!), findsOneWidget, reason: stage.key);
+      if (captured.add(stage.mode)) {
+        await _capture(
+          t,
+          frame,
+          '${(index + 1).toString().padLeft(2, '0')}-${stage.mode.id}',
+        );
+      }
+      expect(
+        find.byType(screens[stage.mode]!),
+        findsOneWidget,
+        reason: stage.key,
+      );
       expect(uri.path, '/games/${stage.mode.id}', reason: stage.key);
       expect(find.byKey(const Key('trail-stimulus')), findsNothing);
       expect(find.byKey(const Key('game-bar-aurora')), findsOneWidget);
@@ -410,6 +570,87 @@ void main() {
         expect(find.byKey(const Key('semantic-card-0')), findsOneWidget);
         expect(find.byKey(const Key('game-favorite')), findsNothing);
       }
+      if (stage.mode == TrailMode.anagrams) {
+        final prompt = course.prompts(stage, 'en', 'ru').first;
+        expect(
+          find.byKey(const Key('anagram-translation-hint')),
+          findsOneWidget,
+          reason: stage.key,
+        );
+        expect(find.text(prompt.text), findsOneWidget, reason: stage.key);
+        final board = t.widget<AnagramBoard>(find.byType(AnagramBoard));
+        expect(board.target, prompt.answer, reason: stage.key);
+        expect(board.letters, prompt.options, reason: stage.key);
+        final used = <int>{};
+        for (final letter in prompt.answer.characters) {
+          final index = board.letters.indexed
+              .firstWhere(
+                (entry) => entry.$2 == letter && !used.contains(entry.$1),
+              )
+              .$1;
+          used.add(index);
+          await t.tap(find.byKey(ValueKey('letter-$index')));
+          await t.pump();
+        }
+        await t.pumpAndSettle();
+        final next = course.prompts(stage, 'en', 'ru')[1].text;
+        expect(find.text(next), findsOneWidget, reason: stage.key);
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+    final additional =
+        <({String route, String task, String name, String ready})>[
+          (
+            route: '/games/anagrams?sourceLang=ru&targetLang=en&lang2=de&bilingual=1',
+            task: 'language-course/anagrams/regular/market-labels',
+            name: '03b-anagrams-bilingual-en-de',
+            ready: 'anagram-translation-hint',
+          ),
+          (
+            route: '/games/phonemic-fluency?pfMode=letter&duration=60&targetLang=en',
+            task: _fluency,
+            name: '09-phonemic-fluency',
+            ready: 'pf-input',
+          ),
+          (
+            route: '/games/story-recall?targetLang=en',
+            task: _story,
+            name: '10-story-recall',
+            ready: 'story-read-done',
+          ),
+        ];
+    for (final item in additional) {
+      final uri = Uri.parse(item.route);
+      GameRules.currentRoute = item.route;
+      GamePreset.set({
+        ...uri.queryParameters,
+        'auto': '1',
+        'ladderGame': _words,
+        'trailTask': item.task,
+      });
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: frame,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: applyUiTemplate(
+              classicShellTheme(Brightness.light),
+              UiTemplate.aurora,
+            ),
+            home: HybridApp.native[HybridApp.routeOf(item.route)]!(state),
+          ),
+        ),
+      );
+      await _until(t, item.ready);
+      await t.pumpAndSettle();
+      await _capture(t, frame, item.name);
+      if (item.name == '03b-anagrams-bilingual-en-de') {
+        final board = t.widget<AnagramBoard>(find.byType(AnagramBoard));
+        expect(board.target, 'BREAD');
+        expect(board.hint, 'хлеб');
+      }
+      expect(find.byKey(const Key('game-bar-aurora')), findsOneWidget);
+      expect(find.byKey(const Key('game-pause')), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
     }
   });

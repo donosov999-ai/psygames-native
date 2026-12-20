@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+
+import '../../../shell/game_shell.dart';
+import '../../../shell/l10n.dart';
+import '../../../shell/lesson.dart';
+import '../../../shell/lesson_player.dart';
+import '../../../shell/level_ladder.dart';
+import '../../../shell/setup_scroll.dart';
+import '../../../shell/shared_level_store.dart';
+import '../../../shell/shared_state.dart';
+import '../../languages/lang_names.dart';
+import '../../languages/lang_picker.dart';
+import '../board.dart';
+import 'model.dart';
+import 'runtime.dart';
+
+String anagramCourseTitle(AnagramCourseKind kind) => switch (kind) {
+  AnagramCourseKind.native => L.t('anagramNativeCourse'),
+  AnagramCourseKind.foreign => L.t('anagramForeignCourse'),
+};
+
+String anagramCourseDescription(AnagramCourseKind kind) => switch (kind) {
+  AnagramCourseKind.native => L.t('anagramNativeCourseDesc'),
+  AnagramCourseKind.foreign => L.t('anagramForeignCourseDesc'),
+};
+
+class AnagramCourseScreen extends StatefulWidget {
+  const AnagramCourseScreen({
+    super.key,
+    required this.state,
+    required this.kind,
+  });
+
+  final SharedState state;
+  final AnagramCourseKind kind;
+
+  @override
+  State<AnagramCourseScreen> createState() => _AnagramCourseScreenState();
+}
+
+class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
+  static const _languages = [
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'it',
+    'ja',
+    'ko',
+    'pt',
+    'ru',
+  ];
+
+  late String _base;
+  late String _target;
+  String _second = 'es';
+  bool _bilingual = false;
+  late LevelLadder _ladder;
+  LangNames _names = LangNames.empty;
+  bool _busy = false;
+  bool _empty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _base = _languages.contains(widget.state.language)
+        ? widget.state.language
+        : 'en';
+    _target = widget.kind == AnagramCourseKind.native
+        ? _base
+        : (_base == 'en' ? 'es' : 'en');
+    if (_target == _second) _second = _target == 'es' ? 'de' : 'es';
+    _ladder = _newLadder();
+    _load();
+    LangNames.load().then((names) {
+      if (mounted) setState(() => _names = names);
+    });
+  }
+
+  AnagramCourseConfig get _config => AnagramCourseConfig(
+    kind: widget.kind,
+    baseLanguage: _base,
+    targetLanguage: _target,
+    secondLanguage: _bilingual ? _second : null,
+  );
+
+  LevelLadder _newLadder() => LevelLadder(
+    gameId: _config.progressId,
+    store: SharedLevelStore(widget.state),
+  );
+
+  Future<void> _load() => _ladder.load();
+
+  Future<void> _changed(VoidCallback change) async {
+    setState(change);
+    _empty = false;
+    _ladder = _newLadder();
+    await _load();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openLesson() async {
+    final config = _config;
+    final content = await AnagramCourseContent.load(config);
+    final deal = await content.deal(_ladder.level) ?? await content.deal(1);
+    if (!mounted || deal == null) return;
+    final target = deal.targets.first.toUpperCase();
+    LessonUsed.mark();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LessonPlayerScreen(
+          title: anagramCourseTitle(widget.kind),
+          steps: [
+            LessonStep(
+              text: anagramCourseDescription(widget.kind),
+              payload: target,
+            ),
+            LessonStep(text: L.t('anagramClassicIntroDesc'), payload: target),
+          ],
+          board: (context, side, shown) => AnagramBoard(
+            target: target,
+            letters: target.characters.toList(),
+            picked: const [],
+            fieldHeight: side,
+            hint: deal.translations[deal.targets.first],
+            onPick: (_) {},
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _start() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final config = _config..validate();
+      final content = await AnagramCourseContent.load(config);
+      final deal = await content.deal(_ladder.level);
+      if (!mounted) return;
+      if (deal == null) {
+        setState(() => _empty = true);
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => anagramCourseGame(widget.state, config, deal),
+        ),
+      );
+      if (!mounted) return;
+      await _load();
+      if (mounted) setState(() {});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GameShell(
+      title: anagramCourseTitle(widget.kind),
+      allowPause: false,
+      onLesson: _openLesson,
+      startAction: GameStartAction(onTap: _busy ? null : _start),
+      hud: [
+        HudItem(
+          label: L.t('level'),
+          value: '${_ladder.level}',
+          icon: Icons.flag_outlined,
+        ),
+      ],
+      field: (context, height) => SetupScroll(
+        height: height,
+        onStart: null,
+        shellOwnsStart: true,
+        children: [
+          GameSetupLead.ranked(
+            slug: 'anagrams',
+            icon: Icons.shuffle_rounded,
+            ladder: _ladder,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(
+            anagramCourseDescription(widget.kind),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 16),
+          if (widget.kind == AnagramCourseKind.foreign) ...[
+            LangDropdown(
+              key: const Key('anagram-course-base'),
+              keyPrefix: 'anagram-course-base',
+              langs: _languages,
+              value: _base,
+              label: _names.label,
+              onChanged: (language) => _changed(() {
+                _base = language;
+                if (_target == _base) {
+                  _target = _base == 'en' ? 'es' : 'en';
+                }
+                if (_second == _base) _second = _target == 'es' ? 'de' : 'es';
+              }),
+            ),
+            const SizedBox(height: 12),
+          ],
+          LangDropdown(
+            key: const Key('anagram-course-target'),
+            keyPrefix: 'anagram-course-target',
+            langs: [
+              for (final language in _languages)
+                if (widget.kind == AnagramCourseKind.native ||
+                    language != _base)
+                  language,
+            ],
+            value: _target,
+            label: _names.label,
+            onChanged: (language) => _changed(() {
+              _target = language;
+              if (_second == _target) _second = _target == 'es' ? 'de' : 'es';
+            }),
+          ),
+          if (widget.kind == AnagramCourseKind.foreign) ...[
+            SwitchListTile(
+              key: const Key('anagram-course-bilingual'),
+              title: Text(L.t('bilingualMode')),
+              value: _bilingual,
+              onChanged: (value) => _changed(() => _bilingual = value),
+            ),
+            if (_bilingual)
+              LangDropdown(
+                key: const Key('anagram-course-second'),
+                keyPrefix: 'anagram-course-second',
+                langs: [
+                  for (final language in _languages)
+                    if (language != _base && language != _target) language,
+                ],
+                value: _second,
+                label: _names.label,
+                onChanged: (language) => _changed(() => _second = language),
+              ),
+          ],
+          if (_empty)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                L.t('pgStudyNoWordsFitThisRound'),
+                key: const Key('anagram-course-empty'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -80,6 +80,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
     return switch (widget.mode) {
       AnagramMode.all => L.t('anagramAllWordsLvlParams'),
       AnagramMode.square => L.t('anagramSquareLvlParams'),
+      AnagramMode.guess => L.t('anagramGuessHint'),
       AnagramMode.cross => L.f('anagramsLvlParamsFree', args),
       AnagramMode.classic =>
         p.wordSec > 0
@@ -91,6 +92,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
   String get _pass => switch (widget.mode) {
     AnagramMode.all => L.t('anagramAllWordsPass'),
     AnagramMode.square => L.t('anagramSquarePass'),
+    AnagramMode.guess => L.t('anagramGuessHint'),
     AnagramMode.cross || AnagramMode.classic => L.t('anagramsPass'),
   };
 
@@ -99,6 +101,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
     AnagramMode.all => L.t('anagramAllWordsHint'),
     AnagramMode.cross => L.t('anagramCrosswordHint'),
     AnagramMode.square => L.t('anagramSquareHint'),
+    AnagramMode.guess => L.t('anagramGuessHint'),
   };
 
   void _pickMode(AnagramMode mode) {
@@ -123,8 +126,13 @@ class _AnagramSetupState extends State<AnagramSetup> {
           icon: Icons.shuffle_rounded,
           preview: AnagramSetupExample(
             key: ValueKey((
-              widget.state.activeProfile, widget.mode, widget.level,
-              widget.lang, widget.bilingual, widget.secondLang, widget.theme,
+              widget.state.activeProfile,
+              widget.mode,
+              widget.level,
+              widget.lang,
+              widget.bilingual,
+              widget.secondLang,
+              widget.theme,
             )),
             state: widget.state,
             mode: widget.mode,
@@ -206,7 +214,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
           SetupChoice<AnagramMode>(
             label: L.t('mode'),
             options: [
-              for (final mode in anagramModesInOrder)
+              for (final mode in anagramSwitchModes)
                 (
                   mode,
                   anagramModeName(mode),

@@ -92,29 +92,32 @@ void main() {
     expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
   });
 
-  testWidgets('an otherwise solved Schulte after the walkthrough is not a new level', (tester) async {
-    await open(tester);
-    await tester.tap(find.byKey(const Key('game-lesson')));
-    await tester.pumpAndSettle();
-    // Уровень 1: «Урок» сначала спрашивает — разбор или пробный заход (мягкий старт).
-    await tester.tap(find.byKey(const Key('schulte-demo-option')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('lesson-close')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('game-start')));
-    await tester.pump();
-    for (var step = 0; step < 25; step++) {
-      await tester.tap(cellWith(tester, target(tester)));
+  testWidgets(
+    'an otherwise solved Schulte after the walkthrough is not a new level',
+    (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('game-lesson')));
+      await tester.pumpAndSettle();
+      // Уровень 1: «Урок» сначала спрашивает — разбор или пробный заход (мягкий старт).
+      await tester.tap(find.byKey(const Key('schulte-demo-option')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('lesson-close')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
       await tester.pump();
-    }
-    final result = tester.widget<LevelResult>(find.byType(LevelResult));
-    expect(result.report, isNotNull);
-    expect(find.byKey(const Key('level-result-stars')), findsNothing);
-    final ladder = LevelLadder.current!;
-    expect(ladder.level, 1);
-    expect(ladder.lastUnlock, isNull);
-    expect(await ladder.stars(), isEmpty);
-  });
+      for (var step = 0; step < 25; step++) {
+        await tester.tap(cellWith(tester, target(tester)));
+        await tester.pump();
+      }
+      final result = tester.widget<LevelResult>(find.byType(LevelResult));
+      expect(result.report, isNotNull);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
+      final ladder = LevelLadder.current!;
+      expect(ladder.level, 1);
+      expect(ladder.lastUnlock, isNull);
+      expect(await ladder.stars(), isEmpty);
+    },
+  );
 
   testWidgets(
     'зарядка: настоящий проход таблицы сохраняет L2 после закрытия экрана',
@@ -138,9 +141,15 @@ void main() {
         await tester.pump();
       }
       expect(find.textContaining(L.t('nextLabel')), findsOneWidget);
-      expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+      expect(
+        tester.widget<LevelResult>(find.byType(LevelResult)).report,
+        isNotNull,
+      );
       expect(find.byKey(const Key('level-result-stars')), findsNothing);
-      expect(state.get(SharedState.levelKey('schulte_table_warmup', 'nzt48')), '2');
+      expect(
+        state.get(SharedState.levelKey('schulte_table_warmup', 'nzt48')),
+        '2',
+      );
       expect(
         state.get(SharedState.levelKey('schulte_table', 'nzt48')),
         isNull,
@@ -169,7 +178,10 @@ void main() {
         '2',
         reason: 'не только ключ сохранён: экран действительно играет следующий уровень',
       );
-      expect(state.get(SharedState.levelKey('schulte_table_warmup', 'nzt48')), '2');
+      expect(
+        state.get(SharedState.levelKey('schulte_table_warmup', 'nzt48')),
+        '2',
+      );
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     },
   );
@@ -260,7 +272,9 @@ void main() {
     // уровень» той же кнопкой, 4-й без боя — строки «Босс устоял» в его итоге быть не должно.
     Future<void> playToEnd() async {
       // «Следующий» общего итога (e90a53d5) сразу раздаёт новую таблицу — «Начать» есть только в первый раз.
-      if (find.text(L.t('start')).evaluate().isNotEmpty) await tester.tap(find.text(L.t('start')));
+      if (find.text(L.t('start')).evaluate().isNotEmpty) {
+        await tester.tap(find.text(L.t('start')));
+      }
       await tester.pump();
       for (var i = 0; i < 200; i++) {
         if (target(tester) == L.t('storyDone')) break;
@@ -337,8 +351,8 @@ void main() {
       final timeUp = L.f('schulteResultTimeUp', {'limit': limit});
       final timer = find.byType(GameTimeStrip);
       await openAt(tester, 19);
-      await tester.ensureVisible(find.byKey(const Key('schulte-mode-speed')));
-      await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-speed')));
+      await tester.tap(find.byKey(const Key('hub-mode-speed')));
       await tester.pumpAndSettle();
       expect(find.text('${L.t('time')}: $limit'), findsOneWidget);
       expect(timer, findsNothing, reason: 'ход времени не показан до начала');
@@ -355,9 +369,16 @@ void main() {
       ); // ось 9: правило объявлено
       await tester.pump(const Duration(seconds: 148));
       expect(find.text(timeUp), findsNothing, reason: 'до лимита партия идёт');
-      expect(tester.widget<GameTimeStrip>(timer).progress.fraction, greaterThan(0.95));
+      expect(
+        tester.widget<GameTimeStrip>(timer).progress.fraction,
+        greaterThan(0.95),
+      );
       await tester.pump(const Duration(seconds: 2));
-      expect(timer, findsNothing, reason: 'на результате нет активного таймера');
+      expect(
+        timer,
+        findsNothing,
+        reason: 'на результате нет активного таймера',
+      );
       expect(
         find.text(timeUp),
         findsOneWidget,

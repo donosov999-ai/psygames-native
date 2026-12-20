@@ -63,6 +63,45 @@ defaults:
     working-directory: flutter
 
 jobs:
+  course_audit:
+    name: Анаграммы — полный аудит всех уровней
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ar, de, en, es, fr, it, ja, ko, pt, ru]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - name: Зависимости
+        run: flutter pub get
+      - name: Все уровни языка — отдельный чистый процесс
+        run: flutter test --no-pub --tags course-audit --dart-define=COURSE_AUDIT_LOCALES=${{ matrix.language }} test/anagram_course_audit_test.dart
+
+  course_ui:
+    name: Анаграммы — UI и кадры курса
+    # flutter_tester 3.47.5 на ubuntu-26.04 падает с segmentation fault после зелёных проб.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - name: Зависимости
+        run: flutter pub get
+      - name: Переводы — отдельный чистый процесс
+        run: flutter test --no-pub --tags course-ui test/anagram_course_translations_test.dart
+      - name: Кадры — отдельный чистый процесс
+        run: flutter test --no-pub --tags course-ui test/design/anagram_course_capture_test.dart
+
   probes:
     name: Пробы и анализатор
     runs-on: ubuntu-latest
@@ -186,7 +225,8 @@ jobs:
       - name: Восемь игр Судоку — реальные победы и сохранения после переноса
         run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/sudoku_counting_wave1_test.dart
       - name: Пробы — все зелёные
-        run: flutter test --reporter expanded
+        # Два флага не складываются: второй перекрывает первый. Нужно одно выражение.
+        run: flutter test --reporter expanded --exclude-tags 'course-audit || course-ui'
       # Практики — общий пакет с «Умным будильником» (packages/practice_kit): ядро,
       # каталог, вибрация с нативной частью. Его пробы — здесь же: починка пакета
       # уходит в оба приложения, и проверяться должна до слияния, а не после.

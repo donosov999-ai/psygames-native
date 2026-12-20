@@ -498,6 +498,14 @@
       "light": "assets/hub_art/light/anagrams.webp",
       "dark": "assets/hub_art/dark/anagrams.webp"
     },
+    "/games/anagrams?course=native": {
+      "light": "assets/hub_art/light/anagrams-trail-native.webp",
+      "dark": "assets/hub_art/dark/anagrams-trail-native.webp"
+    },
+    "/games/anagrams?course=foreign": {
+      "light": "assets/hub_art/light/anagrams-trail-foreign.webp",
+      "dark": "assets/hub_art/dark/anagrams-trail-foreign.webp"
+    },
     "/games/phonemic-fluency": {
       "light": "assets/hub_art/light/phonemic-fluency.webp",
       "dark": "assets/hub_art/dark/phonemic-fluency.webp"
@@ -533,6 +541,10 @@
     "/games/hearing-hub": {
       "light": "assets/hub_art/light/hearing-hub.webp",
       "dark": "assets/hub_art/dark/hearing-hub.webp"
+    },
+    "/games/card-solitaire": {
+      "light": "assets/hub_art/light/card-solitaire.webp",
+      "dark": "assets/hub_art/dark/card-solitaire.webp"
     }
   }
 }

@@ -53,6 +53,26 @@ abstract final class MemoryStimulusPalette {
   static const secondaryMarker = Color(0xFF9A5A00);
 }
 
+/// Fixed marks for the word-guessing game; they carry letter state rather than
+/// the shell's generic success/failure feedback.
+abstract final class GuessGamePalette {
+  static const exact = Color(0xFF0F8C83);
+  static const present = Color(0xFF7A5BD0);
+}
+
+/// Fixed card-stock, ink and suit colours. The deck is a game stimulus and does
+/// not change with the selected shell theme.
+abstract final class SolitairePalette {
+  static const hint = Color(0xFFB45309);
+  static const red = Color(0xFFC62839);
+  static const black = Color(0xFF1E2230);
+  static const glow = Color(0xFFFFC233);
+  static const shadow = Color(0x33000000);
+  static const back = [Color(0xFF5B3FC4), Color(0xFF2A1B6E)];
+  static const backEdge = Color(0x55FFFFFF);
+  static const face = Color(0xFFFFFDF7);
+}
+
 /// 🎨 СМЫСЛОВЫЕ ЦВЕТА ИГР — ОДИН ИСТОЧНИК НА ВСЁ ПРИЛОЖЕНИЕ (дизайн «Аврора», план 28.10.2026, задача ed1cc06d).
 ///
 /// Игра не пишет `Color(0xFF22C55E)` для «верно» — она берёт `GameColors.of(context).correct`. Тогда смена
@@ -109,7 +129,8 @@ class GameColors extends ThemeExtension<GameColors> {
   );
 
   /// Shared crystal board surfaces. Individual games still own stimulus colors.
-  static GameColors crystalBoard(GameColors base, Brightness brightness) => brightness == Brightness.dark
+  static GameColors crystalBoard(GameColors base, Brightness brightness) =>
+      brightness == Brightness.dark
       ? base.copyWith(
           cell: const Color(0xFF061E32),
           cellAlt: const Color(0xFF0A2C42),
@@ -284,7 +305,8 @@ class GameColors extends ThemeExtension<GameColors> {
   );
 
   /// Набор «Авроры» под яркость темы — для регистрации в `ThemeData.extensions` шаблона.
-  static GameColors aurora(Brightness b) => b == Brightness.dark ? auroraDark : auroraLight;
+  static GameColors aurora(Brightness b) =>
+      b == Brightness.dark ? auroraDark : auroraLight;
 
   static GameColors of(BuildContext context) {
     final t = Theme.of(context);
@@ -468,9 +490,9 @@ class ChromePalette {
     petRing: Color(0xFFA06BFF),
   );
 
-  static ChromePalette of(bool dark) => dark ? ChromePalette.dark : ChromePalette.light;
+  static ChromePalette of(bool dark) =>
+      dark ? ChromePalette.dark : ChromePalette.light;
 }
-
 
 /*
  * 🔴 ЦВЕТА ПИЛОТА CODEX «СТЕКЛО И КАМНИ» (31.10) — выбор Дениса: «красиво, чего тебе не удавалось».
@@ -522,19 +544,51 @@ class ChromePilot {
   static const navLightBacking = Color(0x78FFFFFF);
 
   /// Подложка шапки и нижнего ряда (поверх картинки `*_chrome_glass`).
-  static const chromeDark = [Color(0xF04A7482), Color(0xF01A4157), Color(0xF0082135), Color(0xF0193C4C)];
-  static const chromeLight = [Color(0xFFFDF9F0), Color(0xFFF4E9D7), Color(0xFFE9DCC8), Color(0xFFFBF5E9)];
+  static const chromeDark = [
+    Color(0xF04A7482),
+    Color(0xF01A4157),
+    Color(0xF0082135),
+    Color(0xF0193C4C),
+  ];
+  static const chromeLight = [
+    Color(0xFFFDF9F0),
+    Color(0xFFF4E9D7),
+    Color(0xFFE9DCC8),
+    Color(0xFFFBF5E9),
+  ];
 
   /// Панели паузы и меню.
-  static const panelDark = [Color(0xEB5B8493), Color(0xF01B455D), Color(0xF0071B2D), Color(0xF00A2C46)];
-  static const panelLight = [Color(0xFFFFFFF9), Color(0xFFFAF3E7), Color(0xFFE9DDC9), Color(0xFFFFF9EB)];
+  static const panelDark = [
+    Color(0xEB5B8493),
+    Color(0xF01B455D),
+    Color(0xF0071B2D),
+    Color(0xF00A2C46),
+  ];
+  static const panelLight = [
+    Color(0xFFFFFFF9),
+    Color(0xFFFAF3E7),
+    Color(0xFFE9DDC9),
+    Color(0xFFFFF9EB),
+  ];
 
   /// Фон под картинкой боке (тёмная) и кремовый (светлая).
-  static const backdropDark = [Color(0xFF164A6B), Color(0xFF061B2C), Color(0xFF03121E)];
-  static const backdropLight = [Color(0xFFFFFCF4), Color(0xFFF5ECD9), Color(0xFFE9DAC0)];
+  static const backdropDark = [
+    Color(0xFF164A6B),
+    Color(0xFF061B2C),
+    Color(0xFF03121E),
+  ];
+  static const backdropLight = [
+    Color(0xFFFFFCF4),
+    Color(0xFFF5ECD9),
+    Color(0xFFE9DAC0),
+  ];
 
   /// Круглая кнопка в светлой теме (в тёмной — картинка `dark_round_button`).
-  static const ringLight = [Color(0xFFFFFFFF), Color(0xFFF8EFDF), Color(0xFFDFCFB8)];
+  static const ringLight = [
+    Color(0xFFFFFFFF),
+    Color(0xFFF8EFDF),
+    Color(0xFFDFCFB8),
+  ];
 
   /// Заливка стекла одним цветом.
   static const fillDark = Color(0xE8092339);

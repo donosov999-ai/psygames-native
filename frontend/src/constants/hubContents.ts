@@ -351,6 +351,9 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
      */
     { route: '/games/hanoi', icon: 'layers', nameKey: 'hanoi', descKey: 'hanoiDesc' },
     { route: '/games/tower-london', icon: 'git-branch', nameKey: 'towerLondon', descKey: 'towerLondonDesc' },
+    // «Косынка» (19.12.2026, решение Дениса: пасьянс — в «Сортировку»): раскладка по мастям и порядку.
+    // Только нативный экран — адрес в `nativeOnlyGames.ts`, экран в `flutter/lib/games/card_solitaire`.
+    { route: '/games/card-solitaire', icon: 'copy-outline', nameKey: 'cardSolitaire', descKey: 'cardSolitaireDesc' },
     { route: '/games/puzzles?mode=Flood', icon: 'water', nameKey: 'puzzlesFlood', descKey: 'puzzlesFloodDesc' },
     { route: '/games/puzzles?mode=Same%20Game', icon: 'albums', nameKey: 'puzzlesSameGame', descKey: 'puzzlesSameGameDesc' },
   ],

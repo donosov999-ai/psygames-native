@@ -6,6 +6,8 @@ import '../games/animal_queue/model.dart';
 import '../games/animal_queue/screen.dart' show AnimalQueueBoard;
 import '../games/cake_sort/board.dart';
 import '../games/cake_sort/level_bank.dart';
+import '../games/card_solitaire/klondike.dart';
+import '../games/card_solitaire/screen.dart' show KlondikeBoard, KlondikeSeeds;
 import '../games/dots_connect/board.dart';
 import '../games/dots_connect/level_bank.dart';
 import '../games/dots_connect/model.dart';
@@ -66,6 +68,23 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
       return _loadCakeTable(CakeSkin.cake);
     case '/games/pizza-sort':
       return _loadCakeTable(CakeSkin.pizza);
+    case '/games/card-solitaire':
+      final seeds = await KlondikeSeeds.load();
+      return (
+        lastLevel: null,
+        board: (level) {
+          final deal = seeds.forLevel(level);
+          return _fitBoard(
+            width: 390,
+            height: 420,
+            board: KlondikeBoard(
+              key: ValueKey('card-solitaire-preview-$level'),
+              game: Klondike.deal(deal.seed, drawCount: deal.draw),
+              height: 420,
+            ),
+          );
+        },
+      );
     case '/games/hanoi':
       return (
         lastLevel: null,

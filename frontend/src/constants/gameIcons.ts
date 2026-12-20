@@ -110,6 +110,7 @@ export const GAME_ICONS: Record<string, any> = {
  * её экрана, без текста). Читает выгрузка в приложение `flutter/tools/embed-game-icons.mjs`.
  */
 export const MODE_ICONS: Record<string, any> = {
+  '/games/card-solitaire': require('../../assets/images/game_icons/card_solitaire.webp'),
   '/games/puzzles?mode=Black%20Box': require('../../assets/images/game_icons/puzzle_blackbox.webp'),
   '/games/puzzles?mode=Bridges': require('../../assets/images/game_icons/puzzle_bridges.webp'),
   '/games/puzzles?mode=Cube': require('../../assets/images/game_icons/puzzle_cube.webp'),

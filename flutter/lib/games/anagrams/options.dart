@@ -4,13 +4,13 @@ import '../../shell/l10n.dart';
 const anagramThemes = ['all', 'animals', 'food', 'nature', 'home', 'transport'];
 
 String anagramThemeName(String theme) => switch (theme) {
-      'animals' => L.t('anagramTheme_animals'),
-      'food' => L.t('anagramTheme_food'),
-      'nature' => L.t('anagramTheme_nature'),
-      'home' => L.t('anagramTheme_home'),
-      'transport' => L.t('anagramTheme_transport'),
-      _ => L.t('anagramTheme_all'),
-    };
+  'animals' => L.t('anagramTheme_animals'),
+  'food' => L.t('anagramTheme_food'),
+  'nature' => L.t('anagramTheme_nature'),
+  'home' => L.t('anagramTheme_home'),
+  'transport' => L.t('anagramTheme_transport'),
+  _ => L.t('anagramTheme_all'),
+};
 
 class AnagramWordThemes {
   AnagramWordThemes._();

@@ -66,6 +66,7 @@ abstract final class StandaloneGameHomes {
     '/games/puzzles?mode=Same%20Game',
     '/games/animal-queue',
     '/games/kids-sort',
+    '/games/card-solitaire',
   };
 
   static const all = {

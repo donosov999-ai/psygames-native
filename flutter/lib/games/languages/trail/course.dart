@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../anagrams/learning_rounds.dart';
+import '../bilingual.dart';
 import '../json_asset.dart';
 
 enum TrailMode {
@@ -35,6 +36,7 @@ class TrailPrompt {
     this.translation,
     this.spoken,
     this.cardId,
+    this.language,
   });
 
   factory TrailPrompt.fromJson(Map<String, dynamic> json) => TrailPrompt(
@@ -44,6 +46,7 @@ class TrailPrompt {
     translation: json['translation'] as String?,
     spoken: json['spoken'] as String?,
     cardId: json['cardId'] as String?,
+    language: json['language'] as String?,
   );
 
   final String text;
@@ -52,6 +55,7 @@ class TrailPrompt {
   final String? translation;
   final String? spoken;
   final String? cardId;
+  final String? language;
 
   Map<String, Object?> toJson() => {
     'text': text,
@@ -60,6 +64,7 @@ class TrailPrompt {
     'translation': translation,
     'spoken': spoken,
     'cardId': cardId,
+    'language': ?language,
   };
 }
 
@@ -183,5 +188,46 @@ class LanguageTrailCourse {
           ),
       ],
     };
+  }
+
+  List<TrailPrompt> bilingualPrompts(
+    TrailStage stage,
+    String target,
+    String second,
+    String base,
+  ) {
+    if ({target, second, base}.length != 3) {
+      throw ArgumentError('Bilingual languages must be distinct');
+    }
+    TrailPrompt localize(TrailPrompt prompt, String language) => TrailPrompt(
+      text: prompt.text,
+      answer: prompt.answer,
+      options: prompt.options,
+      translation: prompt.translation,
+      spoken: prompt.spoken,
+      cardId: prompt.cardId,
+      language: language,
+    );
+    final byLanguage = {
+      target: [
+        for (final prompt in prompts(stage, target, base))
+          localize(prompt, target),
+      ],
+      second: [
+        for (final prompt in prompts(stage, second, base))
+          localize(prompt, second),
+      ],
+    };
+    final count = byLanguage.values.fold<int>(
+      0,
+      (total, prompts) => total + prompts.length,
+    );
+    return [
+      for (final entry in spreadByRow(byLanguage, count, [
+        target,
+        second,
+      ]).items)
+        entry.item,
+    ];
   }
 }
