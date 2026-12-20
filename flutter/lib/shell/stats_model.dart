@@ -148,7 +148,7 @@ String formatTime(double seconds) {
 }
 
 /// Модель — та же, что `statsModel` веба. [textSecondary] — серый цвет веб-темы (светлой или тёмной).
-Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, required String textSecondary}) {
+Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, required String textSecondary, bool includeAreaCounts = false}) {
   final lang = L.locale;
   final r = inp.rules;
   final profile = inp.profile;
@@ -179,6 +179,23 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
   }
   final sessionType = {for (final g in inp.games) g.sessionType: g.category};
   final areas = areaBreakdown(scoped, (t) => t is String ? sessionType[t] : null, r, inp.now);
+  const directions = [
+    'logic',
+    'memory',
+    'action',
+    'attention',
+    'intuition',
+    'recovery',
+  ];
+  final areaById = {for (final a in areas) a.area: a};
+  final balanceRows = includeAreaCounts
+      ? [
+          for (final id in directions)
+            areaById[id] ?? (area: id, sessions: 0, share: 0.0, trend: null),
+          for (final a in areas)
+            if (!directions.contains(a.area)) a,
+        ]
+      : areas;
 
   final history = buildTrainingHistory(
     [
@@ -268,13 +285,13 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
       'games': '$totalGames ${L.t('gamesPlayed')}',
       'time': '${formatTotal(totalTime)} ${L.t('inGameTime')}',
     },
-    'areas': areas.isEmpty
+    'areas': balanceRows.isEmpty
         ? null
         : {
             'title': L.t('areaBalanceTitle'),
             'hint': L.t('areaBalanceHint'),
             'rows': [
-              for (final a in areas)
+              for (final a in balanceRows)
                 () {
                   final pct = jsRound(a.share * 100);
                   final trendPct = a.trend == null ? null : jsRound(a.trend! * 100);
@@ -282,6 +299,7 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
                     'area': a.area,
                     'label': areaLabel(a.area),
                     'pct': pct,
+                    if (includeAreaCounts) 'sessions': a.sessions,
                     'text': '$pct% · ${a.sessions}',
                     'a11y': '${areaLabel(a.area)}: $pct%, ${a.sessions}',
                     'trend': trendPct != null && trendPct != 0

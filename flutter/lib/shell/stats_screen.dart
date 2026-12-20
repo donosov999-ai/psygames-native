@@ -14,7 +14,10 @@ import 'aurora_readability.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
 import 'shared_state.dart';
+import 'stats_activity.dart';
 import 'stats_model.dart';
+import 'stats_overview_widgets.dart';
+import 'streak_calendar_model.dart' show CalendarLocales;
 import 'training_history.dart' show Wall, deviceWall;
 import 'web_theme.dart';
 import 'weekly_rhythm.dart';
@@ -131,6 +134,7 @@ class _StatsScreenState extends State<StatsScreen> {
       inp,
       scopeAll: _scopeAll,
       textSecondary: key.grey,
+      includeAreaCounts: true,
     );
   }
 
@@ -175,6 +179,53 @@ class _StatsScreenState extends State<StatsScreen> {
     final labels = _map(m['labels']);
     final scope = _map(m['scope']);
     final primary = cssColor(m['primary'], accent);
+    final modern = ChromeArt.aurora(context) && _own0 ? _in : null;
+    final tab = _tab == 'games' && modern == null ? 'summary' : _tab;
+    void openShop() => (TabChromeHost.open ?? widget.onTab)('/shop');
+    final Widget content;
+    if (tab == 'history') {
+      content = _History(m: m, primary: primary, act: _act, onTab: widget.onTab);
+    } else if (modern != null && tab == 'games') {
+      final games = _list(m['games']);
+      content = ProgressEntryList(
+        key: const ValueKey('stats-games'),
+        padding: _scrollPad(context),
+        children: [
+          if (games.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                _s(_map(m['hero'])['time']),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: web.textSecondary),
+              ),
+            ),
+          for (final g in games)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _GameCard(g: g, modern: true),
+            ),
+          if (games.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(children: [
+                Text(_s(m['empty']), textAlign: TextAlign.center),
+                TextButton(onPressed: () => widget.onTab('/games'), child: Text(L.t('tabGames'))),
+              ]),
+            ),
+        ],
+      );
+    } else {
+      content = _Summary(
+        m: m,
+        primary: primary,
+        onChooseGame: ChromeArt.aurora(context) ? () => widget.onTab('/games') : null,
+        rhythmState: scope['isAll'] == true ? null : widget.state,
+        activity: modern == null ? null : _activity(modern),
+        loc: modern?.loc,
+        onShop: modern == null ? null : openShop,
+      );
+    }
     return Material(
       key: const ValueKey('stats-screen'),
       color: MainTabBackdrop.surfaceOf(context),
@@ -227,21 +278,20 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ),
                 ),
-              _ProgressShopEntry(
-                onTap: () => (TabChromeHost.open ?? widget.onTab)('/shop'),
-              ),
+              if (modern == null) _ProgressShopEntry(onTap: openShop),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: Row(
                   children: [
-                    for (final (id, key) in [
-                      ('summary', 'summary'),
-                      ('history', 'history'),
-                    ]) ...[
-                      if (id == 'history') const SizedBox(width: 8),
+                    for (final (index, (id, label)) in [
+                      ('summary', modern == null ? _s(labels['summary']) : ProgressCopy.overview),
+                      if (modern != null) ('games', L.t('tabGames')),
+                      ('history', _s(labels['history'])),
+                    ].indexed) ...[
+                      if (index > 0) const SizedBox(width: 8),
                       Expanded(
                         child: Semantics(
-                          selected: _tab == id,
+                          selected: tab == id,
                           button: true,
                           child: GestureDetector(
                             key: ValueKey('stats-tab-$id'),
@@ -252,15 +302,17 @@ class _StatsScreenState extends State<StatsScreen> {
                               constraints: const BoxConstraints(minHeight: 48),
                               alignment: Alignment.center,
                               decoration: ChromeArt.aurora(context)
-                                  ? _tab == id
+                                  ? tab == id
                                         ? BoxDecoration(
                                             image: ChromeArt.actionOn(context),
                                           )
+                                        : modern != null
+                                        ? progressSurface(context)
                                         : ChromeArt.panel(context)
                                   : BoxDecoration(
                                       border: Border(
                                         bottom: BorderSide(
-                                          color: _tab == id
+                                          color: tab == id
                                               ? primary
                                               : Colors.transparent,
                                           width: 3,
@@ -268,11 +320,12 @@ class _StatsScreenState extends State<StatsScreen> {
                                       ),
                                     ),
                               child: Text(
-                                _s(labels[key]),
+                                label,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: _tab == id
+                                  color: tab == id
                                       ? ChromeArt.aurora(context)
                                             ? ChromePilot.onGoldAction
                                             : primary
@@ -299,6 +352,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         scope['isAll'] != true,
                         primary,
                         () => _act('scope', [false]),
+                        quiet: modern != null,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -306,16 +360,17 @@ class _StatsScreenState extends State<StatsScreen> {
                       child: _scope(
                         context,
                         'stats-scope-all',
-                        _s(scope['all']),
+                        modern == null ? _s(scope['all']) : ProgressCopy.allProfiles,
                         scope['isAll'] == true,
                         primary,
                         () => _act('scope', [true]),
+                        quiet: modern != null,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (m['totalPlayed'] != null)
+              if (m['totalPlayed'] != null && (modern == null || tab != 'summary'))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
@@ -338,36 +393,29 @@ class _StatsScreenState extends State<StatsScreen> {
                         child: RefreshIndicator(
                           key: const ValueKey('stats-pull-refresh'),
                           onRefresh: _refresh,
-                          child: _tab == 'summary'
-                              ? _Summary(
-                                  m: m,
-                                  primary: primary,
-                                  onChooseGame: () => widget.onTab('/games'),
-                                  rhythmState: scope['isAll'] == true ? null : widget.state,
-                                )
-                              : _History(
-                                  m: m,
-                                  primary: primary,
-                                  act: _act,
-                                  onTab: widget.onTab,
-                                ),
+                          child: content,
                         ),
                       )
-                    : _tab == 'summary'
-                    ? _Summary(m: m, primary: primary,
-                        rhythmState: scope['isAll'] == true ? null : widget.state)
-                    : _History(
-                        m: m,
-                        primary: primary,
-                        act: _act,
-                        onTab: widget.onTab,
-                      ),
+                    : content,
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  ({StatsInputs input, bool all, List<StatsActivityDay> days})? _activityCache;
+
+  List<StatsActivityDay> _activity(StatsInputs input) {
+    if (_activityCache case final cached?
+        when identical(cached.input, input) && cached.all == _scopeAll) {
+      return cached.days;
+    }
+    final days = statsActivityDays(input.sessions, profile: input.profile.id,
+      scopeAll: _scopeAll, now: input.now, wall: input.wall);
+    _activityCache = (input: input, all: _scopeAll, days: days);
+    return days;
   }
 
   Widget _round(
@@ -400,8 +448,9 @@ class _StatsScreenState extends State<StatsScreen> {
     String text,
     bool on,
     Color primary,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool quiet = false,
+  }) {
     final web = WebTheme.of(context);
     return GestureDetector(
       key: ValueKey(key),
@@ -411,7 +460,14 @@ class _StatsScreenState extends State<StatsScreen> {
         constraints: const BoxConstraints(minHeight: 48),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: ChromeArt.aurora(context)
+        decoration: quiet
+            ? progressSurface(context).copyWith(
+                color: on
+                    ? Color.alphaBlend(primary.withValues(alpha: .09), web.surface)
+                    : web.surface,
+                border: Border.all(color: on ? primary : web.border),
+              )
+            : ChromeArt.aurora(context)
             ? on
                   ? BoxDecoration(image: ChromeArt.actionOn(context))
                   : ChromeArt.panel(context)
@@ -422,10 +478,13 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
         child: Text(
           text,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: on
+            color: quiet
+                ? web.text
+                : on
                 ? ChromeArt.aurora(context)
                       ? ChromePilot.onGoldAction
                       : Colors.white
@@ -447,14 +506,19 @@ EdgeInsets _scrollPad(BuildContext context) => EdgeInsets.fromLTRB(
 );
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.m, required this.primary, this.onChooseGame, this.rhythmState});
+  const _Summary({required this.m, required this.primary, this.onChooseGame,
+    this.rhythmState, this.activity, this.loc, this.onShop});
   final _M m;
   final Color primary;
   final VoidCallback? onChooseGame;
   final SharedState? rhythmState;
+  final List<StatsActivityDay>? activity;
+  final CalendarLocales? loc;
+  final VoidCallback? onShop;
 
   @override
   Widget build(BuildContext context) {
+    final modern = activity != null;
     final web = WebTheme.of(context);
     final hero = _map(m['hero']);
     final areas = _map(m['areas']);
@@ -482,12 +546,28 @@ class _Summary extends StatelessWidget {
       key: const ValueKey('stats-summary'),
       padding: _scrollPad(context),
       children: [
-        if (rhythmState case final state?) WeeklyRhythmCard(state: state, inProgress: true),
+        if (modern) const StatsMilestonesPending(),
+        if (modern)
+          StatsActivityPanel(
+            days: activity!,
+            loc: loc!,
+            weeklyGoal: rhythmState == null
+                ? null
+                : WeeklyRhythmCard(state: rhythmState!, inProgress: true),
+          ),
+        if (modern && areas.isNotEmpty)
+          StatsBalancePanel(
+            title: _s(areas['title']),
+            hint: _s(areas['hint']),
+            rows: _list(areas['rows']),
+          ),
+        if (!modern && rhythmState != null)
+          WeeklyRhythmCard(state: rhythmState!, inProgress: true),
         Container(
           key: const ValueKey('stats-hero'),
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(16),
-          decoration: ChromeArt.aurora(context)
+          decoration: modern ? progressSurface(context) : ChromeArt.aurora(context)
               ? ChromeArt.panel(context)
               : BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
@@ -519,13 +599,17 @@ class _Summary extends StatelessWidget {
                       child: Column(
                         children: [
                           Text(
-                            _s(hero['level']),
+                            modern ? _s(hero['level']).replaceFirst('Lv ', '') : _s(hero['level']),
                             style: TextStyle(
                               color: onHero,
                               fontWeight: FontWeight.w900,
                               fontSize: 22,
                             ),
                           ),
+                          if (modern)
+                            Text(ProgressCopy.profileLevel,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12, color: heroSecondary)),
                           Text(
                             _s(hero['levelTitle']),
                             maxLines: 2,
@@ -574,29 +658,47 @@ class _Summary extends StatelessWidget {
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
-              // Две подписи в ряд, как у веба; длинная (крупный шрифт, немецкий) переносится, а не вылезает за карточку.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (final k in ['games', 'time'])
-                    Flexible(
+              if (onShop != null)
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        _s(hero[k]),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: onHero,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        _s(hero['games']),
+                        style: TextStyle(color: heroSecondary, fontSize: 12),
                       ),
                     ),
-                ],
-              ),
+                    TextButton(
+                      key: const ValueKey('progress-shop-entry'),
+                      onPressed: onShop,
+                      child: Text(L.t('shop')),
+                    ),
+                  ],
+                ),
+              // Две подписи в ряд, как у веба; длинная (крупный шрифт, немецкий) переносится, а не вылезает за карточку.
+              if (!modern) ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    for (final k in ['games', 'time'])
+                      Flexible(
+                        child: Text(
+                          _s(hero[k]),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: onHero,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
-        if (areas.isNotEmpty)
+        if (!modern && areas.isNotEmpty)
           Container(
             key: const ValueKey('stats-areas'),
             margin: const EdgeInsets.only(bottom: 14),
@@ -717,7 +819,7 @@ class _Summary extends StatelessWidget {
             key: const ValueKey('stats-ai'),
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
+            decoration: modern ? progressSurface(context) : BoxDecoration(
               color: web.surface,
               border: Border.all(color: primary, width: 1.5),
               borderRadius: BorderRadius.circular(12),
@@ -746,7 +848,8 @@ class _Summary extends StatelessWidget {
               ],
             ),
           ),
-        for (final g in _list(m['games'])) _GameCard(g: g),
+        if (!modern)
+          for (final g in _list(m['games'])) _GameCard(g: g),
         if (m['empty'] != null)
           Padding(
             key: const ValueKey('stats-empty'),
@@ -836,8 +939,9 @@ class _ProgressShopEntry extends StatelessWidget {
 }
 
 class _GameCard extends StatelessWidget {
-  const _GameCard({required this.g});
+  const _GameCard({required this.g, this.modern = false});
   final _M g;
+  final bool modern;
 
   @override
   Widget build(BuildContext context) {
@@ -850,7 +954,7 @@ class _GameCard extends StatelessWidget {
       key: ValueKey('stats-game-${g['id']}'),
       borderRadius: BorderRadius.circular(16),
       child: DecoratedBox(
-        decoration: ChromeArt.aurora(context)
+        decoration: modern ? progressSurface(context) : ChromeArt.aurora(context)
             ? ChromeArt.panel(context)
             : const BoxDecoration(),
         child: Column(
