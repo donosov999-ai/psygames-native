@@ -227,20 +227,18 @@ class AnagramCatalog {
       maxTraps: raw.fold(0, (top, deal) => max(top, deal.trapCount)),
     );
     for (final deal in raw) {
-      _byMode
-          .putIfAbsent(deal.mode, () => [])
-          .add(
-            deal.copyWith(
-              id: '${config.targetLanguage}:${deal.id}',
-              score: difficultyScore(
-                maxLetters: deal.maxLetters,
-                targetCount: deal.targets.length,
-                rarestRank: deal.rank,
-                trapCount: deal.trapCount,
-                bounds: bounds,
-              ),
-            ),
-          );
+      final scored = deal.copyWith(
+        id: '${config.targetLanguage}:${deal.id}',
+        score: difficultyScore(
+          maxLetters: deal.maxLetters,
+          targetCount: deal.targets.length,
+          rarestRank: deal.rank,
+          trapCount: deal.trapCount,
+          bounds: bounds,
+        ),
+      );
+      _byMode.putIfAbsent(deal.mode, () => []).add(scored);
+      _byId[scored.id] = scored;
     }
     for (final deals in _byMode.values) {
       deals.sort((a, b) {
@@ -252,21 +250,15 @@ class AnagramCatalog {
 
   final AnagramCourseConfig config;
   final _byMode = <AnagramMode, List<AnagramDeal>>{};
+  final _byId = <String, AnagramDeal>{};
   final _validCrosswords = <String, bool>{};
 
   AnagramDeal? dealById(String id, int level) {
     if (level < 1) return null;
-    for (final deals in _byMode.values) {
-      for (final deal in deals) {
-        if (deal.id == id) {
-          return deal.copyWith(
-            block: _blockAt(level),
-            rhythm: _rhythmAt(level),
-          );
-        }
-      }
-    }
-    return null;
+    return _byId[id]?.copyWith(
+      block: _blockAt(level),
+      rhythm: _rhythmAt(level),
+    );
   }
 
   AnagramDeal? deal(int level, {List<String> recentIds = const []}) {
@@ -300,9 +292,8 @@ class AnagramCatalog {
     for (var index = 0; index < recentIds.length; index++) {
       final recentLevel = level - recentIds.length + index;
       if (recentLevel < 1 || _blockAt(recentLevel) != block) continue;
-      for (final deal in _byMode.values.expand((deals) => deals)) {
-        if (deal.id == recentIds[index]) floor = max(floor, deal.score);
-      }
+      final recentScore = _byId[recentIds[index]]?.score;
+      if (recentScore != null) floor = max(floor, recentScore);
     }
     var available = eligible.where((deal) => deal.score >= floor).toList();
     if (available.length >= 6) {
