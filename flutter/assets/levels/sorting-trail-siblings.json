@@ -245,6 +245,26 @@
     {"id":"sorting-native/v1/pizza-sort/117","slug":"pizza-sort","level":117,"boardSha256":"96540d134418fb5e8556ff634a98b28d23ba46389b80b4a14a0b125ee77e5867"},
     {"id":"sorting-native/v1/pizza-sort/118","slug":"pizza-sort","level":118,"boardSha256":"406571fd9ff109b7ccd4ce72fd3f03f1485e9fb016bcd30213d1efeb60a4a8ac"},
     {"id":"sorting-native/v1/pizza-sort/119","slug":"pizza-sort","level":119,"boardSha256":"99dd43710d8235c73db09049364965ef6c8e36763824cfbd1d41e408183705ec"},
-    {"id":"sorting-native/v1/pizza-sort/120","slug":"pizza-sort","level":120,"boardSha256":"b1c6c6beff63d60f296d3bcc8f82d7398073f9be423ba7ccddc75964f7560fbc"}
+    {"id":"sorting-native/v1/pizza-sort/120","slug":"pizza-sort","level":120,"boardSha256":"b1c6c6beff63d60f296d3bcc8f82d7398073f9be423ba7ccddc75964f7560fbc"},
+    {"id":"sorting-native/v1/card-solitaire/1","slug":"card-solitaire","level":1},
+    {"id":"sorting-native/v1/card-solitaire/2","slug":"card-solitaire","level":2},
+    {"id":"sorting-native/v1/card-solitaire/3","slug":"card-solitaire","level":3},
+    {"id":"sorting-native/v1/card-solitaire/4","slug":"card-solitaire","level":4},
+    {"id":"sorting-native/v1/card-solitaire/5","slug":"card-solitaire","level":5},
+    {"id":"sorting-native/v1/card-solitaire/6","slug":"card-solitaire","level":6},
+    {"id":"sorting-native/v1/card-solitaire/7","slug":"card-solitaire","level":7},
+    {"id":"sorting-native/v1/card-solitaire/8","slug":"card-solitaire","level":8},
+    {"id":"sorting-native/v1/card-solitaire/9","slug":"card-solitaire","level":9},
+    {"id":"sorting-native/v1/card-solitaire/10","slug":"card-solitaire","level":10},
+    {"id":"sorting-native/v1/card-solitaire/11","slug":"card-solitaire","level":11},
+    {"id":"sorting-native/v1/card-solitaire/12","slug":"card-solitaire","level":12},
+    {"id":"sorting-native/v1/card-solitaire/13","slug":"card-solitaire","level":13},
+    {"id":"sorting-native/v1/card-solitaire/14","slug":"card-solitaire","level":14},
+    {"id":"sorting-native/v1/card-solitaire/15","slug":"card-solitaire","level":15},
+    {"id":"sorting-native/v1/card-solitaire/16","slug":"card-solitaire","level":16},
+    {"id":"sorting-native/v1/card-solitaire/17","slug":"card-solitaire","level":17},
+    {"id":"sorting-native/v1/card-solitaire/18","slug":"card-solitaire","level":18},
+    {"id":"sorting-native/v1/card-solitaire/19","slug":"card-solitaire","level":19},
+    {"id":"sorting-native/v1/card-solitaire/20","slug":"card-solitaire","level":20}
   ]
 }

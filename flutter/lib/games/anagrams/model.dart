@@ -41,7 +41,11 @@ const _lengthCapLevel = 15;
 /// вовсе. Тридцать секунд были ВЫБРАННЫМ числом, а не границей — с 16-го уровня
 /// время идёт вниз до пола в пятнадцать.
 class AnagramLevel {
-  const AnagramLevel({required this.length, required this.trials, required this.wordSec});
+  const AnagramLevel({
+    required this.length,
+    required this.trials,
+    required this.wordSec,
+  });
 
   /// Сколько букв в загаданном слове.
   final int length;
@@ -57,7 +61,9 @@ class AnagramLevel {
     final length = anagramLevelLengths[min(l, anagramLevelLengths.length) - 1];
     final base = l <= 6 ? 0 : max(30, 98 - (l - 6) * 8);
     final afterCap = max(0, l - _lengthCapLevel);
-    final wordSec = base == 0 ? 0 : max(anagramFloorSec, base - (afterCap ~/ 2));
+    final wordSec = base == 0
+        ? 0
+        : max(anagramFloorSec, base - (afterCap ~/ 2));
     return AnagramLevel(length: length, trials: 10, wordSec: wordSec);
   }
 }
@@ -87,10 +93,22 @@ class WordBank {
   final List<WordPack> _packs;
   final Map<int, List<String>> _byLength = {};
 
-  static const locales = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'ru'];
+  static const locales = [
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'it',
+    'ja',
+    'ko',
+    'pt',
+    'ru',
+  ];
 
   /// Язык без своего набора получает английский — так же, как в вебе.
-  static String resolve(String locale) => locales.contains(locale) ? locale : 'en';
+  static String resolve(String locale) =>
+      locales.contains(locale) ? locale : 'en';
 
   static final _cache = <String, WordBank>{};
 
@@ -108,7 +126,9 @@ class WordBank {
     // Байты, а не loadString: тот кэширует БУДУЩЕЕ, и вторая проба в файле ждёт будущее из
     // зоны первой вечно (а файлы от 50 КБ он ещё и разбирает в изоляте). Как `L.load`.
     final data = await (bundle ?? rootBundle).load('assets/words/$code.json');
-    final raw = utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    final raw = utf8.decode(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
     final packs = [
       for (final e in jsonDecode(raw) as List)
         WordPack(
@@ -128,15 +148,15 @@ class WordBank {
   /// Длина считается по РУНАМ, а не по кодовым единицам: у арабского, японского
   /// и корейского `String.length` врёт.
   List<String> wordsOfLength(int len) => _byLength.putIfAbsent(len, () {
-        final seen = <String>{};
-        for (final p in _packs) {
-          if (p.base.runes.length == len) seen.add(p.base);
-          for (final w in p.words) {
-            if (w.runes.length == len) seen.add(w);
-          }
-        }
-        return seen.toList();
-      });
+    final seen = <String>{};
+    for (final p in _packs) {
+      if (p.base.runes.length == len) seen.add(p.base);
+      for (final w in p.words) {
+        if (w.runes.length == len) seen.add(w);
+      }
+    }
+    return seen.toList();
+  });
 
   /// БАНК КЛАССИКИ СО СПУСКОМ ПО ДЛИНЕ. Перенос `банкКлассики`.
   ///
@@ -189,17 +209,17 @@ extension AllWordsLadder on WordBank {
   static final _vocabs = <String, Set<String>>{};
 
   List<WordPack> ladder() => _ladders.putIfAbsent(locale, () {
-        final place = <String, int>{};
-        for (var i = 0; i < _packs.length; i++) {
-          place[_packs[i].base] = i;
-        }
-        final out = [..._packs];
-        out.sort((a, b) {
-          final byCount = a.words.length.compareTo(b.words.length);
-          return byCount != 0 ? byCount : place[a.base]!.compareTo(place[b.base]!);
-        });
-        return out;
-      });
+    final place = <String, int>{};
+    for (var i = 0; i < _packs.length; i++) {
+      place[_packs[i].base] = i;
+    }
+    final out = [..._packs];
+    out.sort((a, b) {
+      final byCount = a.words.length.compareTo(b.words.length);
+      return byCount != 0 ? byCount : place[a.base]!.compareTo(place[b.base]!);
+    });
+    return out;
+  });
 
   /// Раскладка уровня. Детерминированно: уровень N всегда даёт одну и ту же,
   /// а набор проходится по кругу — от коротких раскладок к длинным.
@@ -213,9 +233,12 @@ extension AllWordsLadder on WordBank {
   ///
   /// ⚠️ Кэш общий на язык, а не поле: расширение полей не заводит, а пересчёт
   /// множества на каждый ход — это обход 3000 наборов на сдачу слова.
-  Set<String> vocabulary() => _vocabs.putIfAbsent(locale, () => {
-        for (final p in _packs) ...[p.base, ...p.words],
-      });
+  Set<String> vocabulary() => _vocabs.putIfAbsent(
+    locale,
+    () => {
+      for (final p in _packs) ...[p.base, ...p.words],
+    },
+  );
 }
 
 /// Буквы раскладки в показанном порядке. Перенос `allWordsLetters`.
@@ -243,7 +266,8 @@ List<String> allWordsLetters(WordPack pack, int seed) {
 /// Складывается ли слово из этих плиток. Каждая плитка тратится один раз.
 bool madeOfTiles(String word, List<String> tiles, {bool graphemes = false}) {
   final rest = [...tiles];
-  for (final ch in graphemes ? word.characters : word.runes.map(String.fromCharCode)) {
+  for (final ch
+      in graphemes ? word.characters : word.runes.map(String.fromCharCode)) {
     final i = rest.indexOf(ch);
     if (i < 0) return false;
     rest.removeAt(i);
@@ -266,7 +290,11 @@ WordOutcome submitWord(
   if (pack.words.contains(w)) return WordOutcome.target;
   if (vocabulary != null &&
       w != pack.base &&
-      madeOfTiles(w, pack.tiles ?? pack.wordTiles(pack.base).toList(), graphemes: pack.tiles != null) &&
+      madeOfTiles(
+        w,
+        pack.tiles ?? pack.wordTiles(pack.base).toList(),
+        graphemes: pack.tiles != null,
+      ) &&
       vocabulary.contains(w)) {
     return WordOutcome.bonus;
   }
@@ -291,7 +319,8 @@ bool allFound(WordPack pack, List<String> found) =>
 ]) {
   final left = [
     for (final w in pack.words)
-      if (!found.contains(w) && (opened[w] ?? 0) < pack.wordTiles(w).length - 1) w,
+      if (!found.contains(w) && (opened[w] ?? 0) < pack.wordTiles(w).length - 1)
+        w,
   ];
   if (left.isEmpty) return null;
   left.sort((a, b) {
@@ -320,10 +349,17 @@ class AnagramRound {
 /// множество `validWords`, и без него игрок получает «неверно» за настоящее
 /// слово. Перенесено вместе с механикой, а не забыто.
 class ClassicGame {
-  ClassicGame({required this.bank, required this.level, List<String>? words, Random? rnd})
-      : _words = words,
-        _rnd = rnd ?? Random(),
-        _valid = {for (final w in words ?? bank.classicBank(level.length)) w.toUpperCase()};
+  ClassicGame({
+    required this.bank,
+    required this.level,
+    List<String>? words,
+    Random? rnd,
+  }) : _words = words,
+       _rnd = rnd ?? Random(),
+       _valid = {
+         for (final w in words ?? bank.classicBank(level.length))
+           w.toUpperCase(),
+       };
 
   final WordBank bank;
   final AnagramLevel level;
@@ -348,7 +384,10 @@ class ClassicGame {
   /// Банк исчерпан — использованные сбрасываются, а не партия встаёт.
   AnagramRound next() {
     final all = _words ?? bank.classicBank(level.length);
-    var avail = [for (final w in all) if (!_used.contains(w)) w];
+    var avail = [
+      for (final w in all)
+        if (!_used.contains(w)) w,
+    ];
     if (avail.isEmpty) {
       _used.clear();
       avail = all;

@@ -315,6 +315,21 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         if (result == TransitOutcome.passed) {
           await _adaptive?.recordOutcome(step.id, passed: true, self: true);
         }
+        if (allowQueued &&
+            result == TransitOutcome.passed &&
+            _adaptive != null) {
+          final adaptive = _adaptive!;
+          final next = _next;
+          if (next <= _steps.length) {
+            final pick = adaptive.pickNext(
+              stars: spanCreditedTrailStars(widget.state, _profile),
+              nextIndex: next - 1,
+            );
+            _opening = false;
+            await _open(pick.index + 1, allowQueued: true);
+          }
+          return;
+        }
         if (!mounted) return;
         if (result == TransitOutcome.unavailable) {
           ScaffoldMessenger.of(context)

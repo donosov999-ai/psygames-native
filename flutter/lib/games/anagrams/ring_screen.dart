@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../shell/app_haptics.dart';
@@ -11,14 +13,18 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'course/catalog.dart';
+import 'course/draft_store.dart';
+import 'course/model.dart';
+import 'course/runtime.dart';
+import 'mode_switch.dart';
+import 'puzzle_learning.dart';
 import 'ring.dart';
 import 'ring_board.dart';
 import 'setup.dart';
-import '../languages/learning_profile.dart';
-import '../languages/learning_setup.dart';
-import 'puzzle_learning.dart';
 import 'teach.dart';
-import 'mode_switch.dart';
 import 'word_lang.dart';
 
 /// Экран «Слово-квадрат» — четвёртый и последний режим анаграмм.
@@ -27,9 +33,15 @@ import 'word_lang.dart';
 /// растёт не длиной — сторона всегда пять, — а числом ЛОЖНЫХ КАНДИДАТОВ: слов,
 /// которые из того же банка почти складываются.
 class RingScreen extends StatefulWidget {
-  const RingScreen({super.key, required this.state, this.locale});
+  const RingScreen({
+    super.key,
+    required this.state,
+    this.locale,
+    this.courseConfig,
+  });
 
   final SharedState state;
+  final AnagramCourseConfig? courseConfig;
 
   /// Язык слов. Не задан — [anagramWordLang]; пробы задают его явно.
   final String? locale;
@@ -43,7 +55,9 @@ class _RingScreenState extends State<RingScreen> {
   late final AppHaptics _haptics = AppHaptics(widget.state);
   late LevelLadder _ladder;
   late String _lang =
-      widget.locale ?? anagramWordLang(widget.state, AnagramMode.square);
+      widget.locale ??
+      widget.courseConfig?.targetLanguage ??
+      anagramWordLang(widget.state, AnagramMode.square);
   final _draftLanguage = AnagramLanguageDraft();
   RingPacks? _packs;
   bool _ready = false;
@@ -56,6 +70,8 @@ class _RingScreenState extends State<RingScreen> {
   bool _started = !languageLearningPilot && GamePreset.autostart;
   bool _starting = false;
   PuzzleLearning? _learning;
+  AnagramCourseContent? _courseContent;
+  AnagramDeal? _courseDeal;
 
   final List<int> _picked = [];
   final Set<String> _solved = {};
@@ -71,7 +87,7 @@ class _RingScreenState extends State<RingScreen> {
   void initState() {
     super.initState();
     _ladder = LevelLadder(
-      gameId: 'anagrams_square',
+      gameId: widget.courseConfig?.progressId ?? 'anagrams_square',
       store: SharedLevelStore(widget.state),
     );
     _boot();
@@ -87,6 +103,22 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   Future<void> _loadContent() async {
+    final courseConfig = widget.courseConfig;
+    if (courseConfig != null) {
+      final content = await AnagramCourseContent.load(courseConfig);
+      final deal = await content.deal(_ladder.level);
+      if (!mounted) return;
+      setState(() {
+        _courseContent = content;
+        _courseDeal = deal;
+        _packs = null;
+        _learning = null;
+        _ready = true;
+        _deal(personalize: false);
+      });
+      await _restoreCourseDraft();
+      return;
+    }
     final packs = _generated ? null : await RingPacks.load(_lang);
     _learning = null;
     if (languageLearningPilot && (_generated || packs?.locale == _lang)) {
@@ -114,6 +146,15 @@ class _RingScreenState extends State<RingScreen> {
     if (_starting) return;
     _starting = true;
     try {
+      if (widget.courseConfig != null) {
+        setState(() => _started = _ring != null);
+        if (!_started) {
+          showLearningEmpty(context);
+          return;
+        }
+        await _courseContent!.record(_courseDeal!, _ladder.level);
+        return;
+      }
       final nextLang = _draftLanguage.of(_lang);
       if (nextLang != _lang) {
         _lang = nextLang;
@@ -139,7 +180,18 @@ class _RingScreenState extends State<RingScreen> {
     final packs = _packs;
     final level = _ladder.level;
     final learning = personalize ? _learning : null;
-    final ring = _generated
+    final deal = _courseDeal;
+    final ring = widget.courseConfig != null
+        ? deal == null
+              ? null
+              : Ring(
+                  top: deal.targets[0],
+                  right: deal.targets[1],
+                  bottom: deal.targets[2],
+                  left: deal.targets[3],
+                  bank: List.of(deal.tiles),
+                )
+        : _generated
         ? learning?.dealSharedRing(level, previous: previous)
         : learning?.deal(
                 packs!.ladder,
@@ -163,12 +215,44 @@ class _RingScreenState extends State<RingScreen> {
 
   String get _draft => [for (final i in _picked) _letters[i]].join();
 
+  Future<void> _restoreCourseDraft() async {
+    final config = widget.courseConfig;
+    final deal = _courseDeal;
+    if (config == null || deal == null) return;
+    final draft = await CourseDraftStore(widget.state)
+        .load(config, deal.mode, _ladder.level);
+    if (!mounted || draft == null) return;
+    setState(() {
+      _solved
+        ..clear()
+        ..addAll(draft.solved.where(Ring.sides.contains));
+      _picked
+        ..clear()
+        ..addAll(
+          draft.picked.where((index) => index >= 0 && index < _letters.length),
+        );
+    });
+  }
+
+  Future<void> _saveCourseDraft() async {
+    final config = widget.courseConfig;
+    final deal = _courseDeal;
+    if (config == null || deal == null) return;
+    await CourseDraftStore(widget.state).save(
+      config,
+      deal.mode,
+      _ladder.level,
+      CourseDraft(picked: List.of(_picked), solved: Set.of(_solved)),
+    );
+  }
+
   void _pick(int i) {
     if (_finishing || _picked.contains(i)) return;
     setState(() {
       _picked.add(i);
       _wrong = false;
     });
+    unawaited(_saveCourseDraft());
   }
 
   /// Какой стороне принадлежит слово. Одно слово может стоять сразу на двух
@@ -207,6 +291,7 @@ class _RingScreenState extends State<RingScreen> {
       await learning.record(word);
       if (!mounted) return;
     }
+    if (_solved.length < 4) unawaited(_saveCourseDraft());
     await _finishIfComplete();
   }
 
@@ -215,6 +300,10 @@ class _RingScreenState extends State<RingScreen> {
     _finishing = true; // claim the attempt before awaiting storage/report
     final played = _ladder.level;
     final counted = await _ladder.win();
+    if (widget.courseConfig != null) {
+      await CourseDraftStore(widget.state)
+          .clear(widget.courseConfig!, AnagramMode.square, played);
+    }
     if (!mounted) return;
     if (!GamePreset.isWarmup && !GamePreset.isTransit) {
       setState(() {
@@ -222,11 +311,19 @@ class _RingScreenState extends State<RingScreen> {
         _countedWin = counted;
       });
     } else {
-      _nextRound();
+      await _nextRound();
     }
   }
 
-  void _nextRound() {
+  Future<void> _nextRound() async {
+    if (widget.courseConfig != null) {
+      final next = await _courseContent!.deal(_ladder.level);
+      if (!mounted) return;
+      _courseDeal = next;
+      if (next != null) {
+        await _courseContent!.record(next, _ladder.level);
+      }
+    }
     setState(() {
       if (_completedLevel case final played?
           when !_countedWin || _ladder.lastUnlock?.from != played) {
@@ -235,6 +332,7 @@ class _RingScreenState extends State<RingScreen> {
       _deal();
       _started = _ring != null;
     });
+    await _restoreCourseDraft();
   }
 
   /// Подсказка открывает СТОРОНУ целиком: открывать по букве в квадрате, где
@@ -254,18 +352,25 @@ class _RingScreenState extends State<RingScreen> {
     });
     // The full remaining word was revealed, not solved by the player.
     if (_solved.length == 4) LessonUsed.mark();
+    if (_solved.length < 4) unawaited(_saveCourseDraft());
     await _finishIfComplete();
   }
 
-  void _shuffle() => setState(() {
-    _letters = [..._letters]..shuffle();
-    _picked.clear();
-  });
+  void _shuffle() {
+    setState(() {
+      _letters = [..._letters]..shuffle();
+      _picked.clear();
+    });
+    unawaited(_saveCourseDraft());
+  }
 
-  void _clear() => setState(() {
-    _picked.clear();
-    _wrong = false;
-  });
+  void _clear() {
+    setState(() {
+      _picked.clear();
+      _wrong = false;
+    });
+    unawaited(_saveCourseDraft());
+  }
 
   /* ═══════════ РАЗБОР ПО ШАГАМ: РЕДКОЕ НАЧАЛО, ПОТОМ УГЛЫ ═══════════
    *
@@ -393,6 +498,7 @@ class _RingScreenState extends State<RingScreen> {
         solved: _solved,
         wrong: _wrong,
         showDirections: _generated,
+        translations: _courseDeal?.translations ?? const {},
         fieldHeight: h,
         onPick: _pick,
       ),

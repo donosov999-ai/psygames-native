@@ -9,6 +9,7 @@ import '../languages/lang_names.dart';
 import '../languages/learning_profile.dart';
 import 'model.dart';
 import 'ring.dart';
+import 'guess/model.dart' show GuessPack;
 
 /// ЯЗЫК СЛОВ АНАГРАММ — перенос `frontend/src/services/wordLanguage.ts` и
 /// `frontend/src/hooks/useWordLanguage.ts`.
@@ -31,10 +32,21 @@ import 'ring.dart';
 /// вызовом `pick('en')`, а это ЗАПИСЬ: корейский из «Все слова» стирался одним заходом
 /// в классику. Здесь недоступный режиму язык заменяется английским только на эту партию,
 /// выбор человека в хранилище остаётся.
-enum AnagramMode { classic, all, cross, square }
+enum AnagramMode { classic, all, cross, square, guess }
 
 /// Языки игры и их порядок в выборе — `ЯЗЫКИ_ИГРЫ.anagrams` веба.
-const anagramGameLangs = <String>['ru', 'en', 'de', 'es', 'fr', 'it', 'ko', 'pt', 'ar', 'ja'];
+const anagramGameLangs = <String>[
+  'ru',
+  'en',
+  'de',
+  'es',
+  'fr',
+  'it',
+  'ko',
+  'pt',
+  'ar',
+  'ja',
+];
 
 /// Языки режима — перенос `языкиРежима` из `frontend/app/games/anagrams.tsx`.
 ///
@@ -45,18 +57,21 @@ const anagramGameLangs = <String>['ru', 'en', 'de', 'es', 'fr', 'it', 'ko', 'pt'
 /// · В обычной сборке классика использует исходные языки колеса.
 ///   Пилот классики берёт слова из общего словаря и использует целые графемы.
 List<String> anagramLangsOf(AnagramMode mode) => [
-      if (languageLearningPilot)
-        ...L.locales
-      else
-      for (final l in anagramGameLangs)
-        if (switch (mode) {
-          AnagramMode.all => WordBank.locales.contains(l),
-          AnagramMode.cross => WordBank.locales.contains(l) && l != 'ar',
-          AnagramMode.square => RingPacks.locales.contains(l),
-          AnagramMode.classic => WordBank.locales.contains(l) && l != 'ko' && l != 'ja' && l != 'ar',
-        })
-          l,
-    ];
+  if (languageLearningPilot && mode != AnagramMode.guess)
+    ...L.locales
+  else
+    for (final l in anagramGameLangs)
+      if (switch (mode) {
+        AnagramMode.all => WordBank.locales.contains(l),
+        AnagramMode.cross => WordBank.locales.contains(l) && l != 'ar',
+        AnagramMode.square => RingPacks.locales.contains(l),
+        // «Угадай слово» — языки, для которых собран набор (`wordlist-build/build_guess_words.py`).
+        AnagramMode.guess => GuessPack.locales.contains(l),
+        AnagramMode.classic =>
+          WordBank.locales.contains(l) && l != 'ko' && l != 'ja' && l != 'ar',
+      })
+        l,
+];
 
 /// Общий ключ выбора языка; смена профиля его не сбрасывает.
 String anagramWordLangKey(String profile) =>
@@ -70,8 +85,10 @@ class AnagramLanguageDraft {
 
   Future<void> save(SharedState state, String playedLanguage) async {
     final chosen = value;
-    if (chosen == null || chosen != playedLanguage ||
-        GamePreset.autostart || anagramWordLangFromStep()) {
+    if (chosen == null ||
+        chosen != playedLanguage ||
+        GamePreset.autostart ||
+        anagramWordLangFromStep()) {
       return;
     }
     await state.set(anagramWordLangKey(state.activeProfile), chosen);
@@ -79,8 +96,10 @@ class AnagramLanguageDraft {
   }
 }
 
-bool _ofGame(String? l) => l != null &&
-    (anagramGameLangs.contains(l) || (languageLearningPilot && L.locales.contains(l)));
+bool _ofGame(String? l) =>
+    l != null &&
+    (anagramGameLangs.contains(l) ||
+        (languageLearningPilot && L.locales.contains(l)));
 
 /// Язык задаёт шаг зарядки или потока (`targetLang`) — выбор в паузе тогда не нужен:
 /// шаг сильнее выбора, и пересборка вернула бы тот же язык, а человек решил бы, что
@@ -95,24 +114,33 @@ String anagramWordLang(SharedState state, AnagramMode mode) {
   final chosen = _ofGame(fromStep)
       ? fromStep
       : _ofGame(saved)
-          ? saved!
-          : _ofGame(ui)
-              ? ui
-              : 'en';
+      ? saved!
+      : _ofGame(ui)
+      ? ui
+      : 'en';
   return anagramLangsOf(mode).contains(chosen) ? chosen : 'en';
 }
 
 /// Пункт паузы «Язык слов · EN»: выбор сохраняется, экран начинается заново на новом
 /// языке — пересборкой каркаса (`RestartScope`), как «Заново». Лестница не трогается:
 /// ступень у режима одна на все языки, как в вебе.
-PauseAction anagramWordLangAction(BuildContext context, SharedState state, AnagramMode mode, String current) =>
-    PauseAction(
-      label: '${L.t('wordLangLabel')} · ${current.toUpperCase()}',
-      icon: Icons.translate,
-      onPressed: () => _pick(context, state, mode, current),
-    );
+PauseAction anagramWordLangAction(
+  BuildContext context,
+  SharedState state,
+  AnagramMode mode,
+  String current,
+) => PauseAction(
+  label: '${L.t('wordLangLabel')} · ${current.toUpperCase()}',
+  icon: Icons.translate,
+  onPressed: () => _pick(context, state, mode, current),
+);
 
-Future<void> _pick(BuildContext context, SharedState state, AnagramMode mode, String current) async {
+Future<void> _pick(
+  BuildContext context,
+  SharedState state,
+  AnagramMode mode,
+  String current,
+) async {
   final names = await LangNames.load();
   if (!context.mounted) return;
   final lang = await showDialog<String>(
@@ -126,10 +154,12 @@ Future<void> _pick(BuildContext context, SharedState state, AnagramMode mode, St
             onPressed: () => Navigator.of(c).pop(l),
             // Подпись — на СВОЁМ языке, а не переводом: так человек находит свой язык,
             // даже когда интерфейс на чужом (`WORD_LANG_LABEL` веба).
-            child: Row(children: [
-              Expanded(child: Text(names.label(l))),
-              if (l == current) const Icon(Icons.check, size: 18),
-            ]),
+            child: Row(
+              children: [
+                Expanded(child: Text(names.label(l))),
+                if (l == current) const Icon(Icons.check, size: 18),
+              ],
+            ),
           ),
       ],
     ),

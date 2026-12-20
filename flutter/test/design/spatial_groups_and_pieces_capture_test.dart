@@ -45,14 +45,17 @@ import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
-import 'package:psygames_flutter/shell/ui_kit/outcome_plate.dart' show OutcomePlate;
+import 'package:psygames_flutter/shell/ui_kit/outcome_plate.dart'
+    show OutcomePlate;
 import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _output = String.fromEnvironment('SPATIAL_GROUP_REVIEW_OUTPUT');
 const _dark = bool.fromEnvironment('SPATIAL_GROUP_REVIEW_DARK');
-const _captureVictorySparks = bool.fromEnvironment('PSYGAMES_CAPTURE_VICTORY_SPARKS');
+const _captureVictorySparks = bool.fromEnvironment(
+  'PSYGAMES_CAPTURE_VICTORY_SPARKS',
+);
 const _captureEmoji = bool.fromEnvironment('PSYGAMES_CAPTURE_SYSTEM_EMOJI');
 
 class _LocalImages extends HttpOverrides {}
@@ -87,9 +90,9 @@ void main() {
         final font = File('/System/Library/Fonts/$file');
         if (!font.existsSync()) continue;
         final bytes = await font.readAsBytes();
-        await (FontLoader(family)
-              ..addFont(Future.value(ByteData.sublistView(bytes))))
-            .load();
+        await (FontLoader(
+          family,
+        )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
         captureFallbacks.add(family);
       }
     }
@@ -190,7 +193,9 @@ void main() {
     expect(tester.takeException(), isNull, reason: name);
   }
 
-  testWidgets('capture Navigator and Trail Making setup boards', (tester) async {
+  testWidgets('capture Navigator and Trail Making setup boards', (
+    tester,
+  ) async {
     for (final (slug, gameId, level, label, prefix) in [
       ('navigator', 'navigator', 1, 'route', 'nav'),
       ('navigator', 'navigator', 2, 'turns', 'nav'),
@@ -217,11 +222,15 @@ void main() {
   testWidgets('capture four anagram mode setup fields', (tester) async {
     for (final mode in ['classic', 'all', 'cross', 'square']) {
       LevelLadder.newScreen();
-      final route = mode == 'classic' ? '/games/anagrams' : '/games/anagrams?mode=$mode';
+      final route = mode == 'classic'
+          ? '/games/anagrams'
+          : '/games/anagrams?mode=$mode';
       GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
       final gameId = mode == 'classic' ? 'anagrams' : 'anagrams_$mode';
       final key = await mount(
-        tester, route, HybridApp.native[HybridApp.routeOf(route)]!,
+        tester,
+        route,
+        HybridApp.native[HybridApp.routeOf(route)]!,
         saves: {
           'psygames_${gameId}_level_nzt48': '3',
           'psygames_${gameId}_stars_nzt48': '{"2":3}',
@@ -231,6 +240,15 @@ void main() {
       expect(sample, findsOneWidget, reason: mode);
       expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
       await frame(tester, key, 'setup-anagrams-$mode');
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 25; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          await tester.pump(const Duration(milliseconds: 24));
+        }
+      });
+      expect(find.byKey(const Key('game-start')), findsNothing, reason: mode);
+      await frame(tester, key, 'play-anagrams-$mode');
       await tester.pumpWidget(const SizedBox());
     }
     closeCaptureHost();
@@ -251,7 +269,9 @@ void main() {
       final route = '/games/$slug';
       final id = slug.replaceAll('-', '_');
       final key = await mount(
-        tester, route, HybridApp.native[route]!,
+        tester,
+        route,
+        HybridApp.native[route]!,
         saves: {'psygames_${id}_level_nzt48': '$level'},
       );
       expect(find.byKey(Key('$field-$level')), findsOneWidget);
@@ -274,7 +294,10 @@ void main() {
       GamePreset.clear();
       final route = '/games/$slug';
       final id = slug.replaceAll('-', '_');
-      final key = await mount(tester, route, HybridApp.native[route]!,
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
         saves: {'psygames_${id}_level_nzt48': '$level'},
       );
       expect(find.byKey(Key(field)), findsOneWidget, reason: slug);
@@ -297,7 +320,10 @@ void main() {
       GamePreset.clear();
       final route = '/games/$slug';
       final id = slug.replaceAll('-', '_');
-      final key = await mount(tester, route, HybridApp.native[route]!,
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
         saves: {'psygames_${id}_level_nzt48': '3'},
       );
       final startButton = find.byKey(Key(start));
@@ -313,19 +339,44 @@ void main() {
       ('cloze', 'cloze-setup-field', 'cloze', <String, String>{}),
       ('dictation', 'dict-setup-field', 'dictation', <String, String>{}),
       ('lexical-decision', 'ld-setup-field', 'lexical', <String, String>{}),
-      ('lexical-decision', 'ld-setup-field', 'lexical-norm', {'ldMode': 'norm'}),
-      ('semantic-sort', 'semantic-setup-baskets', 'baskets', <String, String>{}),
+      (
+        'lexical-decision',
+        'ld-setup-field',
+        'lexical-norm',
+        {'ldMode': 'norm'},
+      ),
+      (
+        'semantic-sort',
+        'semantic-setup-baskets',
+        'baskets',
+        <String, String>{},
+      ),
       ('semantic-sort', 'semantic-setup-single', 'single', {'mode': 'single'}),
-      ('proofreading', 'proof-setup-letters', 'proofreading', <String, String>{}),
-      ('proofreading', 'proof-setup-fillwords', 'fillwords', {'taskMode': 'fillwords'}),
+      (
+        'proofreading',
+        'proof-setup-letters',
+        'proofreading',
+        <String, String>{},
+      ),
+      (
+        'proofreading',
+        'proof-setup-fillwords',
+        'fillwords',
+        {'taskMode': 'fillwords'},
+      ),
     ]) {
       LevelLadder.newScreen();
       GamePreset.set(params);
       final route = '/games/$slug';
-      final key = await mount(tester, route, HybridApp.native[route]!, saves: {
-        if (setup == 'semantic-setup-single')
-          SharedState.gamePreferenceKey('semantic_sort_mode'): 'single',
-      });
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: {
+          if (setup == 'semantic-setup-single')
+            SharedState.gamePreferenceKey('semantic_sort_mode'): 'single',
+        },
+      );
       expect(find.byKey(Key(setup)), findsOneWidget, reason: label);
       await frame(tester, key, 'setup-$label');
       await tester.pumpWidget(const SizedBox());
@@ -371,7 +422,11 @@ void main() {
       );
       final preview = find.byKey(const Key('sudoku-sample-preview'));
       expect(preview, findsOneWidget, reason: label);
-      expect(tester.getSize(preview).shortestSide, greaterThan(180), reason: label);
+      expect(
+        tester.getSize(preview).shortestSide,
+        greaterThan(180),
+        reason: label,
+      );
       expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
       await frame(tester, key, 'setup-sudoku-$label');
     }
@@ -382,9 +437,19 @@ void main() {
     LevelRules.debugSetTable({});
     addTearDown(() => LevelRules.debugSetTable(null));
     for (final slug in [
-      'ant', 'choice-rt', 'cpt', 'flanker', 'go-no-go', 'inhibition',
-      'posner', 'simon', 'stop-signal', 'stroop', 'stroop-emotional',
-      'switching-task', 'targets',
+      'ant',
+      'choice-rt',
+      'cpt',
+      'flanker',
+      'go-no-go',
+      'inhibition',
+      'posner',
+      'simon',
+      'stop-signal',
+      'stroop',
+      'stroop-emotional',
+      'switching-task',
+      'targets',
     ]) {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
@@ -397,23 +462,34 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture decision, SDMT and tracker game previews', (tester) async {
+  testWidgets('capture decision, SDMT and tracker game previews', (
+    tester,
+  ) async {
     for (final (slug, field, saves) in [
       ('bart', 'attention-preview-bart', const <String, Object>{}),
       ('iowa', 'attention-preview-iowa', const <String, Object>{}),
       ('prl', 'attention-preview-prl', const <String, Object>{}),
-      ('roll-and-bank', 'attention-preview-roll-and-bank', {
-        'psygames_roll_and_bank_level_nzt48': '10',
-      }),
+      (
+        'roll-and-bank',
+        'attention-preview-roll-and-bank',
+        {'psygames_roll_and_bank_level_nzt48': '10'},
+      ),
       ('wcst', 'attention-preview-wcst', const <String, Object>{}),
       ('sdmt', 'sdmt-setup-field', {'psygames_sdmt_level_nzt48': '8'}),
-      ('object-tracker', 'tracker-setup-field', {
-        'psygames_object_tracker_level_nzt48': '9',
-      }),
+      (
+        'object-tracker',
+        'tracker-setup-field',
+        {'psygames_object_tracker_level_nzt48': '9'},
+      ),
     ]) {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
-      final home = await mount(tester, route, HybridApp.native[route]!, saves: saves);
+      final home = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: saves,
+      );
       expect(find.byKey(Key(field)), findsOneWidget);
       final start = slug == 'sdmt' ? 'начать' : 'game-start';
       expect(find.byKey(Key(start)).hitTestable(), findsOneWidget);
@@ -435,7 +511,11 @@ void main() {
       final key = await mount(tester, route, HybridApp.native[route]!);
       final preview = find.byKey(Key(proof));
       expect(preview, findsOneWidget, reason: label);
-      expect(tester.getSize(preview).shortestSide, greaterThan(180), reason: label);
+      expect(
+        tester.getSize(preview).shortestSide,
+        greaterThan(180),
+        reason: label,
+      );
       await frame(tester, key, 'setup-$label');
     }
     closeCaptureHost();
@@ -470,7 +550,12 @@ void main() {
       await tester.tap(find.byTooltip(L.t('back')).hitTestable().first);
       await tester.pumpAndSettle();
     }
-    for (final (mode, level) in [('net', 3), ('netslide', 2), ('twiddle', 4), ('sixteen', 3)]) {
+    for (final (mode, level) in [
+      ('net', 3),
+      ('netslide', 2),
+      ('twiddle', 4),
+      ('sixteen', 3),
+    ]) {
       GamePreset.set({
         'mode': mode,
         'hubModePicked': '1',
@@ -598,15 +683,41 @@ void main() {
 
   testWidgets('capture the remaining spatial game homes', (tester) async {
     for (final (slug, gameId, level, preview, startId, running) in const [
-      ('mental-rotation', 'mental_rotation', 1, 'rotation-preview-1-rotation', 'начать', 'вариант0'),
-      ('one-line', 'one_line', 3, 'one-line-preview-3', 'game-start', 'one-line-board'),
-      ('traffic-jam', 'traffic_jam', 3, 'traffic-jam-preview-3', 'game-start', 'tj-board'),
+      (
+        'mental-rotation',
+        'mental_rotation',
+        1,
+        'rotation-preview-1-rotation',
+        'начать',
+        'вариант0',
+      ),
+      (
+        'one-line',
+        'one_line',
+        3,
+        'one-line-preview-3',
+        'game-start',
+        'one-line-board',
+      ),
+      (
+        'traffic-jam',
+        'traffic_jam',
+        3,
+        'traffic-jam-preview-3',
+        'game-start',
+        'tj-board',
+      ),
     ]) {
       final route = '/games/$slug';
-      final key = await mount(tester, route, HybridApp.native[route]!, saves: {
-        'psygames_${gameId}_level_nzt48': '$level',
-        if (level > 1) 'psygames_${gameId}_stars_nzt48': '{"1":3,"2":2}',
-      });
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: {
+          'psygames_${gameId}_level_nzt48': '$level',
+          if (level > 1) 'psygames_${gameId}_stars_nzt48': '{"1":3,"2":2}',
+        },
+      );
       final start = find.byKey(Key(startId)).hitTestable();
       expect(start, findsOneWidget);
       expect(find.byKey(Key(preview)), findsOneWidget);
@@ -627,7 +738,13 @@ void main() {
   testWidgets('capture native estimation homes', (tester) async {
     for (final (slug, id, keyName, level, picture) in [
       ('math-slider', 'math_slider', 'game-start', 2, 'setup-math-slider'),
-      ('math-slider', 'math_slider', 'game-start', 55, 'setup-math-slider-area'),
+      (
+        'math-slider',
+        'math_slider',
+        'game-start',
+        55,
+        'setup-math-slider-area',
+      ),
       ('math-sprint', 'math_sprint', 'начать', 2, 'setup-math-sprint'),
       ('pattern', 'pattern', 'game-start', 35, 'setup-pattern'),
       ('quick-count', 'quick_count', 'начать', 20, 'setup-quick-count'),
@@ -635,7 +752,9 @@ void main() {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
       final key = await mount(
-        tester, route, HybridApp.native[route]!,
+        tester,
+        route,
+        HybridApp.native[route]!,
         saves: {
           'psygames_${id}_level_nzt48': '$level',
           'psygames_${id}_stars_nzt48': '{"${level - 1}":3}',
@@ -646,12 +765,21 @@ void main() {
       expect(find.byKey(const Key('клавиатура')), findsNothing);
       expect(find.byKey(const Key('шкала')), findsNothing);
       if (id == 'math_slider') {
-        expect(find.byKey(const Key('math-slider-preview-scale')), findsOneWidget);
-        expect(find.byKey(const Key('math-slider-preview-graph')),
-            level == 55 ? findsOneWidget : findsNothing);
+        expect(
+          find.byKey(const Key('math-slider-preview-scale')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('math-slider-preview-graph')),
+          level == 55 ? findsOneWidget : findsNothing,
+        );
       }
-      if (id == 'pattern') expect(find.byKey(Key('pattern-preview-$level')), findsOneWidget);
-      if (id == 'quick_count') expect(find.byKey(Key('quick-count-preview-$level')), findsOneWidget);
+      if (id == 'pattern') {
+        expect(find.byKey(Key('pattern-preview-$level')), findsOneWidget);
+      }
+      if (id == 'quick_count') {
+        expect(find.byKey(Key('quick-count-preview-$level')), findsOneWidget);
+      }
       await frame(tester, key, picture);
       await tester.pumpWidget(const SizedBox());
     }
@@ -659,12 +787,26 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture native memory and attention field previews', (tester) async {
+  testWidgets('capture native memory and attention field previews', (
+    tester,
+  ) async {
     for (final (slug, levelSave, level, preview, start) in [
-      ('memory-matrix', 'memory_matrix', 5, 'mm-setup-preview-5-static', 'mm-start'),
+      (
+        'memory-matrix',
+        'memory_matrix',
+        5,
+        'mm-setup-preview-5-static',
+        'mm-start',
+      ),
       ('n-back', 'n_back', 2, 'nb-setup-preview-2', 'game-start'),
       ('corsi', 'corsi', 4, 'corsi-setup-4', 'game-start'),
-      ('spatial-span', 'spatial_span', 3, 'spatial-span-setup-3', 'показать-ряд'),
+      (
+        'spatial-span',
+        'spatial_span',
+        3,
+        'spatial-span-setup-3',
+        'показать-ряд',
+      ),
       ('digit-span', 'digit_span_all', 7, 'digit-span-setup-7-all', 'ds-start'),
       ('schulte', 'schulte_table', 19, 'schulte-setup-19', 'game-start'),
       ('word-pairs', 'word_pairs', 4, 'wp-setup-4-random-en', 'wp-start'),
@@ -672,7 +814,9 @@ void main() {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
       final key = await mount(
-        tester, route, HybridApp.native[route]!,
+        tester,
+        route,
+        HybridApp.native[route]!,
         saves: {
           'psygames_${levelSave}_level_nzt48': '$level',
           'psygames_${levelSave}_stars_nzt48': '{"${level - 1}":3}',
@@ -693,7 +837,9 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture the same N-back depth frame in game and workout', (tester) async {
+  testWidgets('capture the same N-back depth frame in game and workout', (
+    tester,
+  ) async {
     const route = '/games/n-back';
     for (final warmup in [false, true]) {
       LevelLadder.newScreen();
@@ -719,29 +865,54 @@ void main() {
           await tester.tap(find.byKey(const Key('game-start')));
           await tester.pump();
         }
-        for (var i = 0; i < 80 && tester.widget<NbGrid>(grid).lit == null; i++) {
+        for (
+          var i = 0;
+          i < 80 && tester.widget<NbGrid>(grid).lit == null;
+          i++
+        ) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           await tester.pump(const Duration(milliseconds: 20));
         }
       });
-      expect(tester.widget<Text>(depth).textSpan!.toPlainText(), 'Шагов назад: 3');
+      expect(
+        tester.widget<Text>(depth).textSpan!.toPlainText(),
+        'Шагов назад: 3',
+      );
       expect(depth.hitTestable(), findsOneWidget);
       expect(tester.widget<NbGrid>(grid).lit, isNotNull);
-      await frame(tester, key, 'n-back-${warmup ? 'warmup' : 'personal'}-depth-3');
+      await frame(
+        tester,
+        key,
+        'n-back-${warmup ? 'warmup' : 'personal'}-depth-3',
+      );
       await tester.pumpWidget(const SizedBox());
     }
     closeCaptureHost();
   });
 
-  testWidgets('capture the Math Sprint timer strip in both themes', (tester) async {
+  testWidgets('capture the Math Sprint timer strip in both themes', (
+    tester,
+  ) async {
     const route = '/games/math-sprint';
     final strip = find.byKey(const Key('game-time-strip'));
     void expectPlacement() {
-      expect(tester.getRect(strip).top, tester.getRect(find.byType(GameHud)).bottom);
-      expect(tester.getRect(strip).bottom, tester.getRect(find.byKey(const Key('game-field'))).top);
+      expect(
+        tester.getRect(strip).top,
+        tester.getRect(find.byType(GameHud)).bottom,
+      );
+      expect(
+        tester.getRect(strip).bottom,
+        tester.getRect(find.byKey(const Key('game-field'))).top,
+      );
     }
+
     for (final brightness in Brightness.values) {
-      final key = await mount(tester, route, HybridApp.native[route]!, brightness: brightness);
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        brightness: brightness,
+      );
       expect(find.byKey(const Key('sprint-preview-1')), findsOneWidget);
       expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
       expect(find.byKey(const Key('game-time-strip')), findsNothing);
@@ -757,20 +928,27 @@ void main() {
       expect(find.byKey(const Key('game-feedback')), findsOneWidget);
       expect(find.byKey(const Key('клавиатура')), findsOneWidget);
       final pauseImage = find.descendant(
-        of: find.byKey(const Key('game-pause')), matching: find.byType(Image),
+        of: find.byKey(const Key('game-pause')),
+        matching: find.byType(Image),
       );
-      await tester.runAsync(() => precacheImage(
-        tester.widget<Image>(pauseImage).image,
-        tester.element(pauseImage),
-      ));
+      await tester.runAsync(
+        () => precacheImage(
+          tester.widget<Image>(pauseImage).image,
+          tester.element(pauseImage),
+        ),
+      );
       await tester.pump();
       await frame(tester, key, 'sprint-time-${brightness.name}');
       await tester.pumpWidget(const SizedBox());
 
       GamePreset.set({'wu': '1', 'duration': '45'});
       final workoutKey = await mount(
-        tester, route,
-        (state) => WarmupSkipScope(onSkip: () {}, child: HybridApp.native[route]!(state)),
+        tester,
+        route,
+        (state) => WarmupSkipScope(
+          onSkip: () {},
+          child: HybridApp.native[route]!(state),
+        ),
         brightness: brightness,
       );
       expect(find.byKey(const Key('начать')), findsNothing);
@@ -789,7 +967,10 @@ void main() {
     for (final brightness in Brightness.values) {
       final info = ValueNotifier<WarmupStepInfo?>(
         WarmupStepInfo.fromJson({
-          'active': true, 'idx': 2, 'total': 5, 'title': 'Корси',
+          'active': true,
+          'idx': 2,
+          'total': 5,
+          'title': 'Корси',
           'playedSteps': [0],
         }),
       );
@@ -805,9 +986,14 @@ void main() {
         brightness: brightness,
       );
       final strip = find.byType(WarmupProgressStrip);
-      expect(tester.getRect(strip).top, tester.getRect(find.byType(GameHud)).bottom);
-      expect(tester.getRect(strip).bottom,
-          tester.getRect(find.byKey(const Key('game-field'))).top);
+      expect(
+        tester.getRect(strip).top,
+        tester.getRect(find.byType(GameHud)).bottom,
+      );
+      expect(
+        tester.getRect(strip).bottom,
+        tester.getRect(find.byKey(const Key('game-field'))).top,
+      );
       expect(find.byType(GameTimeStrip), findsNothing);
       expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
       await frame(tester, key, 'workout-progress-${brightness.name}');
@@ -815,29 +1001,45 @@ void main() {
     }
   });
 
-  testWidgets('capture the route above fullscreen workout fields', (tester) async {
+  testWidgets('capture the route above fullscreen workout fields', (
+    tester,
+  ) async {
     for (final (slug, field, brightness) in [
       ('number-run', 'nr-road', Brightness.light),
       ('eye-gym', 'pause-eye', Brightness.dark),
     ]) {
       GamePreset.set({'wu': '1'});
       final route = '/games/$slug';
-      final info = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
-        'active': true, 'idx': 2, 'total': 5, 'title': slug, 'playedSteps': [0],
-      }));
+      final info = ValueNotifier<WarmupStepInfo?>(
+        WarmupStepInfo.fromJson({
+          'active': true,
+          'idx': 2,
+          'total': 5,
+          'title': slug,
+          'playedSteps': [0],
+        }),
+      );
       addTearDown(info.dispose);
       final key = await mount(
-        tester, route,
+        tester,
+        route,
         (state) => WarmupStepFrame(
-          info: info, onSkip: () => true, child: HybridApp.native[route]!(state),
+          info: info,
+          onSkip: () => true,
+          child: HybridApp.native[route]!(state),
         ),
         brightness: brightness,
       );
       final rail = find.byType(WarmupProgressStrip);
-      expect(tester.getRect(rail).bottom,
-          tester.getRect(find.byKey(const Key('game-field'))).top);
+      expect(
+        tester.getRect(rail).bottom,
+        tester.getRect(find.byKey(const Key('game-field'))).top,
+      );
       expect(find.byKey(Key(field)), findsOneWidget);
-      expect(find.byKey(const Key('warmup-skip-step')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const Key('warmup-skip-step')).hitTestable(),
+        findsOneWidget,
+      );
       await frame(tester, key, 'workout-progress-$slug');
       await tester.pumpWidget(const SizedBox());
     }
@@ -846,12 +1048,21 @@ void main() {
 
   testWidgets('capture the Positions mini-hub', (tester) async {
     const route = '/games/span';
-    const allModes = ['/games/memory-matrix', '/games/corsi', '/games/spatial-span'];
-    final key = await mount(tester, route, HybridApp.native[route]!, saves: {
-      'psygames_memory_matrix_level_nzt48': '3',
-      'psygames_corsi_level_nzt48': '4',
-      'psygames_spatial_span_level_nzt48': '2',
-    });
+    const allModes = [
+      '/games/memory-matrix',
+      '/games/corsi',
+      '/games/spatial-span',
+    ];
+    final key = await mount(
+      tester,
+      route,
+      HybridApp.native[route]!,
+      saves: {
+        'psygames_memory_matrix_level_nzt48': '3',
+        'psygames_corsi_level_nzt48': '4',
+        'psygames_spatial_span_level_nzt48': '2',
+      },
+    );
     final card = find.byKey(Key('hub-card-${allModes.first}'));
     await tester.ensureVisible(card);
     await tester.tap(card);
@@ -866,10 +1077,13 @@ void main() {
       expect(find.byKey(Key('hub-mode-settings-$mode')), findsOneWidget);
     }
     expect(find.byKey(const Key('hub-mode-synapse')), findsOneWidget);
-    expect(find.descendant(
-      of: find.byKey(const Key('hub-mode-synapse')),
-      matching: find.byType(GamePet),
-    ), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('hub-mode-synapse')),
+        matching: find.byType(GamePet),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('hub-mode-play')), findsOneWidget);
     await frame(tester, key, 'positions-mode-picker');
     await tester.pumpWidget(const SizedBox());
@@ -885,14 +1099,22 @@ void main() {
       ('eye-gym', 'eye_gym'),
     ]) {
       final route = '/games/$slug';
-      final key = await mount(tester, route, HybridApp.native[route]!, saves: {
-        'psygames_${id}_level_nzt48': '4',
-        'psygames_${id}_stars_nzt48': '{"2":2,"3":3}',
-      });
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: {
+          'psygames_${id}_level_nzt48': '4',
+          'psygames_${id}_stars_nzt48': '{"2":2,"3":3}',
+        },
+      );
       expect(find.byKey(const Key('practice-native-preview')), findsOneWidget);
       expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
       expect(find.byKey(const Key('setup-level-stars-3')), findsOneWidget);
-      expect(find.byKey(const Key('pause-start')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const Key('pause-start')).hitTestable(),
+        findsOneWidget,
+      );
       await frame(tester, key, 'setup-$slug');
       await tester.pumpWidget(const SizedBox());
     }
@@ -963,7 +1185,10 @@ void main() {
       );
       expect(find.text(L.t(label)), findsOneWidget);
       expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
-      expect(find.byKey(ValueKey('${id.replaceAll('_', '-')}-preview-4')), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('${id.replaceAll('_', '-')}-preview-4')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('game-time-strip')), findsNothing);
       await frame(tester, key, 'setup-$id');
       await tester.pumpWidget(const SizedBox());
@@ -1085,7 +1310,10 @@ void main() {
           'psygames_number_run_stars_nzt48': '{"1":3,"2":2}',
         },
       );
-      expect(find.byKey(const Key('setup-level-trail')), ranked ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const Key('setup-level-trail')),
+        ranked ? findsOneWidget : findsNothing,
+      );
       expect(find.byKey(const Key('nr-setup-course')), findsOneWidget);
       expect(find.byKey(const Key('nr-start')).hitTestable(), findsOneWidget);
       expect(find.byKey(const Key('nr-road')), findsNothing);
@@ -1109,14 +1337,19 @@ void main() {
       );
       final field = find.byKey(const Key('mahjong-setup-sample'));
       expect(field, findsOneWidget);
-      expect(find.byKey(const Key('mahjong-start')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const Key('mahjong-start')).hitTestable(),
+        findsOneWidget,
+      );
       await frame(tester, home, 'mahjong-$level-home');
       await tester.pumpWidget(const SizedBox());
     }
     closeCaptureHost();
   });
 
-  testWidgets('capture native Schulte and Find Differences homes', (tester) async {
+  testWidgets('capture native Schulte and Find Differences homes', (
+    tester,
+  ) async {
     const fd = '/games/find-differences';
     const schulte = '/games/schulte';
     final findDiff = await mount(
@@ -1150,7 +1383,7 @@ void main() {
     expect(find.byType(GamePet), findsWidgets);
     expect(find.byKey(const Key('game-feedback')), findsOneWidget);
     await frame(tester, table, 'schulte-levels-home');
-    final free = find.byKey(const Key('schulte-mode-free'));
+    final free = find.byKey(const Key('hub-mode-free'));
     await tester.ensureVisible(free);
     await tester.pumpAndSettle();
     await tester.tap(free);
@@ -1166,7 +1399,12 @@ void main() {
   testWidgets('capture native SET and Hidden Character homes', (tester) async {
     for (final (slug, gameId, boardKey, previewKey) in const [
       ('set-game', 'set_game', 'карта0', 'set-setup-card-0'),
-      ('hidden-character', 'hidden_character', 'hc-suspect-0', 'hc-setup-suspect-0'),
+      (
+        'hidden-character',
+        'hidden_character',
+        'hc-suspect-0',
+        'hc-setup-suspect-0',
+      ),
     ]) {
       final route = '/games/$slug';
       final key = await mount(
@@ -1195,7 +1433,9 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture passive level previews in the shared game home', (tester) async {
+  testWidgets('capture passive level previews in the shared game home', (
+    tester,
+  ) async {
     for (final (slug, levelKey, title, hub, level) in [
       ('dots-connect', 'dots_connect', 'dotsConnect', 'spatial', 7),
       ('submarines', 'submarines', 'submarines', 'search', 7),
@@ -1229,12 +1469,16 @@ void main() {
         ),
         saves: {
           'psygames_${levelKey}_level_nzt48': '$level',
-          'psygames_${levelKey}_stars_nzt48': '{"${level - 2}":2,"${level - 1}":3}',
+          'psygames_${levelKey}_stars_nzt48':
+              '{"${level - 2}":2,"${level - 1}":3}',
         },
       );
       final preview = find.byKey(ValueKey('hub-field-$route-$level'));
       expect(preview, findsOneWidget);
-      expect(find.byKey(const Key('hub-mode-home-start')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const Key('hub-mode-home-start')).hitTestable(),
+        findsOneWidget,
+      );
       await frame(tester, key, '$slug-first-home');
       await tester.pumpWidget(const SizedBox());
     }
@@ -1309,7 +1553,9 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture shared Schulte win and Find Differences retry', (tester) async {
+  testWidgets('capture shared Schulte win and Find Differences retry', (
+    tester,
+  ) async {
     if (_captureVictorySparks) {
       final previous = LevelResult.effects;
       LevelResult.effects = true;
@@ -1323,11 +1569,15 @@ void main() {
     await tester.pump();
     for (var n = 1; n <= 25; n++) {
       final goal = tester.widget<Text>(find.byKey(const Key('цель')));
-      expect(goal.data ?? goal.textSpan?.toPlainText(), L.f('schulteFind', {'x': '$n'}));
+      expect(
+        goal.data ?? goal.textSpan?.toPlainText(),
+        L.f('schulteFind', {'x': '$n'}),
+      );
       final cell = find.ancestor(
         of: find.text('$n'),
         matching: find.byWidgetPredicate(
-          (w) => w.key is ValueKey<String> &&
+          (w) =>
+              w.key is ValueKey<String> &&
               (w.key as ValueKey<String>).value.startsWith('клетка'),
         ),
       );
@@ -1344,10 +1594,13 @@ void main() {
       }
     }
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.descendant(
-      of: find.byKey(const Key('level-result-stars')),
-      matching: find.byIcon(Icons.star_rounded),
-    ), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('level-result-stars')),
+        matching: find.byIcon(Icons.star_rounded),
+      ),
+      findsNWidgets(3),
+    );
     final next = find.byKey(const Key('level-result-next'));
     expect(next.hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('game-bar-aurora')), findsNothing);
@@ -1376,9 +1629,12 @@ void main() {
       }
     });
     expect(face, findsOneWidget);
-    final portrait = tester.widget<Image>(find.descendant(
-      of: find.byKey(const Key('level-result-retry-synapse')), matching: find.byType(Image),
-    ));
+    final portrait = tester.widget<Image>(
+      find.descendant(
+        of: find.byKey(const Key('level-result-retry-synapse')),
+        matching: find.byType(Image),
+      ),
+    );
     expect((portrait.image as NetworkImage).url, endsWith('/cat/sad0.webp'));
     await frame(tester, differences, 'find-differences-retry');
     await tester.pumpWidget(const SizedBox());
@@ -1395,10 +1651,14 @@ void main() {
     for (final brightness in Brightness.values) {
       LevelLadder.newScreen();
       final board = await mount(
-        tester, hanoi, HybridApp.native[hanoi]!,
+        tester,
+        hanoi,
+        HybridApp.native[hanoi]!,
         brightness: brightness,
         saves: {
-          'psygames_active_profile': brightness == Brightness.dark ? 'kids' : 'nzt48',
+          'psygames_active_profile': brightness == Brightness.dark
+              ? 'kids'
+              : 'nzt48',
         },
       );
       final gotIt = find.text(L.t('ctaGotIt')).hitTestable();
@@ -1407,14 +1667,22 @@ void main() {
         await tester.pumpAndSettle();
       }
       for (final (from, to) in [
-        (0, 2), (0, 1), (2, 1), (0, 2), (1, 0), (1, 2), (0, 2),
+        (0, 2),
+        (0, 1),
+        (2, 1),
+        (0, 2),
+        (1, 0),
+        (1, 2),
+        (0, 2),
       ]) {
         await tester.tap(find.byKey(ValueKey('peg-$from')).hitTestable());
         await tester.pump();
         await tester.tap(find.byKey(ValueKey('peg-$to')).hitTestable());
         await tester.pump();
       }
-      final confirm = find.widgetWithIcon(FilledButton, Icons.arrow_forward).hitTestable();
+      final confirm = find
+          .widgetWithIcon(FilledButton, Icons.arrow_forward)
+          .hitTestable();
       final result = find.byKey(const Key('level-victory-overlay'));
       final sparks = find.byKey(const Key('level-result-sparks'));
       expect(result, findsNothing);
@@ -1431,21 +1699,42 @@ void main() {
       expect(result, findsOneWidget);
       expect(sparks, findsNothing);
       expect(find.byType(LevelAwardStars), findsOneWidget);
-      expect(tester.widget<Visibility>(
-        find.byKey(const Key('level-pending-board-visibility')),
-      ).visible, isFalse, reason: 'the old confirmation cannot overlap the win');
-      final surface = find.descendant(of: result, matching: find.byType(OutcomePlate));
-      final decoration = tester.widget<DecoratedBox>(
-        find.descendant(of: surface, matching: find.byType(DecoratedBox)).first,
-      ).decoration as BoxDecoration;
+      expect(
+        tester
+            .widget<Visibility>(
+              find.byKey(const Key('level-pending-board-visibility')),
+            )
+            .visible,
+        isFalse,
+        reason: 'the old confirmation cannot overlap the win',
+      );
+      final surface = find.descendant(
+        of: result,
+        matching: find.byType(OutcomePlate),
+      );
+      final decoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: surface,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
       for (final key in ['level-result-title', 'game-result-subtitle']) {
-        final text = tester.widget<Text>(find.descendant(
-          of: result, matching: find.byKey(Key(key)),
-        ));
+        final text = tester.widget<Text>(
+          find.descendant(of: result, matching: find.byKey(Key(key))),
+        );
         final fg = text.style!.color!.computeLuminance();
         for (final color in decoration.gradient!.colors) {
           final bg = color.computeLuminance();
-          expect((max(fg, bg) + .05) / (min(fg, bg) + .05), greaterThanOrEqualTo(4.5));
+          expect(
+            (max(fg, bg) + .05) / (min(fg, bg) + .05),
+            greaterThanOrEqualTo(4.5),
+          );
         }
       }
       await frame(tester, board, 'hanoi-victory-${brightness.name}');
@@ -1477,12 +1766,18 @@ void main() {
       expect(find.byKey(const Key('легенда')), findsNothing);
       expect(find.byKey(const Key('шарик0')), findsNothing);
       if (id == 'object_tracker') {
-        expect(find.byKey(const Key('tracker-gentle-toggle')).hitTestable(), findsOneWidget);
+        expect(
+          find.byKey(const Key('tracker-gentle-toggle')).hitTestable(),
+          findsOneWidget,
+        );
       }
       await frame(tester, home, 'setup-$id');
       await tester.tap(start);
       await tester.pump();
-      expect(find.byKey(Key(id == 'object_tracker' ? 'поехали' : 'легенда')), findsOneWidget);
+      expect(
+        find.byKey(Key(id == 'object_tracker' ? 'поехали' : 'легенда')),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox());
     }
     closeCaptureHost();
@@ -1490,12 +1785,35 @@ void main() {
 
   testWidgets('capture three passive search mode homes', (tester) async {
     for (final (route, id, preview, startId, running, level) in const [
-      ('/games/monster-traits', 'monster_traits', 'mt', 'game-start', 'mt-check', 8),
-      ('/games/monster-traits?mode=missing', 'monster_traits_missing', 'mm', 'game-start', 'mm-hand', 5),
-      ('/games/search-runner', 'search_runner', 'runner', 'runner-start', 'runner-road', 7),
+      (
+        '/games/monster-traits',
+        'monster_traits',
+        'mt',
+        'game-start',
+        'mt-check',
+        8,
+      ),
+      (
+        '/games/monster-traits?mode=missing',
+        'monster_traits_missing',
+        'mm',
+        'game-start',
+        'mm-hand',
+        5,
+      ),
+      (
+        '/games/search-runner',
+        'search_runner',
+        'runner',
+        'runner-start',
+        'runner-road',
+        7,
+      ),
     ]) {
       final key = await mount(
-        tester, route, HybridApp.native[route]!,
+        tester,
+        route,
+        HybridApp.native[route]!,
         saves: {
           'psygames_${id}_level_nzt48': '$level',
           'psygames_${id}_stars_nzt48': '{"${level - 2}":3,"${level - 1}":2}',
@@ -1596,7 +1914,7 @@ void main() {
         reason: route,
       );
       if (route == '/games/schulte') {
-        await tester.tap(find.byKey(const Key('schulte-mode-free')));
+        await tester.tap(find.byKey(const Key('hub-mode-free')));
         await tester.pump(const Duration(milliseconds: 160));
         for (final mode in ['numbers', 'letters', 'mixed']) {
           expect(find.byKey(Key('schulte-content-$mode')), findsOneWidget);

@@ -2,6 +2,7 @@
 ///
 /// Четыре режима используют стиль `neuro` во всех профилях. Остальные
 /// материальные стили остаются в ассетах, но профиль их больше не выбирает.
+/// «Угадай слово» использует отдельную обложку, общую для всех профилей.
 ///
 /// Данные — выгрузка веба (`flutter/tools/embed-anagram-modes.mjs` → `mode_thumbs.g.dart` и
 /// `assets/anagram_modes/`), второй копии карты в Dart нет. «Корректура» берёт [profileThumbStyle]
@@ -17,4 +18,6 @@ String profileThumbStyle(String? profileId) =>
 
 /// Картинка режима в общем стиле — путь ассета.
 String anagramModeThumb(AnagramMode mode, String? profileId) =>
-    'assets/anagram_modes/${mode.name}__${profileThumbStyle(profileId)}.webp';
+    mode == AnagramMode.guess
+    ? 'assets/anagram_modes/guess-word.webp'
+    : 'assets/anagram_modes/${mode.name}__${profileThumbStyle(profileId)}.webp';

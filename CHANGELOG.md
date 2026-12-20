@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.7] — 2026-12-20
+
+- Anagrams now have separate native-language and foreign-language courses with offline words, required translations, measured difficulty and independent progress.
+- Added Guess Word and Klondike solitaire with lessons, previews and trail integration.
+- Added new covers for both Anagrams courses, Guess Word and Klondike.
+- N-back, Schulte and Mental Rotation now share the same mode cards, level previews and working settings buttons.
+
 ## [2.75.6] — 2026-12-19
 
 - N-back now offers nine modes with 60 levels each. New mode levels automatically join the Memory trail.

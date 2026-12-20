@@ -20,6 +20,7 @@ class AnagramBoard extends StatelessWidget {
     this.revealed = 0,
     this.wrong = false,
     this.textDirection,
+    this.hint,
   });
 
   /// Загаданное слово — нужно только для числа клеток и подсказанных букв.
@@ -42,76 +43,169 @@ class AnagramBoard extends StatelessWidget {
   /// Слово сдано и не принято — клетки краснеют.
   final bool wrong;
   final TextDirection? textDirection;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tiles = target.characters.toList();
 
+    final hintHeight = hint == null ? 0.0 : 48.0;
+    final boardHeight = max(0.0, fieldHeight - hintHeight);
+
     // Делёж высоты: клетки ответа сверху, колесо — остальное, но не больше ширины.
-    final slotH = min(64.0, fieldHeight * 0.18);
-    final wheelH = fieldHeight - slotH - 24;
+    final slotH = min(64.0, boardHeight * 0.18);
+    final wheelH = max(0.0, boardHeight - slotH - 24);
 
-    return LayoutBuilder(builder: (context, c) {
-      final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            height: slotH,
-            child: Row(
-              textDirection: textDirection,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < tiles.length; i++)
-                  Container(
-                    key: ValueKey('slot-$i'),
-                    width: min(44.0, (c.maxWidth - 16) / tiles.length - 6),
-                    height: slotH * 0.9,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i < picked.length || i < revealed ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                      border: Border.all(
-                        color: wrong
-                            ? scheme.error
-                            : (i <= picked.length || i < revealed ? scheme.primary : scheme.outline),
-                        width: i == picked.length ? 2.5 : 1.5,
+    return SizedBox(
+      height: fieldHeight,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
+          return Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hint case final text?)
+                        SizedBox(
+                          height: hintHeight,
+                          child: Center(
+                            child: Text(
+                              text,
+                              key: const Key('anagram-translation-hint'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        height: slotH,
+                        child: Row(
+                          textDirection: textDirection,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 0; i < tiles.length; i++)
+                              AnagramCell(
+                                key: ValueKey('slot-$i'),
+                                text: i < picked.length
+                                    ? letters[picked[i]]
+                                    : (i < revealed ? tiles[i] : ''),
+                                width: max(
+                                  8.0,
+                                  (c.maxWidth - 16) / tiles.length - 6,
+                                ),
+                                height: slotH * 0.9,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                filled: i < picked.length || i < revealed,
+                                current: i == picked.length,
+                                wrong: wrong,
+                                textColor: i < picked.length
+                                    ? scheme.onSurface
+                                    : scheme.primary,
+                              ),
+                          ],
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-                      i < picked.length
-                          ? letters[picked[i]]
-                          : (i < revealed ? tiles[i] : ''),
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: i < picked.length ? scheme.onSurface : scheme.primary,
-                      ),
-                    )),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: side,
-            height: side,
-            child: LetterRing(letters: letters, picked: picked, side: side, onPick: onPick),
-          ),
-        ],
-      );
-    });
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: side,
+                height: side,
+                child: LetterRing(
+                  letters: letters,
+                  picked: picked,
+                  side: side,
+                  onPick: onPick,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
+}
 
+class AnagramCell extends StatelessWidget {
+  const AnagramCell({
+    super.key,
+    required this.text,
+    required this.width,
+    required this.height,
+    this.margin,
+    this.filled = false,
+    this.current = false,
+    this.wrong = false,
+    this.fontSize = 22,
+    this.textColor,
+  });
+
+  final String text;
+  final double width;
+  final double height;
+  final EdgeInsetsGeometry? margin;
+  final bool filled;
+  final bool current;
+  final bool wrong;
+  final double fontSize;
+  final Color? textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: width,
+      height: height,
+      margin: margin,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: filled
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest,
+        border: Border.all(
+          color: wrong
+              ? scheme.error
+              : (filled || current ? scheme.primary : scheme.outline),
+          width: current ? 2.5 : 1.5,
+        ),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w800,
+            color:
+                textColor ??
+                (filled ? scheme.onPrimaryContainer : scheme.primary),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Размер плитки колеса и радиус круга, по которому они стоят.
 double ringTileSize(double side) => min(56.0, side / 3.2);
-double letterWheelSide(double available, int letters) =>
-    min(available, 154.0 + max(0, letters - 4) * 30).clamp(0.0, double.infinity);
-double ringRadius(double side) => max(0.0, side / 2 - ringTileSize(side) / 2 - 4);
+double letterWheelSide(double available, int letters) => min(
+  available,
+  154.0 + max(0, letters - 4) * 30,
+).clamp(0.0, double.infinity);
+double ringRadius(double side) =>
+    max(0.0, side / 2 - ringTileSize(side) / 2 - 4);
 
 /// КОЛЕСО БУКВ — ОДНО НА ВСЕ РЕЖИМЫ АНАГРАММ.
 ///
@@ -179,35 +273,40 @@ class LetterRing extends StatelessWidget {
       child: SwipeTarget(
         index: i,
         child: Semantics(
-        label: letters[i],
-        button: true,
-        enabled: !used,
-        child: SizedBox(
-          width: d,
-          height: d,
-          child: Material(
-            key: ValueKey('letter-$i'),
-            color: used ? scheme.surfaceContainerHighest : scheme.surface,
-            shape: CircleBorder(
-              side: BorderSide(color: used ? scheme.outlineVariant : scheme.outline),
-            ),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: used ? null : () => onPick(i),
-              child: Center(
-                child: Text(
-                  letters[i],
-                  style: TextStyle(
-                    fontSize: d * 0.42,
-                    fontWeight: FontWeight.w800,
-                    color: used ? scheme.outline : scheme.onSurface,
+          label: letters[i],
+          button: true,
+          enabled: !used,
+          child: SizedBox(
+            width: d,
+            height: d,
+            child: Material(
+              key: ValueKey('letter-$i'),
+              color: used
+                  ? scheme.primaryContainer
+                  : scheme.surfaceContainerHighest,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: used ? scheme.primary : scheme.outline,
+                  width: 1.5,
+                ),
+              ),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: used ? null : () => onPick(i),
+                child: Center(
+                  child: Text(
+                    letters[i],
+                    style: TextStyle(
+                      fontSize: d * 0.42,
+                      fontWeight: FontWeight.w800,
+                      color: used ? scheme.outline : scheme.onSurface,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

@@ -11,6 +11,7 @@ String _name(AnagramMode mode) => switch (mode) {
   AnagramMode.square => 'anagramSquare',
   AnagramMode.all => 'anagramAllWords',
   AnagramMode.cross => 'anagramCrossword',
+  AnagramMode.guess => 'anagramGuess',
 };
 
 String _description(AnagramMode mode) => switch (mode) {
@@ -18,6 +19,7 @@ String _description(AnagramMode mode) => switch (mode) {
   AnagramMode.square => 'anagramSquareIntroDesc',
   AnagramMode.all => 'anagramAllIntroDesc',
   AnagramMode.cross => 'anagramCrossIntroDesc',
+  AnagramMode.guess => 'anagramGuessIntroDesc',
 };
 
 HubModeGroup anagramHubGroup(String profile) => HubModeGroup(
@@ -31,6 +33,20 @@ HubModeGroup anagramHubGroup(String profile) => HubModeGroup(
       _hubRoute(mode): anagramModeThumb(mode, profile),
   },
   extras: [
+    const HubCard(
+      route: '/games/anagrams?course=native',
+      icon: 'shuffle',
+      nameKey: 'anagramNativeCourse',
+      descKey: 'anagramNativeCourseDesc',
+      type: null,
+    ),
+    const HubCard(
+      route: '/games/anagrams?course=foreign',
+      icon: 'translate',
+      nameKey: 'anagramForeignCourse',
+      descKey: 'anagramForeignCourseDesc',
+      type: null,
+    ),
     for (final mode in anagramModesInOrder)
       if (mode != AnagramMode.classic)
         HubCard(

@@ -16,6 +16,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.7',
+    date: '2026-12-20',
+    en: [
+      'Anagrams now include separate native-language and foreign-language courses with offline words, required translations, measured difficulty and independent progress.',
+      'Meet Guess Word and Klondike solitaire, with lessons, previews and trail integration.',
+      'Both Anagrams courses, Guess Word and Klondike have new covers.',
+      'N-back, Schulte and Mental Rotation now use the same mode cards, level previews and working settings buttons.',
+    ],
+    ru: [
+      'В «Анаграммах» появились отдельные тропы родного и иностранного языка: офлайн-слова, обязательные переводы, измеримая сложность и независимый прогресс.',
+      'Добавлены «Угадай слово» и «Косынка» с учебкой, превью и интеграцией в тропы.',
+      'У обеих троп «Анаграмм», «Угадай слово» и «Косынки» новые обложки.',
+      'N-back, Шульте и «Ментальная ротация» теперь используют одинаковые карточки режимов, превью уровней и рабочие кнопки настроек.',
+    ],
+  },
+  {
     version: '2.75.6',
     date: '2026-12-19',
     en: [

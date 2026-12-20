@@ -255,6 +255,7 @@ flutter:
     - assets/rmet/
     - assets/words/
     - assets/rings/
+    - assets/anagram_course/
     # Картинки режимов анаграмм под профиль (экспортёр tools/embed-anagram-modes.mjs).
     - assets/anagram_modes/
     # Картинки заданий «Корректуры» (копия frontend/assets/images/fillwords-modes, eb88829b).
@@ -264,6 +265,8 @@ flutter:
     # Серия «Корректуры»: языки, категории «Смысла», подписи — из живого TS
     # (выгрузчик src/games/proofreading/tools/record-flutter-series.gen.ts).
     - assets/proofreading/
+    # «Угадай слово»: загадки и приёмник по языкам (wordlist-build/build_guess_words.py).
+    - assets/guess/
     - assets/l10n/
     - assets/puzzles/
     - assets/puzzles/previews/
@@ -278,6 +281,7 @@ flutter:
     - assets/nuts/
     - assets/cake/tops/
     - assets/cake/plates/
+    - assets/card_solitaire/
     - assets/pizza/tops/
     - assets/pizza/boards/
     - assets/vocab/

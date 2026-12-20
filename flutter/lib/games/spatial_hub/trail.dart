@@ -390,6 +390,22 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           await _adaptive?.recordOutcome(task.id, passed: true, self: true);
         }
         final fresh = SpatialTrailProgress.read(widget.state, profile);
+        if (allowQueued &&
+            outcome == TransitOutcome.passed &&
+            _adaptive != null) {
+          final adaptive = _adaptive!;
+          final next = TrailStepAccess.nextIndex(
+            ids,
+            fresh.stars,
+            activeId: fresh.current,
+          );
+          if (next >= 0) {
+            final pick = adaptive.pickNext(stars: fresh.stars, nextIndex: next);
+            _opening = false;
+            await _open(tasks[pick.index], tasks, allowQueued: true);
+          }
+          return;
+        }
         if (!mounted ||
             widget.state.activeProfile != profile ||
             !scored ||

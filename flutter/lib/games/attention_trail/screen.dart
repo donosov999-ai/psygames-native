@@ -324,6 +324,23 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         if (outcome == TransitOutcome.passed) {
           await _adaptive?.recordOutcome(step.key, passed: true, self: true);
         }
+        if (queuedPosition != null &&
+            outcome == TransitOutcome.passed &&
+            _adaptive != null) {
+          final adaptive = _adaptive!;
+          final savedStars = await active.stars();
+          if (savedStars.length < order.length) {
+            final stars = {
+              for (final entry in savedStars.entries)
+                if (entry.key <= order.length)
+                  order[entry.key - 1].key: entry.value,
+            };
+            final pick = adaptive.pickNext(stars: stars, nextIndex: played);
+            _busy = false;
+            await _play(queuedPosition: pick.index + 1);
+          }
+          return;
+        }
         if (outcome != TransitOutcome.passed || active.level != played + 1) {
           break;
         }

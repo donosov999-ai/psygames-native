@@ -14,6 +14,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/hub_mode_picker.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -982,118 +983,26 @@ class _NBackScreenState extends State<NBackScreen> with WidgetsBindingObserver {
               !GamePreset.isTransit &&
               !GamePreset.autostart,
           shapePractice: _shapePractice,
-          strings: _strings,
-          onShapePractice: (value) => setState(() {
-            _shapePractice = value;
-            if (value) {
-              _colorPractice = false;
-              _multiPractice = false;
-              _crossPractice = false;
-              _reversePractice = false;
-              _countPractice = false;
-              _arithmeticPractice = false;
-              _selfPaced = false;
-            }
-            _reset();
-          }),
           colorPractice: _colorPractice,
-          onColorPractice: (value) => setState(() {
-            _colorPractice = value;
-            if (value) {
-              _shapePractice = false;
-              _multiPractice = false;
-              _crossPractice = false;
-              _reversePractice = false;
-              _countPractice = false;
-              _arithmeticPractice = false;
-              _selfPaced = false;
-            }
-            _reset();
-          }),
           multiPractice: _multiPractice,
-          onMultiPractice: (value) => setState(() {
-            _multiPractice = value;
-            if (value) {
-              _shapePractice = false;
-              _colorPractice = false;
-              _crossPractice = false;
-              _reversePractice = false;
-              _countPractice = false;
-              _arithmeticPractice = false;
-              _selfPaced = false;
-            }
-            _reset();
-          }),
           crossPractice: _crossPractice,
           crossAvailable:
               _canSpeak && !GamePreset.isQuiet && (_voice?.soundOn() ?? false),
-          onCrossPractice: (value) => setState(() {
-            _crossPractice = value;
-            if (value) {
-              _shapePractice = false;
-              _colorPractice = false;
-              _multiPractice = false;
-              _reversePractice = false;
-              _countPractice = false;
-              _arithmeticPractice = false;
-              _selfPaced = false;
-            }
-            _reset();
-          }),
           reversePractice: _reversePractice,
-          onReversePractice: (value) => setState(() {
-            _reversePractice = value;
-            if (value) {
-              _shapePractice = false;
-              _colorPractice = false;
-              _multiPractice = false;
-              _crossPractice = false;
-              _countPractice = false;
-              _arithmeticPractice = false;
-              _selfPaced = false;
-            }
-            _reset();
-          }),
           countPractice: _countPractice,
-          onCountPractice: (value) => setState(() {
-            _countPractice = value;
-            if (value) {
-              _shapePractice = false;
-              _colorPractice = false;
-              _multiPractice = false;
-              _crossPractice = false;
-              _reversePractice = false;
-              _arithmeticPractice = false;
-              _selfPaced = false;
-            }
-            _reset();
-          }),
-          selfPaced: _selfPaced,
-          onSelfPaced: (value) => setState(() {
-            _selfPaced = value;
-            if (value) {
-              _shapePractice = false;
-              _colorPractice = false;
-              _multiPractice = false;
-              _crossPractice = false;
-              _reversePractice = false;
-              _countPractice = false;
-              _arithmeticPractice = false;
-            }
-            _reset();
-          }),
           arithmeticPractice: _arithmeticPractice,
-          onArithmeticPractice: (value) => setState(() {
-            _arithmeticPractice = value;
-            if (value) {
-              _shapePractice = false;
-              _colorPractice = false;
-              _multiPractice = false;
-              _crossPractice = false;
-              _reversePractice = false;
-              _countPractice = false;
-              _selfPaced = false;
-            }
+          selfPaced: _selfPaced,
+          strings: _strings,
+          level: _ladder.level,
+          onMode: (route) => setState(() {
+            _shapePractice = route == 'shape';
+            _colorPractice = route == 'color';
+            _multiPractice = route == 'multi';
+            _crossPractice = route == 'cross';
+            _reversePractice = route == 'reverse';
+            _countPractice = route == 'count';
+            _arithmeticPractice = route == 'arithmetic';
+            _selfPaced = route == 'self';
             _reset();
           }),
           trials: _trials,
@@ -1395,23 +1304,17 @@ class _Ready extends StatelessWidget {
     required this.preset,
     required this.shapeAvailable,
     required this.shapePractice,
-    required this.strings,
-    required this.onShapePractice,
     required this.colorPractice,
-    required this.onColorPractice,
     required this.multiPractice,
-    required this.onMultiPractice,
     required this.crossPractice,
     required this.crossAvailable,
-    required this.onCrossPractice,
     required this.reversePractice,
-    required this.onReversePractice,
     required this.countPractice,
-    required this.onCountPractice,
     required this.arithmeticPractice,
-    required this.onArithmeticPractice,
     required this.selfPaced,
-    required this.onSelfPaced,
+    required this.strings,
+    required this.level,
+    required this.onMode,
     required this.trials,
     required this.onTrials,
     required this.onStart,
@@ -1422,31 +1325,179 @@ class _Ready extends StatelessWidget {
   final bool preset;
   final bool shapeAvailable;
   final bool shapePractice;
-  final NbStrings strings;
-  final ValueChanged<bool> onShapePractice;
   final bool colorPractice;
-  final ValueChanged<bool> onColorPractice;
   final bool multiPractice;
-  final ValueChanged<bool> onMultiPractice;
   final bool crossPractice;
   final bool crossAvailable;
-  final ValueChanged<bool> onCrossPractice;
   final bool reversePractice;
-  final ValueChanged<bool> onReversePractice;
   final bool countPractice;
-  final ValueChanged<bool> onCountPractice;
   final bool arithmeticPractice;
-  final ValueChanged<bool> onArithmeticPractice;
   final bool selfPaced;
-  final ValueChanged<bool> onSelfPaced;
+  final NbStrings strings;
+  final int level;
+  final ValueChanged<String> onMode;
   final int trials;
   final ValueChanged<int> onTrials;
   final VoidCallback onStart;
   final Widget? lead;
 
+  String get selectedMode {
+    if (shapePractice) return 'shape';
+    if (colorPractice) return 'color';
+    if (multiPractice) return 'multi';
+    if (crossPractice) return 'cross';
+    if (reversePractice) return 'reverse';
+    if (countPractice) return 'count';
+    if (arithmeticPractice) return 'arithmetic';
+    if (selfPaced) return 'self';
+    return 'classic';
+  }
+
+  String get description => switch (selectedMode) {
+    'shape' => strings.t('shapeHint').replaceAll('{n}', '${game.n}'),
+    'color' => strings.t(game.dual ? 'colorDualHint' : 'colorSingleHint'),
+    'multi' => strings.t('multiHint'),
+    'cross' =>
+      crossAvailable
+          ? strings.t('crossHint')
+          : L.t('srsPronunciationUnavailable'),
+    'reverse' => strings.t('reverseHint'),
+    'count' => strings.t('countHint'),
+    'arithmetic' => strings.t('arithmeticHint'),
+    'self' => strings.t('selfPacedHint'),
+    _ =>
+      game.dual
+          ? L.t('nBackDualHint').replaceAll('{n}', '${game.n}')
+          : L.t('nBackHint'),
+  };
+
+  void _openSettings(BuildContext context, HubModeOption mode) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: StatefulBuilder(
+          builder: (context, update) => SingleChildScrollView(
+            key: const Key('nb-mode-settings'),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(mode.name, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                Text(L.t('trialsLabel')),
+                const SizedBox(height: 8),
+                SegmentedButton<int>(
+                  key: const Key('nb-settings-trials'),
+                  segments: [
+                    for (final t in const [15, 20, 30])
+                      ButtonSegment(value: t, label: Text('$t')),
+                  ],
+                  selected: {trials},
+                  onSelectionChanged: (selection) {
+                    onTrials(selection.first);
+                    update(() {});
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final options = <HubModeOption>[
+      (
+        route: 'classic',
+        name: L.t('classicLabel'),
+        description: game.dual
+            ? L.t('nBackDualHint').replaceAll('{n}', '${game.n}')
+            : L.t('nBackHint'),
+        art: null,
+        icon: Icons.grid_3x3,
+        level: level,
+        levelKey: 'n_back',
+      ),
+      (
+        route: 'shape',
+        name: strings.t('shapeMode'),
+        description: strings.t('shapeModeHint'),
+        art: null,
+        icon: Icons.category_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'color',
+        name: strings.t('colorMode'),
+        description: strings.t('colorModeHint'),
+        art: null,
+        icon: Icons.palette_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'multi',
+        name: strings.t('multiMode'),
+        description: strings.t('multiModeHint'),
+        art: null,
+        icon: Icons.dynamic_feed_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'cross',
+        name: strings.t('crossMode'),
+        description: crossAvailable
+            ? strings.t('crossModeHint')
+            : L.t('srsPronunciationUnavailable'),
+        art: null,
+        icon: Icons.hearing_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'reverse',
+        name: strings.t('reverseMode'),
+        description: strings.t('reverseModeHint'),
+        art: null,
+        icon: Icons.swap_vert_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'count',
+        name: strings.t('countMode'),
+        description: strings.t('countModeHint'),
+        art: null,
+        icon: Icons.pin_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'arithmetic',
+        name: strings.t('arithmeticMode'),
+        description: strings.t('arithmeticModeHint'),
+        art: null,
+        icon: Icons.calculate_outlined,
+        level: null,
+        levelKey: null,
+      ),
+      (
+        route: 'self',
+        name: strings.t('selfPaced'),
+        description: strings.t('selfPacedHint'),
+        art: null,
+        icon: Icons.play_circle_outline,
+        level: null,
+        levelKey: null,
+      ),
+    ];
     return Material(
       color: Colors.transparent,
       child: Center(
@@ -1454,125 +1505,47 @@ class _Ready extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ?lead,
-              Text(
-                reversePractice
-                    ? strings
-                          .t('reverseBadge')
-                          .replaceAll('{n}', '${game.n}')
-                          .replaceAll('{step}', '1')
-                    : '${game.n}-back',
-                style: text.headlineMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                shapePractice
-                    ? strings.t('shapeHint').replaceAll('{n}', '${game.n}')
-                    : selfPaced
-                    ? strings.t('selfPacedHint')
-                    : arithmeticPractice
-                    ? strings.t('arithmeticHint')
-                    : countPractice
-                    ? strings.t('countHint')
-                    : reversePractice
-                    ? strings.t('reverseHint')
-                    : crossPractice
-                    ? strings.t('crossHint')
-                    : multiPractice
-                    ? strings.t('multiHint')
-                    : colorPractice
-                    ? strings.t(game.dual ? 'colorDualHint' : 'colorSingleHint')
-                    : game.dual
-                    ? L.t('nBackDualHint').replaceAll('{n}', '${game.n}')
-                    : L.t('nBackHint'),
-                textAlign: TextAlign.center,
-              ),
+              if (shapeAvailable) ...[
+                GameModeList(
+                  options: options,
+                  selectedRoute: selectedMode,
+                  onSelect: (mode) => onMode(mode.route),
+                  settingsFor: (mode) =>
+                      () => _openSettings(context, mode),
+                  enabledFor: (mode) => mode.route != 'cross' || crossAvailable,
+                ),
+                const SizedBox(height: 12),
+              ],
+              Text(L.t('btn_rules'), style: text.titleMedium),
+              const SizedBox(height: 4),
+              Text(description, key: const Key('nb-mode-description')),
               if (!preset) ...[
                 const SizedBox(height: 16),
                 Text(L.t('trialsLabel'), style: text.labelLarge),
                 const SizedBox(height: 8),
-                SegmentedButton<int>(
-                  key: const Key('nb-trials'),
-                  segments: [
-                    for (final t in const [15, 20, 30])
-                      ButtonSegment(value: t, label: Text('$t')),
-                  ],
-                  selected: {trials},
-                  onSelectionChanged: (s) => onTrials(s.first),
+                Center(
+                  child: SegmentedButton<int>(
+                    key: const Key('nb-trials'),
+                    segments: [
+                      for (final t in const [15, 20, 30])
+                        ButtonSegment(value: t, label: Text('$t')),
+                    ],
+                    selected: {trials},
+                    onSelectionChanged: (s) => onTrials(s.first),
+                  ),
                 ),
               ],
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-shape-practice'),
-                  value: shapePractice,
-                  title: Text(strings.t('shapeMode')),
-                  subtitle: Text(strings.t('shapeModeHint')),
-                  onChanged: onShapePractice,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-color-practice'),
-                  value: colorPractice,
-                  title: Text(strings.t('colorMode')),
-                  subtitle: Text(strings.t('colorModeHint')),
-                  onChanged: onColorPractice,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-multi-practice'),
-                  value: multiPractice,
-                  title: Text(strings.t('multiMode')),
-                  subtitle: Text(strings.t('multiModeHint')),
-                  onChanged: onMultiPractice,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-cross-practice'),
-                  value: crossPractice,
-                  title: Text(strings.t('crossMode')),
-                  subtitle: Text(
-                    crossAvailable
-                        ? strings.t('crossModeHint')
-                        : L.t('srsPronunciationUnavailable'),
-                  ),
-                  onChanged: crossAvailable ? onCrossPractice : null,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-reverse-practice'),
-                  value: reversePractice,
-                  title: Text(strings.t('reverseMode')),
-                  subtitle: Text(strings.t('reverseModeHint')),
-                  onChanged: onReversePractice,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-count-practice'),
-                  value: countPractice,
-                  title: Text(strings.t('countMode')),
-                  subtitle: Text(strings.t('countModeHint')),
-                  onChanged: onCountPractice,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-arithmetic-practice'),
-                  value: arithmeticPractice,
-                  title: Text(strings.t('arithmeticMode')),
-                  subtitle: Text(strings.t('arithmeticModeHint')),
-                  onChanged: onArithmeticPractice,
-                ),
-              if (shapeAvailable)
-                SwitchListTile(
-                  key: const Key('nb-self-paced'),
-                  value: selfPaced,
-                  title: Text(strings.t('selfPaced')),
-                  subtitle: Text(strings.t('selfPacedHint')),
-                  onChanged: onSelfPaced,
-                ),
               if (lead == null) ...[
                 const SizedBox(height: 16),
-                FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+                Center(
+                  child: FilledButton(
+                    onPressed: onStart,
+                    child: Text(L.t('start')),
+                  ),
+                ),
               ],
             ],
           ),

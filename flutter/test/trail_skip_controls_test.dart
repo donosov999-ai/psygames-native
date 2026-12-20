@@ -76,6 +76,13 @@ void main() {
   setUp(() {
     GamePreset.clear();
     LevelLadder.newScreen();
+    const audio = MethodChannel('com.ryanheise.just_audio.methods');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(audio, (_) async => <String, Object?>{});
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(audio, null);
+    });
   });
 
   for (final (hub, route) in _trails) {
@@ -94,6 +101,7 @@ void main() {
       await t.pumpWidget(RepaintBoundary(
         key: frame,
         child: MaterialApp(
+          debugShowCheckedModeBanner: false,
           theme: applyUiTemplate(
             classicShellTheme(Brightness.light), UiTemplate.aurora,
           ),
@@ -187,6 +195,13 @@ void main() {
         await t.pump(const Duration(milliseconds: 350));
       }
       await _capture(t, frame, '${Uri.parse(hub).pathSegments.last}-03-playing');
+      final sudokuLevelBefore = hub == '/games/sudoku-hub'
+          ? t
+              .widget<GameShell>(find.byType(GameShell))
+              .hud
+              .firstWhere((item) => item.label == L.t('level'))
+              .value
+          : null;
       final before = GamePreset.str('ladderRun');
       final beforeTask = GamePreset.str('trailTask');
       await t.tap(gameSkip);
@@ -209,6 +224,77 @@ void main() {
         reason: '$hub: пропуск оставил прежнюю задачу',
       );
       expect(find.byKey(const Key('adaptive-skip-panel')), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.runAsync(() async {
+        for (var i = 0; i < 100; i++) {
+          final loading = find.byType(
+            CircularProgressIndicator,
+            skipOffstage: false,
+          ).evaluate().isNotEmpty;
+          if (!loading) break;
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 35));
+        }
+      });
+      await t.pump(const Duration(milliseconds: 350));
+      await _capture(
+        t,
+        frame,
+        '${Uri.parse(hub).pathSegments.last}-03b-after-skip',
+      );
+      final queuedTask = GamePreset.str('trailTask');
+      LevelLadder.reportOutcome(true, stars: 3);
+      await t.runAsync(() async {
+        for (var i = 0;
+            i < 240 && GamePreset.str('trailTask') == queuedTask;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 35));
+        }
+      });
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await _capture(
+        t,
+        frame,
+        '${Uri.parse(hub).pathSegments.last}-04-after-win',
+      );
+      if (sudokuLevelBefore != null) {
+        expect(
+          find.byType(LevelSetupTrail),
+          findsNothing,
+          reason: '$hub: победа после пропуска вернула на карту',
+        );
+        final levelAfter = t
+            .widget<GameShell>(find.byType(GameShell).last)
+            .hud
+            .firstWhere((item) => item.label == L.t('level'))
+            .value;
+        expect(
+          levelAfter,
+          isNot(sudokuLevelBefore),
+          reason: '$hub: после следующей игры вернулась пропущенная доска',
+        );
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+        return;
+      }
+      expect(
+        GamePreset.str('trailTask'),
+        isNotEmpty,
+        reason: '$hub: победа после пропуска вернула на карту вместо следующей игры',
+      );
+      expect(
+        GamePreset.str('trailTask'),
+        isNot(queuedTask),
+        reason: '$hub: победа после пропуска не запустила следующую задачу',
+      );
+      expect(
+        GamePreset.str('trailTask'),
+        isNot(beforeTask),
+        reason: '$hub: после следующей игры вернулось пропущенное задание',
+      );
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });

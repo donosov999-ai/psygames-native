@@ -42,12 +42,16 @@ void main() {
   });
   tearDown(GamePreset.clear);
 
-  Future<void> open(WidgetTester tester, Widget Function(SharedState) build,
-      {Map<String, String> levels = const {}}) async {
+  Future<void> open(
+    WidgetTester tester,
+    Widget Function(SharedState) build, {
+    Map<String, String> levels = const {},
+  }) async {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     addTearDown(() => gameWallMs = () => DateTime.now().millisecondsSinceEpoch);
     SharedPreferences.setMockInitialValues({
-      for (final e in levels.entries) '${SharedState.prefix}${e.key}_level_nzt48': e.value,
+      for (final e in levels.entries)
+        '${SharedState.prefix}${e.key}_level_nzt48': e.value,
       '${SharedState.prefix}language': 'ru',
     });
     final state = await SharedState.open();
@@ -59,8 +63,12 @@ void main() {
 
   /// Значение показателя рядом с его значком.
   String hud(WidgetTester tester, IconData icon) {
-    final row = find.ancestor(of: find.byIcon(icon), matching: find.byType(Row)).first;
-    return tester.widget<Text>(find.descendant(of: row, matching: find.byType(Text))).data!;
+    final row = find
+        .ancestor(of: find.byIcon(icon), matching: find.byType(Row))
+        .first;
+    return tester
+        .widget<Text>(find.descendant(of: row, matching: find.byType(Text)))
+        .data!;
   }
 
   /// Сколько клеток на поле (ключи `клетка0…`, `легенда0…` идут подряд).
@@ -79,36 +87,66 @@ void main() {
   }
 
   String schulteTarget(WidgetTester tester) =>
-      (tester.widget<Text>(find.byKey(const Key('цель'))).data ?? '').replaceFirst('Ищи: ', '');
+      (tester.widget<Text>(find.byKey(const Key('цель'))).data ?? '')
+          .replaceFirst('Ищи: ', '');
 
   group('«Таблица Шульте» ?size', () {
-    testWidgets('🔴 шаг зарядки: таблица размером из шага — простая, числа по порядку', (tester) async {
-      // Уровень 7 — буквы в обратном порядке, 5×5. Шаг обязан сыграть ЧИСЛА с единицы.
-      await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '7'});
-      await start(tester);
-      final atLevel = countKeys('клетка');
-      expect(atLevel, 25, reason: 'L7 без шага — 5×5');
+    testWidgets(
+      '🔴 шаг зарядки: таблица размером из шага — простая, числа по порядку',
+      (tester) async {
+        // Уровень 7 — буквы в обратном порядке, 5×5. Шаг обязан сыграть ЧИСЛА с единицы.
+        await open(
+          tester,
+          (s) => SchulteScreen(state: s),
+          levels: {'schulte_table': '7'},
+        );
+        await start(tester);
+        final atLevel = countKeys('клетка');
+        expect(atLevel, 25, reason: 'L7 без шага — 5×5');
 
-      GamePreset.set({'wu': '1', 'size': '6'});
-      await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '7'});
-      expect(countKeys('клетка'), 36, reason: 'размер шага 6 не доехал до поля');
-      expect(schulteTarget(tester), '1', reason: 'шаг зарядки играет не простую таблицу чисел с единицы');
-    });
+        GamePreset.set({'wu': '1', 'size': '6'});
+        await open(
+          tester,
+          (s) => SchulteScreen(state: s),
+          levels: {'schulte_table': '7'},
+        );
+        expect(
+          countKeys('клетка'),
+          36,
+          reason: 'размер шага 6 не доехал до поля',
+        );
+        expect(
+          schulteTarget(tester),
+          '1',
+          reason: 'шаг зарядки играет не простую таблицу чисел с единицы',
+        );
+      },
+    );
 
-    testWidgets('🔴 размер шага — потолок желания: не больше «уровень + 1»', (tester) async {
+    testWidgets('🔴 размер шага — потолок желания: не больше «уровень + 1»', (
+      tester,
+    ) async {
       // Первый уровень — 5×5; шаг просит 9×9 — получает 6×6 (веб `capPresetByLevel`).
       GamePreset.set({'wu': '1', 'size': '9'});
       await open(tester, (s) => SchulteScreen(state: s));
-      expect(countKeys('клетка'), 36, reason: 'шаг размера 9 на первом уровне не обрезан до 6×6');
+      expect(
+        countKeys('клетка'),
+        36,
+        reason: 'шаг размера 9 на первом уровне не обрезан до 6×6',
+      );
     });
 
     testWidgets('🔴 у шага зарядки нет лимита времени уровня', (tester) async {
       // Прежний уровень 20 переносит лимит в отдельную лестницу скорости.
       // Обычное прохождение и шаг зарядки остаются без этого лимита.
-      await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
+      await open(
+        tester,
+        (s) => SchulteScreen(state: s),
+        levels: {'schulte_table': '20'},
+      );
       final limitInfo = find.byKey(const Key('schulte-limit-info'));
       expect(limitInfo, findsNothing);
-      final speed = find.byKey(const Key('schulte-mode-speed'));
+      final speed = find.byKey(const Key('hub-mode-speed'));
       await tester.ensureVisible(speed);
       await tester.tap(speed);
       await tester.pumpAndSettle();
@@ -116,53 +154,120 @@ void main() {
       expect(limit.data, contains('144 ${L.t('secShort')}'));
 
       GamePreset.set({'wu': '1', 'size': '5'});
-      await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
-      expect(hud(tester, Icons.timer_outlined), isNot(contains('/')), reason: 'лимит уровня перенёсся в шаг зарядки');
+      await open(
+        tester,
+        (s) => SchulteScreen(state: s),
+        levels: {'schulte_table': '20'},
+      );
+      expect(
+        hud(tester, Icons.timer_outlined),
+        isNot(contains('/')),
+        reason: 'лимит уровня перенёсся в шаг зарядки',
+      );
       expect(schulteTarget(tester), '1');
     });
   });
 
   group('SDMT ?duration', () {
-    testWidgets('🔴 шаг зарядки: своя длительность, 9 символов, без цели по попаданиям', (tester) async {
-      // Восьмой уровень: 50 с, 7 символов, цель 21.
-      await open(tester, (s) => SdmtScreen(state: s, rnd: createRng('probe')), levels: {'sdmt': '8'});
-      await start(tester);
-      expect(hud(tester, Icons.timer_outlined), '50', reason: 'L8 без шага — 50 с');
-      expect(countKeys('легенда'), 7, reason: 'L8 без шага — 7 символов');
-      expect(hud(tester, Icons.check_circle_outline), '0/21', reason: 'L8 без шага — цель 21');
+    testWidgets(
+      '🔴 шаг зарядки: своя длительность, 9 символов, без цели по попаданиям',
+      (tester) async {
+        // Восьмой уровень: 50 с, 7 символов, цель 21.
+        await open(
+          tester,
+          (s) => SdmtScreen(state: s, rnd: createRng('probe')),
+          levels: {'sdmt': '8'},
+        );
+        await start(tester);
+        expect(
+          hud(tester, Icons.timer_outlined),
+          '50',
+          reason: 'L8 без шага — 50 с',
+        );
+        expect(countKeys('легенда'), 7, reason: 'L8 без шага — 7 символов');
+        expect(
+          hud(tester, Icons.check_circle_outline),
+          '0/21',
+          reason: 'L8 без шага — цель 21',
+        );
 
-      GamePreset.set({'wu': '1', 'duration': '40'});
-      await open(tester, (s) => SdmtScreen(state: s, rnd: createRng('probe')), levels: {'sdmt': '8'});
-      expect(hud(tester, Icons.timer_outlined), '40', reason: 'длительность шага не доехала');
-      expect(countKeys('легенда'), 9, reason: 'у шага зарядки не классические 9 символов');
-      expect(hud(tester, Icons.check_circle_outline), '0', reason: 'у шага зарядки нет цели — «/21» лишнее');
-    });
+        GamePreset.set({'wu': '1', 'duration': '40'});
+        await open(
+          tester,
+          (s) => SdmtScreen(state: s, rnd: createRng('probe')),
+          levels: {'sdmt': '8'},
+        );
+        expect(
+          hud(tester, Icons.timer_outlined),
+          '40',
+          reason: 'длительность шага не доехала',
+        );
+        expect(
+          countKeys('легенда'),
+          9,
+          reason: 'у шага зарядки не классические 9 символов',
+        );
+        expect(
+          hud(tester, Icons.check_circle_outline),
+          '0',
+          reason: 'у шага зарядки нет цели — «/21» лишнее',
+        );
+      },
+    );
 
     testWidgets('шаг без длительности — 60 с, как веб', (tester) async {
       GamePreset.set({'wu': '1'});
-      await open(tester, (s) => SdmtScreen(state: s, rnd: createRng('probe')), levels: {'sdmt': '12'});
+      await open(
+        tester,
+        (s) => SdmtScreen(state: s, rnd: createRng('probe')),
+        levels: {'sdmt': '12'},
+      );
       expect(hud(tester, Icons.timer_outlined), '60');
     });
   });
 
   group('«Спринт» ?duration', () {
-    testWidgets('🔴 длительность раунда из адреса — и в шаге зарядки, и без него', (tester) async {
-      await open(tester, (s) => MathSprintScreen(state: s, rnd: createRng('probe')));
-      await tester.tap(find.byKey(const Key('начать')));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(hud(tester, Icons.timer_outlined), '60 ${L.t('secShort')}', reason: 'без адреса — 60 с');
+    testWidgets(
+      '🔴 длительность раунда из адреса — и в шаге зарядки, и без него',
+      (tester) async {
+        await open(
+          tester,
+          (s) => MathSprintScreen(state: s, rnd: createRng('probe')),
+        );
+        await tester.tap(find.byKey(const Key('начать')));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          hud(tester, Icons.timer_outlined),
+          '60 ${L.t('secShort')}',
+          reason: 'без адреса — 60 с',
+        );
 
-      GamePreset.set({'wu': '1', 'duration': '30'});
-      await open(tester, (s) => MathSprintScreen(state: s, rnd: createRng('probe')));
-      expect(hud(tester, Icons.timer_outlined), '30 ${L.t('secShort')}', reason: 'длительность шага не доехала');
+        GamePreset.set({'wu': '1', 'duration': '30'});
+        await open(
+          tester,
+          (s) => MathSprintScreen(state: s, rnd: createRng('probe')),
+        );
+        expect(
+          hud(tester, Icons.timer_outlined),
+          '30 ${L.t('secShort')}',
+          reason: 'длительность шага не доехала',
+        );
 
-      // Веб читает `duration` и вне зарядки: это начальное значение выбора «Длительность».
-      GamePreset.set({'duration': '90'});
-      await open(tester, (s) => MathSprintScreen(state: s, rnd: createRng('probe')));
-      await tester.tap(find.byKey(const Key('начать')));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(hud(tester, Icons.timer_outlined), '90 ${L.t('secShort')}', reason: 'адрес без шага потерял длительность');
-    });
+        // Веб читает `duration` и вне зарядки: это начальное значение выбора «Длительность».
+        GamePreset.set({'duration': '90'});
+        await open(
+          tester,
+          (s) => MathSprintScreen(state: s, rnd: createRng('probe')),
+        );
+        await tester.tap(find.byKey(const Key('начать')));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          hud(tester, Icons.timer_outlined),
+          '90 ${L.t('secShort')}',
+          reason: 'адрес без шага потерял длительность',
+        );
+      },
+    );
   });
 
   group('«Шкала» ?trials', () {
@@ -182,39 +287,85 @@ void main() {
 
       GamePreset.set({'trials': '5'});
       await open(tester, (s) => MathSliderScreen(state: s));
-      expect(await afterTraining(tester), '1/5', reason: 'число вопросов из адреса не доехало');
+      expect(
+        await afterTraining(tester),
+        '1/5',
+        reason: 'число вопросов из адреса не доехало',
+      );
 
       GamePreset.set({'trials': '50'});
       await open(tester, (s) => MathSliderScreen(state: s));
-      expect(await afterTraining(tester), '1/20', reason: 'веб зажимает в 1…20');
+      expect(
+        await afterTraining(tester),
+        '1/20',
+        reason: 'веб зажимает в 1…20',
+      );
     });
   });
 
   group('Зрительный поиск ?trials', () {
-    testWidgets('🔴 число раундов из адреса; в шаге зарядки — без лишних раундов оси роста', (tester) async {
-      await open(tester, (s) => VisualSearchScreen(state: s, rnd: createRng('probe')));
-      expect(hud(tester, Icons.repeat), '1/8', reason: 'без адреса — восемь');
+    testWidgets(
+      '🔴 число раундов из адреса; в шаге зарядки — без лишних раундов оси роста',
+      (tester) async {
+        await open(
+          tester,
+          (s) => VisualSearchScreen(state: s, rnd: createRng('probe')),
+        );
+        expect(hud(tester, Icons.repeat), '1/8', reason: 'без адреса — восемь');
 
-      GamePreset.set({'wu': '1', 'trials': '3'});
-      // L40 — у партии по уровню там лишние раунды; у шага зарядки их быть не должно.
-      await open(tester, (s) => VisualSearchScreen(state: s, rnd: createRng('probe')), levels: {'visual_search': '40'});
-      expect(hud(tester, Icons.repeat), '1/3', reason: 'число раундов шага не доехало');
-    });
+        GamePreset.set({'wu': '1', 'trials': '3'});
+        // L40 — у партии по уровню там лишние раунды; у шага зарядки их быть не должно.
+        await open(
+          tester,
+          (s) => VisualSearchScreen(state: s, rnd: createRng('probe')),
+          levels: {'visual_search': '40'},
+        );
+        expect(
+          hud(tester, Icons.repeat),
+          '1/3',
+          reason: 'число раундов шага не доехало',
+        );
+      },
+    );
   });
 
   group('«Состав числа» ?trials', () {
-    testWidgets('🔴 шаг зарядки — своё число задач (по умолчанию 8), вне шага — по уровню', (tester) async {
-      await open(tester, (s) => NumberBondsScreen(state: s, rnd: createRng('probe')));
-      await start(tester);
-      expect(hud(tester, Icons.repeat), '1/6', reason: 'L1 без шага — шесть задач уровня');
+    testWidgets(
+      '🔴 шаг зарядки — своё число задач (по умолчанию 8), вне шага — по уровню',
+      (tester) async {
+        await open(
+          tester,
+          (s) => NumberBondsScreen(state: s, rnd: createRng('probe')),
+        );
+        await start(tester);
+        expect(
+          hud(tester, Icons.repeat),
+          '1/6',
+          reason: 'L1 без шага — шесть задач уровня',
+        );
 
-      GamePreset.set({'wu': '1', 'trials': '3'});
-      await open(tester, (s) => NumberBondsScreen(state: s, rnd: createRng('probe')));
-      expect(hud(tester, Icons.repeat), '1/3', reason: 'число задач шага не доехало');
+        GamePreset.set({'wu': '1', 'trials': '3'});
+        await open(
+          tester,
+          (s) => NumberBondsScreen(state: s, rnd: createRng('probe')),
+        );
+        expect(
+          hud(tester, Icons.repeat),
+          '1/3',
+          reason: 'число задач шага не доехало',
+        );
 
-      GamePreset.set({'wu': '1'});
-      await open(tester, (s) => NumberBondsScreen(state: s, rnd: createRng('probe')));
-      expect(hud(tester, Icons.repeat), '1/8', reason: 'шаг без числа задач — восемь, как веб');
-    });
+        GamePreset.set({'wu': '1'});
+        await open(
+          tester,
+          (s) => NumberBondsScreen(state: s, rnd: createRng('probe')),
+        );
+        expect(
+          hud(tester, Icons.repeat),
+          '1/8',
+          reason: 'шаг без числа задач — восемь, как веб',
+        );
+      },
+    );
   });
 }

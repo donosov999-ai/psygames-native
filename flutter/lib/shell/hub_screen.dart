@@ -292,6 +292,8 @@ const Map<String, IconData> hubIcons = {
   'musical-notes': Icons.queue_music_outlined,
   'navigate': Icons.navigation_outlined,
   'paw': Icons.pets_outlined,
+  // «Косынка» — веер карт.
+  'copy-outline': Icons.style_outlined,
   'person': Icons.person_outline,
   'pizza': Icons.local_pizza_outlined,
   'planet': Icons.public,
@@ -412,8 +414,7 @@ class HubCardRoster {
     try {
       final o = jsonDecode(raw) as Map<String, dynamic>;
       if (o['profile'] != state.activeProfile) return cards;
-      final list =
-          (o['hubs'] as Map<String, dynamic>?)?[hubRoute] as List?;
+      final list = (o['hubs'] as Map<String, dynamic>?)?[hubRoute] as List?;
       if (list == null) return cards;
       final byRoute = <String, HubCard>{
         for (final l
@@ -491,8 +492,7 @@ class HubCardRoster {
     Map<String, dynamic> bundle,
   ) {
     final factory_ =
-        ((bundle['hubs'] as Map<String, dynamic>)[hubRoute] as List? ??
-                [])
+        ((bundle['hubs'] as Map<String, dynamic>)[hubRoute] as List? ?? [])
             .map((e) => HubCard.fromJson(e as Map<String, dynamic>))
             .toList();
 
@@ -514,16 +514,14 @@ class HubCardRoster {
     // 2. Раскладки, выгруженные из заводского файла состава (`layouts`).
     final layouts = bundle['layouts'] as Map<String, dynamic>?;
     if (items == null) {
-      final mine =
-          layouts?[state.activeProfile] as Map<String, dynamic>?;
+      final mine = layouts?[state.activeProfile] as Map<String, dynamic>?;
       items = mine?[hubRoute] as List?;
     }
     if (Profiles.allProfilesAllGames) {
       items = <dynamic>[
         ...?items,
         for (final entry in (layouts ?? const <String, dynamic>{}).entries)
-          if (entry.value is Map &&
-              (entry.value as Map)[hubRoute] is List)
+          if (entry.value is Map && (entry.value as Map)[hubRoute] is List)
             ...((entry.value as Map)[hubRoute] as List),
         for (final card in factory_) card.route,
       ];
@@ -622,7 +620,9 @@ class _HubScreenState extends State<HubScreen> {
   @override
   void initState() {
     super.initState();
-    _catalogOrder = CatalogOptions.parseOrder(GamePreset.params[CatalogOptions.orderParam]);
+    _catalogOrder = CatalogOptions.parseOrder(
+      GamePreset.params[CatalogOptions.orderParam],
+    );
     _catalogProfile = GamePreset.params[CatalogOptions.profileParam] == '1'
         ? ProfileSelection(widget.state)
         : null;
@@ -632,11 +632,12 @@ class _HubScreenState extends State<HubScreen> {
   Future<void> _boot() async {
     final j = await HubCardRoster.loadCatalog();
     final pinned = widget.pinnedTrail;
-    final roster = HubCardRoster(widget.state, widget.hubRoute).resolve(
-      j, pinned: pinned, additional: widget.additionalCards,
-    );
+    final roster = HubCardRoster(
+      widget.state,
+      widget.hubRoute,
+    ).resolve(j, pinned: pinned, additional: widget.additionalCards);
     _adaptiveOrder = roster.adaptiveOrder;
-    final cards = roster.cards;
+    final cards = [...roster.cards];
     final suites = await GameSuites.load();
     Catalog? catalog;
     try {
@@ -670,7 +671,9 @@ class _HubScreenState extends State<HubScreen> {
       ];
       _unrankedModes.addAll(group.unrankedRoutes);
       if (group.nativeHomes) _nativeModeRoutes.addAll(group.routes);
-      _nativeModeRoutes.addAll(group.routes.where(group.nativeHomeRoutes.contains));
+      _nativeModeRoutes.addAll(
+        group.routes.where(group.nativeHomeRoutes.contains),
+      );
       _modeArtwork.addAll(group.art);
       final primary = modes.first;
       final representative = HubCard(
@@ -685,6 +688,12 @@ class _HubScreenState extends State<HubScreen> {
       for (final mode in modes) {
         _groupRepresentatives[mode.route] = representative;
         allModes.putIfAbsent(mode.route, () => mode);
+      }
+      for (final extra in group.extras) {
+        if (!group.routes.contains(extra.route) &&
+            cards.every((card) => card.route != extra.route)) {
+          cards.add(extra);
+        }
       }
     }
     final meta =
@@ -721,15 +730,18 @@ class _HubScreenState extends State<HubScreen> {
       // lesson marker: those belong to the actual attempt, not its card.
       final uri = Uri.parse(c.route);
       final side = uri.path == '/games/sudoku'
-          ? sideModeFrom(uri.queryParameters['mode']) : null;
+          ? sideModeFrom(uri.queryParameters['mode'])
+          : null;
       final puzzle = StandaloneGameHomes.puzzleMode(c.route);
       final progressKey = switch (side) {
         _ when c.route == '/games/sudoku-classic' => 'sudoku_classic.step',
         SideMode.classic || SideMode.animals => '${sudokuGrowthId(side!)}.step',
-        SideMode.towers || SideMode.unequal || SideMode.killer => prefersSudokuGrowth(widget.state, side!)
-            ? '${sudokuGrowthId(side)}.step' : 'sudoku_${side.name}.step',
-        _ when prefersPuzzleSizeLadder(widget.state, puzzle, id)
-            => '${puzzleSizeLevelKey(id)}.level',
+        SideMode.towers || SideMode.unequal || SideMode.killer =>
+          prefersSudokuGrowth(widget.state, side!)
+              ? '${sudokuGrowthId(side)}.step'
+              : 'sudoku_${side.name}.step',
+        _ when prefersPuzzleSizeLadder(widget.state, puzzle, id) =>
+          '${puzzleSizeLevelKey(id)}.level',
         _ => '$id.level',
       };
       _levels[c.route] = (await progress.readInt(progressKey) ?? 1).clamp(
@@ -852,7 +864,11 @@ class _HubScreenState extends State<HubScreen> {
 
   List<String> _modeNames(HubCard card) {
     final group = _groupMembers[card.route];
-    if (group != null) return _orderedModes(group.where(_inCatalogProfile).toList()).map((m) => m.name).toList();
+    if (group != null) {
+      return _orderedModes(group.where(_inCatalogProfile).toList())
+          .map((m) => m.name)
+          .toList();
+    }
     final suite = GameSuites.of(card.route, _suites);
     if (suite == null) return const [];
     return GameSuites.openModes(
@@ -870,9 +886,13 @@ class _HubScreenState extends State<HubScreen> {
 
   bool _inCatalogProfile(HubCard card) {
     final profile = _catalogProfile;
-    if (profile == null || profile.includes(card.route, _entry(card)?.id)) return true;
+    if (profile == null || profile.includes(card.route, _entry(card)?.id)) {
+      return true;
+    }
     if (card.route == widget.pinnedTrail?.route) {
-      final hub = _catalog?.entries.where((entry) => entry.route == widget.hubRoute).firstOrNull;
+      final hub = _catalog?.entries
+          .where((entry) => entry.route == widget.hubRoute)
+          .firstOrNull;
       return profile.includes(widget.hubRoute, hub?.id);
     }
     final original = switch (card.route) {
@@ -883,7 +903,9 @@ class _HubScreenState extends State<HubScreen> {
       _ => null,
     };
     final originalId = _catalog?.entries
-        .where((entry) => entry.route == original).firstOrNull?.id;
+        .where((entry) => entry.route == original)
+        .firstOrNull
+        ?.id;
     return original != null && profile.includes(original, originalId);
   }
 
@@ -892,7 +914,10 @@ class _HubScreenState extends State<HubScreen> {
     final order = _catalogOrder;
     if (catalog == null || order == null) return modes;
     return CatalogRanking(widget.state, catalog).sort(
-      modes, order, title: (mode) => mode.name, routes: (mode) => [mode.route],
+      modes,
+      order,
+      title: (mode) => mode.name,
+      routes: (mode) => [mode.route],
     );
   }
 
@@ -964,25 +989,45 @@ class _HubScreenState extends State<HubScreen> {
       };
       final q = _query.trim().toLowerCase();
       final intro = switch (c.route) {
-        '/games/sudoku-classic' => ('/games/sudoku?mode=classic', 'sudoku_classic'),
-        '/games/sudoku?mode=junior' => ('/games/sudoku?mode=junior-size', 'sudoku_junior'),
+        '/games/sudoku-classic' => (
+          '/games/sudoku?mode=classic',
+          'sudoku_classic',
+        ),
+        '/games/sudoku?mode=junior' => (
+          '/games/sudoku?mode=junior-size',
+          'sudoku_junior',
+        ),
         '/games/cats' => ('/games/cats?mode=sizes', 'cats'),
         _ => null,
       };
       final profile = widget.state.activeProfile;
-      final fresh = intro != null &&
-          widget.state.get(regularAfterIntroKey(widget.state, intro.$2)) != '1' &&
+      final fresh =
+          intro != null &&
+          widget.state.get(regularAfterIntroKey(widget.state, intro.$2)) !=
+              '1' &&
           (intro.$2 != 'sudoku_classic' ||
-              (widget.state.get(regularAfterIntroKey(widget.state, 'sudoku')) != '1' &&
-               widget.state.get('${SharedState.prefix}sudoku_classic_step_${SharedState.progressProfile(profile)}') == null)) &&
+              (widget.state.get(regularAfterIntroKey(widget.state, 'sudoku')) !=
+                      '1' &&
+                  widget.state.get(
+                        '${SharedState.prefix}sudoku_classic_step_${SharedState.progressProfile(profile)}',
+                      ) ==
+                      null)) &&
           widget.state.get(SharedState.levelKey(intro.$2, profile)) == null &&
-          widget.state.get('${SharedState.prefix}resume_${intro.$2}_${SharedState.progressProfile(profile)}') == null;
+          widget.state.get(
+                '${SharedState.prefix}resume_${intro.$2}_${SharedState.progressProfile(profile)}',
+              ) ==
+              null;
       final defaultRoute = fresh && group.any((mode) => mode.route == intro.$1)
-          ? intro.$1 : c.route;
+          ? intro.$1
+          : c.route;
       final matched =
-          (group.any((mode) => mode.route == initialModeRoute) ? initialModeRoute : null) ??
+          (group.any((mode) => mode.route == initialModeRoute)
+              ? initialModeRoute
+              : null) ??
           (q.isEmpty
-              ? (group.any((mode) => mode.route == defaultRoute) ? defaultRoute : group.first.route)
+              ? (group.any((mode) => mode.route == defaultRoute)
+                    ? defaultRoute
+                    : group.first.route)
               : group
                     .firstWhere(
                       (mode) => mode.name.toLowerCase().contains(q),
@@ -1067,7 +1112,8 @@ class _HubScreenState extends State<HubScreen> {
             [
               for (final card in cards)
                 if ((section.routes.contains(card.route) ||
-                        (index == 0 && card.route == widget.pinnedTrail?.route)) &&
+                        (index == 0 &&
+                            card.route == widget.pinnedTrail?.route)) &&
                     named.add(card.route))
                   card,
             ],
@@ -1193,7 +1239,8 @@ class _HubScreenState extends State<HubScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final file = hubIconFile(_icons, c);
-    final artwork = c.coverAsset ?? HubArt.resolve(_hubArt, c.route, theme.brightness);
+    final artwork =
+        c.coverAsset ?? HubArt.resolve(_hubArt, c.route, theme.brightness);
     final modes = _modeNames(c);
     final group = _groupMembers.containsKey(c.route);
     final level = '${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}';
@@ -1468,15 +1515,22 @@ class _HubScreenState extends State<HubScreen> {
     final ranked = adaptive == null || catalog == null || order == null
         ? adaptive
         : CatalogRanking(widget.state, catalog).sort(
-            adaptive, order, title: (card) => card.name,
-            routes: (card) => _groupMembers[card.route]
-                ?.where(_inCatalogProfile).map((mode) => mode.route) ?? [card.route],
+            adaptive,
+            order,
+            title: (card) => card.name,
+            routes: (card) =>
+                _groupMembers[card.route]
+                    ?.where(_inCatalogProfile)
+                    .map((mode) => mode.route) ??
+                [card.route],
           );
     final pin = widget.pinnedTrail?.route;
-    final cards = ranked == null || pin == null ? ranked : [
-      ...ranked.where((card) => card.route == pin),
-      ...ranked.where((card) => card.route != pin),
-    ];
+    final cards = ranked == null || pin == null
+        ? ranked
+        : [
+            ...ranked.where((card) => card.route == pin),
+            ...ranked.where((card) => card.route != pin),
+          ];
     final skills = all == null ? const <String>[] : _skills(all);
     if (ChromeArt.aurora(context)) return _aurora(cards, skills);
     return Scaffold(

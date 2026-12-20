@@ -61,7 +61,9 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-speed')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-speed')));
+      await tester.tap(find.byKey(const Key('hub-mode-speed')));
       await tester.pump();
       await tester.pump();
       final speedTrail = tester.widget<LadderSetupTrail>(
@@ -70,6 +72,7 @@ void main() {
       expect(await speedTrail.ladder.stars(), {1: 2, 17: 3});
       await tester.pump();
       expect(find.byKey(const Key('setup-level-stars-17')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('setup-level-trail')));
       await tester.drag(
         find.byKey(const Key('setup-level-trail')),
         const Offset(260, 0),
@@ -78,13 +81,17 @@ void main() {
       await tester.tap(find.byKey(const Key('level-node-16')));
       await tester.pump();
       expect(find.byKey(const ValueKey('schulte-setup-34')), findsOneWidget);
-      expect(state.get(SharedState.levelKey('schulte_table_speed', 'nzt48')), isNull);
+      expect(
+        state.get(SharedState.levelKey('schulte_table_speed', 'nzt48')),
+        isNull,
+      );
       expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '35');
       expect(
         state.get('psygames_schulte_table_stars___shared__'),
         '{"18":2,"19":2,"35":3}',
       );
-      await tester.tap(find.byKey(const Key('schulte-mode-levels')));
+      await tester.ensureVisible(find.byKey(const Key('hub-mode-levels')));
+      await tester.tap(find.byKey(const Key('hub-mode-levels')));
       await tester.pump();
       final newTrail = tester.widget<LadderSetupTrail>(
         find.byType(LadderSetupTrail),
@@ -110,9 +117,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
     await tester.pump();
     await tester.pump();
-    await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+    await tester.ensureVisible(find.byKey(const Key('hub-mode-speed')));
+    await tester.tap(find.byKey(const Key('hub-mode-speed')));
     await tester.pump();
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('setup-level-trail')));
     await tester.drag(
       find.byKey(const Key('setup-level-trail')),
       const Offset(260, 0),
@@ -148,9 +157,18 @@ void main() {
     expect(result.level, 16);
     expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '35');
     expect(state.get('psygames_schulte_table_best___shared__'), '58');
-    expect(state.get('psygames_schulte_table_stars___shared__'), '{"18":2,"35":3}');
-    expect(state.get(SharedState.levelKey('schulte_table_progression', 'nzt48')), isNull);
-    expect(state.get(SharedState.levelKey('schulte_table_speed', 'nzt48')), isNull);
+    expect(
+      state.get('psygames_schulte_table_stars___shared__'),
+      '{"18":2,"35":3}',
+    );
+    expect(
+      state.get(SharedState.levelKey('schulte_table_progression', 'nzt48')),
+      isNull,
+    );
+    expect(
+      state.get(SharedState.levelKey('schulte_table_speed', 'nzt48')),
+      isNull,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });
@@ -219,7 +237,10 @@ void main() {
       }
       await tester.pump();
       expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '52');
-      expect(state.get(SharedState.levelKey('schulte_table_progression', 'nzt48')), '56');
+      expect(
+        state.get(SharedState.levelKey('schulte_table_progression', 'nzt48')),
+        '56',
+      );
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       LevelLadder.newScreen();
       await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));

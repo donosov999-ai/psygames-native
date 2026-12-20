@@ -7,6 +7,16 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.7",
+   "date": "2026-12-20",
+   "items": [
+    "Anagrams now include separate native-language and foreign-language courses with offline words, required translations, measured difficulty and independent progress.",
+    "Meet Guess Word and Klondike solitaire, with lessons, previews and trail integration.",
+    "Both Anagrams courses, Guess Word and Klondike have new covers.",
+    "N-back, Schulte and Mental Rotation now use the same mode cards, level previews and working settings buttons."
+   ]
+  },
+  {
    "version": "v2.75.6",
    "date": "2026-12-19",
    "items": [

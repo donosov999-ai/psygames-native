@@ -42,6 +42,8 @@ Type _board(AnagramMode mode) => switch (mode) {
   AnagramMode.square => RingBoard,
   AnagramMode.all => AllWordsBoard,
   AnagramMode.cross => CrosswordBoard,
+  // Не в [anagramModesInOrder]: карточка раздела его не показывает (своя настройка без лестницы).
+  AnagramMode.guess => throw StateError('guess is not a hub-card mode'),
 };
 
 Finder _example(AnagramMode mode, String lang, int level) =>

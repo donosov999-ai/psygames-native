@@ -16,7 +16,8 @@ class BilingualGame {
     required int triples,
     required Random rnd,
   }) async {
-    final raw = await loadJsonAsset('assets/vocab/translation-vocab.json') as List;
+    final raw =
+        await loadJsonAsset('assets/vocab/translation-vocab.json') as List;
     final records = [for (final e in raw) (e as Map).cast<String, Object?>()];
     records.shuffle(rnd);
     final languages = [nativeLang, firstLang, secondLang];

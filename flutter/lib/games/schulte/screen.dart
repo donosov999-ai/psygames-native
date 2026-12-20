@@ -15,6 +15,7 @@ import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_time_strip.dart';
+import '../../shell/hub_mode_picker.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_map.dart';
@@ -368,8 +369,11 @@ class _SchulteScreenState extends State<SchulteScreen>
   /// Мягкий старт: на первом уровне «Урок» предлагает пробный заход — две
   /// маленькие таблицы 3×3 и 4×4 в диалоге, без лестницы и сохранений.
   Future<void> _openLesson() async {
-    final canPractice = _phase == _Phase.ready && !GamePreset.isPreset &&
-        _mode == _SchulteMode.levels && _ladder.level == 1;
+    final canPractice =
+        _phase == _Phase.ready &&
+        !GamePreset.isPreset &&
+        _mode == _SchulteMode.levels &&
+        _ladder.level == 1;
     if (!canPractice) {
       await openDemoLesson(context, title: _title, trials: _demoTrials());
       return;
@@ -416,8 +420,8 @@ class _SchulteScreenState extends State<SchulteScreen>
     setState(() {
       _phase = _Phase.playing;
       _elapsed = Duration(milliseconds: elapsed);
-      _ruleRevealed = !g.params.surpriseStart ||
-          elapsed >= _ruleRevealDelay.inMilliseconds;
+      _ruleRevealed =
+          !g.params.surpriseStart || elapsed >= _ruleRevealDelay.inMilliseconds;
     });
     _startedAt = gameNow() - elapsed;
     _frozenMs = 0;
@@ -430,10 +434,13 @@ class _SchulteScreenState extends State<SchulteScreen>
     if (_ruleRevealed) return;
     // Правило объявляется ПОСЛЕ показа поля: полторы секунды — столько, чтобы
     // взгляд успел пробежать таблицу и не успел построить план.
-    _reveal = gameTimeout(_ruleRevealDelay - Duration(milliseconds: elapsed), () {
-      if (!mounted) return;
-      setState(() => _ruleRevealed = true);
-    });
+    _reveal = gameTimeout(
+      _ruleRevealDelay - Duration(milliseconds: elapsed),
+      () {
+        if (!mounted) return;
+        setState(() => _ruleRevealed = true);
+      },
+    );
   }
 
   void _tap(int cell) {
@@ -608,12 +615,197 @@ class _SchulteScreenState extends State<SchulteScreen>
     return forward ? '$first → $last' : '$last → $first';
   }
 
-  /// ЭКРАН НАСТРОЙКИ: «Уровни / Свободно» (образец — `prl/screen.dart`, виджеты каркаса
-  /// `SetupScroll`/`SetupChoice`). «Уровни» — прежнее: правило ступени и дверь серии. «Свободно» —
-  /// все ручные модификации веба, каждая подписью, а не номером ступени.
-  Widget _setupPanel(double height, SchulteGame g, bool personalSetup) {
+  void _openModeSettings(BuildContext context, HubModeOption mode) {
+    final ladder = switch (mode.route) {
+      'speed' => _speedLadder,
+      _ => _mainLadder,
+    };
+    _cfg.normalize(fallbackScript: _langScript);
+    final freeGame = SchulteGame(
+      level: _mainLadder.level,
+      alphabet: schulteScriptById(_cfg.script).chars,
+      override: _cfg.toParams(),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: StatefulBuilder(
+          builder: (context, update) {
+            void change(VoidCallback edit) {
+              _setup(edit);
+              update(() {});
+            }
+
+            return SingleChildScrollView(
+              key: Key(
+                mode.route == 'free'
+                    ? 'schulte-free-settings'
+                    : 'schulte-${mode.route}-settings',
+              ),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    mode.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  if (mode.route == 'free')
+                    ..._freeControls(freeGame, change)
+                  else
+                    LadderSetupTrail(
+                      ladder: ladder,
+                      current: ladder.level,
+                      onPick: (level) =>
+                          change(() => ladder.selectForSetup(level)),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _freeControls(
+    SchulteGame g,
+    void Function(VoidCallback) change,
+  ) {
     final text = Theme.of(context).textTheme;
     final cfg = _cfg;
+    final small = text.bodySmall;
+    return [
+      Text(
+        g.grouped ? L.t('schulteDividedHint') : _schulteRule(g.params),
+        key: const Key('schulte-rule'),
+        style: text.titleMedium,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 14),
+      SetupChoice<ContentMode>(
+        label: L.t('label_type'),
+        options: [
+          (
+            ContentMode.numbers,
+            L.t('label_digits_numbers'),
+            'schulte-content-numbers',
+          ),
+          (
+            ContentMode.letters,
+            L.t('label_letters'),
+            'schulte-content-letters',
+          ),
+          (
+            ContentMode.mixed,
+            '${L.t('schulteGorbov')} ${L.t('label_mixed_1a2b')}',
+            'schulte-content-mixed',
+          ),
+        ],
+        value: cfg.content,
+        onPick: (v) => change(() => cfg.content = v),
+      ),
+      if (cfg.content != ContentMode.numbers) ...[
+        const SizedBox(height: 12),
+        SetupChoice<String>(
+          label: L.t('scriptLabel'),
+          options: [
+            for (final sc in schulteScripts)
+              if (cfg.content == ContentMode.mixed ||
+                  sc.fitsLetters(SchulteFreeConfig.lettersMinGrid))
+                (sc.id, L.t(sc.labelKey), 'schulte-script-${sc.id}'),
+          ],
+          value: cfg.script,
+          onPick: (v) => change(() => cfg.script = v),
+        ),
+      ],
+      if (cfg.content != ContentMode.mixed && cfg.groups <= 1) ...[
+        const SizedBox(height: 12),
+        SetupChoice<Direction>(
+          label: L.t('srsDirection'),
+          options: [
+            (Direction.forward, _dirLabel(true), 'schulte-dir-forward'),
+            (Direction.backward, _dirLabel(false), 'schulte-dir-backward'),
+            if (cfg.content == ContentMode.numbers)
+              (
+                Direction.centerOut,
+                L.t('schulteCenterOut'),
+                'schulte-dir-center',
+              ),
+          ],
+          value: cfg.direction,
+          onPick: (v) => change(() => cfg.direction = v),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          L.t('hint_backward_harder'),
+          style: small,
+          textAlign: TextAlign.center,
+        ),
+      ],
+      if (cfg.content == ContentMode.numbers) ...[
+        const SizedBox(height: 12),
+        SetupChoice<int>(
+          label: L.t('schulteDivided'),
+          options: [
+            for (final n in const [1, 2, 3, 4])
+              (n, n == 1 ? L.t('classicLabel') : '$n', 'schulte-groups-$n'),
+          ],
+          value: cfg.groups,
+          onPick: (v) => change(() => cfg.groups = v),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          L.t('schulteDividedHint'),
+          style: small,
+          textAlign: TextAlign.center,
+        ),
+      ],
+      const SizedBox(height: 12),
+      SetupChoice<bool>(
+        label: L.t('schulteMoving'),
+        options: [
+          (false, L.t('label_off'), 'schulte-moving-off'),
+          (true, L.t('label_on'), 'schulte-moving-on'),
+        ],
+        value: cfg.moving,
+        onPick: (v) => change(() => cfg.moving = v),
+      ),
+      const SizedBox(height: 4),
+      Text(L.t('schulteMovingHint'), style: small, textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      SetupChoice<int>(
+        label: L.t('size'),
+        options: [
+          for (var n = 5; n <= 10; n += 1)
+            if (n <= cfg.maxSize) (n, '$n×$n', 'schulte-size-$n'),
+        ],
+        value: cfg.size,
+        onPick: (v) => change(() => cfg.size = v),
+      ),
+      if (cfg.groups <= 1) ...[
+        const SizedBox(height: 12),
+        SetupChoice<bool>(
+          label: L.t('mode'),
+          options: [
+            (false, L.t('bwMode'), 'schulte-color-off'),
+            (true, L.t('colorMode'), 'schulte-color-on'),
+          ],
+          value: cfg.color,
+          onPick: (v) => change(() => cfg.color = v),
+        ),
+      ],
+    ];
+  }
+
+  /// «Уровни / Свободно / Скорость» используют общие карточки режимов.
+  /// «Уровни» — правило ступени и дверь серии. «Свободно» — все ручные
+  /// модификации веба, каждая подписью, а не номером ступени.
+  Widget _setupPanel(double height, SchulteGame g, bool personalSetup) {
+    final text = Theme.of(context).textTheme;
     final small = text.bodySmall;
     return SetupScroll(
       height: height,
@@ -639,28 +831,48 @@ class _SchulteScreenState extends State<SchulteScreen>
                         _setup(() => _ladder.selectForSetup(level)),
                   ),
           ),
-        SetupChoice<_SchulteMode>(
-          label: L.t('mode'),
+        GameModeList(
+          key: const Key('schulte-mode-list'),
           options: [
             (
-              _SchulteMode.levels,
-              L.t('sudokuModeLevels'),
-              'schulte-mode-levels',
+              route: 'levels',
+              name: L.t('sudokuModeLevels'),
+              description: '',
+              art: null,
+              icon: Icons.route_outlined,
+              level: _mainLadder.level,
+              levelKey: SchulteProgressionStore.gameId,
             ),
-            (_SchulteMode.free, L.t('sudokuModeFree'), 'schulte-mode-free'),
             (
-              _SchulteMode.speed,
-              schulteText(SchulteText.speed),
-              'schulte-mode-speed',
+              route: 'free',
+              name: L.t('sudokuModeFree'),
+              description: '',
+              art: null,
+              icon: Icons.tune_outlined,
+              level: null,
+              levelKey: null,
+            ),
+            (
+              route: 'speed',
+              name: schulteText(SchulteText.speed),
+              description: '',
+              art: null,
+              icon: Icons.speed_outlined,
+              level: _speedLadder.level,
+              levelKey: SchulteSpeedStore.gameId,
             ),
           ],
-          value: _mode,
-          onPick: (v) => _setup(() {
-            _mode = v;
+          selectedRoute: _mode.name,
+          onSelect: (mode) => _setup(() {
+            _mode = _SchulteMode.values.byName(mode.route);
             _ladder.activateForCurrentScreen();
           }),
+          settingsFor: (mode) =>
+              () => _openModeSettings(context, mode),
         ),
         const SizedBox(height: 12),
+        Text(L.t('btn_rules'), style: text.titleMedium),
+        const SizedBox(height: 4),
         if (!_isFree) ...[
           Text(
             g.multi == null
@@ -711,136 +923,8 @@ class _SchulteScreenState extends State<SchulteScreen>
               state: widget.state,
               ladderSize: LevelParams.of(_mainLadder.level).gridSize,
             ),
-        ] else ...[
-          // Что будет сыграно — живой пересказ выбранного: по нему видно, что кнопки сделали.
-          Text(
-            g.grouped ? L.t('schulteDividedHint') : _schulteRule(g.params),
-            key: const Key('schulte-rule'),
-            style: text.titleMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 14),
-          SetupChoice<ContentMode>(
-            label: L.t('label_type'),
-            options: [
-              (
-                ContentMode.numbers,
-                L.t('label_digits_numbers'),
-                'schulte-content-numbers',
-              ),
-              (
-                ContentMode.letters,
-                L.t('label_letters'),
-                'schulte-content-letters',
-              ),
-              // Шульте–Горбов — по имени: красно-чёрная таблица, числа и буквы вперемешку (1-А-2-Б).
-              (
-                ContentMode.mixed,
-                '${L.t('schulteGorbov')} ${L.t('label_mixed_1a2b')}',
-                'schulte-content-mixed',
-              ),
-            ],
-            value: cfg.content,
-            onPick: (v) => _setup(() => cfg.content = v),
-          ),
-          if (cfg.content != ContentMode.numbers) ...[
-            const SizedBox(height: 12),
-            SetupChoice<String>(
-              label: L.t('scriptLabel'),
-              options: [
-                for (final sc in schulteScripts)
-                  // Для «букв» скрыты алфавиты короче 25 знаков (греческий): сетка 5×5 не наберётся.
-                  if (cfg.content == ContentMode.mixed ||
-                      sc.fitsLetters(SchulteFreeConfig.lettersMinGrid))
-                    (sc.id, L.t(sc.labelKey), 'schulte-script-${sc.id}'),
-              ],
-              value: cfg.script,
-              onPick: (v) => _setup(() => cfg.script = v),
-            ),
-          ],
-          // У Горбова порядок всегда вперёд, а при группах направление не работает — ряда нет.
-          if (cfg.content != ContentMode.mixed && cfg.groups <= 1) ...[
-            const SizedBox(height: 12),
-            SetupChoice<Direction>(
-              label: L.t('srsDirection'),
-              options: [
-                (Direction.forward, _dirLabel(true), 'schulte-dir-forward'),
-                (Direction.backward, _dirLabel(false), 'schulte-dir-backward'),
-                if (cfg.content == ContentMode.numbers)
-                  (
-                    Direction.centerOut,
-                    L.t('schulteCenterOut'),
-                    'schulte-dir-center',
-                  ),
-              ],
-              value: cfg.direction,
-              onPick: (v) => _setup(() => cfg.direction = v),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              L.t('hint_backward_harder'),
-              style: small,
-              textAlign: TextAlign.center,
-            ),
-          ],
-          if (cfg.content == ContentMode.numbers) ...[
-            const SizedBox(height: 12),
-            SetupChoice<int>(
-              label: L.t('schulteDivided'),
-              options: [
-                for (final n in const [1, 2, 3, 4])
-                  (n, n == 1 ? L.t('classicLabel') : '$n', 'schulte-groups-$n'),
-              ],
-              value: cfg.groups,
-              onPick: (v) => _setup(() => cfg.groups = v),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              L.t('schulteDividedHint'),
-              style: small,
-              textAlign: TextAlign.center,
-            ),
-          ],
-          const SizedBox(height: 12),
-          SetupChoice<bool>(
-            label: L.t('schulteMoving'),
-            options: [
-              (false, L.t('label_off'), 'schulte-moving-off'),
-              (true, L.t('label_on'), 'schulte-moving-on'),
-            ],
-            value: cfg.moving,
-            onPick: (v) => _setup(() => cfg.moving = v),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            L.t('schulteMovingHint'),
-            style: small,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          SetupChoice<int>(
-            label: L.t('size'),
-            options: [
-              // Выше, чем держит алфавит, сторону не предлагаем: партия бы не собралась (`maxGridFor`).
-              for (var n = 5; n <= 10; n += 1)
-                if (n <= cfg.maxSize) (n, '$n×$n', 'schulte-size-$n'),
-            ],
-            value: cfg.size,
-            onPick: (v) => _setup(() => cfg.size = v),
-          ),
-          if (cfg.groups <= 1) ...[
-            const SizedBox(height: 12),
-            SetupChoice<bool>(
-              label: L.t('mode'),
-              options: [
-                (false, L.t('bwMode'), 'schulte-color-off'),
-                (true, L.t('colorMode'), 'schulte-color-on'),
-              ],
-              value: cfg.color,
-              onPick: (v) => _setup(() => cfg.color = v),
-            ),
-          ],
-        ],
+        ] else
+          ..._freeControls(g, _setup),
       ],
     );
   }
@@ -1362,10 +1446,14 @@ class _SchulteIntroState extends State<_SchulteIntro> {
       actions: !_game.done
           ? null
           : last
-          ? practiceFinishActions(context, 'schulte', onRepeat: () => setState(() {
-              _step = 0;
-              _game = _deal();
-            }))
+          ? practiceFinishActions(
+              context,
+              'schulte',
+              onRepeat: () => setState(() {
+                _step = 0;
+                _game = _deal();
+              }),
+            )
           : [
               FilledButton(
                 key: const Key('schulte-intro-next'),

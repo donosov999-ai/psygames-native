@@ -38,7 +38,9 @@ AnagramRound? learningAnagramPreview({
   final themed = <String>[];
   for (final row in vocabulary) {
     if (vocabularyId(row) == null ||
-        languages.any((lang) => _eligibleLearningWord(row[lang], lang, longest) == null)) {
+        languages.any(
+          (lang) => _eligibleLearningWord(row[lang], lang, longest) == null,
+        )) {
       continue;
     }
     final word = row[primary]!.trim().toUpperCase();
