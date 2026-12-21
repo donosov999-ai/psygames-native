@@ -11,14 +11,14 @@
  *   · моё сообщение — message (или транскрипт голосового);
  *   · ответ разработчика — dev_reply/dev_replied_at (ответ без починки)
  *     и fix_note/fixed_in_version/fixed_at (ответ-починка).
- * RPC psygames_bugfix_my_reports отдаёт ленту по приватному ключу автора
- * активного профиля (bugfix_author_key, 21.12.2026): старые вызовы по
+ * RPC psygames_bugfix_my_reports отдаёт ленту по приватному ключу установки
+ * (bugfix_author_key): старые вызовы по
  * device/profile/person сняты с публичного доступа серверной миграцией.
  * Новый RPC не отдаёт transcript/has_audio: transcript остаётся null,
  * а голосовое сообщение узнаётся по существующему placeholder'у формы.
  */
 import { getSupabase } from '@/src/services/supabase';
-import { activeFeedbackAuthorKey } from '@/src/services/feedbackProfile';
+import { activeFeedbackCredential, feedbackAuthorBackendEnabled } from '@/src/services/feedbackProfile';
 
 export interface DialogRow {
   id: string;
@@ -107,20 +107,56 @@ export function toBubbles(rows: DialogRow[]): DialogBubble[] {
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
-/** Лента только активного профиля этой установки. Пустой массив — нормальный результат. */
-export async function getMyDialog(): Promise<DialogBubble[]> {
+type SeenReply = { id: string; at: string; bubble: string };
+export type DialogSnapshot =
+  | { kind: 'unavailable' | 'offline' }
+  | { kind: 'ready'; bubbles: DialogBubble[]; unread: SeenReply[]; seen: (bubble: string) => Promise<boolean> };
+
+/** Unavailable is not an empty inbox. Keep the author key in this closure, not in the host model. */
+export async function readMyDialog(): Promise<DialogSnapshot> {
+  if (!feedbackAuthorBackendEnabled()) return { kind: 'unavailable' };
   try {
     const supabase = getSupabase();
-    if (!supabase) return [];
-    const authorKey = await activeFeedbackAuthorKey();
-    if (!authorKey) return [];
+    if (!supabase) return { kind: 'offline' };
+    const author = await activeFeedbackCredential();
+    if (!author) return { kind: 'unavailable' };
     const { data, error } = await supabase.rpc('psygames_bugfix_my_reports', {
-      p_author_key: authorKey,
+      p_author_key: author.key,
       p_limit: 60,
     });
-    if (error || !Array.isArray(data)) return [];
-    return toBubbles((data as MyReportRow[]).map(myReportRowToDialogRow));
+    if ((await activeFeedbackCredential())?.scope !== author.scope) return { kind: 'unavailable' };
+    if (error || !Array.isArray(data)) return { kind: 'offline' };
+    const rows = data as MyReportRow[];
+    const bubbles = toBubbles(rows.map(myReportRowToDialogRow));
+    const unread: SeenReply[] = [];
+    for (const row of rows) {
+      if (row.unread !== true || !row.last_reply_at) continue;
+      const last = Date.parse(row.last_reply_at);
+      if (!Number.isFinite(last)) continue;
+      const bubble = bubbles.find((b) =>
+        (b.key === `${row.id}-reply` || b.key === `${row.id}-fix`) && b.at === row.last_reply_at);
+      if (bubble) unread.push({ id: row.id, at: row.last_reply_at, bubble: bubble.key });
+    }
+    unread.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    return {
+      kind: 'ready', bubbles, unread,
+      seen: async (bubble) => {
+        const reply = unread.find((r) => r.bubble === bubble);
+        if (!reply || (await activeFeedbackCredential())?.scope !== author.scope) return false;
+        try {
+          const result = await supabase.rpc('psygames_bugfix_mark_seen', {
+            p_author_key: author.key, p_report_id: reply.id, p_reply_at: reply.at,
+          });
+          return !result.error;
+        } catch { return false; }
+      },
+    };
   } catch {
-    return [];
+    return { kind: 'offline' };
   }
+}
+
+export async function getMyDialog(): Promise<DialogBubble[]> {
+  const result = await readMyDialog();
+  return result.kind === 'ready' ? result.bubbles : [];
 }

@@ -22,6 +22,11 @@ on:
         description: 'Версия — ПУСТО значит из frontend/app.json (одна линия на все сборки)'
         required: false
         default: ''
+      feedback_backend_receipt:
+        description: 'UUID записи BugFix о готовности текущей базы для этой тестовой сборки. Пусто = личные ответы выключены.'
+        type: string
+        required: false
+        default: ''
       skip_tests:
         # 13.11.2026: пробы пилота шли 71 мин и вместе со сборкой выбивали лимит задания —
         # два прогона 2.56.65 подряд оборвались на «Сборке .ipa». Код, уже прошедший CI в PR
@@ -52,6 +57,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Один допуск для личных ответов в WebView и Flutter
+        env:
+          BACKEND_RECEIPT: ${{ inputs.feedback_backend_receipt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          enabled=false
+          web_enabled=0
+          if [[ -n "$BACKEND_RECEIPT" ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main ||
+                  ! "$BACKEND_RECEIPT" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+              echo "::error::Личные ответы допустимы только для main с UUID подтверждения текущей базы от BugFix."
+              exit 1
+            fi
+            enabled=true
+            web_enabled=1
+            echo "Подтверждение BugFix: $BACKEND_RECEIPT"
+          fi
+          {
+            echo "PSYGAMES_FEEDBACK_AUTHOR_V1=$enabled"
+            echo "EXPO_PUBLIC_PSYGAMES_FEEDBACK_AUTHOR_V1=$web_enabled"
+          } >> "$GITHUB_ENV"
+
       - name: Явная конфигурация облака без серверных ключей
         env:
           CLOUD_ENABLED: ${{ inputs.cloud }}
@@ -76,7 +104,7 @@ jobs:
           cache: true
 
       - name: Вложить веб-часть внутрь приложения
-        run: bash flutter/tools/embed-web.sh
+        run: REBUILD=1 bash flutter/tools/embed-web.sh
 
       - name: Проверить, что веб-часть действительно вложена
         run: |
@@ -244,7 +272,7 @@ jobs:
           </dict></plist>
           PLIST
           flutter test --no-pub test/cloud_build_config_test.dart --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json"
-          flutter build ipa --release --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json" --dart-define-from-file=config/approved-ui.json --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+          flutter build ipa --release --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json" --dart-define-from-file=config/approved-ui.json --dart-define="PSYGAMES_FEEDBACK_AUTHOR_V1=$PSYGAMES_FEEDBACK_AUTHOR_V1" --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
 
       # 🔴 ДВИЖОК ДОЕХАЛ ДО БИНАРНИКА? Проверяем ДО заливки, а не после.
       # Линковка молчит, когда движок выпадает: сборка зелёная, размер

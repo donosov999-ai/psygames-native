@@ -46,7 +46,6 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   Map<String, Object?>? _archive;
   String? _version;
   PersonalFeedback _personal = const PersonalFeedback.empty();
-  String? _personalProfile;
   int _personalGeneration = 0;
   bool _loadFailed = false;
   int _loadGeneration = 0;
@@ -55,7 +54,6 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   @override
   void initState() {
     super.initState();
-    _personalProfile = widget.state?.activeProfile;
     widget.state?.writes.addListener(_changed);
     if (widget.state != null) _load();
   }
@@ -69,7 +67,6 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
       _loadGeneration++;
       _personalGeneration++;
       _personal = const PersonalFeedback.empty();
-      _personalProfile = widget.state?.activeProfile;
       _loadDeadline?.cancel();
       _loadDeadline = null;
       if (widget.state != null) {
@@ -80,30 +77,19 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   }
 
   void _changed() {
-    if (!mounted) return;
-    final profile = widget.state?.activeProfile;
-    if (profile == _personalProfile) {
-      setState(() {});
-      return;
-    }
-    setState(() {
-      _personalProfile = profile;
-      _personal = const PersonalFeedback.empty();
-    });
-    _loadPersonal();
+    // Theme changes affect rendering, but an interface profile does not own
+    // feedback. Keep the installation's panel and any pending read intact.
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadPersonal() async {
     final state = widget.state;
     if (state == null) return;
     final generation = ++_personalGeneration;
-    final profile = state.activeProfile;
     try {
       final version = _version ?? await WhatsNewScreen.appVersion();
       final personal = await WhatsNewScreen.loadPersonal(state, version);
-      if (!mounted ||
-          generation != _personalGeneration ||
-          profile != state.activeProfile) {
+      if (!mounted || generation != _personalGeneration) {
         return;
       }
       setState(() => _personal = personal);

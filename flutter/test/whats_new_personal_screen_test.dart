@@ -79,47 +79,43 @@ void main() {
     expect(find.text('← Ответ команды'), findsOneWidget);
     expect(find.text('✓ ${L.t('fixedInThisUpdate')}'), findsOneWidget);
     expect(find.text('Исправили переход'), findsOneWidget);
-    expect(find.byKey(const ValueKey('whats-new-v2.75.7')), findsOneWidget);
+    final oldVersion = find.byKey(const ValueKey('whats-new-v2.75.7'));
+    await t.scrollUntilVisible(oldVersion, 160);
+    expect(oldVersion, findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
   testWidgets(
-    'profile switch clears the old author and revokes a late response',
+    'profile switch leaves the installation response and pending read intact',
     (t) async {
       final old = Completer<PersonalFeedback>();
-      WhatsNewScreen.loadPersonal = (s, _) {
-        if (s.activeProfile == 'nzt48') return old.future;
-        return Future.value(
-          const PersonalFeedback(
-            dialog: [
-              {'id': 'free', 'message': 'Для FREE', 'dev_reply': null},
-            ],
-            fixed: [],
-          ),
-        );
+      var requests = 0;
+      WhatsNewScreen.loadPersonal = (_, _) {
+        requests++;
+        return old.future;
       };
       await mount(t);
       await t.runAsync(() => state.set('psygames_active_profile', 'free'));
       await t.pump();
       await t.runAsync(() => Future<void>.delayed(Duration.zero));
       await t.pump();
-      expect(find.text('«Для FREE»'), findsOneWidget);
+      expect(requests, 1);
       old.complete(
         const PersonalFeedback(
           dialog: [
             {
               'id': 'old',
-              'message': 'Чужой старый ответ',
-              'dev_reply': 'Не показывать',
+              'message': 'Сообщение установки',
+              'dev_reply': 'Ответ команды',
             },
           ],
           fixed: [],
         ),
       );
-      await t.pump();
-      expect(find.textContaining('Чужой старый ответ'), findsNothing);
-      expect(find.textContaining('Не показывать'), findsNothing);
-      expect(find.text('«Для FREE»'), findsOneWidget);
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pumpAndSettle();
+      expect(find.text('«Сообщение установки»'), findsOneWidget);
+      expect(find.text('← Ответ команды'), findsOneWidget);
     },
   );
 

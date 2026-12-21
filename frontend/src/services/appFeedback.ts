@@ -20,12 +20,17 @@ import { readCrumbs, readConsoleErrors } from '@/src/services/crumbs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSupabase, supabaseNetInfo, altSupabase, altBaseName } from '@/src/services/supabase';
 import { feedbackUploadId, uploadNativeFeedbackShot } from '@/src/services/nativeFeedbackShot';
-import { activeFeedbackAuthorKey, feedbackAuthorBackendEnabled } from '@/src/services/feedbackProfile';
+import { activeFeedbackCredential } from '@/src/services/feedbackProfile';
 
 function withoutFeedbackAuthorKey(context: Record<string, unknown> | undefined): Record<string, unknown> {
   const clean = { ...context };
   delete clean.bugfix_author_key;
   return clean;
+}
+
+function feedbackErrorText(error: unknown, key: string | undefined, limit: number): string {
+  const text = String(error);
+  return (key ? text.split(key).join('[redacted]') : text).slice(0, limit);
 }
 
 /** Каким адресом доехал этот репорт — см. пояснение в месте использования. */
@@ -412,11 +417,11 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
     const supabase = getSupabase();
     const person = (globalThis as any).__psygames_active_person as string | undefined;
     /**
-     * Приватный ключ автора профиля (контракт bugfix README §PsyGames). Сервер
+     * Приватный ключ установки (контракт bugfix README §PsyGames). Сервер
      * удаляет его из context и хранит только хэш — по нему человек читает ответы
      * команды на свои репорты. Без secure random ключа нет, репорт уходит как раньше.
      */
-    const authorKey = await activeFeedbackAuthorKey();
+    const author = await activeFeedbackCredential();
 
     let app_version: string | null = null;
     try {
@@ -646,7 +651,7 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
          * Ключ автора — последним: входящий context не должен перезаписать его
          * чужим значением. Только сюда: ни в game_state, ни в ошибки, ни в URL.
          */
-        ...(authorKey ? { bugfix_author_key: authorKey } : null),
+        ...(author ? { bugfix_author_key: author.key } : null),
       },
     };
     const insertError = await withTimeout<any>(
@@ -659,7 +664,8 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
       return { ok: true, queued: false, audioSent: !!audio_path, audioLost: hadAudio && !audio_path, reportId, shotSent, shotLost: hadShot && !shotSent };
     }
     if (insertError) {
-      await queueFeedback(row, insertError === INSERT_TIMEOUT ? 'insert-failed-or-timeout' : String(insertError.message ?? insertError).slice(0, 120));
+      await queueFeedback(row, insertError === INSERT_TIMEOUT ? 'insert-failed-or-timeout'
+        : feedbackErrorText(insertError.message ?? insertError, author?.key, 120), author?.scope);
       // Запись уже в хранилище и путь уехал в очередь вместе со строкой —
       // с точки зрения человека голос не потерян, просто ждёт связи.
       return { ok: false, queued: true, audioSent: !!audio_path, audioLost: hadAudio && !audio_path, reportId, shotSent, shotLost: hadShot && !shotSent };
@@ -689,6 +695,7 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
  * сиротой, а до нас доезжал текст без него.
  */
 const FEEDBACK_QUEUE_KEY = 'psygames_feedback_queue';
+const REPLY_SCOPE = '__bugfix_reply_scope';
 /**
  * 🔴 СЧЁТЧИК ПОТЕРЯННЫХ НАВСЕГДА. Очередь обрезается по `QUEUE_MAX`, и до сих пор
  * лишнее просто исчезало: `slice(-QUEUE_MAX)` молча выбрасывал самые старые.
@@ -707,7 +714,7 @@ async function queuedCount(): Promise<number> {
 }
 const QUEUE_MAX = 20;
 
-async function queueFeedback(row: Record<string, unknown>, why?: string): Promise<void> {
+async function queueFeedback(row: Record<string, unknown>, why?: string, scope?: string): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(FEEDBACK_QUEUE_KEY);
     const list: Record<string, unknown>[] = raw ? JSON.parse(raw) : [];
@@ -720,8 +727,12 @@ async function queueFeedback(row: Record<string, unknown>, why?: string): Promis
      * до базы целиком и не требует миграции.
      */
     const ctx = (row.context && typeof row.context === 'object' ? row.context : {}) as Record<string, unknown>;
-    row.context = { ...ctx, queued_at: new Date().toISOString(), queue_attempts: 0, queue_why: why ?? null };
-    list.push(row);
+    // The offline queue carries a local installation marker, never the key.
+    // Old entries had no marker and must never acquire a new identity on retry.
+    const queued = { ...row, context: {
+      ...withoutFeedbackAuthorKey(ctx), queued_at: new Date().toISOString(), queue_attempts: 0, queue_why: why ?? null,
+    }, ...(scope ? { [REPLY_SCOPE]: scope } : null) };
+    list.push(queued);
     const kept = list.slice(-QUEUE_MAX);
     const dropped = list.length - kept.length;
     if (dropped > 0) {
@@ -739,6 +750,8 @@ export async function flushFeedbackQueue(): Promise<number> {
     const list: Record<string, unknown>[] = raw ? JSON.parse(raw) : [];
     if (!list.length) return 0;
     const supabase = getSupabase();
+    const author = list.some((row) => typeof row[REPLY_SCOPE] === 'string')
+      ? await activeFeedbackCredential() : null;
     const left: Record<string, unknown>[] = [];
     let sent = 0;
     /**
@@ -753,22 +766,22 @@ export async function flushFeedbackQueue(): Promise<number> {
       const ctx = (row.context && typeof row.context === 'object' ? row.context : {}) as Record<string, unknown>;
       const queuedAt = typeof ctx.queued_at === 'string' ? Date.parse(ctx.queued_at) : NaN;
       row.context = {
-        ...ctx,
+        ...withoutFeedbackAuthorKey(ctx),
         queue_attempts: Number(ctx.queue_attempts ?? 0) + 1,
         // Задержка доставки в секундах: по ней видно, что связь рвалась, и насколько.
         queued_seconds: Number.isNaN(queuedAt) ? null : Math.round((Date.now() - queuedAt) / 1000),
         ...(dropped > 0 && !droppedReported ? { queue_dropped_total: dropped } : {}),
       };
-      // Old backends accept arbitrary context but do not strip the author key.
-      // A retry after switching builds must obey the same contract as a new send.
-      const wireRow = feedbackAuthorBackendEnabled()
-        ? row
-        : { ...row, context: withoutFeedbackAuthorKey(row.context as Record<string, unknown>) };
+      const { [REPLY_SCOPE]: scope, ...wireRow } = row;
+      if (author && scope === author.scope) {
+        wireRow.context = { ...(row.context as Record<string, unknown>), bugfix_author_key: author.key };
+      }
       const { error } = await supabase.from('app_feedback').insert(wireRow);
       if (error && !isDeliveredDuplicate(error)) {
         // Причину последнего отказа держим при строке: без неё повторные
         // неудачи неразличимы, и чинить нечего.
-        row.context = { ...(row.context as Record<string, unknown>), queue_last_error: String(error.message ?? error).slice(0, 200) };
+        row.context = { ...(row.context as Record<string, unknown>),
+          queue_last_error: feedbackErrorText(error.message ?? error, author?.key, 200) };
         left.push(row);
       } else {
         // Дубль первичного ключа — строка уже в базе (первая попытка доехала,

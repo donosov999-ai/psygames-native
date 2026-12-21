@@ -910,6 +910,7 @@
 "favoritesTitle":"Favorites",
 "favouriteSections":"What you play most",
 "feedbackFabLabel":"Send feedback",
+"feedbackNewReply":"New reply from the team",
 "feedbackSendingProgress":"Sending… {n}s",
 "feedbackSendingSlow":"Uploading the screenshot and recording — usually up to 10 seconds. Please keep this open.",
 "feedbackTabDialog":"Dialog",
