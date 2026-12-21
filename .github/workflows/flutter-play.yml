@@ -40,6 +40,10 @@ on:
         description: 'Только собрать и выложить AAB + универсальный APK артефактом — без заливки в Play'
         type: boolean
         default: false
+      verified_pr:
+        description: 'Внутренний build_only: номер влитого PR с зелёным CI. Повтор проб пропускается только для того же дерева в main'
+        required: false
+        default: ''
       from_run:
         description: 'Залить в Play AAB из прогона build_only (id прогона) — тот самый файл, что проверили на эмуляторе'
         required: false
@@ -107,6 +111,10 @@ jobs:
     if: inputs.promote_version_code == '' && inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     env:
       PSY_ANDROID_NDK_VERSION: 28.2.13676358
     steps:
@@ -195,10 +203,43 @@ jobs:
           # пакет собирается зелёным, а головоломки падают на первом ходе у человека.
           ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_ROOT}" PUZZLES_SRC="$HOME/puzzles" tool/build_tatham_android.sh
 
+      - name: Проверить уже зелёный PR для точного дерева main
+        if: inputs.verified_pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_PR: ${{ inputs.verified_pr }}
+          BUILD_ONLY: ${{ inputs.build_only }}
+          PLAY_TRACK: ${{ inputs.track }}
+        run: |
+          set -euo pipefail
+          [[ "$VERIFIED_PR" =~ ^[1-9][0-9]*$ && "$BUILD_ONLY" == true &&
+             "$PLAY_TRACK" == internal && "$GITHUB_REF" == refs/heads/main ]]
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$VERIFIED_PR")
+          head=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg merged "$GITHUB_SHA" '
+            select(.merged and .base.ref == "main" and .base.repo.full_name == $repo
+                   and .head.repo.full_name == $repo and .merge_commit_sha == $merged)
+            | .head.sha
+          ' <<< "$pr")
+          [[ "$head" =~ ^[a-f0-9]{40}$ ]]
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
+          [[ "$tree" == "$(git rev-parse HEAD^{tree})" && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          for workflow in build.yml flutter-pilot.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" --method GET \
+              -f head_sha="$head" -f event=pull_request -f per_page=1 |
+              jq -er --arg head "$head" '.workflow_runs[0] |
+                select(.head_sha == $head and .status == "completed" and .conclusion == "success")
+                | .html_url'
+          done
+          echo "Exact tested tree $tree, PR #$VERIFIED_PR. Artifact gates and emulator smoke still required."
+
+      - name: Зависимости Flutter
+        working-directory: flutter
+        run: flutter pub get
+
       - name: Пробы пилота
+        if: inputs.verified_pr == ''
         working-directory: flutter
         run: |
-          flutter pub get
           flutter analyze
           flutter test --reporter compact --exclude-tags 'course-audit || course-ui'
 

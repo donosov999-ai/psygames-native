@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'feedback_report_metadata.dart';
 import 'game_clock.dart' show GameHoldScope;
 import 'ion_icon.dart';
 import 'l10n.dart';
@@ -27,6 +28,8 @@ class FeedbackHost {
 
   /// Корень приложения — кадр для снимка (`main.dart`, `MaterialApp.builder`).
   static final shotKey = GlobalKey();
+  static Future<Map<String, Object?>> Function() reportMetadata =
+      loadFeedbackReportMetadata;
 
   /// Кадр того, что на экране сейчас, в PNG, в логических точках (как `scale: 1` у снимка
   /// страницы: для «где непонятно» хватает, и лишние мегабайты не льются). Нет корня — null.
@@ -49,13 +52,15 @@ class FeedbackHost {
     transitionDuration: const Duration(milliseconds: 250),
     reverseTransitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (_, _, _) => const GameHoldScope(child: FeedbackScreen()),
-    transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    transitionsBuilder: (_, a, _, child) =>
+        FadeTransition(opacity: a, child: child),
   );
 }
 
 typedef _M = Map<String, Object?>;
 _M _map(Object? v) => v is Map ? Map<String, Object?>.from(v) : const {};
-List<_M> _list(Object? v) => v is List ? [for (final x in v) _map(x)] : const [];
+List<_M> _list(Object? v) =>
+    v is List ? [for (final x in v) _map(x)] : const [];
 String _s(Object? v) => v == null ? '' : '$v';
 _M? _opt(Object? v) => v is Map ? Map<String, Object?>.from(v) : null;
 
@@ -63,6 +68,8 @@ const _red = Color(0xFFEF4444);
 const _amber = Color(0xFFB45309);
 const _green = Color(0xFF22C55E);
 const _white = Color(0xFFFFFFFF);
+// Потерянное вложение («спасибо»: запись/снимок не долетели) — один цвет на оба места.
+const _lost = Color(0xFFE0574A);
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -75,12 +82,19 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _model = ScreenUi.model(FeedbackHost.route);
   final _field = TextEditingController();
   final _focus = FocusNode();
+  final _repeatField = TextEditingController();
+  final _repeatFocus = FocusNode();
+  int _repeatSeq = 0;
 
   /// Номер последней правки поля. Текст веба встаёт в поле, только когда модель ответила именно на
   /// неё (как у «Друзей»): иначе ответ на «a» затёр бы уже набранное «ab». Первая модель — черновик
   /// веба (текст не стирается при закрытии, только после отправки) — принимается целиком.
   int _seq = 0;
   bool _adopted = false;
+  // Поле повторения — по тому же правилу: при первом открытии нативного State принимает сохранённый
+  // черновик веба (иначе после закрытия/переоткрытия поле пустое, а веб отправил бы скрытый текст),
+  // дальше — только ответы на свои правки.
+  bool _repeatAdopted = false;
   String? _shownError;
 
   @override
@@ -95,10 +109,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     _model.removeListener(_sync);
     _field.dispose();
     _focus.dispose();
+    _repeatField.dispose();
+    _repeatFocus.dispose();
     super.dispose();
   }
 
-  void _act(String action, [List<Object?> args = const []]) => ScreenUi.act(FeedbackHost.route, action, args);
+  void _act(String action, [List<Object?> args = const []]) =>
+      ScreenUi.act(FeedbackHost.route, action, args);
 
   void _sync() {
     final m = _model.value;
@@ -113,6 +130,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _put(text);
       } else if (seq == _seq && _field.text != text) {
         _put(text);
+      }
+      final repeat = _opt(form['repeat']);
+      if (repeat != null) {
+        final repeatText = _s(repeat['text']);
+        final repeatSeq = repeat['textSeq'];
+        if (!_repeatAdopted) {
+          _repeatAdopted = true;
+          if (repeatSeq is int) _repeatSeq = repeatSeq;
+          _putRepeat(repeatText);
+        } else if (repeatSeq == _repeatSeq && _repeatField.text != repeatText) {
+          _putRepeat(repeatText);
+        }
       }
     }
     final error = m['error'];
@@ -129,6 +158,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     selection: TextSelection.collapsed(offset: text.length),
   );
 
+  void _putRepeat(String text) => _repeatField.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+
   /// Отказ отправки: у веба это `alert` — окно с «ОК"; текст в поле остаётся.
   Future<void> _alert(String text) async {
     if (!mounted) return;
@@ -137,7 +171,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       builder: (c) => AlertDialog(
         key: const ValueKey('feedback-error'),
         content: Text(text),
-        actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: Text(MaterialLocalizations.of(c).okButtonLabel))],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(MaterialLocalizations.of(c).okButtonLabel),
+          ),
+        ],
       ),
     );
     _act('clearError');
@@ -173,7 +212,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 builder: (context, box) => Align(
                   alignment: Alignment.bottomCenter,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: box.maxHeight * 0.88),
+                    constraints: BoxConstraints(
+                      maxHeight: box.maxHeight * 0.88,
+                    ),
                     child: _sheet(context, m),
                   ),
                 ),
@@ -187,7 +228,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   Widget _sheet(BuildContext context, _M m) {
     final web = WebTheme.of(context);
-    final primary = cssColor(m['primary'], Theme.of(context).colorScheme.primary);
+    final primary = cssColor(
+      m['primary'],
+      Theme.of(context).colorScheme.primary,
+    );
     final footer = _opt(m['footer']);
     return Container(
       key: const ValueKey('feedback-sheet'),
@@ -229,7 +273,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         Expanded(
           child: Text(
             _s(m['title']),
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: web.text),
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: web.text,
+            ),
           ),
         ),
         Semantics(
@@ -242,7 +290,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             onTap: _close,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: IonIcon('close-circle', size: 28, color: web.textSecondary),
+              child: IonIcon(
+                'close-circle',
+                size: 28,
+                color: web.textSecondary,
+              ),
             ),
           ),
         ),
@@ -268,12 +320,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: tab['id'] == m['tab'] ? primary : Colors.transparent,
-                    border: Border.all(color: tab['id'] == m['tab'] ? primary : web.border),
+                    border: Border.all(
+                      color: tab['id'] == m['tab'] ? primary : web.border,
+                    ),
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: Text(
                     _s(tab['label']),
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: tab['id'] == m['tab'] ? _white : web.text),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: tab['id'] == m['tab'] ? _white : web.text,
+                    ),
                   ),
                 ),
               ),
@@ -303,18 +361,29 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           if (d['empty'] != null) center(_s(d['empty']), height: 20 / 14),
           for (final b in _list(d['bubbles']))
             Align(
-              alignment: b['me'] == true ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              alignment: b['me'] == true
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
               child: FractionallySizedBox(
                 widthFactor: 0.86,
-                alignment: b['me'] == true ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                alignment: b['me'] == true
+                    ? AlignmentDirectional.centerEnd
+                    : AlignmentDirectional.centerStart,
                 child: Align(
-                  alignment: b['me'] == true ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                  alignment: b['me'] == true
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
                   child: Container(
                     key: ValueKey('feedback-bubble-${b['key']}'),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: b['me'] == true ? primary : web.background,
-                      border: b['me'] == true ? null : Border.all(color: web.border),
+                      border: b['me'] == true
+                          ? null
+                          : Border.all(color: web.border),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
@@ -327,17 +396,30 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: b['me'] == true ? const Color(0xD9FFFFFF) : primary,
+                              color: b['me'] == true
+                                  ? const Color(0xD9FFFFFF)
+                                  : primary,
                             ),
                           ),
                         Text(
                           _s(b['text']),
-                          style: TextStyle(fontSize: 13.5, height: 19 / 13.5, color: b['me'] == true ? _white : web.text),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 19 / 13.5,
+                            color: b['me'] == true ? _white : web.text,
+                          ),
                         ),
                         Text(
                           // Под моим сообщением — что с ним: получено / в работе / исправлено (3a7f4077).
-                          b['state'] == null ? _s(b['at']) : '${_s(b['at'])} · ${_s(b['state'])}',
-                          style: TextStyle(fontSize: 10.5, color: b['me'] == true ? const Color(0xB3FFFFFF) : web.textSecondary),
+                          b['state'] == null
+                              ? _s(b['at'])
+                              : '${_s(b['at'])} · ${_s(b['state'])}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: b['me'] == true
+                                ? const Color(0xB3FFFFFF)
+                                : web.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -367,7 +449,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         IonIcon('create-outline', size: 16, color: primary),
                         Text(
                           _s(d['write']),
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: primary),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
+                          ),
                         ),
                       ],
                     ),
@@ -387,7 +473,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: color),
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
     return Padding(
@@ -400,10 +490,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           Text(
             _s(th['title']),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: web.text),
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: web.text,
+            ),
           ),
-          if (th['audioSent'] != null) line(_s(th['audioSent']), web.textSecondary),
-          if (th['audioLost'] != null) line(_s(th['audioLost']), const Color(0xFFE0574A)),
+          if (th['audioSent'] != null)
+            line(_s(th['audioSent']), web.textSecondary),
+          if (th['audioLost'] != null) line(_s(th['audioLost']), _lost),
+          if (th['shotSent'] != null)
+            line(_s(th['shotSent']), web.textSecondary),
+          if (th['shotLost'] != null) line(_s(th['shotLost']), _lost),
         ],
       ),
     );
@@ -415,7 +513,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     required String key,
     required Widget icon,
     required String label,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     Color? border,
     Widget? trailing,
     String? semantics,
@@ -423,6 +521,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     padding: const EdgeInsets.only(bottom: 14),
     child: Semantics(
       button: true,
+      enabled: onTap != null,
       label: semantics,
       child: GestureDetector(
         key: ValueKey(key),
@@ -440,7 +539,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             children: [
               icon,
               Expanded(
-                child: Text(label, style: TextStyle(fontSize: 13, color: web.text)),
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 13, color: web.text),
+                ),
               ),
               ?trailing,
             ],
@@ -464,14 +566,22 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           key: const ValueKey('feedback-ctx'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: web.textSecondary),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: web.textSecondary,
+          ),
         ),
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(
           _s(f['hint']),
-          style: TextStyle(fontSize: 12, height: 17 / 12, color: web.textSecondary),
+          style: TextStyle(
+            fontSize: 12,
+            height: 17 / 12,
+            color: web.textSecondary,
+          ),
         ),
       ),
       Padding(
@@ -492,20 +602,30 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: k['on'] == true ? onBg : web.card,
-                        border: Border.all(color: k['on'] == true ? onBg : web.border, width: 1.5),
+                        border: Border.all(
+                          color: k['on'] == true ? onBg : web.border,
+                          width: 1.5,
+                        ),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         spacing: 5,
                         children: [
-                          Text(_s(k['emoji']), style: const TextStyle(fontSize: 15)),
+                          Text(
+                            _s(k['emoji']),
+                            style: const TextStyle(fontSize: 15),
+                          ),
                           Flexible(
                             child: Text(
                               _s(k['label']),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k['on'] == true ? onFg : web.text),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: k['on'] == true ? onFg : web.text,
+                              ),
                             ),
                           ),
                         ],
@@ -542,10 +662,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               textAlignVertical: TextAlignVertical.top,
               onChanged: (v) => _act('text', [v, ++_seq]),
               // Высота строки и разрядка — веба (`normal` браузера ≈ 1,2), а не `bodyLarge` M3 (1,5 и 0,5).
-              style: TextStyle(fontSize: 15, height: 18 / 15, letterSpacing: 0, color: web.text),
+              style: TextStyle(
+                fontSize: 15,
+                height: 18 / 15,
+                letterSpacing: 0,
+                color: web.text,
+              ),
               decoration: InputDecoration(
                 hintText: _s(f['placeholder']),
-                hintStyle: TextStyle(fontSize: 15, height: 18 / 15, letterSpacing: 0, color: web.textSecondary),
+                hintStyle: TextStyle(
+                  fontSize: 15,
+                  height: 18 / 15,
+                  letterSpacing: 0,
+                  color: web.textSecondary,
+                ),
                 hintMaxLines: 4,
                 isDense: true,
                 border: InputBorder.none,
@@ -555,6 +685,45 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
         ),
       ),
+      if (_opt(f['repeat']) case final repeat?) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            _s(repeat['label']),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: web.text,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 64),
+            decoration: BoxDecoration(
+              color: web.card,
+              border: Border.all(color: web.border),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: TextField(
+              key: const ValueKey('feedback-repeat'),
+              controller: _repeatField,
+              focusNode: _repeatFocus,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              onChanged: (v) => _act('repeat', [v, ++_repeatSeq]),
+              style: TextStyle(fontSize: 15, height: 18 / 15, color: web.text),
+              decoration: InputDecoration(
+                hintText: _s(repeat['placeholder']),
+                hintStyle: TextStyle(fontSize: 15, color: web.textSecondary),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.all(12),
+              ),
+            ),
+          ),
+        ),
+      ],
       if (voice != null) _voice(web, voice),
       if (shot != null)
         _row(
@@ -565,8 +734,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             size: 20,
             color: shot['on'] == true ? _green : web.textSecondary,
           ),
-          label: _s(shot['label']),
-          onTap: () => _act('attach'),
+          label:
+              shot['available'] == false && _s(shot['unavailable']).isNotEmpty
+              ? _s(shot['unavailable'])
+              : _s(shot['label']),
+          onTap: shot['available'] == false ? null : () => _act('attach'),
         ),
     ];
   }
@@ -576,11 +748,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final level = _opt(v['level']);
     final levelText = _opt(v['levelText']);
     final play = _opt(v['play']);
-    Widget note(Object? text, Color color, {bool bold = false, String? key}) => Text(
-      _s(text),
-      key: key == null ? null : ValueKey(key),
-      style: TextStyle(fontSize: 12, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: color),
-    );
+    Widget note(Object? text, Color color, {bool bold = false, String? key}) =>
+        Text(
+          _s(text),
+          key: key == null ? null : ValueKey(key),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+            color: color,
+          ),
+        );
     return Column(
       key: const ValueKey('feedback-voice'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -590,15 +767,25 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           web,
           key: 'feedback-record',
           semantics: _s(b['a11y']),
-          border: b['border'] == null ? null : cssColor(b['border'], web.border),
-          icon: IonIcon(_s(b['icon']), size: 20, color: cssColor(b['iconColor'], web.textSecondary)),
+          border: b['border'] == null
+              ? null
+              : cssColor(b['border'], web.border),
+          icon: IonIcon(
+            _s(b['icon']),
+            size: 20,
+            color: cssColor(b['iconColor'], web.textSecondary),
+          ),
           label: _s(b['label']),
           onTap: () => _act('record'),
           trailing: b['drop'] == true
               ? GestureDetector(
                   key: const ValueKey('feedback-drop'),
                   onTap: () => _act('drop'),
-                  child: IonIcon('close-circle-outline', size: 19, color: web.textSecondary),
+                  child: IonIcon(
+                    'close-circle-outline',
+                    size: 19,
+                    color: web.textSecondary,
+                  ),
                 )
               : null,
         ),
@@ -617,28 +804,46 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               alignment: AlignmentDirectional.centerStart,
               child: FractionallySizedBox(
-                widthFactor: ((level['frac'] as num?) ?? 0).toDouble().clamp(0.0, 1.0),
+                widthFactor: ((level['frac'] as num?) ?? 0).toDouble().clamp(
+                  0.0,
+                  1.0,
+                ),
                 heightFactor: 1,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: cssColor(level['color'], _amber), borderRadius: BorderRadius.circular(5)),
+                  decoration: BoxDecoration(
+                    color: cssColor(level['color'], _amber),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
                 ),
               ),
             ),
           ),
-        if (v['nativeRec'] != null) note(v['nativeRec'], web.textSecondary, bold: true),
-        if (levelText != null) note(levelText['text'], cssColor(levelText['color'], _amber), bold: true, key: 'feedback-level-text'),
+        if (v['nativeRec'] != null)
+          note(v['nativeRec'], web.textSecondary, bold: true),
+        if (levelText != null)
+          note(
+            levelText['text'],
+            cssColor(levelText['color'], _amber),
+            bold: true,
+            key: 'feedback-level-text',
+          ),
         if (v['ceiling'] != null) note(v['ceiling'], _amber, bold: true),
         if (play != null)
           _row(
             web,
             key: 'feedback-play',
             semantics: _s(play['label']),
-            icon: IonIcon(play['playing'] == true ? 'pause-circle' : 'play-circle', size: 20, color: web.textSecondary),
+            icon: IonIcon(
+              play['playing'] == true ? 'pause-circle' : 'play-circle',
+              size: 20,
+              color: web.textSecondary,
+            ),
             label: _s(play['label']),
             onTap: () => _act('play'),
           ),
         if (v['denied'] != null) note(v['denied'], web.textSecondary),
-        if (v['silent'] != null) note(v['silent'], _amber, bold: true, key: 'feedback-silent'),
+        if (v['silent'] != null)
+          note(v['silent'], _amber, bold: true, key: 'feedback-silent'),
         if (v['check'] != null) note(v['check'], web.textSecondary),
       ],
     );
@@ -646,12 +851,21 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   Widget _footer(BuildContext context, WebColors web, _M f) {
     final sending = f['sending'] == true;
-    const spinner = SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: _white));
+    const spinner = SizedBox.square(
+      dimension: 20,
+      child: CircularProgressIndicator(strokeWidth: 2.5, color: _white),
+    );
     Widget body;
     if (f['mode'] == 'choice') {
       final keep = _map(f['keep']);
       final go = _map(f['go']);
-      Widget btn(String key, Widget child, Color border, Color bg, VoidCallback? onTap) => Expanded(
+      Widget btn(
+        String key,
+        Widget child,
+        Color border,
+        Color bg,
+        VoidCallback? onTap,
+      ) => Expanded(
         child: Semantics(
           button: true,
           child: GestureDetector(
@@ -675,7 +889,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _s(text),
         maxLines: 2,
         textAlign: TextAlign.center,
-        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: color),
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 12.5,
+          color: color,
+        ),
       );
       body = Container(
         key: const ValueKey('feedback-choice'),
@@ -691,30 +909,46 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           children: [
             Text(
               _s(f['title']),
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _amber),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: _amber,
+              ),
             ),
             Text(
               _s(f['body']),
-              style: TextStyle(fontSize: 12.5, height: 17 / 12.5, color: web.text),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 17 / 12.5,
+                color: web.text,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Row(
                 spacing: 8,
                 children: [
-                  btn('feedback-keep', label(keep['label'], web.text), web.border, web.surface, () {
-                    if (keep['action'] == 'focus') {
-                      _focus.requestFocus();
-                    } else {
-                      _act(_s(keep['action']));
-                    }
-                  }),
+                  btn(
+                    'feedback-keep',
+                    label(keep['label'], web.text),
+                    web.border,
+                    web.surface,
+                    () {
+                      if (keep['action'] == 'focus') {
+                        _focus.requestFocus();
+                      } else {
+                        _act(_s(keep['action']));
+                      }
+                    },
+                  ),
                   btn(
                     'feedback-go',
                     sending ? spinner : label(go['label'], _white),
                     _amber,
                     _amber,
-                    sending ? null : () => _act(_s(go['action']), [_field.text]),
+                    sending
+                        ? null
+                        : () => _act(_s(go['action']), [_field.text]),
                   ),
                 ],
               ),
@@ -735,12 +969,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 15),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: f['enabled'] == true ? _red : web.border, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: f['enabled'] == true ? _red : web.border,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: sending
                 ? spinner
                 : Text(
                     _s(f['label']),
-                    style: const TextStyle(color: _white, fontWeight: FontWeight.w800, fontSize: 16, height: 19 / 16),
+                    style: const TextStyle(
+                      color: _white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      height: 19 / 16,
+                    ),
                   ),
           ),
         ),
@@ -752,7 +994,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         20,
         10,
         20,
-        16 + MediaQuery.viewPaddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1),
+        16 +
+            MediaQuery.viewPaddingOf(context).bottom *
+                (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1),
       ),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: web.border, width: 0.5)),
@@ -761,10 +1005,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       // крутилку на кнопке — «кажется зависшей». Пока идёт отправка, под кнопкой — полоса
       // хода, счётчик секунд и (после 3 с) пояснение, что это нормально.
       child: sending
-          ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              body,
-              _SendingProgress(color: _amber, text: web.textSecondary),
-            ])
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                body,
+                _SendingProgress(color: _amber, text: web.textSecondary),
+              ],
+            )
           : body,
     );
   }
@@ -808,13 +1056,21 @@ class _SendingProgressState extends State<_SendingProgress> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(minHeight: 4, color: widget.color, backgroundColor: widget.color.withValues(alpha: .18)),
+          child: LinearProgressIndicator(
+            minHeight: 4,
+            color: widget.color,
+            backgroundColor: widget.color.withValues(alpha: .18),
+          ),
         ),
         Text(
           L.t('feedbackSendingProgress').replaceAll('{n}', '$_sec'),
           key: const ValueKey('feedback-sending-seconds'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: widget.text),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: widget.text,
+          ),
         ),
         if (_sec >= 3)
           Text(

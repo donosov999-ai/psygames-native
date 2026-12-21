@@ -78,6 +78,7 @@ class AuthoredTrailProgress
     this.played, {
     this.sourceStars,
     this.hasUnfinishedAttempt,
+    this.adaptiveNext,
   }) : assert(played >= 1 && played <= ids.length);
 
   final SharedState state;
@@ -87,6 +88,16 @@ class AuthoredTrailProgress
   final int played;
   final Map<String, int> Function()? sourceStars;
   final bool Function(String)? hasUnfinishedAttempt;
+
+  /// Единое решение адаптивной тропы о следующем шаге: считается один раз
+  /// в [nextJourneyPosition] и доезжает до продолжения без второго выбора.
+  final int Function(Map<String, int> stars, int mapNextIndex)? adaptiveNext;
+
+  int? _adaptiveNextIndex;
+
+  /// Выбранный адаптивный индекс (0-based); null — решения ещё не было
+  /// или тропа не адаптивная.
+  int? get adaptiveNextIndex => _adaptiveNextIndex;
 
   static String key(String profile, String host) =>
       'psygames_${host}_tasks_v1_$profile';
@@ -135,8 +146,16 @@ class AuthoredTrailProgress
 
   @override
   int? nextJourneyPosition(int playedLevel) {
-    final next = _next(_project(read(state, profile, host)));
-    return next < 0 ? null : next + 1;
+    final cached = _adaptiveNextIndex;
+    if (cached != null) return cached + 1;
+    final stars = _project(read(state, profile, host));
+    final next = _next(stars);
+    if (next < 0) return null;
+    final adaptive = adaptiveNext;
+    if (adaptive == null) return next + 1;
+    final picked = adaptive(stars, next);
+    _adaptiveNextIndex = picked;
+    return picked + 1;
   }
 
   @override
@@ -452,24 +471,29 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
             return;
           }
         }
+        final adaptive = _adaptive;
+        final progress = AuthoredTrailProgress(
+          widget.state,
+          _profile,
+          widget.host,
+          ids,
+          at + 1,
+          sourceStars: _credited,
+          hasUnfinishedAttempt: _hasAttempt,
+          adaptiveNext: adaptive == null
+              ? null
+              : (stars, mapNext) =>
+                    adaptive.pickNext(stars: stars, nextIndex: mapNext).index,
+        );
         final host = LevelLadder(
           gameId: widget.host,
-          store: AuthoredTrailProgress(
-            widget.state,
-            _profile,
-            widget.host,
-            ids,
-            at + 1,
-            sourceStars: _credited,
-            hasUnfinishedAttempt: _hasAttempt,
-          ),
+          store: progress,
           maxLevel: steps.length + 1,
           lastLevel: steps.length,
         );
         await host.load();
         if (!mounted || !_ownsRoute) return;
         final step = overrideStep ?? steps[at];
-        final adaptive = _adaptive;
         if (adaptive != null) await adaptive.recordShown(ids[at]);
         final skipAction = adaptive != null && _ownsRoute ? () {} : null;
         if (!mounted) return;
@@ -514,7 +538,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         overrideStep = null;
         final next = _next(ids, _stars());
         if (next < 0) break;
-        at = adaptive?.pickNext(stars: _stars(), nextIndex: next).index ?? next;
+        at =
+            progress.adaptiveNextIndex ??
+            adaptive?.pickNext(stars: _stars(), nextIndex: next).index ??
+            next;
       }
     } finally {
       if (mounted) setState(() => _running = false);

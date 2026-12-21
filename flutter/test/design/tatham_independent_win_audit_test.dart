@@ -122,9 +122,9 @@ List<({Offset at, Offset? to})> searchPuzzlePointerMoves(
     (at: move.at, to: move.to),
 ];
 
-List<Offset> sortingPuzzleTaps(String mode, PuzzleFrame before) => [
+List<Offset> sortingPuzzleTaps(String mode, PuzzleFrame before, {int floodSize = 12}) => [
   for (final move in switch (mode) {
-    'Flood' => _floodMoves(before),
+    'Flood' => _floodMoves(before, size: floodSize),
     'Same Game' => _sameGameMoves(before),
     _ => throw ArgumentError.value(mode, 'mode'),
   })

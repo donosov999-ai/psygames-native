@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/anagrams/course/screen.dart';
 import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/games/anagrams/word_lang.dart';
+import 'package:psygames_flutter/games/languages/lang_picker.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -152,6 +153,126 @@ void main() {
     }
   });
 
+  testWidgets('spanish foreign bilingual starts with three distinct languages', (
+    tester,
+  ) async {
+    await state.set('language', 'es');
+    await L.load('es');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AnagramCourseScreen(
+          state: state,
+          kind: AnagramCourseKind.foreign,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bilingual = find.byKey(const Key('anagram-course-bilingual'));
+    await tester.ensureVisible(bilingual);
+    await tester.pumpAndSettle();
+    await tester.tap(bilingual);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.runAsync(() async {
+      for (
+        var i = 0;
+        i < 100 && find.byType(AnagramsScreen).evaluate().isEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final game = tester.widget<AnagramsScreen>(find.byType(AnagramsScreen));
+    final config = game.courseConfig!;
+    expect(config.baseLanguage, 'es');
+    expect(config.secondLanguage, isNotNull);
+    expect(
+      {config.baseLanguage, config.targetLanguage, config.secondLanguage},
+      hasLength(3),
+      reason: 'bilingual course needs three distinct languages',
+    );
+    expect(find.byType(AnagramBoard), findsOneWidget);
+  });
+
+  testWidgets('course languages normalize when base or target takes the second', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AnagramCourseScreen(
+          state: state,
+          kind: AnagramCourseKind.foreign,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bilingual = find.byKey(const Key('anagram-course-bilingual'));
+    await tester.ensureVisible(bilingual);
+    await tester.pumpAndSettle();
+    await tester.tap(bilingual);
+    await tester.pumpAndSettle();
+    String picked(String prefix) =>
+        tester
+            .widget<LangDropdown>(find.byKey(Key('anagram-course-$prefix')))
+            .value!;
+    void expectDistinct() => expect(
+      {picked('base'), picked('target'), picked('second')},
+      hasLength(3),
+      reason: 'base/target/second must stay distinct',
+    );
+    expectDistinct();
+    await _pickLang(tester, 'anagram-course-base', picked('second'));
+    expectDistinct();
+    expect(picked('base'), isNot(picked('target')));
+    await _pickLang(tester, 'anagram-course-target', picked('second'));
+    expectDistinct();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('course home shows an explicit end at a structural gap', (
+    tester,
+  ) async {
+    const config = AnagramCourseConfig(
+      kind: AnagramCourseKind.foreign,
+      baseLanguage: 'ru',
+      targetLanguage: 'ja',
+    );
+    final levels = SharedLevelStore(state);
+    await levels.writeInt('${config.progressId}.level', 11);
+    await levels.writeInt('${config.progressId}.best', 11);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AnagramCourseScreen(
+          state: state,
+          kind: AnagramCourseKind.foreign,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pickLang(tester, 'anagram-course-target', 'ja');
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.runAsync(() async {
+      for (
+        var i = 0;
+        i < 100 &&
+            find.byKey(const Key('anagram-course-empty')).evaluate().isEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    final empty = find.byKey(const Key('anagram-course-empty'));
+    expect(empty, findsOneWidget);
+    expect(tester.widget<Text>(empty).data, L.t('anagramCourseEnd'));
+    expect(await levels.readInt('${config.progressId}.level'), 11);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('course home keeps an unlocked replay level selected', (
     tester,
   ) async {
@@ -176,4 +297,14 @@ void main() {
       2,
     );
   });
+}
+
+Future<void> _pickLang(WidgetTester tester, String prefix, String code) async {
+  final dropdown = find.byKey(Key(prefix));
+  await tester.ensureVisible(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('$prefix-$code')).last);
+  await tester.pumpAndSettle();
 }

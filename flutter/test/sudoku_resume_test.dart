@@ -10,13 +10,16 @@ import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/roads.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/symbols.dart';
+import 'package:psygames_flutter/games/sudoku/trail_credit.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
+import 'package:psygames_flutter/shell/trail/progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 🔴 НЕЗАКОНЧЕННАЯ ПАРТИЯ ЛЕСТНИЦЫ «СУДОКУ» ПЕРЕЖИВАЕТ УХОД — СНИМОК В ФОРМАТЕ ВЕБА.
@@ -168,6 +171,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(journey), findsNothing);
     expect(find.byType(SudokuScreen), findsOneWidget);
+  });
+
+  testWidgets(
+      '🔴 журнал тропы впереди лестницы: одно «Начать» сразу открывает ступень журнала',
+      (tester) async {
+    // Отзыв 21.12.2026: победа на ступени уже записана в журнал зачёта тропы, а лестница
+    // ещё стоит на ней. Старое поведение молча переставляло лестницу и оставляло ту же
+    // карточку — «Кошки» не открывались без второго нажатия, видимой ошибки не было.
+    final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
+    var position = 0;
+    for (var i = 0; i + 1 < plan.steps.length; i++) {
+      if (i + 1 > SudokuTrailPlan.fixedThrough &&
+          plan.steps[i].route == '/games/cats' &&
+          plan.steps[i + 1].route == '/games/cats') {
+        position = i + 1;
+        break;
+      }
+    }
+    expect(position, greaterThan(SudokuTrailPlan.fixedThrough),
+        reason: 'нужны две подряд ступени «Кошек» за закреплённым началом тропы');
+    final credited = plan.steps[position - 1];
+    final next = plan.steps[position];
+    final ledgerKey = TrailCreditLedger.storageKey('nzt48', sudokuCreditHub);
+    final previous = LevelTransition.resolve;
+    addTearDown(() => LevelTransition.resolve = previous);
+    String? openedLevel;
+    LevelTransition.resolve = (route) => route == '/games/cats'
+        ? (state) {
+            openedLevel = GamePreset.params['lvl'];
+            return CatsScreen(state: state);
+          }
+        : null;
+    await boot(tester, {
+      sudokuTrailOrderKey('nzt48'):
+          jsonEncode(plan.steps.map((step) => step.toJson()).toList()),
+      'psygames_sudoku_level___shared__': '$position',
+      'psygames_cats_level___shared__': '5',
+      ledgerKey: jsonEncode({
+        'stars': {credited.taskId: 3},
+        'delivered': <String, int>{},
+        'pending': <String, Object>{},
+      }),
+    }, useTrail: true);
+    expect(find.byKey(const Key('ladderstep-card')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ladderstep-go')));
+    await tester.pumpAndSettle();
+    expect(find.byType(CatsScreen), findsOneWidget,
+        reason: 'одно нажатие открывает ступень позиции журнала, а не оставляет карточку');
+    expect(find.byType(CatsBoardView), findsOneWidget, reason: 'живая доска «Кошек»');
+    expect(find.byKey(const Key('ladderstep-card')), findsNothing);
+    expect(openedLevel, '${next.level}',
+        reason: '«Кошки» открыты на уровне позиции журнала, а не той, что была');
+    expect(state.get('psygames_sudoku_level___shared__'), '${position + 1}');
+    await tester.pump(LevelTransition.closeDelay);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    GamePreset.clear();
   });
 
   for (final includeNewGames in [false, true]) {

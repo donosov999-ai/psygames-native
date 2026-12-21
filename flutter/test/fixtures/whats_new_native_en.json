@@ -7,6 +7,16 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.8",
+   "date": "2026-12-21",
+   "items": [
+    "Trails and Anagrams open the intended next task and restore unfinished answers.",
+    "Try a shown move and a practice board before your first scored Tatham puzzle.",
+    "Cats opens from Sudoku in one tap. Add the current game to Favorites from Pause.",
+    "Bug reports keep your draft and show whether the screenshot was sent."
+   ]
+  },
+  {
    "version": "v2.75.7",
    "date": "2026-12-20",
    "items": [

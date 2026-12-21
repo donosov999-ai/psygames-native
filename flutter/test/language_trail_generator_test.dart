@@ -33,6 +33,39 @@ void main() {
     expect(languageTrailRows(expanded, published: next), next);
   });
 
+  test('published stages carry a content fingerprint protecting their identity', () {
+    final hex = RegExp('^[0-9a-f]{64}\$');
+    for (final row in published) {
+      expect(row['fingerprint'], isA<String>().having(
+        (value) => hex.hasMatch(value),
+        'sha256 hex',
+        true,
+      ));
+    }
+  });
+
+  test('tampered fingerprint or swapped content under a published key fails', () {
+    const key = 'anagrams/regular/market-labels';
+    // bread → house under the same ID: key/block/order survive, the
+    // fingerprint follows the real content and the pin check fails.
+    final swapped = [
+      for (final row in inventory)
+        row['key'] == key ? {...row, 'fingerprint': '1' * 64} : row,
+    ];
+    expect(
+      () => languageTrailRows(swapped, published: published),
+      throwsStateError,
+    );
+    final tampered = [
+      for (final row in published)
+        row['key'] == key ? {...row, 'fingerprint': '0' * 64} : row,
+    ];
+    expect(
+      () => languageTrailRows(inventory, published: tampered),
+      throwsStateError,
+    );
+  });
+
   test('rejects deletion, duplicates, rank substitution and noncanonical published order', () {
     expect(
       () => languageTrailRows(inventory.skip(1).toList(), published: published),

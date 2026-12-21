@@ -32,7 +32,7 @@ import 'lesson.dart';
 import 'game_time_strip.dart';
 
 export 'centered_game_field.dart' show CenteredGameField;
-export 'game_hud.dart' show HudItem, HudPriority;
+export 'game_hud.dart' show HudItem, HudMeaning, HudPriority;
 
 /// Present only in a manual pre-game phase. A null callback keeps it visibly
 /// disabled while preparing; an absent action does not reserve space.
@@ -498,24 +498,31 @@ class GameShell extends StatelessWidget {
     );
   }
 
-  Widget? _favoriteAction() {
+  /// Точный обычный вход текущей игры для звезды избранного — без служебных
+  /// параметров шага (зарядка, автостарт, транзит тропы). Пусто — закладке нечего
+  /// держать: нет адреса или хранилища, либо это шаг зарядки (запрет остаётся).
+  ({String route, Map<String, String> params})? _favoriteSpec() {
     final state = PetHost.state;
-    final current = GameRules.currentRoute;
-    if (!allowFavorite ||
-        startAction == null ||
-        state == null ||
-        current == null ||
-        GamePreset.isWarmup ||
-        GamePreset.isTransit) {
-      return null;
+    if (!allowFavorite || state == null || GamePreset.isWarmup) return null;
+    final explicit = favoriteParams?.call();
+    final spec = favoriteEntry(GameRules.currentRoute, explicit ?? GamePreset.params);
+    // Keep an explicit standalone shortcut (SRS's saved language pair),
+    // never the automatic start inherited from a trail's guest launch.
+    if (spec != null && !GamePreset.isTransit && explicit?['auto'] == '1') {
+      spec.params['auto'] = '1';
     }
-    final uri = Uri.parse(current);
-    final route = uri.path;
-    final readParams = favoriteParams;
-    final params = {
-      ...uri.queryParameters,
-      if (readParams == null) ...GamePreset.params else ...readParams(),
-    };
+    return spec;
+  }
+
+  Widget? _favoriteAction() {
+    // На предстартовом каркасе звезда живёт в нижнем ряду рядом с «Начать»;
+    // в запущенной партии — пунктом паузы (`_pause`), без двух одинаковых кнопок.
+    if (startAction == null) return null;
+    final spec = _favoriteSpec();
+    if (spec == null) return null;
+    final state = PetHost.state!;
+    final route = spec.route;
+    final params = spec.params;
     final store = FavoritesStore(state);
     return ValueListenableBuilder<int>(
       valueListenable: state.writes,
@@ -658,12 +665,16 @@ class GameShell extends StatelessWidget {
     );
   }
 
+  /// HUD с учётом вида запуска: на ступени тропы уровень игры — шаг тропы.
+  List<HudItem> get _effectiveHud => hudItemsForLaunch(hud,
+      trailPosition: GamePreset.isTransit ? GamePreset.num('ladderLevel', 0) : 0);
+
   Widget _practiceHud({bool fieldOnly = false}) => ValueListenableBuilder<bool>(
     valueListenable: LessonUsed.changes,
     builder: (context, sharedPractice, _) {
       final isPractice = practice ?? sharedPractice;
       final items = <HudItem>[
-        if (!fieldOnly) ...hud,
+        if (!fieldOnly) ..._effectiveHud,
         if (isPractice) HudItem(
           label: L.t('sudokuPracticeOnly'),
           value: L.t('sudokuPracticeBadge'),
@@ -756,7 +767,7 @@ class GameShell extends StatelessWidget {
     final column = Column(children: [
       if (!immersive) chrome(header),
       if (!immersive && (hud.isNotEmpty || hudTrailing != null))
-        chrome(GameHud(items: hud, aurora: true, trailing: hudTrailing)),
+        chrome(GameHud(items: _effectiveHud, aurora: true, trailing: hudTrailing)),
       chrome(_headerProgress(context)),
       Expanded(
         key: const Key('game-field'),
@@ -938,6 +949,22 @@ class GameShell extends StatelessWidget {
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: restart),
       ...pauseActions.where((a) => !(restart != null && ownedWarmup && _isRestart(a))),
       ..._levelActions(context, restart),
+      // «В избранное» в запущенной партии — вторичным пунктом паузы, не забирая
+      // основное управление. На предстартовом каркасе звезда уже в нижнем ряду,
+      // дубль не нужен. Доска и состояние движка не меняются.
+      if (startAction == null)
+        if (_favoriteSpec() case final favorite?)
+          PauseAction(
+            key: const Key('pause-favorite'),
+            label: FavoritesStore(PetHost.state!).contains(favorite.route, favorite.params)
+                ? L.t('favoriteRemove')
+                : L.t('favoriteAdd'),
+            icon: FavoritesStore(PetHost.state!).contains(favorite.route, favorite.params)
+                ? Icons.star_rounded
+                : Icons.star_outline_rounded,
+            onPressed: () =>
+                FavoritesStore(PetHost.state!).toggle(favorite.route, favorite.params),
+          ),
       // Полный экран: шапки с шапочкой нет — урок и возврат к каркасу живут в паузе
       // (решение Дениса 06.12.2026). Правила пауза показывает и так.
       if (_fullscreen(context)) ...[
@@ -965,7 +992,7 @@ class GameShell extends StatelessWidget {
           title: title,
           ruleKey: GameRules.fullKeyFor(GameRules.currentRoute),
           about: GameAboutData.of(LevelLadder.current?.gameId),
-          hud: hud,
+          hud: _effectiveHud,
           actions: actions,
           directionControls: directionControls,
           onLeave: () => _leave(context),

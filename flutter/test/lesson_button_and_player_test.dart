@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -33,8 +34,11 @@ void main() {
 
   tearDown(LessonUsed.reset);
 
-  Future<void> boot(WidgetTester tester, String mode) async {
-    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48'});
+  Future<void> boot(WidgetTester tester, String mode, {bool returning = false}) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+      if (returning) tathamSoftEntry(mode)!.doneKey('nzt48'): '1',
+    });
     final state = await SharedState.open();
     await tester.runAsync(() async {
       await tester.pumpWidget(MaterialApp(
@@ -75,7 +79,9 @@ void main() {
     // Стандарт трёх снимков (решение Дениса 06.12.2026): шапочка ведёт в урок у КАЖДОЙ
     // игры. Здесь урок — правило игры одной карточкой; решения он не раскрывает,
     // поэтому партию разобранной не помечает. Прежняя проба требовала «кнопки нет».
-    await boot(tester, 'Mines');
+    // The full lesson button is tested in an ordinary scored game reached
+    // by a player who already completed the introductory sequence.
+    await boot(tester, 'Mines', returning: true);
     expect(find.byKey(const Key('board')), findsOneWidget, reason: 'игра не открылась');
     expect(find.byKey(const Key('game-lesson')), findsOneWidget, reason: 'шапочка обязана вести в урок');
 

@@ -139,8 +139,7 @@ List<int> _colourBoard(PuzzleFrame frame, int size, int minWidth) {
   return cells;
 }
 
-List<_Move> _floodMoves(PuzzleFrame frame) {
-  const size = 12;
+List<_Move> _floodMoves(PuzzleFrame frame, {int size = 12}) {
   final start = _colourBoard(frame, size, 32);
   final colours = start.toSet();
   final queue = Queue<(List<int>, List<int>)>()..add((start, []));

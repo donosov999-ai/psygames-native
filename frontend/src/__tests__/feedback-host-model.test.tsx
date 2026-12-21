@@ -260,6 +260,19 @@ describe('Форма отзыва под оболочкой', () => {
     expect(readFeedbackGameState()).toBeNull();
   });
 
+  it('метаданные нативной оболочки доезжают из открытия до строки отчёта', async () => {
+    const { act } = await смонтировать();
+    const host = {
+      platform: 'flutter-ios', app_version: '2.75.7', build_number: '178',
+      install_source: 'testflight', release_channel: 'testflight',
+      device_model: 'iPhone 16 Pro', os: 'iOS 26.5',
+    };
+    await act('open', '/games/schulte', null, null, host);
+    await act('text', 'Кнопка не реагирует', 1);
+    await act('send');
+    expect(mockSend.mock.calls[0][0].context).toEqual(expect.objectContaining(host));
+  });
+
   it('открыла страница (кнопка, окно правил): снимок — страницы, источник — её адрес', async () => {
     const { last } = await смонтировать();
     await TestRenderer.act(async () => { DeviceEventEmitter.emit('psygames-feedback-open'); });
@@ -341,6 +354,42 @@ describe('Форма отзыва под оболочкой', () => {
     await act('sendSilent');
     expect(mockSend).toHaveBeenCalledTimes(1);
     expect(mockSend.mock.calls[0][0].audio.silentAck).toBe(true);
+  });
+
+  it('необязательное «Как повторить?» есть только у бага и уходит структурным контекстом', async () => {
+    const { last, act } = await смонтировать();
+    await act('open', '/games/schulte?mode=levels', '/__psy_shot/1.png');
+    await act('kind', 'idea');
+    expect(last().form.repeat).toBeNull();
+    await act('kind', 'bug');
+    expect(last().form.repeat).toEqual(expect.objectContaining({ optional: true }));
+    await act('repeat', 'Открыть уровень и нажать на последнюю клетку');
+    await act('text', 'Последняя клетка не реагирует', 1);
+    await act('send');
+    expect(mockSend.mock.calls[0][0].context.reproduction).toBe(
+      'Открыть уровень и нажать на последнюю клетку',
+    );
+  });
+
+  it('если кадр не получен, форма честно различает это и включённую галочку', async () => {
+    const { last, act } = await смонтировать();
+    mockHostShot.mockResolvedValueOnce(null);
+    await act('open', '/games/schulte', null);
+    expect(last().form.shot).toEqual(expect.objectContaining({
+      available: false,
+      on: true,
+    }));
+    expect(last().form.shot.unavailable).toEqual(expect.any(String));
+  });
+
+  it('экран благодарности показывает отдельно, дошёл ли снимок', async () => {
+    mockSend.mockResolvedValue({ ...ok, shotSent: true, shotLost: false });
+    const { last, act } = await смонтировать();
+    await act('open', '/games/schulte', '/__psy_shot/1.png');
+    await act('text', 'Снимок этого экрана нужен для разбора ошибки', 1);
+    await act('send');
+    expect(last().thanks.shotSent).toEqual(expect.any(String));
+    expect(last().thanks.shotLost).toBeNull();
   });
 
   it('вкладка «Диалог» — лента с ответом-починкой; «Написать» возвращает форму', async () => {

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show AssetBundle;
 
 import 'asset_json.dart';
+import 'feedback_personal.dart';
 import 'l10n.dart';
 
 /// Raw archive only: generated from the complete WHATS_NEW TS literal.
@@ -51,3 +52,41 @@ Map<String, Object?> whatsNewModel(
       },
   ],
 };
+
+Map<String, Object?>? personalFeedbackModel(PersonalFeedback data) {
+  if (data.isEmpty) return null;
+  final dialog = data.dialog.length > 3
+      ? data.dialog.sublist(data.dialog.length - 3)
+      : data.dialog;
+  final fixed = [
+    for (final row in data.fixed.take(5))
+      {
+        'id': row['id'],
+        'message': '${row['message'] ?? ''}'.trim(),
+        'version': '${row['fixed_in_version'] ?? ''}',
+        'note': '${row['fix_note'] ?? ''}'.trim(),
+      },
+  ];
+  // Ключи словаря — отдельными литеральными вызовами: embed-l10n берёт только
+  // L.t('литерал'), тернарник внутри вызова оставил бы ключи вне сборки.
+  final dialogTitle = L.t('feedbackTabDialog');
+  final fixedTitle = L.t('fixedByYourReport');
+  return {
+    'title': fixed.isEmpty ? dialogTitle : fixedTitle,
+    'thanks': L.t('thanksForReports'),
+    'fixedLabel': L.t('fixedInThisUpdate'),
+    'dialog': [
+      for (final row in dialog)
+        {
+          'id': row['id'],
+          'message': '${row['message'] ?? ''}'.trim(),
+          'reply': row['dev_reply'] is String
+              ? (row['dev_reply'] as String).trim().isEmpty
+                    ? null
+                    : (row['dev_reply'] as String).trim()
+              : null,
+        },
+    ],
+    'fixed': fixed,
+  };
+}

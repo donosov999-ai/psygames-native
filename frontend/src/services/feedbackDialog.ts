@@ -11,11 +11,14 @@
  *   · моё сообщение — message (или транскрипт голосового);
  *   · ответ разработчика — dev_reply/dev_replied_at (ответ без починки)
  *     и fix_note/fixed_in_version/fixed_at (ответ-починка).
- * RPC psygames_my_dialog отдаёт ленту по device_id (та же модель приватности,
- * что у psygames_my_fixed_feedback: устройство видит только своё).
+ * RPC psygames_bugfix_my_reports отдаёт ленту по приватному ключу автора
+ * активного профиля (bugfix_author_key, 21.12.2026): старые вызовы по
+ * device/profile/person сняты с публичного доступа серверной миграцией.
+ * Новый RPC не отдаёт transcript/has_audio: transcript остаётся null,
+ * а голосовое сообщение узнаётся по существующему placeholder'у формы.
  */
 import { getSupabase } from '@/src/services/supabase';
-import { getDeviceId } from '@/src/services/appFeedback';
+import { activeFeedbackAuthorKey } from '@/src/services/feedbackProfile';
 
 export interface DialogRow {
   id: string;
@@ -60,10 +63,29 @@ export function dialogStatusLabel(t: (key: string) => string, status: string | n
   }
 }
 
+/** Плейсхолдер голосовой заметки без текста — его пишет форма отправки. */
+export const VOICE_ONLY_PLACEHOLDER = '[голосом, без текста]';
+
+/** Строка psygames_bugfix_my_reports: без transcript/has_audio, зато с unread. */
+export interface MyReportRow extends Omit<DialogRow, 'transcript' | 'has_audio'> {
+  last_reply_at: string | null;
+  unread: boolean;
+}
+
+/**
+ * Строка нового RPC → DialogRow. transcript не выдумываем, а существующий
+ * placeholder голосового сообщения распознаём как запись: иначе человек видел
+ * бы пустой пузырь там, где экран умеет честно подписать 🎤 dialogVoiceNote.
+ */
+export function myReportRowToDialogRow(r: MyReportRow): DialogRow {
+  const voiceOnly = (r.message || '').trim() === VOICE_ONLY_PLACEHOLDER;
+  return { ...r, transcript: null, has_audio: voiceOnly };
+}
+
 /** Текст моего сообщения: голос без текста показываем честной заглушкой. */
 function myText(r: DialogRow): string {
   const t = (r.message || '').trim();
-  if (t && t !== '[голосом, без текста]') return t;
+  if (t && t !== VOICE_ONLY_PLACEHOLDER) return t;
   const tr = (r.transcript || '').trim();
   if (tr && !tr.startsWith('[')) return tr;
   return '';   // подпись «голосовое» добавит экран по has_audio
@@ -85,19 +107,19 @@ export function toBubbles(rows: DialogRow[]): DialogBubble[] {
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
-/** Лента диалога этого устройства. Пустой массив — нормальный результат. */
+/** Лента только активного профиля этой установки. Пустой массив — нормальный результат. */
 export async function getMyDialog(): Promise<DialogBubble[]> {
   try {
     const supabase = getSupabase();
     if (!supabase) return [];
-    const deviceId = await getDeviceId();
-    if (!deviceId) return [];
-    const { data, error } = await supabase.rpc('psygames_my_dialog', {
-      p_device_id: deviceId,
+    const authorKey = await activeFeedbackAuthorKey();
+    if (!authorKey) return [];
+    const { data, error } = await supabase.rpc('psygames_bugfix_my_reports', {
+      p_author_key: authorKey,
       p_limit: 60,
     });
     if (error || !Array.isArray(data)) return [];
-    return toBubbles(data as DialogRow[]);
+    return toBubbles((data as MyReportRow[]).map(myReportRowToDialogRow));
   } catch {
     return [];
   }

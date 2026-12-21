@@ -56,9 +56,52 @@ class AnagramCourseContent {
   AnagramWordRepository repositoryFor(String language) =>
       _repositories[language]!;
 
+  String _languageAt(int level) {
+    final second = config.secondLanguage;
+    return second == null
+        ? config.targetLanguage
+        : rowForPair(level, config.targetLanguage, second).last;
+  }
+
+  int? _terminal;
+  bool _terminalComputed = false;
+
+  /// Первая структурно пустая ступень основной части курса (1..25): банк
+  /// языка не даёт раздачу, и более поздние ступени не должны появляться,
+  /// как будто курс продолжается. `null` — вся основная часть доступна.
+  /// Симуляция идёт тем же выбором, что живая раздача, и не трогает
+  /// сохранённый уровень или историю игрока.
+  Future<int?> terminalLevel() async {
+    if (_terminalComputed) return _terminal;
+    _terminalComputed = true;
+    final recent = <String>[];
+    for (var level = 1; level <= 25; level++) {
+      final language = _languageAt(level);
+      final catalog = _catalogs[language]!;
+      final deal = catalog.deal(level, recentIds: recent);
+      if (deal == null || !catalog.isConstructible(deal)) {
+        _terminal = level;
+        break;
+      }
+      recent.add(deal.id);
+      if (recent.length > 5) recent.removeAt(0);
+    }
+    return _terminal;
+  }
+
+  /// true, когда [level] уже за структурным концом доступной части.
+  Future<bool> isTerminal(int level) async {
+    final terminal = await terminalLevel();
+    return terminal != null && level >= terminal;
+  }
+
   Future<AnagramDeal?> deal(int level) async {
     final history = CourseHistoryStore(config);
     final assigned = await history.assignedDealId(level);
+    // За первой структурно пустой ступенью новых раздач нет: более поздние
+    // номера не должны выглядеть продолжением курса. Уже назначенные
+    // раздачи переигрываются — они относятся к доступной части.
+    if (assigned == null && await isTerminal(level)) return null;
     final second = config.secondLanguage;
     final language = second == null
         ? config.targetLanguage
@@ -150,3 +193,21 @@ Widget anagramCourseGame(
   AnagramMode.square => RingScreen(state: state, courseConfig: config),
   AnagramMode.guess => throw StateError('Guess Word is outside course deals'),
 };
+
+/// Переход курса к следующему уровню: раздача решает, какой режим дальше,
+/// поэтому текущий экран заменяется тем, что владеет режимом раздачи.
+/// Без раздачи — false: вызывающий экран остаётся и показывает свой empty-state.
+Future<bool> continueAnagramCourse(
+  BuildContext context,
+  SharedState state,
+  AnagramCourseConfig config,
+  AnagramCourseContent content,
+  int level,
+) async {
+  final deal = await content.deal(level);
+  if (deal == null || !context.mounted) return false;
+  await Navigator.of(context).pushReplacement(
+    MaterialPageRoute(builder: (_) => anagramCourseGame(state, config, deal)),
+  );
+  return true;
+}

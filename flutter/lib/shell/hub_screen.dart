@@ -116,6 +116,8 @@ class HubModeGroup {
     this.extras = const [],
     this.modeLabels = const {},
     this.modeDescriptions = const {},
+    this.modeDetails = const {},
+    this.modeExamples = const {},
     this.unrankedRoutes = const {},
     this.nativeHomes = false,
     this.nativeHomeRoutes = const {},
@@ -126,6 +128,14 @@ class HubModeGroup {
   final List<HubCard> extras;
   final Map<String, String> modeLabels;
   final Map<String, String> modeDescriptions;
+
+  /// Ключ словаря с 1–2 строками «чем вариант отличается» внутри семьи:
+  /// наборы досок, размер, лесенка, управление (SDK-03). Правила внутри семьи
+  /// одни — отличия правил здесь не выдумываются.
+  final Map<String, String> modeDetails;
+
+  /// Наглядный пример правила варианта (SDK-03, у «Небоскрёбов» — ряд 1→3→2).
+  final Map<String, Widget> modeExamples;
   final Set<String> unrankedRoutes;
   final bool nativeHomes;
   final Set<String> nativeHomeRoutes;
@@ -599,6 +609,8 @@ class _HubScreenState extends State<HubScreen> {
   final _groupRepresentatives = <String, HubCard>{};
   final _nativeModeRoutes = <String>{};
   final _modeArtwork = <String, String>{};
+  final _modeDetails = <String, String>{};
+  final _modeExamples = <String, Widget>{};
   final _unrankedModes = <String>{};
   Map<String, dynamic> _icons = const {};
   Map<String, dynamic> _hubArt = const {};
@@ -675,6 +687,8 @@ class _HubScreenState extends State<HubScreen> {
         group.routes.where(group.nativeHomeRoutes.contains),
       );
       _modeArtwork.addAll(group.art);
+      _modeDetails.addAll(group.modeDetails);
+      _modeExamples.addAll(group.modeExamples);
       final primary = modes.first;
       final representative = HubCard(
         route: primary.route,
@@ -1047,6 +1061,15 @@ class _HubScreenState extends State<HubScreen> {
                 ? null
                 : (mode) => HubModeHome.quickParams(mode, widget.state),
             options: group.map(_modeOption).toList(),
+            details: {
+              for (final mode in group)
+                if (_modeDetails[mode.route] case final key?)
+                  mode.route: L.t(key),
+            },
+            examples: {
+              for (final mode in group)
+                mode.route: ?_modeExamples[mode.route],
+            },
           ),
         ),
       );

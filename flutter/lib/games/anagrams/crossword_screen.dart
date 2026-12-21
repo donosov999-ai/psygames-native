@@ -80,6 +80,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   bool _wrong = false;
   int _hintsUsed = 0;
   bool _finishing = false;
+  bool _continuing = false;
   int? _completedLevel;
   bool _countedWin = false;
 
@@ -141,7 +142,10 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       if (widget.courseConfig != null) {
         setState(() => _started = _cw != null);
         if (!_started) {
-          showLearningEmpty(context);
+          await showCourseEmpty(
+            context,
+            _courseContent?.isTerminal(_ladder.level) ?? Future.value(false),
+          );
           return;
         }
         await _courseContent!.record(_courseDeal!, _ladder.level);
@@ -329,23 +333,36 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   }
 
   Future<void> _nextRound() async {
-    if (widget.courseConfig != null) {
-      final next = await _courseContent!.deal(_ladder.level);
+    // Двойное «Далее» не должно продолжать курс дважды: захват синхронный,
+    // до первого await; повторный вызов выходит сразу.
+    if (_continuing) return;
+    _continuing = true;
+    try {
+      final config = widget.courseConfig;
+      if (config != null &&
+          await continueAnagramCourse(
+            context,
+            widget.state,
+            config,
+            _courseContent!,
+            _ladder.level,
+          )) {
+        return;
+      }
       if (!mounted) return;
-      _courseDeal = next;
-      if (next != null) {
-        await _courseContent!.record(next, _ladder.level);
-      }
+      if (config != null) _courseDeal = null;
+      setState(() {
+        if (_completedLevel case final played?
+            when !_countedWin || _ladder.lastUnlock?.from != played) {
+          _ladder.selectForSetup(played);
+        }
+        _deal();
+        if (_cw == null) _started = false;
+      });
+      await _restoreCourseDraft();
+    } finally {
+      _continuing = false;
     }
-    setState(() {
-      if (_completedLevel case final played?
-          when !_countedWin || _ladder.lastUnlock?.from != played) {
-        _ladder.selectForSetup(played);
-      }
-      _deal();
-      if (_cw == null) _started = false;
-    });
-    await _restoreCourseDraft();
   }
 
   void _hint() {

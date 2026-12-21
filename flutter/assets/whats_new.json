@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.75.8",
+   "date": "2026-12-21",
+   "en": [
+    "Trails and Anagrams open the intended next task and restore unfinished answers.",
+    "Try a shown move and a practice board before your first scored Tatham puzzle.",
+    "Cats opens from Sudoku in one tap. Add the current game to Favorites from Pause.",
+    "Bug reports keep your draft and show whether the screenshot was sent."
+   ],
+   "ru": [
+    "В тропах и анаграммах открывается нужное задание, а незавершённый ответ восстанавливается.",
+    "В головоломках Тэтхэма перед первой зачётной доской есть показ хода и тренировка.",
+    "Кошки открываются из Судоку одним нажатием. Текущую игру можно добавить в избранное из паузы.",
+    "Отчёт об ошибке сохраняет черновик и сообщает, отправился ли снимок экрана."
+   ]
+  },
+  {
    "version": "2.75.7",
    "date": "2026-12-20",
    "en": [

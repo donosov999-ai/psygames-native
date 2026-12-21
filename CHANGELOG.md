@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.8] — 2026-12-21
+
+- Trail and Anagrams continuation now opens the intended task and mode; returning restores the pending prompt.
+- Updated the first contact with Tatham puzzles: a shown move and practice before a scored board, without awarding practice stars.
+- Fixed starting Cats from Sudoku and saving the current game from the pause menu.
+- Bug reports keep their draft and tell you whether the screenshot was sent.
+
 ## [2.75.7] — 2026-12-20
 
 - Anagrams now have separate native-language and foreign-language courses with offline words, required translations, measured difficulty and independent progress.
