@@ -115,6 +115,8 @@ import '../games/pause/screen.dart';
 import 'asset_server.dart';
 import 'l10n.dart';
 import 'feedback_fab.dart';
+import 'feedback_installation.dart';
+import 'feedback_reply_notice.dart';
 import 'feedback_screen.dart';
 import 'mic_permission.dart';
 import 'home_screen.dart';
@@ -1267,6 +1269,35 @@ class _HybridAppState extends State<HybridApp> {
   Route<void>? _feedbackRoute;
   bool _uploadingFeedbackShot = false;
 
+  Future<void> _replyFeedbackCredential(Map<dynamic, dynamic> message) async {
+    final id = message['id'];
+    if (!feedbackAuthorBackendEnabled ||
+        id is! String ||
+        !RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) {
+      return;
+    }
+    try {
+      final local = Uri.parse(widget.server.origin).origin;
+      final actual = Uri.tryParse(await _c.currentUrl() ?? '');
+      if (!mounted || actual == null || actual.origin != local) return;
+      final credential = await FeedbackInstallation.instance.getOrCreate();
+      if (!mounted) return;
+      final payload = credential == null ? null : {
+        'key': credential.key,
+        'scope': credential.scope,
+      };
+      // Recheck the origin in JS as well: navigation may have changed while
+      // the secure vault was being read. Never mirror this into SharedState.
+      await _c.runJavaScript(
+        'if (window === window.top && location.origin === ${jsonEncode(local)}) '
+        'window.__psyFeedbackCredentialResult?.(${jsonEncode(id)},'
+        '${jsonEncode(payload)});',
+      );
+    } catch (_) {
+      // Do not surface keys via WebView errors or fall back to another store.
+    }
+  }
+
   Future<void> _uploadFeedbackShot(Map<dynamic, dynamic> message) async {
     if (!Platform.isIOS ||
         _feedbackRoute?.isActive != true ||
@@ -1334,6 +1365,15 @@ class _HybridAppState extends State<HybridApp> {
       shot,
       gameState,
       if (metadata.isNotEmpty) metadata,
+    ]);
+  }
+
+  Future<void> _openFeedbackReply(String source, String reply) async {
+    if (_feedbackRoute != null || !mounted) return;
+    _showFeedback();
+    // Reading a reply isn't a new report: don't capture or upload the screen.
+    await ScreenUi.act(FeedbackHost.route, 'open', [
+      source, null, null, null, reply,
     ]);
   }
 
@@ -1418,6 +1458,10 @@ class _HybridAppState extends State<HybridApp> {
       final m = jsonDecode(message);
       if (m is Map && m['op'] == 'feedbackShotUpload') {
         unawaited(_uploadFeedbackShot(m));
+        return;
+      }
+      if (m is Map && m['op'] == 'feedbackInstallationCredential') {
+        unawaited(_replyFeedbackCredential(m));
         return;
       }
       // Модель экрана зарядки, который рисуем мы (`warmup_screens.dart`).
@@ -2656,6 +2700,19 @@ class _HybridAppState extends State<HybridApp> {
             FeedbackFab(
               state: widget.state,
               onOpen: () => _openFeedback(_nativeTab!),
+            ),
+          if (NativeTabs.tabs.any((t) => t.route == here) && !waiting && !_loading)
+            PositionedDirectional(
+              start: 12,
+              end: 12,
+              top: 0,
+              child: SafeArea(
+                bottom: false,
+                child: FeedbackReplyNotice(
+                  state: widget.state,
+                  onOpen: (reply) => unawaited(_openFeedbackReply(here, reply)),
+                ),
+              ),
             ),
         ],
       ),

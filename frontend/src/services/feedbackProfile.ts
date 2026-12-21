@@ -1,95 +1,91 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export interface FeedbackProfileScope {
-  profile: string;
-  person: string | null;
-}
+export type FeedbackCredential = { key: string; scope: string };
+const browserStorageKey = 'bugfix_feedback_web_installation_v1';
+let inFlight: Promise<FeedbackCredential | null> | null = null;
 
-export async function feedbackProfileScope(): Promise<FeedbackProfileScope> {
-  const g = globalThis as any;
-  let profile = typeof g.__psygames_active_profile_id === 'string'
-    ? g.__psygames_active_profile_id.trim()
-    : '';
-  if (!profile) {
-    try {
-      profile = (await AsyncStorage.getItem('psygames_active_profile'))?.trim() ?? '';
-    } catch {}
-  }
-  const person = typeof g.__psygames_active_person === 'string' && g.__psygames_active_person.trim()
-    ? g.__psygames_active_person.trim().slice(0, 128)
-    : null;
-  return { profile: profile.slice(0, 64), person };
-}
-
-/**
- * ПРИВАТНЫЙ КЛЮЧ АВТОРА РЕПОРТОВ (контракт bugfix README §PsyGames, 21.12.2026).
- *
- * Ответы команды читаются по ключу, а не по device/profile/person: ключ — 32 байта
- * платформенного secure random в lowercase hex, живёт в приватном хранилище
- * установки отдельно на каждый стабильный профиль. Сервер хранит только его хэш
- * (триггер удаляет ключ из context), поэтому прочитать чужие ответы нельзя.
- *
- * Ключ не логируем, не шлём в аналитику и не копируем в другие поля репорта.
- * Без secure random ключа НЕТ: null — и репорт уходит без ключа, выдумывать
- * значение (Math.random, время, хэш профиля) запрещено контрактом.
- */
-const AUTHOR_KEY_PREFIX = 'psygames_bugfix_author_key_';
-
-/**
- * In-flight промис на профиль: два параллельных первых вызова обязаны получить
- * ОДИН ключ, а не сгенерировать каждый свой. Запись удаляется по завершении —
- * неудачу secure random (null) не кэшируем, следующий вызов пробует снова.
- */
-const inFlightAuthorKey = new Map<string, Promise<string | null>>();
-
-/** Enable only on a backend which strips the author key from stored reports. */
+/** Enable only after the backend strips the capability from stored reports. */
 export function feedbackAuthorBackendEnabled(): boolean {
   return process.env.EXPO_PUBLIC_PSYGAMES_FEEDBACK_AUTHOR_V1 === '1';
 }
 
+export async function activeFeedbackCredential(): Promise<FeedbackCredential | null> {
+  if (!feedbackAuthorBackendEnabled()) return null;
+  return inFlight ??= readOrCreate().finally(() => { inFlight = null; });
+}
+
 export async function activeFeedbackAuthorKey(): Promise<string | null> {
-  return feedbackAuthorBackendEnabled() ? feedbackAuthorKey() : null;
+  return (await activeFeedbackCredential())?.key ?? null;
 }
 
-export async function feedbackAuthorKey(): Promise<string | null> {
-  const { profile } = await feedbackProfileScope();
-  if (!profile) return null;
-  const flight = inFlightAuthorKey.get(profile);
-  if (flight) return flight;
-  const pending = readOrCreateAuthorKey(profile).finally(() => {
-    inFlightAuthorKey.delete(profile);
-  });
-  inFlightAuthorKey.set(profile, pending);
-  return pending;
+function isCredential(value: unknown): value is FeedbackCredential {
+  if (!value || typeof value !== 'object') return false;
+  const { key, scope } = value as Partial<FeedbackCredential>;
+  return typeof key === 'string' && /^[0-9a-f]{64}$/.test(key) &&
+    typeof scope === 'string' && /^[0-9a-f]{32}$/.test(scope);
 }
 
-async function readOrCreateAuthorKey(profile: string): Promise<string | null> {
+type FeedbackHost = {
+  PsyBridge?: { postMessage: (message: string) => void };
+  __psyHostScreens?: unknown;
+  __psyFeedbackCredentialResult?: (id: string, value: unknown) => void;
+};
+
+async function readOrCreate(): Promise<FeedbackCredential | null> {
+  const host = globalThis as FeedbackHost;
+  if (!host.PsyBridge && host.__psyHostScreens) return null;
+  if (host.PsyBridge) {
+    const bridge = host.PsyBridge;
+    const id = secureHex(16);
+    if (!id) return null;
+    // Inside the app, the protected vault belongs to Flutter. Retrieve only
+    // for the active operation; never cache the raw key in localStorage.
+    return new Promise((resolve) => {
+      const finish = (value: FeedbackCredential | null) => {
+        clearTimeout(timeout);
+        delete host.__psyFeedbackCredentialResult;
+        resolve(value);
+      };
+      const timeout = setTimeout(() => finish(null), 3000);
+      host.__psyFeedbackCredentialResult = (replyId, value) => {
+        if (replyId === id) finish(isCredential(value) ? value : null);
+      };
+      try {
+        bridge.postMessage(JSON.stringify({ op: 'feedbackInstallationCredential', id }));
+      } catch { finish(null); }
+    });
+  }
+
+  // Standalone web, if explicitly enabled, has its own origin-local identity.
+  // Never reuse a former profile's key or identify an app install by device ID.
   try {
-    const storageKey = AUTHOR_KEY_PREFIX + profile;
-    const existing = await AsyncStorage.getItem(storageKey);
-    if (existing && /^[0-9a-f]{64}$/.test(existing)) return existing;
-    const generated = secureAuthorKeyHex();
-    if (!generated) return null;
-    await AsyncStorage.setItem(storageKey, generated);
-    return generated;
+    const raw = await AsyncStorage.getItem(browserStorageKey);
+    let saved: unknown;
+    try { saved = raw ? JSON.parse(raw) : null; } catch { /* recover */ }
+    if (isCredential(saved)) return saved;
+    const key = secureHex(32);
+    const scope = secureHex(16);
+    if (!key || !scope) return null;
+    const value = { key, scope };
+    await AsyncStorage.setItem(browserStorageKey, JSON.stringify(value));
+    return value;
   } catch {
     return null;
   }
 }
 
-/** 64 lowercase hex из secure random; без него — null, фиктивного ключа не бывает. */
-function secureAuthorKeyHex(): string | null {
-  const c = (globalThis as any).crypto;
-  if (typeof c?.getRandomValues === 'function') {
-    const bytes = new Uint8Array(32);
-    c.getRandomValues(bytes);
-    let out = '';
-    for (const b of bytes) out += b.toString(16).padStart(2, '0');
-    return out;
-  }
-  // Secure fallback: randomUUID криптографичен; две UUID без дефисов дают те же 32 байта hex.
-  if (typeof c?.randomUUID === 'function') {
-    return `${c.randomUUID()}${c.randomUUID()}`.replace(/-/g, '').toLowerCase();
-  }
+function secureHex(length: number): string | null {
+  try {
+    const crypto = globalThis.crypto;
+    if (typeof crypto?.getRandomValues === 'function') {
+      const bytes = crypto.getRandomValues(new Uint8Array(length));
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    if (typeof crypto?.randomUUID === 'function') {
+      const uuid = () => crypto.randomUUID().replace(/-/g, '').toLowerCase();
+      const value = length === 32 ? uuid() + uuid() : uuid();
+      return new RegExp(`^[0-9a-f]{${length * 2}}$`).test(value) ? value : null;
+    }
+  } catch { /* fail closed */ }
   return null;
 }

@@ -910,6 +910,7 @@
 "favoritesTitle":"Favorites",
 "favouriteSections":"Ce que tu joues le plus",
 "feedbackFabLabel":"Signaler un problème",
+"feedbackNewReply":"Nouvelle réponse de l’équipe",
 "feedbackSendingProgress":"Envoi… {n} s",
 "feedbackSendingSlow":"Envoi de la capture d’écran et de l’enregistrement — généralement jusqu’à 10 secondes. Ne fermez pas cette fenêtre.",
 "feedbackTabDialog":"Dialogue",

@@ -42,12 +42,20 @@ jest.mock('@/src/services/voiceNote', () => ({
   staleWebViewMajor: () => null,
   SILENCE_PEAK: 0.02,
 }));
+const mockReplySeen = jest.fn();
+let mockDialogAvailable = true;
 jest.mock('@/src/services/feedbackDialog', () => ({
   dialogStatusLabel: jest.requireActual('@/src/services/feedbackDialog').dialogStatusLabel,
-  getMyDialog: () => Promise.resolve([
-    { key: 'a', who: 'me', text: 'Не понял правила', at: '2026-10-06T12:30:00Z', status: 'in_progress' },
-    { key: 'b', who: 'dev', text: 'Починили', at: '2026-10-07T09:05:00Z', fixedIn: '2.56.15' },
-  ]),
+  readMyDialog: () => Promise.resolve(mockDialogAvailable ? {
+    kind: 'ready',
+    bubbles: [
+      { key: 'a', who: 'me', text: 'Не понял правила', at: '2026-10-06T12:30:00Z', status: 'in_progress' },
+      { key: 'b', who: 'dev', text: 'Починили', at: '2026-10-07T09:05:00Z', fixedIn: '2.56.15' },
+      { key: 'c', who: 'dev', text: 'Другой ответ', at: '2026-10-08T09:05:00Z' },
+    ],
+    unread: [{ id: 'c', at: '2026-10-08T09:05:00Z', bubble: 'c' }],
+    seen: mockReplySeen,
+  } : { kind: 'unavailable' }),
 }));
 jest.mock('expo-router', () => ({
   usePathname: () => '/',
@@ -76,6 +84,8 @@ beforeEach(async () => {
   await AsyncStorage.setItem('language', 'ru');
   await AsyncStorage.setItem(`psygames_schulte_level_${PID}`, '7');
   mockSilent = false;
+  mockDialogAvailable = true;
+  mockReplySeen.mockReset().mockResolvedValue(true);
   mockTick = null;
   mockSend.mockReset().mockResolvedValue(ok);
   mockPageShot.mockReset().mockResolvedValue({ size: 10, from: 'page' });
@@ -126,6 +136,29 @@ async function смонтировать(host = true) {
 const поля = (r: any) => r.root.findAll((x: any) => typeof x.type === 'string' && typeof x.props?.onChangeText === 'function');
 
 describe('Форма отзыва под оболочкой', () => {
+  it('opens the exact reply from the banner and waits for visible confirmation', async () => {
+    const { last, act } = await смонтировать();
+    await act('open', '/games', null, null, null, 'b');
+    expect(last().tab).toBe('dialog');
+    expect(last().dialog.focus).toBe('b');
+    expect(mockHostShot).not.toHaveBeenCalled();
+    expect(mockPageShot).not.toHaveBeenCalled();
+    expect(mockReplySeen).not.toHaveBeenCalled();
+    await act('replyVisible', 'c');
+    expect(mockReplySeen).not.toHaveBeenCalled();
+    await act('replyVisible', 'b');
+    expect(mockReplySeen).toHaveBeenCalledWith('b');
+  });
+
+  it('shows a service-unavailable message rather than an empty conversation', async () => {
+    mockDialogAvailable = false;
+    const { last, act } = await смонтировать();
+    await act('open', '/games', null, null, null, 'b');
+    expect(last().dialog.empty).toContain('Ответы команды пока недоступны');
+    expect(last().dialog.focus).toBeNull();
+    await act('replyVisible', 'b');
+    expect(mockReplySeen).not.toHaveBeenCalled();
+  });
   it('без оболочки модели нет, шторка своя', async () => {
     const { r, sent } = await смонтировать(false);
     await TestRenderer.act(async () => { DeviceEventEmitter.emit('psygames-feedback-open'); });
@@ -398,7 +431,7 @@ describe('Форма отзыва под оболочкой', () => {
     await act('tab', 'dialog');
     const d = last().dialog;
     expect(d.loading).toBe(false);
-    expect(d.bubbles.map((b: any) => b.me)).toEqual([true, false]);
+    expect(d.bubbles.map((b: any) => b.me)).toEqual([true, false, false]);
     expect(d.bubbles[1].fixed).toContain('2.56.15');
     expect(d.bubbles[0].at).toBe('2026-10-06 12:30');
     expect(d.bubbles[0].state).toMatch(/🔧/);   // моё — со статусом «в работе» (3a7f4077)

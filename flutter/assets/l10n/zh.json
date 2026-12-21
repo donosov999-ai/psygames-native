@@ -910,6 +910,7 @@
 "favoritesTitle":"Favorites",
 "favouriteSections":"你玩得最多的",
 "feedbackFabLabel":"反馈问题",
+"feedbackNewReply":"团队有新回复",
 "feedbackSendingProgress":"正在发送… {n} 秒",
 "feedbackSendingSlow":"正在上传截图和录音，通常需要 10 秒左右。请勿关闭此窗口。",
 "feedbackTabDialog":"对话",

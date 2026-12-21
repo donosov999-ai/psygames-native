@@ -16,6 +16,10 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.9] — 2026-12-21
+
+- In the internal iOS test, a new reply from the team opens directly in Feedback → Dialog. The conversation remains the same when you switch profiles on this installation.
+
 ## [2.75.8] — 2026-12-21
 
 - Trail and Anagrams continuation now opens the intended task and mode; returning restores the pending prompt.

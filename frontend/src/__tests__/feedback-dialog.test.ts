@@ -57,9 +57,9 @@ describe('диалог с разработчиком', () => {
     const w = readFileSync(join(__dirname, '..', 'components', 'FeedbackWidget.tsx'), 'utf8');
     expect(w).toContain('testID="fb-dialog"');
     expect(w).toContain("'feedbackTabDialog'");
-    expect(w).toContain('getMyDialog');
+    expect(w).toContain('readMyDialog');
     const base = readFileSync(join(__dirname, '..', 'contexts', 'LanguageContext.tsx'), 'utf8');
-    for (const key of ['feedbackTabWrite', 'feedbackTabDialog', 'dialogEmpty', 'dialogFixedIn', 'dialogVoiceNote', 'fixedInThisUpdate']) {
+    for (const key of ['feedbackTabWrite', 'feedbackTabDialog', 'dialogEmpty', 'dialogFixedIn', 'dialogVoiceNote', 'fixedInThisUpdate', 'dialogUnavailable', 'dialogOffline', 'feedbackNewReply']) {
       expect(`base ${key}: ${base.includes(`  ${key}:`)}`).toBe(`base ${key}: true`);
       for (const lang of ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'ko', 'pt', 'zh']) {
         const overlay = readFileSync(join(__dirname, '..', 'contexts', 'translations', `${lang}.ts`), 'utf8');
@@ -68,10 +68,10 @@ describe('диалог с разработчиком', () => {
     }
   });
 
-  it('смена профиля очищает прежнюю ленту и запрашивает только нового автора', () => {
+  it('смена интерфейсного профиля не очищает ленту установки', () => {
     const w = readFileSync(join(__dirname, '..', 'components', 'FeedbackWidget.tsx'), 'utf8');
-    expect(w).toContain('setDialog(null);');
-    expect(w).toContain('}, [open, tab, profile.id]);');
+    expect(w).toContain('}, [open, tab]);');
+    expect(w).not.toContain('readMyDialog(profile.id)');
   });
 
   it('🔴 новый RPC без has_audio: placeholder голосового — это запись, реальный текст показывается', () => {

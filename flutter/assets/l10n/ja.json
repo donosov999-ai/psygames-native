@@ -910,6 +910,7 @@
 "favoritesTitle":"Favorites",
 "favouriteSections":"よく遊んでいるもの",
 "feedbackFabLabel":"フィードバックを送る",
+"feedbackNewReply":"チームからの新しい返信",
 "feedbackSendingProgress":"送信中… {n}秒",
 "feedbackSendingSlow":"スクリーンショットと録音をアップロードしています。通常10秒ほどかかります。このままお待ちください。",
 "feedbackTabDialog":"ダイアログ",

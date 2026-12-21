@@ -45,7 +45,7 @@ import {
 } from '@/src/services/appFeedback';
 import { isRTLLang } from '@/src/services/rtl';
 import { a11yModal } from '@/src/services/a11y';
-import { dialogStatusLabel, getMyDialog, type DialogBubble } from '@/src/services/feedbackDialog';
+import { dialogStatusLabel, readMyDialog, type DialogSnapshot } from '@/src/services/feedbackDialog';
 import { staleWebViewMajor, canRecord, startRecording, shouldWarnSilent, SILENCE_PEAK, type Recorder, type VoiceNote } from '@/src/services/voiceNote';
 import { holdGame } from '@/src/services/gamePause';
 import { нужноПереспросить } from '@/src/services/feedbackTooShort';
@@ -77,7 +77,7 @@ const KINDS: { key: FeedbackKind; emoji: string; labelKey: string }[] = [
  * Снимок нативного экрана снимает оболочка (страница под ним устарела) и отдаёт адресом — `open`.
  */
 const HOST_FEEDBACK = '#feedback';
-const HOST_ACTIONS = ['open', 'close', 'tab', 'kind', 'text', 'repeat', 'record', 'drop', 'play', 'attach', 'send', 'sendSilent', 'sendShort', 'clearError'] as const;
+const HOST_ACTIONS = ['open', 'close', 'tab', 'replyVisible', 'kind', 'text', 'repeat', 'record', 'drop', 'play', 'attach', 'send', 'sendSilent', 'sendShort', 'clearError'] as const;
 type FeedbackSrc = { screen: string; params: Record<string, string> };
 
 /** Игра отзыва по экрану: `/games/<id>` → id; не игра — undefined. */
@@ -116,14 +116,20 @@ export default function FeedbackWidget() {
    * Ответы — dev_reply (просто ответ) и fix_note с версией (ответ-починка).
    */
   const [tab, setTab] = React.useState<'form' | 'dialog'>('form');
-  const [dialog, setDialog] = React.useState<DialogBubble[] | null>(null);
+  const [dialogSnapshot, setDialogSnapshot] = React.useState<DialogSnapshot | null>(null);
+  const [requestedReply, setRequestedReply] = React.useState<string | null>(null);
+  const dialog = dialogSnapshot?.kind === 'ready' ? dialogSnapshot.bubbles : null;
+  const focusedReply = dialogSnapshot?.kind === 'ready'
+    ? (requestedReply ?? dialogSnapshot.unread[0]?.bubble ?? null) : null;
   React.useEffect(() => {
-    setDialog(null);
+    setDialogSnapshot(null);
     if (!open || tab !== 'dialog') return;
     let alive = true;
-    getMyDialog().then((d) => { if (alive) setDialog(d); }).catch(() => { if (alive) setDialog([]); });
+    void readMyDialog().then((data) => {
+      if (alive) setDialogSnapshot(data);
+    });
     return () => { alive = false; };
-  }, [open, tab, profile.id]);
+  }, [open, tab]);
 
   /**
    * ПЕРЕТАСКИВАНИЕ КНОПКИ. Просьба тестировщика 17.07.2026: «Кнопку чата для
@@ -439,6 +445,7 @@ export default function FeedbackWidget() {
     from: FeedbackSrc | null = null,
     shotUrl: string | null = null,
     metadata: Record<string, unknown> | null = null,
+    reply: string | null = null,
   ) => {
     if (capturing) return;                 // защита от дабл-тапа во время съёмки
     setCapturing(true);
@@ -471,6 +478,8 @@ export default function FeedbackWidget() {
     // которого перестают писать вообще.
     setAttachShot(true);
     setSent(false);
+    setRequestedReply(reply);
+    if (reply !== null) setTab('dialog');
     setOpen(true);   // пауза наступает от эффекта по `open`, см. выше
   };
 
@@ -500,7 +509,7 @@ export default function FeedbackWidget() {
 
   // Окно под оболочкой: нажатия её формы — сюда, всё решает та же логика, что у разметки ниже.
   hostActsRef.current = {
-    open: (route, shotUrl, gameState, metadata) => {
+    open: (route, shotUrl, gameState, metadata, reply) => {
       // Живое состояние партии из шапки нативной игры (уровень, счётчики) — в `game_state` отчёта
       // (задача 75348e44). Без игры приходит null: прежний снимок не должен уехать в чужой отзыв.
       publishFeedbackGameState(gameState && typeof gameState === 'object' && !Array.isArray(gameState) ? { ...(gameState as Record<string, unknown>), source: 'native-shell' } : null);
@@ -510,10 +519,15 @@ export default function FeedbackWidget() {
         metadata && typeof metadata === 'object' && !Array.isArray(metadata)
           ? { ...(metadata as Record<string, unknown>) }
           : null,
+        typeof reply === 'string' ? reply : null,
       );
     },
     close: () => setOpen(false),
-    tab: (id) => { if (id === 'form' || id === 'dialog') setTab(id); },
+    tab: (id) => { if (id === 'form' || id === 'dialog') { setRequestedReply(null); setTab(id); } },
+    replyVisible: (key) => {
+      if (open && tab === 'dialog' && dialogSnapshot?.kind === 'ready'
+        && typeof key === 'string' && key === focusedReply) void dialogSnapshot.seen(key);
+    },
     kind: (k) => { const f = KINDS.find((x) => x.key === k); if (f) setKind(f.key); },
     text: (v, seq) => {
       if (typeof v !== 'string') return;
@@ -539,7 +553,7 @@ export default function FeedbackWidget() {
     clearError: () => setSendError(null),
   };
   hostModelRef.current = hosted ? feedbackModel({
-    open, capturing, tab, dialog, sent, outcome,
+    open, capturing, tab, dialogSnapshot, focusedReply, sent, outcome,
     who: t('profileName_' + profile.id), gameId, level, kind, text, textSeq,
     reproduction, reproductionSeq,
     canRec: canRecord(), rec, lvl, note, micDenied, micSilent, askSilent, askShort, ceilingHit, playing,
@@ -716,7 +730,12 @@ export default function FeedbackWidget() {
 
               {tab === 'dialog' && (
                 <View style={styles.dialogWrap} testID="fb-dialog">
-                  {dialog === null && <Text style={{ color: colors.textSecondary, textAlign: 'center', padding: 16 }}>…</Text>}
+                  {dialogSnapshot === null && <Text style={{ color: colors.textSecondary, textAlign: 'center', padding: 16 }}>…</Text>}
+                  {(dialogSnapshot?.kind === 'unavailable' || dialogSnapshot?.kind === 'offline') && (
+                    <Text style={{ color: colors.textSecondary, textAlign: 'center', padding: 16, lineHeight: 20 }}>
+                      {t(dialogSnapshot.kind === 'offline' ? 'dialogOffline' : 'dialogUnavailable')}
+                    </Text>
+                  )}
                   {dialog !== null && dialog.length === 0 && (
                     <Text style={{ color: colors.textSecondary, textAlign: 'center', padding: 16, lineHeight: 20 }}>{t('dialogEmpty')}</Text>
                   )}
@@ -1169,7 +1188,7 @@ const styles = StyleSheet.create({
  * свои (красный вида, жёлтый предупреждения) и `primary` темы; остальные цвета темы оболочка берёт у себя.
  */
 function feedbackModel(a: {
-  open: boolean; capturing: boolean; tab: 'form' | 'dialog'; dialog: DialogBubble[] | null; sent: boolean;
+  open: boolean; capturing: boolean; tab: 'form' | 'dialog'; dialogSnapshot: DialogSnapshot | null; focusedReply: string | null; sent: boolean;
   outcome: SendResult | null; who: string; gameId?: string; level: number | null; kind: FeedbackKind; text: string;
   textSeq: number; reproduction: string; reproductionSeq: number;
   canRec: boolean; rec: Recorder | null; lvl: { sec: number; level: number; peak: number };
@@ -1178,6 +1197,7 @@ function feedbackModel(a: {
   sendError: string | null; t: (k: string) => string; colors: { primary: string };
 }) {
   const { t, rec, note, lvl } = a;
+  const dialog = a.dialogSnapshot?.kind === 'ready' ? a.dialogSnapshot.bubbles : null;
   const form = a.tab === 'form' && !a.sent;
   const stale = staleWebViewMajor();
   const silentText = stale !== null ? t('voiceStaleWebView').replace('{v}', String(stale)) : t('voiceSilent');
@@ -1193,9 +1213,12 @@ function feedbackModel(a: {
     tab: a.tab,
     tabs: [{ id: 'form', label: t('feedbackTabWrite') }, { id: 'dialog', label: t('feedbackTabDialog') }],
     dialog: a.tab !== 'dialog' ? null : {
-      loading: a.dialog === null,
-      empty: a.dialog !== null && a.dialog.length === 0 ? t('dialogEmpty') : null,
-      bubbles: (a.dialog ?? []).map((b) => ({
+      loading: a.dialogSnapshot === null,
+      empty: a.dialogSnapshot?.kind === 'offline' ? t('dialogOffline')
+        : a.dialogSnapshot?.kind === 'unavailable' ? t('dialogUnavailable')
+        : dialog?.length === 0 ? t('dialogEmpty') : null,
+      focus: dialog?.some((b) => b.key === a.focusedReply) ? a.focusedReply : null,
+      bubbles: (dialog ?? []).map((b) => ({
         key: b.key,
         me: b.who === 'me',
         fixed: b.fixedIn ? `✅ ${t('dialogFixedIn').replace('{v}', b.fixedIn)}` : null,

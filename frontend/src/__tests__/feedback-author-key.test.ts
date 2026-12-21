@@ -2,12 +2,12 @@
  * ПРИВАТНЫЙ КЛЮЧ АВТОРА (контракт bugfix README §PsyGames, 21.12.2026).
  *
  * Ответы команды читаются только по ключу, который живёт в приватном хранилище
- * установки и известен одному профилю. Ключ — ровно 32 байта платформенного
+ * установки и не зависит от профиля. Ключ — ровно 32 байта платформенного
  * secure random в lowercase hex; Math.random и выдуманные значения запрещены:
  * без secure random ключа НЕТ, и репорт уходит без него.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { feedbackAuthorKey } from '@/src/services/feedbackProfile';
+import { activeFeedbackAuthorKey as feedbackAuthorKey, activeFeedbackCredential } from '@/src/services/feedbackProfile';
 import { flushFeedbackQueue, sendFeedback } from '@/src/services/appFeedback';
 
 const mockInsert = jest.fn().mockResolvedValue({ error: null });
@@ -61,27 +61,27 @@ beforeEach(async () => {
   profile('nzt48');
 });
 
-describe('ключ автора профиля', () => {
+describe('ключ установки', () => {
   it('генерит ровно 32 байта secure random, lowercase hex, стабилен и лежит в приватном хранилище', async () => {
     const spy = jest.spyOn(Math, 'random');
     const first = await feedbackAuthorKey();
     expect(first).toMatch(HEX64);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
-    expect(await AsyncStorage.getItem('psygames_bugfix_author_key_nzt48')).toBe(first);
+    expect(await AsyncStorage.getItem('bugfix_feedback_web_installation_v1')).toContain(first);
     expect(await feedbackAuthorKey()).toBe(first);
   });
 
-  it('различается между профилями одной установки', async () => {
+  it('общий для всех профилей одной установки, но другой после новой установки', async () => {
     const a = await feedbackAuthorKey();
     profile('free');
     const b = await feedbackAuthorKey();
     expect(a).toMatch(HEX64);
     expect(b).toMatch(HEX64);
-    expect(b).not.toBe(a);
-    expect(await AsyncStorage.getItem('psygames_bugfix_author_key_free')).toBe(b);
-    profile('nzt48');
     expect(await feedbackAuthorKey()).toBe(a);
+    expect(b).toBe(a);
+    await AsyncStorage.clear();
+    expect(await feedbackAuthorKey()).not.toBe(a);
   });
 
   it('без getRandomValues допустим secure fallback на randomUUID (дефисы убраны)', async () => {
@@ -97,20 +97,22 @@ describe('ключ автора профиля', () => {
     expect(await AsyncStorage.getAllKeys()).toEqual([]);
   });
 
-  it('без активного профиля — null', async () => {
+  it('не ждёт сведения о профиле', async () => {
     delete (globalThis as any).__psygames_active_profile_id;
-    expect(await feedbackAuthorKey()).toBeNull();
-    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+    expect(await feedbackAuthorKey()).toMatch(HEX64);
   });
 
-  it('повреждённое значение в хранилище заменяется новым secure ключом', async () => {
-    await AsyncStorage.setItem('psygames_bugfix_author_key_nzt48', 'not-a-key');
+  it('не копирует ключи прежних профилей и восстанавливает повреждённое хранилище', async () => {
+    const old = 'e'.repeat(64);
+    await AsyncStorage.setItem('psygames_bugfix_author_key_nzt48', old);
+    await AsyncStorage.setItem('bugfix_feedback_web_installation_v1', 'not-json');
     const key = await feedbackAuthorKey();
     expect(key).toMatch(HEX64);
-    expect(await AsyncStorage.getItem('psygames_bugfix_author_key_nzt48')).toBe(key);
+    expect(key).not.toBe(old);
+    expect(await AsyncStorage.getItem('psygames_bugfix_author_key_nzt48')).toBe(old);
   });
 
-  it('параллельные первые вызовы одного профиля генерируют ключ ровно один раз', async () => {
+  it('параллельные первые вызовы создают одну пару ключа и маркера', async () => {
     let generations = 0;
     (globalThis as any).crypto = {
       getRandomValues: (buf: Uint8Array) => {
@@ -122,12 +124,12 @@ describe('ключ автора профиля', () => {
     const [a, b, c] = await Promise.all([
       feedbackAuthorKey(), feedbackAuthorKey(), feedbackAuthorKey(),
     ]);
-    expect(generations).toBe(1);
+    expect(generations).toBe(2);
     expect(a).toMatch(HEX64);
     expect(b).toBe(a);
     expect(c).toBe(a);
     expect(await feedbackAuthorKey()).toBe(a);
-    expect(generations).toBe(1);
+    expect(generations).toBe(2);
   });
 
   it('ошибка secure random не кэшируется: следующий вызов пробует снова', async () => {
@@ -140,15 +142,19 @@ describe('ключ автора профиля', () => {
     expect(await feedbackAuthorKey()).toBe(key);
   });
 
-  it('параллельные вызовы разных профилей дают разные ключи', async () => {
-    profile('nzt48');
-    const aPromise = feedbackAuthorKey();
-    profile('free');
-    const bPromise = feedbackAuthorKey();
-    const [a, b] = await Promise.all([aPromise, bPromise]);
-    expect(a).toMatch(HEX64);
-    expect(b).toMatch(HEX64);
-    expect(b).not.toBe(a);
+  it('встроенная страница читает нативное хранилище и ничего не сохраняет в AsyncStorage', async () => {
+    const host = globalThis as any;
+    const credential = { key: 'a'.repeat(64), scope: 'b'.repeat(32) };
+    host.PsyBridge = { postMessage: (raw: string) => {
+      const { id, op } = JSON.parse(raw);
+      expect(op).toBe('feedbackInstallationCredential');
+      host.__psyFeedbackCredentialResult('unrelated', null);
+      host.__psyFeedbackCredentialResult(id, credential);
+    } };
+    try {
+      expect(await activeFeedbackCredential()).toEqual(credential);
+      expect(await AsyncStorage.getAllKeys()).toEqual([]);
+    } finally { delete host.PsyBridge; }
   });
 });
 
@@ -181,6 +187,16 @@ describe('отправка репорта с ключом автора', () => {
     expect(ctx.mood).toBe('ok');
   });
 
+  it('attaches the same installation key to reports from different UI profiles', async () => {
+    profile('free');
+    const freeKey = await feedbackAuthorKey();
+    expect(await send({ profile: 'nzt48' })).toMatchObject({ ok: true });
+    expect(mockInsert.mock.calls[0][0].context).toMatchObject({ profile: 'nzt48' });
+    expect(mockInsert.mock.calls[0][0].context.bugfix_author_key).toBe(freeKey);
+    expect(await send({ profile: 'free' })).toMatchObject({ ok: true });
+    expect(mockInsert.mock.calls[1][0].context.bugfix_author_key).toBe(freeKey);
+  });
+
   it('ключ не попадает в game_state, ошибки и прочие поля — только context.bugfix_author_key', async () => {
     const key = await feedbackAuthorKey();
     expect((await send()).ok).toBe(true);
@@ -197,13 +213,27 @@ describe('отправка репорта с ключом автора', () => {
     expect(mockInsert.mock.calls[0][0].context.bugfix_author_key).toBeUndefined();
   });
 
-  it('очередь сохраняет тот же report_id и тот же ключ в приватном хранилище', async () => {
+  it('очередь сохраняет report_id без ключа и при повторе берёт тот же ключ из хранилища', async () => {
     const key = await feedbackAuthorKey();
-    mockInsert.mockResolvedValueOnce({ error: { message: 'offline' } });
+    mockInsert.mockResolvedValueOnce({ error: { message: `invalid row ${key}` } });
     const result = await send();
     expect(result.queued).toBe(true);
     const queued = JSON.parse((await AsyncStorage.getItem('psygames_feedback_queue'))!);
     expect(queued[0].id).toBe(result.reportId);
-    expect(queued[0].context.bugfix_author_key).toBe(key);
+    expect(JSON.stringify(queued)).not.toContain(key);
+    profile('free');
+    expect(await flushFeedbackQueue()).toBe(1);
+    expect(mockInsert.mock.calls[1][0].id).toBe(result.reportId);
+    expect(mockInsert.mock.calls[1][0].context.bugfix_author_key).toBe(key);
+    expect(mockInsert.mock.calls[1][0].__bugfix_reply_scope).toBeUndefined();
+  });
+
+  it('не привязывает старые строки очереди и не отправляет их прежний ключ', async () => {
+    await AsyncStorage.setItem('psygames_feedback_queue', JSON.stringify([
+      { id: 'legacy', context: { bugfix_author_key: 'f'.repeat(64) } },
+      { id: 'other-install', __bugfix_reply_scope: '0'.repeat(32), context: {} },
+    ]));
+    expect(await flushFeedbackQueue()).toBe(2);
+    expect(mockInsert.mock.calls.map(([r]) => r.context.bugfix_author_key)).toEqual([undefined, undefined]);
   });
 });

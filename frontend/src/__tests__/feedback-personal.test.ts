@@ -7,9 +7,9 @@
  * Ключи в пробах — фиктивные повторяющиеся hex, настоящие не печатаем.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getMyDialog } from '@/src/services/feedbackDialog';
+import { getMyDialog, readMyDialog } from '@/src/services/feedbackDialog';
 import { getMyFixedReports, markFixedSeen, markShown } from '@/src/services/feedbackLoop';
-import { feedbackAuthorKey } from '@/src/services/feedbackProfile';
+import { activeFeedbackAuthorKey as feedbackAuthorKey } from '@/src/services/feedbackProfile';
 
 const mockRpc = jest.fn();
 
@@ -80,6 +80,47 @@ test('dialog reads psygames_bugfix_my_reports by the profile author key, no lega
   expect(bubbles.map((b) => b.text)).toEqual(['Моё обращение', 'Ответ команды']);
 });
 
+test('only the displayed exact reply is marked seen, also after changing UI profile', async () => {
+  mockRpc.mockResolvedValue({ data: [reportRow], error: null });
+  const result = await readMyDialog();
+  if (result.kind !== 'ready') throw new Error(result.kind);
+  const bubble = reportRow.id + '-reply';
+  expect(result.unread).toEqual([{ id: reportRow.id, at: reportRow.last_reply_at, bubble }]);
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+  expect(await result.seen(reportRow.id + '-me')).toBe(false);
+  expect(await result.seen(bubble)).toBe(true);
+  expect(mockRpc).toHaveBeenLastCalledWith('psygames_bugfix_mark_seen', {
+    p_author_key: await authorKey(), p_report_id: reportRow.id, p_reply_at: reportRow.last_reply_at,
+  });
+  profile('free', 'Other');
+  expect(await result.seen(bubble)).toBe(true);
+  expect(mockRpc).toHaveBeenCalledTimes(3);
+});
+
+test('distinguishes endpoint failure, disabled replies, and an empty inbox', async () => {
+  mockRpc.mockResolvedValueOnce({ data: null, error: {} }).mockResolvedValueOnce({ data: [], error: null });
+  expect((await readMyDialog()).kind).toBe('offline');
+  expect(await readMyDialog()).toMatchObject({ kind: 'ready', bubbles: [] });
+  process.env.EXPO_PUBLIC_PSYGAMES_FEEDBACK_AUTHOR_V1 = '0';
+  expect((await readMyDialog()).kind).toBe('unavailable');
+  expect(mockRpc).toHaveBeenCalledTimes(2);
+});
+
+test('keeps a pending reply after switching the UI profile', async () => {
+  let release!: () => void;
+  let started!: () => void;
+  const called = new Promise<void>((resolve) => { started = resolve; });
+  mockRpc.mockImplementationOnce(() => new Promise((resolve) => {
+    release = () => resolve({ data: [reportRow], error: null });
+    started();
+  }));
+  const old = readMyDialog();
+  await called;
+  profile('free', 'Other');
+  release();
+  expect(await old).toMatchObject({ kind: 'ready' });
+});
+
 test('new RPC has no transcript/has_audio: bubbles map them to null/false', async () => {
   mockRpc.mockResolvedValue({ data: [reportRow], error: null });
   const bubbles = await getMyDialog();
@@ -140,14 +181,14 @@ test('markFixedSeen swallows network errors', async () => {
   ])).resolves.toBeUndefined();
 });
 
-test('two profiles on one installation use different keys and only the new RPC', async () => {
+test('two profiles on one installation use the same key and only the new RPC', async () => {
   mockRpc.mockResolvedValue({ data: [], error: null });
   await getMyDialog();
   const nztKey = await authorKey();
   profile('free', 'Гость');
   await getMyDialog();
   const freeKey = await authorKey();
-  expect(freeKey).not.toBe(nztKey);
+  expect(freeKey).toBe(nztKey);
   expect(mockRpc.mock.calls.map(([, args]) => args.p_author_key)).toEqual([nztKey, freeKey]);
   expect(mockRpc.mock.calls.every(([name]) => name === 'psygames_bugfix_my_reports')).toBe(true);
 
@@ -156,14 +197,14 @@ test('two profiles on one installation use different keys and only the new RPC',
   expect(mockRpc).toHaveBeenCalledTimes(3);
 });
 
-test('stored profile is used before the provider global becomes ready', async () => {
+test('reading replies does not require the profile provider to be ready', async () => {
   delete (globalThis as any).__psygames_active_profile_id;
   delete (globalThis as any).__psygames_active_person;
   await AsyncStorage.setItem('psygames_active_profile', 'free');
   mockRpc.mockResolvedValue({ data: [], error: null });
   await getMyDialog();
   expect(mockRpc.mock.calls[0][1].p_author_key).toBe(
-    await AsyncStorage.getItem('psygames_bugfix_author_key_free'),
+    await authorKey(),
   );
 });
 

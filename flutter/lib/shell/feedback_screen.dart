@@ -84,6 +84,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _focus = FocusNode();
   final _repeatField = TextEditingController();
   final _repeatFocus = FocusNode();
+  final _replyAnchor = GlobalKey();
+  String? _scrollToReply;
   int _repeatSeq = 0;
 
   /// Номер последней правки поля. Текст веба встаёт в поле, только когда модель ответила именно на
@@ -187,6 +189,35 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     Navigator.of(context).maybePop();
   }
 
+  void _focusReply(String key) {
+    if (_scrollToReply == key) return;
+    _scrollToReply = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final anchor = _replyAnchor.currentContext;
+      if (!mounted || anchor == null || _scrollToReply != key) return;
+      await Scrollable.ensureVisible(anchor, alignment: 0.12);
+      if (!mounted ||
+          !anchor.mounted ||
+          _scrollToReply != key ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      final box = anchor.findRenderObject();
+      final viewport = Scrollable.maybeOf(anchor)?.context.findRenderObject();
+      if (box is! RenderBox ||
+          viewport is! RenderBox ||
+          !box.hasSize ||
+          !viewport.hasSize) {
+        return;
+      }
+      final top = viewport.globalToLocal(box.localToGlobal(Offset.zero)).dy;
+      // The reply itself must actually be on screen; opening the sheet or
+      // switching tabs alone is not a read receipt.
+      if (top < -1 || top >= viewport.size.height - 16) return;
+      _act('replyVisible', [key]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     onPopInvokedWithResult: (didPop, _) {
@@ -227,6 +258,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   );
 
   Widget _sheet(BuildContext context, _M m) {
+    final dialog = _opt(m['dialog']);
+    final target = dialog?['focus'];
+    if (target is String) {
+      _focusReply(target);
+    } else {
+      _scrollToReply = null;
+    }
     final web = WebTheme.of(context);
     final primary = cssColor(
       m['primary'],
@@ -253,7 +291,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 children: [
                   _header(web, m),
                   _tabs(web, m, primary),
-                  if (_opt(m['dialog']) case final d?) _dialog(web, d, primary),
+                  if (dialog != null) _dialog(web, dialog, primary),
                   if (_opt(m['thanks']) case final th?) _thanks(web, th),
                   if (_opt(m['form']) case final f?) ..._form(web, f),
                 ],
@@ -361,6 +399,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           if (d['empty'] != null) center(_s(d['empty']), height: 20 / 14),
           for (final b in _list(d['bubbles']))
             Align(
+              key: b['key'] == d['focus'] && d['focus'] != null
+                  ? _replyAnchor
+                  : null,
               alignment: b['me'] == true
                   ? AlignmentDirectional.centerEnd
                   : AlignmentDirectional.centerStart,

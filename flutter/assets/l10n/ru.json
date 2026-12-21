@@ -910,6 +910,7 @@
 "favoritesTitle":"Избранное",
 "favouriteSections":"Чаще всего играешь",
 "feedbackFabLabel":"Сообщить о проблеме",
+"feedbackNewReply":"Новый ответ от команды",
 "feedbackSendingProgress":"Отправляем… {n} с",
 "feedbackSendingSlow":"Снимок экрана и запись уходят на сервер — обычно до 10 секунд. Не закрывайте окно.",
 "feedbackTabDialog":"Диалог",

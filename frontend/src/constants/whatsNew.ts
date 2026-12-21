@@ -16,6 +16,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.9',
+    date: '2026-12-21',
+    en: [
+      'In the iOS test, tap a new reply from the team to open it in Dialog. Switching profiles on this installation keeps the same conversation.',
+    ],
+    ru: [
+      'В тестовой версии для iOS новый ответ команды открывается прямо в «Диалоге». На этом устройстве переписка сохраняется при смене профиля.',
+    ],
+  },
+  {
     version: '2.75.8',
     date: '2026-12-21',
     en: [

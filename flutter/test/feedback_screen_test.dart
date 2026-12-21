@@ -45,6 +45,33 @@ void main() {
   }
 
   Finder key(String k) => find.byKey(ValueKey(k));
+
+  testWidgets('scrolls to the requested reply before sending its receipt', (
+    t,
+  ) async {
+    final m = load()
+      ..['tab'] = 'dialog'
+      ..['form'] = null
+      ..['footer'] = null
+      ..['dialog'] = {
+        'focus': 'target-reply',
+        'write': 'Написать',
+        'bubbles': [
+          for (var i = 0; i < 25; i++)
+            {'key': 'older-$i', 'me': true, 'text': 'Earlier report $i'},
+          {'key': 'target-reply', 'me': false, 'text': 'The exact reply'},
+        ],
+      };
+    expect(js, isEmpty);
+    await mount(t, m, size: const Size(312, 600));
+    await t.pumpAndSettle();
+    expect(key('feedback-bubble-target-reply').hitTestable(), findsOneWidget);
+    expect(
+      js.where((s) => s.contains('replyVisible') && s.contains('target-reply')),
+      hasLength(1),
+    );
+  });
+
   Map<String, Object?> part(Map<String, Object?> m, String k) =>
       (m[k]! as Map).cast<String, Object?>();
   List<Map<String, Object?>> list(Object? v) => [
