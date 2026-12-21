@@ -82,6 +82,8 @@ void main() {
 
     expect(find.byKey(const Key('game-rules')), findsOneWidget, reason: 'справка не открылась');
     // Текст — правило ЭТОГО режима, а не общая фраза про головоломки.
-    expect(find.text(L.t('puzzlesBridgesDesc')), findsOneWidget);
+    final rules = find.byKey(const Key('game-rules-text'));
+    expect(rules, findsOneWidget);
+    expect(tester.widget<Text>(rules).data, L.t('puzzlesBridgesDesc'));
   });
 }

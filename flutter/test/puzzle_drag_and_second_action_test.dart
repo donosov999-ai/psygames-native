@@ -47,17 +47,27 @@ void main() {
   });
 
   Future<void> boot(WidgetTester tester, String mode) async {
+    final show = find.byKey(const Key('soft-entry-show-move'));
+    final proceed = find.byKey(const Key('soft-entry-continue'));
+    final board = find.byKey(const Key('board'));
     await tester.runAsync(() async {
       await tester.pumpWidget(MaterialApp(
         home: PuzzlesScreen(state: state, mode: mode, libraryPath: libPath),
       ));
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 50));
+        if (show.evaluate().isNotEmpty) break;
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        if (find.byKey(const Key('board')).evaluate().isNotEmpty) break;
       }
     });
+    // Test the first playable board, including how a new player reaches it.
+    expect(show, findsOneWidget);
+    await tester.tap(show);
     await tester.pump();
+    await tester.tap(proceed);
+    await tester.pump();
+    expect(board, findsOneWidget);
+    expect(find.byKey(const Key('soft-entry-practice-caption')), findsOneWidget);
   }
 
   PuzzlePainter painterOf(WidgetTester tester) {
@@ -69,12 +79,10 @@ void main() {
 
   /// Точка холста движка → точка экрана (обратное к `toEngine`).
   Offset Function(int x, int y) screenOf(WidgetTester tester) {
-    final eng = painterOf(tester).engineSize;
+    final paint = painterOf(tester);
     final box = tester.getRect(find.byKey(const Key('board')));
-    final k = math.min(box.width / eng.w, box.height / eng.h);
-    final ox = box.left + (box.width - eng.w * k) / 2;
-    final oy = box.top + (box.height - eng.h * k) / 2;
-    return (x, y) => Offset(ox + x * k, oy + y * k);
+    final viewport = PuzzleViewport.fit(box.size, paint.engineSize, paint.viewport);
+    return (x, y) => box.topLeft + viewport.origin + Offset(x.toDouble(), y.toDouble()) * viewport.scale;
   }
 
   testWidgets('🔴 «Колышки»: протяжка колышка через соседа в пустую лунку — это ход', (tester) async {
