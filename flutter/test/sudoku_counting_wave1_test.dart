@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
 import 'package:psygames_flutter/games/sudoku/trail_credit.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
@@ -207,6 +208,7 @@ Future<void> _open(
   String path, {
   Map<String, String> params = const {'auto': '1', 'puzzleSizeLadder': '1'},
   int? seed = _seed,
+  bool waitForBoard = true,
 }) async {
   await t.pumpWidget(const SizedBox());
   await t.pump();
@@ -225,7 +227,7 @@ Future<void> _open(
     );
     await t.pump();
   });
-  await _waitFor(t, () => find.byKey(_boardKey).evaluate().isNotEmpty);
+  if (waitForBoard) await _waitFor(t, () => find.byKey(_boardKey).evaluate().isNotEmpty);
 }
 
 Future<void> _play(
@@ -893,8 +895,22 @@ void main() {
       final credit = await t.runAsync(() => sudokuCreditService(state));
       final first = puzzleSizeLadder('Mosaic').first;
       final moves = _solveAsMoves(oracle, 'Mosaic', first.params, first.seed!);
+      final practice = tathamSoftEntry('Mosaic')!.phases[1];
+      final practiceMoves = _solveAsMoves(oracle, 'Mosaic', practice.params, practice.seed!);
       expect(adapter.starsFor(_profile, binding.source!), 0);
-      await _open(t, state, 'Mosaic', library.path, seed: null);
+      await _open(t, state, 'Mosaic', library.path, seed: null, waitForBoard: false);
+      final demo = find.byKey(const Key('soft-entry-show-move'));
+      await _waitFor(t, () => demo.evaluate().isNotEmpty);
+      await t.tap(demo);
+      await t.pump();
+      await t.tap(find.byKey(const Key('soft-entry-continue')));
+      await t.pump();
+      await _waitFor(t, () => find.byKey(_boardKey).evaluate().isNotEmpty);
+      await _play(t, 'Mosaic', practiceMoves);
+      expect(adapter.starsFor(_profile, binding.source!), 0,
+          reason: 'winning the practice board must not credit the trail');
+      await t.tap(find.byKey(const Key('soft-entry-next-phase')));
+      await t.pump();
       await _play(t, 'Mosaic', moves);
       expect(PuzzlesScreen.debugEngine!.status, 1);
       expect(adapter.starsFor(_profile, binding.source!), 3);

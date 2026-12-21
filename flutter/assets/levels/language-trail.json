@@ -4,42 +4,50 @@
     {
       "key": "vocab-srs/regular/market-intro",
       "block": 1,
-      "order": 10
+      "order": 10,
+      "fingerprint": "1eece3a38b1cb17756bec033d593da60c9f3ddc9d82f7c9e3d93ce075abb8944"
     },
     {
       "key": "semantic-sort/regular/market-shelves",
       "block": 1,
-      "order": 20
+      "order": 20,
+      "fingerprint": "3d3d1b09cf8349704b528b4b4059e20aa0e2f976caf91a9a955d0909527e2cc7"
     },
     {
       "key": "anagrams/regular/market-labels",
       "block": 1,
-      "order": 30
+      "order": 30,
+      "fingerprint": "07271dc8a0e5448a837bc91600fb38b9665d8b65b13edc080679db643fdfa9ab"
     },
     {
       "key": "vocab-srs/regular/market-next-order",
       "block": 1,
-      "order": 40
+      "order": 40,
+      "fingerprint": "18cc3a159525410870404f72a0ef1067f7958c752ad034f226e02b0cc3b0358c"
     },
     {
       "key": "semantic-sort/regular/market-counter",
       "block": 1,
-      "order": 50
+      "order": 50,
+      "fingerprint": "ba6ef6bc6ebb946ef003bab86c81b7a6f88c37dd30a913f083bb7c8dd9050311"
     },
     {
       "key": "anagrams/regular/market-price-tags",
       "block": 1,
-      "order": 60
+      "order": 60,
+      "fingerprint": "86f8c8026fcf250c81b9765729b1436bc3d174df6f969a5777bc9aafd0f622ca"
     },
     {
       "key": "lexical-decision/regular/market-shopping-list",
       "block": 1,
-      "order": 70
+      "order": 70,
+      "fingerprint": "f775b4bf3b8c36d6789280141c54b975c21b8ace9dd50283d3dcfb0b258291c4"
     },
     {
       "key": "cloze/regular/market-final-order",
       "block": 1,
-      "order": 80
+      "order": 80,
+      "fingerprint": "ff1cac5d21f8d342895b6ca19f8b1d1203224a4d39768277428e7ab8b84879a3"
     }
   ]
 }

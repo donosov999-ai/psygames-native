@@ -5,7 +5,7 @@
  * Логика ленты — чистая (toBubbles), проверяется поведением; проводка виджета
  * и словарь — устройством.
  */
-import { dialogStatusLabel, toBubbles, type DialogRow } from '@/src/services/feedbackDialog';
+import { dialogStatusLabel, myReportRowToDialogRow, toBubbles, type DialogRow } from '@/src/services/feedbackDialog';
 import { LANGUAGES, translateFor } from '@/src/contexts/LanguageContext';
 
 declare function require(id: string): any;
@@ -59,13 +59,38 @@ describe('диалог с разработчиком', () => {
     expect(w).toContain("'feedbackTabDialog'");
     expect(w).toContain('getMyDialog');
     const base = readFileSync(join(__dirname, '..', 'contexts', 'LanguageContext.tsx'), 'utf8');
-    for (const key of ['feedbackTabWrite', 'feedbackTabDialog', 'dialogEmpty', 'dialogFixedIn', 'dialogVoiceNote']) {
+    for (const key of ['feedbackTabWrite', 'feedbackTabDialog', 'dialogEmpty', 'dialogFixedIn', 'dialogVoiceNote', 'fixedInThisUpdate']) {
       expect(`base ${key}: ${base.includes(`  ${key}:`)}`).toBe(`base ${key}: true`);
       for (const lang of ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'ko', 'pt', 'zh']) {
         const overlay = readFileSync(join(__dirname, '..', 'contexts', 'translations', `${lang}.ts`), 'utf8');
         expect(`${lang} ${key}: ${overlay.includes(`"${key}"`)}`).toBe(`${lang} ${key}: true`);
       }
     }
+  });
+
+  it('смена профиля очищает прежнюю ленту и запрашивает только нового автора', () => {
+    const w = readFileSync(join(__dirname, '..', 'components', 'FeedbackWidget.tsx'), 'utf8');
+    expect(w).toContain('setDialog(null);');
+    expect(w).toContain('}, [open, tab, profile.id]);');
+  });
+
+  it('🔴 новый RPC без has_audio: placeholder голосового — это запись, реальный текст показывается', () => {
+    const base = {
+      id: 'r1', created_at: '2026-12-21T10:00:00Z', game_id: 'sudoku', status: 'new',
+      fixed_in_version: null, fix_note: null, fixed_at: null,
+      dev_reply: null, dev_replied_at: null, last_reply_at: null, unread: false,
+    };
+    const voice = myReportRowToDialogRow({ ...base, message: '[голосом, без текста]' });
+    expect(voice.has_audio).toBe(true);
+    expect(voice.transcript).toBeNull();   // transcript не выдумываем
+    const bubbles = toBubbles([voice]);
+    expect(bubbles[0]!.text).toBe('');     // экран подпишет 🎤 dialogVoiceNote
+    const withText = myReportRowToDialogRow({ ...base, message: 'обычный текст' });
+    expect(withText.has_audio).toBe(false);
+    expect(toBubbles([withText])[0]!.text).toBe('обычный текст');
+    // UI использует существующий словарный ключ, а не пустой пузырь.
+    const w = readFileSync(join(__dirname, '..', 'components', 'FeedbackWidget.tsx'), 'utf8');
+    expect(w).toContain("t('dialogVoiceNote')");
   });
 
   it('🔴 статус — только у моего сообщения; ответы без статуса (3a7f4077)', () => {

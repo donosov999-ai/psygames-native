@@ -1,4 +1,5 @@
 import { readFileSync, existsSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const source = new URL('../assets/vocab/language-trail-levels.json', import.meta.url);
@@ -67,11 +68,32 @@ export function languageTrailInventory(input, vocab) {
           level.drinks.length < level.words.length && new Set(level.drinks).size === level.drinks.length &&
           level.drinks.every(word => level.words.includes(word)), `Expected both categories: ${key}`);
       }
-      stages.push({ key, block: level.block, order: level.order });
+      stages.push({
+        key,
+        block: level.block,
+        order: level.order,
+        // Deterministic identity of the significant content: position, the
+        // authored level data and its translations across UI languages.
+        fingerprint: fingerprint(key, level, words, interfaceLanguages),
+      });
     }
   }
   requireValid(modes.every(mode => stages.some(stage => stage.key.startsWith(`${mode}/`))), 'Every trail mode needs a regular stage');
   return stages;
+}
+
+function fingerprint(key, level, words, interfaceLanguages) {
+  const content = {
+    key,
+    block: level.block,
+    order: level.order,
+    data: level,
+    translations: Object.fromEntries(interfaceLanguages.map(lang => [
+      lang,
+      level.words.map(word => words.get(word)[lang].trim()),
+    ])),
+  };
+  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }
 
 function main() {

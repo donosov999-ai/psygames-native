@@ -93,6 +93,7 @@ dependencies:
     path: ../packages/ecosystem_coach
   app_links: 7.2.2
   flutter_secure_storage: 11.2.0
+  device_info_plus: ^13.3.0
 
 dev_dependencies:
   webview_flutter_platform_interface: ^2.15.1

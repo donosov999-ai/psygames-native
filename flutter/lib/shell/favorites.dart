@@ -2,6 +2,32 @@ import 'dart:convert';
 
 import 'shared_state.dart';
 
+/// Служебные параметры шага запуска, которые НЕ входят в закладку: зарядка,
+/// автостарт, транзит чужой лестницы/тропы и его задачи, настройка из хаба.
+/// Звезда держит точный обычный вход в игру, а не тот шаг, откуда её нажали.
+const Set<String> favoriteTransientParams = {
+  'wu', 'progress', 'auto', 'quiet', 'calm',
+  'ladderGame', 'ladderLevel', 'ladderRun',
+  'trailTask', 'sudokuTrailIntro', 'sudokuCountingTrail', 'hubLevelSetup',
+};
+
+/// Точный обычный вход открытой игры для избранного: путь адреса и параметры
+/// режима без служебных флагов шага ([favoriteTransientParams]). `lvl` остаётся —
+/// это обычная ступень игры. `null` — сохранять нечего (адреса нет).
+({String route, Map<String, String> params})? favoriteEntry(
+  String? currentRoute,
+  Map<String, String> launchParams,
+) {
+  if (currentRoute == null) return null;
+  final uri = Uri.tryParse(currentRoute);
+  if (uri == null || uri.path.isEmpty) return null;
+  final params = <String, String>{
+    ...uri.queryParameters,
+    ...launchParams,
+  }..removeWhere((key, _) => favoriteTransientParams.contains(key));
+  return (route: uri.path, params: params);
+}
+
 /// Одна запись избранного: маршрут игры плюс параметры выбранного режима.
 /// Хранится глобально, а не по профилю — как и весь прогресс.
 class FavoriteGame {

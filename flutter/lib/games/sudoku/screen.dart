@@ -1907,74 +1907,85 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// даёт ей +1 (`LevelTransition.play`), провал оставляет на ступени. Босс после ступени — тот
   /// же, что после доски: строка `boss` файла лестницы.
   Future<void> _playGameStep() async {
-    final step = _gameStep;
-    if (step == null || _openingGameStep) return;
+    if (_gameStep == null || _openingGameStep) return;
     _openingGameStep = true;
     try {
-      final played = _ladder.level;
-      final trail = _trailProfile;
-      final credit = _trailCredit;
-      if (trail != null &&
-          trail.profile == widget.state.activeProfile &&
-          credit != null &&
-          !_ladder.isReplay &&
-          _resume.peek() == null) {
-        final next = credit.nextTrailPosition(
-          hub: sudokuCreditHub,
-          profile: trail.profile,
-          from: played,
-          last: trail.levels.lastStep,
-          taskIdAt: (position) => _gameStepAt(trail.levels, position)?.taskId,
-          protected: (position) => position <= SudokuTrailPlan.fixedThrough,
-        );
-        if (next != played) {
-          await _ladder.setLevel(next);
-          if (mounted) _deal();
-          return;
-        }
-      }
-      if (step.taskId != null) await _adaptive?.recordShown(step.taskId!);
-      if (!mounted) return;
-      final outcome = await LevelTransition.play(
-        context,
-        state: widget.state,
-        host: _ladder,
-        step: step,
-        credit: step.taskId == null ||
-                trail?.profile != widget.state.activeProfile
-            ? null
-            : credit?.guest(sudokuCreditHub, step.taskId!),
-        skipAction: _adaptive == null ? null : () {},
-      );
-      if (!mounted) return;
-      if (outcome == TransitOutcome.skipped && _adaptive != null) {
-        _openingGameStep = false;
-        await _skipTrailCurrent(fromSetup: false);
-        return;
-      }
-      if (outcome == TransitOutcome.passed) {
-        if (step.taskId != null) {
-          await _adaptive?.recordOutcome(step.taskId!, passed: true, self: true);
-        }
-        final adaptive = _adaptive;
-        if (_trailQueueActive && adaptive != null && trail != null) {
-          final saved = await _ladder.stars();
-          if (saved.length < trail.levels.lastStep) {
-            final stars = {
-              for (final entry in saved.entries)
-                if (entry.key <= trail.levels.lastStep)
-                  _trailTaskId(entry.key): entry.value,
-            };
-            final pick = adaptive.pickNext(stars: stars, nextIndex: played);
-            _ladder.restoreAttemptLevel(pick.index + 1);
-            _setupReplay = false;
-            _setupPick = null;
+      // Отзыв 21.12.2026: журнал зачёта тропы впереди лестницы — переходим на его
+      // позицию и продолжаем С НЕЁ, а не оставляем карточку на второе «Начать».
+      // Переход один: после перестановки позиции журнала и лестницы совпадают;
+      // повторный разнос — дефект журнала, тогда честно остаётся карточка новой
+      // позиции, но бесконечного цикла нет.
+      var hops = 0;
+      while (mounted) {
+        final step = _gameStep;
+        if (step == null) return;
+        final played = _ladder.level;
+        final trail = _trailProfile;
+        final credit = _trailCredit;
+        if (trail != null &&
+            trail.profile == widget.state.activeProfile &&
+            credit != null &&
+            !_ladder.isReplay &&
+            _resume.peek() == null) {
+          final next = credit.nextTrailPosition(
+            hub: sudokuCreditHub,
+            profile: trail.profile,
+            from: played,
+            last: trail.levels.lastStep,
+            taskIdAt: (position) => _gameStepAt(trail.levels, position)?.taskId,
+            protected: (position) => position <= SudokuTrailPlan.fixedThrough,
+          );
+          if (next != played) {
+            if (++hops > 1) return;
+            await _ladder.setLevel(next);
+            if (mounted) _deal();
+            continue;
           }
         }
-        await _bossAfter(played);
+        if (step.taskId != null) await _adaptive?.recordShown(step.taskId!);
+        if (!mounted) return;
+        final outcome = await LevelTransition.play(
+          context,
+          state: widget.state,
+          host: _ladder,
+          step: step,
+          credit: step.taskId == null ||
+                  trail?.profile != widget.state.activeProfile
+              ? null
+              : credit?.guest(sudokuCreditHub, step.taskId!),
+          skipAction: _adaptive == null ? null : () {},
+        );
+        if (!mounted) return;
+        if (outcome == TransitOutcome.skipped && _adaptive != null) {
+          _openingGameStep = false;
+          await _skipTrailCurrent(fromSetup: false);
+          return;
+        }
+        if (outcome == TransitOutcome.passed) {
+          if (step.taskId != null) {
+            await _adaptive?.recordOutcome(step.taskId!, passed: true, self: true);
+          }
+          final adaptive = _adaptive;
+          if (_trailQueueActive && adaptive != null && trail != null) {
+            final saved = await _ladder.stars();
+            if (saved.length < trail.levels.lastStep) {
+              final stars = {
+                for (final entry in saved.entries)
+                  if (entry.key <= trail.levels.lastStep)
+                    _trailTaskId(entry.key): entry.value,
+              };
+              final pick = adaptive.pickNext(stars: stars, nextIndex: played);
+              _ladder.restoreAttemptLevel(pick.index + 1);
+              _setupReplay = false;
+              _setupPick = null;
+            }
+          }
+          await _bossAfter(played);
+        }
+        if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
+        if (mounted) _deal();
+        return;
       }
-      if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
-      if (mounted) _deal();
     } finally {
       _openingGameStep = false;
     }

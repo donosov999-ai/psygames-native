@@ -157,7 +157,7 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   fi
   if has '^(flutter/(lib/(games/(puzzles|sudoku)/|shell/)|test/(sudoku_counting_wave1|tatham_soft_entry_completion)_test\.dart)|frontend/src/games/tatham-bridge/)'; then
     if [ -f flutter/build/tatham/libtatham.dylib ] || [ -f flutter/build/tatham/libtatham.so ]; then
-      step "Flutter: нативные партии Тэтхэма" flutter flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart test/sudoku_counting_wave1_test.dart
+      step "Flutter: нативные партии Тэтхэма" flutter flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart test/tatham_soft_entry_deals_test.dart test/tatham_soft_entry_phases_test.dart test/tatham_soft_entry_matrix_test.dart test/sudoku_counting_wave1_test.dart
     else
       echo "   · локальный движок Тэтхэма не собран; эти партии будут проверены в CI (flutter/tool/build_tatham.sh)"
     fi

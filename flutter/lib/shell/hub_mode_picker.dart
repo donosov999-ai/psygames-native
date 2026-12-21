@@ -37,6 +37,7 @@ class GameModeList extends StatelessWidget {
     required this.onSelect,
     this.settingsFor,
     this.enabledFor,
+    this.details = const {},
   });
 
   final List<HubModeOption> options;
@@ -44,6 +45,10 @@ class GameModeList extends StatelessWidget {
   final ValueChanged<HubModeOption> onSelect;
   final VoidCallback? Function(HubModeOption)? settingsFor;
   final bool Function(HubModeOption)? enabledFor;
+
+  /// 1–2 строки «чем вариант отличается» внутри семьи (наборы досок, размер,
+  /// лесенка, управление — SDK-03). Без записи плитка выглядит как прежде.
+  final Map<String, String> details;
 
   @override
   Widget build(BuildContext context) {
@@ -107,9 +112,27 @@ class GameModeList extends StatelessWidget {
                           ),
                   ),
                   title: Text(mode.name),
-                  subtitle: mode.level == null
-                      ? null
-                      : Text('${L.t('unitLevelShort')} ${mode.level}'),
+                  subtitle: switch ((mode.level, details[mode.route])) {
+                    (null, null || '') => null,
+                    (final level, final detail) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (level != null)
+                            Text('${L.t('unitLevelShort')} $level'),
+                          if (detail case final text?
+                              when text.isNotEmpty)
+                            Text(
+                              text,
+                              key: ValueKey('hub-mode-detail-${mode.route}'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                  },
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -152,6 +175,8 @@ class HubModePicker extends StatefulWidget {
     this.openSetup,
     this.nativeSetupRoutes = const {},
     this.quickParams,
+    this.details = const {},
+    this.examples = const {},
   });
 
   final String title;
@@ -164,6 +189,12 @@ class HubModePicker extends StatefulWidget {
   /// These mode routes render their own setup; other modes can use [openSetup].
   final Set<String> nativeSetupRoutes;
   final Map<String, String> Function(HubModeOption)? quickParams;
+
+  /// Строки «чем вариант отличается» в плитках списка (SDK-03).
+  final Map<String, String> details;
+
+  /// Наглядный пример правила под списком у выбранного варианта (SDK-03).
+  final Map<String, Widget> examples;
 
   @override
   State<HubModePicker> createState() => _HubModePickerState();
@@ -257,6 +288,7 @@ class _HubModePickerState extends State<HubModePicker> {
                             widget.openSetup != null
                         ? () => _settings(mode)
                         : null,
+                    details: widget.details,
                   ),
                   if (_selected.description.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -266,6 +298,11 @@ class _HubModePickerState extends State<HubModePicker> {
                       _selected.description,
                       key: const Key('hub-mode-description'),
                     ),
+                  ],
+                  if (widget.examples[_selected.route]
+                      case final example?) ...[
+                    const SizedBox(height: 12),
+                    example,
                   ],
                 ],
               ),

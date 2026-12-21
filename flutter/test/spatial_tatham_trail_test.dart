@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/lesson.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/slide_fixed_boards.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
 import 'package:psygames_flutter/games/trail_making/screen.dart';
@@ -54,13 +55,20 @@ Future<void> _tapBoard(
   bool secondary = false,
 }) async {
   final box = tester.getRect(_board);
-  final painters = tester.widgetList<CustomPaint>(find.descendant(
-    of: _board,
-    matching: find.byType(CustomPaint),
-  ));
-  final painter = painters.map((paint) => paint.painter).whereType<PuzzlePainter>().single;
-  final fit = PuzzleViewport.fit(box.size, painter.engineSize, painter.viewport);
-  final center = box.topLeft + fit.origin + Offset(x.toDouble(), y.toDouble()) * fit.scale;
+  final painters = tester.widgetList<CustomPaint>(
+    find.descendant(of: _board, matching: find.byType(CustomPaint)),
+  );
+  final painter = painters
+      .map((paint) => paint.painter)
+      .whereType<PuzzlePainter>()
+      .single;
+  final fit = PuzzleViewport.fit(
+    box.size,
+    painter.engineSize,
+    painter.viewport,
+  );
+  final center =
+      box.topLeft + fit.origin + Offset(x.toDouble(), y.toDouble()) * fit.scale;
   final pointer = await tester.startGesture(
     center,
     kind: PointerDeviceKind.mouse,
@@ -118,20 +126,29 @@ void main() {
         // actual pointer gestures, never solve or direct completion calls.
         final probe = TathamEngine.open(testPath);
         final slideIndex = probe.indexOf('Slide');
+        List<List<int>> solveDrags() {
+          expect(probe.solve(), isTrue);
+          final moveList = RegExp(r':S(\d+-\d+(?:,\d+-\d+)*)\b')
+              .firstMatch(probe.saveGame()!)
+              ?.group(1);
+          expect(moveList, isNotNull);
+          return moveList!
+              .split(',')
+              .map((move) => move.split('-').map(int.parse).toList())
+              .toList();
+        }
+
+        final practice = tathamSoftEntry('Slide')!.phases[1];
+        expect(
+          probe.start(slideIndex, practice.params, practice.seed!),
+          isTrue,
+        );
+        final practiceDrags = solveDrags();
         expect(
           probe.restoreGame(slideIndex, authoredSlideSnapshot('7x6m5', 1)!),
           isTrue,
         );
-        expect(probe.solve(), isTrue);
-        final solved = probe.saveGame()!;
-        final moveList = RegExp(r':S(\d+-\d+(?:,\d+-\d+)*)\b')
-            .firstMatch(solved)
-            ?.group(1);
-        expect(moveList, isNotNull);
-        final drags = moveList!
-            .split(',')
-            .map((move) => move.split('-').map(int.parse).toList())
-            .toList();
+        final drags = solveDrags();
         expect(drags, hasLength(2));
 
         final delay = LevelTransition.closeDelay;
@@ -281,34 +298,53 @@ void main() {
         }
         await journey(dotsId);
 
-        await _pumpUntil(t, _board);
-        expect(GamePreset.str('spatialTask'), slide);
-        final engine = PuzzlesScreen.debugEngine!;
-        final box = t.getRect(_board);
-        final dimensions = engine.size;
-        final tile = dimensions.w ~/ 8;
-        final zoom = math.min(
-          box.width / dimensions.w,
-          box.height / dimensions.h,
-        );
-        Offset anchor(int i) =>
-            box.center +
-            Offset(
-              ((i % 7 + 1) * tile - dimensions.w / 2) * zoom,
-              ((i ~/ 7 + 1) * tile - dimensions.h / 2) * zoom,
-            );
-        expect(engine.status, 0);
-        for (final [from, to] in drags) {
-          final drag = await t.startGesture(
-            anchor(from),
-            kind: PointerDeviceKind.mouse,
-            buttons: kPrimaryMouseButton,
+        Future<void> playSlide(int width, List<List<int>> moves) async {
+          await _pumpUntil(t, _board);
+          final engine = PuzzlesScreen.debugEngine!;
+          final box = t.getRect(_board);
+          final dimensions = engine.size;
+          final tile = dimensions.w ~/ (width + 1);
+          final zoom = math.min(
+            box.width / dimensions.w,
+            box.height / dimensions.h,
           );
-          await drag.moveTo(anchor(to));
-          await drag.up();
-          await t.pump();
+          Offset anchor(int i) =>
+              box.center +
+              Offset(
+                ((i % width + 1) * tile - dimensions.w / 2) * zoom,
+                ((i ~/ width + 1) * tile - dimensions.h / 2) * zoom,
+              );
+          expect(engine.status, 0);
+          for (final [from, to] in moves) {
+            final drag = await t.startGesture(
+              anchor(from),
+              kind: PointerDeviceKind.mouse,
+              buttons: kPrimaryMouseButton,
+            );
+            await drag.moveTo(anchor(to));
+            await drag.up();
+            await t.pump();
+          }
+          expect(engine.status, 1);
         }
-        expect(engine.status, 1);
+
+        final show = find.byKey(const Key('soft-entry-show-move'));
+        await _pumpUntil(t, show);
+        expect(GamePreset.str('spatialTask'), slide);
+        await t.tap(show);
+        await t.pump();
+        await t.tap(find.byKey(const Key('soft-entry-continue')));
+        await t.pump();
+        await playSlide(6, practiceDrags);
+        expect(
+          progress().stars,
+          expected,
+          reason: 'practice is not a trail win',
+        );
+        await t.tap(find.byKey(const Key('soft-entry-next-phase')));
+        await t.pump();
+        expect(GamePreset.str('spatialTask'), slide);
+        await playSlide(7, drags);
         await journey(slide);
 
         await _pumpUntil(t, find.byType(TrailMakingScreen));

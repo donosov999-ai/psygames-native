@@ -83,6 +83,7 @@ import '../games/spatial_hub/trail.dart';
 import '../games/spatial_lab/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
+import '../games/sudoku/towers_rule_example.dart';
 import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
 import '../games/mahjong/screen.dart';
@@ -183,6 +184,19 @@ import 'shared_state.dart';
 import 'restart_scope.dart';
 import 'tap_latency.dart';
 import 'warmup_screens.dart';
+
+/// Ключи строк «чем вариант отличается» (SDK-03) — списком, чтобы
+/// `tools/embed-l10n.mjs` собрал их в словарь: в коде они зовутся через
+/// `modeDetails` данными, литералом в вызове их нет.
+const sudokuHubDetailKeys = <String>[
+  'sudokuHubDiffClassic',
+  'sudokuHubDiffClassicEasy',
+  'sudokuHubDiffSolo',
+  'sudokuHubDiffTowersNative',
+  'sudokuHubDiffTowersTatham',
+  'sudokuHubDiffUnequalNative',
+  'sudokuHubDiffUnequalTatham',
+];
 
 /// ГИБРИД: снаружи Flutter, внутри — НЫНЕШНЕЕ ПРИЛОЖЕНИЕ ЦЕЛИКОМ.
 ///
@@ -448,6 +462,15 @@ class HybridApp extends StatefulWidget {
             '/games/sudoku-classic',
             '/games/sudoku?mode=classic',
           },
+          modeDetails: {
+            '/games/sudoku-classic': 'sudokuHubDiffClassic',
+            '/games/sudoku?mode=classic': 'sudokuHubDiffClassicEasy',
+            '/games/puzzles?mode=Solo': 'sudokuHubDiffSolo',
+          },
+          art: {
+            '/games/sudoku-classic': 'assets/game_icons/sudoku.webp',
+            '/games/sudoku?mode=classic': 'assets/game_icons/sudoku.webp',
+          },
         ),
         HubModeGroup(
           'sudokuJuniorTitle',
@@ -483,11 +506,23 @@ class HybridApp extends StatefulWidget {
           'sudokuTowersTitle',
           ['/games/sudoku?mode=towers', '/games/puzzles?mode=Towers'],
           nativeHomeRoutes: {'/games/sudoku?mode=towers'},
+          modeDetails: {
+            '/games/sudoku?mode=towers': 'sudokuHubDiffTowersNative',
+            '/games/puzzles?mode=Towers': 'sudokuHubDiffTowersTatham',
+          },
+          modeExamples: {
+            '/games/sudoku?mode=towers': TowersRuleExample(),
+            '/games/puzzles?mode=Towers': TowersRuleExample(),
+          },
         ),
         HubModeGroup(
           'sudokuUnequalTitle',
           ['/games/sudoku?mode=unequal', '/games/puzzles?mode=Unequal'],
           nativeHomeRoutes: {'/games/sudoku?mode=unequal'},
+          modeDetails: {
+            '/games/sudoku?mode=unequal': 'sudokuHubDiffUnequalNative',
+            '/games/puzzles?mode=Unequal': 'sudokuHubDiffUnequalTatham',
+          },
         ),
       ],
     ),
@@ -1286,10 +1321,20 @@ class _HybridAppState extends State<HybridApp> {
     final png = await FeedbackHost.snap();
     if (!mounted || _feedbackRoute != null) return;
     final shot = png == null ? null : widget.server.putShot(png);
+    var metadata = <String, Object?>{};
+    try {
+      metadata = await FeedbackHost.reportMetadata();
+    } catch (_) {}
+    if (!mounted || _feedbackRoute != null) return;
     _showFeedback();
     // Третий аргумент — живое состояние партии из шапки ([GameShell.feedbackState], задача 75348e44);
     // без игры (кнопка на вкладке) — null, и страница сбрасывает прежний снимок.
-    await ScreenUi.act(FeedbackHost.route, 'open', [source, shot, gameState]);
+    await ScreenUi.act(FeedbackHost.route, 'open', [
+      source,
+      shot,
+      gameState,
+      if (metadata.isNotEmpty) metadata,
+    ]);
   }
 
   void _showFeedback() {

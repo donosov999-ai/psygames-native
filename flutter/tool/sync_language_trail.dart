@@ -10,23 +10,33 @@ const languageTrailAsset = 'assets/levels/language-trail.json';
 List<TrailRow> languageTrailRows(
   List<TrailRow> inventory, {
   List<TrailRow> published = const [],
-}) =>
-    TrailGenerator<TrailRow>(
-      idOf: (row) => row['key'] as String,
-      identityOf: (row) => row,
-      blockSize: 1,
-    ).generateRanked(
-      [inventory],
-      published: published,
-      compare: (a, b) {
-        final block = (a['block'] as int).compareTo(b['block'] as int);
-        if (block != 0) return block;
-        final order = (a['order'] as int).compareTo(b['order'] as int);
-        return order != 0
-            ? order
-            : (a['key'] as String).compareTo(b['key'] as String);
-      },
-    );
+}) {
+  // Rows published before fingerprints existed match by position only; once
+  // written, the fingerprint and rank guard the level content by task ID.
+  final guarded = published.isNotEmpty &&
+      published.every((row) => row['fingerprint'] != null);
+  Object identityOf(TrailRow row) => [
+        if (guarded) row['fingerprint'],
+        row['block'],
+        row['order'],
+      ];
+  return TrailGenerator<TrailRow>(
+    idOf: (row) => row['key'] as String,
+    identityOf: identityOf,
+    blockSize: 1,
+  ).generateRanked(
+    [inventory],
+    published: published,
+    compare: (a, b) {
+      final block = (a['block'] as int).compareTo(b['block'] as int);
+      if (block != 0) return block;
+      final order = (a['order'] as int).compareTo(b['order'] as int);
+      return order != 0
+          ? order
+          : (a['key'] as String).compareTo(b['key'] as String);
+    },
+  );
+}
 
 void main(List<String> args) => syncTrailManifest(
   args,

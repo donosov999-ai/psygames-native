@@ -20,6 +20,13 @@ import { readCrumbs, readConsoleErrors } from '@/src/services/crumbs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSupabase, supabaseNetInfo, altSupabase, altBaseName } from '@/src/services/supabase';
 import { feedbackUploadId, uploadNativeFeedbackShot } from '@/src/services/nativeFeedbackShot';
+import { activeFeedbackAuthorKey, feedbackAuthorBackendEnabled } from '@/src/services/feedbackProfile';
+
+function withoutFeedbackAuthorKey(context: Record<string, unknown> | undefined): Record<string, unknown> {
+  const clean = { ...context };
+  delete clean.bugfix_author_key;
+  return clean;
+}
 
 /** Каким адресом доехал этот репорт — см. пояснение в месте использования. */
 function netTrace(): { net_base: string; net_how: string } {
@@ -307,6 +314,18 @@ export interface SendResult {
   audioSent: boolean;
   /** Запись была, но НЕ долетела — сказать об этом прямо. */
   audioLost: boolean;
+  reportId?: string;
+  shotSent?: boolean;
+  shotLost?: boolean;
+}
+
+function newFeedbackReportId(): string {
+  const uuid = (globalThis as any).crypto?.randomUUID?.() as string | undefined;
+  if (uuid) return uuid;
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === 'x' ? r : (r & 3) | 8).toString(16);
+  });
 }
 
 /**
@@ -333,6 +352,27 @@ import { readFeedbackGameState } from '@/src/services/feedbackGameState';
 const INSERT_MS = 12000;
 
 /**
+ * 🔴 ДУБЛЬ ПО ПЕРВИЧНОМУ КЛЮЧУ — ПОДТВЕРЖДЁННАЯ ДОСТАВКА, А НЕ ОТКАЗ.
+ *
+ * id строки генерит клиент один раз (`reportId`), поэтому когда insert на самом
+ * деле успел, а подтверждение потерялось по тайм-ауту, повторная вставка той же
+ * строки упирается в Postgres 23505 по `app_feedback_pkey` — в живой схеме
+ * это единственный constraint (PRIMARY KEY(id)). Раньше такой ответ читался как
+ * неудача: строка лежала в очереди бесконечно, а репорт был в базе.
+ * Чужой 23505 (любой другой constraint) успехом НЕ считается: имя
+ * `app_feedback_pkey` обязано быть в error.constraint либо в тексте
+ * message/details.
+ */
+function isDeliveredDuplicate(error: any): boolean {
+  if (!error || String(error.code) !== '23505') return false;
+  if (typeof error.constraint === 'string') return error.constraint === 'app_feedback_pkey';
+  const text = `${error.message ?? ''} ${error.details ?? ''}`;
+  return text.includes('app_feedback_pkey');
+}
+
+const INSERT_TIMEOUT = 'insert-timeout';
+
+/**
  * 🔴 СКОЛЬКО ЖДАТЬ ЗАЛИВКУ ВЛОЖЕНИЯ — ОТ РАЗМЕРА, А НЕ ПЛОСКОЙ КОНСТАНТОЙ.
  *
  * Стояло 12 000 на скриншот и 25 000 на запись, независимо от веса файла, и это не
@@ -355,7 +395,10 @@ const SHOT_CAP_MS = 30000;
 const AUDIO_CAP_MS = 45000;   // запись — это сам репорт, ей ждём дольше скриншота
 
 export async function sendFeedback(args: SendArgs): Promise<SendResult> {
+  const reportId = newFeedbackReportId();
   const hadAudio = !!args.audio?.blob;
+  const hadShot = !!args.shot;
+  let shotSent = false;
   /**
    * ⏱ СКОЛЬКО ЖДАЛ ЧЕЛОВЕК — ПО ЭТАПАМ, В САМ РЕПОРТ (задача 3a7f4077). Денис: «отправка иногда ждёт
    * 10–20 с». Замер 29.10: в контексте 7 отзывов за 14 дней нет ни одного времени — чинить было не по чему.
@@ -368,12 +411,22 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
   try {
     const supabase = getSupabase();
     const person = (globalThis as any).__psygames_active_person as string | undefined;
+    /**
+     * Приватный ключ автора профиля (контракт bugfix README §PsyGames). Сервер
+     * удаляет его из context и хранит только хэш — по нему человек читает ответы
+     * команды на свои репорты. Без secure random ключа нет, репорт уходит как раньше.
+     */
+    const authorKey = await activeFeedbackAuthorKey();
 
     let app_version: string | null = null;
     try {
       const Constants = (await import('expo-constants')).default;
       app_version = (Constants.expoConfig?.version || '').slice(0, 32) || null;
     } catch {}
+    const hostVersion = args.context?.app_version;
+    if (typeof hostVersion === 'string' && hostVersion.trim()) {
+      app_version = hostVersion.trim().slice(0, 32);
+    }
 
     const putFile = (
       bucket: string, name: string, blob: Blob, contentType: string, capMs: number,
@@ -416,7 +469,10 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
       const ts = Date.now();
       shot_up = await putFile(SHOT_BUCKET, name, args.shot, 'image/jpeg', SHOT_CAP_MS);
       shotMs = Date.now() - ts;
-      if (shot_up.startsWith('ok')) shot_path = name;
+      if (shot_up.startsWith('ok')) {
+        shot_path = name;
+        shotSent = true;
+      }
     }
 
     // 1b) Голосовая заметка — тем же правилом: не загрузилась, репорт всё равно
@@ -458,6 +514,7 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
 
     // 2) Сам фидбек
     const row = {
+      id: reportId,
       person: person || null,
       kind: args.kind,
       message: args.message.slice(0, 4000),
@@ -475,12 +532,14 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
        */
       game_ver: gameVersionLabel(args.gameId),
       app_version,
-      platform: detectPlatform(),
+      platform: typeof args.context?.platform === 'string' && args.context.platform.trim()
+        ? args.context.platform.trim().slice(0, 64)
+        : detectPlatform(),
       device_id: await getDeviceId(),
       shot_path,
       audio_path,
       context: {
-        ...(args.context ?? {}),
+        ...withoutFeedbackAuthorKey(args.context),
         /**
          * Живое состояние экрана (режим/уровень партии/размер/вариант) — публикует
          * сама игра (feedbackGameState). Бага «Ур.45/8» разбиралась по скрину,
@@ -583,22 +642,32 @@ export async function sendFeedback(args: SendArgs): Promise<SendResult> {
           audio_access: args.audio.access ?? null,
           audio_bytes, audio_up,
         } : null),
+        /**
+         * Ключ автора — последним: входящий context не должен перезаписать его
+         * чужим значением. Только сюда: ни в game_state, ни в ошибки, ни в URL.
+         */
+        ...(authorKey ? { bugfix_author_key: authorKey } : null),
       },
     };
-    const insertFailed = await withTimeout(
-      supabase.from('app_feedback').insert(row).then(({ error }: any) => !!error),
-      INSERT_MS, true,   // не ответили вовремя — считаем недоставленным и кладём в очередь
+    const insertError = await withTimeout<any>(
+      supabase.from('app_feedback').insert(row).then(({ error }: any) => error ?? null),
+      INSERT_MS, INSERT_TIMEOUT,   // не ответили вовремя — считаем недоставленным и кладём в очередь
     );
-    if (insertFailed) {
-      await queueFeedback(row, 'insert-failed-or-timeout');
+    // См. isDeliveredDuplicate: дубль первичного ключа — доехавшая первая попытка.
+    if (isDeliveredDuplicate(insertError)) {
+      flushFeedbackQueue();   // связь есть — дошлём то, что копилось
+      return { ok: true, queued: false, audioSent: !!audio_path, audioLost: hadAudio && !audio_path, reportId, shotSent, shotLost: hadShot && !shotSent };
+    }
+    if (insertError) {
+      await queueFeedback(row, insertError === INSERT_TIMEOUT ? 'insert-failed-or-timeout' : String(insertError.message ?? insertError).slice(0, 120));
       // Запись уже в хранилище и путь уехал в очередь вместе со строкой —
       // с точки зрения человека голос не потерян, просто ждёт связи.
-      return { ok: false, queued: true, audioSent: !!audio_path, audioLost: hadAudio && !audio_path };
+      return { ok: false, queued: true, audioSent: !!audio_path, audioLost: hadAudio && !audio_path, reportId, shotSent, shotLost: hadShot && !shotSent };
     }
     flushFeedbackQueue();   // связь есть — дошлём то, что копилось
-    return { ok: true, queued: false, audioSent: !!audio_path, audioLost: hadAudio && !audio_path };
+    return { ok: true, queued: false, audioSent: !!audio_path, audioLost: hadAudio && !audio_path, reportId, shotSent, shotLost: hadShot && !shotSent };
   } catch {
-    return { ok: false, queued: false, audioSent: false, audioLost: hadAudio };
+    return { ok: false, queued: false, audioSent: false, audioLost: hadAudio, reportId, shotSent, shotLost: hadShot && !shotSent };
   }
 }
 
@@ -640,7 +709,6 @@ const QUEUE_MAX = 20;
 
 async function queueFeedback(row: Record<string, unknown>, why?: string): Promise<void> {
   try {
-    const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
     const raw = await AsyncStorage.getItem(FEEDBACK_QUEUE_KEY);
     const list: Record<string, unknown>[] = raw ? JSON.parse(raw) : [];
     /**
@@ -667,7 +735,6 @@ async function queueFeedback(row: Record<string, unknown>, why?: string): Promis
 /** Дослать накопившееся. Тихо: человек про очередь ничего не знает. */
 export async function flushFeedbackQueue(): Promise<number> {
   try {
-    const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
     const raw = await AsyncStorage.getItem(FEEDBACK_QUEUE_KEY);
     const list: Record<string, unknown>[] = raw ? JSON.parse(raw) : [];
     if (!list.length) return 0;
@@ -692,13 +759,20 @@ export async function flushFeedbackQueue(): Promise<number> {
         queued_seconds: Number.isNaN(queuedAt) ? null : Math.round((Date.now() - queuedAt) / 1000),
         ...(dropped > 0 && !droppedReported ? { queue_dropped_total: dropped } : {}),
       };
-      const { error } = await supabase.from('app_feedback').insert(row);
-      if (error) {
+      // Old backends accept arbitrary context but do not strip the author key.
+      // A retry after switching builds must obey the same contract as a new send.
+      const wireRow = feedbackAuthorBackendEnabled()
+        ? row
+        : { ...row, context: withoutFeedbackAuthorKey(row.context as Record<string, unknown>) };
+      const { error } = await supabase.from('app_feedback').insert(wireRow);
+      if (error && !isDeliveredDuplicate(error)) {
         // Причину последнего отказа держим при строке: без неё повторные
         // неудачи неразличимы, и чинить нечего.
         row.context = { ...(row.context as Record<string, unknown>), queue_last_error: String(error.message ?? error).slice(0, 200) };
         left.push(row);
       } else {
+        // Дубль первичного ключа — строка уже в базе (первая попытка доехала,
+        // подтверждение потерялось): считаем доставленной, в очередь не вернём.
         sent++;
         if (dropped > 0) droppedReported = true;
       }

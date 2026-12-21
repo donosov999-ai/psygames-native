@@ -252,6 +252,14 @@ class AnagramCatalog {
   final _byMode = <AnagramMode, List<AnagramDeal>>{};
   final _byId = <String, AnagramDeal>{};
   final _validCrosswords = <String, bool>{};
+  late final _advanced = [
+    for (final deals in _byMode.values)
+      for (final deal in deals)
+        if (deal.mode != AnagramMode.cross || isConstructible(deal)) deal,
+  ]..sort((a, b) {
+    final byScore = a.score.compareTo(b.score);
+    return byScore != 0 ? byScore : a.id.compareTo(b.id);
+  });
 
   AnagramDeal? dealById(String id, int level) {
     if (level < 1) return null;
@@ -264,29 +272,16 @@ class AnagramCatalog {
   AnagramDeal? deal(int level, {List<String> recentIds = const []}) {
     if (level < 1) return null;
     final mode = _modeAt(level);
-    final selected = _dealForMode(level, mode, recentIds);
-    if (selected != null || level <= 25) return selected;
-    for (final fallback in AnagramMode.values) {
-      if (fallback == mode) continue;
-      final deal = _dealForMode(level, fallback, recentIds);
-      if (deal != null) return deal;
-    }
-    return null;
-  }
-
-  AnagramDeal? _dealForMode(
-    int level,
-    AnagramMode mode,
-    List<String> recentIds,
-  ) {
     final block = _blockAt(level);
     final modeDeals = _byMode[mode] ?? const <AnagramDeal>[];
-    final eligible = [
-      for (final deal in modeDeals)
-        if (_fitsBand(deal, level) &&
-            (mode != AnagramMode.cross || isConstructible(deal)))
-          deal,
-    ];
+    final eligible = level > 25
+        ? _advanced
+        : [
+            for (final deal in modeDeals)
+              if (_fitsBand(deal, level) &&
+                  (mode != AnagramMode.cross || isConstructible(deal)))
+                deal,
+          ];
     if (eligible.isEmpty) return null;
     var floor = 0.0;
     for (var index = 0; index < recentIds.length; index++) {
@@ -295,15 +290,38 @@ class AnagramCatalog {
       final recentScore = _byId[recentIds[index]]?.score;
       if (recentScore != null) floor = max(floor, recentScore);
     }
-    var available = eligible.where((deal) => deal.score >= floor).toList();
-    if (available.length >= 6) {
-      available = available
-          .where((deal) => !recentIds.contains(deal.id))
-          .toList();
-    } else if (recentIds.isNotEmpty) {
-      available = available.where((deal) => deal.id != recentIds.last).toList();
+
+    // Reserve the highest deals for later positions in this block. Otherwise
+    // selecting the maximum on its first position starves the later positions:
+    // they can only repeat that deal immediately or regress below the floor.
+    var remaining = 0;
+    while (_blockAt(level + remaining + 1) == block) {
+      remaining++;
     }
-    if (available.isEmpty) return null;
+    final ceiling = max(
+      floor,
+      eligible[max(0, eligible.length - remaining - 1)].score,
+    );
+    final last = recentIds.lastOrNull;
+    final nonRepeating = [
+      for (final deal in eligible)
+        if (deal.score >= floor && deal.id != last) deal,
+    ];
+    if (nonRepeating.isEmpty) return null;
+    final reserved = nonRepeating.where((deal) => deal.score <= ceiling).toList();
+    final pool = reserved.isNotEmpty ? reserved : nonRepeating;
+    final fresh = pool.where((deal) => !recentIds.contains(deal.id)).toList();
+    final options = fresh.isNotEmpty ? fresh : pool;
+    final preferred = options.where((deal) => deal.mode == mode).toList();
+    final available = preferred.isNotEmpty ? preferred : options;
+    if (fresh.isEmpty) {
+      // Reusing an old eligible deal is preferable to a blank, lowering the
+      // difficulty, or giving the identical board twice in a row.
+      final oldest = available.reduce(
+        (a, b) => recentIds.indexOf(a.id) <= recentIds.indexOf(b.id) ? a : b,
+      );
+      return oldest.copyWith(block: block, rhythm: _rhythmAt(level));
+    }
     final index = recentIds.isEmpty || level == block
         ? min(level - 1, available.length - 1)
         : 0;

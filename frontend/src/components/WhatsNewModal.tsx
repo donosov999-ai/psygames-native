@@ -12,7 +12,8 @@ import { type WhatsNewEntry } from '@/src/constants/whatsNew';
 import { currentVersion, getSeenVersion, setSeenVersion } from '@/src/services/appUpdates';
 import { unreadReleaseNotes } from '@/src/services/releaseNotes';
 import { a11yModal } from '@/src/services/a11y';
-import { getMyFixedReports, markShown, type FixedReport } from '@/src/services/feedbackLoop';
+import { getMyFixedReports, markShown, markFixedSeen, type FixedReport } from '@/src/services/feedbackLoop';
+import { getMyDialog, type DialogBubble } from '@/src/services/feedbackDialog';
 
 export default function WhatsNewModal() {
   const { colors } = useTheme();
@@ -29,6 +30,7 @@ export default function WhatsNewModal() {
   // писал в пустоту: правки по его словам уезжали в Play, а он об этом не узнавал.
   // Пустой список — обычное дело (нет репортов / нет сети), блок просто не рисуется.
   const [mine, setMine] = React.useState<FixedReport[]>([]);
+  const [dialog, setDialog] = React.useState<DialogBubble[]>([]);
 
   React.useEffect(() => {
     // The mobile app owns the update history. Do not mount a web popup or
@@ -49,6 +51,7 @@ export default function WhatsNewModal() {
         setVisible(true);
         // Network is optional and must not delay the update notice or its acknowledgement.
         void getMyFixedReports().then((reports) => { if (active) setMine(reports); }).catch(() => {});
+        void getMyDialog().then((rows) => { if (active) setDialog(rows); }).catch(() => {});
       }
     })().catch(() => {});
     return () => { active = false; };
@@ -58,6 +61,9 @@ export default function WhatsNewModal() {
     setVisible(false);
     await setSeenVersion(currentVersion());
     void markShown(mine.map((r) => r.id)).catch(() => {});
+    // Серверное подтверждение показанных ответов — точным last_reply_at;
+    // ошибка сети не мешает закрытию.
+    void markFixedSeen(mine).catch(() => {});
   };
 
   if (!visible || inMobileShell || onFeedbackPage) return null;
@@ -88,20 +94,26 @@ export default function WhatsNewModal() {
             {/* Личный блок: его собственные слова и что по ним сделали. Стоит ПОСЛЕ
                 общего списка намеренно — сначала «что нового вообще», потом «а вот
                 это лично по твоей просьбе», так вторая часть читается как ответ. */}
-            {mine.length > 0 && (
-              <View style={[styles.mineBox, { borderColor: colors.primary }]}>
+            {(mine.length > 0 || dialog.length > 0) && (
+              <View testID="whats-new-personal" style={[styles.mineBox, { borderColor: colors.primary }]}>
                 <Text style={[styles.mineTitle, { color: colors.primary }]}>
-                  {'\u270D\uFE0F  '}{t('fixedByYourReport')}
+                  {'\u270D\uFE0F  '}{t(mine.length ? 'fixedByYourReport' : 'feedbackTabDialog')}
                 </Text>
-                {/* \u0411\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u043D\u043E\u0441\u0442\u044C \u2014 \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0434 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u043E\u043C, \u0434\u043E \u0446\u0438\u0442\u0430\u0442. \u0412\u043D\u0438\u0437\u0443 \u0431\u043B\u043E\u043A\u0430 \u043E\u043D\u0430
-                    \u0443\u0435\u0437\u0436\u0430\u043B\u0430 \u0437\u0430 \u043A\u0440\u0430\u0439 \u044D\u043A\u0440\u0430\u043D\u0430, \u0438 \u0447\u0435\u043B\u043E\u0432\u0435\u043A \u0435\u0451 \u043D\u0435 \u0432\u0438\u0434\u0435\u043B (\u0441\u043A\u0440\u0438\u043D \u043E\u0442 \u0412\u0430\u043B\u0438). */}
                 <Text style={[styles.mineIntro, { color: colors.textSecondary }]}>
                   {t('thanksForReports')}
                 </Text>
+                {dialog.filter((b) => b.fixedIn == null && b.text.trim()).slice(-6).map((b) => (
+                  <Text key={b.key} style={[b.who === 'me' ? styles.mineQuote : styles.mineFix, { color: b.who === 'me' ? colors.textSecondary : colors.text }]}>
+                    {b.who === 'me' ? `«${b.text.trim()}»` : `← ${b.text.trim()}`}
+                  </Text>
+                ))}
                 {mine.slice(0, 5).map((r) => (
                   <View key={r.id} style={styles.mineRow}>
                     <Text style={[styles.mineQuote, { color: colors.textSecondary }]} numberOfLines={3}>
                       «{r.message.trim()}»
+                    </Text>
+                    <Text style={[styles.mineFix, { color: colors.primary }]}>
+                      ✓ {t('fixedInThisUpdate')}
                     </Text>
                     <Text style={[styles.mineFix, { color: colors.text }]}>
                       → {r.fix_note}

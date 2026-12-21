@@ -30,9 +30,9 @@ void main() {
       final examples = await PuzzleSetupExamples.load(entry.key, rootBundle);
       for (final step in steps) {
         expect(
-          examples.forParams(step.params),
+          examples.forParams(step.previewKey),
           isNotNull,
-          reason: '${entry.key} ${step.params}',
+          reason: '${entry.key} ${step.previewKey}',
         );
       }
     }

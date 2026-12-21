@@ -356,3 +356,23 @@ void showLearningEmpty(BuildContext context) {
     context,
   )?.showSnackBar(SnackBar(content: Text(L.t('pgStudyNoWordsFitThisRound'))));
 }
+
+/// Честный конец доступной части курса анаграмм: контент закончился
+/// структурно, а не «не подобрался в этой партии». Не путать с
+/// [showLearningEmpty], которая предлагает вернуться позже.
+void showCourseEnd(BuildContext context) {
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text(L.t('anagramCourseEnd'))));
+}
+
+/// Пустая раздача курса: [courseEnd] — признак структурного конца доступной
+/// части; тогда объясняем конец курса, иначе оставляем прежнее сообщение.
+Future<void> showCourseEmpty(
+  BuildContext context,
+  Future<bool> courseEnd,
+) async {
+  final ended = await courseEnd;
+  if (!context.mounted) return;
+  ended ? showCourseEnd(context) : showLearningEmpty(context);
+}

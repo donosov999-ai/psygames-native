@@ -10,6 +10,9 @@ class CourseDraft {
     this.found = const [],
     this.opened = const {},
     this.solved = const {},
+    this.dealId,
+    this.trial,
+    this.solvedCount,
   });
 
   final List<int> picked;
@@ -17,11 +20,21 @@ class CourseDraft {
   final Map<String, int> opened;
   final Set<String> solved;
 
+  /// Раздача и позиция внутри неё: классика курса возобновляет то же слово,
+  /// а не первое. Поля опциональны: старые черновики без них читаются как
+  /// черновик текущего (нулевого) вопроса.
+  final String? dealId;
+  final int? trial;
+  final int? solvedCount;
+
   Map<String, Object> toJson() => {
     'picked': picked,
     'found': found,
     'opened': opened,
     'solved': solved.toList()..sort(),
+    'dealId': ?dealId,
+    'trial': ?trial,
+    'solvedCount': ?solvedCount,
   };
 
   static CourseDraft fromJson(Map<String, dynamic> json) => CourseDraft(
@@ -29,6 +42,9 @@ class CourseDraft {
     found: (json['found'] as List? ?? const []).cast<String>(),
     opened: Map<String, int>.from(json['opened'] as Map? ?? const {}),
     solved: (json['solved'] as List? ?? const []).cast<String>().toSet(),
+    dealId: json['dealId'] as String?,
+    trial: json['trial'] as int?,
+    solvedCount: json['solvedCount'] as int?,
   );
 }
 

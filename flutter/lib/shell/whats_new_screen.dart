@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'feedback_fab.dart' show FabRules;
+import 'feedback_personal.dart';
 import 'info_screens.dart' show ModelPage, circleBack;
 import 'ion_icon.dart';
 import 'l10n.dart';
@@ -32,6 +33,9 @@ class WhatsNewScreen extends StatefulWidget {
   @visibleForTesting
   static Future<Map<String, Object?>> Function() loadArchive =
       WhatsNewData.load;
+  @visibleForTesting
+  static Future<PersonalFeedback> Function(SharedState, String) loadPersonal =
+      fetchPersonalFeedback;
 
   @override
   State<WhatsNewScreen> createState() => _WhatsNewScreenState();
@@ -41,6 +45,9 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   bool _checking = false;
   Map<String, Object?>? _archive;
   String? _version;
+  PersonalFeedback _personal = const PersonalFeedback.empty();
+  String? _personalProfile;
+  int _personalGeneration = 0;
   bool _loadFailed = false;
   int _loadGeneration = 0;
   Timer? _loadDeadline;
@@ -48,6 +55,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   @override
   void initState() {
     super.initState();
+    _personalProfile = widget.state?.activeProfile;
     widget.state?.writes.addListener(_changed);
     if (widget.state != null) _load();
   }
@@ -59,14 +67,47 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
       oldWidget.state?.writes.removeListener(_changed);
       widget.state?.writes.addListener(_changed);
       _loadGeneration++;
+      _personalGeneration++;
+      _personal = const PersonalFeedback.empty();
+      _personalProfile = widget.state?.activeProfile;
       _loadDeadline?.cancel();
       _loadDeadline = null;
-      if (widget.state != null && _archive == null) _load();
+      if (widget.state != null) {
+        if (_archive == null) _load();
+        if (_version != null) _loadPersonal();
+      }
     }
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final profile = widget.state?.activeProfile;
+    if (profile == _personalProfile) {
+      setState(() {});
+      return;
+    }
+    setState(() {
+      _personalProfile = profile;
+      _personal = const PersonalFeedback.empty();
+    });
+    _loadPersonal();
+  }
+
+  Future<void> _loadPersonal() async {
+    final state = widget.state;
+    if (state == null) return;
+    final generation = ++_personalGeneration;
+    final profile = state.activeProfile;
+    try {
+      final version = _version ?? await WhatsNewScreen.appVersion();
+      final personal = await WhatsNewScreen.loadPersonal(state, version);
+      if (!mounted ||
+          generation != _personalGeneration ||
+          profile != state.activeProfile) {
+        return;
+      }
+      setState(() => _personal = personal);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -93,6 +134,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
         _archive = values[0] as Map<String, Object?>;
         _version = values[1] as String;
       });
+      _loadPersonal();
     } catch (_) {
       if (mounted && generation == _loadGeneration) {
         setState(() => _loadFailed = true);
@@ -108,6 +150,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   @override
   void dispose() {
     _loadGeneration++;
+    _personalGeneration++;
     _loadDeadline?.cancel();
     _loadDeadline = null;
     widget.state?.writes.removeListener(_changed);
@@ -192,6 +235,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
           for (final e in (m['entries'] as List? ?? const []))
             (e as Map).cast<String, Object?>(),
         ];
+        final personal = personalFeedbackModel(_personal);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -276,6 +320,11 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
                           ),
                         ),
                       ),
+                      if (personal != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _personalCard(personal, web, primary),
+                        ),
                       for (final e in entries)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -370,6 +419,89 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
             child: page,
           );
   }
+}
+
+Widget _personalCard(Map<String, Object?> data, WebColors web, Color primary) {
+  final dialog = [
+    for (final row in (data['dialog'] as List? ?? const []))
+      (row as Map).cast<String, Object?>(),
+  ];
+  final fixed = [
+    for (final row in (data['fixed'] as List? ?? const []))
+      (row as Map).cast<String, Object?>(),
+  ];
+  return Container(
+    key: const ValueKey('whats-new-personal'),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: web.surface,
+      border: Border.all(color: primary),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Text(
+          _s(data['title']),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: primary,
+          ),
+        ),
+        Text(
+          _s(data['thanks']),
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 17 / 12.5,
+            color: web.textSecondary,
+          ),
+        ),
+        for (final row in dialog) ...[
+          if (_s(row['message']).isNotEmpty)
+            Text(
+              '«${_s(row['message'])}»',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 17 / 12.5,
+                fontStyle: FontStyle.italic,
+                color: web.textSecondary,
+              ),
+            ),
+          if (row['reply'] != null)
+            Text(
+              '← ${_s(row['reply'])}',
+              style: TextStyle(fontSize: 13, height: 18 / 13, color: web.text),
+            ),
+        ],
+        for (final row in fixed) ...[
+          if (_s(row['message']).isNotEmpty)
+            Text(
+              '«${_s(row['message'])}»',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 17 / 12.5,
+                fontStyle: FontStyle.italic,
+                color: web.textSecondary,
+              ),
+            ),
+          Text(
+            '✓ ${_s(data['fixedLabel'])}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: primary,
+            ),
+          ),
+          Text(
+            _s(row['note']),
+            style: TextStyle(fontSize: 13, height: 18 / 13, color: web.text),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 String _s(Object? v) => v == null ? '' : '$v';

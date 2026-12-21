@@ -25,6 +25,40 @@ test('new playable word wheel is exposed to the shared generator once', () => {
   assert.equal(result.filter(stage => stage.key === added).length, 1);
 });
 
+test('every stage carries a deterministic content fingerprint', () => {
+  const rows = languageTrailInventory(source(), vocabulary);
+  for (const row of rows) {
+    assert.match(row.fingerprint, /^[0-9a-f]{64}$/);
+  }
+  assert.deepEqual(languageTrailInventory(source(), vocabulary), rows);
+});
+
+test('swapping bread for house under the same ID changes only its fingerprint', () => {
+  const before = languageTrailInventory(source(), vocabulary);
+  const tampered = source();
+  const level = tampered.modes.anagrams.find(row => row.id === 'market-labels');
+  level.words = level.words.map(word => word === 'bread' ? 'house' : word);
+  const after = languageTrailInventory(tampered, vocabulary);
+  const position = ({key, block, order}) => ({key, block, order});
+  assert.deepEqual(after.map(position), before.map(position));
+  const moved = 'anagrams/regular/market-labels';
+  const changed = after.filter((row, index) =>
+    row.fingerprint !== before[index].fingerprint).map(row => row.key);
+  assert.deepEqual(changed, [moved]);
+});
+
+test('editing a published translation changes the fingerprint under the same ID', () => {
+  const before = languageTrailInventory(source(), vocabulary);
+  const edited = vocabulary.map(row =>
+    row.en === 'bread' ? {...row, ru: 'булка'} : row);
+  const after = languageTrailInventory(source(), edited);
+  const moved = 'anagrams/regular/market-labels';
+  assert.notEqual(
+    after.find(row => row.key === moved).fingerprint,
+    before.find(row => row.key === moved).fingerprint,
+  );
+});
+
 test('duplicating a key or providing unknown vocabulary fails', () => {
   const duplicate = source();
   duplicate.modes.cloze.push(duplicate.modes.cloze[0]);

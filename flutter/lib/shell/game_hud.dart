@@ -10,6 +10,9 @@ import 'l10n.dart';
 
 enum HudPriority { essential, normal, secondary }
 
+/// Смысл показателя HUD, когда его подпись зависит от вида запуска.
+enum HudMeaning { unspecified, level, trailStep }
+
 class HudItem {
   const HudItem({
     this.key,
@@ -19,6 +22,7 @@ class HudItem {
     this.priority,
     this.widthSample,
     this.displayValue,
+    this.meaning = HudMeaning.unspecified,
   });
 
   final Key? key;
@@ -33,6 +37,37 @@ class HudItem {
 
   /// Stable widest value for this round, not the current counter value.
   final String? widthSample;
+
+  /// Meaning of the indicator. A trail-step launch relabels [HudMeaning.level]
+  /// (or an unspecified item whose label is the shared "level" string) without
+  /// touching the game that produced it.
+  final HudMeaning meaning;
+}
+
+/// HUD of a trail-step launch: the game's own level indicator becomes the
+/// trail step. With [trailPosition] <= 0 the items are returned unchanged.
+List<HudItem> hudItemsForLaunch(
+  List<HudItem> items, {
+  required int trailPosition,
+}) {
+  if (trailPosition <= 0) return items;
+  return [
+    for (final item in items)
+      if (item.meaning == HudMeaning.level ||
+          (item.meaning == HudMeaning.unspecified &&
+              item.label == L.t('level')))
+        HudItem(
+          key: item.key,
+          label: L.t('trailStep'),
+          value: '$trailPosition',
+          icon: item.icon,
+          priority: item.priority,
+          widthSample: item.widthSample,
+          meaning: HudMeaning.trailStep,
+        )
+      else
+        item,
+  ];
 }
 
 /// One row: standard spacing → compact spacing → compact + overflow.
@@ -64,7 +99,9 @@ class _GameHudState extends State<GameHud> {
   String _sample(HudItem item) {
     if (item.widthSample case final sample?) return sample;
     if (item.displayValue case final compact?) return compact;
-    if (item.label == L.t('round') || item.label == L.t('level')) {
+    if (item.label == L.t('round') ||
+        item.label == L.t('level') ||
+        item.meaning == HudMeaning.trailStep) {
       return '88/88';
     }
     if (item.label == L.t('time') || item.label == L.t('timeLeftLabel')) {

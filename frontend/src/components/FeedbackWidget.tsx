@@ -77,7 +77,7 @@ const KINDS: { key: FeedbackKind; emoji: string; labelKey: string }[] = [
  * Снимок нативного экрана снимает оболочка (страница под ним устарела) и отдаёт адресом — `open`.
  */
 const HOST_FEEDBACK = '#feedback';
-const HOST_ACTIONS = ['open', 'close', 'tab', 'kind', 'text', 'record', 'drop', 'play', 'attach', 'send', 'sendSilent', 'sendShort', 'clearError'] as const;
+const HOST_ACTIONS = ['open', 'close', 'tab', 'kind', 'text', 'repeat', 'record', 'drop', 'play', 'attach', 'send', 'sendSilent', 'sendShort', 'clearError'] as const;
 type FeedbackSrc = { screen: string; params: Record<string, string> };
 
 /** Игра отзыва по экрану: `/games/<id>` → id; не игра — undefined. */
@@ -102,6 +102,7 @@ export default function FeedbackWidget() {
   const hosted = hostDrawsScreen(HOST_FEEDBACK);
   /** Экран, с которого оболочка открыла форму (нативная вкладка или игра); null — открыта здесь. */
   const [hostSource, setHostSource] = React.useState<FeedbackSrc | null>(null);
+  const [hostMetadata, setHostMetadata] = React.useState<Record<string, unknown> | null>(null);
   const src = hostSource ?? source;
   // Крошка навигации: каждый экран — шаг траектории репорта (steps, §3.1).
   React.useEffect(() => { if (pathname) pushCrumb(`screen ${pathname}`); }, [pathname]);
@@ -117,11 +118,12 @@ export default function FeedbackWidget() {
   const [tab, setTab] = React.useState<'form' | 'dialog'>('form');
   const [dialog, setDialog] = React.useState<DialogBubble[] | null>(null);
   React.useEffect(() => {
+    setDialog(null);
     if (!open || tab !== 'dialog') return;
     let alive = true;
     getMyDialog().then((d) => { if (alive) setDialog(d); }).catch(() => { if (alive) setDialog([]); });
     return () => { alive = false; };
-  }, [open, tab]);
+  }, [open, tab, profile.id]);
 
   /**
    * ПЕРЕТАСКИВАНИЕ КНОПКИ. Просьба тестировщика 17.07.2026: «Кнопку чата для
@@ -216,6 +218,8 @@ export default function FeedbackWidget() {
   }, [open]);
   const [kind, setKind] = React.useState<FeedbackKind>('confusion');
   const [text, setText] = React.useState('');
+  const [reproduction, setReproduction] = React.useState('');
+  const [reproductionSeq, setReproductionSeq] = React.useState(0);
   const [shot, setShot] = React.useState<Blob | null>(null);
   // v1.166 (идея Дениса «нажал и записал: нихуя не понимаю что делать»):
   // голосовая заметка РЯДОМ с текстом. Валя диктует всё голосом, и до нас
@@ -431,7 +435,11 @@ export default function FeedbackWidget() {
    * @param from экран, с которого открыла оболочка; null — открыта здесь (кнопка, окно правил).
    * @param shotUrl снимок нативного экрана от оболочки — страница под ним устарела.
    */
-  const openSheet = async (from: FeedbackSrc | null = null, shotUrl: string | null = null) => {
+  const openSheet = async (
+    from: FeedbackSrc | null = null,
+    shotUrl: string | null = null,
+    metadata: Record<string, unknown> | null = null,
+  ) => {
     if (capturing) return;                 // защита от дабл-тапа во время съёмки
     setCapturing(true);
     // This WebView cannot capture the native board behind it. Do not attach a
@@ -441,6 +449,7 @@ export default function FeedbackWidget() {
     setCapturing(false);
     setShot(s);
     setHostSource(from);
+    setHostMetadata(metadata);
     setSendError(null);
     const gid = feedbackGameId((from ?? source).screen);
     // Читаем сохранённый уровень запущенной игры по тому же ключу, что и
@@ -491,11 +500,17 @@ export default function FeedbackWidget() {
 
   // Окно под оболочкой: нажатия её формы — сюда, всё решает та же логика, что у разметки ниже.
   hostActsRef.current = {
-    open: (route, shotUrl, gameState) => {
+    open: (route, shotUrl, gameState, metadata) => {
       // Живое состояние партии из шапки нативной игры (уровень, счётчики) — в `game_state` отчёта
       // (задача 75348e44). Без игры приходит null: прежний снимок не должен уехать в чужой отзыв.
       publishFeedbackGameState(gameState && typeof gameState === 'object' && !Array.isArray(gameState) ? { ...(gameState as Record<string, unknown>), source: 'native-shell' } : null);
-      void openSheet(typeof route === 'string' && route ? sourceOfRoute(route) : null, typeof shotUrl === 'string' && shotUrl ? shotUrl : null);
+      void openSheet(
+        typeof route === 'string' && route ? sourceOfRoute(route) : null,
+        typeof shotUrl === 'string' && shotUrl ? shotUrl : null,
+        metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+          ? { ...(metadata as Record<string, unknown>) }
+          : null,
+      );
     },
     close: () => setOpen(false),
     tab: (id) => { if (id === 'form' || id === 'dialog') setTab(id); },
@@ -504,6 +519,11 @@ export default function FeedbackWidget() {
       if (typeof v !== 'string') return;
       setText(v);
       if (typeof seq === 'number') setTextSeq(seq);
+    },
+    repeat: (v, seq) => {
+      if (typeof v !== 'string') return;
+      setReproduction(v);
+      if (typeof seq === 'number') setReproductionSeq(seq);
     },
     record: () => { void toggleRecord(); },
     drop: () => dropNote(),
@@ -521,6 +541,7 @@ export default function FeedbackWidget() {
   hostModelRef.current = hosted ? feedbackModel({
     open, capturing, tab, dialog, sent, outcome,
     who: t('profileName_' + profile.id), gameId, level, kind, text, textSeq,
+    reproduction, reproductionSeq,
     canRec: canRecord(), rec, lvl, note, micDenied, micSilent, askSilent, askShort, ceilingHit, playing,
     shot: !!shot, attachShot, sending, sendError, t, colors,
   }) : null;
@@ -594,6 +615,8 @@ export default function FeedbackWidget() {
         profile: profile.id, profileName: profile.display_name,
         level,
         route_params: параметрыЭкранаДляОтзыва(hostSource ? hostSource.params : pathname === '/feedback' ? source.params : параметрыЭкрана),
+        ...(reproduction.trim() ? { reproduction: reproduction.trim().slice(0, 4000) } : {}),
+        ...(hostMetadata ?? {}),
       },
     });
     sendingRef.current = false;
@@ -604,6 +627,7 @@ export default function FeedbackWidget() {
       setOutcome(res);
       setSent(true);
       setText('');   // единственное место, где черновик стирается — после доставки
+      setReproduction('');
       setNote(null); setMicSilent(false); setSilentAck(false); setCeilingHit(false);
       /**
        * 🔴 СОГЛАСИЕ УМИРАЕТ ВМЕСТЕ СО СВОИМ СООБЩЕНИЕМ. Без этой строки повтор
@@ -743,6 +767,16 @@ export default function FeedbackWidget() {
                       {t('feedbackAudioLost')}
                     </Text>
                   )}
+                  {outcome?.shotSent && (
+                    <Text style={[styles.outcomeLine, { color: colors.textSecondary }]}>
+                      📷 {t('feedbackShotSent')}
+                    </Text>
+                  )}
+                  {outcome?.shotLost && (
+                    <Text style={[styles.outcomeLine, { color: '#e0574a' }]}>
+                      {t('feedbackShotLost')}
+                    </Text>
+                  )}
                 </View>
               ) : (
                 <>
@@ -796,6 +830,17 @@ export default function FeedbackWidget() {
                     placeholderTextColor={colors.textSecondary}
                     style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
                   />
+
+                  {kind === 'bug' && (
+                    <TextInput
+                      value={reproduction}
+                      onChangeText={setReproduction}
+                      multiline
+                      placeholder={t('feedbackRepeatPlaceholder')}
+                      placeholderTextColor={colors.textSecondary}
+                      style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
+                    />
+                  )}
 
                   {canRecord() && (
                     <View style={{ gap: 6 }}>
@@ -910,22 +955,22 @@ export default function FeedbackWidget() {
                     </View>
                   )}
 
-                  {shot && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      onPress={() => setAttachShot((v) => !v)}
-                      style={[styles.shotRow, { borderColor: colors.border }]}
-                    >
-                      <Ionicons
-                        name={attachShot ? 'checkbox' : 'square-outline'}
-                        size={20}
-                        color={attachShot ? '#22c55e' : colors.textSecondary}
-                      />
-                      <Text style={{ color: colors.text, fontSize: 13, flex: 1 }}>
-                        {t('feedbackAttachShot')}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !shot, checked: attachShot }}
+                    disabled={!shot}
+                    onPress={() => setAttachShot((v) => !v)}
+                    style={[styles.shotRow, { borderColor: colors.border }]}
+                  >
+                    <Ionicons
+                      name={attachShot ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={attachShot ? '#22c55e' : colors.textSecondary}
+                    />
+                    <Text style={{ color: colors.text, fontSize: 13, flex: 1 }}>
+                      {shot ? t('feedbackAttachShot') : t('feedbackShotUnavailable')}
+                    </Text>
+                  </TouchableOpacity>
 
                 </>
               )}
@@ -1126,7 +1171,8 @@ const styles = StyleSheet.create({
 function feedbackModel(a: {
   open: boolean; capturing: boolean; tab: 'form' | 'dialog'; dialog: DialogBubble[] | null; sent: boolean;
   outcome: SendResult | null; who: string; gameId?: string; level: number | null; kind: FeedbackKind; text: string;
-  textSeq: number; canRec: boolean; rec: Recorder | null; lvl: { sec: number; level: number; peak: number };
+  textSeq: number; reproduction: string; reproductionSeq: number;
+  canRec: boolean; rec: Recorder | null; lvl: { sec: number; level: number; peak: number };
   note: VoiceNote | null; micDenied: boolean; micSilent: boolean; askSilent: boolean; askShort: boolean;
   ceilingHit: boolean; playing: boolean; shot: boolean; attachShot: boolean; sending: boolean;
   sendError: string | null; t: (k: string) => string; colors: { primary: string };
@@ -1164,6 +1210,8 @@ function feedbackModel(a: {
       title: a.outcome?.queued ? t('feedbackQueued') : t('feedbackThanks'),
       audioSent: a.outcome?.audioSent ? `🎤 ${t('feedbackAudioSent')}` : null,
       audioLost: a.outcome?.audioLost ? t('feedbackAudioLost') : null,
+      shotSent: a.outcome?.shotSent ? `📷 ${t('feedbackShotSent')}` : null,
+      shotLost: a.outcome?.shotLost ? t('feedbackShotLost') : null,
     } : null,
     form: !form ? null : {
       ctx: [
@@ -1177,6 +1225,13 @@ function feedbackModel(a: {
       text: a.text,
       textSeq: a.textSeq,
       placeholder: t('feedbackPlaceholder'),
+      repeat: a.kind === 'bug' ? {
+        label: t('feedbackRepeatLabel'),
+        placeholder: t('feedbackRepeatPlaceholder'),
+        text: a.reproduction,
+        textSeq: a.reproductionSeq,
+        optional: true,
+      } : null,
       voice: !a.canRec ? null : {
         button: {
           label: rec
@@ -1203,7 +1258,12 @@ function feedbackModel(a: {
         silent: a.micSilent && !a.micDenied && !a.askSilent ? silentText : null,
         check: note && !rec && !a.micSilent ? t('voiceCheckHint') : null,
       },
-      shot: a.shot ? { label: t('feedbackAttachShot'), on: a.attachShot } : null,
+      shot: {
+        label: t('feedbackAttachShot'),
+        on: a.attachShot,
+        available: a.shot,
+        unavailable: a.shot ? null : t('feedbackShotUnavailable'),
+      },
     },
     footer: !form ? null : a.askSilent ? {
       mode: 'choice',

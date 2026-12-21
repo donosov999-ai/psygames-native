@@ -60,6 +60,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
   LangNames _names = LangNames.empty;
   bool _busy = false;
   bool _empty = false;
+  bool _courseEnd = false;
 
   @override
   void initState() {
@@ -70,12 +71,32 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
     _target = widget.kind == AnagramCourseKind.native
         ? _base
         : (_base == 'en' ? 'es' : 'en');
-    if (_target == _second) _second = _target == 'es' ? 'de' : 'es';
+    _normalizeLanguages();
     _ladder = _newLadder();
     _load();
     LangNames.load().then((names) {
       if (mounted) setState(() => _names = names);
     });
+  }
+
+  /// Тройка языков курса обязана оставаться различной: у foreign target ≠ base,
+  /// а second ≠ обоим, пока есть доступный язык. Уже валидный выбор не трогаем.
+  void _normalizeLanguages() {
+    if (widget.kind == AnagramCourseKind.native) {
+      _target = _base;
+      return;
+    }
+    if (_target == _base) {
+      _target = _base == 'en' ? 'es' : 'en';
+    }
+    if (_second == _base || _second == _target) {
+      final preferred = _target == 'es' ? 'de' : 'es';
+      _second = preferred != _base && preferred != _target
+          ? preferred
+          : _languages.firstWhere(
+              (language) => language != _base && language != _target,
+            );
+    }
   }
 
   AnagramCourseConfig get _config => AnagramCourseConfig(
@@ -93,8 +114,12 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
   Future<void> _load() => _ladder.load();
 
   Future<void> _changed(VoidCallback change) async {
-    setState(change);
+    setState(() {
+      change();
+      _normalizeLanguages();
+    });
     _empty = false;
+    _courseEnd = false;
     _ladder = _newLadder();
     await _load();
     if (mounted) setState(() {});
@@ -138,11 +163,16 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
       final config = _config..validate();
       final content = await AnagramCourseContent.load(config);
       final deal = await content.deal(_ladder.level);
-      if (!mounted) return;
       if (deal == null) {
-        setState(() => _empty = true);
+        final courseEnd = await content.isTerminal(_ladder.level);
+        if (!mounted) return;
+        setState(() {
+          _empty = true;
+          _courseEnd = courseEnd;
+        });
         return;
       }
+      if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => anagramCourseGame(widget.state, config, deal),
@@ -194,13 +224,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
               langs: _languages,
               value: _base,
               label: _names.label,
-              onChanged: (language) => _changed(() {
-                _base = language;
-                if (_target == _base) {
-                  _target = _base == 'en' ? 'es' : 'en';
-                }
-                if (_second == _base) _second = _target == 'es' ? 'de' : 'es';
-              }),
+              onChanged: (language) => _changed(() => _base = language),
             ),
             const SizedBox(height: 12),
           ],
@@ -215,10 +239,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
             ],
             value: _target,
             label: _names.label,
-            onChanged: (language) => _changed(() {
-              _target = language;
-              if (_second == _target) _second = _target == 'es' ? 'de' : 'es';
-            }),
+            onChanged: (language) => _changed(() => _target = language),
           ),
           if (widget.kind == AnagramCourseKind.foreign) ...[
             SwitchListTile(
@@ -244,7 +265,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Text(
-                L.t('pgStudyNoWordsFitThisRound'),
+                L.t(_courseEnd ? 'anagramCourseEnd' : 'pgStudyNoWordsFitThisRound'),
                 key: const Key('anagram-course-empty'),
                 textAlign: TextAlign.center,
               ),

@@ -88,6 +88,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   bool _learningBusy = false;
   bool _learningMultilingual = false;
   bool _noLearningWords = false;
+  bool _courseEnded = false;
   AnagramCourseContent? _courseContent;
   AnagramDeal? _courseDeal;
 
@@ -144,6 +145,8 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     if (courseConfig != null) {
       final content = await AnagramCourseContent.load(courseConfig);
       final deal = await content.deal(_ladder.level);
+      final courseEnded =
+          deal == null && await content.isTerminal(_ladder.level);
       if (!mounted) return;
       setState(() {
         _bank = bank;
@@ -151,6 +154,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         _courseContent = content;
         _courseDeal = deal;
         _noLearningWords = deal == null;
+        _courseEnded = courseEnded;
       });
       _nextWord();
       await _restoreCourseDraft();
@@ -238,9 +242,12 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       if (widget.courseConfig != null) {
         final deal = _courseDeal;
         if (deal == null) {
+          final courseEnded = await _courseContent!.isTerminal(_ladder.level);
+          if (!mounted) return;
           setState(() {
             _started = false;
             _noLearningWords = true;
+            _courseEnded = courseEnded;
           });
           return;
         }
@@ -509,14 +516,27 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     final config = widget.courseConfig;
     final deal = _courseDeal;
     if (config == null || deal == null) return;
-    final draft = await CourseDraftStore(widget.state)
-        .load(config, deal.mode, _ladder.level);
-    if (!mounted || draft == null || _round == null) return;
-    final count = _round!.letters.length;
+    final draft = await CourseDraftStore(
+      widget.state,
+    ).load(config, deal.mode, _ladder.level);
+    if (!mounted || draft == null) return;
+    // Черновик чужой раздачи не применяем: вопросы в ней другие.
+    if (draft.dealId != null && draft.dealId != deal.id) return;
+    final trial = (draft.trial ?? 0).clamp(0, deal.targets.length - 1);
     setState(() {
+      _trial = trial;
+      _solved = draft.solvedCount ?? 0;
+      _round = anagramCourseRound(deal, trial);
       _picked
         ..clear()
-        ..addAll(draft.picked.where((index) => index >= 0 && index < count));
+        ..addAll(
+          draft.picked.where(
+            (index) => index >= 0 && index < _round!.letters.length,
+          ),
+        );
+      _revealed = 0;
+      _wrong = false;
+      _secLeft = _level.wordSec;
     });
   }
 
@@ -528,7 +548,12 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       config,
       deal.mode,
       _ladder.level,
-      CourseDraft(picked: List.of(_picked)),
+      CourseDraft(
+        picked: List.of(_picked),
+        dealId: deal.id,
+        trial: _trial,
+        solvedCount: _solved,
+      ),
     );
   }
 
@@ -640,7 +665,9 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       } else {
         await _ladder.fail();
       }
-      if (passed && widget.courseConfig != null) {
+      if (widget.courseConfig != null) {
+        // Раунд завершён — победой или проигрышем: черновик середины партии
+        // не должен её пережить, иначе «Ещё раз» восстановит конец раздачи.
         await CourseDraftStore(widget.state)
             .clear(widget.courseConfig!, AnagramMode.classic, played);
       }
@@ -660,33 +687,50 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       _nextBilingualStep();
     } else {
       _nextWord();
+      // Переход к следующему слову раздачи фиксируем сразу: при повторном
+      // входе курс обязан продолжить с этого вопроса, а не с первого.
+      unawaited(_saveCourseDraft());
     }
   }
 
   Future<void> _continueAfterOutcome() async {
     final outcome = _roundOutcome;
     if (_finishing || outcome == null) return;
+    // Двойное «Далее» не должно продолжать курс дважды: исход забирается
+    // синхронно, до первого await; повторный вызов выходит по _finishing.
+    setState(() => _finishing = true);
     if (!outcome.counted || _ladder.lastUnlock?.from != outcome.played) {
       _ladder.selectForSetup(outcome.played);
     }
     LessonUsed.reset();
     if (widget.courseConfig != null) {
+      final config = widget.courseConfig!;
+      if (await continueAnagramCourse(
+        context,
+        widget.state,
+        config,
+        _courseContent!,
+        _ladder.level,
+      )) {
+        return;
+      }
+      if (!mounted) return;
       setState(() {
+        _finishing = false;
         _roundOutcome = null;
         _started = false;
         _round = null;
         _trial = 0;
         _solved = 0;
         _hintsLeft = _hintsPerGame;
+        _courseDeal = null;
       });
-      final deal = await _courseContent!.deal(_ladder.level);
-      if (!mounted) return;
-      setState(() => _courseDeal = deal);
       await _start();
       return;
     }
     if (_trailMode || languageLearningPilot) {
       setState(() {
+        _finishing = false;
         _roundOutcome = null;
         _started = false;
         _round = null;
@@ -695,7 +739,6 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       return;
     }
     if (_bilingualActive) {
-      setState(() => _finishing = true);
       try {
         await _startBilingual();
       } finally {
@@ -709,6 +752,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       return;
     }
     setState(() {
+      _finishing = false;
       _roundOutcome = null;
       _trial = 0;
       _solved = 0;
@@ -872,7 +916,11 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    L.t('pgStudyNoWordsFitThisRound'),
+                    L.t(
+                      _courseEnded
+                          ? 'anagramCourseEnd'
+                          : 'pgStudyNoWordsFitThisRound',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -904,15 +952,18 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
           onBilingual: (value) => setState(() {
             _bilingual = value;
             _noLearningWords = false;
+            _courseEnded = false;
           }),
           onSecondLang: (value) => setState(() {
             _secondLang = value;
             _noLearningWords = false;
+            _courseEnded = false;
           }),
           onHints: (value) => setState(() => _hintsOn = value),
           onTheme: (value) => setState(() {
             _theme = value;
             _noLearningWords = false;
+            _courseEnded = false;
             if (!languageLearningPilot) {
               _game = _classicGame();
               _round = _game!.next();
@@ -924,6 +975,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
             setState(() {
               _draftLanguage.value = lang;
               _noLearningWords = false;
+            _courseEnded = false;
             });
           },
           onLevel: (level) {
@@ -931,6 +983,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
             setState(() {
               _ladder.selectForSetup(level);
               _noLearningWords = false;
+            _courseEnded = false;
               if (!languageLearningPilot) _game = _classicGame();
             });
             if (!languageLearningPilot) _nextWord();

@@ -41,6 +41,8 @@ import 'lesson.dart';
 import 'mistakes.dart';
 import 'ladder.dart';
 import 'size_ladder.dart';
+import 'soft_entry.dart';
+import 'soft_entry_demo.dart';
 import 'slide_fixed_boards.dart';
 import 'step_title.dart';
 import 'sprite_atlas.dart';
@@ -101,6 +103,27 @@ class PuzzlesScreen extends StatefulWidget {
   /// draw() подряд у «Куба», «Инерции», «Сети» не совпадают).
   @visibleForTesting
   static TathamEngine? debugEngine;
+
+  /// Режимы, где второе действие — заметки в клетке (карандаш автора):
+  /// подпись «Пометки» и значок карандаша на всех путях, механика не меняется
+  /// (отзыв 21.12.2026, эталон — множественное, как в Судоку). У «Карты» тот же
+  /// ключ второго действия, но жест штрихует целую область — она осознанно
+  /// остаётся «Карандашом».
+  static const pencilNotesModes = {'Solo', 'Towers', 'Unequal', 'Keen', 'Undead'};
+
+  /// Второе действие режима — заметки в клетке, а не штриховка области («Карта»).
+  static bool pencilNotes(PuzzleMode mode) =>
+      mode.secondKey == 'puzzleSecondPencil' &&
+      pencilNotesModes.contains(mode.engineName);
+
+  /// Подпись второго действия в панели под доской; `null` — действия нет.
+  static String? auxSecondLabelKey(PuzzleMode mode) =>
+      pencilNotes(mode) ? 'sudokuPencilMode' : mode.touchSecondKey;
+
+  /// Подпись второй кнопки курсорного пульта.
+  static String padSecondLabelKey(PuzzleMode mode) => pencilNotes(mode)
+      ? 'sudokuPencilMode'
+      : (mode.secondPickKey ?? mode.secondKey ?? 'puzzleSecondAction');
 }
 
 class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserver {
@@ -162,6 +185,31 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   int? _lastSavedPos;
   bool _lastSavedLesson = false;
   bool _lastSavedSecond = false;
+
+  /*
+   * 🔴 МЯГКИЙ ВХОД — ОДИН ШАГ ТРОПЫ ИЗ ФАЗ (контракт от 21.12.2026).
+   *
+   * Новая механика открывается фазами одного шага: показ одного хода на
+   * учебном фрагменте → самостоятельная тренировка → зачётная доска. Пока идёт
+   * подготовка, лестница, звёзды, отчёт о партии, генератор исходов и номер
+   * шага о ней не узнают; ровно один исход даёт самостоятельная зачётная доска.
+   * Фаза и раздача сохраняются своей версией в [_softResume] — старые записи
+   * `puzzles_native_*` не читаются и не перепривязываются, а доказанно
+   * освоивших отметка [SoftEntryPlan.doneKey] назад не возвращает.
+   */
+  SoftEntryPlan? _softEntry;
+  int _softPhase = 0;
+  ResumeStore? _softResume;
+
+  /// Подготовительная доска решена — ждём «Дальше» без исхода и без звёзд.
+  bool _softPhaseDone = false;
+
+  /// Доска, реально розданная сейчас: у фазы подготовки она мельче первой
+  /// ступени лестницы, и подпись/HUD обязаны показывать честный размер.
+  PuzzleStep? _liveStep;
+
+  /// Хранилище незаконченной попытки: у мягкого входа своё, версионированное.
+  ResumeStore? get _activeResume => _softEntry != null ? _softResume : _resume;
 
   /*
    * 🔴 ТЕНЬ ГЕНЕРАТОРА НА ВСЕ 42 РЕЖИМА (звено 2 цепочки генератора, задача 543d853c).
@@ -313,6 +361,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         debugPrint('[Puzzles] Could not recover trail credit: ${error.runtimeType}');
       }
     }
+    final ordinaryStars = await levelStore.readStars(_mode.levelKey);
+    final introStars = _progressKey == _mode.levelKey
+        ? ordinaryStars
+        : await levelStore.readStars(_progressKey);
+    _activateSoftEntry(alreadyWon: ordinaryStars.values.any((n) => n > 0) ||
+        introStars.values.any((n) => n > 0));
   }
 
   Future<void> _openRegularLevels() async {
@@ -408,14 +462,16 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     if (mounted) _refresh();
   }
 
-  String get _resumeScope => widget.fixedTask?.id ?? 'level:$_dealLevel';
+  String get _resumeScope => _softEntry != null
+      ? 'soft:$_softPhase'
+      : widget.fixedTask?.id ?? 'level:$_dealLevel';
 
   Map<String, Object?>? _readResume() =>
-      widget.state.activeProfile == _profile ? _resume?.peek() : null;
+      widget.state.activeProfile == _profile ? _activeResume?.peek() : null;
 
   void _saveResume({bool forceClock = false}) {
     final engine = _engine;
-    final resume = _resume;
+    final resume = _activeResume;
     if (engine == null || resume == null ||
         widget.state.activeProfile != _profile || _pointer != null ||
         _resultRecorded || _solverUsed) {
@@ -447,18 +503,130 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   }
 
   void _clearResume() {
-    if (_readResume()?['scope'] == _resumeScope) {
-      unawaited(_resume!.clear().onError((Object _, StackTrace _) {}));
+    final resume = _activeResume;
+    if (resume != null && _readResume()?['scope'] == _resumeScope) {
+      unawaited(resume.clear().onError((Object _, StackTrace _) {}));
     }
   }
+
+  /// Вход в новую механику идёт фазами одного шага: показ хода → тренировка →
+  /// зачёт. Условия — именно ПЕРВЫЙ контакт: зачётная ступень ещё впереди,
+  /// переигровки нет, доказанного освоения нет. Пробы с явным зерном мягкий
+  /// вход не включают: им нужна предсказуемая доска, а не фазы.
+  void _activateSoftEntry({required bool alreadyWon}) {
+    _softEntry = null;
+    _softResume = null;
+    _softPhase = 0;
+    _softPhaseDone = false;
+    final plan = tathamSoftEntry(_mode.engineName);
+    final fixed = widget.fixedTask;
+    // A published first guest board remains the scored phase verbatim. Later
+    // published boards are not relabelled as starters or replaced by a seed.
+    final fixedOpening = GamePreset.isTransit && fixed?.level == 1;
+    final personal = int.tryParse(widget.state.get(SharedState.levelKey(_mode.levelKey, _profile)) ?? '');
+    // У режимов без лестницы размеров мягкий вход живёт первой ступенью их
+    // обычного трека: каталог — единственный список таких механик, поэтому
+    // отдельных веток по хабам машине не нужно.
+    final introTrack = _usingSizeLadder ||
+        GamePreset.sudokuTrailIntro ||
+        fixedOpening ||
+        puzzleSizeLadder(_mode.engineName).isEmpty;
+    if (plan == null ||
+        alreadyWon ||
+        GamePreset.isWarmup ||
+        (fixed != null && !fixedOpening) ||
+        (GamePreset.isTransit && (personal ?? 1) > 1) ||
+        widget.seed != null ||
+        !introTrack ||
+        _ladder.level != plan.scoredLadderLevel ||
+        _ladder.isReplay ||
+        _resume?.peek()?['scope'] == (fixed?.id ?? 'level:${_ladder.level}') ||
+        widget.state.get(plan.doneKey(_profile)) == '1') {
+      return;
+    }
+    _softEntry = fixedOpening && fixed != null
+        ? SoftEntryPlan(mode: plan.mode, phases: [
+            ...plan.phases.take(plan.phases.length - 1),
+            SoftEntryPhase.playable(
+              kind: SoftEntryPhaseKind.scored,
+              params: fixed.params,
+              seed: fixed.seed,
+              ruleKey: plan.scored.ruleKey,
+              title: fixed.params,
+            ),
+          ])
+        : plan;
+    final resumeId = fixed == null
+        ? plan.resumeId
+        : '${plan.resumeId}_guest_${base64Url.encode(utf8.encode(fixed.id))}';
+    _softResume = ResumeStore(
+      widget.state, resumeId, tathamSoftEntryVersion, profile: _profile,
+    );
+    // Фаза и раздача переживают выход и холодный перезапуск: читаем свою
+    // версионированную запись. Битая/чужая — вход с начала, запись не трогаем.
+    final saved = _softResume!.peek();
+    final scope = saved?['scope'];
+    if (scope is String && scope.startsWith('soft:')) {
+      final phase = int.tryParse(scope.substring(5));
+      if (phase != null &&
+          phase > 0 &&
+          phase < plan.phases.length &&
+          saved!['snapshot'] is String) {
+        _softPhase = phase;
+      }
+    }
+  }
+
+  /// «Дальше» между фазами одного шага: без исхода, звёзд и смены игры.
+  void _advanceSoftPhase() {
+    final plan = _softEntry;
+    if (plan == null || _softPhase >= plan.phases.length - 1) return;
+    setState(() {
+      _softPhaseDone = false;
+      _softPhase++;
+    });
+    _deal();
+    _saveSoftDeal();
+  }
+
+  /// Провести новую фазу в сохранение сразу: выход до первого хода
+  /// восстанавливает ту же фазу и ту же раздачу, а не предыдущую.
+  void _saveSoftDeal() {
+    final engine = _engine;
+    final resume = _softResume;
+    if (engine == null ||
+        resume == null ||
+        widget.state.activeProfile != _profile) {
+      return;
+    }
+    final native = engine.saveGame();
+    if (native == null) return;
+    _writeResume(resume, native, engine.statePos, false);
+  }
+
+  /// Идёт подготовительная фаза (показ или тренировка): никаких исходов.
+  bool get _softPrepActive =>
+      _softEntry != null && _softPhase < _softEntry!.phases.length - 1;
 
   void _deal({bool restore = false}) {
     final engine = _engine;
     if (engine == null) return;
+    // Показ одного хода — фаза без доски движка: фрагмент рисует экран.
+    if (_softEntry != null && _softPhase == 0) {
+      _liveStep = null;
+      setState(() {});
+      return;
+    }
     _feedback.clear();
     LessonUsed.reset();   // новая доска — партия снова зачётная
     final at = (_ladder.level - 1).clamp(0, _steps.length - 1);
-    final step = _steps[at];
+    var step = _steps[at];
+    // Фаза мягкого входа раздаёт доску СВОЕГО каталога: тренировка мельче
+    // первой ступени, зачёт — проверенная раздача первой ступени. Номер
+    // шага, лестница и остальные ступени при этом не трогаются.
+    final soft = _softEntry;
+    if (soft != null) step = soft.stepOf(soft.phases[_softPhase]);
+    _liveStep = step;
     _dealRevision++;
     _solutionAvailable = false;
     _lessonSteps = const [];
@@ -471,7 +639,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _dealLevel = widget.fixedTask?.level ?? _ladder.level;
     _lastSavedPos = null;
     if (!restore) _clearResume();
-    _given = at < _genPool.length ? _genPool[at] : null;
+    // Подготовительные фазы не учат генератор исходов: это не партия человека.
+    // Зачётная доска — обычная партия первой ступени, ей прежний учёт и нужен.
+    final softScored = soft != null && _softPhase == soft.phases.length - 1;
+    _given = (soft == null || softScored) && at < _genPool.length
+        ? _genPool[at]
+        : null;
     _eventId = '$_progressKey-${DateTime.now().microsecondsSinceEpoch}';
     // Шаг зарядки — не личная лестница человека: рейтинг на нём не учим (как и уровень).
     if (_given != null && !GamePreset.isPreset) {
@@ -574,6 +747,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final frame = PuzzleFrame.parse(markMistakes(engine.draw(), _solution));
     final status = engine.status;
     final finished = status != 0 && !_resultRecorded && !_solverUsed;
+    // Решённая подготовительная доска — не исход: лестница, звёзды, отчёт и
+    // переход ждут самостоятельной зачётной доски этого же шага.
+    final softPrep = finished && _softPrepActive;
     setState(() {
       _frame = frame;
       _spriteStamps = puzzleSpriteStamps(frame, _mode.engineName);
@@ -598,9 +774,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       // Some Tatham games intentionally keep status 0 after a dead end, to
       // allow undo. Show recovery without fabricating a failed SessionReport.
       _lost = status == -1 || puzzleNeedsRecovery(_mode.engineName, status, engine.statusText);
-      if (finished) _resultRecorded = true;
+      if (finished && !softPrep) _resultRecorded = true;
+      if (softPrep) _softPhaseDone = status == 1;
     });
-    if (finished) {
+    if (finished && !softPrep) {
       _showAnswer(status == 1);
       _finish(won: status == 1);
     }
@@ -610,12 +787,22 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   /// `puzzles`, режим, трудность `<режим>-<ступень>`, решатель в подробностях.
   void _finish({required bool won}) {
     if (widget.state.activeProfile != _profile) return;
+    // Зачётная доска мягкого входа — единственный исход шага. Только она
+    // пишет отметку освоения: ни показ хода, ни тренировка её не дают.
+    final assisted = LessonUsed.inRound;
+    final softWin = won && !assisted &&
+        _softEntry != null &&
+        _softPhase == _softEntry!.phases.length - 1;
+    if (softWin) {
+      unawaited(widget.state.set(_softEntry!.doneKey(_profile), '1'));
+    }
     _attemptTime.stop();
     _clearResume();
+    // Шаг закрыт — дальше обычные ступени без фаз; сохранение фаз уже очищено.
+    if (softWin) _softEntry = null;
     final timeSeconds = _attemptTime.seconds;
     // Плеер разбора и полный показ решения не один сценарий: полный показ
     // останавливает попытку до этой точки.
-    final assisted = LessonUsed.inRound;
     final details = <String, Object?>{
       'level': _dealLevel,
       'mode': _mode.engineName,
@@ -677,6 +864,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   int _dealPos = 0;
   int _gesturePos = 0;
   String _gestureFrame = '';
+  ({int x, int y})? _gestureStart;
   int _button = 0;
   ({int x, int y})? _last;
 
@@ -800,6 +988,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _button = right ? 3 : 0;
     final p = _at(at, widgetSize);
     _last = p;
+    _gestureStart = p;
     engine.pointer(p.x, p.y, _button);
     _refresh();
   }
@@ -824,9 +1013,27 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     if (p == null) return;
     final wrongBefore = _wrongCells(_gestureFrame.split('\n'));
     engine.pointer(p.x, p.y, _button + 2);
-    final accepted = engine.statePos != _gesturePos || engine.status != 0 || engine.draw().join('\n') != _gestureFrame;
+    /*
+     * 🔴 Ответ — реальный ход (история движка) или итог партии, а не смена кадра
+     * (отзыв 21.12.2026: зелёная галочка за простое ВЫДЕЛЕНИЕ клетки). Выделение
+     * и выбор пометки — UI-апдейт движка (MOVE_UI_UPDATE), их не оцениваем.
+     * Исключение — ПРОТЯЖКА, изменившая кадр: «Угадай код» складывает ответ в
+     * `game_ui` (set_peg), без записи в историю, но это настоящий ввод цвета,
+     * а не навигация. Полностью отклонённый жест (ничего не изменилось) —
+     * красный, как раньше: видно, что ввод не принят.
+     */
+    final moved = engine.statePos != _gesturePos || engine.status != 0;
+    final frameAfter = engine.draw().join('\n');
+    final dragged = p != _gestureStart;
+    final input = moved || (dragged && frameAfter != _gestureFrame);
+    final rejected = !input && frameAfter == _gestureFrame;
     _refresh();
-    _showAnswer(_moveRight(accepted, wrongBefore));
+    // Итог партии уже дал свой сигнал в `_refresh` — повторный не нужен.
+    if (input && engine.status == 0) {
+      _showAnswer(_moveRight(true, wrongBefore));
+    } else if (rejected) {
+      _showAnswer(false);
+    }
     _saveResume();
   }
 
@@ -834,17 +1041,28 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final engine = _engine;
     if (engine == null || _won || _lost) return;
     final before = engine.statePos;
-    final frame = engine.draw().join('\n');
-    final wrongBefore = _wrongCells(frame.split('\n'));
+    final frameBefore = engine.draw();
+    final wrongBefore = _wrongCells(frameBefore);
     action(engine);
-    final accepted = engine.statePos != before || engine.status != 0 || engine.draw().join('\n') != frame;
+    // Тот же разбор, что у жеста: ход/итог — сигнал, UI-апдейт без хода —
+    // молчание (стрелки курсора — навигация), отклонённый ввод — красный.
+    final moved = engine.statePos != before || engine.status != 0;
+    final rejected = !moved && engine.draw().join('\n') == frameBefore.join('\n');
     _refresh();
-    _showAnswer(_moveRight(accepted, wrongBefore));
+    if (moved && engine.status == 0) {
+      _showAnswer(_moveRight(true, wrongBefore));
+    } else if (rejected) {
+      _showAnswer(false);
+    }
     _saveResume();
   }
 
   /// Сколько клеток сейчас неверны — только у режимов с мгновенной ошибкой (`mistakes.dart`).
   int _wrongCells(List<String> ops) => _solution.isEmpty ? 0 : mistakeCount(ops, _solution);
+
+  /// Режимы, где второе действие — заметки в клетке (карандаш автора):
+  /// подпись «Пометки» и значок карандаша, механика не меняется.
+  bool get _pencilNotes => PuzzlesScreen.pencilNotes(_mode);
 
   /// Отклик на ход — стандартный шаг каркаса: галочка за верный, крестик за неверный.
   /// 🔴 Решение Дениса 07.12.2026: у японского кроссворда ход, ПРИНЯТЫЙ движком, ещё не
@@ -950,7 +1168,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     }
     // Ступень РАЗДАЧИ, а не лестницы: победа поднимает лестницу сразу, и шапка с выбором масштаба
     // брали бы следующую доску над решённой (тот же дефект, что [_endLevel] у соседей, 21.10).
-    final step = _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
+    // У фазы подготовки доска мельче первой ступени — показываем честный размер [_liveStep].
+    final step = _liveStep ?? _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
+    final softDemo = _softEntry != null && _softPhase == 0;
     final region = _mode.engineName == 'Palisade'
         ? RegExp(r'^([0-9]+)x([0-9]+)n([0-9]+)$').firstMatch(step.params)
         : null;
@@ -990,7 +1210,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
        * живой и не делала ничего.
        * Поэтому спрашиваем не флаг, а результат: шаги считаются один раз на раздачу.
        */
-      onLesson: _lessonSteps.isEmpty ? null : _openLesson,
+      onLesson: _lessonSteps.isEmpty || _softPrepActive ? null : _openLesson,
       // Правило игры — из словаря: полная справка, если владелец режима её завёл (`справка`),
       // иначе описание карточки. Нет ключа — нет и кнопки: пустое окно справки хуже её отсутствия.
       onRules: _modeOrNull?.rulesKey == null
@@ -1016,6 +1236,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       ],
       field: (context, height) {
         if (_failure != null) return Center(child: Text(_failure!));
+        // Показ одного хода — учебный фрагмент 2×2, доска движка ещё не раздана.
+        if (softDemo) {
+          return SoftEntryDemoPanel(
+            demo: _softEntry!.phases[0].demo!,
+            onContinue: _advanceSoftPhase,
+          );
+        }
         if (_engine == null || _frame.ops.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -1141,6 +1368,20 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             );
           },
         );
+        if (_softPrepActive) {
+          // Тренировка — без зачёта: номер шага, звёзды и интервал не меняются.
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Text(L.t('softEntryPracticeCaption'),
+                key: const Key('soft-entry-practice-caption'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            Expanded(child: board),
+          ]);
+        }
         if (!_usingSizeLadder || !puzzleUsesJigsaw(_mode.engineName, step.params)) return board;
         return Column(children: [
           Padding(
@@ -1154,7 +1395,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           Expanded(child: board),
         ]);
       },
-      auxRow: AuxBar(children: [
+      auxRow: softDemo
+          // Фазы показа доски ещё нет — действия по доске не показываем.
+          ? const AuxBar(children: [])
+          : AuxBar(children: [
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _won ? null : _undo),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _deal),
         // «Крупнее» — где клетка мельче пальца (или доска уже увеличена). Щипок работает везде.
@@ -1166,17 +1410,22 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             active: _zoom.zoomed,
             onPressed: _toggleZoom,
           ),
-        // Второе действие — у 30 режимов из 42 (флажок, крестик, карандаш…). Подпись —
+        // Второе действие — у 30 режимов из 42 (флажок, крестик, пометки…). Подпись —
         // что кнопка делает В ЭТОЙ игре, ключ из карточки режима (как в вебе).
+        // Заметки в клетке у судоку-подобных режимов — «Пометки» (общий ключ с
+        // Судоку, отзыв 21.12.2026), а не «Карандаш»; у «Карты» второй жест —
+        // штриховка целой области, её подпись остаётся.
         if (secondKey != null && !rotateUnderBoard)
           AuxAction(
             key: const Key('puzzle-second-action'),
-            icon: Icons.swap_horiz,
-            label: L.t(secondKey),
+            icon: _pencilNotes ? Icons.edit_outlined : Icons.swap_horiz,
+            label: L.t(PuzzlesScreen.auxSecondLabelKey(_mode)!),
             active: _second,
             onPressed: _won ? null : () => setState(() => _second = !_second),
           ),
-        if (_solutionAvailable)
+        // Показ решения и разбор — только на зачётной доске: на подготовке
+        // они снимали бы с человека самостоятельность без всякого исхода.
+        if (_solutionAvailable && !_softPrepActive)
           AuxAction(
             key: const Key('puzzle-show-solution'),
             icon: Icons.lightbulb_outline,
@@ -1185,9 +1434,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             onPressed: _won || _lost || _solverUsed ? null : _solve,
           ),
       ]),
-      toolbar: _solverUsed
-          ? PuzzleSolutionRetry(onRetry: _deal)
-          : (_won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false))),
+      toolbar: softDemo
+          ? const SizedBox.shrink()
+          : _solverUsed
+              ? PuzzleSolutionRetry(onRetry: _deal)
+              : (_won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false))),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _deal),
       ],
@@ -1196,12 +1447,25 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
 
   Widget _outcomeBar() {
     final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    // Подготовительная доска решена: «Дальше» без исхода, звёзд и анимации.
+    if (_softPhaseDone && _softEntry != null) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        layout: GameOutcomeLayout.inline,
+        title: L.t('done'),
+        action: GameResultAction(
+          key: const Key('soft-entry-next-phase'),
+          label: L.t('softEntryContinue'),
+          icon: Icons.arrow_forward,
+          onTap: _advanceSoftPhase,
+        ),
+      ));
+    }
     if (_lost) {
       final moves = RegExp(r'(\d+)\s*/\s*(\d+)').firstMatch(_status);
       final summary = _mode.engineName == 'Flood' && moves != null
           ? L.f('puzzleFloodLimit', {'moves': moves.group(1)!, 'limit': moves.group(2)!})
           : L.t('puzzleRoundLost');
-      if (!owned) {
+      if (!owned && !_softPrepActive) {
         return LevelResult.adapt(
           key: const Key('puzzle-loss'),
           LevelOutcomeAdapter(
@@ -1461,7 +1725,7 @@ class _CursorPad extends StatelessWidget {
         ])
           direction: _btn('cursor-$id', () => onDiagonal(digit)),
     }) : null;
-    final secondLabel = mode.secondPickKey ?? mode.secondKey ?? 'puzzleSecondAction';
+    final secondLabel = PuzzlesScreen.padSecondLabelKey(mode);
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(
@@ -1478,11 +1742,19 @@ class _CursorPad extends StatelessWidget {
               child: Text(L.t('puzzleSelect')),
             ),
           if (mode.pickSecond)
-            OutlinedButton(
-              key: const Key('cursor-select-second'),
-              onPressed: () => onPick(second: true),
-              child: Text(L.t(secondLabel)),
-            ),
+            if (PuzzlesScreen.pencilNotes(mode))
+              OutlinedButton.icon(
+                key: const Key('cursor-select-second'),
+                onPressed: () => onPick(second: true),
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(L.t(secondLabel)),
+              )
+            else
+              OutlinedButton(
+                key: const Key('cursor-select-second'),
+                onPressed: () => onPick(second: true),
+                child: Text(L.t(secondLabel)),
+              ),
         ],
       ),
     );

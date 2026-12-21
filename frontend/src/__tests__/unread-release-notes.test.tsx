@@ -20,8 +20,13 @@ jest.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({
   language: mockLanguage, t: (key: string) => key,
 }) }));
 jest.mock('../services/a11y', () => ({ a11yModal: {} }));
+let mockFixed: any[] = [];
+let mockDialog: any[] = [];
 jest.mock('../services/feedbackLoop', () => ({
-  getMyFixedReports: async () => [], markShown: async () => {},
+  getMyFixedReports: async () => mockFixed, markShown: async () => {}, markFixedSeen: async () => {},
+}));
+jest.mock('../services/feedbackDialog', () => ({
+  getMyDialog: async () => mockDialog,
 }));
 
 const KEY = 'psygames_last_seen_version';
@@ -57,7 +62,12 @@ describe('all skipped release notes', () => {
 
 describe('real update notice and durable acknowledgement', () => {
   let root: renderer.ReactTestRenderer;
-  beforeEach(async () => { await AsyncStorage.clear(); mockLanguage = 'ru'; });
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    mockLanguage = 'ru';
+    mockFixed = [];
+    mockDialog = [];
+  });
   afterEach(async () => { if (root!) await act(async () => { root.unmount(); }); });
   const open = async () => { await act(async () => { root = renderer.create(<WhatsNewModal />); }); };
   const shownVersions = () => root.root.findAll((n) => n.type === ('View' as never) &&
@@ -121,5 +131,23 @@ describe('real update notice and durable acknowledgement', () => {
     await open();
     expect(shownVersions()).toEqual(['2.56.12']);
     expect(await AsyncStorage.getItem(KEY)).toBeNull();
+  });
+  test('personal block thanks before a fix and shows the team reply and available fix', async () => {
+    await AsyncStorage.setItem(KEY, '2.56.11');
+    mockDialog = [
+      { key: 'r1-me', who: 'me', text: 'Моё обращение', at: '2026-12-21T10:00:00Z', fixedIn: null, gameId: 'sudoku', status: 'new' },
+      { key: 'r1-reply', who: 'dev', text: 'Ответ команды', at: '2026-12-21T11:00:00Z', fixedIn: null, gameId: 'sudoku', status: null },
+    ];
+    mockFixed = [{
+      id: 'r2', created_at: '2026-12-21T09:00:00Z', message: 'Второе обращение',
+      game_id: 'sudoku', fixed_in_version: '2.56.12', fix_note: 'Исправили переход',
+    }];
+    await open();
+    const text = JSON.stringify(root.toJSON());
+    expect(text).toContain('thanksForReports');
+    expect(text).toContain('Моё обращение');
+    expect(text).toContain('Ответ команды');
+    expect(text).toContain('fixedInThisUpdate');
+    expect(text).toContain('Исправили переход');
   });
 });

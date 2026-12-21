@@ -1,5 +1,6 @@
 import '../../shell/shared_state.dart';
 import 'ladder.dart';
+import 'soft_entry.dart';
 
 // The two starters are shared by the personal introduction and the Sudoku trail.
 // Mosaic and Pattern reuse the parameters from the Counting pilot (#290).
@@ -42,7 +43,19 @@ List<PuzzleStep> puzzleSizeLadder(String? mode) {
     'Undead' => ['4x4de', '5x5de', '6x6de', '7x6de', '8x6de', '9x6de'],
     _ => const <String>[],
   };
-  return _sizeSteps(mode, params);
+  final steps = _sizeSteps(mode, params);
+  // Первая ступень входа — проверенная раздача из каталога мягкого входа:
+  // зерно закреплено, поэтому «лёгкая 4×4» больше не случайна от часов.
+  // Номера ступеней и старый прогресс не меняются — только раздача первой.
+  final soft = mode == null ? null : tathamSoftEntry(mode);
+  if (soft != null && steps.isNotEmpty && steps.first.seed == null) {
+    final scored = soft.scored;
+    final first = steps.first;
+    if (first.params == scored.params) {
+      steps[0] = PuzzleStep(first.title, first.params, first.parts, scored.seed);
+    }
+  }
+  return steps;
 }
 
 List<PuzzleStep> _sizeSteps(

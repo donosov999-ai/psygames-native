@@ -22,6 +22,7 @@ import 'package:psygames_flutter/games/kids_sort/model.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/level_bank.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
@@ -919,6 +920,7 @@ void main() {
       t.view.physicalSize = const Size(390, 844);
       addTearDown(t.view.reset);
       List<Offset> nativeTaps = const [];
+      List<Offset> practiceTaps = const [];
       if (mode.isNotEmpty) {
         final lib = File('build/tatham/${TathamEngine.libraryName}').absolute.path;
         if (!File(lib).existsSync()) {
@@ -933,6 +935,12 @@ void main() {
         final params = mode == 'Flood' ? '12x12c3m0' : '5x5c3s2';
         expect(oracle.start(oracle.indexOf(mode), params, 20261011), isTrue);
         nativeTaps = sortingPuzzleTaps(mode, PuzzleFrame.parse(oracle.draw()));
+        final practice = tathamSoftEntry(mode)!.phases[1];
+        expect(oracle.start(oracle.indexOf(mode), practice.params, practice.seed!), isTrue);
+        practiceTaps = sortingPuzzleTaps(
+          mode, PuzzleFrame.parse(oracle.draw()),
+          floodSize: mode == 'Flood' ? int.parse(practice.params.split('x').first) : 12,
+        );
       }
       await TrailProfileScheduleStore(state, hub: kind.host).save(
         profile, TrailProfileScheduleState(selectedGames: [route]),
@@ -956,10 +964,35 @@ void main() {
         'card_solitaire' => find.byType(KlondikeBoard),
         _ => find.byKey(const Key('board')),
       };
-      Future<void> enter() async {
+      Future<void> tapPuzzle(Offset at) async {
+        final paint = t.widgetList<CustomPaint>(find.descendant(
+          of: field, matching: find.byType(CustomPaint),
+        )).map((item) => item.painter).whereType<PuzzlePainter>().single;
+        final bounds = t.getRect(field);
+        final viewport = PuzzleViewport.fit(bounds.size, paint.engineSize, paint.viewport);
+        await t.tapAt(bounds.topLeft + viewport.origin + at * viewport.scale);
+        await t.pump();
+      }
+      Future<void> enter({bool practice = false}) async {
         await _waitForResult(t, start);
         await t.tap(start);
         await t.pump();
+        if (practice) {
+          final show = find.byKey(const Key('soft-entry-show-move'));
+          await _waitForResult(t, show);
+          await t.tap(show);
+          await t.pump();
+          await t.tap(find.byKey(const Key('soft-entry-continue')));
+          await t.pump();
+          await _ready(t, field, taskId: task.id);
+          for (final at in practiceTaps) {
+            await tapPuzzle(at);
+          }
+          expect(find.byKey(const Key('soft-entry-next-phase')), findsOneWidget);
+          expect(AuthoredTrailProgress.read(state, profile, kind.host)[task.id], isNull);
+          await t.tap(find.byKey(const Key('soft-entry-next-phase')));
+          await t.pump();
+        }
         await _ready(t, field, taskId: task.id);
       }
       Future<void> resume() async {
@@ -967,7 +1000,7 @@ void main() {
         await t.pumpAndSettle();
         await enter();
       }
-      await enter();
+      await enter(practice: mode.isNotEmpty);
 
       switch (personal) {
         case 'nut_sort':
@@ -1060,20 +1093,15 @@ void main() {
         default:
           var checkedResume = false;
           for (final at in nativeTaps) {
-            final paint = t.widgetList<CustomPaint>(find.descendant(
-              of: field, matching: find.byType(CustomPaint),
-            )).map((item) => item.painter).whereType<PuzzlePainter>().single;
-            final bounds = t.getRect(field);
-            final viewport = PuzzleViewport.fit(bounds.size, paint.engineSize, paint.viewport);
-            await t.tapAt(bounds.topLeft + viewport.origin + at * viewport.scale);
-            await t.pump();
+            await tapPuzzle(at);
             final position = PuzzlesScreen.debugEngine!.statePos;
             if (!checkedResume && position > 1 && PuzzlesScreen.debugEngine!.status == 0) {
-              final id = base64Url.encode(utf8.encode(task.id)).replaceAll('=', '');
-              final stored = ResumeStore(state, 'puzzles_sorting_$id', 1).peek();
+              final id = base64Url.encode(utf8.encode(task.id));
+              final soft = tathamSoftEntry(mode)!;
+              final stored = ResumeStore(state, '${soft.resumeId}_guest_$id', soft.version, profile: profile).peek();
               final nativeSave = PuzzlesScreen.debugEngine!.saveGame();
               expect(nativeSave, isNotNull, reason: 'engine saves real move history');
-              expect(stored?['scope'], task.id, reason: 'retain the native move history');
+              expect(stored?['scope'], 'soft:2', reason: 'retain the scored native move history');
               expect(stored?['snapshot'], nativeSave);
               await resume();
               expect(PuzzlesScreen.debugEngine!.statePos, position);
