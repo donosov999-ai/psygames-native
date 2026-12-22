@@ -30,7 +30,7 @@ test('the full anagram audit runs in a fresh CI job and is not dropped from the 
   );
 });
 
-test('all course UI probes run separately on the pinned macOS ARM image', () => {
+test('all course UI probes run separately on the pinned Ubuntu 24.04 image', () => {
   const workflow = readFileSync(
     join(root, '.github/workflows/flutter-pilot.yml'),
     'utf8',
@@ -51,7 +51,7 @@ test('all course UI probes run separately on the pinned macOS ARM image', () => 
   expect(workflow).toContain('  course_ui:');
   expect(workflow).toContain('--tags course-ui');
 
-  expect(courseUi).toMatch(/^    runs-on: macos-15$/m);
+  expect(courseUi).toMatch(/^    runs-on: ubuntu-24\.04$/m);
   expect(
     courseUi.match(/flutter test --no-pub --tags course-ui/g),
   ).toHaveLength(3);
