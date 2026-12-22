@@ -145,13 +145,13 @@ test('failed attempts never demote training; skip/unmount does not advance', asy
   expect((await mount()).current.level).toBe(5);
 });
 
-test('bootstrap from same-profile, same-mode personal key once (including L1)', async () => {
+test('new training starts at L1 regardless of cached personal game or mode levels', async () => {
   await AsyncStorage.setItem(levelKey('digit_span_audio', 'alice', false), '7');
   await AsyncStorage.setItem(levelKey('digit_span', 'alice', false), '13');
   const audio = await mount('digit_span_audio');
-  expect(audio.current.level).toBe(7);
+  expect(audio.current.level).toBe(1);
   await act(async () => { audio.current.reach(100); });
-  expect(await AsyncStorage.getItem(levelKey('digit_span_audio'))).toBe('8');
+  expect(await AsyncStorage.getItem(levelKey('digit_span_audio'))).toBe('2');
   expect(await AsyncStorage.getItem(levelKey('digit_span_audio', 'alice', false))).toBe('7');
   const absent = await mount('digit_span_reverse');
   expect(absent.current.level).toBe(1);
@@ -206,7 +206,7 @@ test.each(['signal', 'native-route'] as const)('native underlay (%s) writes neit
   else { w.PsyBridge = { postMessage: jest.fn() }; w.__psyHostNativeRoutes = ['/games/digit-span']; }
   const spy = jest.spyOn(AsyncStorage, 'setItem').mockClear();
   const underlay = await mount();
-  expect(underlay.current.level).toBe(8);
+  expect(underlay.current.level).toBe(1);
   await act(async () => {
     expect(underlay.current.reach(9)).toBe(false);
     underlay.current.setLevel(42);
@@ -214,7 +214,7 @@ test.each(['signal', 'native-route'] as const)('native underlay (%s) writes neit
     await saveSession({ id: 'ghost', game_type: 'digit_span', score: 10, time_seconds: 30, passed: true });
   });
   expect(await AsyncStorage.getItem(levelKey())).toBeNull();
-  expect(cachedLevelValue(levelKey())).not.toBe('9');
+  expect(cachedLevelValue(levelKey())).toBeNull();
   expect(await getSessions()).toEqual([]);
   expect(spy).not.toHaveBeenCalled();
 });

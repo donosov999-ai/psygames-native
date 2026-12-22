@@ -372,6 +372,13 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   int _next(List<String> ids, Map<String, int> stars) =>
       TrailStepAccess.nextIndex(ids, stars, hasUnfinishedAttempt: _hasAttempt);
 
+  int _setupNext(List<String> ids, Map<String, int> stars) {
+    final authored = _next(ids, stars);
+    if (authored < 0) return authored;
+    final resumed = _adaptive?.resumeAfterSkip(stars: stars, nextIndex: authored);
+    return resumed?.index ?? authored;
+  }
+
   bool get _ownsRoute =>
       mounted &&
       widget.state.activeProfile == _profile &&
@@ -448,7 +455,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     if (_running || _editing || !_ownsRoute) return;
     final ids = steps.map((s) => s.id).toList(growable: false);
     final stars = _stars();
-    final next = _next(ids, stars);
+    final next = _setupNext(ids, stars);
     if (!allowQueued &&
         !TrailStepAccess.canOpen(
           ids[position],
@@ -558,7 +565,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       final stars = _stars();
       final next = steps == null
           ? -1
-          : _next(steps.map((s) => s.id).toList(), stars);
+          : _setupNext(steps.map((s) => s.id).toList(), stars);
       if (steps != null) {
         final setup = HubTrailSetup(
           title: widget.title,

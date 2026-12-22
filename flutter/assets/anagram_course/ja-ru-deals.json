@@ -1,0 +1,30 @@
+{
+  "contentVersion": "2026.12.20.1",
+  "source": "Existing Japanese course targets with Russian glosses in ja.json; new board layouts only.",
+  "packs": [
+    {"id":"this-that","words":["この","これ","その"]},
+    {"id":"what-where","words":["どう","もう","どこ"]},
+    {"id":"again-because","words":["また","まだ","だから"]},
+    {"id":"card-band","words":["カード","バンド","バー"]},
+    {"id":"mail-beer","words":["メール","バー","ビール"]},
+    {"id":"site-size","words":["サイト","サイズ","バイト"]},
+    {"id":"card-code","words":["カード","コード","イカ"]},
+    {"id":"bread-door","words":["パン","バンド","ドア"]},
+    {"id":"bus-race","words":["バス","レース","スーツ"]},
+    {"id":"app-link","words":["アプリ","リンク","アリ"]},
+    {"id":"game-cheese","words":["ゲーム","チーム","チーズ"]},
+    {"id":"camera-rose","words":["カメラ","イカ","バラ"]},
+    {"id":"team-copy","words":["チーム","コピー","コーチ"]},
+    {"id":"card-guide","words":["カード","ガイド","ガード"]},
+    {"id":"bus-soup","words":["バス","スープ","バター"]}
+  ],
+  "rings": [
+    {"id":"card-camera","words":["カード","ドラム","ライム","カメラ"]},
+    {"id":"code-coach","words":["コード","ドラム","チーム","コーチ"]},
+    {"id":"microphone-mat","words":["マイク","クラゲ","トカゲ","マット"]},
+    {"id":"news-spoon","words":["ニュース","スプーン","クレヨン","ニンニク"]},
+    {"id":"news-peacock","words":["ニュース","スカンク","クジャク","ニンニク"]},
+    {"id":"stress-jump","words":["ストレス","ステップ","ジャンプ","スポンジ"]},
+    {"id":"stress-crayon","words":["ストレス","スプーン","クレヨン","スカンク"]}
+  ]
+}

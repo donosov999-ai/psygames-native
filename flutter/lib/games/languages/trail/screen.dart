@@ -537,17 +537,14 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
           base: base,
           target: target,
         );
-        return [
-          for (final stage in course.stages)
-            wordCourseStep(
-              stage,
-              base: base,
-              target: target,
-              secondTarget: _bilingual ? second : null,
-              bilingual: _bilingual,
-            ),
-          ...additional,
-        ];
+        return collectWordsPlaylists(
+          course,
+          base: base,
+          target: target,
+          secondTarget: _bilingual ? second : null,
+          bilingual: _bilingual,
+          optionalGames: additional,
+        );
       },
     );
   }

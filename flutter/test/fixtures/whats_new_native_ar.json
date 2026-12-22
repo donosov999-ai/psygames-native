@@ -7,6 +7,16 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.10",
+   "date": "2026-12-22",
+   "items": [
+    "Choose games and their order separately for morning, day, evening and night. New workout games start at level one.",
+    "Anagrams accept correct words automatically. Preview or skip the board before starting. The Japanese course now continues beyond level 10.",
+    "The Words trail rotates games and offers harder tasks beyond the old map. Open language and vocabulary settings from Words or Listening.",
+    "Resume the next Sudoku puzzle after skipping Cats. The feedback button is back on the workout screen."
+   ]
+  },
+  {
    "version": "v2.75.9",
    "date": "2026-12-21",
    "items": [

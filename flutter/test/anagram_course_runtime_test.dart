@@ -92,13 +92,10 @@ void main() {
       await _start(tester);
       switch (entry.key) {
         case AnagramMode.classic:
-          final board = tester.widget<AnagramBoard>(
-            find.byType(AnagramBoard),
-          );
+          final board = tester.widget<AnagramBoard>(find.byType(AnagramBoard));
           expect(board.picked, isNotEmpty);
-          final deal = await AnagramCourseContent.load(
-            _config,
-          ).then((content) => content.deal(entry.value));
+          final deal = await AnagramCourseContent.load(_config)
+              .then((content) => content.deal(entry.value));
           expect(
             board.target,
             deal!.targets[1].toUpperCase(),
@@ -146,12 +143,13 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      MaterialApp(home: AnagramsScreen(state: state, courseConfig: _config)),
+      MaterialApp(
+        home: AnagramsScreen(state: state, courseConfig: _config),
+      ),
     );
     await _start(tester);
-    final deal = await AnagramCourseContent.load(
-      _config,
-    ).then((content) => content.deal(1));
+    final deal = await AnagramCourseContent.load(_config)
+        .then((content) => content.deal(1));
     final board = tester.widget<AnagramBoard>(find.byType(AnagramBoard));
     expect(board.target, deal!.targets.first.toUpperCase());
     expect(board.picked, isEmpty);
@@ -165,7 +163,9 @@ void main() {
       final store = SharedLevelStore(state);
       await store.writeInt('${_config.progressId}.level', 1);
       await tester.pumpWidget(
-        MaterialApp(home: AnagramsScreen(state: state, courseConfig: _config)),
+        MaterialApp(
+          home: AnagramsScreen(state: state, courseConfig: _config),
+        ),
       );
       await _start(tester);
       final content = await AnagramCourseContent.load(_config);
@@ -281,7 +281,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     const config = AnagramCourseConfig(
       kind: AnagramCourseKind.foreign,
-      baseLanguage: 'ru',
+      baseLanguage: 'en',
       targetLanguage: 'ja',
     );
     final content = await AnagramCourseContent.load(config);
@@ -301,62 +301,97 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('en→ru course deals a constructible cross at 20 after full history', () async {
-    SharedPreferences.setMockInitialValues({'language': 'en'});
-    const config = AnagramCourseConfig(
-      kind: AnagramCourseKind.foreign,
-      baseLanguage: 'en',
-      targetLanguage: 'ru',
-    );
-    final content = await AnagramCourseContent.load(config);
-    final assigned = <AnagramDeal>[];
-    for (var level = 1; level <= 19; level++) {
-      final deal = await content.deal(level);
-      expect(deal, isNotNull, reason: 'level $level must stay reachable');
-      assigned.add(deal!);
-      await content.record(deal, level);
-      expect((await content.deal(level))!.id, deal.id);
-    }
-    final twenty = await content.deal(20);
-    expect(twenty, isNotNull, reason: 'history must not starve the cross band');
-    expect(twenty!.mode, AnagramMode.cross);
-    expect(content.catalog.isConstructible(twenty), isTrue);
-    expect(twenty.id, isNot(assigned.last.id));
-    expect(validateCourseLadder([...assigned, twenty]), isEmpty);
-  });
-
-  test('ru→ja course ends honestly at the first structural gap', () async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    const config = AnagramCourseConfig(
-      kind: AnagramCourseKind.foreign,
-      baseLanguage: 'ru',
-      targetLanguage: 'ja',
-    );
-    final content = await AnagramCourseContent.load(config);
-    for (var level = 1; level <= 10; level++) {
-      final deal = await content.deal(level);
-      expect(deal, isNotNull, reason: 'level $level must stay available');
-      await content.record(deal!, level);
-      expect(
-        (await content.deal(level))!.id,
-        deal.id,
-        reason: 'assigned deals are replayed, not reassigned',
+  test(
+    'en→ru course deals a constructible cross at 20 after full history',
+    () async {
+      SharedPreferences.setMockInitialValues({'language': 'en'});
+      const config = AnagramCourseConfig(
+        kind: AnagramCourseKind.foreign,
+        baseLanguage: 'en',
+        targetLanguage: 'ru',
       );
-    }
-    expect(await content.terminalLevel(), 11);
-    expect(await content.deal(11), isNull, reason: 'no false continuation');
-    expect(
-      await content.deal(26),
-      isNull,
-      reason: 'no deal may appear past the gap as if the course continues',
-    );
-    expect(await content.deal(11), isNull, reason: 'level and history intact');
-  });
+      final content = await AnagramCourseContent.load(config);
+      final assigned = <AnagramDeal>[];
+      for (var level = 1; level <= 19; level++) {
+        final deal = await content.deal(level);
+        expect(deal, isNotNull, reason: 'level $level must stay reachable');
+        assigned.add(deal!);
+        await content.record(deal, level);
+        expect((await content.deal(level))!.id, deal.id);
+      }
+      final twenty = await content.deal(20);
+      expect(
+        twenty,
+        isNotNull,
+        reason: 'history must not starve the cross band',
+      );
+      expect(twenty!.mode, AnagramMode.cross);
+      expect(content.catalog.isConstructible(twenty), isTrue);
+      expect(twenty.id, isNot(assigned.last.id));
+      expect(validateCourseLadder([...assigned, twenty]), isEmpty);
+    },
+  );
+
+  test(
+    'ru→ja keeps old assignments and plays every mode through level 26',
+    () async {
+      SharedPreferences.setMockInitialValues({'language': 'ru'});
+      const config = AnagramCourseConfig(
+        kind: AnagramCourseKind.foreign,
+        baseLanguage: 'ru',
+        targetLanguage: 'ja',
+      );
+      final content = await AnagramCourseContent.load(config);
+      final catalog = content.catalog;
+      final seen = <String>{};
+      var pastMode = AnagramMode.classic;
+      for (var level = 1; level <= 26; level++) {
+        final deal = await content.deal(level);
+        expect(deal, isNotNull, reason: 'level $level must stay available');
+        final expected = switch (level) {
+          <= 10 => AnagramMode.classic,
+          <= 15 => AnagramMode.all,
+          <= 20 => AnagramMode.cross,
+          <= 25 => AnagramMode.square,
+          _ => AnagramMode.classic,
+        };
+        expect(deal!.mode, expected);
+        expect(catalog.isConstructible(deal), isTrue);
+        expect(
+          deal.targets.every((w) => deal.translations[w]?.isNotEmpty == true),
+          isTrue,
+        );
+        if (pastMode != deal.mode) seen.clear();
+        expect(
+          seen.add(deal.id),
+          isTrue,
+          reason: 'repeated board in ${deal.mode} at $level',
+        );
+        pastMode = deal.mode;
+        await content.record(deal, level);
+        expect(
+          (await content.deal(level))!.id,
+          deal.id,
+          reason: 'assigned deals are replayed, not reassigned',
+        );
+      }
+      expect(await content.terminalLevel(), isNull);
+    },
+  );
 
   test('supported course configurations keep their full ladder', () async {
     final configs = <AnagramCourseConfig>[
       for (final language in [
-        'ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'ru',
+        'ar',
+        'de',
+        'en',
+        'es',
+        'fr',
+        'it',
+        'ja',
+        'ko',
+        'pt',
+        'ru',
       ])
         AnagramCourseConfig(
           kind: AnagramCourseKind.native,
@@ -411,7 +446,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     const config = AnagramCourseConfig(
       kind: AnagramCourseKind.foreign,
-      baseLanguage: 'ru',
+      baseLanguage: 'en',
       targetLanguage: 'ja',
     );
     final content = await AnagramCourseContent.load(config);
@@ -422,7 +457,9 @@ void main() {
     final store = SharedLevelStore(state);
     await store.writeInt('${config.progressId}.level', 11);
     await tester.pumpWidget(
-      MaterialApp(home: AllWordsScreen(state: state, courseConfig: config)),
+      MaterialApp(
+        home: AllWordsScreen(state: state, courseConfig: config),
+      ),
     );
     await tester.runAsync(() async {
       for (var i = 0; i < 80; i++) {

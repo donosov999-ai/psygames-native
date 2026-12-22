@@ -92,6 +92,28 @@ void main() {
       expect(pick.reason, isNot(contains('A2')));
     });
 
+    test('resume keeps the displayed pending task when future order changes', () async {
+      expect(controller.resumeAfterSkip(stars: {}, nextIndex: 0), isNull);
+      controller.useTaskIds(['A1', 'B1', 'C1', 'A2']);
+      await controller.recordSkipped('A1');
+      expect(controller.pickNext(stars: {}, nextIndex: 0).index, 1);
+      await controller.recordShown('B1');
+
+      final reopened = AdaptiveTrailController(
+        state: state,
+        profile: 'test',
+        hub: 'search_hub_trail',
+        taskIds: ['A1', 'C1', 'B1'],
+        gameOf: (id) => {'A1': 'A', 'B1': 'B', 'C1': 'C'}[id]!,
+      );
+      await reopened.load();
+      reopened.useTaskIds(['A1', 'C1', 'B1']);
+      expect(reopened.resumeAfterSkip(stars: {}, nextIndex: 0)?.index, 2);
+      expect(reopened.resumeAfterSkip(stars: {'B1': 3}, nextIndex: 0)?.index, 1);
+      await reopened.resetRound();
+      expect(reopened.resumeAfterSkip(stars: {'B1': 3}, nextIndex: 0), isNull);
+    });
+
     test('passed task is not offered again', () async {
       await controller.load();
       await controller.recordOutcome('A1', passed: true, self: true);

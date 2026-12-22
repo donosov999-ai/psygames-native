@@ -235,9 +235,10 @@ void main() {
   testWidgets('course home shows an explicit end at a structural gap', (
     tester,
   ) async {
+    await state.set('language', 'en');
     const config = AnagramCourseConfig(
       kind: AnagramCourseKind.foreign,
-      baseLanguage: 'ru',
+      baseLanguage: 'en',
       targetLanguage: 'ja',
     );
     final levels = SharedLevelStore(state);

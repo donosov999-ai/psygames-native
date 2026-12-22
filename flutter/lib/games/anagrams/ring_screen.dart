@@ -38,10 +38,12 @@ class RingScreen extends StatefulWidget {
     required this.state,
     this.locale,
     this.courseConfig,
+    this.courseAutoStart = false,
   });
 
   final SharedState state;
   final AnagramCourseConfig? courseConfig;
+  final bool courseAutoStart;
 
   /// Язык слов. Не задан — [anagramWordLang]; пробы задают его явно.
   final String? locale;
@@ -98,7 +100,8 @@ class _RingScreenState extends State<RingScreen> {
     await _ladder.load();
     if (!mounted) return;
     await _loadContent();
-    if (mounted && languageLearningPilot && GamePreset.autostart) {
+    if (mounted && (widget.courseAutoStart && _ring != null ||
+        languageLearningPilot && GamePreset.autostart)) {
       await _start();
     }
   }
@@ -157,6 +160,7 @@ class _RingScreenState extends State<RingScreen> {
           return;
         }
         await _courseContent!.record(_courseDeal!, _ladder.level);
+        if (mounted) announceAnagramCourseStart(context);
         return;
       }
       final nextLang = _draftLanguage.of(_lang);
@@ -333,6 +337,7 @@ class _RingScreenState extends State<RingScreen> {
             config,
             _courseContent!,
             _ladder.level,
+            autoStart: widget.courseAutoStart,
           )) {
         return;
       }
@@ -455,7 +460,7 @@ class _RingScreenState extends State<RingScreen> {
       return GameShell(
         title: L.t('anagramSquare'),
         allowPause: false,
-        startAction: GameStartAction(onTap: _start),
+        startAction: GameStartAction(onTap: _start, announceRound: widget.courseConfig == null),
         onLesson:
             _draftLanguage.of(_lang) == _lang &&
                 _ladder.level <= 3 &&

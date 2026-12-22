@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cats/ladder.dart';
 import 'package:psygames_flutter/games/cats/screen.dart';
+import 'package:psygames_flutter/games/puzzles/engine.dart';
+import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/roads.dart';
@@ -229,6 +231,96 @@ void main() {
     await tester.pump();
     GamePreset.clear();
   });
+
+  for (final reopenAfterSkip in [false, true]) {
+    testWidgets(
+      'a real Cats skip opens Towers without credit (cold reopen=$reopenAfterSkip)',
+      skip: reopenAfterSkip && !const bool.fromEnvironment('PSY_AUDIT_SUDOKU_COLD_SKIP'),
+      (tester) async {
+    final lib = File('build/tatham/${TathamEngine.libraryName}').absolute;
+    if (!lib.existsSync()) {
+      markTestSkipped('Compile the host Tatham engine first.');
+      return;
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const cats = '/games/cats';
+    const towers = '/games/puzzles?mode=Towers';
+    const profile = 'nzt48';
+    final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
+    final reached = plan.steps.indexWhere((step) => step.route == cats) + 1;
+    expect(reached, greaterThan(SudokuTrailPlan.fixedThrough));
+    final ledgerKey = TrailCreditLedger.storageKey(profile, sudokuCreditHub);
+    final played = <(String, String, String)>[];
+    final savedResolve = LevelTransition.resolve;
+    addTearDown(() => LevelTransition.resolve = savedResolve);
+    LevelTransition.resolve = (route) {
+      debugPrint('CATS-TOWERS lookup $route');
+      if (route != cats && route != towers) return null;
+      return (state) {
+        final launched = (route, GamePreset.str('lvl'), GamePreset.str('trailTask'));
+        if (played.lastOrNull != launched) played.add(launched);
+        return route == cats
+            ? CatsScreen(state: state)
+            : PuzzlesScreen(state: state, mode: 'Towers', libraryPath: lib.path);
+      };
+    };
+    await boot(tester, {
+      sudokuTrailOrderKey(profile): jsonEncode(plan.steps.map((step) => step.toJson()).toList()),
+      'psygames_sudoku_level___shared__': '$reached',
+      'psygames_sudoku_stars___shared__': jsonEncode({
+        for (var step = 1; step < reached; step++) '$step': 3,
+      }),
+      'psygames_cats_level___shared__': '5',
+    }, useTrail: true, prepare: (state) async {
+      final store = TrailProfileScheduleStore(state, hub: SudokuTrailPlan.sudoku);
+      await store.save(profile, TrailProfileScheduleState(
+        protectedPrefix: plan.steps.take(reached - 1).map((s) => s.taskId).toList(),
+        selectedGames: [cats, towers],
+        levelsPerGame: 1,
+      ));
+    });
+    await tester.tap(find.byKey(const Key('ladderstep-go')));
+    await tester.pumpAndSettle();
+    expect(find.byType(CatsBoardView), findsOneWidget);
+    expect(played.single.$1, cats);
+    final before = state.get(ledgerKey);
+    final skipPicks = [for (final key in ['game-skip-action', 'warmup-skip-step']) find.byKey(Key(key)).hitTestable()];
+    final skip = skipPicks.firstWhere((f) => f.evaluate().isNotEmpty);
+    final skipBounds = tester.getRect(skip);
+    expect(const Rect.fromLTWH(0, 0, 390, 844).contains(skipBounds.topLeft), isTrue);
+    expect(skipBounds.right, lessThanOrEqualTo(390));
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    debugPrint('CATS-TOWERS after skip: $played; visible route=${GamePreset.params}; '
+        'ladder=${state.get('psygames_sudoku_level___shared__')}; ledger=${state.get(ledgerKey) == before ? 'unchanged' : 'changed'}');
+    expect(find.byType(PuzzlesScreen), findsOneWidget, reason: 'skip must reach Towers');
+    expect(played.map((entry) => entry.$1), [cats, towers]);
+    expect(played.last.$3, isNot(played.first.$3));
+    expect(state.get(ledgerKey), before);
+    expect(state.get('psygames_cats_level___shared__'), '5');
+    debugPrint('CATS-TOWERS PROBE: $played; width=390; Cats credit unchanged');
+    await leave(tester);
+    GamePreset.clear();
+    if (!reopenAfterSkip) return;
+    state = await SharedState.open();
+    await reboot(tester, useTrail: true);
+    await tester.pumpAndSettle();
+    final go = find.byKey(const Key('ladderstep-go')).hitTestable();
+    expect(go, findsOneWidget);
+    await tester.tap(go);
+    await tester.pumpAndSettle();
+    debugPrint('CATS-TOWERS after re-open: $played; preset=${GamePreset.params}');
+    expect(find.byType(PuzzlesScreen), findsOneWidget, reason: 'cold reopen must resume Towers, not skipped Cats');
+    expect(GamePreset.str('trailTask'), played[1].$3, reason: 'persisted same Towers deal');
+    expect(state.get(ledgerKey), before);
+    expect(state.get('psygames_sudoku_level___shared__'), '$reached',
+        reason: 'resuming a skipped-to task must not advance earned progress');
+    await leave(tester);
+    GamePreset.clear();
+    });
+  }
 
   for (final includeNewGames in [false, true]) {
     testWidgets(

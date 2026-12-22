@@ -37,11 +37,18 @@ export 'game_hud.dart' show HudItem, HudMeaning, HudPriority;
 /// Present only in a manual pre-game phase. A null callback keeps it visibly
 /// disabled while preparing; an absent action does not reserve space.
 class GameStartAction {
-  const GameStartAction({required this.onTap, this.key = const Key('game-start'), this.label});
+  const GameStartAction({
+    required this.onTap,
+    this.key = const Key('game-start'),
+    this.label,
+    this.announceRound = true,
+  });
 
   final VoidCallback? onTap;
   final Key key;
   final String? label;
+  /// Asynchronous launchers can defer this to the real, ready game route.
+  final bool announceRound;
 }
 
 class _GameToolbarSlot extends InheritedWidget {
@@ -2044,7 +2051,10 @@ class _AuroraGameBar extends StatelessWidget {
           final scroll = (actions.length + 1) * actionWidth > available;
           Widget tile(Widget child) => SizedBox(
             width: actionWidth,
-            child: Center(child: child),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Center(child: child),
+            ),
           );
           return Row(
             key: items == null ? null : const Key('aux-bar-aurora'),
@@ -2063,7 +2073,10 @@ class _AuroraGameBar extends StatelessWidget {
                 )
               else ...[
                 for (final action in actions)
-                  Expanded(child: Center(child: action)),
+                  Expanded(child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Center(child: action),
+                  )),
                 if (actions.isEmpty) const Spacer(),
                 tile(skip),
               ],
@@ -2081,7 +2094,11 @@ class _AuroraGameBar extends StatelessWidget {
             if (showPause || skip != null) SizedBox(width: actionWidth, child: pause),
             if (skip != null) SizedBox(width: actionWidth, child: skip),
             if (items != null) ...[
-              for (final c in items) Expanded(child: Center(child: c)),
+              for (final c in items)
+                Expanded(child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Center(child: c),
+                )),
               if (favorite != null) Expanded(child: Center(child: favorite)),
               if (play != null) Expanded(child: Center(child: play)),
             ] else ...[
@@ -2179,7 +2196,7 @@ class _GameStartTile extends StatelessWidget {
     final enabled = start != null;
     void started() {
       final route = ModalRoute.of(context);
-      if (route != null && route.isCurrent && !GamePreset.isWarmup &&
+      if (action.announceRound && route != null && route.isCurrent && !GamePreset.isWarmup &&
           !GamePreset.isTransit && !LessonUsed.inRound) {
         ArcadeAnnouncerHost.of(context)?.start(route);
       }

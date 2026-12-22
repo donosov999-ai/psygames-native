@@ -38,10 +38,12 @@ class CrosswordScreen extends StatefulWidget {
     required this.state,
     this.locale,
     this.courseConfig,
+    this.courseAutoStart = false,
   });
 
   final SharedState state;
   final AnagramCourseConfig? courseConfig;
+  final bool courseAutoStart;
 
   /// Язык слов. Не задан — [anagramWordLang]; пробы задают его явно.
   final String? locale;
@@ -98,7 +100,8 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
     await _ladder.load();
     if (!mounted) return;
     await _loadContent();
-    if (mounted && languageLearningPilot && GamePreset.autostart) {
+    if (mounted && (widget.courseAutoStart && _cw != null ||
+        languageLearningPilot && GamePreset.autostart)) {
       await _start();
     }
   }
@@ -149,6 +152,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
           return;
         }
         await _courseContent!.record(_courseDeal!, _ladder.level);
+        if (mounted) announceAnagramCourseStart(context);
         return;
       }
       final nextLang = _draftLanguage.of(_lang);
@@ -346,6 +350,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
             config,
             _courseContent!,
             _ladder.level,
+            autoStart: widget.courseAutoStart,
           )) {
         return;
       }
@@ -454,7 +459,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       return GameShell(
         title: L.t('anagramCrossword'),
         allowPause: false,
-        startAction: GameStartAction(onTap: _start),
+        startAction: GameStartAction(onTap: _start, announceRound: widget.courseConfig == null),
         onLesson:
             _draftLanguage.of(_lang) == _lang &&
                 _ladder.level <= 3 &&

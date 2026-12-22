@@ -205,7 +205,7 @@ class ArcadeAnnouncer {
         final volume =
             (int.tryParse(state.get('${SharedState.prefix}volume') ?? '') ?? 80)
                 .clamp(0, 100) /
-            100;
+            200;
         if (volume > 0) await _player.play(cue, volume, current);
       } catch (_) {
         // Audio failure never blocks or changes the result or navigation.

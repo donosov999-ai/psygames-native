@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/schulte/screen.dart';
 import 'package:psygames_flutter/games/schulte/trail_table.dart';
 import 'package:psygames_flutter/games/search_trail/guest.dart';
 import 'package:psygames_flutter/games/search_trail/plan.dart';
@@ -19,6 +20,8 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/adaptive_trail_controller.dart';
+import 'package:psygames_flutter/shell/trail/adaptive_trail_scope.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:psygames_flutter/shell/trail_step_preview.dart';
@@ -117,6 +120,45 @@ Object firstFrame(WidgetTester tester) =>
     glyphs(tester).map((g) => g.shape).toList();
 
 void main() {
+  testWidgets('a Search guest opens the exact selected Schulte task under adaptation', (t) async {
+    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48'});
+    await L.load('ru');
+    final state = await SharedState.open();
+    final steps = readTrail(File(trailAsset).readAsStringSync());
+    final selected = steps.firstWhere((step) =>
+        step.route == SchulteTrailTable.route && step.gameLevel == 5);
+    final controller = AdaptiveTrailController(
+      state: state,
+      profile: 'nzt48',
+      hub: 'search-test',
+      taskIds: [selected.taskId],
+      gameOf: (_) => selected.route,
+    );
+    final host = LevelLadder(gameId: 'search-test', store: MemoryLevelStore());
+    await host.load();
+    final navigator = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      home: AdaptiveTrailScope(
+        controller: controller,
+        child: Builder(builder: (context) => FilledButton(
+          onPressed: () => playStep(context, state, host, selected),
+          child: const Text('Play selected task'),
+        )),
+      ),
+    ));
+    await t.tap(find.text('Play selected task'));
+    await t.pumpAndSettle();
+    final guest = t.widget<SchulteScreen>(find.byType(SchulteScreen));
+    expect(guest.trailTable?.id, selected.taskId);
+    expect(guest.trailTable?.level, selected.gameLevel);
+    expect(GamePreset.str('trailTask'), selected.taskId);
+    expect(GamePreset.num('lvl', 0), selected.gameLevel);
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    GamePreset.clear();
+  });
+
   testWidgets(
     'Schulte from Search restores taps, retries and advances with Synapse',
     (t) async {

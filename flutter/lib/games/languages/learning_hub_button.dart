@@ -10,14 +10,20 @@ import 'learning_progress.dart';
 import 'learning_setup.dart';
 
 class LearningHubButton extends StatefulWidget {
-  const LearningHubButton({super.key, required this.state});
+  const LearningHubButton({
+    super.key,
+    required this.state,
+    this.compact = false,
+  });
   final SharedState state;
+  final bool compact;
 
   @override
   State<LearningHubButton> createState() => _LearningHubButtonState();
 }
 
 class _LearningHubButtonState extends State<LearningHubButton> {
+  static const _progressChoice = '@vocabulary';
   bool _open = false;
 
   Future<void> _choose({bool progress = false}) async {
@@ -34,7 +40,7 @@ class _LearningHubButtonState extends State<LearningHubButton> {
       final languages = names.languages.keys
           .where(store.course.bands.containsKey)
           .toList();
-      if (progress) {
+      Future<void> openProgress() async {
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => LearningProgressScreen(
@@ -45,6 +51,10 @@ class _LearningHubButtonState extends State<LearningHubButton> {
             ),
           ),
         );
+      }
+
+      if (progress) {
+        await openProgress();
         return;
       }
       final target = await showDialog<String>(
@@ -53,6 +63,12 @@ class _LearningHubButtonState extends State<LearningHubButton> {
           builder: (context, refresh) => SimpleDialog(
             title: Text(L.t('langToTrain')),
             children: [
+              if (widget.compact)
+                SimpleDialogOption(
+                  key: const Key('hub-study-open-vocabulary'),
+                  onPressed: () => Navigator.pop(context, _progressChoice),
+                  child: Text(L.t('pgStudyMyVocabulary')),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
                 child: Column(
@@ -79,6 +95,10 @@ class _LearningHubButtonState extends State<LearningHubButton> {
         ),
       );
       if (target == null || !mounted || state.activeProfile != store.profile) {
+        return;
+      }
+      if (target == _progressChoice) {
+        await openProgress();
         return;
       }
       final group = await chooseLearningStart(
@@ -137,6 +157,19 @@ class _LearningHubButtonState extends State<LearningHubButton> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (widget.compact) {
+      return FilledButton.icon(
+        key: const Key('hub-language-settings'),
+        onPressed: _open ? null : _choose,
+        style: FilledButton.styleFrom(
+          backgroundColor: theme.colorScheme.surface,
+          foregroundColor: theme.colorScheme.onSurface,
+          minimumSize: const Size(0, 48),
+        ),
+        icon: const Icon(Icons.settings_outlined),
+        label: Text(L.t('pgStudyChooseALanguage')),
+      );
+    }
     return Card(
       margin: EdgeInsets.zero,
       color: theme.colorScheme.surfaceContainerHigh,

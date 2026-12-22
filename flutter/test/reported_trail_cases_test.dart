@@ -37,14 +37,12 @@ void main() {
         await t.tap(start);
         await t.pump();
         await _ready(t, find.byType(AnagramsScreen));
-        final board = find.byType(AnagramBoard);
-        await _ready(t, start);
-        // The board may first appear as a preview. Start a guest round if needed.
-        if (start.evaluate().isNotEmpty) {
-          await t.tap(start);
-          await t.pumpAndSettle();
-        }
+        final board = find.descendant(
+          of: find.byType(AnagramsScreen),
+          matching: find.byType(AnagramBoard),
+        );
         await _ready(t, board);
+        expect(start, findsNothing, reason: 'One tap from the course preview');
         final first = t.widget<AnagramBoard>(board).target;
         await _spell(t, board);
         await t.pumpAndSettle();
@@ -148,7 +146,7 @@ void main() {
   }
 
   testWidgets(
-    'shared queue after a Skip: victory journey and real launch choose C1 once',
+    'shared queue after a Skip: victory, real launch and cold reopen choose C1',
     (t) async {
       final state = await _setup(t);
       final played = <String>[];
@@ -171,10 +169,9 @@ void main() {
         },
         preview: TrailStepPreview(taskId: id, route: route, example: Text(id)),
       );
-      await t.pumpWidget(
-        _app(
+      Widget app(SharedState shared) => _app(
           AuthoredHubTrail(
-            state: state,
+            state: shared,
             host: 'trail_audit_queue',
             title: 'Тропа',
             adaptive: true,
@@ -192,8 +189,8 @@ void main() {
               step('C2', '/games/c'),
             ],
           ),
-        ),
       );
+      await t.pumpWidget(app(state));
       final start = find.byKey(const Key('authored-trail-start')).hitTestable();
       await _ready(t, start);
       await t.tap(start);
@@ -208,6 +205,22 @@ void main() {
         'B1': 3,
       });
       expect(journeyTarget, 3);
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox());
+      final reopened = await SharedState.open();
+      await t.pumpWidget(app(reopened));
+      await _ready(t, start);
+      await t.tap(start);
+      for (var i = 0; i < 80 && played.length < 4; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 12)),
+        );
+        await t.pump(const Duration(milliseconds: 35));
+      }
+      expect(played, ['A1', 'B1', 'C1', 'C1']);
+      expect(AuthoredTrailProgress.read(reopened, 'aurora', 'trail_audit_queue'), {
+        'B1': 3,
+      });
     },
   );
 

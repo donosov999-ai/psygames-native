@@ -16,6 +16,7 @@ import 'game_rules.dart';
 import 'l10n.dart';
 import 'main_tab_backdrop.dart';
 import 'ui_kit/aurora_button.dart';
+import 'workout_trail_editor.dart';
 
 /// 🔴 ВЫБОР ЗАРЯДКИ И ИТОГ — НАТИВНЫЕ ЭКРАНЫ (задача 748c3f5f).
 ///
@@ -128,7 +129,12 @@ class _Waiting extends StatelessWidget {
 
 /// Выбор зарядки (`/warmup-picker`) — рисунок по модели страницы.
 class WarmupPickerScreen extends StatefulWidget {
-  const WarmupPickerScreen({super.key});
+  const WarmupPickerScreen({super.key, this.floatingFeedback});
+
+  static const route = '/warmup-picker';
+
+  /// Parent-owned feedback action, positioned in the list area, not on Start.
+  final Widget? floatingFeedback;
 
   @override
   State<WarmupPickerScreen> createState() => _WarmupPickerScreenState();
@@ -906,38 +912,53 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                       ),
                     ),
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: aurora ? 520 : double.infinity,
-                        ),
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-                          children: [
-                            if (aurora) ...[
-                              _slotChoices(_list(m['slots'])),
-                            ] else
-                              for (final c in _list(m['slots']))
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: _card(c),
-                                ),
-                            _head(m['seriesHead']),
-                            for (final c in _list(m['series']))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: _card(c),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: aurora ? 520 : double.infinity,
+                            ),
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                14, 0, 14, 16,
                               ),
-                            _head(m['ownHead']),
-                            for (final c in _list(m['own']))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: _card(c),
-                              ),
-                          ],
+                              children: [
+                                if (m['editor'] case final Map editor)
+                                  WorkoutTrailEditorButton(
+                                    model: Map<String, Object?>.from(editor),
+                                    onSave: (slot, ids) => WarmupUi.act(
+                                      'picker', 'saveTrail', [slot, ids],
+                                    ),
+                                  ),
+                                if (aurora) ...[
+                                  _slotChoices(_list(m['slots'])),
+                                ] else
+                                  for (final c in _list(m['slots']))
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 10),
+                                      child: _card(c),
+                                    ),
+                                _head(m['seriesHead']),
+                                for (final c in _list(m['series']))
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _card(c),
+                                  ),
+                                _head(m['ownHead']),
+                                for (final c in _list(m['own']))
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _card(c),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
+                        ?widget.floatingFeedback,
+                      ],
                     ),
                   ),
                   WorkoutPickerActions(

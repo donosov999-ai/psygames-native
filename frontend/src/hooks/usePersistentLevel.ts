@@ -79,7 +79,6 @@ export function usePersistentLevel(gameId: string, initial = 1, порогПро
   const progressive = isProgressiveWarmup(useLocalSearchParams<Record<string, string>>());
   const levelId = trainingLevelId(gameId, progressive);
   const key = `psygames_${levelId}_level_${pid}`;
-  const personalKey = `psygames_${gameId}_level_${pid}`;
   const failKey = `psygames_${levelId}_failstreak_${pid}`;
   /**
    * ⚠️ ЕСЛИ УРОВЕНЬ УЖЕ ЗНАЕМ — ОТВЕЧАЕМ ПЕРВЫМ ЖЕ КАДРОМ. Асинхронное чтение не
@@ -88,8 +87,7 @@ export function usePersistentLevel(gameId: string, initial = 1, порогПро
    * (`levelCache`) читает все уровни одним заходом на старте приложения, и здесь
    * остаётся только взять готовое. Холодный кэш ведёт себя как раньше.
    */
-  const ownCached = cachedLevelValue(key);
-  const cachedRaw = IS_WEB_DEMO ? undefined : progressive ? ownCached ?? cachedLevelValue(personalKey) : ownCached;
+  const cachedRaw = IS_WEB_DEMO ? undefined : cachedLevelValue(key);
   const cachedLevel = cachedRaw === undefined ? null : (() => {
     const n = parseInt(cachedRaw || '', 10);
     return n >= 1 ? n : null;
@@ -136,8 +134,7 @@ export function usePersistentLevel(gameId: string, initial = 1, порогПро
     // Never expose the previous profile/mode's level while the new key loads.
     // Read this snapshot inside the effect rather than depending on a render's
     // changing cache value: success writes must not restart this loading effect.
-    const own = cachedLevelValue(key);
-    const raw = progressive ? own ?? cachedLevelValue(personalKey) : own;
+    const raw = cachedLevelValue(key);
     const snapshot = parseInt(raw ?? '', 10);
     const ready = snapshot >= 1;
     levelRef.current = ready ? snapshot : initial;
@@ -145,9 +142,7 @@ export function usePersistentLevel(gameId: string, initial = 1, порогПро
     loadedRef.current = ready;
     void Promise.resolve().then(publish);
     const revision = mutationRef.current;
-    Promise.all([AsyncStorage.getItem(key), AsyncStorage.getItem(failKey),
-      progressive ? AsyncStorage.getItem(personalKey) : Promise.resolve(null),
-    ]).then(async ([v, f, personal]) => {
+    Promise.all([AsyncStorage.getItem(key), AsyncStorage.getItem(failKey)]).then(async ([v, f]) => {
       if (cancelled) return;
       // A warm-cache autostart may finish before this read resolves. Never undo
       // a success with the snapshot that was taken before that success.
@@ -162,21 +157,14 @@ export function usePersistentLevel(gameId: string, initial = 1, порогПро
         // durable — восстанавливаем достигнутый уровень из истории и пишем обратно в ключ,
         // чтобы дальше он был локальным. Очки так не терялись, а уровень — терялся (баг Вали).
         let restored = initial;
-        try {
-          // A training ladder must not promote personal history (or inherit a
-          // fabricated maximum from unrelated modes). Bootstrap from the real key.
-          const personalLevel = Number(personal);
-          const fromSessions = progressive
-            ? Number.isFinite(personalLevel) && personalLevel >= 1 ? Math.floor(personalLevel) : initial
-            : await getMaxLevelFromSessions(gameId);
-          if (cancelled) return;
-          if (mutationRef.current !== revision) return;
-          restored = Math.max(initial, fromSessions);
-        } catch { /* нет истории → initial */ }
+        if (!progressive) {
+          try { restored = Math.max(initial, await getMaxLevelFromSessions(gameId)); }
+          catch { /* нет истории → initial */ }
+        }
+        if (cancelled || mutationRef.current !== revision) return;
         levelRef.current = restored;
         setLevelState(restored);
-        // Persist even L1: bootstrap is once, not a fresh inheritance from personal
-        // every time training is reopened. Hidden native underlays must not write it.
+        // The training ladder never reads ordinary gameplay history.
         if ((progressive || restored > 1) && webOwnsLevelProgress(progressive)) {
           rememberLevelValue(key, String(restored));
           AsyncStorage.setItem(key, String(restored)).catch(() => {});
@@ -187,7 +175,7 @@ export function usePersistentLevel(gameId: string, initial = 1, порогПро
       loadedRef.current = true;
     }).catch(() => { if (!cancelled) { setLoaded(true); loadedRef.current = true; } });
     return () => { cancelled = true; activeScopeRef.current = null; loadedRef.current = false; };
-  }, [key, failKey, initial, gameId, progressive, personalKey, scope]);
+  }, [key, failKey, initial, gameId, progressive, scope]);
 
   // Delayed callbacks from a previous profile/mode or an unmounted route do not
   // own this ladder. Check the host live, since overlay signals need no rerender.

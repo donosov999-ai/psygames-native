@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../shell/arcade_announcer.dart';
+import '../../../shell/game_preset.dart';
 import '../../../shell/shared_state.dart';
 import '../../languages/bilingual.dart';
 import '../all_words_screen.dart';
@@ -14,6 +16,14 @@ import '../word_lang.dart';
 import 'catalog.dart';
 import 'model.dart';
 import 'repository.dart';
+
+void announceAnagramCourseStart(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route != null && route.isCurrent && !GamePreset.isWarmup &&
+      !GamePreset.isTransit) {
+    ArcadeAnnouncerHost.of(context)?.start(route);
+  }
+}
 
 class AnagramCourseContent {
   AnagramCourseContent._(this.config, this._repositories, this._catalogs)
@@ -121,6 +131,19 @@ class AnagramCourseContent {
 
   Future<void> record(AnagramDeal deal, int level) =>
       CourseHistoryStore(config).recordDeal(deal, level);
+
+  Future<AnagramDeal?> replacement(int level, AnagramDeal current) async {
+    final history = CourseHistoryStore(config);
+    final catalog = _catalogs[current.language]!;
+    final candidate = catalog.deal(
+      level,
+      recentIds: await history.recent(),
+      excludedIds: {current.id},
+    );
+    if (candidate == null || !catalog.isConstructible(candidate)) return null;
+    await history.assign(level, candidate.id);
+    return candidate;
+  }
 }
 
 class CourseHistoryStore {
@@ -149,8 +172,11 @@ class CourseHistoryStore {
 
   Future<void> recordDeal(AnagramDeal deal, int level) async {
     await record(deal.id);
-    await (await SharedState.open()).set(_assignmentKey(level), deal.id);
+    await assign(level, deal.id);
   }
+
+  Future<void> assign(int level, String dealId) async =>
+      (await SharedState.open()).set(_assignmentKey(level), dealId);
 
   Future<void> record(String id) async {
     final state = await SharedState.open();
@@ -185,12 +211,21 @@ int _seed(String value) =>
 Widget anagramCourseGame(
   SharedState state,
   AnagramCourseConfig config,
-  AnagramDeal deal,
-) => switch (deal.mode) {
-  AnagramMode.classic => AnagramsScreen(state: state, courseConfig: config),
-  AnagramMode.all => AllWordsScreen(state: state, courseConfig: config),
-  AnagramMode.cross => CrosswordScreen(state: state, courseConfig: config),
-  AnagramMode.square => RingScreen(state: state, courseConfig: config),
+  AnagramDeal deal, {
+  required bool autoStart,
+}) => switch (deal.mode) {
+  AnagramMode.classic => AnagramsScreen(
+    state: state, courseConfig: config, courseAutoStart: autoStart,
+  ),
+  AnagramMode.all => AllWordsScreen(
+    state: state, courseConfig: config, courseAutoStart: autoStart,
+  ),
+  AnagramMode.cross => CrosswordScreen(
+    state: state, courseConfig: config, courseAutoStart: autoStart,
+  ),
+  AnagramMode.square => RingScreen(
+    state: state, courseConfig: config, courseAutoStart: autoStart,
+  ),
   AnagramMode.guess => throw StateError('Guess Word is outside course deals'),
 };
 
@@ -202,12 +237,15 @@ Future<bool> continueAnagramCourse(
   SharedState state,
   AnagramCourseConfig config,
   AnagramCourseContent content,
-  int level,
-) async {
+  int level, {
+  required bool autoStart,
+}) async {
   final deal = await content.deal(level);
   if (deal == null || !context.mounted) return false;
   await Navigator.of(context).pushReplacement(
-    MaterialPageRoute(builder: (_) => anagramCourseGame(state, config, deal)),
+    MaterialPageRoute(
+      builder: (_) => anagramCourseGame(state, config, deal, autoStart: autoStart),
+    ),
   );
   return true;
 }
