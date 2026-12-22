@@ -99,6 +99,10 @@ jobs:
         run: flutter pub get
       - name: Переводы — отдельный чистый процесс
         run: flutter test --no-pub --tags course-ui test/anagram_course_translations_test.dart
+      - name: Экран курса — отдельный чистый процесс
+        # В общем прогоне Linux flutter_tester завершился SIGSEGV на этом файле.
+        # Проверяем те же сценарии здесь, без повторного запуска в Linux.
+        run: flutter test --no-pub --tags course-ui test/anagram_course_screen_test.dart
       - name: Кадры — отдельный чистый процесс
         run: flutter test --no-pub --tags course-ui test/design/anagram_course_capture_test.dart
 

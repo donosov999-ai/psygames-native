@@ -30,28 +30,31 @@ test('the full anagram audit runs in a fresh CI job and is not dropped from the 
   );
 });
 
-test('course UI probes run in a fresh job and remain tagged in both files', () => {
+test('all course UI probes run separately in the macOS job', () => {
   const workflow = readFileSync(
     join(root, '.github/workflows/flutter-pilot.yml'),
     'utf8',
   );
+  const courseUi = workflow.split('  course_ui:')[1].split('  probes:')[0];
   for (const file of [
     'flutter/test/anagram_course_translations_test.dart',
+    'flutter/test/anagram_course_screen_test.dart',
     'flutter/test/design/anagram_course_capture_test.dart',
   ]) {
     expect(readFileSync(join(root, file), 'utf8')).toContain(
       "@Tags(['course-ui'])",
     );
-    expect(workflow).toContain(file.replace('flutter/', ''));
+    expect(courseUi).toContain(
+      `flutter test --no-pub --tags course-ui ${file.replace('flutter/', '')}`,
+    );
   }
   expect(workflow).toContain('  course_ui:');
   expect(workflow).toContain('--tags course-ui');
 
-  const courseUi = workflow.split('  course_ui:')[1].split('  probes:')[0];
   expect(courseUi).toContain('runs-on: macos-latest');
   expect(
     courseUi.match(/flutter test --no-pub --tags course-ui/g),
-  ).toHaveLength(2);
+  ).toHaveLength(3);
 });
 
 test('transition audit does not depend on the optional remote AI service', () => {
