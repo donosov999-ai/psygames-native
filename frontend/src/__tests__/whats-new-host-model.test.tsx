@@ -45,6 +45,8 @@ const { currentVersion } = require('@/src/services/appUpdates');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const ROUTE = '/whats-new';
+const expectedRecent = WHATS_NEW.filter((e: any) => e.archiveOnly !== true).slice(0, 3)
+  .map((e: any) => `v${e.version}`);
 const поднятые: any[] = [];
 afterEach(() => {
   while (поднятые.length) { const r = поднятые.pop(); try { TestRenderer.act(() => { r.unmount(); }); } catch { /* погашено */ } }
@@ -80,7 +82,7 @@ async function смонтировать(language: string, host = true) {
   });
   поднятые.push(r);
   const last = () => [...sent].reverse().find((m) => m.op === 'screenUi' && m.route === ROUTE)?.model;
-  return { sent, last };
+  return { sent, last, root: r.root };
 }
 
 describe('«Что нового» под оболочкой', () => {
@@ -91,7 +93,8 @@ describe('«Что нового» под оболочкой', () => {
       version: `v${e.version}`, date: e.date, items: language === 'ru' ? e.ru : e.en,
     })));
     expect(model.backIcon).toBe(language === 'ar' ? 'arrow-forward' : 'arrow-back');
-    expect(model.check).toContain(`v${currentVersion()}`);
+    expect(model.check).not.toContain(`v${currentVersion()}`);
+    expect(model.recentVersions).toEqual(expectedRecent);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -112,7 +115,7 @@ describe('«Что нового» под оболочкой', () => {
     expect(m.entries.map((e: any) => e.version)).toEqual(WHATS_NEW.map((e: any) => `v${e.version}`));
     expect(m.entries[0].items).toEqual(WHATS_NEW[0].ru);
     expect(m.entries[0].date).toBe(WHATS_NEW[0].date);
-    expect(m.check).toContain(`v${currentVersion()}`);
+    expect(m.check).not.toContain(`v${currentVersion()}`);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -125,6 +128,21 @@ describe('«Что нового» под оболочкой', () => {
   it('🔴 не русский язык — пункты по-английски, как у разметки', async () => {
     const { last } = await смонтировать('de');
     expect(last().entries[0].items).toEqual(WHATS_NEW[0].en);
+  });
+
+  it('only three recent cards on entry; archive is expandable and Done closes the screen', async () => {
+    const { root } = await смонтировать('ru', false);
+    const versionCards = () => [...new Set<string>(root.findAll((node: any) =>
+      node.props.testID?.startsWith('whats-new-v')).map((node: any) => node.props.testID))];
+    expect(versionCards()).toEqual(expectedRecent.map((version: string) => `whats-new-${version}`));
+    const archive = root.findAllByProps({ testID: 'whats-new-archive' })[0];
+    await TestRenderer.act(async () => { archive.props.onPress(); });
+    expect(versionCards()).toContain('whats-new-v2.75.9');
+    expect(versionCards()).toHaveLength(WHATS_NEW.length);
+    await TestRenderer.act(async () => { archive.props.onPress(); });
+    expect(versionCards()).not.toContain('whats-new-v2.75.9');
+    await TestRenderer.act(async () => { root.findAllByProps({ testID: 'whats-new-done' })[0].props.onPress(); });
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   it('«назад» — goBackOrHome', async () => {

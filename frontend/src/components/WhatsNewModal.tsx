@@ -1,7 +1,7 @@
 /**
  * WhatsNewModal — «Что нового» после обновления (запрос Дениса 23.07).
- * Общий корень показывает ВСЕ версии после последней просмотренной, включая
- * пропущенные обновления. Сохраняем просмотр только по кнопке «Понятно».
+ * Общий корень показывает до трёх новых доступных версий. Полный список
+ * остаётся в истории; просмотр сохраняем только по кнопке «Понятно».
  */
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -47,7 +47,7 @@ export default function WhatsNewModal() {
       }
       const unread = seen ? unreadReleaseNotes(cur, seen) : unreadReleaseNotes(cur, 'unknown');
       if (active && unread.length) {
-        setEntries(unread);
+        setEntries(unread.slice(0, 3));
         setVisible(true);
         // Network is optional and must not delay the update notice or its acknowledgement.
         void getMyFixedReports().then((reports) => { if (active) setMine(reports); }).catch(() => {});
@@ -67,14 +67,13 @@ export default function WhatsNewModal() {
   };
 
   if (!visible || inMobileShell || onFeedbackPage) return null;
-  const cur = currentVersion();
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => setVisible(false)}>
       <View {...a11yModal} style={styles.backdrop}>
         <View style={[styles.card, { backgroundColor: colors.surface }]}>
           <Text style={[styles.title, { color: colors.text }]}>
-            🎁 {t('whatsNewTitle')} v{cur}
+            {t('whatsNewTitle')}
           </Text>
           <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
             {entries.map((entry) => (

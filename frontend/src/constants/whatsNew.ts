@@ -10,11 +10,28 @@
 export interface WhatsNewEntry {
   version: string;        // '1.148.0'
   date: string;           // '2026-07-24'
+  archiveOnly?: true;     // Announced, but not distributed; never a recent release.
   ru: string[];
   en: string[];
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    version: '2.75.11',
+    date: '2026-12-22',
+    en: [
+      'What’s New shows the three latest available updates first. Open the version history to read older notes.',
+      'Pick and reorder games for each of the four daily workouts. A game you add starts at its first level.',
+      'Anagrams accept correct words automatically. Preview or skip a board before starting, and keep learning Japanese past level 10.',
+      'The Words trail rotates games and increases difficulty. Open language and vocabulary settings directly from Words or Listening.',
+    ],
+    ru: [
+      'В «Что нового» сначала видны три последних обновления. Старые заметки — в истории версий.',
+      'Настраивайте игры и порядок для каждой зарядки. Добавленная игра начнётся с первого уровня.',
+      'Анаграммы автоматически принимают правильный ответ. Доску можно посмотреть или пропустить. Японский курс продолжается после 10-го уровня.',
+      'В тропе «Слова» игры сменяются, а задания усложняются. Настройки языка и словаря открываются прямо из «Слов» и «Слуха».',
+    ],
+  },
   {
     version: '2.75.10',
     date: '2026-12-22',
@@ -34,6 +51,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     version: '2.75.9',
     date: '2026-12-21',
+    archiveOnly: true,
     en: [
       'In the iOS test, tap a new reply from the team to open it in Dialog. Switching profiles on this installation keeps the same conversation.',
     ],

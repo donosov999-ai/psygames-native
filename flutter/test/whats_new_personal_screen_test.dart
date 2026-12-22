@@ -56,6 +56,11 @@ void main() {
     await t.pump();
   }
 
+  Future<void> revealPersonal(WidgetTester t) => t.scrollUntilVisible(
+    find.byKey(const ValueKey('whats-new-personal')),
+    240,
+  );
+
   testWidgets('shows gratitude, own report, team reply and an available fix', (
     t,
   ) async {
@@ -73,15 +78,13 @@ void main() {
       ],
     );
     await mount(t);
+    await revealPersonal(t);
     expect(find.byKey(const ValueKey('whats-new-personal')), findsOneWidget);
     expect(find.text(L.t('thanksForReports')), findsOneWidget);
     expect(find.text('«Моё обращение»'), findsOneWidget);
     expect(find.text('← Ответ команды'), findsOneWidget);
     expect(find.text('✓ ${L.t('fixedInThisUpdate')}'), findsOneWidget);
     expect(find.text('Исправили переход'), findsOneWidget);
-    final oldVersion = find.byKey(const ValueKey('whats-new-v2.75.7'));
-    await t.scrollUntilVisible(oldVersion, 160);
-    expect(oldVersion, findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -114,6 +117,7 @@ void main() {
       );
       await t.runAsync(() => Future<void>.delayed(Duration.zero));
       await t.pumpAndSettle();
+      await revealPersonal(t);
       expect(find.text('«Сообщение установки»'), findsOneWidget);
       expect(find.text('← Ответ команды'), findsOneWidget);
     },
@@ -122,13 +126,12 @@ void main() {
   testWidgets(
     'personal network failure leaves the native release archive available',
     (t) async {
-      WhatsNewScreen.loadPersonal = (_, _) async =>
-          throw StateError('offline');
+      WhatsNewScreen.loadPersonal = (_, _) async => throw StateError('offline');
       await mount(t);
       expect(find.byKey(const ValueKey('whats-new-list')), findsOneWidget);
       expect(find.byKey(const ValueKey('whats-new-load-error')), findsNothing);
       expect(find.byKey(const ValueKey('whats-new-personal')), findsNothing);
-      expect(find.text('${L.t('updCheckBtn')} · v2.75.7'), findsOneWidget);
+      expect(find.text('2.75.7'), findsOneWidget);
     },
   );
 }

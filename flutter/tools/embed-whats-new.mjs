@@ -16,7 +16,8 @@ export function archiveFromSource(source) {
   for (const [idx, e] of entries.entries()) {
     if (!e || typeof e.version !== 'string' || typeof e.date !== 'string'
       || !['ru', 'en'].every(lang => Array.isArray(e[lang]) && e[lang].every(it => typeof it === 'string'))
-      || Object.keys(e).sort().join(',') !== 'date,en,ru,version') {
+      || (Object.hasOwn(e, 'archiveOnly') && e.archiveOnly !== true)
+      || Object.keys(e).filter(key => key !== 'archiveOnly').sort().join(',') !== 'date,en,ru,version') {
       throw new Error(`Invalid WHATS_NEW entry ${idx}`);
     }
   }
@@ -29,7 +30,7 @@ export function archiveJson(source) {
 
 // Editorial contract for the visible brief only. Older history remains intact.
 export function validateRecentReleaseNotes(entries) {
-  const recent = entries.slice(0, 3);
+  const recent = entries.filter(entry => !entry.archiveOnly).slice(0, 3);
   if (recent.length !== 3) throw new Error('What’s New needs three recent release entries');
   const datedVersions = new Set();
   let prev;
