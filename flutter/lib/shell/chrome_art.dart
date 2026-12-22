@@ -8,8 +8,14 @@ import 'game_colors.dart';
 /// as required by Flutter paintImage; never combine centerSlice with cover.
 class ChromeArt {
   static const _root = 'assets/aurora_game_chrome';
-  static DecorationImage header(bool dark, {BuildContext? context}) {
-    final palette = context == null ? null : CrystalPalette.of(context);
+  static DecorationImage header(
+    bool dark, {
+    BuildContext? context,
+    CrystalPalette? paletteOverride,
+  }) {
+    final palette =
+        paletteOverride ??
+        (context == null ? null : CrystalPalette.of(context));
     if (palette != null) {
       dark = true; // One sapphire master, including neutral/pink recipes.
     }

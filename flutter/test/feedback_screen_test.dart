@@ -4,8 +4,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/feedback_screen.dart';
+import 'package:psygames_flutter/shell/gem_palette_material.dart';
 import 'package:psygames_flutter/shell/ion_icon.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 
@@ -45,6 +47,65 @@ void main() {
   }
 
   Finder key(String k) => find.byKey(ValueKey(k));
+
+  testWidgets(
+    'full-screen messenger keeps the conversation and composer together',
+    (t) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'PsyGames',
+        packageName: 'com.psygames.app',
+        version: '2.75.11',
+        buildNumber: '182',
+        buildSignature: '',
+      );
+      final m = load()
+        ..['messenger'] = true
+        ..['title'] = 'BugFix'
+        ..['details'] = 'Вложения и детали'
+        ..['newsLabel'] = 'Что нового'
+        ..['dialog'] = {
+          'focus': 'target-reply',
+          'unreadLabel': 'Новый ответ',
+          'bubbles': [
+            {
+              'key': 'target-reply',
+              'me': false,
+              'text': 'Проверили',
+              'sender': 'Команда PsyGames',
+              'unread': true,
+            },
+          ],
+        };
+      await mount(t, m, size: const Size(312, 600));
+      await t.pumpAndSettle();
+      expect(t.getSize(key('feedback-messenger')).height, 600);
+      final header = t.widget<Container>(key('feedback-crystal-header'));
+      final art =
+          (header.decoration! as BoxDecoration).image!.image as GemPaletteImage;
+      expect(art.recipe.id, 'diamond');
+      expect(key('feedback-tab-form'), findsNothing);
+      expect(key('feedback-tab-dialog'), findsNothing);
+      expect(key('feedback-bubble-target-reply').hitTestable(), findsOneWidget);
+      expect(find.text('Команда PsyGames'), findsOneWidget);
+      expect(find.text('Новый ответ'), findsOneWidget);
+      expect(key('feedback-release-v2.75.11'), findsOneWidget);
+      expect(key('feedback-text').hitTestable(), findsOneWidget);
+      expect(key('feedback-send').hitTestable(), findsOneWidget);
+      expect(
+        js.where(
+          (s) => s.contains('replyVisible') && s.contains('target-reply'),
+        ),
+        hasLength(1),
+      );
+      await t.enterText(key('feedback-text'), 'После обновления всё работает');
+      await t.tap(key('feedback-send'));
+      expect(js.last, contains('send("После обновления всё работает")'));
+      t.view.viewInsets = const FakeViewPadding(bottom: 480);
+      await t.pumpAndSettle();
+      expect(key('feedback-send').hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets('scrolls to the requested reply before sending its receipt', (
     t,

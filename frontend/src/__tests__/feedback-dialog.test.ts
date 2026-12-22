@@ -70,7 +70,7 @@ describe('диалог с разработчиком', () => {
 
   it('смена интерфейсного профиля не очищает ленту установки', () => {
     const w = readFileSync(join(__dirname, '..', 'components', 'FeedbackWidget.tsx'), 'utf8');
-    expect(w).toContain('}, [open, tab]);');
+    expect(w).toContain('}, [open, tab, hosted, dialogRefresh]);');
     expect(w).not.toContain('readMyDialog(profile.id)');
   });
 

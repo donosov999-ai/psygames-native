@@ -117,19 +117,22 @@ export default function FeedbackWidget() {
    */
   const [tab, setTab] = React.useState<'form' | 'dialog'>('form');
   const [dialogSnapshot, setDialogSnapshot] = React.useState<DialogSnapshot | null>(null);
+  const [dialogRefresh, setDialogRefresh] = React.useState(0);
   const [requestedReply, setRequestedReply] = React.useState<string | null>(null);
   const dialog = dialogSnapshot?.kind === 'ready' ? dialogSnapshot.bubbles : null;
   const focusedReply = dialogSnapshot?.kind === 'ready'
     ? (requestedReply ?? dialogSnapshot.unread[0]?.bubble ?? null) : null;
   React.useEffect(() => {
-    setDialogSnapshot(null);
-    if (!open || tab !== 'dialog') return;
+    if (!open || (!hosted && tab !== 'dialog')) {
+      setDialogSnapshot(null);
+      return;
+    }
     let alive = true;
     void readMyDialog().then((data) => {
       if (alive) setDialogSnapshot(data);
     });
     return () => { alive = false; };
-  }, [open, tab]);
+  }, [open, tab, hosted, dialogRefresh]);
 
   /**
    * ПЕРЕТАСКИВАНИЕ КНОПКИ. Просьба тестировщика 17.07.2026: «Кнопку чата для
@@ -479,7 +482,7 @@ export default function FeedbackWidget() {
     setAttachShot(true);
     setSent(false);
     setRequestedReply(reply);
-    if (reply !== null) setTab('dialog');
+    if (!hosted && reply !== null) setTab('dialog');
     setOpen(true);   // пауза наступает от эффекта по `open`, см. выше
   };
 
@@ -525,7 +528,7 @@ export default function FeedbackWidget() {
     close: () => setOpen(false),
     tab: (id) => { if (id === 'form' || id === 'dialog') { setRequestedReply(null); setTab(id); } },
     replyVisible: (key) => {
-      if (open && tab === 'dialog' && dialogSnapshot?.kind === 'ready'
+      if (open && (hosted || tab === 'dialog') && dialogSnapshot?.kind === 'ready'
         && typeof key === 'string' && key === focusedReply) void dialogSnapshot.seen(key);
     },
     kind: (k) => { const f = KINDS.find((x) => x.key === k); if (f) setKind(f.key); },
@@ -553,7 +556,7 @@ export default function FeedbackWidget() {
     clearError: () => setSendError(null),
   };
   hostModelRef.current = hosted ? feedbackModel({
-    open, capturing, tab, dialogSnapshot, focusedReply, sent, outcome,
+    open, capturing, dialogSnapshot, focusedReply, sent, outcome,
     who: t('profileName_' + profile.id), gameId, level, kind, text, textSeq,
     reproduction, reproductionSeq,
     canRec: canRecord(), rec, lvl, note, micDenied, micSilent, askSilent, askShort, ceilingHit, playing,
@@ -658,7 +661,12 @@ export default function FeedbackWidget() {
        * и понять, что делать дальше. Отдавать на это те же 3.2 секунды — почти то
        * же самое, что не сказать: человек увидит, что шторка мигнула, и не успеет.
        */
-      setTimeout(() => { setOpen(false); setShot(null); }, res.audioLost ? 9000 : 3200);
+      if (hosted) {
+        setAttachShot(false);
+        setDialogRefresh((v) => v + 1);
+      } else {
+        setTimeout(() => { setOpen(false); setShot(null); }, res.audioLost ? 9000 : 3200);
+      }
     } else {
       setText((t) => t);   // оставляем текст, чтобы не потерять написанное
       if (hosted) setSendError(t('feedbackSendFailed'));
@@ -1188,7 +1196,7 @@ const styles = StyleSheet.create({
  * свои (красный вида, жёлтый предупреждения) и `primary` темы; остальные цвета темы оболочка берёт у себя.
  */
 function feedbackModel(a: {
-  open: boolean; capturing: boolean; tab: 'form' | 'dialog'; dialogSnapshot: DialogSnapshot | null; focusedReply: string | null; sent: boolean;
+  open: boolean; capturing: boolean; dialogSnapshot: DialogSnapshot | null; focusedReply: string | null; sent: boolean;
   outcome: SendResult | null; who: string; gameId?: string; level: number | null; kind: FeedbackKind; text: string;
   textSeq: number; reproduction: string; reproductionSeq: number;
   canRec: boolean; rec: Recorder | null; lvl: { sec: number; level: number; peak: number };
@@ -1198,7 +1206,6 @@ function feedbackModel(a: {
 }) {
   const { t, rec, note, lvl } = a;
   const dialog = a.dialogSnapshot?.kind === 'ready' ? a.dialogSnapshot.bubbles : null;
-  const form = a.tab === 'form' && !a.sent;
   const stale = staleWebViewMajor();
   const silentText = stale !== null ? t('voiceStaleWebView').replace('{v}', String(stale)) : t('voiceSilent');
   const metered = !!rec && (!rec.native || !!rec.metered);
@@ -1208,27 +1215,32 @@ function feedbackModel(a: {
     open: a.open,
     capturing: a.capturing,
     primary: a.colors.primary,
-    title: t('feedbackTitle'),
+    messenger: true,
+    title: 'BugFix',
     close: t('close'),
-    tab: a.tab,
-    tabs: [{ id: 'form', label: t('feedbackTabWrite') }, { id: 'dialog', label: t('feedbackTabDialog') }],
-    dialog: a.tab !== 'dialog' ? null : {
+    details: t('bugFixReportDetails'),
+    shotAttachedLabel: t('bugFixShotAttached'),
+    newsLabel: t('whatsNewTitle'),
+    dialog: {
       loading: a.dialogSnapshot === null,
       empty: a.dialogSnapshot?.kind === 'offline' ? t('dialogOffline')
-        : a.dialogSnapshot?.kind === 'unavailable' ? t('dialogUnavailable')
+        : a.dialogSnapshot?.kind === 'unavailable' ? t('bugFixRepliesUnavailable')
         : dialog?.length === 0 ? t('dialogEmpty') : null,
       focus: dialog?.some((b) => b.key === a.focusedReply) ? a.focusedReply : null,
       bubbles: (dialog ?? []).map((b) => ({
         key: b.key,
         me: b.who === 'me',
+        sender: b.who === 'me' ? t('pairsDuelYou') : t('bugFixTeam'),
+        timestamp: b.at,
+        unread: a.dialogSnapshot?.kind === 'ready' && a.dialogSnapshot.unread.some((reply) => reply.bubble === b.key),
         fixed: b.fixedIn ? `✅ ${t('dialogFixedIn').replace('{v}', b.fixedIn)}` : null,
         text: b.text || `🎤 ${t('dialogVoiceNote')}`,
         at: (b.at || '').slice(0, 16).replace('T', ' '),
         state: b.who === 'me' ? dialogStatusLabel(t, b.status) : null,
       })),
-      write: t('feedbackTabWrite'),
+      unreadLabel: t('bugFixUnreadReply'),
     },
-    thanks: a.tab === 'form' && a.sent ? {
+    thanks: a.sent ? {
       icon: a.outcome?.audioLost ? '⚠️' : '🙏',
       title: a.outcome?.queued ? t('feedbackQueued') : t('feedbackThanks'),
       audioSent: a.outcome?.audioSent ? `🎤 ${t('feedbackAudioSent')}` : null,
@@ -1236,18 +1248,20 @@ function feedbackModel(a: {
       shotSent: a.outcome?.shotSent ? `📷 ${t('feedbackShotSent')}` : null,
       shotLost: a.outcome?.shotLost ? t('feedbackShotLost') : null,
     } : null,
-    form: !form ? null : {
+    form: {
       ctx: [
         `👤 ${a.who}`,
         a.gameId ? `🎮 ${a.gameId}` : null,
         a.gameId && a.level != null ? `${t('unitLevelShort')} ${a.level}` : null,
       ].filter(Boolean).join('  ·  '),
       hint: t('feedbackHint'),
-      kinds: KINDS.map((k) => ({ key: k.key, emoji: k.emoji, label: t(k.labelKey), on: a.kind === k.key })),
+      kinds: KINDS.map((k) => ({ key: k.key, emoji: k.emoji,
+        label: t(k.key === 'confusion' ? 'bugFixQuestion' : k.key === 'bug' ? 'bugFixBug' : k.labelKey),
+        on: a.kind === k.key })),
       kindOn: { bg: '#ef4444', fg: textOn('#ef4444') },
       text: a.text,
       textSeq: a.textSeq,
-      placeholder: t('feedbackPlaceholder'),
+      placeholder: t('bugFixMessagePlaceholder'),
       repeat: a.kind === 'bug' ? {
         label: t('feedbackRepeatLabel'),
         placeholder: t('feedbackRepeatPlaceholder'),
@@ -1288,7 +1302,7 @@ function feedbackModel(a: {
         unavailable: a.shot ? null : t('feedbackShotUnavailable'),
       },
     },
-    footer: !form ? null : a.askSilent ? {
+    footer: a.askSilent ? {
       mode: 'choice',
       title: `⚠️ ${t('voiceSilentTitle')}`,
       body: silentText,

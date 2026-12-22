@@ -2,7 +2,7 @@
   "expo": {
     "name": "PsyGames",
     "slug": "psygames",
-    "version": "2.75.11",
+    "version": "2.75.12",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "psygames",

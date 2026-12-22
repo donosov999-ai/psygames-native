@@ -9,14 +9,11 @@
  *   уровень — по источнику; страница сама не снимается (под нативным экраном она устарела).
  *   Открытие страницей (кнопка, окно правил): снимок — страницы, как раньше.
  *   Под оболочкой своей шторки нет вовсе: поле в WebView поймало бы фокус и подняло клавиатуру.
- *   Нажатия — те же решения: вид, текст (с номером правки), снимок, вкладки, отправка с засовом,
+ *   Нажатия — те же решения: вид, текст (с номером правки), снимок, отправка с засовом,
  *   развилки «обрывок» и «немая запись», отказ отправки строкой модели (`alert` в WebView не виден).
- * Образец модели — для проб Flutter (`flutter/test/fixtures/feedback_model.json`).
  */
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
-declare const process: { env: Record<string, string | undefined> };
 
 const mockSend = jest.fn();
 const mockPageShot = jest.fn();
@@ -139,7 +136,8 @@ describe('Форма отзыва под оболочкой', () => {
   it('opens the exact reply from the banner and waits for visible confirmation', async () => {
     const { last, act } = await смонтировать();
     await act('open', '/games', null, null, null, 'b');
-    expect(last().tab).toBe('dialog');
+    expect(last().messenger).toBe(true);
+    expect(last().form).not.toBeNull();
     expect(last().dialog.focus).toBe('b');
     expect(mockHostShot).not.toHaveBeenCalled();
     expect(mockPageShot).not.toHaveBeenCalled();
@@ -190,13 +188,6 @@ describe('Форма отзыва под оболочкой', () => {
     expect(last().form.textSeq).toBe(3);
     expect(last().form.kinds[1].on).toBe(true);
     expect(last().footer.enabled).toBe(true);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const fs = require('fs');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const path = require('path');
-    const file = path.resolve(__dirname, '../../../flutter/test/fixtures/feedback_model.json');
-    if (process.env.WRITE === '1') fs.writeFileSync(file, `${JSON.stringify(last(), null, 1)}\n`, 'utf8');
-    expect(fs.existsSync(file)).toBe(true);
 
     await act('send');
     expect(mockSend).toHaveBeenCalledTimes(1);
@@ -208,10 +199,11 @@ describe('Форма отзыва под оболочкой', () => {
     expect(a.context.level).toBe(7);
     expect(a.context.route_params).toEqual(expect.objectContaining({ mode: 'levels' }));
     expect(last().thanks.icon).toBe('🙏');
-    expect(last().form).toBe(null);
+    expect(last().form.text).toBe('');
+    expect(last().form.shot.on).toBe(false);
     await TestRenderer.act(async () => { jest.advanceTimersByTime(3300); });
     await осесть();
-    expect(last().open).toBe(false);
+    expect(last().open).toBe(true);
   });
 
   // 🔴 Задача 8a54415a: 7 из 7 однословных отзывов — «I», все с iPhone. До веба доходила только первая
@@ -425,10 +417,9 @@ describe('Форма отзыва под оболочкой', () => {
     expect(last().thanks.shotLost).toBeNull();
   });
 
-  it('вкладка «Диалог» — лента с ответом-починкой; «Написать» возвращает форму', async () => {
+  it('в одном окне есть лента с авторами, непрочитанный ответ и форма', async () => {
     const { last, act } = await смонтировать();
     await act('open', '/', null);
-    await act('tab', 'dialog');
     const d = last().dialog;
     expect(d.loading).toBe(false);
     expect(d.bubbles.map((b: any) => b.me)).toEqual([true, false, false]);
@@ -436,8 +427,9 @@ describe('Форма отзыва под оболочкой', () => {
     expect(d.bubbles[0].at).toBe('2026-10-06 12:30');
     expect(d.bubbles[0].state).toMatch(/🔧/);   // моё — со статусом «в работе» (3a7f4077)
     expect(d.bubbles[1].state).toBeNull();      // ответ — без статуса
-    expect(last().footer).toBe(null);
-    await act('tab', 'form');
+    expect(d.bubbles.map((b: any) => b.sender)).toEqual(['Вы', 'Команда PsyGames', 'Команда PsyGames']);
+    expect(d.bubbles.map((b: any) => b.unread)).toEqual([false, false, true]);
+    expect(last().footer).not.toBe(null);
     expect(last().form).not.toBe(null);
   });
 });

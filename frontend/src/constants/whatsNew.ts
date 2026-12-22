@@ -17,6 +17,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.12',
+    date: '2026-12-22',
+    en: [
+      'BugFix opens full screen for feedback and recent updates. In the iPhone test build, replies appear in the same conversation.',
+      'Fixed a crash on iPhone while opening pages inside the app.',
+    ],
+    ru: [
+      'В приложении BugFix открывается на весь экран: здесь отзывы и последние обновления. В тестовой сборке для iPhone в той же ленте видны личные ответы команды.',
+      'Исправили вылет на iPhone при открытии страниц внутри приложения.',
+    ],
+  },
+  {
     version: '2.75.11',
     date: '2026-12-22',
     en: [
