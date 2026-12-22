@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import fs from 'fs';
 import path from 'path';
 import { WHATS_NEW, type WhatsNewEntry } from '../constants/whatsNew';
-import { unreadReleaseNotes } from '../services/releaseNotes';
+import { recentReleaseNotes, unreadReleaseNotes } from '../services/releaseNotes';
 import WhatsNewModal from '../components/WhatsNewModal';
 declare const __dirname: string;
 
@@ -33,6 +33,12 @@ const KEY = 'psygames_last_seen_version';
 const entry = (version: string): WhatsNewEntry => ({ version, date: '2026-10-04', ru: [version], en: [version] });
 
 describe('all skipped release notes', () => {
+  test('recent notes exclude unavailable and future versions without deleting archived copy', () => {
+    expect(WHATS_NEW.find(e => e.version === '2.75.9')).toHaveProperty('archiveOnly', true);
+    expect(recentReleaseNotes('2.75.11').map(e => e.version)).toEqual(['2.75.11', '2.75.10', '2.75.8']);
+    expect(recentReleaseNotes('2.75.8').map(e => e.version)).toEqual(['2.75.8', '2.75.7', '2.75.6']);
+    expect(unreadReleaseNotes('2.75.11', '2.75.8').map(e => e.version)).toEqual(['2.75.11', '2.75.10']);
+  });
   test('2.56.9 → 2.56.12 includes all three updates, newest first', () => {
     expect(unreadReleaseNotes('2.56.12', '2.56.9').map((e) => e.version))
       .toEqual(['2.56.12', '2.56.11', '2.56.10']);

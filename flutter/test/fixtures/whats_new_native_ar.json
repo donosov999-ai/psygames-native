@@ -1,11 +1,28 @@
 {
  "v": 1,
- "title": "ما الجديد · سجل الإصدارات",
+ "title": "ما الجديد",
+ "archiveLabel": "ما الجديد · سجل الإصدارات",
+ "done": "فهمت",
  "back": "رجوع",
  "backIcon": "arrow-forward",
  "primary": "#a855f7",
- "check": "التحقق من التحديثات · v0.0.0",
+ "check": "التحقق من التحديثات",
+ "recentVersions": [
+  "v2.75.11",
+  "v2.75.10",
+  "v2.75.8"
+ ],
  "entries": [
+  {
+   "version": "v2.75.11",
+   "date": "2026-12-22",
+   "items": [
+    "What’s New shows the three latest available updates first. Open the version history to read older notes.",
+    "Pick and reorder games for each of the four daily workouts. A game you add starts at its first level.",
+    "Anagrams accept correct words automatically. Preview or skip a board before starting, and keep learning Japanese past level 10.",
+    "The Words trail rotates games and increases difficulty. Open language and vocabulary settings directly from Words or Listening."
+   ]
+  },
   {
    "version": "v2.75.10",
    "date": "2026-12-22",

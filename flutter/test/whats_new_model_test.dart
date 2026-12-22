@@ -81,7 +81,8 @@ void main() {
       () {
         language(locale);
         final web = json('test/fixtures/whats_new_native_$locale.json');
-        final version = (web['check'] as String).split(' · v').last;
+        final version =
+            ((data['entries'] as List).first as Map)['version'] as String;
         expect(
           whatsNewModel(
             data,
@@ -102,11 +103,13 @@ void main() {
         version: 'package-version',
         primary: '#123456',
       );
-      expect(m['title'], L.t('versionHistory'));
-      expect(m['title'], isNot('versionHistory'));
+      expect(m['title'], L.t('whatsNewTitle'));
+      expect(m['title'], isNot('whatsNewTitle'));
+      expect(m['archiveLabel'], L.t('versionHistory'));
+      expect(m['done'], L.t('setGotIt'));
       expect(m['back'], L.t('a11yBack'));
       expect(m['back'], isNot('a11yBack'));
-      expect(m['check'], '${L.t('updCheckBtn')} · vpackage-version');
+      expect(m['check'], L.t('updCheckBtn'));
       expect(L.t('updCheckBtn'), isNot('updCheckBtn'));
       expect(m['backIcon'], locale == 'ar' ? 'arrow-forward' : 'arrow-back');
       expect(m['entries'], [
@@ -197,55 +200,54 @@ void main() {
     await settle(t);
   }
 
-  Color checkColor(WidgetTester t) =>
-      (t
-                  .widget<Container>(
-                    find
-                        .descendant(
-                          of: key('whats-new-check'),
-                          matching: find.byWidgetPredicate(
-                            (w) =>
-                                w is Container && w.decoration is BoxDecoration,
-                          ),
-                        )
-                        .first,
-                  )
-                  .decoration
-              as BoxDecoration)
-          .color!;
+  Color doneColor(WidgetTester t) => t
+      .widget<FilledButton>(key('whats-new-done'))
+      .style!
+      .backgroundColor!
+      .resolve({})!;
+
+  Future<void> reveal(WidgetTester t, String id) => t.scrollUntilVisible(
+    key(id),
+    250,
+    scrollable: find
+        .descendant(
+          of: key('whats-new-list'),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
 
   testWidgets(
-    'native own page: every constructed card/item, package label and shared back; no ScreenUi model',
+    'native own page: three available versions, then actions; archive and Done still work',
     (t) async {
       await mount(t);
       expect(ScreenUi.model(WhatsNewScreen.route).value, isNull);
-      expect(find.text('${L.t('updCheckBtn')} · v9.8.7'), findsOneWidget);
       final list = t.widget<ListView>(key('whats-new-list'));
       final children =
           (list.childrenDelegate as SliverChildListDelegate).children;
-      final entries = (data['entries'] as List).cast<Map>();
-      expect(children.length, entries.length + 1);
-      // Inspect ALL actual card widgets built by this page, not just first five or a TS regex.
-      for (var i = 0; i < entries.length; i++) {
-        final card = (children[i + 1] as Padding).child! as Container;
-        expect(card.key, ValueKey('whats-new-v${entries[i]['version']}'));
-        final content = (card.child! as Column).children;
-        final header = ((content.first as Padding).child! as Row).children;
-        expect(
-          ((header.first as Flexible).child as Text).data,
-          'v${entries[i]['version']}',
-        );
-        expect(
-          ((header.last as Flexible).child as Text).data,
-          entries[i]['date'],
-        );
-        expect([
-          for (final row in content.skip(1).cast<Row>())
-            ((row.children.last as Expanded).child as Text).data,
-        ], entries[i]['ru']);
-      }
-      expect(checkColor(t), WebTheme.accent(state));
-      await t.tap(key('whats-new-back'));
+      final expected = (data['entries'] as List)
+          .cast<Map>()
+          .where((entry) => entry['archiveOnly'] != true)
+          .take(3);
+      expect(children.take(3).map((child) => child.key), [
+        for (final entry in expected)
+          ValueKey('whats-new-v${entry['version']}'),
+      ]);
+      expect(children.length, 5);
+      expect(children.last.key, const ValueKey('whats-new-check'));
+      expect(find.text('2.75.9'), findsNothing);
+      expect(doneColor(t), WebTheme.accent(state));
+      await reveal(t, 'whats-new-archive');
+      await t.tap(key('whats-new-archive'));
+      await t.pump();
+      await reveal(t, 'whats-new-v2.75.9');
+      expect(find.text('2.75.9'), findsOneWidget);
+      final expanded = t.widget<ListView>(key('whats-new-list'));
+      expect(
+        (expanded.childrenDelegate as SliverChildListDelegate).children.length,
+        (data['entries'] as List).length + 2,
+      );
+      await t.tap(key('whats-new-done'));
       expect(js.single, contains('["/whats-new"].back()'));
       expect(t.takeException(), isNull);
     },
@@ -255,6 +257,7 @@ void main() {
     'native check uses PackageInfo: newer/current/unavailable and busy duplicate guard',
     (t) async {
       await mount(t);
+      await reveal(t, 'whats-new-check');
       for (final (latest, title) in [
         ('9.9.0', '${L.t('updAvailable')} v9.9.0'),
         ('9.8.7', '✓ ${L.t('updLatest')}'),
@@ -287,7 +290,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tapAt(const Offset(1, 1));
       await t.pumpAndSettle();
-      expect(find.text('${L.t('updCheckBtn')} · v9.8.7'), findsOneWidget);
+      expect(find.text(L.t('updCheckBtn')), findsOneWidget);
     },
   );
 
@@ -305,7 +308,7 @@ void main() {
       await t.runAsync(() => state.set('language', 'ar'));
       await t.runAsync(() => state.set('psygames_active_profile', 'free'));
       await t.pump();
-      expect(find.text(L.t('versionHistory')), findsOneWidget);
+      expect(find.text(L.t('whatsNewTitle')), findsOneWidget);
       expect(
         find.descendant(
           of: key('whats-new-back'),
@@ -319,7 +322,7 @@ void main() {
         Directionality.of(t.element(key('whats-new-list'))),
         TextDirection.rtl,
       );
-      expect(checkColor(t), WebTheme.accent(state));
+      expect(doneColor(t), WebTheme.accent(state));
       final accent = WebTheme.cosmeticAccents.keys.first;
       await t.runAsync(
         () => state.set(
@@ -328,7 +331,7 @@ void main() {
         ),
       );
       await t.pump();
-      expect(checkColor(t), WebColors.hex(WebTheme.cosmeticAccents[accent]!));
+      expect(doneColor(t), WebColors.hex(WebTheme.cosmeticAccents[accent]!));
       await mount(t, dark: true, scale: 2);
       await t.pump(
         const Duration(milliseconds: 300),
@@ -355,8 +358,8 @@ void main() {
       pending.complete(data);
       await t.pump();
       await settle(t);
-      expect(find.text(L.t('versionHistory')), findsOneWidget);
-      expect(checkColor(t), WebTheme.accent(state));
+      expect(find.text(L.t('whatsNewTitle')), findsOneWidget);
+      expect(doneColor(t), WebTheme.accent(state));
       final first = (data['entries'] as List).first as Map;
       expect(find.text((first['en'] as List).first as String), findsOneWidget);
     },
@@ -403,7 +406,7 @@ void main() {
       await t.tap(key('whats-new-load-retry'));
       await t.pump();
       await settle(t);
-      expect(find.text('${L.t('updCheckBtn')} · v9.8.7'), findsOneWidget);
+      expect(find.byKey(const ValueKey('whats-new-done')), findsOneWidget);
     },
   );
 

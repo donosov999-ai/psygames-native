@@ -846,7 +846,7 @@ void main() {
     await settle(t, () => find.byKey(const ValueKey('whats-new-list')).evaluate().isNotEmpty);
     expect(ScreenUi.model(WhatsNewScreen.route).value, isNull);
     expect(find.byKey(const ValueKey('whats-new-list')), findsOneWidget);
-    expect(find.text('${L.t('updCheckBtn')} · v9.8.7'), findsOneWidget);
+    expect(find.text(L.t('whatsNewTitle')), findsOneWidget);
     await t.pump(const Duration(seconds: 9)); await t.pump();
     expect(find.byKey(const ValueKey('native-cover')), findsOneWidget);
     expect(find.byKey(const ValueKey('screen-model-error')), findsNothing);

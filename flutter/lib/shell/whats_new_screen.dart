@@ -6,7 +6,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'feedback_fab.dart' show FabRules;
 import 'feedback_personal.dart';
 import 'info_screens.dart' show ModelPage, circleBack;
-import 'ion_icon.dart';
 import 'l10n.dart';
 import 'screen_ui.dart';
 import 'shared_state.dart';
@@ -43,6 +42,7 @@ class WhatsNewScreen extends StatefulWidget {
 
 class _WhatsNewScreenState extends State<WhatsNewScreen> {
   bool _checking = false;
+  bool _archiveOpen = false;
   Map<String, Object?>? _archive;
   String? _version;
   PersonalFeedback _personal = const PersonalFeedback.empty();
@@ -221,7 +221,16 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
           for (final e in (m['entries'] as List? ?? const []))
             (e as Map).cast<String, Object?>(),
         ];
+        final recentIds =
+            (m['recentVersions'] as List?)?.toSet() ??
+            entries.take(3).map((entry) => entry['version']).toSet();
+        final recent = entries.where((e) => recentIds.contains(e['version']));
+        final older = entries.where((e) => !recentIds.contains(e['version']));
         final personal = personalFeedbackModel(_personal);
+        final doneColor =
+            ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -237,13 +246,16 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
                     () => ScreenUi.act(WhatsNewScreen.route, 'back'),
                   ),
                   Expanded(
-                    child: Text(
-                      _s(m['title']),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: web.text,
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        _s(m['title']),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                          color: web.text,
+                        ),
                       ),
                     ),
                   ),
@@ -264,131 +276,65 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
                       FabRules.clearance,
                     ),
                     children: [
-                      Semantics(
-                        button: true,
-                        enabled: !_checking,
-                        child: GestureDetector(
-                          key: const ValueKey('whats-new-check'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _checking ? null : _check,
-                          child: Opacity(
-                            opacity: _checking ? 0.6 : 1,
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              decoration: BoxDecoration(
-                                color: primary,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                spacing: 8,
-                                children: [
-                                  const IonIcon(
-                                    'refresh',
-                                    size: 17,
-                                    color: Colors.white,
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      _checking ? '…' : _s(m['check']),
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      for (final e in recent) _release(e, web, primary),
+                      if (older.isNotEmpty)
+                        Semantics(
+                          expanded: _archiveOpen,
+                          child: TextButton.icon(
+                            key: const ValueKey('whats-new-archive'),
+                            onPressed: () =>
+                                setState(() => _archiveOpen = !_archiveOpen),
+                            icon: Icon(
+                              _archiveOpen
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                            ),
+                            label: Text(
+                              _s(m['archiveLabel']).isEmpty
+                                  ? L.t('versionHistory')
+                                  : _s(m['archiveLabel']),
+                            ),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              foregroundColor: web.text,
                             ),
                           ),
                         ),
+                      TextButton.icon(
+                        key: const ValueKey('whats-new-check'),
+                        onPressed: _checking ? null : _check,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(_checking ? '…' : _s(m['check'])),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          foregroundColor: web.text,
+                        ),
                       ),
+                      if (_archiveOpen)
+                        for (final e in older) _release(e, web, primary),
                       if (personal != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: _personalCard(personal, web, primary),
                         ),
-                      for (final e in entries)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Container(
-                            key: ValueKey('whats-new-${e['version']}'),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: web.surface,
-                              border: Border.all(color: web.border),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 6,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          _s(e['version']),
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w800,
-                                            color: web.text,
-                                          ),
-                                        ),
-                                      ),
-                                      Flexible(
-                                        child: Text(
-                                          _s(e['date']),
-                                          textAlign: TextAlign.end,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: web.textSecondary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                for (final it
-                                    in (e['items'] as List? ?? const []))
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    spacing: 8,
-                                    children: [
-                                      Text(
-                                        '•',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w900,
-                                          height: 18 / 13,
-                                          color: primary,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          _s(it),
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            height: 18 / 13,
-                                            color: web.text,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
                     ],
                   ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: FilledButton(
+                key: const ValueKey('whats-new-done'),
+                onPressed: () => ScreenUi.act(WhatsNewScreen.route, 'back'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  backgroundColor: primary,
+                  foregroundColor: doneColor,
+                ),
+                child: Text(
+                  _s(m['done']).isEmpty ? L.t('setGotIt') : _s(m['done']),
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),
@@ -405,6 +351,52 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
             child: page,
           );
   }
+}
+
+Widget _release(Map<String, Object?> entry, WebColors web, Color accent) {
+  final version = _s(entry['version']);
+  return Padding(
+    key: ValueKey('whats-new-$version'),
+    padding: const EdgeInsets.only(bottom: 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            version.startsWith('v') ? version.substring(1) : version,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              color: web.text,
+            ),
+          ),
+        ),
+        Text(
+          _s(entry['date']),
+          style: TextStyle(fontSize: 13, color: web.textSecondary),
+        ),
+        for (final item in (entry['items'] as List? ?? const []))
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Text(
+                '•',
+                style: TextStyle(fontSize: 16, height: 1.4, color: accent),
+              ),
+              Expanded(
+                child: Text(
+                  _s(item),
+                  style: TextStyle(fontSize: 16, height: 1.4, color: web.text),
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
 }
 
 Widget _personalCard(Map<String, Object?> data, WebColors web, Color primary) {

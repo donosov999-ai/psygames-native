@@ -16,6 +16,10 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.11] — 2026-12-22
+
+- What’s New opens on the three most recent available updates, with the full history and update check separate.
+
 ## [2.75.10] — 2026-12-22
 
 - Edit the games and order of each workout. New workout games start at level one without changing ordinary game progress.
