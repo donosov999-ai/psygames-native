@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.10] — 2026-12-22
+
+- Edit the games and order of each workout. New workout games start at level one without changing ordinary game progress.
+- Anagrams accept correct words automatically. Preview or skip a board before starting, and continue the Japanese course beyond level 10.
+- The Words trail rotates games and increases difficulty beyond the old map. Open language and vocabulary settings directly from Words or Listening.
+- Skipping Cats keeps the next Sudoku puzzle ready to resume. The workout screen has its feedback button back.
+
 ## [2.75.9] — 2026-12-21
 
 - In the internal iOS test, a new reply from the team opens directly in Feedback → Dialog. The conversation remains the same when you switch profiles on this installation.

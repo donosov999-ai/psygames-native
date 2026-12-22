@@ -19,6 +19,20 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> _openSrsPlacement(WidgetTester tester) async {
+  final choose = find.byKey(const Key('vocab-choose-start'));
+  await tester.scrollUntilVisible(
+    choose,
+    140,
+    scrollable: find.descendant(
+      of: find.byKey(const Key('vocab-settings-scroll')),
+      matching: find.byType(Scrollable),
+    ).first,
+  );
+  await tester.tap(choose.hitTestable());
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('one shown word follows the learner across three game screens', (
     tester,
@@ -240,9 +254,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final choose = find.byKey(const Key('vocab-choose-start'));
-    await tester.tap(choose);
-    await tester.pumpAndSettle();
+    await _openSrsPlacement(tester);
     expect(find.text('Средний'), findsOneWidget);
     expect(find.text('Выше среднего'), findsOneWidget);
     expect(find.textContaining('До 500 слов и выражений'), findsOneWidget);
@@ -253,8 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(profile.read('es').startGroup, 1);
     expect(profile.read('es').words.keys, ['v:water']);
-    await tester.tap(choose);
-    await tester.pumpAndSettle();
+    await _openSrsPlacement(tester);
     await tester.tap(find.text('Начальный'));
     await tester.pumpAndSettle();
     expect(profile.read('es').startGroup, 0);
@@ -272,8 +283,7 @@ void main() {
     final store = LearningStore(state, now: DateTime.now);
     await tester.pumpWidget(MaterialApp(home: VocabSrsScreen(state: state)));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('vocab-choose-start')));
-    await tester.pumpAndSettle();
+    await _openSrsPlacement(tester);
     final otherTests = find.text('Другие словарные тесты');
     await tester.ensureVisible(otherTests);
     await tester.tap(otherTests);

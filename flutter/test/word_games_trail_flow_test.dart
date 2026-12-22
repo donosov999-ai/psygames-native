@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -10,6 +11,7 @@ import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/games/cloze/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
+import 'package:psygames_flutter/games/languages/trail/words_sources.dart';
 import 'package:psygames_flutter/games/languages/trail/words_steps.dart';
 import 'package:psygames_flutter/games/lexical_decision/screen.dart';
 import 'package:psygames_flutter/games/semantic_sort/basket_field.dart';
@@ -366,6 +368,145 @@ void main() {
       expect(GamePreset.str('targetLang'), 'en');
       expect(GamePreset.str('lang2'), 'de');
       expect(GamePreset.str('bilingual'), '1');
+    },
+  );
+
+  testWidgets(
+    'Words completes the legacy anagram on level 3 and switches game at batch 1',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': _profile,
+        'sound': '0',
+      });
+      final state = await SharedState.open();
+      final course = await LanguageTrailCourse.load();
+      final stage = course.stages[2];
+      final task = languageCourseTaskId(stage.key);
+      final prompts = course.prompts(stage, 'en', 'ru');
+      final legacyKey = LanguageTrailProgress.keyFor(_profile, 'ru', 'en');
+      await LanguageTrailProgress(
+        stars: {course.stages[0].key: 2, course.stages[1].key: 3},
+        attempt: TrailAttempt(key: stage.key, prompts: prompts, index: 1),
+      ).save(state, legacyKey);
+      final snapshot = state.get(legacyKey);
+      final nav = await open(
+        t,
+        state,
+        '/games/words-hub',
+        '/games/words-trail',
+      );
+      final map = find.byType(LevelSetupTrail);
+      expect(t.widget<LevelSetupTrail>(map).current, 3);
+      await _tap(t, 'language-trail-start');
+      await _until(t, 'letter-0');
+      expect(GamePreset.str('trailTask'), task);
+      for (final prompt in prompts) {
+        expect(find.text(prompt.text), findsOneWidget);
+        final board = t.widget<AnagramBoard>(find.byType(AnagramBoard));
+        expect(board.target, prompt.answer);
+        final used = <int>{};
+        for (final letter in prompt.answer.characters) {
+          final index = board.letters.indexed
+              .firstWhere((e) => e.$2 == letter && !used.contains(e.$1))
+              .$1;
+          used.add(index);
+          await _tap(t, 'letter-$index');
+        }
+        await t.pumpAndSettle();
+      }
+      await _walk(t);
+      await t.pumpAndSettle();
+      final stars = AuthoredTrailProgress.read(state, _profile, _words);
+      expect(stars[task], greaterThan(0));
+      expect(GamePreset.str('trailTask'), isNot(task));
+      expect(
+        find.byType(AnagramsScreen),
+        findsNothing,
+        reason: 'One level per game: a different enabled game is next',
+      );
+      expect(find.byType(LexicalDecisionScreen), findsOneWidget);
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(
+        t.widget<LevelSetupTrail>(map).current,
+        4,
+        reason: 'Imported attempt must not send Start back to finished #3',
+      );
+      expect(state.get(legacyKey), snapshot);
+    },
+  );
+
+  testWidgets(
+    'Words continues beyond the old map with a longer anagram and real next game level',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': _profile,
+        'sound': '0',
+      });
+      final state = await SharedState.open();
+      final course = await LanguageTrailCourse.load();
+      final oldStars = {
+        for (final (index, stage) in course.stages.indexed)
+          languageCourseTaskId(stage.key): index.isEven ? 2 : 3,
+      };
+      await state.set(
+        AuthoredTrailProgress.key(_profile, _words),
+        jsonEncode(oldStars),
+      );
+      final nav = await open(
+        t,
+        state,
+        '/games/words-hub',
+        '/games/words-trail',
+      );
+      final setup = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+      expect(setup.last, 50);
+      expect(setup.current, 9);
+      expect(setup.stars.values, oldStars.values);
+      await _tap(t, 'language-trail-start');
+      await _until(t, 'letter-0');
+      final board = wordsAnagramBoards.first;
+      final task = languageCourseTaskId(board.key);
+      expect(GamePreset.str('trailTask'), task);
+      final prompts = course.prompts(board, 'en', 'ru');
+      expect(prompts, hasLength(4));
+      for (final p in prompts) {
+        final view = t.widget<AnagramBoard>(find.byType(AnagramBoard));
+        expect(view.target, p.answer);
+        final used = <int>{};
+        for (final letter in p.answer.characters) {
+          final index = view.letters.indexed
+              .firstWhere((e) => e.$2 == letter && !used.contains(e.$1))
+              .$1;
+          used.add(index);
+          await _tap(t, 'letter-$index');
+        }
+        await t.pumpAndSettle();
+      }
+      await _walk(t);
+      for (var i = 0; i < 10 && GamePreset.str('lvl').isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(AnagramsScreen), findsNothing);
+      expect(GamePreset.str('trailTask'), startsWith('words-native-v1/'));
+      expect(
+        GamePreset.str('lvl'),
+        '1',
+        reason: 'load the next game’s own starting rule, not position 10',
+      );
+      final saved = AuthoredTrailProgress.read(state, _profile, _words);
+      expect(saved[task], greaterThan(0));
+      for (final entry in oldStars.entries) {
+        expect(saved[entry.key], entry.value);
+      }
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(
+        t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+        10,
+      );
     },
   );
 

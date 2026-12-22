@@ -100,6 +100,12 @@ class AdaptiveTrailController {
   void useTaskIds(List<String> ids) {
     final queued = _roundQueue.toSet();
     final deferred = _deferred.toSet();
+    final pending = _roundQueue.firstOrNull;
+    final last = _events.lastOrNull;
+    final active = last?.taskId == pending && last?.kind != AdaptiveTrailEventKind.passed &&
+            last?.kind != AdaptiveTrailEventKind.skipped
+        ? pending
+        : null;
     taskIds = List.unmodifiable(ids);
     _roundQueue = [
       for (final id in taskIds)
@@ -109,6 +115,10 @@ class AdaptiveTrailController {
       for (final id in taskIds)
         if (deferred.contains(id)) id,
     ];
+    // Settings may alter future task order, but an open attempt keeps its ID.
+    if (active != null && _roundQueue.remove(active)) {
+      _roundQueue.insert(0, active);
+    }
   }
 
   List<AdaptiveTrailEvent> _events = [];
@@ -279,6 +289,22 @@ class AdaptiveTrailController {
     }));
   }
 
+  /// Resume a personal route after a skip, without advancing the authored
+  /// ladder. Before the first skip, the normal authored entry stays in charge.
+  AdaptivePick? resumeAfterSkip({
+    required Map<String, int> stars,
+    required int nextIndex,
+  }) {
+    final visible = taskIds.toSet();
+    if (visible.isEmpty || (_round == 0 && _deferred.isEmpty) || !_events.any((event) =>
+        event.kind == AdaptiveTrailEventKind.skipped &&
+        visible.contains(event.taskId))) {
+      return null;
+    }
+    final pick = pickNext(stars: stars, nextIndex: nextIndex);
+    return pick.reason == 'map-complete' ? null : pick;
+  }
+
   /// Следующий шаг по личной очереди.
   ///
   /// [stars] — подтверждённые зачёты (taskId → звёзды).
@@ -297,10 +323,11 @@ class AdaptiveTrailController {
     }
 
     final last = _events.isEmpty ? null : _events.last;
-    if (last?.kind == AdaptiveTrailEventKind.skipped) {
+    if (last != null && last.kind == AdaptiveTrailEventKind.skipped &&
+        taskIds.contains(last.taskId)) {
       final queuedId = _roundQueue.first;
       final gameId = gameOf(queuedId);
-      final level = _gameLevelOf(last!.taskId);
+      final level = _gameLevelOf(last.taskId);
       String? replacement;
       for (final id in taskIds) {
         if (gameOf(id) == gameId &&
@@ -338,8 +365,12 @@ class AdaptiveTrailController {
 
   /// Убрать зачтённые задания из текущего круга и отложенных.
   void _pruneCompleted(Map<String, int> stars) {
-    _roundQueue.removeWhere((id) => (stars[id] ?? 0) > 0);
-    _deferred.removeWhere((id) => (stars[id] ?? 0) > 0);
+    // Settings can remove routes after the queue was saved. Prune before
+    // gameOf resolves IDs against the current playlist, not the old one.
+    final visible = taskIds.toSet();
+    bool unavailable(String id) => !visible.contains(id) || (stars[id] ?? 0) > 0;
+    _roundQueue.removeWhere(unavailable);
+    _deferred.removeWhere(unavailable);
   }
 
   /// Если текущий круг закончился, начать новый.

@@ -4,7 +4,6 @@ import '../../shell/js_compat.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/trail/adaptive_trail_scope.dart';
 import '../visual_search/screen.dart';
 import '../find_differences/screen.dart';
 import '../hidden_character/screen.dart';
@@ -31,29 +30,30 @@ Future<TransitOutcome> playStep(
   Step step, {
   VoidCallback? skipAction,
 }) {
-  final effective = _resolveStep(context, step);
-  final Widget Function(SharedState) build = switch (effective.route) {
+  // The runner chose a complete authored task. Replacing the level or seed
+  // here would award this task's ID for a different board (and lose intro rounds).
+  final Widget Function(SharedState) build = switch (step.route) {
     '/games/visual-search' => (state) => VisualSearchScreen(
       state: state,
-      rnd: createRng(effective.taskId),
-      trials: effective.rounds ?? 8,
+      rnd: createRng(step.taskId),
+      trials: step.rounds ?? 8,
     ),
     '/games/find-differences' => (state) => FindDifferencesScreen(
       state: state,
-      rnd: createRng(effective.taskId),
-      trailRounds: effective.rounds,
+      rnd: createRng(step.taskId),
+      trailRounds: step.rounds,
     ),
     '/games/set-game' => (state) => SetGameScreen(
       state: state,
-      rnd: createRng(effective.taskId),
-      trailRounds: effective.rounds,
+      rnd: createRng(step.taskId),
+      trailRounds: step.rounds,
     ),
     SchulteTrailTable.route => (state) {
-      final table = SchulteTrailTable.byId[effective.taskId];
+      final table = SchulteTrailTable.byId[step.taskId];
       if (table == null ||
-          table.level != effective.gameLevel ||
-          table.rules != effective.rules) {
-        throw StateError('Unrecognized Schulte trail table: ${effective.taskId}');
+          table.level != step.gameLevel ||
+          table.rules != step.rules) {
+        throw StateError('Unrecognized Schulte trail table: ${step.taskId}');
       }
       return SchulteScreen(state: state, trailTable: table);
     },
@@ -72,48 +72,27 @@ Future<TransitOutcome> playStep(
     ),
     '/games/object-tracker' => (state) => ObjectTrackerScreen(state: state),
     final route when searchTathamByRoute.containsKey(route) => (state) {
-      final table = searchTathamById[effective.taskId];
+      final table = searchTathamById[step.taskId];
       if (table == null ||
           searchTathamRoute(table.mode) != route ||
-          table.level != effective.gameLevel ||
-          searchTathamRules(table) != effective.rules) {
-        throw StateError('Unrecognized Search puzzle: ${effective.taskId}');
+          table.level != step.gameLevel ||
+          searchTathamRules(table) != step.rules) {
+        throw StateError('Unrecognized Search puzzle: ${step.taskId}');
       }
       return PuzzlesScreen(state: state, mode: table.mode, fixedTask: table);
     },
-    _ => throw ArgumentError.value(effective.route, 'route'),
+    _ => throw ArgumentError.value(step.route, 'route'),
   };
   return LevelTransition.play(
     context,
     state: state,
     host: host,
     step: LadderTransit(
-      game: effective.route,
+      game: step.route,
       taskId: step.taskId,
-      gameLevel: effective.gameLevel,
+      gameLevel: step.gameLevel,
     ),
     buildGuest: build,
     skipAction: skipAction,
   );
-}
-
-/// Выбирает реальный уровень по освоенности, сохраняя исходный taskId
-/// для зачёта в тропе.
-Step _resolveStep(BuildContext context, Step published) {
-  final adaptive = AdaptiveTrailScope.maybeOf(context);
-  if (adaptive == null) return published;
-  final catalog = sources[published.route];
-  if (catalog == null || catalog.isEmpty) return published;
-  final gameId = adaptive.gameOf(published.taskId);
-  final target = adaptive.pickLevel(
-    gameId,
-    published.gameLevel,
-    minLevel: catalog.first.gameLevel,
-    maxLevel: catalog.last.gameLevel,
-  );
-  final resolved = catalog.lastWhere(
-    (s) => s.gameLevel <= target,
-    orElse: () => catalog.first,
-  );
-  return resolved;
 }

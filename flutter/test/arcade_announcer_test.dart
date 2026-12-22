@@ -166,7 +166,7 @@ void main() {
       GamePreset.clear();
       voice.play(ArcadeCue.playerWins);
       await voice.settled;
-      expect(player.played, [(ArcadeCue.playerWins, .35)]);
+      expect(player.played, [(ArcadeCue.playerWins, .175)]);
     },
   );
 

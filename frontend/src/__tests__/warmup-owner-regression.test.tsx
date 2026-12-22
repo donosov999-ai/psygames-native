@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WarmupProvider, useWarmup } from '@/src/contexts/WarmupContext';
 import { saveSession, getSessions } from '@/src/services/api';
 import { installNativeSessionBridge, __test as bridge } from '@/src/services/nativeSessionBridge';
+import { workoutStepId } from '@/src/services/workoutSlotPlaylists';
 
 const mockReplace = jest.fn();
 let mockWarmupSource: any;
@@ -321,4 +322,20 @@ test('core score requires exact step indices even when skipped and played games 
   expect(w.__psyWarmupHost.info()).toMatchObject({ idx: 1, playedSteps: [1] });
   await act(async () => { await ctx.stopWarmup(true); });
   expect(mockHistory.mock.calls[0][0].core_score).toBeUndefined();
+});
+
+test('skipping a game in a custom trail neither earns credit nor edits the next run', async () => {
+  const steps = [meta.steps[2], meta.steps[0]];
+  const custom = { ...meta, steps, вид: 'слот' };
+  const saved = JSON.stringify({ morning: steps.map(workoutStepId) });
+  const key = 'psygames_workout_trails_v1_p';
+  await AsyncStorage.setItem(key, saved);
+  await act(async () => { ctx.startPlaylist(custom); });
+  expect(ctx.currentStep.game_route).toBe('/games/schulte');
+  await act(async () => { ctx.skipCurrent(); });
+  expect(ctx.currentStep.game_route).toBe('/games/n-back');
+  expect(ctx.results).toEqual([]);
+  expect(await AsyncStorage.getItem(key)).toBe(saved);
+  await act(async () => { ctx.startPlaylist(custom); });
+  expect(ctx.currentStep.game_route).toBe('/games/schulte');
 });

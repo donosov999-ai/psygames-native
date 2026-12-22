@@ -216,12 +216,8 @@ class LevelLadder {
     _training = GamePreset.progressive;
     _trainingWinRecorded = false;
     _trainingLaunch = _training ? GamePreset.params : null;
-    // First training round starts at existing personal progress, not at L1.
-    // Afterwards training has its own durable key (also used by the web hook).
-    _level =
-        await _store.readInt('$_levelId.level') ??
-        (_training ? await _store.readInt('$gameId.level') : null) ??
-        1;
+    // First training round starts at L1; only its own ladder can raise it.
+    _level = await _store.readInt('$_levelId.level') ?? 1;
     _best = await _store.readInt('$_levelId.best') ?? _level;
     if (persistFailStreak) {
       _failStreak = (await _store.readInt('$_levelId.failstreak') ?? 0).clamp(0, failStreakThreshold - 1);

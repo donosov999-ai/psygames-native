@@ -1,4 +1,5 @@
 import '../../languages/trail/course.dart';
+import '../../languages/trail/words_sources.dart';
 
 /// A published language-trail anagram, with its original key and language pair.
 ///
@@ -70,4 +71,30 @@ List<AnagramTrailSource> publishedAnagramSources(
     for (final stage in stages)
       AnagramTrailSource._(stage, baseLanguage, targetLanguage, secondLanguage),
   ]);
+}
+
+/// Resolve the exact board launched by the mixed Words trail. The appended
+/// Words playlist is independent of the legacy eight-board language map.
+AnagramTrailSource wordTrailAnagramSource(
+  LanguageTrailCourse course, {
+  required String stageKey,
+  required String baseLanguage,
+  required String targetLanguage,
+  String? secondLanguage,
+}) {
+  final added = wordsAnagramBoards.where((board) => board.key == stageKey);
+  if (added.isNotEmpty) {
+    return AnagramTrailSource._(
+      added.single,
+      baseLanguage,
+      targetLanguage,
+      secondLanguage,
+    );
+  }
+  return publishedAnagramSources(
+    course,
+    baseLanguage: baseLanguage,
+    targetLanguage: targetLanguage,
+    secondLanguage: secondLanguage,
+  ).firstWhere((source) => source.trailTaskId == stageKey);
 }

@@ -940,6 +940,43 @@ void main() {
     expect(t.widget<NativeTabBar>(find.byType(NativeTabBar)).active, '/');
   });
 
+  testWidgets('Aurora workout picker has one feedback button above its actions', (t) async {
+    await mount(t, aurora: true, prefs: {
+      uiTemplateKey: UiTemplate.aurora.id,
+      FabRules.spotKey: '{"fx":1,"fy":1}',
+    });
+    await route(t, '/warmup-picker');
+    await settle(t, () => find.byType(WarmupPickerScreen).evaluate().isNotEmpty);
+    page().emit(SharedState.channel, {
+      'op': 'warmupUi',
+      'screen': 'picker',
+      'model': {
+        'title': 'Зарядка',
+        'hint': '',
+        'slots': [
+          {'key': 'morning', 'title': 'Утро', 'on': true, 'off': false},
+        ],
+        'series': <Object>[], 'own': <Object>[],
+        'start': {'label': 'Начать', 'disabled': false, 'tint': '#f7b733'},
+        'help': {'label': 'О зарядке', 'text': 'Упражнения на сегодня'},
+      },
+    });
+    final fab = find.byKey(const Key('feedback-fab'));
+    await settle(t, () => fab.evaluate().isNotEmpty);
+    expect(fab.hitTestable(), findsOneWidget);
+    expect(t.getRect(fab).bottom, lessThan(t.getRect(
+      find.byKey(const Key('workout-picker-actions')),
+    ).top), reason: 'even a saved bottom-right spot must stay above Start');
+    await state.set(FabRules.visibleKey, '0');
+    await t.pump();
+    expect(fab, findsNothing);
+    await state.set(FabRules.visibleKey, '1');
+    await t.pump();
+    await t.tap(fab);
+    await settle(t, () => page().js.any((s) => s.contains('["#feedback"].open("/warmup-picker"')));
+    expect(find.byType(FeedbackScreen), findsOneWidget);
+  });
+
   testWidgets('🔴 «Питомец» — нативная вкладка по модели веба; гуляки на ней нет (питомец и так на экране)', (t) async {
     await mount(t);
     await nativeHome(t);

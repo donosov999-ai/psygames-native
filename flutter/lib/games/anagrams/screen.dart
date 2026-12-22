@@ -51,10 +51,12 @@ class AnagramsScreen extends StatefulWidget {
     required this.state,
     this.locale,
     this.courseConfig,
+    this.courseAutoStart = false,
   });
 
   final SharedState state;
   final AnagramCourseConfig? courseConfig;
+  final bool courseAutoStart;
 
   /// Язык слов. Не задан — по правилу веба ([anagramWordLang]): шаг зарядки, выбор
   /// человека, язык интерфейса. Пробы задают его явно.
@@ -95,6 +97,8 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   LearningAnagram? get _learningStep =>
       _trial < _learningQueue.length ? _learningQueue[_trial] : null;
   bool get _trailMode => _trailPrompts.isNotEmpty;
+  bool get _usesLearningQueue =>
+      widget.courseConfig == null && (_trailMode || languageLearningPilot);
   TrailPrompt? get _trailPrompt => _trailMode && _trial < _trailPrompts.length
       ? _trailPrompts[_trial]
       : null;
@@ -158,14 +162,16 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       });
       _nextWord();
       await _restoreCourseDraft();
+      if (mounted && widget.courseAutoStart && deal != null) await _start();
       return;
     }
     final task = GamePreset.str('trailTask');
     if (task.startsWith('language-course/anagrams/')) {
       final course = await LanguageTrailCourse.load();
       final target = GamePreset.str('targetLang', _lang);
-      final source = publishedAnagramSources(
+      final source = wordTrailAnagramSource(
         course,
+        stageKey: task.substring('language-course/'.length),
         baseLanguage: GamePreset.str(
           'sourceLang',
           learningAnchor(widget.state),
@@ -174,7 +180,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         secondLanguage: GamePreset.flag(bilingualKey)
             ? GamePreset.str('lang2', 'es')
             : null,
-      ).firstWhere((source) => 'language-course/${source.trailTaskId}' == task);
+      );
       _trailPrompts = source.prompts(course);
       _lang = target;
     }
@@ -224,10 +230,11 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       ClassicGame(bank: _bank!, level: _level, words: _classicWords());
 
   bool get _bilingualActive =>
-      _trailMode ||
-      (languageLearningPilot
-          ? _learningMultilingual
-          : _bilingualSteps.isNotEmpty);
+      widget.courseConfig == null &&
+      (_trailMode ||
+          (languageLearningPilot
+              ? _learningMultilingual
+              : _bilingualSteps.isNotEmpty));
   int get _trialsTotal {
     if (widget.courseConfig != null) return _courseDeal?.targets.length ?? 0;
     return _trailMode || languageLearningPilot
@@ -253,8 +260,11 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         }
         setState(() => _started = true);
         await _courseContent!.record(deal, _ladder.level);
+        if (!mounted) return;
         if (_round == null) _nextWord();
+        announceAnagramCourseStart(context);
         _startTimer();
+        if (_picked.length == _round!.letters.length) _check();
         return;
       }
       final nextLang = _draftLanguage.of(_lang);
@@ -579,8 +589,11 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       _picked.add(i);
       _wrong = false;
     });
-    unawaited(_saveCourseDraft());
-    if (_picked.length == _round!.letters.length) _check();
+    if (_picked.length == _round!.letters.length) {
+      _check();
+    } else {
+      unawaited(_saveCourseDraft());
+    }
   }
 
   String get _assembled => [for (final i in _picked) _round!.letters[i]].join();
@@ -589,9 +602,10 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   /// загаданное: из тех же букв часто складывается другое верное слово.
   void _check() {
     if (_finishing || _roundOutcome != null) return;
-    if (_trailMode || languageLearningPilot) {
+    if (_usesLearningQueue) {
       if (_learningBusy) return;
-      final step = _learningStep!;
+      final step = _learningStep;
+      if (step == null) return;
       final word = _assembled.toUpperCase();
       final complete = _picked.length == _round!.letters.length;
       final knownAlternative =
@@ -638,11 +652,12 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       _advance();
     } else {
       setState(() => _wrong = true);
+      unawaited(_saveCourseDraft());
     }
   }
 
   void _giveUp() {
-    if (_trailMode || languageLearningPilot) {
+    if (_usesLearningQueue) {
       unawaited(_advanceLearning(solved: false));
     } else {
       unawaited(_advance());
@@ -711,6 +726,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         config,
         _courseContent!,
         _ladder.level,
+        autoStart: widget.courseAutoStart,
       )) {
         return;
       }
@@ -814,7 +830,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     setState(() {
       _round = AnagramRound(
         target: target,
-        letters: _trailMode || languageLearningPilot
+        letters: _usesLearningQueue
             ? shuffleLearningAnagram(target, _learningRandom)
             : ClassicGame.shuffleLetters(target, _game?.rnd ?? Random()),
       );
@@ -838,7 +854,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     final round = _round;
     final bank = _bank;
     if (_bilingualActive || round == null || bank == null) return const [];
-    if (_trailMode || languageLearningPilot) {
+    if (_usesLearningQueue) {
       if (round.target.runes.length != round.letters.length) return const [];
       return anagramLesson(
         round.target,
@@ -904,7 +920,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       return GameShell(
         title: L.t('anagrams'),
         allowPause: false,
-        startAction: GameStartAction(onTap: _start),
+        startAction: GameStartAction(onTap: _start, announceRound: widget.courseConfig == null),
         // A floating notice at the bottom would cover the pinned Start.
         toolbar: !_noLearningWords
             ? null

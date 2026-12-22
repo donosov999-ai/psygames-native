@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../shell/trail/generator.dart';
+import '../../shell/trail/playlists.dart';
 import '../visual_search/model.dart' as visual;
 import '../find_differences/model.dart' as diff;
 import '../hidden_character/model.dart' as hidden;
@@ -184,9 +185,43 @@ List<Map<String, Object?>> decodeTrailRows(String raw) {
 
 List<Step> readTrail(String raw) {
   final rows = decodeTrailRows(raw);
-  final canonical = generateTrail(published: rows);
-  if (canonical != raw) throw const FormatException('Trail manifest is stale');
-  return List.unmodifiable(rows.map(Step.fromJson));
+  if (rows.length < opening.length) {
+    throw const FormatException('Missing Search opening');
+  }
+  final ids = <String>{};
+  final steps = <Step>[];
+  for (final (index, row) in rows.indexed) {
+    final id = row['taskId'];
+    final route = row['route'];
+    final level = row['gameLevel'];
+    final rules = row['rules'];
+    if (id is! String ||
+        id.isEmpty ||
+        !ids.add(id) ||
+        row['seed'] != id ||
+        route is! String ||
+        !route.startsWith('/games/') ||
+        level is! int ||
+        level < 1 ||
+        level > 999 ||
+        rules is! String ||
+        rules.isEmpty) {
+      throw const FormatException('Invalid Search task');
+    }
+    if (index < opening.length) {
+      final expected = opening[index].toJson();
+      if (row.length != expected.length ||
+          !expected.entries.every((field) => row[field.key] == field.value)) {
+        throw const FormatException('The Search opening is fixed');
+      }
+    } else if (row.containsKey('rounds')) {
+      throw const FormatException('Unexpected Search intro task');
+    }
+    steps.add(Step.fromJson(row));
+  }
+  // The build check compares against the game sources. The runtime reads the
+  // bundled map as-is and never invokes the playlist collector or assembler.
+  return List.unmodifiable(steps);
 }
 
 class Step {
@@ -221,12 +256,8 @@ class Step {
   };
 }
 
-/// Preserve the published sequence. New stock tasks enter at the end, in
-/// alternating routes. A changed route, level or rules needs a new decision.
-String generateTrail({
-  Map<String, List<Step>>? inventory,
-  List<Map<String, Object?>> published = const [],
-}) {
+/// First stage: validate and collect the per-game Search playlists.
+TrailPlaylists collectSearchPlaylists({Map<String, List<Step>>? inventory}) {
   final catalog = inventory ?? sources;
   void validate(Step step) {
     if (!sources.containsKey(step.route) ||
@@ -247,17 +278,42 @@ String generateTrail({
     }
     entry.value.forEach(validate);
   }
-  if (published.isNotEmpty && published.length < opening.length) {
+  return TrailPlaylists(
+    idField: 'taskId',
+    sources: {
+      for (final entry in catalog.entries)
+        entry.key: [for (final step in entry.value) step.toJson()],
+    },
+    opening: [for (final step in opening) step.toJson()],
+  );
+}
+
+/// Second stage: assemble the published map from a ready playlist artifact.
+/// This does not read the individual game sources.
+String assembleSearchTrail(
+  TrailPlaylists playlists, {
+  List<Map<String, Object?>> published = const [],
+}) {
+  if (playlists.idField != 'taskId' || playlists.opening.isEmpty) {
+    throw const FormatException('Not a Search playlist bundle');
+  }
+  if (published.isNotEmpty && published.length < playlists.opening.length) {
     throw StateError('The opening is fixed');
   }
   final ordered = generateRoundRobinTrailRows(
-    sources: [
-      for (final list in catalog.values)
-        [for (final step in list) step.toJson()],
-    ],
+    sources: playlists.sources.values.toList(),
     published: published,
-    opening: [for (final step in opening) step.toJson()],
-    idField: 'taskId',
+    opening: playlists.opening,
+    idField: playlists.idField,
   );
   return '${const JsonEncoder.withIndent('  ').convert({'version': 1, 'steps': ordered})}\n';
 }
+
+/// Compatibility entry point for callers that still run both local stages.
+String generateTrail({
+  Map<String, List<Step>>? inventory,
+  List<Map<String, Object?>> published = const [],
+}) => assembleSearchTrail(
+  collectSearchPlaylists(inventory: inventory),
+  published: published,
+);

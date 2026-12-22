@@ -246,7 +246,7 @@ class HybridApp extends StatefulWidget {
   /// считают каждый адрес [native] игрой с правилами, уровнями и разбором.
   /// Считает за ними по-прежнему страница — здесь только рисунок по её модели.
   static Map<String, Widget Function(SharedState)> get shell => {
-    '/warmup-picker': (_) => const WarmupPickerScreen(),
+    WarmupPickerScreen.route: (_) => const WarmupPickerScreen(),
     '/warmup-complete': (_) => const WarmupCompleteScreen(),
     '/warmup-bridge': (_) => const WarmupBridgeScreen(),
     // ⚠️ `/games` здесь больше НЕТ: вкладка «Игры» — не экран поверх страницы, а вкладка
@@ -701,6 +701,9 @@ class HybridApp extends StatefulWidget {
       pinnedTrail: HubTrailKind.hearing.previewCard,
       icon: Icons.hearing,
       gradient: const [Color(0xFF0D9488), Color(0xFF84CC16)],
+      heroAction: languageLearningPilot
+          ? LearningHubButton(state: s, compact: true)
+          : null,
       isNative: native.containsKey,
     ),
     /*
@@ -719,6 +722,9 @@ class HybridApp extends StatefulWidget {
       pinnedTrail: wordsTrailCard,
       icon: Icons.text_fields,
       gradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+      heroAction: languageLearningPilot
+          ? LearningHubButton(state: s, compact: true)
+          : null,
       header: const WarmupBridgeHeader(
         bridgeId: 'words',
         accent: Color(0xFF8B5CF6),
@@ -2190,6 +2196,13 @@ class _HybridAppState extends State<HybridApp> {
             state: s,
             onOpen: (r) => unawaited(_openFromCatalog(r)),
           )
+        : route == WarmupPickerScreen.route
+        ? (SharedState s) => WarmupPickerScreen(
+            floatingFeedback: FeedbackFab(
+              state: s,
+              onOpen: () => unawaited(_openFeedback(route)),
+            ),
+          )
         : game != null
         ? (SharedState s) => AuroraGameScope(route: route, child: game(s))
         : HybridApp.shell[route];
@@ -2250,7 +2263,8 @@ class _HybridAppState extends State<HybridApp> {
     // страницы (вкладка «Зарядка», развилки разделов) входа не имели вовсе: плавающая кнопка
     // стоит на корневом Scaffold и закрыта маршрутом. Игре — не нужно: у неё жук в шапке каркаса.
     Widget withFeedbackFab(Widget child) => Builder(
-      builder: (context) => AuroraReadability.tab(context, route)
+      builder: (context) => route == WarmupPickerScreen.route ||
+          AuroraReadability.tab(context, route)
           ? child
           : Stack(
               fit: StackFit.expand,

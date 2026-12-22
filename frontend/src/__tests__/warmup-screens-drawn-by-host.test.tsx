@@ -16,6 +16,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { TouchableOpacity } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import WarmupPicker from '@/app/warmup-picker';
 import WarmupComplete from '@/app/warmup-complete';
 import WarmupBridge from '@/app/warmup-bridge';
@@ -200,6 +201,54 @@ async function открыть(el: React.ReactElement): Promise<TestRenderer.Reac
 }
 
 describe('выбор зарядки', () => {
+  it('saves a slot, launches the exact preview order, reloads it and resets only that slot', async () => {
+    оболочка();
+    const storage = jest.mocked(AsyncStorage.getItem);
+    const key = 'psygames_workout_trails_v1_nzt48';
+    const written = jest.mocked(AsyncStorage.setItem);
+    written.mockClear();
+    let tr = await открыть(<WarmupPicker />);
+    const settings = последняя('picker').editor;
+    expect(settings.slots.map((c: any) => c.key)).toEqual(['morning', 'day', 'evening', 'night']);
+    const [day, night] = ['day', 'night'].map(slot => settings.slots.find((s: any) => s.key === slot));
+    const dayIds = day.entries.slice(0, 2).reverse().map((entry: any) => entry.id);
+    expect(dayIds).toHaveLength(2);
+    const nightIds = [night.entries[0].id];
+    await act(async () => { await w.__psyWarmupUi.picker.saveTrail('day', dayIds); });
+    const card = последняя('picker').slots.find((c: any) => c.key === 'day');
+    expect(card.on).toBe(true);
+    expect(card.durs).toBeNull();
+    await act(async () => { w.__psyWarmupUi.picker.launch(); });
+    expect(mockStartDay).not.toHaveBeenCalled();
+    const launched = mockStartPlaylist.mock.calls[0][0];
+    expect(launched).toMatchObject({ slot: 'day', track: 'training', вид: 'слот' });
+    const canonical = (route: string, mode?: string) => [route, mode ?? ''];
+    expect(launched.steps.map((step: any) => canonical(step.game_route, step.mode))).toEqual(
+      card.stepTiles.map((step: any) => canonical(step.route, step.mode)),
+    );
+    expect(launched.steps.map((step: any) => [step.game_id, step.game_route, step.mode ?? ''])).toEqual(dayIds.map((id: string) => JSON.parse(id)));
+    await act(async () => { await w.__psyWarmupUi.picker.saveTrail('night', nightIds); });
+    expect(written).toHaveBeenLastCalledWith(key, JSON.stringify({ day: dayIds, night: nightIds }));
+    await act(async () => { w.__psyWarmupUi.picker.launch(); });
+    expect(mockStartPlaylist.mock.calls[1][0]).toMatchObject({ slot: 'night', track: 'rest' });
+    await act(async () => { tr.unmount(); });
+    storage.mockImplementation(async k => k === key ? JSON.stringify({ day: dayIds, night: nightIds }) : null);
+    try {
+      tr = await открыть(<WarmupPicker />);
+      expect(последняя('picker').editor.slots.find((s: any) => s.key === 'day').ids).toEqual(dayIds);
+      await act(async () => { await w.__psyWarmupUi.picker.saveTrail('day', ['untrusted-route']); });
+      expect(последняя('picker').editor.error).toBeTruthy();
+      expect(written).toHaveBeenCalledTimes(2);
+      await act(async () => { await w.__psyWarmupUi.picker.saveTrail('day', null); });
+      expect(written).toHaveBeenLastCalledWith(key, JSON.stringify({ night: nightIds }));
+      await act(async () => { w.__psyWarmupUi.picker.launch(); });
+      expect(mockStartDay).toHaveBeenCalledWith(5);
+    } finally {
+      storage.mockImplementation(async () => null);
+      await act(async () => { tr.unmount(); });
+    }
+  });
+
   it('без оболочки — ни модели, ни действий: экран как раньше', async () => {
     const tr = await открыть(<WarmupPicker />);
     expect(posted).toHaveLength(0);

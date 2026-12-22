@@ -269,7 +269,11 @@ class AnagramCatalog {
     );
   }
 
-  AnagramDeal? deal(int level, {List<String> recentIds = const []}) {
+  AnagramDeal? deal(
+    int level, {
+    List<String> recentIds = const [],
+    Set<String> excludedIds = const {},
+  }) {
     if (level < 1) return null;
     final mode = _modeAt(level);
     final block = _blockAt(level);
@@ -305,7 +309,8 @@ class AnagramCatalog {
     final last = recentIds.lastOrNull;
     final nonRepeating = [
       for (final deal in eligible)
-        if (deal.score >= floor && deal.id != last) deal,
+        if (deal.score >= floor && deal.id != last &&
+            !excludedIds.contains(deal.id)) deal,
     ];
     if (nonRepeating.isEmpty) return null;
     final reserved = nonRepeating.where((deal) => deal.score <= ceiling).toList();

@@ -51,6 +51,7 @@ class HubScreen extends StatefulWidget {
     required this.icon,
     required this.gradient,
     this.header,
+    this.heroAction,
     this.isNative,
     this.onCardTap,
     this.modeGroups = const [],
@@ -80,6 +81,7 @@ class HubScreen extends StatefulWidget {
   /// перехват и молча отнять у человека рабочую зарядку. «Шахматы» выбрали
   /// третье: не включать маршрут и сказать об этом, что и правильно.
   final Widget? header;
+  final Widget? heroAction;
 
   /// Перенесена ли игра на Flutter. Нужно только для подписи на карточке:
   /// открывает её в любом случае оболочка (см. [HubCardTap]).
@@ -1424,6 +1426,42 @@ class _HubScreenState extends State<HubScreen> {
     );
   }
 
+  Widget _hero() => Container(
+    key: const ValueKey('hub-gradient-header'),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        colors: widget.gradient,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(widget.icon, size: 40, color: Colors.white),
+        const SizedBox(height: 8),
+        Text(
+          _title,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+        if (_desc.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(_desc, style: const TextStyle(color: Color(0xE6FFFFFF))),
+        ],
+        if (widget.heroAction != null) ...[
+          const SizedBox(height: 8),
+          widget.heroAction!,
+        ],
+      ],
+    ),
+  );
+
   Widget _aurora(List<HubCard>? cards, List<String> skills) => Scaffold(
     bottomNavigationBar: NativeTabs.tabs.isEmpty
         ? null
@@ -1463,6 +1501,10 @@ class _HubScreenState extends State<HubScreen> {
                             key: const ValueKey('hub-grid-scroll'),
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
                             children: [
+                              if (widget.heroAction != null) ...[
+                                _hero(),
+                                const SizedBox(height: 12),
+                              ],
                               if (_catalog != null) ...[
                                 _search(skills),
                                 const SizedBox(height: 12),
@@ -1570,45 +1612,17 @@ class _HubScreenState extends State<HubScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                // Шапка раздела идёт ПЕРЕД градиентным заголовком: зарядка —
-                // это действие, а заголовок только называет раздел.
+                // Language controls stay above the bridge; other hubs keep
+                // their existing workout-first order.
+                if (widget.heroAction != null) ...[
+                  _hero(),
+                  const SizedBox(height: 12),
+                ],
                 if (widget.header != null) ...[
                   widget.header!,
                   const SizedBox(height: 12),
                 ],
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: widget.gradient,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(widget.icon, size: 40, color: Colors.white),
-                      const SizedBox(height: 8),
-                      Text(
-                        _title,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      if (_desc.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          _desc,
-                          style: const TextStyle(color: Color(0xE6FFFFFF)),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                if (widget.heroAction == null) _hero(),
                 const SizedBox(height: 16),
                 /*
                  * 🔴 ПОИСК НАД КАРТОЧКАМИ, ФИЛЬТР НИЖЕ — РЕШЕНИЕ ДЕНИСА 04.10.2026 (99628ecf, п. 4):

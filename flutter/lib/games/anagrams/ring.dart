@@ -56,11 +56,16 @@ class Ring {
 }
 
 /// Углы сходятся: рамка замкнута и читается по кругу.
-bool ringCornersMeet(String top, String right, String bottom, String left) =>
-    top[0] == left[0] &&
-    top[ringSide - 1] == right[0] &&
-    left[ringSide - 1] == bottom[0] &&
-    right[ringSide - 1] == bottom[ringSide - 1];
+bool ringCornersMeet(String top, String right, String bottom, String left) {
+  final sides = [top, right, bottom, left].map((w) => w.characters).toList();
+  final width = sides.first.length;
+  if (width < 2 || sides.any((word) => word.length != width)) return false;
+  final [t, r, b, l] = sides;
+  return t.first == l.first &&
+      t.last == r.first &&
+      l.last == b.first &&
+      r.last == b.last;
+}
 
 /// Банк кольца: по каждой букве берётся МАКСИМУМ её вхождений среди четырёх слов.
 ///

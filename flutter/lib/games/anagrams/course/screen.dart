@@ -12,6 +12,7 @@ import '../../languages/lang_names.dart';
 import '../../languages/lang_picker.dart';
 import '../board.dart';
 import 'model.dart';
+import 'preview.dart';
 import 'runtime.dart';
 
 String anagramCourseTitle(AnagramCourseKind kind) => switch (kind) {
@@ -61,6 +62,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
   bool _busy = false;
   bool _empty = false;
   bool _courseEnd = false;
+  int _previewRevision = 0;
 
   @override
   void initState() {
@@ -73,7 +75,9 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
         : (_base == 'en' ? 'es' : 'en');
     _normalizeLanguages();
     _ladder = _newLadder();
-    _load();
+    _load().then((_) {
+      if (mounted) setState(() {});
+    });
     LangNames.load().then((names) {
       if (mounted) setState(() => _names = names);
     });
@@ -114,6 +118,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
   Future<void> _load() => _ladder.load();
 
   Future<void> _changed(VoidCallback change) async {
+    if (_busy) return;
     setState(() {
       change();
       _normalizeLanguages();
@@ -123,6 +128,32 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
     _ladder = _newLadder();
     await _load();
     if (mounted) setState(() {});
+  }
+
+  Future<void> _skip() async {
+    if (_busy || _ladder.isReplay) return;
+    setState(() => _busy = true);
+    try {
+      final content = await AnagramCourseContent.load(_config);
+      final level = _ladder.level;
+      final current = await content.deal(level);
+      if (current == null || !mounted) return;
+      final replacement = await content.replacement(level, current);
+      if (!mounted) return;
+      if (replacement == null) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(L.t('pgStudyNoWordsFitThisRound'))),
+        );
+        return;
+      }
+      setState(() {
+        _previewRevision++;
+        _empty = false;
+        _courseEnd = false;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _openLesson() async {
@@ -175,7 +206,7 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
       if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => anagramCourseGame(widget.state, config, deal),
+          builder: (_) => anagramCourseGame(widget.state, config, deal, autoStart: true),
         ),
       );
       if (!mounted) return;
@@ -192,7 +223,11 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
       title: anagramCourseTitle(widget.kind),
       allowPause: false,
       onLesson: _openLesson,
-      startAction: GameStartAction(onTap: _busy ? null : _start),
+      startAction: GameStartAction(
+        onTap: _busy ? null : _start,
+        announceRound: false,
+      ),
+      skipAction: _busy || _ladder.isReplay ? null : _skip,
       hud: [
         HudItem(
           label: L.t('level'),
@@ -208,8 +243,16 @@ class _AnagramCourseScreenState extends State<AnagramCourseScreen> {
           GameSetupLead.ranked(
             slug: 'anagrams',
             icon: Icons.shuffle_rounded,
+            preview: AnagramCoursePreview(
+              key: ValueKey((_config.progressId, _ladder.level, _previewRevision)),
+              config: _config,
+              level: _ladder.level,
+            ),
+            previewHeight: AnagramCoursePreview.height,
             ladder: _ladder,
-            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            onPick: (level) {
+              if (!_busy) setState(() => _ladder.selectForSetup(level));
+            },
           ),
           Text(
             anagramCourseDescription(widget.kind),

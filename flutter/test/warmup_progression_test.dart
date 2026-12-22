@@ -50,15 +50,15 @@ void main() {
   );
 
   test(
-    'bootstraps existing personal L7; then persists training L8 independently',
+    'starts training at L1 even with personal L7, then opens training L2',
     () async {
       final store = MemoryLevelStore();
       await store.writeInt('probe.level', 7);
       training();
       final l = await open(store);
-      expect(l.level, 7);
+      expect(l.level, 1);
       await l.win();
-      expect((await open(store)).level, 8);
+      expect((await open(store)).level, 2);
       expect(await store.readInt('probe.level'), 7);
     },
   );

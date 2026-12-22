@@ -29,12 +29,14 @@ void main() {
   setUpAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('xyz.luan/audioplayers.global/events'),
-      (_) async => null,
-    );
+          const MethodChannel('xyz.luan/audioplayers.global/events'),
+          (_) async => null,
+        );
   });
 
-  testWidgets('a real classic win at 10 routes Next 11 to All Words', (t) async {
+  testWidgets('a real classic win at 10 routes Next 11 to All Words', (
+    t,
+  ) async {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     await L.load('ru');
     final oldEffects = LevelResult.effects;
@@ -47,7 +49,9 @@ void main() {
     final deal = (await content.deal(10))!;
     expect(deal.mode, AnagramMode.classic);
     await t.pumpWidget(
-      MaterialApp(home: AnagramsScreen(state: state, courseConfig: foreign)),
+      MaterialApp(
+        home: AnagramsScreen(state: state, courseConfig: foreign),
+      ),
     );
     await _wait(t, find.byKey(const Key('game-start')));
     await t.tap(find.byKey(const Key('game-start')));
@@ -84,15 +88,15 @@ void main() {
     final deal = (await content.deal(15))!;
     expect(deal.mode, AnagramMode.all);
     await t.pumpWidget(
-      MaterialApp(home: AllWordsScreen(state: state, courseConfig: foreign)),
+      MaterialApp(
+        home: AllWordsScreen(state: state, courseConfig: foreign),
+      ),
     );
     await _wait(t, find.byKey(const Key('game-start')));
     await t.tap(find.byKey(const Key('game-start')));
     await t.pump();
     await _wait(t, find.byType(AllWordsBoard));
-    final letters = t
-        .widget<AllWordsBoard>(find.byType(AllWordsBoard))
-        .letters;
+    final letters = t.widget<AllWordsBoard>(find.byType(AllWordsBoard)).letters;
     for (final word in deal.targets) {
       await _typeWord(t, letters, word);
       await t.tap(find.byKey(const ValueKey('all-words-check')));
@@ -110,9 +114,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('a real Crossword win at 20 routes Next 21 to Square', (
-    t,
-  ) async {
+  testWidgets('a real Crossword win at 20 routes Next 21 to Square', (t) async {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     await L.load('ru');
     final oldEffects = LevelResult.effects;
@@ -125,7 +127,9 @@ void main() {
     final deal = (await content.deal(20))!;
     expect(deal.mode, AnagramMode.cross);
     await t.pumpWidget(
-      MaterialApp(home: CrosswordScreen(state: state, courseConfig: foreign)),
+      MaterialApp(
+        home: CrosswordScreen(state: state, courseConfig: foreign),
+      ),
     );
     await _wait(t, find.byKey(const Key('game-start')));
     await t.tap(find.byKey(const Key('game-start')));
@@ -151,42 +155,56 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('a real Square win at 25 routes Next 26 to Classic', (t) async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    await L.load('ru');
-    final oldEffects = LevelResult.effects;
-    LevelResult.effects = false;
-    addTearDown(() => LevelResult.effects = oldEffects);
-    final state = await SharedState.open();
-    final store = SharedLevelStore(state);
-    await store.writeInt('${foreign.progressId}.level', 25);
-    final content = await AnagramCourseContent.load(foreign);
-    final deal = (await content.deal(25))!;
-    expect(deal.mode, AnagramMode.square);
-    await t.pumpWidget(
-      MaterialApp(home: RingScreen(state: state, courseConfig: foreign)),
+  for (final config in [
+    foreign,
+    const AnagramCourseConfig(
+      kind: AnagramCourseKind.foreign,
+      baseLanguage: 'ru',
+      targetLanguage: 'ja',
+    ),
+  ]) {
+    testWidgets(
+      '${config.targetLanguage}: a real Square win at 25 routes Next 26 to Classic',
+      (t) async {
+        SharedPreferences.setMockInitialValues({'language': 'ru'});
+        await L.load('ru');
+        final oldEffects = LevelResult.effects;
+        LevelResult.effects = false;
+        addTearDown(() => LevelResult.effects = oldEffects);
+        final state = await SharedState.open();
+        final store = SharedLevelStore(state);
+        await store.writeInt('${config.progressId}.level', 25);
+        final content = await AnagramCourseContent.load(config);
+        final deal = (await content.deal(25))!;
+        expect(deal.mode, AnagramMode.square);
+        await t.pumpWidget(
+          MaterialApp(
+            home: RingScreen(state: state, courseConfig: config),
+          ),
+        );
+        await _wait(t, find.byKey(const Key('game-start')));
+        await t.tap(find.byKey(const Key('game-start')));
+        await t.pump();
+        await _wait(t, find.byType(RingBoard));
+        final letters = t.widget<RingBoard>(find.byType(RingBoard)).letters;
+        for (final word in deal.targets) {
+          await _typeWord(t, letters, word);
+          await t.tap(find.byKey(const ValueKey('ring-check')));
+          await t.pump();
+        }
+        final next = find.byKey(const Key('level-result-next'));
+        await _wait(t, next);
+        expect(await store.readInt('${config.progressId}.level'), 26);
+        expect((await content.deal(26))!.mode, AnagramMode.classic);
+        t.widget<LevelResult>(find.byType(LevelResult)).onNext!.call();
+        await t.pumpAndSettle();
+        await _wait(t, find.byType(AnagramBoard));
+        expect(find.byType(AnagramsScreen), findsOneWidget);
+        expect(find.byType(RingScreen), findsNothing);
+        expect(t.takeException(), isNull);
+      },
     );
-    await _wait(t, find.byKey(const Key('game-start')));
-    await t.tap(find.byKey(const Key('game-start')));
-    await t.pump();
-    await _wait(t, find.byType(RingBoard));
-    final letters = t.widget<RingBoard>(find.byType(RingBoard)).letters;
-    for (final word in deal.targets) {
-      await _typeWord(t, letters, word);
-      await t.tap(find.byKey(const ValueKey('ring-check')));
-      await t.pump();
-    }
-    final next = find.byKey(const Key('level-result-next'));
-    await _wait(t, next);
-    expect(await store.readInt('${foreign.progressId}.level'), 26);
-    expect((await content.deal(26))!.mode, AnagramMode.classic);
-    t.widget<LevelResult>(find.byType(LevelResult)).onNext!.call();
-    await t.pumpAndSettle();
-    await _wait(t, find.byType(AnagramBoard));
-    expect(find.byType(AnagramsScreen), findsOneWidget);
-    expect(find.byType(RingScreen), findsNothing);
-    expect(t.takeException(), isNull);
-  });
+  }
 
   testWidgets('double Next after a classic win continues the course once', (
     t,
@@ -256,9 +274,7 @@ void main() {
     await t.tap(find.byKey(const Key('game-start')));
     await t.pump();
     await _wait(t, find.byType(AllWordsBoard));
-    final letters = t
-        .widget<AllWordsBoard>(find.byType(AllWordsBoard))
-        .letters;
+    final letters = t.widget<AllWordsBoard>(find.byType(AllWordsBoard)).letters;
     for (final word in deal.targets) {
       await _typeWord(t, letters, word);
       await t.tap(find.byKey(const ValueKey('all-words-check')));
@@ -310,7 +326,9 @@ Future<void> _typeWord(
 Future<void> _wait(WidgetTester t, Finder finder) async {
   for (var attempt = 0; attempt < 75; attempt++) {
     if (finder.evaluate().isNotEmpty) break;
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await t.pump(const Duration(milliseconds: 30));
   }
   expect(finder, findsOneWidget);

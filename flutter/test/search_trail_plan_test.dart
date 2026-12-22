@@ -7,6 +7,23 @@ import 'package:psygames_flutter/games/search_trail/plan.dart';
 List<Map<String, Object?>> rows(String json) =>
     (jsonDecode(json)['steps'] as List).cast<Map<String, Object?>>();
 void main() {
+  test('runtime reads the bundled map and rejects changed seed or opening', () {
+    final map = File(trailAsset).readAsStringSync();
+    final published = rows(map);
+    expect(readTrail(map).map((step) => step.toJson()), published);
+    String changed(int at, String key, Object? value) => jsonEncode({
+      'version': 1,
+      'steps': [
+        for (final (i, row) in published.indexed)
+          if (i == at) {...row, key: value} else row,
+      ],
+    });
+    expect(
+      () => readTrail(changed(opening.length, 'seed', 'other')),
+      throwsFormatException,
+    );
+    expect(() => readTrail(changed(0, 'rounds', 12)), throwsFormatException);
+  });
   test(
     'fixed opening, deterministic bytes, and a new stock level exactly once',
     () {

@@ -120,6 +120,54 @@ void main() {
   });
 
   group('выбор зарядки', () {
+    testWidgets('редактор зарядки сохраняет порядок только выбранного слота', (t) async {
+      WarmupUi.picker.value = {
+        ...picker(),
+        'editor': {
+          'label': 'Настроить тропу зарядки', 'picked': 'morning',
+          'ordered': 'Порядок игр', 'available': 'Добавить игру',
+          'save': 'Применить', 'cancel': 'Отмена', 'defaults': 'По умолчанию',
+          'earlier': 'Раньше', 'later': 'Позже', 'remove': 'Убрать',
+          'easyStart': 'С первого уровня', 'empty': 'Нужна хотя бы одна игра',
+          'slots': [
+            {'key': 'morning', 'title': 'Утро', 'ids': ['a'], 'entries': [
+              {'id': 'a', 'title': 'Шульте'}, {'id': 'b', 'title': 'Объём цифр'},
+            ]},
+            {'key': 'night', 'title': 'Ночь', 'ids': ['c'], 'custom': true, 'entries': [
+              {'id': 'c', 'title': 'Трубы'},
+            ]},
+          ],
+        },
+      };
+      await pump(t, const WarmupPickerScreen());
+      await t.tap(find.byKey(const Key('workout-trail-editor')));
+      await t.pumpAndSettle();
+      expect(find.text('С первого уровня'), findsOneWidget);
+      await t.tap(find.byKey(const Key('workout-add-b')));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(
+        of: find.byKey(const Key('workout-order-b')),
+        matching: find.byTooltip('Раньше'),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('1. Объём цифр'), findsOneWidget);
+      await t.tap(find.text('Применить'));
+      await t.pumpAndSettle();
+      expect(called('picker', 'saveTrail', '"morning",["b","a"]'), isTrue);
+      expect(called('picker', 'launch'), isFalse);
+
+      await t.tap(find.byKey(const Key('workout-trail-editor')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('workout-trail-slot')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Ночь').last);
+      await t.pumpAndSettle();
+      expect(find.text('С первого уровня'), findsNothing);
+      await t.tap(find.text('По умолчанию'));
+      await t.pumpAndSettle();
+      expect(called('picker', 'saveTrail', '"night",null'), isTrue);
+    });
+
     testWidgets('общая панель 320 dp: при x2 подписи целиком, состояние меняется без сдвига', (t) async {
       const helpKey = Key('warmup-picker-help-btn');
       const playKey = Key('warmup-picker-start');

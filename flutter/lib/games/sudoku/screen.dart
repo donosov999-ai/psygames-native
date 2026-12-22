@@ -614,6 +614,24 @@ class _SudokuScreenState extends State<SudokuScreen> {
     }
     _ladder = _ladderUpTo(levels.lastStep, levels);
     await _ladder.load();
+    // The authored ladder still owns earned progress. A skipped guest only
+    // changes the personal queue, so restore its open task as an attempt.
+    _trailQueueActive = false;
+    if (adaptive != null) {
+      final saved = await _ladder.stars();
+      final personal = adaptive.resumeAfterSkip(
+        stars: {
+          for (final entry in saved.entries)
+            if (entry.key >= 1 && entry.key <= adaptive.taskIds.length)
+              adaptive.taskIds[entry.key - 1]: entry.value,
+        },
+        nextIndex: _ladder.level - 1,
+      );
+      if (personal != null) {
+        _trailQueueActive = true;
+        _ladder.restoreAttemptLevel(personal.index + 1);
+      }
+    }
     await WordokuWords.load();
     // Лестница нужна и в режиме: потолок подсказок берётся по номеру ступени — ровно
     // так же, как в веб-половине (там в режиме `level` держит номер ступени).

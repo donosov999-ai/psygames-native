@@ -8,6 +8,7 @@ import '../../../shell/trail_step_preview.dart';
 import '../json_asset.dart';
 import 'course.dart';
 import 'progress.dart';
+import 'words_sources.dart';
 
 const wordGamesTrailAsset = 'assets/levels/word-games-trail.json';
 
@@ -34,9 +35,16 @@ bool languageCourseHasAttempt(
         task,
       );
       try {
-        if (LanguageTrailProgress.read(state, key).attempt?.key == task) {
-          return true;
+        if (LanguageTrailProgress.read(state, key).attempt?.key != task) {
+          continue;
         }
+        // The native guest doesn't consume this old snapshot. After a confirmed
+        // native win it must no longer take priority over the next unplayed step.
+        return !AuthoredTrailProgress.read(
+          state,
+          profile,
+          host,
+        ).containsKey(id);
       } on FormatException {
         // A damaged optional snapshot must not block the map.
       } on TypeError {
@@ -97,15 +105,29 @@ String wordCourseGameRoute(
   String? target,
   String? secondTarget,
   bool bilingual = false,
+}) => _wordModeRoute(
+  board.mode,
+  base: base,
+  target: target,
+  secondTarget: secondTarget,
+  bilingual: bilingual,
+);
+
+String _wordModeRoute(
+  TrailMode mode, {
+  String? base,
+  String? target,
+  String? secondTarget,
+  required bool bilingual,
 }) => Uri(
-  path: '/games/${board.mode.id}',
+  path: '/games/${mode.id}',
   queryParameters: {
     'sourceLang': ?base,
     'targetLang': ?target,
     if (bilingual) 'bilingual': '1',
     if (bilingual) 'lang2': ?secondTarget,
-    if (board.mode == TrailMode.vocabulary) 'direction': 'recognize',
-    if (board.mode == TrailMode.sorting) 'mode': 'baskets',
+    if (mode == TrailMode.vocabulary) 'direction': 'recognize',
+    if (mode == TrailMode.sorting) 'mode': 'baskets',
   },
 ).toString();
 
@@ -140,6 +162,39 @@ AuthoredTrailStep wordCourseStep(
   );
 }
 
+List<AuthoredTrailStep> collectWordsPlaylists(
+  LanguageTrailCourse course, {
+  required String base,
+  required String target,
+  String? secondTarget,
+  required bool bilingual,
+  required List<AuthoredTrailStep> optionalGames,
+}) => [
+  // Keep the published IDs and source order for legacy save migration.
+  for (final board in [...course.stages, ...wordsAnagramBoards])
+    wordCourseStep(
+      board,
+      base: base,
+      target: target,
+      secondTarget: secondTarget,
+      bilingual: bilingual,
+    ),
+  ...optionalGames,
+  for (final entry in nativeWordsGameLevels())
+    _levelStep(
+      'words-native-v1/${entry.mode.id}/l${entry.level}',
+      _wordModeRoute(
+        entry.mode,
+        base: base,
+        target: target,
+        secondTarget: secondTarget,
+        bilingual: bilingual,
+      ),
+      L.t(entry.mode.title),
+      entry.level,
+    ),
+];
+
 Future<List<AuthoredTrailStep>> additionalWordGames({
   String target = 'en',
 }) async {
@@ -168,16 +223,23 @@ AuthoredTrailStep _game(String id, Uri route, int level, String target) {
         queryParameters: {...route.queryParameters, 'targetLang': target},
       )
       .toString();
-  return AuthoredTrailStep(
-    id,
-    L.t(phonemic ? 'phonemic' : 'story'),
-    (context, state, host, {skipAction}) => LevelTransition.play(
-      context,
-      state: state,
-      host: host,
-      step: LadderTransit(game: launch, gameLevel: level, taskId: id),
-      skipAction: skipAction,
-    ),
-    preview: TrailStepPreview(taskId: id, route: route.path),
-  );
+  return _levelStep(id, launch, L.t(phonemic ? 'phonemic' : 'story'), level);
 }
+
+AuthoredTrailStep _levelStep(
+  String id,
+  String route,
+  String label,
+  int level,
+) => AuthoredTrailStep(
+  id,
+  label,
+  (context, state, host, {skipAction}) => LevelTransition.play(
+    context,
+    state: state,
+    host: host,
+    step: LadderTransit(game: route, gameLevel: level, taskId: id),
+    skipAction: skipAction,
+  ),
+  preview: TrailStepPreview(taskId: id, route: Uri.parse(route).path),
+);

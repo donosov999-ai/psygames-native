@@ -2221,25 +2221,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('personal game and workout use the same framed large depth', (
+  testWidgets('personal and workout depth share a badge, not a level', (
     tester,
   ) async {
     final badge = find.byKey(const Key('nb-depth-rule'));
     BoxDecoration? previous;
-    for (final warmup in [false, true]) {
+    for (final (warmup, savedDepth, expectedDepth) in [
+      (false, false, '3'),
+      (true, false, '1'),
+      (true, true, '3'),
+    ]) {
       await boot(
         tester,
         level: 16,
         preset: warmup ? {'wu': '1', 'progress': '1'} : null,
+        extra: savedDepth ? {'psygames_n_back_warmup_level_nzt48': '16'} : {},
       );
       if (!warmup) {
         await tester.tap(find.byKey(const Key('game-start')));
         await tester.pump();
       }
       final caption = depthCaption(tester);
-      expect(caption.toPlainText(), 'Шагов назад: 3');
+      expect(caption.toPlainText(), 'Шагов назад: $expectedDepth');
+      expect(state.get('psygames_n_back_level_nzt48'), '16');
       final number = caption.children!.whereType<TextSpan>().singleWhere(
-        (span) => span.text == '3',
+        (span) => span.text == expectedDepth,
       );
       expect(number.style!.fontSize, 32);
       final decoration =

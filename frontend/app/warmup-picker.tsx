@@ -43,6 +43,10 @@ import { имяШага, ключИмениШага } from '@/src/services/stepN
 import { estimateStepSec } from '@/src/services/gameDuration';
 import { postUiModel, registerUiActions } from '@/src/services/warmupUi';
 import { firstAvailableWorkout } from '@/src/services/warmupPickerSelection';
+import {
+  changeWorkoutOverride, collectWorkoutInventory, manualWorkoutPlaylist, readWorkoutOverrides,
+  workoutStepId, type WorkoutOverrides,
+} from '@/src/services/workoutSlotPlaylists';
 
 const ORDER: WarmupSlot[] = ['morning', 'day', 'evening', 'night'];
 
@@ -231,14 +235,62 @@ export default function WarmupPicker() {
     return (п.варианты.find((в) => в.длина === длинаПотока[п.ключ]) ?? п.варианты[0]).набор;
   }, [потокКарточки, длинаПотока]);
 
+  const overrideKey = `psygames_workout_trails_v1_${profile.id}`;
+  const [storedTrails, setStoredTrails] = React.useState<{key: string; slots: WorkoutOverrides} | null>(null);
+  const [trailError, setTrailError] = React.useState(false);
+  const [savingTrail, setSavingTrail] = React.useState(false);
+  const trailWrite = React.useRef(false);
+  const activeTrailKey = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    activeTrailKey.current = overrideKey;
+    let active = true;
+    AsyncStorage.getItem(overrideKey).catch(() => null).then(raw => {
+      if (active) setStoredTrails({ key: overrideKey, slots: readWorkoutOverrides(raw) });
+    });
+    return () => { active = false; activeTrailKey.current = null; };
+  }, [overrideKey]);
+  const trails = storedTrails?.key === overrideKey ? storedTrails.slots : null;
+  const slotData = React.useMemo(() => {
+    const allow = (id: string) => isGameAllowed(profile, id);
+    return Object.fromEntries(ORDER.map(slot => {
+      const source = (day: typeof wd, duration: Длительность) => prepareWarmup(
+        resolveSlotPlaylist(profile, slot, day, duration, allow, warmupSource), profile.id,
+      );
+      const automatic = source(wd, dur[slot]);
+      const inventory = collectWorkoutInventory(automatic, source, step => slot === 'night' || allow(step.game_id));
+      const manual = manualWorkoutPlaylist(automatic, trails?.[slot], inventory);
+      return [slot, { automatic, inventory, manual }];
+    })) as Record<WarmupSlot, {
+      automatic: ReturnType<typeof resolveSlotPlaylist>;
+      inventory: ReturnType<typeof collectWorkoutInventory>;
+      manual: ReturnType<typeof manualWorkoutPlaylist>;
+    }>;
+  }, [profile, wd, dur, warmupSource, trails]);
+  const saveTrail = async (slot: WarmupSlot, ids: unknown) => {
+    if (trailWrite.current || !trails || !ORDER.includes(slot)) return;
+    const next = changeWorkoutOverride(trails, slot, ids, slotData[slot].inventory);
+    if (!next) { setTrailError(true); return; }
+    trailWrite.current = true;
+    setSavingTrail(true);
+    setTrailError(false);
+    try {
+      await AsyncStorage.setItem(overrideKey, JSON.stringify(next));
+      if (activeTrailKey.current === overrideKey) {
+        setStoredTrails({ key: overrideKey, slots: next });
+        setManualPick(ids === null && slotData[slot].automatic.steps.length === 0 ? null : slot);
+      }
+    } catch { if (activeTrailKey.current === overrideKey) setTrailError(true); }
+    finally { trailWrite.current = false; setSavingTrail(false); }
+  };
+
   /** Сколько шагов и минут в наборе — показываем на карточке, чтобы выбор был осознанным. */
   const metaFor = React.useCallback((slot: PickKey) => {
     const н = своя(slot);
     if (н) return buildСвояСерия(н.название, н.шаги, wd);
     if (slot === 'assessment' || slot === 'financial') return prepareWarmup(seriesPlaylist(slot)!, profile.id);
     const when = isСвоя(slot) || isSeries(slot) ? 'morning' : slot;
-    return resolveSlotPlaylist(profile, when, wd, dur[when], g => isGameAllowed(profile, g), warmupSource);
-  }, [wd, profile, dur, своя, warmupSource]);
+    return slotData[when].manual ?? slotData[when].automatic;
+  }, [wd, profile, своя, slotData]);
 
   /** Назван ли состав слота профилем целиком — тогда длина ничего не меняет. */
   const слотЗафиксирован = React.useCallback((slot: WarmupSlot) => (
@@ -270,7 +322,7 @@ export default function WarmupPicker() {
   // however, never silently becomes a different routine if it turns unavailable.
   const picked = manualPick ?? firstAvailableWorkout(ORDER, currentSlot(), isEmpty);
 
-  const canLaunch = picked !== null && !isEmpty(picked);
+  const canLaunch = trails !== null && !savingTrail && picked !== null && !isEmpty(picked);
   const launch = () => {
     if (picked === null || !canLaunch) return;
     /**
@@ -292,6 +344,9 @@ export default function WarmupPicker() {
       else router.push({ pathname: plan.pathname as any, params: plan.params });
       return;
     }
+    const sl = picked as WarmupSlot;
+    const manual = slotData[sl]?.manual;
+    if (manual) { warmup.startPlaylist(manual); return; }
     switch (picked) {
       case 'day':     warmup.startDay(dur.day); break;
       case 'night':   warmup.startNight(dur.night); break;
@@ -345,7 +400,8 @@ export default function WarmupPicker() {
       : null;
     // Длительность — чипы прямо на карточке, у ВСЕХ четырёх слотов. Там, где состав
     // назван целиком, три длины дали бы один и тот же список — чипов нет (`длинаВлияет`).
-    const durs = !series && !isСвоя(slot) && on && длинаВлияет(wd, slot as WarmupSlot, слотЗафиксирован(slot as WarmupSlot), warmupSource)
+    const custom = slotData[slot as WarmupSlot]?.manual != null;
+    const durs = !custom && !series && !isСвоя(slot) && on && длинаВлияет(wd, slot as WarmupSlot, слотЗафиксирован(slot as WarmupSlot), warmupSource)
       ? ([5, 10, 15] as const).map((d) => ({ value: d, label: `${d} ${t('unitMin')}`, selected: dur[slot as WarmupSlot] === d }))
       : null;
     // Длина ПОТОКА — те же чипы, но выбирают вариант набора, а не длину слота.
@@ -365,7 +421,8 @@ export default function WarmupPicker() {
       mode: st.mode,
     })) : [];
     return {
-      key: slot as string, title: titleOf(slot), desc: descOf(slot), meta: metaLine, note,
+      key: slot as string, title: titleOf(slot), desc: descOf(slot),
+      meta: custom ? `${t('workoutTrailManual')} · ${metaLine}` : metaLine, note,
       icon: значок(slot), tint: TINT[slot], on, off, durs, ownLens, steps, stepTiles,
     };
   };
@@ -483,6 +540,22 @@ export default function WarmupPicker() {
     hint,
     back: t('a11yBack'),
     slots: ORDER.map(cardModel),
+    editor: trails && {
+      label: t('workoutTrailSettings'), ordered: t('workoutTrailOrdered'), available: t('workoutTrailAvailable'),
+      save: t('apply'), cancel: t('btn_cancel'), defaults: t('trailSettingsDefaults'),
+      earlier: t('workoutTrailEarlier'), later: t('workoutTrailLater'), remove: t('workoutTrailRemove'),
+      empty: t('workoutTrailKeepOne'), easyStart: t('workoutTrailEasyStart'),
+      error: trailError ? t('gemPaletteSaveError') : null, busy: savingTrail,
+      picked: ORDER.includes(picked as WarmupSlot) ? picked : currentSlot(),
+      slots: ORDER.map(slot => {
+        const { automatic, inventory, manual } = slotData[slot];
+        const ids = [...new Set((manual ?? automatic).steps.map(workoutStepId))].filter(id => inventory.has(id));
+        return {
+          key: slot, title: titleOf(slot), ids, custom: trails[slot] !== undefined,
+          entries: [...inventory].map(([id, step]) => ({ id, title: имяШага(step, t) })),
+        };
+      }),
+    },
     seriesHead: seriesShown.length > 0 ? { title: t('seriesGroup'), note: t('seriesGroupNote') } : null,
     series: seriesShown.map(cardModel),
     ownHead: потоки.length > 0 ? { title: t('ownSeriesGroup'), note: t('ownSeriesGroupNote') } : null,
@@ -501,6 +574,7 @@ export default function WarmupPicker() {
       if (isСвоя(k) && d) выбратьДлинуПотока(k.slice('своя:'.length), d as Длительность);
     },
     launch: () => launch(),
+    saveTrail,
     back: () => goBackOrHome(),
     post: () => postUiModel('picker', JSON.parse(uiJson)),
   }));
