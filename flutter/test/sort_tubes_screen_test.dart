@@ -175,8 +175,8 @@ void main() {
      * которого нет.
      *
      * ⚠️ МЕРЯЕМ НАРИСОВАННОЕ: сколько болта торчит над верхней гайкой ПОЛНОГО
-     * стержня. Порог — половина гайки: столько нужно, чтобы резьба читалась как
-     * резьба, и мало, чтобы пообещать ещё одну.
+     * стержня. Порог — шаг столба (0,36 гайки): больше — и резьба обещает
+     * место под ещё одну.
      */
     await _boot(tester, state, TubeSkin.nuts, 'nut_sort');
     final field = tester.widget<TubesField>(find.byType(TubesField)).field;
@@ -192,12 +192,12 @@ void main() {
       matching: find.byWidgetPredicate((w) =>
           w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.contains('bolt')),
     );
-    expect(bolt, findsOneWidget, reason: 'болт нарисован');
-    final boltRect = tester.getRect(bolt);
+    // Болт из двух кусков (резьба и головка) и рисуется дважды; первый — резьба сверху.
+    expect(bolt, findsWidgets, reason: 'болт нарисован');
+    final boltRect = tester.getRect(bolt.first);
     /*
-     * ⚠️ САМАЯ ВЕРХНЯЯ ГАЙКА — ПО КООРДИНАТЕ, А НЕ «последняя в дереве». Стопка
-     * рисуется сверху вниз ради порядка наложения (нижняя гайка поверх верхней),
-     * поэтому последняя в дереве — это НИЖНЯЯ, и проба мерила бы весь столб.
+     * ⚠️ САМАЯ ВЕРХНЯЯ ГАЙКА — ПО КООРДИНАТЕ, А НЕ «последняя в дереве». Порядок
+     * в дереве — это порядок наложения, проба от него зависеть не должна.
      */
     final nuts = find.descendant(
       of: find.byKey(ValueKey('tube-$i')),
@@ -209,7 +209,7 @@ void main() {
     final topNut = rects.reduce((a, b) => a.top < b.top ? a : b);
     final nutH = topNut.height;
     final overhang = topNut.top - boltRect.top;
-    expect(overhang, lessThan(nutH * 0.6),
+    expect(overhang, lessThan(nutH * 0.36),
         reason: 'над полным стержнем торчит ${overhang.toStringAsFixed(1)} при гайке '
             '${nutH.toStringAsFixed(1)} — столько резьбы читается как «влезет ещё одна»');
   });

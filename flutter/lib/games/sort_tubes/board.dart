@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'layout.dart';
 import 'model.dart';
+import 'nut_rod.dart';
 import '../../shell/l10n.dart';
 
 /// Шкурка движка сосудов: одно правило хода, разный вид.
@@ -75,10 +76,6 @@ class TubesField extends StatelessWidget {
 
   static const double insideTop = 0.10;      // низ ободка
   static const double insideBottom = 0.955;  // внутренняя точка дна
-  static const double nutAspect = 1.115;     // ширина ÷ высота нарисованной гайки
-  static const double nutOverlap = 0.42;     // у стопки видно только боковину нижних
-  static const double nutHole = 0.43;
-  static const double boltInFrame = 0.523;
 
   /// Поля стекла по шкурке. ⚠️ У гаек записи НЕТ намеренно: стекла у них нет
   /// вовсе, и копия чисел пробирки молча ужимала столб гаек до просвета
@@ -179,29 +176,16 @@ class _Tube extends StatelessWidget {
     final nuts = skin == TubeSkin.nuts;
     final round = skin == TubeSkin.balls;
 
-    /*
-     * 🔴 ГАЙКА ШИРИНОЙ ВО ВЕСЬ СТОЛБЕЦ, А НЕ ВО ВНУТРЕННИЙ ПРОСВЕТ СТЕКЛА.
-     * ⚠️ Ширину ограничивает ВЫСОТА СТОЛБА: гайка садится на предыдущую с
-     * нахлёстом, шаг столба пропорционален ширине — возьми «сколько влезет
-     * вбок», и на сосуде вместимостью шесть верхняя гайка вылезет за край.
-     * ⚠️ 0,90, а не «сколько влезет»: при 0,96 соседние столбы смыкаются гранями
-     * и перестают читаться как отдельные.
-     */
+    // 🔴 Гайка шириной в столбец (0,90), а не в просвет стекла: стекла у неё нет.
+    // Посадка на болт и ограничение высотой столба — `nut_rod.dart`.
     final pads = TubesField.glassPads[skin] ?? TubesField.glassPads[TubeSkin.water]!;
-    final byColumn = (columnH * TubesField.nutAspect) / (field.cap * (1 - TubesField.nutOverlap));
-    final pieceW = nuts
-        ? (width * nutInColumn < byColumn ? width * nutInColumn : byColumn)
-        : width * (pads.right - pads.left);
-    final left = nuts ? (width - pieceW) / 2 : width * pads.left;
+    final rod = nuts ? NutRodGeometry.fit(width * nutInColumn, columnH, field.cap) : null;
+    final pieceW = width * (pads.right - pads.left);
+    final left = width * pads.left;
 
     // Высота ПОРЦИИ одна на все сосуды (по самому высокому), поэтому короткий
     // сосуд выходит визуально коротким — ровно то сообщение, что нужно: приёмы
     // обязаны быть видны, иначе «не льётся» читается как поломка игры.
-    // Шаг столба: у воды и шаров порции встык, у гаек — внахлёст 0,42 (видна
-    // только боковина нижней, верхняя грань уходит под соседнюю).
-    final pieceH = nuts ? pieceW / TubesField.nutAspect : portionH;
-    final step = nuts ? pieceH * (1 - TubesField.nutOverlap) : portionH;
-
     final own = field.capOf(index);
     final stones = field.stonesIn(index);
     final ownH = portionH * own;
@@ -213,29 +197,26 @@ class _Tube extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          /*
-           * Болт ПОД гайками: рисуется до столба, значит гайки его закрывают — как
-           * и положено накрученным гайкам (отчёт 75ed86f3: «гайки должны быть
-           * плотнее и на болте с резьбой»).
-           *
-           * 🔴 ВЫСОТА БОЛТА — ПО ВМЕСТИМОСТИ, А НЕ ВО ВСЁ ГНЕЗДО (задача 67f58742).
-           *
-           * 📍 Отчёт 17.09.2026: «не даёт перетащить гайку… и в другую сторону не
-           * двигается». Игра была ПРАВА — оба стержня полные, — а выглядели они
-           * свободными: замер по кадру 430×932 показал над полным стержнем 81 px
-           * пустой резьбы, это 1,9 высоты гайки. Причина ровно здесь: болт брал
-           * `height * 0.94`, то есть всю высоту гнезда, и обещал место, которого
-           * нет. Теперь он кончается сразу над последней возможной гайкой, и
-           * полный стержень ВИДНО полным.
-           */
-          if (nuts)
+          if (rod != null)
             Positioned(
+              left: (width - rod.nutW) / 2,
               bottom: height - topOwn - ownH,
-              left: (width - pieceW * (TubesField.nutHole / TubesField.boltInFrame)) / 2,
-              width: pieceW * (TubesField.nutHole / TubesField.boltInFrame),
-              height: pieceH + (own - 1) * step + pieceH * 0.35,
-              child: Image.asset('assets/nuts/bolt.webp', fit: BoxFit.fill),
-            ),
+              child: NutRod(
+                geometry: rod,
+                own: own,
+                stones: stones,
+                nuts: [
+                  for (var k = 0; k < tube.length; k += 1)
+                    layerVisible(field, hidden, index, k)
+                        ? (
+                            asset: 'assets/nuts/nut-${palette[tube[k] % palette.length].piece}.webp',
+                            mark: palette[tube[k] % palette.length].mark,
+                          )
+                        : (asset: null, mark: '?'),
+                ],
+              ),
+            )
+          else
           Positioned(
             left: left,
             top: topOwn,
@@ -255,33 +236,21 @@ class _Tube extends StatelessWidget {
                     child: Container(
                       decoration: const BoxDecoration(
                         color: Color(0xFF6B6F76),
-                        border: Border(top: BorderSide(color: Color(0xFF4A4E54), width: 2)),
+                        border: Border(top: BorderSide(color: stoneColor, width: 2)),
                         borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
                       ),
                     ),
                   ),
-                /*
-                 * 🔴 СТОПКА С ЯВНЫМИ МЕСТАМИ, А НЕ КОЛОНКА С ОТСТУПАМИ. Во вебе
-                 * нахлёст гаек делался отрицательным `marginBottom`; Flutter
-                 * отрицательный отступ запрещает (Container ловит его проверкой).
-                 * Место каждой порции считается шагом столба, а нахлёст живёт в
-                 * шаге — ровно та же картинка, что в вебе.
-                 *
-                 * ⚠️ ПОРЯДОК НАЛОЖЕНИЯ ТОТ ЖЕ: нижние рисуются ПОЗЖЕ, значит
-                 * поверх верхних. Переверни — и стопка читается как растущая из
-                 * экрана на зрителя, то есть как сбой отрисовки.
-                 */
                 for (var k = tube.length - 1; k >= 0; k -= 1)
                   Positioned(
                     left: 0,
-                    bottom: k * step,
+                    bottom: k * portionH,
                     child: _Portion(
                       color: palette[tube[k] % palette.length],
                       visible: layerVisible(field, hidden, index, k),
                       width: pieceW,
-                      height: pieceH,
+                      height: portionH,
                       round: round,
-                      nut: nuts,
                       bottom: k == 0,
                       ballStyle: ballStyle,
                     ),
@@ -389,7 +358,7 @@ class _Tube extends StatelessWidget {
   }
 }
 
-/// Одна порция: вода — сплошной слой, шарик — круг, гайка — гранёная плитка.
+/// Одна порция: вода — сплошной слой, шарик — круг. Гайки — `nut_rod.dart`.
 ///
 /// 🔴 ФОРМА СЛОЯ — ЕДИНСТВЕННОЕ, ЧЕМ ТРИ ИГРЫ РАЗЛИЧАЮТСЯ НА ПОЛЕ. Правило хода у
 /// всех трёх одно, и это честно: шкурка меняет вид, а не задачу.
@@ -402,7 +371,6 @@ class _Portion extends StatelessWidget {
     required this.width,
     required this.height,
     required this.round,
-    required this.nut,
     required this.bottom,
     required this.ballStyle,
   });
@@ -412,7 +380,6 @@ class _Portion extends StatelessWidget {
   final double width;
   final double height;
   final bool round;
-  final bool nut;
   final bool bottom;
   final String ballStyle;
 
@@ -422,23 +389,20 @@ class _Portion extends StatelessWidget {
         ? null
         : round
             ? 'assets/balls/$ballStyle-${color.piece}.webp'
-            : nut
-                ? 'assets/nuts/nut-${color.piece}.webp'
-                : null;
-    final radius = round ? height / 2 : (nut ? 6.0 : 0.0);
+            : null;
+    final radius = round ? height / 2 : 0.0;
 
     return Container(
-      // Зазоров нет ни у шаров, ни у гаек — решение Дениса 09.09.2026:
-      // «расстояние зачем-то между ними оставил». Нахлёст гаек задан ШАГОМ
-      // столба в `_Tube`, а не отступом здесь.
+      // Зазоров между шарами нет — решение Дениса 09.09.2026: «расстояние
+      // зачем-то между ними оставил».
       width: width,
       height: height,
       decoration: BoxDecoration(
         // У нарисованного шара фона нет: картинка сама несёт цвет и блик.
-        color: picture != null ? Colors.transparent : (visible ? color.fill : const Color(0xFF6B7280)),
+        color: picture != null ? Colors.transparent : (visible ? color.fill : hiddenPieceColor),
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(radius),
-          bottom: Radius.circular(bottom && !round && !nut ? width / 2 : radius),
+          bottom: Radius.circular(bottom && !round ? width / 2 : radius),
         ),
       ),
       alignment: Alignment.center,
@@ -451,12 +415,7 @@ class _Portion extends StatelessWidget {
             Image.asset(picture, width: width, height: height, fit: BoxFit.contain),
           Text(
             visible ? color.mark : '?',
-            style: TextStyle(
-              fontSize: (height * 0.42).clamp(9, 18),
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              shadows: const [Shadow(color: Color(0x99000000), blurRadius: 2)],
-            ),
+            style: pieceMarkStyle((height * 0.42).clamp(9, 18)),
           ),
         ],
       ),
