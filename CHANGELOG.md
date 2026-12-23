@@ -16,6 +16,11 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.12] — 2026-12-22
+
+- In the mobile app, send feedback and see recent updates in a full-screen BugFix window. In the iPhone test build, the same conversation shows personal replies.
+- Fixed a crash in the iPhone app when opening web content.
+
 ## [2.75.11] — 2026-12-22
 
 - What’s New opens on the three most recent available updates, with the full history and update check separate.

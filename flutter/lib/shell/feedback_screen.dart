@@ -4,13 +4,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
+import 'chrome_art.dart';
+import 'crystal_palette.dart';
 import 'feedback_report_metadata.dart';
 import 'game_clock.dart' show GameHoldScope;
+import 'gem_palette_presets.dart';
 import 'ion_icon.dart';
 import 'l10n.dart';
 import 'screen_ui.dart';
 import 'web_theme.dart';
+import 'whats_new_model.dart';
 
 /// ФОРМА ОТЗЫВА ПО МОДЕЛИ ВЕБА (задача c092cd47; правило 4e679f41).
 ///
@@ -18,8 +23,7 @@ import 'web_theme.dart';
 /// запись голоса, развилки «немая запись» и «обрывок», правила приватности. Сюда приходят готовые
 /// строки, нажатия уходят действиями веба. Своё у оболочки два: снимок нативного экрана (страница
 /// под ним устарела — [FeedbackHost.snap]) и окно отказа отправки (`alert` в WebView не виден).
-/// Лист и его размеры — из `styles` веб-виджета: подложка 0,6, скругление 22, высота до 88 %,
-/// «Отправить» закреплена под прокруткой и всегда над клавиатурой (e780e5b0).
+/// Нативный чат занимает весь экран; транспорт, очередь и доступ к ответам остаются у веб-модели.
 class FeedbackHost {
   FeedbackHost._();
 
@@ -48,7 +52,7 @@ class FeedbackHost {
 
   /// Лист поверх всего, игра под ним стоит ([GameHoldScope]), как у паузы.
   static Route<void> sheetRoute() => PageRouteBuilder<void>(
-    opaque: false,
+    fullscreenDialog: true,
     transitionDuration: const Duration(milliseconds: 250),
     reverseTransitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (_, _, _) => const GameHoldScope(child: FeedbackScreen()),
@@ -79,12 +83,20 @@ class FeedbackScreen extends StatefulWidget {
 }
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
+  static final _diamond = CrystalPalette(
+    enabled: true,
+    recipe: extraGemPresets.firstWhere((preset) => preset.id == 'diamond'),
+  );
   final _model = ScreenUi.model(FeedbackHost.route);
   final _field = TextEditingController();
   final _focus = FocusNode();
   final _repeatField = TextEditingController();
   final _repeatFocus = FocusNode();
   final _replyAnchor = GlobalKey();
+  final _timeline = ScrollController();
+  List<_M> _news = const [];
+  int? _knownTimelineSize;
+  bool _loadingNews = false;
   String? _scrollToReply;
   int _repeatSeq = 0;
 
@@ -109,6 +121,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   void dispose() {
     _model.removeListener(_sync);
+    _timeline.dispose();
     _field.dispose();
     _focus.dispose();
     _repeatField.dispose();
@@ -122,6 +135,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   void _sync() {
     final m = _model.value;
     if (m == null || m['open'] != true) return;
+    if (m['messenger'] == true && !_loadingNews) {
+      _loadingNews = true;
+      unawaited(_loadReleaseNews());
+    }
     final form = _map(m['form']);
     if (form.isNotEmpty) {
       final text = _s(form['text']);
@@ -154,6 +171,36 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       _shownError = null;
     }
   }
+
+  Future<void> _loadReleaseNews() async {
+    try {
+      final results = await Future.wait<Object>([
+        _packageVersion(),
+        WhatsNewData.load(),
+      ]);
+      if (!mounted) return;
+      final notes = whatsNewModel(
+        results[1] as _M,
+        version: results[0] as String,
+        primary: '',
+      );
+      final versions = (notes['recentVersions'] as List).toSet();
+      final added = <Object?>{};
+      setState(
+        () => _news = [
+          for (final entry in _list(notes['entries']))
+            if (versions.contains(entry['version']) &&
+                added.add(entry['version']))
+              {...entry, 'timestamp': entry['date'], 'publicRelease': true},
+        ],
+      );
+    } catch (_) {
+      // The bundled archive is optional here; composing and reading remain available.
+    }
+  }
+
+  Future<String> _packageVersion() async =>
+      (await PackageInfo.fromPlatform()).version;
 
   void _put(String text) => _field.value = TextEditingValue(
     text: text,
@@ -224,10 +271,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       if (didPop) _act('close');
     },
     child: Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: WebTheme.of(context).surface,
       resizeToAvoidBottomInset: true,
-      body: ColoredBox(
-        color: const Color(0x99000000),
+      body: Material(
+        color: WebTheme.of(context).surface,
         child: SafeArea(
           bottom: false,
           child: ValueListenableBuilder<_M?>(
@@ -236,9 +283,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               if (m == null || m['open'] != true) {
                 return const Center(
                   key: ValueKey('feedback-screen-loading'),
-                  child: CircularProgressIndicator(color: _white),
+                  child: CircularProgressIndicator(),
                 );
               }
+              if (m['messenger'] == true) return _messenger(context, m);
               return LayoutBuilder(
                 builder: (context, box) => Align(
                   alignment: Alignment.bottomCenter,
@@ -254,6 +302,213 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _messenger(BuildContext context, _M m) {
+    final web = WebTheme.of(context);
+    final dialog = _map(m['dialog']);
+    final form = _map(m['form']);
+    final footer = _map(m['footer']);
+    final shot = _map(form['shot']);
+    final shotAttached = shot['available'] == true && shot['on'] == true;
+    final primary = cssColor(
+      m['primary'],
+      Theme.of(context).colorScheme.primary,
+    );
+    final entries = <_M>[..._list(dialog['bubbles']), ..._news];
+    DateTime timestamp(_M e) =>
+        DateTime.tryParse(_s(e['timestamp'])) ??
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    // Take stored timestamps rather than localized presentation strings. Tie-break
+    // using the original sequence so equal report and reply timestamps stay ordered.
+    final ordered = entries.indexed.toList()
+      ..sort((a, b) {
+        final cmp = timestamp(a.$2).compareTo(timestamp(b.$2));
+        return cmp != 0 ? cmp : a.$1.compareTo(b.$1);
+      });
+    final target = dialog['focus'];
+    final settled = dialog['loading'] != true;
+    if (target is String) {
+      _focusReply(target);
+    } else {
+      _scrollToReply = null;
+    }
+    if (settled && _knownTimelineSize != entries.length) {
+      final first = _knownTimelineSize == null;
+      _knownTimelineSize = entries.length;
+      if (target == null &&
+          (first ||
+              (_timeline.hasClients && _timeline.position.extentAfter < 72))) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollToReply == null && _timeline.hasClients) {
+            _timeline.jumpTo(_timeline.position.maxScrollExtent);
+          }
+        });
+      }
+    }
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          key: const ValueKey('feedback-messenger'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _messengerHeader(context, m),
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('feedback-scroll'),
+                controller: _timeline,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    if (dialog['loading'] == true)
+                      const Center(
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
+                    if (dialog['empty'] case final String text)
+                      Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: web.textSecondary),
+                      ),
+                    for (final (_, item) in ordered)
+                      if (item['publicRelease'] == true)
+                        _releaseCard(web, item, _s(m['newsLabel']))
+                      else
+                        _bubble(web, item, dialog, primary),
+                    if (_opt(m['thanks']) case final th?)
+                      _thanks(web, th, compact: true),
+                  ],
+                ),
+              ),
+            ),
+            if (form.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * .61),
+                child: SingleChildScrollView(
+                  key: const ValueKey('feedback-composer'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ExpansionTile(
+                        key: const ValueKey('feedback-report-details'),
+                        maintainState: true,
+                        title: Text(_s(m['details'])),
+                        leading: Icon(
+                          shotAttached
+                              ? Icons.check_circle_outline
+                              : Icons.attach_file,
+                        ),
+                        subtitle:
+                            shotAttached &&
+                                _s(m['shotAttachedLabel']).isNotEmpty
+                            ? Text(
+                                _s(m['shotAttachedLabel']),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : null,
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                        childrenPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                        children: _form(web, form, composer: false),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 3, 12, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _form(
+                            web,
+                            form,
+                            compact: true,
+                            details: false,
+                          ),
+                        ),
+                      ),
+                      if (footer.isNotEmpty)
+                        _footer(
+                          context,
+                          web,
+                          footer,
+                          compact: true,
+                          primary: primary,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _messengerHeader(BuildContext context, _M m) {
+    final ink = _diamond.foreground;
+    return Container(
+      key: const ValueKey('feedback-crystal-header'),
+      margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        image: ChromeArt.header(false, paletteOverride: _diamond),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.chat_bubble_outline, color: ink),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _s(m['title']),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: ink,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('feedback-close'),
+            tooltip: _s(m['close']),
+            onPressed: _close,
+            icon: Icon(Icons.close, color: ink),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _releaseCard(WebColors web, _M entry, String label) => Material(
+    key: ValueKey('feedback-release-${entry['version']}'),
+    color: web.background,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(color: web.border),
+    ),
+    child: ExpansionTile(
+      leading: Icon(Icons.campaign_outlined, color: web.textSecondary),
+      title: Text(
+        '$label · ${entry['version']}',
+        style: TextStyle(color: web.text, fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        _s(entry['date']),
+        style: TextStyle(color: web.textSecondary),
+      ),
+      childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in (entry['items'] as List? ?? const []))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('• $item', style: TextStyle(color: web.text)),
+          ),
+      ],
     ),
   );
 
@@ -398,76 +653,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           if (d['loading'] == true) center('…'),
           if (d['empty'] != null) center(_s(d['empty']), height: 20 / 14),
           for (final b in _list(d['bubbles']))
-            Align(
-              key: b['key'] == d['focus'] && d['focus'] != null
-                  ? _replyAnchor
-                  : null,
-              alignment: b['me'] == true
-                  ? AlignmentDirectional.centerEnd
-                  : AlignmentDirectional.centerStart,
-              child: FractionallySizedBox(
-                widthFactor: 0.86,
-                alignment: b['me'] == true
-                    ? AlignmentDirectional.centerEnd
-                    : AlignmentDirectional.centerStart,
-                child: Align(
-                  alignment: b['me'] == true
-                      ? AlignmentDirectional.centerEnd
-                      : AlignmentDirectional.centerStart,
-                  child: Container(
-                    key: ValueKey('feedback-bubble-${b['key']}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: b['me'] == true ? primary : web.background,
-                      border: b['me'] == true
-                          ? null
-                          : Border.all(color: web.border),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 3,
-                      children: [
-                        if (b['fixed'] != null)
-                          Text(
-                            _s(b['fixed']),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: b['me'] == true
-                                  ? const Color(0xD9FFFFFF)
-                                  : primary,
-                            ),
-                          ),
-                        Text(
-                          _s(b['text']),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            height: 19 / 13.5,
-                            color: b['me'] == true ? _white : web.text,
-                          ),
-                        ),
-                        Text(
-                          // Под моим сообщением — что с ним: получено / в работе / исправлено (3a7f4077).
-                          b['state'] == null
-                              ? _s(b['at'])
-                              : '${_s(b['at'])} · ${_s(b['state'])}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: b['me'] == true
-                                ? const Color(0xB3FFFFFF)
-                                : web.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _bubble(web, b, d, primary, legacy: true),
           Center(
             child: Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -508,7 +694,100 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
   }
 
-  Widget _thanks(WebColors web, _M th) {
+  Widget _bubble(
+    WebColors web,
+    _M message,
+    _M dialog,
+    Color primary, {
+    bool legacy = false,
+  }) {
+    final me = message['me'] == true;
+    final unread = message['unread'] == true;
+    final alignment = me
+        ? AlignmentDirectional.centerEnd
+        : AlignmentDirectional.centerStart;
+    final meta = [
+      if (_s(message['at']).isNotEmpty) _s(message['at']),
+      if (_s(message['state']).isNotEmpty) _s(message['state']),
+    ].join(' · ');
+    return Align(
+      key: dialog['focus'] != null && message['key'] == dialog['focus']
+          ? _replyAnchor
+          : null,
+      alignment: alignment,
+      child: FractionallySizedBox(
+        widthFactor: .86,
+        child: Align(
+          alignment: alignment,
+          child: Container(
+            key: ValueKey('feedback-bubble-${message['key']}'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: me && legacy
+                  ? primary
+                  : me || unread
+                  ? Color.alphaBlend(primary.withValues(alpha: .1), web.card)
+                  : web.card,
+              border: Border.all(color: unread ? primary : web.border),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
+              children: [
+                if (message['sender'] case final String sender)
+                  Text(
+                    sender,
+                    style: TextStyle(
+                      color: web.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                if (dialog['unreadLabel'] case final String label when unread)
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: web.text,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                if (message['fixed'] case final String fixed)
+                  Text(
+                    fixed,
+                    style: TextStyle(
+                      color: web.text,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                Text(
+                  _s(message['text']),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: me && legacy ? _white : web.text,
+                  ),
+                ),
+                if (meta.isNotEmpty)
+                  Text(
+                    meta,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: me && legacy
+                          ? const Color(0xB3FFFFFF)
+                          : web.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _thanks(WebColors web, _M th, {bool compact = false}) {
     Widget line(String text, Color color) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Text(
@@ -523,11 +802,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
     return Padding(
       key: const ValueKey('feedback-thanks'),
-      padding: const EdgeInsets.symmetric(vertical: 30),
+      padding: EdgeInsets.symmetric(vertical: compact ? 4 : 30),
       child: Column(
         spacing: 10,
         children: [
-          Text(_s(th['icon']), style: const TextStyle(fontSize: 44)),
+          if (!compact)
+            Text(_s(th['icon']), style: const TextStyle(fontSize: 44)),
           Text(
             _s(th['title']),
             textAlign: TextAlign.center,
@@ -593,194 +873,218 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     ),
   );
 
-  List<Widget> _form(WebColors web, _M f) {
+  List<Widget> _form(
+    WebColors web,
+    _M f, {
+    bool composer = true,
+    bool details = true,
+    bool compact = false,
+  }) {
     final on = _map(f['kindOn']);
     final onBg = cssColor(on['bg'], _red);
     final onFg = cssColor(on['fg'], _white);
     final voice = _opt(f['voice']);
     final shot = _opt(f['shot']);
     return [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(
-          _s(f['ctx']),
-          key: const ValueKey('feedback-ctx'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: web.textSecondary,
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(
-          _s(f['hint']),
-          style: TextStyle(
-            fontSize: 12,
-            height: 17 / 12,
-            color: web.textSecondary,
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          spacing: 8,
-          children: [
-            for (final k in _list(f['kinds']))
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: k['on'] == true,
-                  child: GestureDetector(
-                    key: ValueKey('feedback-kind-${k['key']}'),
-                    onTap: () => _act('kind', [k['key']]),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: k['on'] == true ? onBg : web.card,
-                        border: Border.all(
-                          color: k['on'] == true ? onBg : web.border,
-                          width: 1.5,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 5,
-                        children: [
-                          Text(
-                            _s(k['emoji']),
-                            style: const TextStyle(fontSize: 15),
-                          ),
-                          Flexible(
-                            child: Text(
-                              _s(k['label']),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: k['on'] == true ? onFg : web.text,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      // Рамка и фон — на обёртке с `minHeight: 110` веба: у самого поля рамка рисуется по строкам
-      // текста, и под ней оставалась пустота (пара кадров 07.10). Тап по пустому месту — курсор в поле.
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: GestureDetector(
-          onTap: _focus.requestFocus,
-          child: Container(
-            key: const ValueKey('feedback-text-box'),
-            constraints: const BoxConstraints(minHeight: 110),
-            alignment: Alignment.topLeft,
-            decoration: BoxDecoration(
-              color: web.card,
-              border: Border.all(color: web.border),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: TextField(
-              key: const ValueKey('feedback-text'),
-              controller: _field,
-              focusNode: _focus,
-              autofocus: true,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              textAlignVertical: TextAlignVertical.top,
-              onChanged: (v) => _act('text', [v, ++_seq]),
-              // Высота строки и разрядка — веба (`normal` браузера ≈ 1,2), а не `bodyLarge` M3 (1,5 и 0,5).
-              style: TextStyle(
-                fontSize: 15,
-                height: 18 / 15,
-                letterSpacing: 0,
-                color: web.text,
-              ),
-              decoration: InputDecoration(
-                hintText: _s(f['placeholder']),
-                hintStyle: TextStyle(
-                  fontSize: 15,
-                  height: 18 / 15,
-                  letterSpacing: 0,
-                  color: web.textSecondary,
-                ),
-                hintMaxLines: 4,
-                isDense: true,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.all(12),
-              ),
-            ),
-          ),
-        ),
-      ),
-      if (_opt(f['repeat']) case final repeat?) ...[
+      if (details) ...[
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: 4),
           child: Text(
-            _s(repeat['label']),
+            _s(f['ctx']),
+            key: const ValueKey('feedback-ctx'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: web.text,
+              color: web.textSecondary,
             ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
-            decoration: BoxDecoration(
-              color: web.card,
-              border: Border.all(color: web.border),
-              borderRadius: BorderRadius.circular(12),
+          child: Text(
+            _s(f['hint']),
+            style: TextStyle(
+              fontSize: 12,
+              height: 17 / 12,
+              color: web.textSecondary,
             ),
-            child: TextField(
-              key: const ValueKey('feedback-repeat'),
-              controller: _repeatField,
-              focusNode: _repeatFocus,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              onChanged: (v) => _act('repeat', [v, ++_repeatSeq]),
-              style: TextStyle(fontSize: 15, height: 18 / 15, color: web.text),
-              decoration: InputDecoration(
-                hintText: _s(repeat['placeholder']),
-                hintStyle: TextStyle(fontSize: 15, color: web.textSecondary),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.all(12),
+          ),
+        ),
+      ],
+      if (composer) ...[
+        Padding(
+          padding: EdgeInsets.only(bottom: compact ? 6 : 12),
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final k in _list(f['kinds']))
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: k['on'] == true,
+                    child: GestureDetector(
+                      key: ValueKey('feedback-kind-${k['key']}'),
+                      onTap: () => _act('kind', [k['key']]),
+                      child: Container(
+                        constraints: BoxConstraints(
+                          minHeight: compact ? 44 : 48,
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          vertical: compact ? 5 : 10,
+                          horizontal: compact ? 3 : 0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: k['on'] == true ? onBg : web.card,
+                          border: Border.all(
+                            color: k['on'] == true ? onBg : web.border,
+                            width: 1.5,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 5,
+                          children: [
+                            if (!compact)
+                              Text(
+                                _s(k['emoji']),
+                                style: const TextStyle(fontSize: 15),
+                              ),
+                            Flexible(
+                              child: Text(
+                                _s(k['label']),
+                                maxLines: compact ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: k['on'] == true ? onFg : web.text,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        // Рамка и фон — на обёртке с `minHeight: 110` веба: у самого поля рамка рисуется по строкам
+        // текста, и под ней оставалась пустота (пара кадров 07.10). Тап по пустому месту — курсор в поле.
+        Padding(
+          padding: EdgeInsets.only(bottom: compact ? 2 : 12),
+          child: GestureDetector(
+            onTap: _focus.requestFocus,
+            child: Container(
+              key: const ValueKey('feedback-text-box'),
+              constraints: BoxConstraints(minHeight: compact ? 44 : 110),
+              alignment: Alignment.topLeft,
+              decoration: BoxDecoration(
+                color: web.card,
+                border: Border.all(color: web.border),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextField(
+                key: const ValueKey('feedback-text'),
+                controller: _field,
+                focusNode: _focus,
+                autofocus: !compact,
+                minLines: 1,
+                maxLines: compact ? 3 : null,
+                keyboardType: TextInputType.multiline,
+                textAlignVertical: TextAlignVertical.top,
+                onChanged: (v) => _act('text', [v, ++_seq]),
+                // Высота строки и разрядка — веба (`normal` браузера ≈ 1,2), а не `bodyLarge` M3 (1,5 и 0,5).
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 18 / 15,
+                  letterSpacing: 0,
+                  color: web.text,
+                ),
+                decoration: InputDecoration(
+                  hintText: _s(f['placeholder']),
+                  hintStyle: TextStyle(
+                    fontSize: 15,
+                    height: 18 / 15,
+                    letterSpacing: 0,
+                    color: web.textSecondary,
+                  ),
+                  hintMaxLines: compact ? 1 : 4,
+                  isDense: true,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.all(12),
+                ),
               ),
             ),
           ),
         ),
       ],
-      if (voice != null) _voice(web, voice),
-      if (shot != null)
-        _row(
-          web,
-          key: 'feedback-shot',
-          icon: IonIcon(
-            shot['on'] == true ? 'checkbox' : 'square-outline',
-            size: 20,
-            color: shot['on'] == true ? _green : web.textSecondary,
+      if (details) ...[
+        if (_opt(f['repeat']) case final repeat?) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              _s(repeat['label']),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: web.text,
+              ),
+            ),
           ),
-          label:
-              shot['available'] == false && _s(shot['unavailable']).isNotEmpty
-              ? _s(shot['unavailable'])
-              : _s(shot['label']),
-          onTap: shot['available'] == false ? null : () => _act('attach'),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 64),
+              decoration: BoxDecoration(
+                color: web.card,
+                border: Border.all(color: web.border),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextField(
+                key: const ValueKey('feedback-repeat'),
+                controller: _repeatField,
+                focusNode: _repeatFocus,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                onChanged: (v) => _act('repeat', [v, ++_repeatSeq]),
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 18 / 15,
+                  color: web.text,
+                ),
+                decoration: InputDecoration(
+                  hintText: _s(repeat['placeholder']),
+                  hintStyle: TextStyle(fontSize: 15, color: web.textSecondary),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.all(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (voice != null) _voice(web, voice),
+        if (shot != null)
+          _row(
+            web,
+            key: 'feedback-shot',
+            icon: IonIcon(
+              shot['on'] == true ? 'checkbox' : 'square-outline',
+              size: 20,
+              color: shot['on'] == true ? _green : web.textSecondary,
+            ),
+            label:
+                shot['available'] == false && _s(shot['unavailable']).isNotEmpty
+                ? _s(shot['unavailable'])
+                : _s(shot['label']),
+            onTap: shot['available'] == false ? null : () => _act('attach'),
+          ),
+      ],
     ];
   }
 
@@ -890,8 +1194,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
   }
 
-  Widget _footer(BuildContext context, WebColors web, _M f) {
+  Widget _footer(
+    BuildContext context,
+    WebColors web,
+    _M f, {
+    bool compact = false,
+    Color primary = _red,
+  }) {
     final sending = f['sending'] == true;
+    final sendInk =
+        ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+        ? _white
+        : const Color(0xFF17131D);
     const spinner = SizedBox.square(
       dimension: 20,
       child: CircularProgressIndicator(strokeWidth: 2.5, color: _white),
@@ -1008,18 +1322,19 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           // правка, и уходило «I». Веб берёт самый полный из своего состояния и этого текста.
           onTap: enabled ? () => _act('send', [_field.text]) : null,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 15),
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: EdgeInsets.symmetric(vertical: compact ? 8 : 15),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: f['enabled'] == true ? _red : web.border,
+              color: f['enabled'] == true ? primary : web.border,
               borderRadius: BorderRadius.circular(12),
             ),
             child: sending
                 ? spinner
                 : Text(
                     _s(f['label']),
-                    style: const TextStyle(
-                      color: _white,
+                    style: TextStyle(
+                      color: enabled ? sendInk : web.textSecondary,
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
                       height: 19 / 16,
@@ -1031,14 +1346,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     }
     return Container(
       key: const ValueKey('feedback-footer'),
-      padding: EdgeInsets.fromLTRB(
-        20,
-        10,
-        20,
-        16 +
-            MediaQuery.viewPaddingOf(context).bottom *
-                (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1),
-      ),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(12, 4, 12, 6)
+          : EdgeInsets.fromLTRB(
+              20,
+              10,
+              20,
+              16 +
+                  MediaQuery.viewPaddingOf(context).bottom *
+                      (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1),
+            ),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: web.border, width: 0.5)),
       ),
