@@ -9,6 +9,8 @@ const Set<String> favoriteTransientParams = {
   'wu', 'progress', 'auto', 'quiet', 'calm',
   'ladderGame', 'ladderLevel', 'ladderRun',
   'trailTask', 'sudokuTrailIntro', 'sudokuCountingTrail', 'hubLevelSetup',
+  // Лёгкие поля головоломок — уровни общей карты, отдельного входа у них нет.
+  'puzzleSizeLadder',
 };
 
 /// Точный обычный вход открытой игры для избранного: путь адреса и параметры
@@ -53,6 +55,7 @@ class FavoriteGame {
     final params = <String, String>{};
     if (raw['params'] is Map) {
       for (final e in (raw['params'] as Map).entries) {
+        if (e.key == 'puzzleSizeLadder') continue;
         if (e.key is String && e.value is String) params[e.key as String] = e.value as String;
       }
     }
@@ -71,9 +74,11 @@ class FavoritesStore {
     if (raw == null || raw.isEmpty) return const [];
     try {
       final list = jsonDecode(raw) as List;
-      return [
+      final games = [
         for (final row in list) ?FavoriteGame.fromJson(row),
       ]..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+      final seen = <String>{};
+      return [for (final game in games) if (seen.add(game.id)) game];
     } catch (_) {
       return const [];
     }

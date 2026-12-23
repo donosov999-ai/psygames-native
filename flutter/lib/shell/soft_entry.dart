@@ -10,7 +10,6 @@ String regularAfterIntroKey(SharedState state, String game) =>
 void useRegularLevelPreset() {
   final params = Map<String, String>.of(GamePreset.params)
     ..remove('menuReplayLevel')
-    ..remove('puzzleSizeLadder')
     ..['auto'] = '1'
     ..['resume'] = '1';
   GamePreset.set(params);
