@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sorting_hub/screen.dart';
@@ -130,7 +132,7 @@ void main() {
     expect((popped! as HubCardTap).route, '/games/nut-sort');
   });
 
-  testWidgets('all 13 solo games open a home and retain their exact native launch route', (tester) async {
+  testWidgets('all solo games open a home and retain their exact native launch route', (tester) async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'kids',
       'psygames_goods_sort_level___shared__': '7',
@@ -145,7 +147,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
-    expect(SortingHubScreen.homeRoutes, hasLength(13));
+    final hubs = (jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map)['hubs'] as Map;
+    expect(
+      {for (final card in hubs['/games/sorting-hub'] as List) (card as Map)['route']}
+          .difference(SortingHubScreen.homeRoutes.toSet()),
+      isEmpty,
+    );
     for (final route in SortingHubScreen.homeRoutes) {
       expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
       final result = nav.currentState!.push<HubCardTap>(
