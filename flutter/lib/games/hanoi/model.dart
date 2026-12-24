@@ -123,7 +123,7 @@ int masteredDiscs(int level) {
 /// стержнях. Идём от самого большого диска: стоит не там, куда надо, — один ход его
 /// самого и 2^k − 1 ходов башни из k меньших, которую сперва надо собрать на третьем стержне.
 int scatteredMinimum(HanoiState s) {
-  assert(s.pegs.length == 3, 'формула верна только для трёх стержней');
+  assert(s.pegs.length == 3);
   var target = 2, total = 0;
   for (var disc = s.discs; disc >= 1; disc -= 1) {
     final at = s.pegs.indexWhere((p) => p.contains(disc));
