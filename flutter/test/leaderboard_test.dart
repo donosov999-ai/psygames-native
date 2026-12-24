@@ -36,7 +36,8 @@ class _Server {
   final all = <String, List<(String, num)>>{};
   final circle = <String, List<(String, num)>>{};
   final mine = <String, num>{};
-  static const me = 'Calm_Lynx_0999';
+  static const generated = 'Calm_Lynx_0999';
+  String me = generated;
 
   Future<({int status, List<int> body})> call(Uri url, Map<String, String> headers, String body) async {
     if (!online) throw const SocketException('нет сети');
@@ -50,8 +51,11 @@ class _Server {
         data = {'ok': true, 'improved': true, 'player_name': me};
       case 'psygames_leaderboard_top':
         data = [
-          for (final r in [...?all[game], if (mine[game] case final v?) (me, v)]) {'player_name': r.$1, 'score': r.$2},
+          // Настоящий сервер режет выдачу на 50 строках, сколько ни попроси.
+          for (final r in [...?all[game], if (mine[game] case final v?) (me, v)].take(50)) {'player_name': r.$1, 'score': r.$2},
         ];
+      case 'psygames_anon_name':
+        data = me;
       case 'psygames_friends_top':
         data = [
           for (final r in [...?circle[game], if (mine[game] case final v?) (me, v)])
@@ -192,13 +196,22 @@ void main() {
       expect([for (final r in (await board.everyone(schulteTimeBoard))!.rows) r.score], [20, 24.8, 40]);
     });
 
-    test('ниже первой сотни место не выдумывается', () async {
+    test('ниже пятидесятого — место не выдумывается', () async {
       await boot();
-      server.all['schulte_table_level'] = [for (var i = 0; i < 100; i++) ('P$i', 150)];
+      server.all['schulte_table_level'] = [for (var i = 0; i < 50; i++) ('P$i', 150)];
       await board.record(_level, 3);
       final t = (await board.everyone(_level))!;
-      expect(t.rows, hasLength(100));
+      expect(t.rows, hasLength(50));
       expect((t.mine!.place, t.mine!.score), (0, 3));
+    });
+
+    test('ник закрепили после отправки — свой ряд один', () async {
+      await boot();
+      server.all['schulte_table_level'] = [('A', 31)];
+      await board.record(_level, 12);
+      server.me = 'ODV999';
+      final t = (await board.everyone(_level))!;
+      expect([for (final r in t.rows) (r.place, r.score, r.me)], [(1, 31, false), (2, 12, true)]);
     });
   });
 

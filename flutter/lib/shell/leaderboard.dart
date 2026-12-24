@@ -83,7 +83,8 @@ class Leaderboard {
     instance = null;
   }
 
-  static const topLimit = 100;
+  /// Больше сервер не отдаёт: `least(p_limit, 50)` в `psygames_leaderboard_top`.
+  static const topLimit = 50;
   static const _nameKey = 'psygames_leaderboard_player_name';
 
   final SharedState state;
@@ -199,7 +200,11 @@ class Leaderboard {
   /// `null` — сервер не ответил.
   Future<RankTable?> everyone(RankBoard b) async {
     await sync(b);
-    final r = await rpc.call('psygames_leaderboard_top', {'p_game_id': b.id, 'p_limit': topLimit});
+    final top = rpc.call('psygames_leaderboard_top', {'p_game_id': b.id, 'p_limit': topLimit});
+    // Имя спрашиваем заново: ник могли закрепить после последней отправки, и свой ряд задвоился бы.
+    final who = await rpc.call('psygames_anon_name', {'p_player_id': await playerIdOf(state)});
+    if (who.ok && who.data is String) await state.set(_nameKey, who.data! as String);
+    final r = await top;
     if (!r.ok || r.data is! List) return null;
     final name = state.get(_nameKey);
     final rows = [

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'friends_model.dart';
 import 'friends_screen.dart';
+import 'game_colors.dart';
 import 'game_shell.dart';
 import 'l10n.dart';
 import 'leaderboard.dart';
@@ -189,7 +190,7 @@ class RankValueResultCard extends StatelessWidget {
   }
 }
 
-const _gold = Color(0xFFE0A100), _silver = Color(0xFF8C97A6), _bronze = Color(0xFFB8733A);
+const _gold = GameColors.rankGold;
 
 /// Карточка на экране результата и на экране игры: свой рекорд, место среди друзей, вход в таблицу.
 class RankSummaryCard extends StatelessWidget {
@@ -431,7 +432,7 @@ class _Segment extends StatelessWidget {
   final int on;
   final ValueChanged<int> onPick;
 
-  static const _fill = Color(0xFFFFD54A), _ink = Color(0xFF2B2100);
+  static const _fill = GameColors.rankTab, _ink = GameColors.onRankTab;
 
   @override
   Widget build(BuildContext context) {
@@ -493,7 +494,7 @@ class _RankLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final web = WebTheme.of(context);
-    final medal = switch (row.place) { 1 => _gold, 2 => _silver, 3 => _bronze, _ => null };
+    final medal = switch (row.place) { 1 => _gold, 2 => GameColors.rankSilver, 3 => GameColors.rankBronze, _ => null };
     final place = row.place > 0 ? '${row.place}' : offline ? '—' : '${Leaderboard.topLimit}+';
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
