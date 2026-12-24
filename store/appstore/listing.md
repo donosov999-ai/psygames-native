@@ -61,11 +61,12 @@ PsyGames — это 132 когнитивный тренажёр на основ�
 - **Privacy Policy URL:** `https://psy-games.pro/privacy.html`  ← создаётся (см. ниже), ОБЯЗАТЕЛЬНО
 
 ## 7. App Privacy (nutrition label — ответы для ASC)
-Апп: без логина, без рекламы, без сторонних трекеров. Данные сессий — локально (AsyncStorage), опц. синк в Supabase **анонимно** (без имени/почты).
-- Data used to track you: **НЕТ**
-- Data linked to you: **НЕТ**
-- Data NOT linked to you: **Usage Data → Product Interaction** (результаты игр/сессии — обезличенно, для функции прогресса, НЕ для рекламы/трекинга)
-- Никаких: контактов, локации, идентификаторов, здоровья (формально — не медицинское приложение), фото.
+Сверено с живыми карточками и политикой https://psy-games.pro/privacy/ 24.12.2026 (выпуск 2.75.15: рекорды уходят сами).
+- Data used to track you: **НЕТ**. Data linked to you: в живой карточке **НЕТ**.
+- Data NOT linked to you, уже заявлено: User Content (Audio Data, Customer Support), Identifiers (Device ID), Usage Data (Product Interaction), Diagnostics.
+- Рекорды — это результат и случайный номер игрока. Заявлены как Product Interaction и Device ID для App Functionality. Точнее добавить **User Content → Gameplay Content** (App Functionality, не связано с личностью).
+- Google Play → Data safety: App interactions и Other actions уже заявлены обязательными. **User IDs** стоят как Optional; номер игрока при рекордах уходит автоматически — поставить обязательными.
+- Детский профиль рекорды не отправляет.
 
 ## 8. Age Rating анкета (ответы)
 Все категории нежелательного контента — **None / Нет** (насилие, азартные игры (BART/Iowa — это когнитивные тесты решений, не настоящие ставки/деньги → None), контент 17+ — нет). Итог: **4+**.

@@ -8,11 +8,20 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.15",
   "v2.75.13",
-  "v2.75.12",
-  "v2.75.11"
+  "v2.75.12"
  ],
  "entries": [
+  {
+   "version": "v2.75.15",
+   "date": "2026-12-24",
+   "items": [
+    "Records in Schulte: Attention, N-back and Digit Span: see your best level, your place among friends and the full table.",
+    "Classic Sudoku and Tatham’s Sudoku are now one 48-level map. Your progress and stars are kept.",
+    "The Sudoku trail now has ten games by default: sudoku games and Cats. Add others in the trail settings."
+   ]
+  },
   {
    "version": "v2.75.13",
    "date": "2026-12-24",

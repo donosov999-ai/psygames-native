@@ -16,6 +16,12 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.15] — 2026-12-24
+
+- Records in Schulte: Attention, N-back and Digit Span: your best level, your place among friends and the full table. Best results are sent automatically under an anonymous name; the children’s profile sends nothing.
+- Classic Sudoku and Tatham’s Sudoku are now one 48-level map. Progress and stars from both are kept.
+- The Sudoku trail has ten games by default: sudoku games and Cats. Others can be added in its settings.
+
 ## [2.75.13] — 2026-12-24
 
 - Easy boards in 16 logic puzzles are now the first levels of one level map. Progress and stars from both former tracks are kept.
