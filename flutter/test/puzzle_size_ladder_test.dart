@@ -38,8 +38,7 @@ void main() {
     }
   });
 
-  test('existing puzzle progress keeps default settings until the new track is selected', () async {
-    const key = 'puzzles_towers';
+  test('the home starts the one map without a track choice', () async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'kids',
       'psygames_puzzles_towers_level_kids': '3',
@@ -52,15 +51,8 @@ void main() {
       art: null,
       icon: Icons.grid_on,
       level: 3,
-      levelKey: key,
+      levelKey: 'puzzles_towers',
     );
     expect(HubModeHome.quickParams(mode, state), {'auto': '1'});
-    await state.set(puzzleSizeChoiceKey(state, key), '1');
-    expect(HubModeHome.quickParams(mode, state), {
-      'auto': '1',
-      'puzzleSizeLadder': '1',
-    });
-    expect(state.get('psygames_puzzles_towers_level_kids'), '3');
-    expect(state.get('psygames_puzzles_towers_sizes_level_kids'), isNull);
   });
 }

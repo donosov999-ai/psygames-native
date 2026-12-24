@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +7,7 @@ import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
@@ -206,7 +206,7 @@ Future<void> _open(
   SharedState state,
   String mode,
   String path, {
-  Map<String, String> params = const {'auto': '1', 'puzzleSizeLadder': '1'},
+  Map<String, String> params = const {'auto': '1'},
   int? seed = _seed,
   bool waitForBoard = true,
 }) async {
@@ -501,16 +501,13 @@ void main() {
           'psygames_active_profile': _profile,
         });
         final config = PuzzleModes.all[mode]!;
-        final introKey =
-            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level___shared__';
-        final regularKey = 'psygames_${config.levelKey}_level___shared__';
-        final steps = puzzleSizeLadder(mode);
         final oracleIndex = oracle.indexOf(mode);
-        final regularParams = resolveSteps(
-          config,
-          oracle,
-          oracleIndex,
-        ).first.params;
+        final map = puzzleOneMap(mode, resolveSteps(config, oracle, oracleIndex));
+        // Все лёгкие поля по порядку карты и первый уровень за последним из них.
+        final steps = [
+          for (final entry in map.take(map.lastIndexWhere((e) => e.size) + 2))
+            entry.step,
+        ];
         // The FFI bridge holds a single global board. Read the answers before
         // mounting the screen, then use only UI input on the live engine.
         List<_Move> solutionMoves(String params) {
@@ -526,8 +523,6 @@ void main() {
           return moves;
         }
 
-        final regularMoves = solutionMoves(regularParams);
-        final regularSize = oracle.size;
         final intro = [
           for (final step in steps)
             (moves: solutionMoves(step.params), size: oracle.size),
@@ -563,6 +558,12 @@ void main() {
             reason: '$mode stage ${index + 1}',
           );
           expect(live.status, 0);
+          if (index + 1 == steps.length) {
+            final previous = live.statePos;
+            await _play(t, mode, intro[index].moves, firstOnly: true);
+            expect(live.statePos, greaterThan(previous));
+            break;
+          }
           final initialPosition = live.statePos;
           await _play(t, mode, winningMoves[index]);
           expect(live.statePos, greaterThan(initialPosition));
@@ -581,13 +582,17 @@ void main() {
                   .byType(LevelResult)
                   .evaluate()
                   .map((e) => e.widget);
-              return '$mode ${step.params}: no victory button. Stored step: ${state.get(introKey)}. '
+              return '$mode ${step.params}: no victory button. Map level: ${level?.level}. '
                   'Stars: ${level?.lastSavedWin}. Effects: ${LevelResult.effects}. Results: $result.';
             },
           );
-          expect(state.get(introKey), '${math.min(index + 2, steps.length)}');
-          if (index + 1 < steps.length) {
-            await t.tap(next);
+          expect(
+            await PuzzleMapStore(state, config, map).readInt('x.level'),
+            index + 2,
+            reason: '$mode ${step.params}: the next level of the same map',
+          );
+          expect(find.text(L.t('sudokuRegularLevels')), findsNothing);
+          await t.tap(next);
             await t.pump();
             await _waitFor(
               t,
@@ -605,22 +610,6 @@ void main() {
               library.path,
               params: HubModeHome.quickParams(home, state),
             );
-          } else {
-            expect(find.text(L.t('sudokuRegularLevels')), findsOneWidget);
-            await t.tap(next);
-            await t.pump();
-            await _waitFor(
-              t,
-              () => PuzzlesScreen.debugEngine!.status == 0,
-              failure: () =>
-                  '$mode ${step.params}: victory button did not open the next board',
-            );
-            expect(state.get(regularKey), anyOf(isNull, '1'));
-            expect(PuzzlesScreen.debugEngine!.size, regularSize);
-            final previous = PuzzlesScreen.debugEngine!.statePos;
-            await _play(t, mode, regularMoves, firstOnly: true);
-            expect(PuzzlesScreen.debugEngine!.statePos, greaterThan(previous));
-          }
         }
       },
     );
@@ -674,15 +663,16 @@ void main() {
         params: HubModeHome.quickParams(_modeHome(config), state),
         seed: null,
       );
-      expect(LevelLadder.current!.maxLevel, 12);
-      expect(LevelLadder.current!.level, 11);
+      final last = puzzleOneMap(mode, steps).length;
+      expect(LevelLadder.current!.maxLevel, last);
+      expect(LevelLadder.current!.level, last - 1);
       await _play(t, mode, moves11);
       expect(PuzzlesScreen.debugEngine!.status, 1);
       final next = find.byKey(const Key('next'));
       await _waitFor(t, () => next.evaluate().isNotEmpty);
       expect(state.get(levelKey), '12');
       await _continueToBoard(t, next);
-      expect(LevelLadder.current!.level, 12);
+      expect(LevelLadder.current!.level, last);
       final previous = PuzzlesScreen.debugEngine!.statePos;
       await _play(t, mode, moves12, firstOnly: true);
       expect(PuzzlesScreen.debugEngine!.statePos, greaterThan(previous));
@@ -819,7 +809,7 @@ void main() {
     );
 
     testWidgets(
-      '$mode: old profile returns from intro to its own level and stars',
+      '$mode: old progress opens the same board of the one map',
       skip: !enabled,
       (t) async {
         t.view.physicalSize = const Size(430, 932);
@@ -828,51 +818,23 @@ void main() {
 
         final config = PuzzleModes.all[mode]!;
         final personal = 'psygames_${config.levelKey}';
-        final intro =
-            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level___shared__';
-        const stars = '{"1":3}';
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': _profile,
-          '${personal}_level___shared__': '2',
-          '${personal}_best___shared__': '2',
-          '${personal}_stars___shared__': stars,
-          intro: '2',
+          '${personal}_level___shared__': '3',
+          '${personal}_best___shared__': '3',
+          '${personal}_stars___shared__': '{"1":3,"2":2}',
         });
         final state = await SharedState.open();
-        expect(prefersPuzzleSizeLadder(state, mode, config.levelKey), isFalse);
-        expect(
-          HubModeHome.quickParams(_modeHome(config), state),
-          isNot(contains('puzzleSizeLadder')),
-        );
-        final introMoves = _solveAsMoves(
-          oracle,
-          mode,
-          puzzleSizeLadder(mode).last.params,
-          _seed,
-        );
-        final regular = resolveSteps(config, oracle, oracle.indexOf(mode))[1];
-        final regularMoves = _solveAsMoves(oracle, mode, regular.params, _seed);
-        final regularSize = oracle.size;
+        final regular = resolveSteps(config, oracle, oracle.indexOf(mode))[2];
+        final moves = _solveAsMoves(oracle, mode, regular.params, _seed);
+        final size = oracle.size;
         await _open(t, state, mode, library.path);
-        await _play(t, mode, introMoves);
-        expect(PuzzlesScreen.debugEngine!.status, 1);
-        final next = find.byKey(const Key('next'));
-        await _waitFor(t, () => next.evaluate().isNotEmpty);
-        expect(find.text(L.t('sudokuRegularLevels')), findsOneWidget);
-        await _continueToBoard(t, next);
-        expect(LevelLadder.current!.level, 2);
-        expect(PuzzlesScreen.debugEngine!.size, regularSize);
-        final previous = PuzzlesScreen.debugEngine!.statePos;
-        await _play(t, mode, regularMoves, firstOnly: true);
-        expect(PuzzlesScreen.debugEngine!.statePos, greaterThan(previous));
-        final reopened = await SharedState.open();
-        expect(reopened.get('${personal}_level___shared__'), '2');
-        expect(reopened.get('${personal}_best___shared__'), '2');
-        expect(reopened.get('${personal}_stars___shared__'), stars);
-        expect(
-          prefersPuzzleSizeLadder(reopened, mode, config.levelKey),
-          isFalse,
-        );
+        expect(PuzzlesScreen.debugEngine!.size, size);
+        await _play(t, mode, moves, firstOnly: true);
+        // Открыть и сделать ход — ещё не повод трогать сохранения.
+        expect(state.get('${personal}_level___shared__'), '3');
+        expect(state.get('${personal}_best___shared__'), '3');
+        expect(state.get('${personal}_stars___shared__'), '{"1":3,"2":2}');
       },
     );
   }

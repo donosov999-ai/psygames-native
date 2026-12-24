@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/slide_fixed_boards.dart';
@@ -79,7 +80,7 @@ Future<void> _open(
   await t.pumpWidget(const SizedBox());
   await t.pump();
   LevelLadder.newScreen();
-  GamePreset.set(const {'auto': '1', 'puzzleSizeLadder': '1'});
+  GamePreset.set(const {'auto': '1'});
   await t.runAsync(() async {
     await t.pumpWidget(
       MaterialApp(
@@ -503,7 +504,7 @@ void main() {
         );
         expect(find.byKey(_boardKey), findsNothing, reason: '$mode demo');
         expect(state.get(progressKey), isNull, reason: '$mode demo');
-        expect(find.text('1/6'), findsOneWidget, reason: '$mode demo HUD');
+        expect(find.text('1/${puzzleOneMap(mode, config.steps).length}'), findsOneWidget, reason: '$mode demo HUD');
 
         // 2. Реальное касание: показать ход — ответ появился.
         final demo = plan.phases[0].demo!;
@@ -582,7 +583,7 @@ void main() {
           reason: '$mode: exactly one credit',
         );
         expect(state.get(plan.doneKey(_profile)), '1');
-        expect(find.text('1/6'), findsOneWidget, reason: '$mode scored HUD');
+        expect(find.text('1/${puzzleOneMap(mode, config.steps).length}'), findsOneWidget, reason: '$mode scored HUD');
       });
 
       testWidgets('$mode: cold restart restores phase, deal and moves', (
@@ -672,7 +673,9 @@ void main() {
         await _waitFor(t, () => find.byKey(_boardKey).evaluate().isNotEmpty);
         expect(find.byKey(const Key('soft-entry-demo-title')), findsNothing);
         expect(PuzzlesScreen.debugEngine!.size, thirdSize);
-        expect(find.text('3/6'), findsOneWidget);
+        final map = puzzleOneMap(mode, config.steps);
+        final third = 1 + map.indexWhere((e) => e.size && e.level == 3);
+        expect(find.text('$third/${map.length}'), findsOneWidget);
 
         // Отметка освоения: вход не повторяется даже с первой ступенью.
         SharedPreferences.setMockInitialValues({
@@ -683,7 +686,7 @@ void main() {
         await _open(t, state, mode, library.path);
         await _waitFor(t, () => find.byKey(_boardKey).evaluate().isNotEmpty);
         expect(find.byKey(const Key('soft-entry-demo-title')), findsNothing);
-        expect(find.text('1/6'), findsOneWidget);
+        expect(find.text('1/${puzzleOneMap(mode, config.steps).length}'), findsOneWidget);
       });
     }
 

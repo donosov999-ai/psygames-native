@@ -25,7 +25,6 @@ import '../../shell/level_transition.dart';
 import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/session_report.dart';
-import '../../shell/soft_entry.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/progress.dart';
@@ -40,6 +39,7 @@ import 'recovery.dart';
 import 'lesson.dart';
 import 'mistakes.dart';
 import 'ladder.dart';
+import 'one_map.dart';
 import 'size_ladder.dart';
 import 'soft_entry.dart';
 import 'soft_entry_demo.dart';
@@ -133,8 +133,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   PuzzleMode? _modeOrNull;
   PuzzleMode get _mode => _modeOrNull!;
   late String _progressKey;
-  bool _usingSizeLadder = false;
-  bool _switchingTrack = false;
+
+  /// Единая карта: лёгкие поля и обычные уровни одним списком. Пусто — у режима
+  /// одна дорожка, либо это тропа или зарядка со своими номерами.
+  PuzzleMapStore? _map;
+  String _mapScope = 'level:1';
+
+  /// Идёт уровень из дорожки размеров.
+  bool get _onSizeStep => _map?.at(_ladder.level).size ?? false;
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   TathamEngine? _engine;
@@ -266,9 +272,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       // ⚠️ ПОРЯДОК ВАЖЕН: ступени известны только после открытия игры, а потолок
       // лестницы обязан быть настоящим. Прежде лестница строилась ДО движка и у
       // 28 режимов получала выдуманный потолок 999 — уровень рос в пустоту.
-      final sized = GamePreset.flag('puzzleSizeLadder') &&
-          !GamePreset.isWarmup && !GamePreset.isTransit
-          ? puzzleSizeLadder(_mode.engineName) : const <PuzzleStep>[];
+      final map = GamePreset.isWarmup || GamePreset.isTransit || widget.fixedTask != null ||
+              puzzleSizeLadder(_mode.engineName).isEmpty
+          ? const <PuzzleMapStep>[]
+          : puzzleOneMap(_mode.engineName, resolveSteps(_mode, engine, index));
       final fixed = widget.fixedTask;
       final trailSteps = fixed != null
           ? [PuzzleStep('', fixed.params, const [], fixed.seed)]
@@ -277,7 +284,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           : GamePreset.isTransit && GamePreset.flag('sudokuCountingTrail')
               ? sudokuCountingTrailSteps(_mode.engineName)
               : const <PuzzleStep>[];
-      await _loadLadder(engine, index, sized: sized, trailSteps: trailSteps);
+      await _loadLadder(engine, index, map: map, trailSteps: trailSteps);
       if (!mounted) return;
       PuzzlesScreen.debugEngine = engine;
       setState(() {
@@ -294,14 +301,18 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   }
 
   Future<void> _loadLadder(TathamEngine engine, int index, {
-    List<PuzzleStep> sized = const [],
+    List<PuzzleMapStep> map = const [],
     List<PuzzleStep> trailSteps = const [],
   }) async {
-    _usingSizeLadder = sized.isNotEmpty;
+    final one = _map = map.isEmpty
+        ? null
+        : PuzzleMapStore(widget.state, _mode, map, profile: _profile);
     _steps = trailSteps.isNotEmpty
         ? trailSteps
-        : _usingSizeLadder ? sized : resolveSteps(_mode, engine, index);
-    _progressKey = sized.isEmpty ? _mode.levelKey : puzzleSizeLevelKey(_mode.levelKey);
+        : one != null
+        ? [for (final entry in map) entry.step]
+        : resolveSteps(_mode, engine, index);
+    _progressKey = _mode.levelKey;
     final fixed = widget.fixedTask;
     if (fixed != null && GamePreset.isTransit) {
       final id = base64Url.encode(utf8.encode(fixed.id)).replaceAll('=', '');
@@ -327,12 +338,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         ? GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey))
         : null;
     final levelStore = SharedLevelStore(widget.state, profile: _profile);
-    if (sized.isEmpty && !GamePreset.isTransit) {
+    if (!GamePreset.isTransit) {
       await migrateLegacyLevel(_mode, levelStore);
     }
     _ladder = LevelLadder(
       gameId: _progressKey,
-      store: levelStore,
+      store: one ?? levelStore,
       maxLevel: _steps.length,
       // Партию веб пишет типом `puzzles` с режимом рядом (puzzles.tsx) — так же и здесь,
       // иначе в статистике её нет нигде. Уровень — по-прежнему у каждого режима свой.
@@ -340,7 +351,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       sessionMode: _mode.engineName,
     );
     await _ladder.load();
-    if (_usingSizeLadder && _readResume() == null && widget.seed == null &&
+    _bindResume(_ladder.level);
+    if (_onSizeStep && _readResume() == null && widget.seed == null &&
         !_ladder.isReplay && !GamePreset.isWarmup && !GamePreset.isTransit) {
       try {
         final credit = await sudokuCreditService(widget.state);
@@ -356,34 +368,45 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             return tathamIntroSource(_mode, step.params, step.seed);
           },
         ).clamp(1, _steps.length);
-        if (next > _ladder.level) await _ladder.setLevel(next);
+        if (next > _ladder.level) {
+          await _ladder.setLevel(next);
+          _bindResume(next);
+        }
       } catch (error) {
         debugPrint('[Puzzles] Could not recover trail credit: ${error.runtimeType}');
       }
     }
     final ordinaryStars = await levelStore.readStars(_mode.levelKey);
-    final introStars = _progressKey == _mode.levelKey
+    final introStars = one == null
         ? ordinaryStars
-        : await levelStore.readStars(_progressKey);
+        : await one.readStars(_progressKey);
     _activateSoftEntry(alreadyWon: ordinaryStars.values.any((n) => n > 0) ||
         introStars.values.any((n) => n > 0));
   }
 
-  Future<void> _openRegularLevels() async {
-    final engine = _engine;
-    if (engine == null || _switchingTrack) return;
-    _switchingTrack = true;
-    try {
-      await widget.state.set(puzzleSizeChoiceKey(widget.state, _mode.levelKey), '0');
-      if (!mounted) return;
-      useRegularLevelPreset();
-      LevelLadder.newScreen();
-      await _loadLadder(engine, _gameIndex);
-      if (mounted) _deal(restore: true);
-    } finally {
-      _switchingTrack = false;
+  /// Незаконченная доска лежит в записи своей дорожки: сохранённая до единой
+  /// карты партия продолжается, а не раздаётся заново.
+  void _bindResume(int level) {
+    final map = _map;
+    if (map == null || _resume == null) return;
+    ResumeStore store(String key) =>
+        ResumeStore(widget.state, 'puzzles_native_$key', 1, profile: _profile);
+    final entry = map.at(level);
+    var scope = 'level:${entry.level}';
+    var resume = store(map.trackKey(level));
+    if (entry.twin case final twin? when resume.peek()?['scope'] != scope) {
+      // Та же доска, начатая на обычной дорожке.
+      final other = store(_mode.levelKey);
+      if (other.peek()?['scope'] == 'level:$twin') {
+        resume = other;
+        scope = 'level:$twin';
+      }
     }
+    _resume = resume;
+    _mapScope = scope;
   }
+
+  String _levelScope(int level) => _map == null ? 'level:$level' : _mapScope;
 
   Future<void> _loadSprites() async {
     final images = await loadPuzzleSprites(_mode.engineName);
@@ -464,7 +487,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
 
   String get _resumeScope => _softEntry != null
       ? 'soft:$_softPhase'
-      : widget.fixedTask?.id ?? 'level:$_dealLevel';
+      : widget.fixedTask?.id ?? _levelScope(_dealLevel);
 
   Map<String, Object?>? _readResume() =>
       widget.state.activeProfile == _profile ? _activeResume?.peek() : null;
@@ -527,7 +550,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     // У режимов без лестницы размеров мягкий вход живёт первой ступенью их
     // обычного трека: каталог — единственный список таких механик, поэтому
     // отдельных веток по хабам машине не нужно.
-    final introTrack = _usingSizeLadder ||
+    final introTrack = _onSizeStep ||
         GamePreset.sudokuTrailIntro ||
         fixedOpening ||
         puzzleSizeLadder(_mode.engineName).isEmpty;
@@ -540,7 +563,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         !introTrack ||
         _ladder.level != plan.scoredLadderLevel ||
         _ladder.isReplay ||
-        _resume?.peek()?['scope'] == (fixed?.id ?? 'level:${_ladder.level}') ||
+        _resume?.peek()?['scope'] == (fixed?.id ?? _levelScope(_ladder.level)) ||
         widget.state.get(plan.doneKey(_profile)) == '1') {
       return;
     }
@@ -637,6 +660,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _resultRecorded = false;
     _reviewAfterLoss = false;
     _dealLevel = widget.fixedTask?.level ?? _ladder.level;
+    _bindResume(_dealLevel);
     _lastSavedPos = null;
     if (!restore) _clearResume();
     // Подготовительные фазы не учат генератор исходов: это не партия человека.
@@ -666,7 +690,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       seed ?? DateTime.now().millisecondsSinceEpoch % 100000,
     );
     final eligibleIntro = widget.fixedTask == null &&
-        (_usingSizeLadder || GamePreset.sudokuTrailIntro ||
+        (_onSizeStep || GamePreset.sudokuTrailIntro ||
             (GamePreset.isTransit && GamePreset.flag('sudokuCountingTrail')));
     final proof = ok && eligibleIntro ? tathamIntroSource(_mode, step.params, seed) : null;
     // Older snapshots identified only the level number. Restore those intact,
@@ -814,14 +838,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       final attempt = _eventId;
       final guest = LevelTransition.guestWinOf(context);
       final proof = _introSource;
-      final ordinary = _usingSizeLadder && !GamePreset.isTransit && !GamePreset.isWarmup;
+      final map = _map;
       unawaited(_ladder.win(
         timeSeconds: timeSeconds, difficulty: difficulty, details: details,
         onConfirmedVictory: proof == null ? null : (result) async {
           if (widget.state.activeProfile != _profile || attempt != _eventId) return;
           if (guest != null) {
             guest(proof, result);
-          } else if (ordinary && '${result.level}' == proof.sourceLevelId) {
+          } else if (map != null && map.at(result.level).size &&
+              '${map.at(result.level).level}' == proof.sourceLevelId) {
             await recordSudokuSourceVictory(widget.state, _profile, proof, result.stars);
           }
         },
@@ -1382,7 +1407,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             Expanded(child: board),
           ]);
         }
-        if (!_usingSizeLadder || !puzzleUsesJigsaw(_mode.engineName, step.params)) return board;
+        if (_map == null || !puzzleUsesJigsaw(_mode.engineName, step.params)) return board;
         return Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1509,16 +1534,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     }
     if (_countedWin == null) return const SizedBox.shrink();
     final advanced = _ladder.lastUnlock?.from == _dealLevel;
-    final introComplete = _usingSizeLadder && _dealLevel == _steps.length;
     return LevelResult.adapt(LevelOutcomeAdapter(
       layout: GameOutcomeLayout.inline,
       passed: true,
       playedLevel: _dealLevel,
       advanceLadder: _ladder,
       nextKey: const Key('next'),
-      playNext: introComplete ? _openRegularLevels : _deal,
-      nextLabel: introComplete ? L.t('sudokuRegularLevels')
-          : advanced ? L.t('puzzleNextLevel') : null,
+      playNext: _deal,
+      nextLabel: advanced ? L.t('puzzleNextLevel') : null,
       auto: advanced,
     ));
   }

@@ -95,19 +95,5 @@ String puzzleSizeLevelKey(String levelKey) => '${levelKey}_sizes';
 String puzzleSizeChoiceKey(SharedState state, String levelKey) =>
     '${SharedState.prefix}${levelKey}_size_track_${state.activeProfile}';
 
-bool prefersPuzzleSizeLadder(
-  SharedState state,
-  String? mode,
-  String? levelKey,
-) {
-  if (levelKey == null || puzzleSizeLadder(mode).isEmpty) return false;
-  return switch (state.get(puzzleSizeChoiceKey(state, levelKey))) {
-    '1' => true,
-    '0' => false,
-    _ =>
-      state.get(SharedState.levelKey(levelKey, state.activeProfile)) == null,
-  };
-}
-
 bool puzzleUsesJigsaw(String mode, String params) =>
     mode == 'Solo' && params.contains('j');

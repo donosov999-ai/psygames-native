@@ -10,6 +10,7 @@ import '../games/math_sprint/model.dart' show sprintSeconds;
 import '../games/math_sprint/preferences.dart';
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
+import '../games/puzzles/one_map.dart';
 import '../games/puzzles/setup_preview.dart';
 import '../games/puzzles/size_ladder.dart';
 import '../games/puzzles/step_title.dart';
@@ -24,6 +25,7 @@ import 'game_shell.dart'
 import 'hub_mode_picker.dart';
 import 'hub_setup_fields.dart';
 import 'l10n.dart';
+import 'level_ladder.dart' show LevelStore;
 import 'level_map.dart';
 import 'level_rules.dart';
 import 'setup_scroll.dart';
@@ -35,30 +37,16 @@ import 'tab_chrome.dart';
 /// A read-only entry screen. It never creates the underlying game widget,
 /// changes ladders, or starts a timer until the user presses Start.
 class HubModeHome extends StatefulWidget {
-  const HubModeHome({super.key, required this.mode, required this.state})
-      : _trackSettings = null, _trackLevel = null, _trackDirections = null;
-
-  const HubModeHome._settings({
-    required this.mode,
-    required this.state,
-    required bool sizeTrack,
-    required int? level,
-    required bool? directions,
-  }) : _trackSettings = sizeTrack, _trackLevel = level, _trackDirections = directions;
+  const HubModeHome({super.key, required this.mode, required this.state});
 
   final HubModeOption mode;
   final SharedState state;
-  final bool? _trackSettings;
-  final int? _trackLevel;
-  final bool? _trackDirections;
 
   static Map<String, String> quickParams(
     HubModeOption mode,
     SharedState state,
   ) => {
     'auto': '1',
-    if (prefersPuzzleSizeLadder(state, StandaloneGameHomes.puzzleMode(mode.route), mode.levelKey))
-      'puzzleSizeLadder': '1',
     if (mode.route == '/games/math-sprint')
       'duration': '${savedSprintDuration(state, fallback: sprintSeconds)}',
   };
@@ -70,27 +58,12 @@ class HubModeHome extends StatefulWidget {
 class _HubModeHomeState extends State<HubModeHome> {
   HubModeOption get _mode => widget.mode;
   late final SharedLevelStore _store = SharedLevelStore(widget.state);
-  late var _progress = _load();
-  late final _sizeSteps = puzzleSizeLadder(StandaloneGameHomes.puzzleMode(_mode.route));
-  late bool _sizeLadder = widget._trackSettings ?? prefersPuzzleSizeLadder(
-    widget.state, StandaloneGameHomes.puzzleMode(_mode.route), _mode.levelKey,
-  );
-  late final _selectedLevels = <bool, int>{
-    _sizeLadder: ?widget._trackLevel,
-  };
-  int? get _selectedLevel => _selectedLevels[_sizeLadder];
-  set _selectedLevel(int? level) {
-    if (level == null) {
-      _selectedLevels.remove(_sizeLadder);
-    } else {
-      _selectedLevels[_sizeLadder] = level;
-    }
-  }
-  bool get _trackSettingsOnly => widget._trackSettings != null;
+  late final _progress = _load();
+  int? _selectedLevel;
   bool _starting = false;
   bool _spatialFree = false;
   bool? _kidsDrag;
-  late bool? _puzzleDirections = widget._trackDirections;
+  bool? _puzzleDirections;
   String? _goodsSet;
   late final _route = Uri.parse(_mode.route);
   bool get _hasSpatialFree => _route.path == '/games/spatial-lab';
@@ -132,12 +105,16 @@ class _HubModeHomeState extends State<HubModeHome> {
   _load() async {
     final levelKey = _mode.levelKey;
     if (levelKey == null) return null;
-    final sizeLadder = _sizeLadder;
-    final key = sizeLadder ? puzzleSizeLevelKey(levelKey) : levelKey;
-    var current = await _store.readInt('$key.level') ?? 1;
+    final puzzle = StandaloneGameHomes.puzzleMode(_mode.route);
+    final map = await loadPuzzleOneMap(puzzle);
+    final one = map.isEmpty
+        ? null
+        : PuzzleMapStore(widget.state, PuzzleModes.all[puzzle]!, map);
+    final LevelStore store = one ?? _store;
+    var current = await store.readInt('$levelKey.level') ?? 1;
     var best = math.max(
       1,
-      math.max(current, await _store.readInt('$key.best') ?? 1),
+      math.max(current, await store.readInt('$levelKey.best') ?? 1),
     );
     var steps = const <PuzzleStep>[];
     DirectionControlsPreference? directions;
@@ -158,7 +135,7 @@ class _HubModeHomeState extends State<HubModeHome> {
       last = best;
       try {
         await PuzzleModes.load();
-        final mode = PuzzleModes.all[StandaloneGameHomes.puzzleMode(_mode.route)];
+        final mode = PuzzleModes.all[puzzle];
         if (mode != null) {
           if (mode.arrows) {
             directions = DirectionControlsPreference(
@@ -169,7 +146,7 @@ class _HubModeHomeState extends State<HubModeHome> {
           }
           // Preview the same progress that launch will migrate; do not write
           // anything merely because the player opened and closed this page.
-          if (mode.legacyLevelKey case final legacy? when !sizeLadder) {
+          if (mode.legacyLevelKey case final legacy? when one == null) {
             current = math.max(
               current,
               await _store.readInt('$legacy.level') ?? 1,
@@ -180,8 +157,8 @@ class _HubModeHomeState extends State<HubModeHome> {
             );
             last = best;
           }
-          if (sizeLadder) {
-            steps = _sizeSteps;
+          if (one != null) {
+            steps = [for (final entry in map) entry.step];
           } else if (mode.steps.isNotEmpty) {
             steps = mode.steps;
           } else {
@@ -206,7 +183,9 @@ class _HubModeHomeState extends State<HubModeHome> {
       current: current.clamp(1, last),
       best: best.clamp(1, last),
       last: last,
-      stars: await _store.readStars(key),
+      stars: one == null
+          ? await _store.readStars(levelKey)
+          : await one.readStars(levelKey),
       steps: steps,
       directions: directions,
       preview: preview,
@@ -215,16 +194,6 @@ class _HubModeHomeState extends State<HubModeHome> {
 
   Future<void> _start() async {
     if (_starting) return;
-    if (_trackSettingsOnly) {
-      Navigator.of(context).pop<HubModeHomeChoice>((
-        tab: null,
-        params: {
-          if (_selectedLevel case final level?) 'menuReplayLevel': '$level',
-          if (_puzzleDirections case final visible?) 'directions': visible ? '1' : '0',
-        },
-      ));
-      return;
-    }
     setState(() => _starting = true);
     try {
       if (_puzzleDirections case final visible?) {
@@ -234,12 +203,6 @@ class _HubModeHomeState extends State<HubModeHome> {
         await widget.state.set(
           kidsInputKey(widget.state),
           drag ? 'drag' : 'tap',
-        );
-      }
-      if (_sizeSteps.isNotEmpty && _mode.levelKey != null) {
-        await widget.state.set(
-          puzzleSizeChoiceKey(widget.state, _mode.levelKey!),
-          _sizeLadder ? '1' : '0',
         );
       }
       if (_goodsSet case final set?) {
@@ -255,72 +218,10 @@ class _HubModeHomeState extends State<HubModeHome> {
       params: {
         'auto': '1',
         if (_spatialFree) 'spatialFree': '1',
-        if (_sizeLadder) 'puzzleSizeLadder': '1',
         if (!_spatialFree && _selectedLevel != null)
           'menuReplayLevel': '$_selectedLevel',
       },
     ));
-  }
-
-  String _trackId(bool size) => size ? 'size-growth' : 'level-map';
-
-  late final _trackLevels = Future.wait([
-    _store.readInt('${puzzleSizeLevelKey(_mode.levelKey!)}.level'),
-    _store.readInt('${_mode.levelKey!}.level'),
-  ]);
-
-  Widget _trackList() => FutureBuilder(
-    future: _trackLevels,
-    builder: (context, levels) => GameModeList(
-      selectedRoute: _trackId(_sizeLadder),
-      options: [
-        for (final (index, size) in [true, false].indexed)
-          (
-            route: _trackId(size),
-            name: size
-                ? "${L.t('sudokuRoadEasy')} · ${_sizeSteps.first.title} → ${_sizeSteps.last.title}"
-                : L.t('levelMap'),
-            description: '',
-            art: null,
-            icon: size ? Icons.grid_on : Icons.route,
-            level: _selectedLevels[size] ?? levels.data?[index] ?? 1,
-            levelKey: size ? puzzleSizeLevelKey(_mode.levelKey!) : _mode.levelKey,
-          ),
-      ],
-      onSelect: (mode) {
-        final size = mode.route == _trackId(true);
-        if (_starting || size == _sizeLadder) return;
-        setState(() {
-          _sizeLadder = size;
-          _progress = _load();
-        });
-      },
-      settingsFor: (mode) => _starting ? null : () => _openTrackSettings(mode.route == _trackId(true)),
-    ),
-  );
-
-  Future<void> _openTrackSettings(bool size) async {
-    final settings = await Navigator.of(context).push<HubModeHomeChoice>(
-      MaterialPageRoute(
-        builder: (_) => HubModeHome._settings(
-          mode: _mode, state: widget.state, sizeTrack: size,
-          level: _selectedLevels[size], directions: _puzzleDirections,
-        ),
-      ),
-    );
-    if (!mounted || settings == null) return;
-    if (settings.tab != null) {
-      Navigator.of(context).pop(settings);
-      return;
-    }
-    setState(() {
-      if (int.tryParse(settings.params['menuReplayLevel'] ?? '') case final level?) {
-        _selectedLevels[size] = level;
-      }
-      if (settings.params['directions'] case final value?) {
-        _puzzleDirections = value == '1';
-      }
-    });
   }
 
   Widget _preview(BuildContext context) {
@@ -488,7 +389,7 @@ class _HubModeHomeState extends State<HubModeHome> {
                     key: const Key('hub-mode-selected-puzzle-board'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                if (_sizeLadder && puzzleStep != null &&
+                if (puzzleStep != null &&
                     puzzleUsesJigsaw(StandaloneGameHomes.puzzleMode(_mode.route) ?? '', puzzleStep.params))
                   Text(L.t('sudokuGrowthIrregularRegions'), key: const Key('hub-mode-size-geometry')),
                 if (rule != null && hasRule) ...[
@@ -556,7 +457,6 @@ class _HubModeHomeState extends State<HubModeHome> {
     final fields = <Widget>[
         _preview(context),
         _favorite(),
-        if (_sizeSteps.isNotEmpty && _mode.levelKey != null && !_trackSettingsOnly) _trackList(),
         if (_mode.levelKey != null && !_spatialFree) _levelTrail(),
         if (_mode.description.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -644,8 +544,8 @@ class _HubModeHomeState extends State<HubModeHome> {
                 child: FilledButton.icon(
                   key: const Key('hub-mode-home-start'),
                   onPressed: _starting ? null : _start,
-                  icon: Icon(_trackSettingsOnly ? Icons.check : Icons.play_arrow),
-                  label: Text(_trackSettingsOnly ? L.t('done') : L.t('start')),
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(L.t('start')),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     backgroundColor: aurora ? Colors.transparent : null,
@@ -674,7 +574,6 @@ class _HubModeHomeState extends State<HubModeHome> {
           startAction: GameStartAction(
             key: const Key('hub-mode-home-start'),
             onTap: _starting ? null : _start,
-            label: _trackSettingsOnly ? L.t('done') : null,
           ),
           // Переключатели (ListTile) рисуют отклик на ближайшем Material:
           // без прозрачной подложки поле оболочки его закрывает.

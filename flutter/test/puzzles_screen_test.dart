@@ -67,7 +67,7 @@ void main() {
     expect(find.text(L.t('puzzlesSolo')), findsOneWidget);
     expect(find.byKey(const Key('board')), findsOneWidget);
     expect(find.byKey(const Key('digit9')), findsOneWidget, reason: 'девять клавиш у Solo 9×9');
-    expect(find.text('1/12'), findsOneWidget, reason: 'первая из 12 ступеней');
+    expect(find.text('6/17'), findsOneWidget, reason: 'первая доска 9×9 — шестая на единой карте');
   });
 
   testWidgets('🔴 «Нежить»: клавиши подписаны чудовищами, а не голыми цифрами', (tester) async {
@@ -248,7 +248,7 @@ void main() {
     expect(find.byKey(const Key('next')), findsNothing);
     expect(retry, findsNothing);
     expect(PuzzlesScreen.debugEngine!.status, 0);
-    expect(find.text('1/12'), findsOneWidget);
+    expect(find.text('6/17'), findsOneWidget);
   });
 
   testWidgets('Palisade: accessible HUD, then independent retry on the same workout step', (tester) async {

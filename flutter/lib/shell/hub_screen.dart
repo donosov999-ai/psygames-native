@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-import '../games/puzzles/size_ladder.dart';
+import '../games/puzzles/ladder.dart' show PuzzleModes;
+import '../games/puzzles/one_map.dart';
 import '../games/sudoku/modes.dart';
 import 'aurora_glass.dart';
 import 'catalog.dart';
@@ -15,6 +16,7 @@ import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
+import 'level_ladder.dart' show LevelStore;
 import 'shared_level_store.dart';
 import 'l10n.dart';
 import 'profiles.dart';
@@ -756,11 +758,13 @@ class _HubScreenState extends State<HubScreen> {
           prefersSudokuGrowth(widget.state, side!)
               ? '${sudokuGrowthId(side)}.step'
               : 'sudoku_${side.name}.step',
-        _ when prefersPuzzleSizeLadder(widget.state, puzzle, id) =>
-          '${puzzleSizeLevelKey(id)}.level',
         _ => '$id.level',
       };
-      _levels[c.route] = (await progress.readInt(progressKey) ?? 1).clamp(
+      final map = await loadPuzzleOneMap(puzzle);
+      final LevelStore levels = map.isEmpty
+          ? progress
+          : PuzzleMapStore(widget.state, PuzzleModes.all[puzzle]!, map);
+      _levels[c.route] = (await levels.readInt(progressKey) ?? 1).clamp(
         1,
         999,
       );

@@ -57,7 +57,7 @@ void main() {
   }
 
   testWidgets('🔴 у решаемой игры кнопка есть и открывает разбор по шагам', (tester) async {
-    await boot(tester, 'Solo');
+    await boot(tester, 'Solo', returning: true);
     expect(find.byKey(const Key('game-lesson')), findsOneWidget, reason: 'кнопки разбора нет');
 
     await tester.runAsync(() async {

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +8,7 @@ import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/setup_examples.dart';
 import 'package:flutter/services.dart';
-import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
+import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -128,7 +127,7 @@ Future<void> _open(
   await t.pumpWidget(const SizedBox());
   await t.pump();
   LevelLadder.newScreen();
-  GamePreset.set({'auto': '1', if (sized) 'puzzleSizeLadder': '1'});
+  GamePreset.set(const {'auto': '1'});
   await t.runAsync(() async {
     await t.pumpWidget(
       MaterialApp(
@@ -291,7 +290,8 @@ void main() {
         await t.tap(next);
         await _waitFor(t, () => live.status == 0);
         await t.pump();
-        expect(find.text('12/12'), findsOneWidget);
+        final last = puzzleOneMap(mode, config.steps).length;
+        expect(find.text('$last/$last'), findsOneWidget);
       },
     );
   }
@@ -308,16 +308,13 @@ void main() {
           'psygames_active_profile': _profile,
         });
         final config = PuzzleModes.all[mode]!;
-        final introKey =
-            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level___shared__';
-        final regularKey = 'psygames_${config.levelKey}_level___shared__';
-        final steps = puzzleSizeLadder(mode);
         final oracleIndex = oracle.indexOf(mode);
-        final regularParams = resolveSteps(
-          config,
-          oracle,
-          oracleIndex,
-        ).first.params;
+        final map = puzzleOneMap(mode, resolveSteps(config, oracle, oracleIndex));
+        // Все лёгкие поля по порядку карты и первый уровень за последним из них.
+        final steps = [
+          for (final entry in map.take(map.lastIndexWhere((e) => e.size) + 2))
+            entry.step,
+        ];
         // The FFI bridge holds a single global board. Read the answers before
         // mounting the screen, then use only UI input on the live engine.
         List<_Move> solutionMoves(String params) {
@@ -335,8 +332,6 @@ void main() {
           return moves;
         }
 
-        final regularMoves = solutionMoves(regularParams);
-        final regularSize = oracle.size;
         final intro = [
           for (final step in steps)
             (moves: solutionMoves(step.params), size: oracle.size),
@@ -365,6 +360,12 @@ void main() {
             reason: '$mode stage ${index + 1}',
           );
           expect(live.status, 0);
+          if (index + 1 == steps.length) {
+            final previous = live.statePos;
+            await _play(t, mode, intro[index].moves, firstOnly: true);
+            expect(live.statePos, greaterThan(previous));
+            break;
+          }
           final initialPosition = live.statePos;
           await _play(t, mode, winningMoves[index]);
           expect(live.statePos, greaterThan(initialPosition));
@@ -383,13 +384,17 @@ void main() {
                   .byType(LevelResult)
                   .evaluate()
                   .map((e) => e.widget);
-              return '$mode ${step.params}: no victory button. Stored step: ${state.get(introKey)}. '
+              return '$mode ${step.params}: no victory button. Map level: ${level?.level}. '
                   'Stars: ${level?.lastSavedWin}. Effects: ${LevelResult.effects}. Results: $result.';
             },
           );
-          expect(state.get(introKey), '${math.min(index + 2, steps.length)}');
-          if (index + 1 < steps.length) {
-            await t.tap(next);
+          expect(
+            await PuzzleMapStore(state, config, map).readInt('x.level'),
+            index + 2,
+            reason: '$mode ${step.params}: the next level of the same map',
+          );
+          expect(find.text(L.t('sudokuRegularLevels')), findsNothing);
+          await t.tap(next);
             await t.pump();
             await _waitFor(
               t,
@@ -401,22 +406,6 @@ void main() {
             await t.pump();
             state = await SharedState.open();
             await _open(t, state, mode, library.path);
-          } else {
-            expect(find.text(L.t('sudokuRegularLevels')), findsOneWidget);
-            await t.tap(next);
-            await t.pump();
-            await _waitFor(
-              t,
-              () => PuzzlesScreen.debugEngine!.status == 0,
-              failure: () =>
-                  '$mode ${step.params}: victory button did not open the next board',
-            );
-            expect(state.get(regularKey), anyOf(isNull, '1'));
-            expect(PuzzlesScreen.debugEngine!.size, regularSize);
-            final previous = PuzzlesScreen.debugEngine!.statePos;
-            await _play(t, mode, regularMoves, firstOnly: true);
-            expect(PuzzlesScreen.debugEngine!.statePos, greaterThan(previous));
-          }
         }
       },
     );
