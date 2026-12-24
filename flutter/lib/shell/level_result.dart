@@ -28,6 +28,7 @@ import 'game_pet.dart';
 import 'game_preset.dart';
 import 'game_shell.dart';
 import 'l10n.dart';
+import 'leaderboard_panel.dart';
 import 'level_ladder.dart';
 import 'level_map.dart';
 import 'lesson.dart';
@@ -834,6 +835,16 @@ class _LevelResultState extends State<LevelResult>
     );
   }
 
+  /// Рекорд и место в таблице — у игр, подключённых к [rankGames]; у остальных пусто.
+  Widget _rank() {
+    final ladder = _advanceLadder;
+    final level = widget.level;
+    if (!widget.passed || ladder == null || level == null || _warmup || GamePreset.isTransit) {
+      return const SizedBox.shrink();
+    }
+    return RankLevelResultCard(ladder: ladder, level: level, open: (show) => unawaited(_openMap(show)));
+  }
+
   String get _title {
     if (GamePreset.isTransit && !GamePreset.isWarmup) {
       final passed = widget.report == null
@@ -1377,6 +1388,7 @@ class _LevelResultState extends State<LevelResult>
         children: [
           if (widget.details is! VictoryReviewBoard) ?_encouragement(context),
           _trail(),
+          _rank(),
           ?widget.details,
           if (widget.nextUnavailable case final unavailable?)
             LevelResultNotice(unavailable: unavailable),
@@ -1512,6 +1524,7 @@ class _LevelResultState extends State<LevelResult>
               OutcomeFigure(metric: metric, success: widget.passed),
             ?_encouragement(context),
             _trail(),
+            _rank(),
             if (widget.report case final report? when report.stats.isNotEmpty)
               _classicStats(report.stats, roles.reward),
             if (widget.details != null) ...[

@@ -114,6 +114,7 @@ import '../games/schulte/series_screen.dart';
 import '../games/pause/screen.dart';
 import 'asset_server.dart';
 import 'l10n.dart';
+import 'leaderboard.dart';
 import 'feedback_fab.dart';
 import 'feedback_installation.dart';
 import 'feedback_reply_notice.dart';
@@ -1535,6 +1536,7 @@ class _HybridAppState extends State<HybridApp> {
       widget.server.assetRevision,
     );
     TabChromeHost.bind(this, _openFromCatalog);
+    Leaderboard.bind(widget.state);
     // Синапс (852e4b4a) пишет реплики по партиям в общую память — ту же, что у веба.
     SynapseFeed.state = widget.state;
     SessionReport.sink = (json) async {
@@ -1698,6 +1700,7 @@ class _HybridAppState extends State<HybridApp> {
     SessionReport.sink = null;
     PetHost.unbind(this);
     TabChromeHost.unbind(this);
+    Leaderboard.unbind(widget.state);
     if (SynapseFeed.state == widget.state) SynapseFeed.state = null;
     GameExit.home = null;
     GameExit.feedback = null;

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'game_preset.dart';
 import 'l10n.dart';
+import 'leaderboard_panel.dart';
 import 'level_ladder.dart';
 import 'level_map.dart';
 
@@ -105,6 +106,7 @@ class GameSetupLead extends StatelessWidget {
               : IgnorePointer(child: preview!),
         ),
         if (trail != null) ...[const SizedBox(height: 12), trail!],
+        if (trail case final LadderSetupTrail t) RankHomeCard(ladder: t.ladder),
         const SizedBox(height: 16),
       ],
     );

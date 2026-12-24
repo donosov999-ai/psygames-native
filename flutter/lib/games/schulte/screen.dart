@@ -11,6 +11,8 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
+import '../../shell/leaderboard.dart';
+import '../../shell/leaderboard_panel.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
@@ -519,6 +521,7 @@ class _SchulteScreenState extends State<SchulteScreen>
       );
     }
     if (!mounted || !identical(g, _game)) return;
+    if (counted) _recordTime(g);
     setState(() {
       _countedWin = counted;
       _boss = boss;
@@ -543,6 +546,7 @@ class _SchulteScreenState extends State<SchulteScreen>
     final seconds = ms / 1000;
     final lesson = LessonUsed.inRound;
     LessonUsed.reset();
+    if (!lesson) _recordTime(g);
     SessionReport.send(
       launch: _sessionLaunch,
       gameType: 'schulte_table',
@@ -563,6 +567,26 @@ class _SchulteScreenState extends State<SchulteScreen>
         if (g.grouped) 'group_count': _cfg.groups,
       },
     );
+  }
+
+  /// В таблицу времени идёт одна и та же задача: 5×5, цифры, по порядку, без помех (`countsForRecord` веба).
+  bool _comparable(SchulteGame g) {
+    final p = g.params;
+    return g.multi == null &&
+        p.gridSize == 5 &&
+        p.contentMode == ContentMode.numbers &&
+        p.direction == Direction.forward &&
+        !p.colorMode &&
+        !p.surpriseStart &&
+        !p.moving &&
+        p.groupCount <= 1 &&
+        !GamePreset.isPreset &&
+        !GamePreset.isTransit;
+  }
+
+  void _recordTime(SchulteGame g) {
+    if (!_comparable(g)) return;
+    unawaited(Leaderboard.instance?.record(schulteTimeBoard, (_elapsed.inMilliseconds / 10).round() / 100));
   }
 
   /// Уложился ли человек в лимит уровня. Мерят часы партии, а не последний тик.
@@ -1072,6 +1096,8 @@ class _SchulteScreenState extends State<SchulteScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 BossOutcomeLine(_boss),
+                if (_isFree && _comparable(g))
+                  const RankValueResultCard(gameId: SchulteProgressionStore.gameId),
                 // Нажатия по вставшей таблице не считаются и не уводят с итога (тап по итогу — «дальше»).
                 GestureDetector(
                   onTap: () {},

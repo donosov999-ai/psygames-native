@@ -33,7 +33,7 @@ import 'web_theme.dart';
 /// Буфер — сам. Вебу уходит только «назад». Без общей памяти или если данные не загрузились — как раньше,
 /// по модели страницы.
 class FriendsScreen extends StatefulWidget {
-  const FriendsScreen({super.key, this.state, this.ownModel = true, this.server});
+  const FriendsScreen({super.key, this.state, this.ownModel = true, this.server, this.onBack});
   static const route = '/friends';
 
   /// Общая память. Нет — экран рисует модель страницы.
@@ -44,6 +44,9 @@ class FriendsScreen extends StatefulWidget {
 
   /// Сервер — пробы подставляют свой; нет — `FriendsService` через Supabase.
   final FriendsServer? server;
+
+  /// Открыт из таблицы рекордов поверх игры: «назад» закрывает экран, а не зовёт веб.
+  final VoidCallback? onBack;
 
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
@@ -142,6 +145,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 
   void _act(String action, [List<Object?> args = const []]) {
+    if (action == 'back' && widget.onBack != null) {
+      widget.onBack!();
+      return;
+    }
     final c = _c;
     if (_ownOn && c != null && action != 'back') {
       unawaited(c.act(action, args));

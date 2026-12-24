@@ -15,6 +15,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
+import '../../shell/leaderboard.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -555,6 +556,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
         await widget.state.set(dsPersonalBestKey, '${s.maxSpan}');
         _storedBest = s.maxSpan;
       }
+      unawaited(Leaderboard.instance?.record(digitSpanBoard, s.maxSpan));
     }
     if (mounted && identical(_s, s)) {
       setState(() {

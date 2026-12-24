@@ -3601,6 +3601,19 @@ const translations: Translations = {
   // опубликованные очки: новых личных данных не заводится ни одного поля, и
   // тексты обязаны обещать ровно это, а не «друг тренировался сегодня».
   friendsTitle: { ru: 'Друзья', en: 'Friends' },
+  ranksTitle: { ru: "Рекорды", en: "Records" },
+  ranksEveryone: { ru: "Все", en: "Everyone" },
+  ranksMyBest: { ru: "Мой лучший уровень", en: "My best level" },
+  ranksNewBest: { ru: "Новый личный рекорд", en: "New personal best" },
+  ranksWas: { ru: "было {n}", en: "was {n}" },
+  ranksFriendPlace: { ru: "Место среди друзей: {n}", en: "Rank among friends: {n}" },
+  ranksCompare: { ru: "Сравнить с друзьями", en: "Compare with friends" },
+  ranksTime: { ru: "Время 5×5", en: "Time 5×5" },
+  ranksSpan: { ru: "Длина ряда", en: "Span" },
+  ranksInvite: { ru: "Позвать друга", en: "Invite a friend" },
+  ranksEmpty: { ru: "Здесь пока никого, кроме вас.", en: "No one else is here yet." },
+  ranksOffline: { ru: "Нет связи с сервером. Ваш рекорд сохранён на устройстве.", en: "Can’t reach the server. Your record is saved on this device." },
+  ranksYou: { ru: "Вы", en: "You" },
   friendsMyCode: { ru: 'Ваш код приглашения', en: 'Your invite code' },
   friendsMyCodeHint: { ru: 'Продиктуйте или покажите этот код. Кто введёт его у себя — окажется в вашем круге, а вы в его: связь всегда взаимна.', en: 'Read this code out or show it. Whoever enters it lands in your circle, and you land in theirs: the link always goes both ways.' },
   // Кода нет на экране — человек решит, что его не выдали. Говорим про связь.
