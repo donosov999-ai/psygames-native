@@ -992,7 +992,7 @@
 "friendsRemoveConfirm":"断开连接",
 "friendsRemoveFailed":"没能断开连接——服务器没有回应。连接保持原样。",
 "friendsRemoveMutual":"要和 {name} 断开连接吗？连接是双向的：你也会从他的圈子里消失。",
-"friendsScoresOnly":"这里只有计入排行的成绩——你自己送进纪录表的那些。训练的天数和历史留在你的设备上，从不上传。",
+"friendsScoresOnly":"这里只有计入排行的成绩——其中最好的会自动上传到纪录表。训练的天数和历史留在你的设备上，从不上传。",
 "friendsSelfCode":"这是你自己的邀请码，是别人用来邀请你的。把它给你要邀请的人，这里填对方给你的码。",
 "friendsTableTitle":"圈子在单个游戏里的成绩",
 "friendsTitle":"好友",

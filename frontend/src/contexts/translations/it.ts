@@ -2990,7 +2990,7 @@ const t: Record<string, string> = {
   "friendsViewNoFriends": "Nella tua cerchia non c’è ancora nessuno. Dai il tuo codice a chi vuoi confrontare i risultati.",
   "friendsViewNobodyPlayed": "Nessuno della tua cerchia ha ancora giocato a «{game}». Scegli un altro gioco o invitali a provarlo.",
   "friendsMe": "tu",
-  "friendsScoresOnly": "Qui ci sono solo i punteggi delle partite valide — quelli che hai inviato tu stesso alla tabella dei record. I giorni di allenamento e la loro cronologia restano sul tuo dispositivo e non escono mai.",
+  "friendsScoresOnly": "Qui ci sono solo i punteggi delle partite valide — i migliori vengono inviati automaticamente alla tabella dei record. I giorni di allenamento e la loro cronologia restano sul tuo dispositivo e non escono mai.",
   "friendsCircle": "La tua cerchia · {n}",
   "friendsRemove": "Togli dalla cerchia",
   "friendsRemoveMutual": "Spezzare il legame con {name}? Il legame è reciproco: sparirai anche dalla sua cerchia.",

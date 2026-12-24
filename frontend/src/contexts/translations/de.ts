@@ -2995,7 +2995,7 @@ const t: Record<string, string> = {
   "friendsViewNoFriends": "Noch niemand in deinem Kreis. Gib deinen Code jemandem, mit dem du dich vergleichen willst.",
   "friendsViewNobodyPlayed": "„{game}“ hat aus deinem Kreis noch niemand gespielt. Wähl ein anderes Spiel oder lade sie dazu ein.",
   "friendsMe": "du",
-  "friendsScoresOnly": "Hier stehen nur Punkte aus gewerteten Runden — die, die du selbst in die Rekordtabelle geschickt hast. Trainingstage und ihre Historie bleiben auf deinem Gerät und verlassen es nie.",
+  "friendsScoresOnly": "Hier stehen nur Punkte aus gewerteten Runden — die besten werden automatisch in die Rekordtabelle übertragen. Trainingstage und ihre Historie bleiben auf deinem Gerät und verlassen es nie.",
   "friendsCircle": "Dein Kreis · {n}",
   "friendsRemove": "Aus dem Kreis entfernen",
   "friendsRemoveMutual": "Verbindung zu {name} lösen? Sie gilt für beide: Du verschwindest auch aus seinem Kreis.",

@@ -992,7 +992,7 @@
 "friendsRemoveConfirm":"Spezza il legame",
 "friendsRemoveFailed":"Non è stato possibile spezzare il legame — il server non ha risposto. È rimasto com’era.",
 "friendsRemoveMutual":"Spezzare il legame con {name}? Il legame è reciproco: sparirai anche dalla sua cerchia.",
-"friendsScoresOnly":"Qui ci sono solo i punteggi delle partite valide — quelli che hai inviato tu stesso alla tabella dei record. I giorni di allenamento e la loro cronologia restano sul tuo dispositivo e non escono mai.",
+"friendsScoresOnly":"Qui ci sono solo i punteggi delle partite valide — i migliori vengono inviati automaticamente alla tabella dei record. I giorni di allenamento e la loro cronologia restano sul tuo dispositivo e non escono mai.",
 "friendsSelfCode":"Questo è il tuo codice — è così che invitano te. Dallo a chi vuoi invitare e qui scrivi quello che ti darà lui.",
 "friendsTableTitle":"La tua cerchia in un gioco",
 "friendsTitle":"Amici",

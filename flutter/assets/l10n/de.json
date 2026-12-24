@@ -992,7 +992,7 @@
 "friendsRemoveConfirm":"Verbindung lösen",
 "friendsRemoveFailed":"Die Verbindung ließ sich nicht lösen — der Server hat nicht geantwortet. Sie ist unverändert geblieben.",
 "friendsRemoveMutual":"Verbindung zu {name} lösen? Sie gilt für beide: Du verschwindest auch aus seinem Kreis.",
-"friendsScoresOnly":"Hier stehen nur Punkte aus gewerteten Runden — die, die du selbst in die Rekordtabelle geschickt hast. Trainingstage und ihre Historie bleiben auf deinem Gerät und verlassen es nie.",
+"friendsScoresOnly":"Hier stehen nur Punkte aus gewerteten Runden — die besten werden automatisch in die Rekordtabelle übertragen. Trainingstage und ihre Historie bleiben auf deinem Gerät und verlassen es nie.",
 "friendsSelfCode":"Das ist dein eigener Code — damit lädt man dich ein. Gib ihn der Person, die du einlädst, und trag hier den Code ein, den sie dir nennt.",
 "friendsTableTitle":"Dein Kreis in einem Spiel",
 "friendsTitle":"Freunde",

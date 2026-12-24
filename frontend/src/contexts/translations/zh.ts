@@ -2995,7 +2995,7 @@ const t: Record<string, string> = {
   "friendsViewNoFriends": "圈子里还没有人。把你的邀请码给你想比成绩的人。",
   "friendsViewNobodyPlayed": "圈子里还没有人玩过《{game}》。换一个游戏，或者叫他们来玩。",
   "friendsMe": "你",
-  "friendsScoresOnly": "这里只有计入排行的成绩——你自己送进纪录表的那些。训练的天数和历史留在你的设备上，从不上传。",
+  "friendsScoresOnly": "这里只有计入排行的成绩——其中最好的会自动上传到纪录表。训练的天数和历史留在你的设备上，从不上传。",
   "friendsCircle": "你的圈子 · {n}",
   "friendsRemove": "移出圈子",
   "friendsRemoveMutual": "要和 {name} 断开连接吗？连接是双向的：你也会从他的圈子里消失。",

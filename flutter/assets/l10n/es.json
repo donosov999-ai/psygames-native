@@ -992,7 +992,7 @@
 "friendsRemoveConfirm":"Romper el vínculo",
 "friendsRemoveFailed":"No se pudo romper el vínculo: el servidor no respondió. Sigue igual que antes.",
 "friendsRemoveMutual":"¿Romper el vínculo con {name}? El vínculo es mutuo: también desaparecerás de su círculo.",
-"friendsScoresOnly":"Aquí solo hay puntuaciones de partidas que cuentan: las que tú mismo enviaste a la tabla de récords. Los días de entrenamiento y su historial se quedan en tu dispositivo y nunca salen de él.",
+"friendsScoresOnly":"Aquí solo hay puntuaciones de partidas que cuentan: las mejores se envían automáticamente a la tabla de récords. Los días de entrenamiento y su historial se quedan en tu dispositivo y nunca salen de él.",
 "friendsSelfCode":"Ese es tu propio código: así te invitan a ti. Dáselo a quien invitas y escribe aquí el que te dé esa persona.",
 "friendsTableTitle":"Tu círculo en un juego",
 "friendsTitle":"Amigos",

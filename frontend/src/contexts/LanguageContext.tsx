@@ -3635,7 +3635,7 @@ const translations: Translations = {
   friendsViewNoFriends: { ru: 'В круге пока никого. Дайте свой код тому, с кем хотите сравнивать результаты.', en: 'Nobody in your circle yet. Give your code to whoever you want to compare results with.' },
   friendsViewNobodyPlayed: { ru: 'В «{game}» из круга ещё никто не играл. Выберите другую игру или позовите их сыграть.', en: 'Nobody in your circle has played “{game}” yet. Pick another game, or invite them to play it.' },
   friendsMe: { ru: 'вы', en: 'you' },
-  friendsScoresOnly: { ru: 'Здесь только очки зачётных партий — те, что вы сами отправили в таблицу рекордов. Дни тренировок и их история остаются на устройстве и на сервер не уходят.', en: 'Only scores from qualifying runs are shown here — the ones you sent to the record table yourself. Training days and their history stay on your device and never leave it.' },
+  friendsScoresOnly: { ru: 'Здесь только очки зачётных партий — лучшие из них отправляются в таблицу рекордов автоматически. Дни тренировок и их история остаются на устройстве и на сервер не уходят.', en: 'Only scores from qualifying runs are shown here — the best ones are sent to the leaderboard automatically. Training days and their history stay on your device and never leave it.' },
   friendsCircle: { ru: 'Ваш круг · {n}', en: 'Your circle · {n}' },
   friendsRemove: { ru: 'Убрать из круга', en: 'Remove from circle' },
   // Разрыв взаимен — так устроен сервер. Не сказать об этом значит дать человеку

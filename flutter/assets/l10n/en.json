@@ -992,7 +992,7 @@
 "friendsRemoveConfirm":"Break the link",
 "friendsRemoveFailed":"The link could not be broken — the server did not answer. It stayed as it was.",
 "friendsRemoveMutual":"Break the link with {name}? The link is mutual: you will disappear from their circle as well.",
-"friendsScoresOnly":"Only scores from qualifying runs are shown here — the ones you sent to the record table yourself. Training days and their history stay on your device and never leave it.",
+"friendsScoresOnly":"Only scores from qualifying runs are shown here — the best ones are sent to the leaderboard automatically. Training days and their history stay on your device and never leave it.",
 "friendsSelfCode":"That is your own code — it is how others invite you. Share it with the person you are inviting, and type the code they give you here.",
 "friendsTableTitle":"Your circle in one game",
 "friendsTitle":"Friends",

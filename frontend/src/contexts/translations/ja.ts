@@ -2989,7 +2989,7 @@ const t: Record<string, string> = {
   "friendsViewNoFriends": "輪にはまだ誰もいません。記録を比べたい相手に、自分のコードを渡してください。",
   "friendsViewNobodyPlayed": "輪の誰も「{game}」をまだプレイしていません。別のゲームを選ぶか、遊びに誘ってください。",
   "friendsMe": "あなた",
-  "friendsScoresOnly": "ここに出るのは記録対象のプレイのスコアだけ——あなた自身が記録表に送ったものです。練習した日数とその履歴は端末に残り、外へは出ません。",
+  "friendsScoresOnly": "ここに出るのは記録対象のプレイのスコアだけ——最高記録は自動で記録表に送信されます。練習した日数とその履歴は端末に残り、外へは出ません。",
   "friendsCircle": "あなたの輪 · {n}",
   "friendsRemove": "輪から外す",
   "friendsRemoveMutual": "{name} とのつながりを切りますか？つながりは相互です。相手の輪からもあなたが消えます。",

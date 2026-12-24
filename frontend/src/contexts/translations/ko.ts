@@ -2990,7 +2990,7 @@ const t: Record<string, string> = {
   "friendsViewNoFriends": "서클에 아직 아무도 없습니다. 기록을 견주고 싶은 사람에게 내 코드를 건네세요.",
   "friendsViewNobodyPlayed": "서클에서 아직 아무도 ‘{game}’을 하지 않았어요. 다른 게임을 고르거나 함께 하자고 불러 보세요.",
   "friendsMe": "나",
-  "friendsScoresOnly": "여기에는 기록으로 인정된 판의 점수만 있습니다 — 직접 기록표로 보낸 것들이죠. 훈련한 날짜와 그 기록은 기기에 남고 밖으로 나가지 않습니다.",
+  "friendsScoresOnly": "여기에는 기록으로 인정된 판의 점수만 있습니다 — 가장 좋은 점수는 자동으로 기록표에 전송됩니다. 훈련한 날짜와 그 기록은 기기에 남고 밖으로 나가지 않습니다.",
   "friendsCircle": "내 서클 · {n}",
   "friendsRemove": "서클에서 빼기",
   "friendsRemoveMutual": "{name} 님과의 연결을 끊을까요? 연결은 서로 걸려 있어서, 상대의 서클에서도 내가 사라집니다.",
