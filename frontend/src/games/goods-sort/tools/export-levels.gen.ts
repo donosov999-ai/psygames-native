@@ -26,7 +26,7 @@
  * ЗАПУСК (из frontend):
  *   npx jest --testMatch '**\/goods-sort/tools/*.gen.ts' --testTimeout 1800000
  * Выгружает все наборы плюс каталог `goods_sets.json`. Переменные среды:
- *   GOODS_SEED=20260923            зерно
+ *   GOODS_SEED=20261224            зерно новых досок (прежние — 20260923)
  *   GOODS_SET=food                 только один набор
  *   GOODS_OUT=<путь>               куда писать (только с GOODS_SET)
  *   GOODS_DIR=../flutter/assets/levels   папка выгрузки
@@ -38,7 +38,7 @@ import type { Shelf } from '../core/board';
 import {
   capsForBoard, collapseLevel, dealBoard, GOOD_SETS, hiddenInfo, hideDeepSpots,
   ITEM_FLOOR, jokersForBoard, levelCfg, monochromeLevel, moveReference,
-  movingNiches, pickFrozen, PROFILE_GOOD_SET, rowOfNiche, SCROLL_FROM, setUnlockLevel, shuffle,
+  movingNiches, pickFrozen, PROFILE_GOOD_SET, rowOfNiche, SCROLL_FROM, setUnlockLevel, shuffle, stickyCount,
   strictPlacement, WIDEST_POOL, целымиТройками,
   type Goal,
 } from '../core/level';
@@ -49,7 +49,7 @@ const fs = require('fs');
 const path = require('path');
 
 const СТУПЕНЕЙ = Number(process.env.GOODS_LEVELS ?? 60);
-const ЗЕРНО = Number(process.env.GOODS_SEED ?? 20260923);
+const ЗЕРНО = Number(process.env.GOODS_SEED ?? 20261224);
 const ОДИН_НАБОР = process.env.GOODS_SET ?? '';
 /** Порог узкой сетки — тот же, что читает приложение (`narrowWidth` в выгрузке). */
 const УЗКАЯ_ДО = 560;
@@ -99,6 +99,10 @@ interface ВыгруженныйУровень {
   proven: boolean | null;
   reference: number;
   floorItem: number;
+  /** Ниши, где дальний товар приклеен. */
+  stuck?: number[];
+  /** Полка со стрелкой: после каждого хода её содержимое едет на нишу вправо. */
+  scrollRow?: number;
 }
 
 /**
@@ -135,6 +139,30 @@ function собратьУровень(L: number, пул: number[], narrow: boole
     if (n >= 1) goal = { kind: 'free', niches: shuffle(movable).slice(0, n) };
   }
 
+  // Помехи приложения: выбираются последними — им нужны и препятствия, и лёд, и цель.
+  const caps = deal.caps ?? capsForBoard(L, cells);
+  const ряд = (i: number) => rowOfNiche(i, cfg.mask, cfg.cols);
+  let scrollRow: number | undefined;
+  if (movingNiches(L)) {
+    const сила = Array.from({ length: cfg.rows }, (_, r) => {
+      const ниши = cells.map((_, i) => i).filter((i) => ряд(i) === r && !obs[i] && r !== frozenRow);
+      return Math.max(0, ...ниши.map((i) => ниши.filter((j) => caps[j] === caps[i]).length));
+    });
+    const лучший = Math.max(...сила);
+    if (лучший > 1) scrollRow = shuffle(сила.map((_, r) => r).filter((r) => сила[r] === лучший))[0];
+  }
+  const stuck: number[] = [];
+  const виды = new Set<number>();
+  for (const i of shuffle(cells.map((_, k) => k))) {
+    if (stuck.length >= stickyCount(L)) break;
+    const вид = cells[i]![0];
+    // Тройке нужна ниша на три; липкие — разных видов и не в нише, которую велено освободить.
+    if (вид === undefined || caps[i]! < 3 || cells[i]!.length < 2 || obs[i] || ряд(i) === frozenRow || виды.has(вид)) continue;
+    if (goal.kind === 'free' && goal.niches.includes(i)) continue;
+    stuck.push(i);
+    виды.add(вид);
+  }
+
   return {
     level: L,
     cols: cfg.cols,
@@ -149,7 +177,7 @@ function собратьУровень(L: number, пул: number[], narrow: boole
     moving: movingNiches(L),
     collapse: collapseLevel(L),
     cells,
-    caps: deal.caps ?? capsForBoard(L, cells),
+    caps,
     jokers: jokersForBoard(L, cells),
     col: deal.col ?? null,
     ids: deal.ids ?? null,
@@ -163,6 +191,8 @@ function собратьУровень(L: number, пул: number[], narrow: boole
     reference: moveReference(cfg),
     // Пол размера товара — чисто раскладочный: с уровня прокрутки товар не ужимается.
     floorItem: L >= SCROLL_FROM ? ITEM_FLOOR : 0,
+    ...(stuck.length > 0 ? { stuck } : {}),
+    ...(scrollRow === undefined ? {} : { scrollRow }),
   };
 }
 
@@ -173,6 +203,45 @@ function файлНабора(ключ: string): string {
 
 const ПАПКА = process.env.GOODS_DIR
   ?? path.resolve(__dirname, '../../../../../flutter/assets/levels');
+
+/**
+ * 🔴 ПЕРЕСНИМАЕТСЯ ТОЛЬКО ТО, ЧТО ИЗМЕНИЛОСЬ (24.12.2026). Зерно одно на всю лестницу, и
+ * правка одного уровня сдвигала раздачу всех следующих: человек находил бы другие доски и там,
+ * где ничего не менялось. Устройство уровня (сетка, виды, ёмкости, помехи, цель, число задних
+ * рядов) то же и товары из пула набора — доска остаётся прежней. Переснять всё: `GOODS_FRESH=1`.
+ */
+function прежниеДоски(новые: ВыгруженныйУровень[], старые?: ВыгруженныйУровень[]): number {
+  const устройство = (l: ВыгруженныйУровень) => JSON.stringify([
+    l.cols, l.rows, l.mask, l.types, l.spares, l.moveLimit, l.strict, l.hidden, l.moving, l.collapse,
+    l.caps, l.goal.kind, l.obstacles.map((o) => o?.kind ?? '').sort(), !!l.frozen,
+    l.back.filter((b) => b.length > 0).length, l.stuck?.length ?? 0, l.scrollRow !== undefined,
+  ]);
+  let сменилось = 0;
+  новые.forEach((l, i) => {
+    const старый = старые?.[i];
+    if (старый && устройство(старый) === устройство(l)) новые[i] = старый;
+    else сменилось += 1;
+  });
+  return сменилось;
+}
+
+/**
+ * ДОСКИ СО СВОИМ ЗЕРНОМ. Раздача доказывает решаемость, но у решателя приложения свой бюджет,
+ * и на нескольких досках «Разбор» или цепочка подсказок в него не укладываются
+ * (`flutter/test/goods_solver_test.dart`). Такая доска переснимается одна, остальные стоят.
+ */
+const СВОЁ_ЗЕРНО: Readonly<Record<string, number>> = {
+  'dairy/narrow/44': 1,
+  'drinks/narrow/47': 1,
+  'drinks/narrow/55': 1,
+  'drinks/wide/24': 1,
+  'food/wide/50': 1,
+  'mix/narrow/35': 1,
+  'mix/wide/36': 1,
+  'toys/narrow/47': 1,
+  'toys/narrow/55': 1,
+  'toys/wide/24': 1,
+};
 
 /** Одна лестница: собрать обе сетки, проверить себя и записать. */
 function выгрузитьНабор(ключ: string, выход: string): void {
@@ -186,9 +255,20 @@ function выгрузитьНабор(ключ: string, выход: string): voi
   try {
     levels = Array.from({ length: СТУПЕНЕЙ }, (_, i) => собратьУровень(i + 1, пул, true));
     wide = Array.from({ length: СТУПЕНЕЙ }, (_, i) => собратьУровень(i + 1, пул, false));
+    for (const [сетка, список] of [['narrow', levels], ['wide', wide]] as const) {
+      for (let L = 1; L <= СТУПЕНЕЙ; L += 1) {
+        const зерно = СВОЁ_ЗЕРНО[`${ключ}/${сетка}/${L}`];
+        if (зерно === undefined) continue;
+        Math.random = mulberry32(зерно);
+        список[L - 1] = собратьУровень(L, пул, сетка === 'narrow');
+      }
+    }
   } finally {
     Math.random = настоящий;
   }
+  // Уровни, чьё устройство не изменилось, остаются прежними досками (`прежниеДоски`).
+  const было = fs.existsSync(выход) && !process.env.GOODS_FRESH ? JSON.parse(fs.readFileSync(выход, 'utf8')) : null;
+  const новых = [прежниеДоски(levels, было?.levels), прежниеДоски(wide, было?.wide)];
 
   /**
    * 🔴 ВЫГРУЗКА ПРОВЕРЯЕТ СЕБЯ ДО ЗАПИСИ. Инварианты стоят и в раздаче, но файл,
@@ -240,6 +320,7 @@ function выгрузитьНабор(ключ: string, выход: string): voi
   fs.writeFileSync(выход, `${JSON.stringify(данные, null, 1)}\n`);
   console.log(`ВЫГРУЗКА: ${levels.length} + ${wide.length} ступеней, зерно ${ЗЕРНО}, `
     + `набор ${набор.key} (${пул.length} видов) → ${выход}\n`
+    + `  новых досок: ${новых.join(' + ')}\n`
     + `  одноцветных ${levels.filter((l) => monochromeLevel(l.level)).length}, `
     + `строгих ${levels.filter((l) => l.strict).length}, `
     + `со схлопыванием ${levels.filter((l) => l.collapse).length}, `

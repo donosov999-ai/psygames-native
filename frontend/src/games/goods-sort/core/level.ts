@@ -84,12 +84,21 @@ export const GS_RULES: LevelRule[] = [
    * и механика придёт молча либо правило объяснит то, чего ещё нет; равенство
    * сторожит гейт `goods-sort-rule-for-every-threshold` ЗНАЧЕНИЕМ константы.
    */
+  /**
+   * Задние ряды (L17+, кроме строгих и уровней «уложись в ходы»). Тексты — в словаре на
+   * двенадцати языках (`lr_goods_sort_backrow_*`). `fromLevel` равен `BACK_FROM`.
+   */
+  { key: 'backrow', fromLevel: 17 },   // = BACK_FROM
   { key: 'mixedcap', fromLevel: 18 },
+  /** Липкий товар (L20+, не на схлопывании). Тексты — `lr_goods_sort_sticky_*`. `fromLevel` равен `STICKY_FROM`. */
+  { key: 'sticky', fromLevel: 20 },
   {
     key: 'locked', fromLevel: 22,
     ru: { title: 'Замок по ходам', rule: 'Ниша с часами откроется сама через столько ходов, сколько показывает счётчик. Ждать не обязательно — просто считай её занятой, пока идёт отсчёт.', example: 'Пример: ⏱ 5 — откроется через пять твоих ходов. Каждый ход счётчик убывает.' },
     en: { title: 'Timed lock', rule: 'A niche with a clock opens by itself after as many moves as the counter shows. No need to wait for it — just treat it as taken while it counts down.', example: 'Example: ⏱ 5 — opens in five of your moves. Every move takes one off.' },
   },
+  /** Полка со стрелкой (L25+). Тексты — `lr_goods_sort_moving_*`. `fromLevel` равен `MOVING_FROM`. */
+  { key: 'moving', fromLevel: 25 },
   {
     key: 'frozen', fromLevel: 26,
     ru: { title: 'Примёрзший ряд', rule: 'Синий ряд не работает: ни взять, ни положить. Оттает, когда ты соберёшь тройку того товара, что примёрз — он показан снежинкой.', example: 'Пример: ❄ ряд внизу примёрз на соке. Собери тройку сока где угодно — ряд оттает.' },
@@ -164,11 +173,6 @@ export const GS_RULES: LevelRule[] = [
    */
   { key: 'mono', fromLevel: 38 },     // = MONO_FROM
   /**
-   * Подвижные ниши (L41+, фаза «раз в три»). Тексты — в словаре на двенадцати
-   * языках (`lr_goods_sort_moving_*`). `fromLevel` равен `MOVING_FROM`.
-   */
-  { key: 'moving', fromLevel: 41 },   // = MOVING_FROM
-  /**
    * 🔴 ВИТРИНА ВЫШЕ ЭКРАНА (L46+). Тексты — в словаре на двенадцати языках
    * (`lr_goods_sort_showcase_*`). `fromLevel` равен `SCROLL_FROM`.
    *
@@ -180,15 +184,6 @@ export const GS_RULES: LevelRule[] = [
    * `goods-sort-rule-for-every-threshold`.
    */
   { key: 'showcase', fromLevel: 46 },  // = SCROLL_FROM
-  /**
-   * Схлопывание полок (L56+, кроме строгих). Тексты — в словаре на двенадцати
-   * языках (`lr_goods_sort_collapse_*`). `fromLevel` равен `COLLAPSE_FROM`.
-   */
-  /**
-   * Задние ряды (L52+, кроме строгих). Тексты — в словаре на двенадцати языках
-   * (`lr_goods_sort_backrow_*`). `fromLevel` равен `BACK_FROM`.
-   */
-  { key: 'backrow', fromLevel: 52 },   // = BACK_FROM
 ];
 
 /**
@@ -223,7 +218,7 @@ export const GOODS_BENEFITS = [
  * там первыми идут самые неразличимые бутылки, потому что именно это и есть
  * суть набора (см. разбор ниже).
  */
-export const GOOD_SETS: { key: string; ru: string; en: string; icon: any; pool: number[]; preview: number[]; alike?: true }[] = [
+export const GOOD_SETS: { key: string; ru: string; en: string; icon: any; pool: number[]; preview: number[]; alike?: true; unlockPool?: number }[] = [
   /**
    * 🔴 В «МИКСЕ» НЕ ДОЛЖНО БЫТЬ ДВЕНАДЦАТИ ОДИНАКОВЫХ БУТЫЛОК.
    *
@@ -239,8 +234,15 @@ export const GOOD_SETS: { key: string; ru: string; en: string; icon: any; pool: 
    */
   { key: 'mix', ru: 'Микс', en: 'Mix', icon: 'apps', pool: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43],
     preview: [0, 9, 14, 3, 6, 32] },                       // по одному из каждой темы: напиток · еда · игрушка · молочка · фрукт · зверёк
-  { key: 'food', ru: 'Еда', en: 'Food', icon: 'fast-food', pool: [6, 7, 8, 9, 10, 11],
-    preview: [6, 9, 10, 7, 8, 11] },                       // банан · чипсы · хлеб · яблоко · шоколад · паста
+  /**
+   * 🔴 «ЕДА» ВЫРОСЛА С 6 ВИДОВ ДО 11 (24.12.2026, решение Дениса): шесть видов упирались в
+   * пул уже с шестого уровня, и дальше набор почти не становился труднее. Прежние шесть на
+   * месте; добавлены йогурт (5) и четыре предмета из своих же «Пар»: кекс, вишни, клубника,
+   * макаруны (44…47). `unlockPool: 6` держит порог открытия прежним (L6): по одиннадцати
+   * видам он уехал бы на L16, и набор отобрали бы у тех, кто уже в него играет.
+   */
+  { key: 'food', ru: 'Еда', en: 'Food', icon: 'fast-food', pool: [6, 7, 8, 9, 10, 11, 5, 44, 45, 46, 47], unlockPool: 6,
+    preview: [6, 44, 10, 45, 9, 47] },                     // банан · кекс · хлеб · вишни · чипсы · макаруны
   { key: 'drinks', ru: 'Напитки', en: 'Drinks', icon: 'wine', pool: [0, 1, 4, 12, 13, 2, 5, 3],
     preview: [0, 4, 13, 1, 12, 5] },                       // кола · сок · коктейль · лимонад · виноград · йогурт
   /**
@@ -373,7 +375,7 @@ export const GOOD_SET_POOL_SIZE = (key: string): number =>
 export function setUnlockLevel(key: string): number {
   const s = GOOD_SETS.find((x) => x.key === key);
   if (!s) return 1;
-  return s.pool.length >= WIDEST_POOL ? 1 : poolBitesAt(s.pool.length);
+  return s.pool.length >= WIDEST_POOL ? 1 : poolBitesAt(s.unlockPool ?? s.pool.length);
 }
 
 /**
@@ -563,36 +565,32 @@ export const SCROLL_FROM = 46;
  */
 
 /**
- * 🔴 ЗАДНИЕ РЯДЫ — С L52, В ПРОМЕЖУТКЕ МЕЖДУ ВИТРИНОЙ (46) И СХЛОПЫВАНИЕМ (56).
+ * 🔴 ЗАДНИЕ РЯДЫ — С L17 (24.12.2026, решение Дениса; прежде — с L52).
  *
- * 📍 Сначала стояло 51 — и это был бы МОЛЧАЛИВЫЙ СДВИГ: строгие уровни идут
- * каждый третий (51, 54, 57, 60…), задние ряды на них не появляются, и правило
- * обещало бы механику на уровень раньше, чем она приходит. Замер по
- * `backRowLevel` показал первое настоящее появление — L52; порог поставлен туда.
- * Ровно такое расхождение сторожит гейт «механика включается на том уровне, что
- * обещан правилом», и он бы это поймал.
- *
- * Порядок не случаен: сначала доска учится ЕЗДИТЬ (витрина), потом у неё
- * появляется ГЛУБИНА (задние ряды), и лишь потом она начинает МЕНЯТЬСЯ под
- * игроком (схлопывание). Каждая механика прибавляет по одному новому вопросу, а
- * не по два сразу.
+ * 📍 Повод: с 17-го уровня доска переставала расти — 3×6 ниш и 11 видов до самого 45-го.
+ * Замер (8 уровней 17…29, по 60 партий простого игрока): без второго ряда медиана 22 хода,
+ * две тройки за спиной — 25, четыре — 31, шесть — 35; проходимость во всех случаях 99–100 %.
  *
  * ⚠️ ЭТО НЕ «НАКРЫТЫЙ ТОВАР» (L14) И НЕ «СКРЫТАЯ ИНФОРМАЦИЯ» (L34). Там скрыт
  * ТИП: товар виден, стоит на месте, занимает высоту. Здесь скрыто САМО НАЛИЧИЕ —
  * ниша выглядит короче, чем есть.
  */
-export const BACK_FROM = 52;
+export const BACK_FROM = 17;
 
-/** Идёт ли на уровне задний ряд. Строгие пропускаются, как и у схлопывания. */
+/**
+ * Идёт ли на уровне задний ряд. Строгие пропускаются, как и у схлопывания. Уровни «уложись
+ * в ходы» — тоже: предел считается по видимой доске, а второй ряд прибавляет ходов до
+ * половины, и человек проигрывал бы тому, чего не видел (так же решено у «скрытых», §20.4).
+ */
 export function backRowLevel(L: number): boolean {
   const n = Math.max(1, Math.floor(L) || 1);
-  return n >= BACK_FROM && !strictPlacement(n);
+  return n >= BACK_FROM && !strictPlacement(n) && goalPlan(n).kind !== 'moves';
 }
 
-/** Сколько ниш получает задний ряд. Растёт медленно: глубина дороже ширины. */
+/** Сколько ниш получает задний ряд (в каждой — тройка): 2 с L17, 3 с L23, 4 с L29, 5 с L35, 6 с L41. */
 export function backRowCount(L: number): number {
   if (!backRowLevel(L)) return 0;
-  return Math.min(4, 1 + Math.floor((L - BACK_FROM) / 6));
+  return Math.min(6, 2 + Math.floor((L - BACK_FROM) / 6));
 }
 
 /**
@@ -620,9 +618,7 @@ export function backRowCount(L: number): number {
  * строгая». Треть лестницы с механикой — она заметна, но остаётся особенной;
  * на половине (порог 20) перестала бы ею быть.
  *
- * ⚠️ ЗАДНИЕ РЯДЫ (`BACK_FROM = 52`) НАМЕРЕННО ОСТАВЛЕНЫ НА МЕСТЕ. Порядок
- * механик теперь «схлопывание с 31, задние ряды с 52», и правило «по одному
- * новому вопросу за раз» соблюдено: между ними двадцать ступеней.
+ * Задние ряды с 24.12.2026 приходят раньше схлопывания: 17 против 31.
  */
 /**
  * 🔴 ЧИСЛО НАЗЫВАЕТ ПЕРВЫЙ УРОВЕНЬ, НА КОТОРОМ ЧЕЛОВЕК ВИДИТ СХЛОПЫВАНИЕ.
@@ -1360,7 +1356,23 @@ export function jokersForBoard(L: number, cells: readonly unknown[][]): boolean[
  * значит менять посреди партии, что именно заморожено, — и уровень может стать
  * нерешаемым, причём молча.
  */
-export const MOVING_FROM = 41;
+export const MOVING_FROM = 25;
+
+/* ───────────────── ЛИПКИЙ ТОВАР — десятая механика (24.12.2026) ─────────────────
+ *
+ * Самый дальний товар ниши приклеен: с места не берётся, к нему несут остальные два.
+ * Забирает выбор «где собирать тройку» — обычно её собирают там, где просторнее.
+ * Только без схлопывания (там ниши меняют номера) и не на «уложись в ходы» (лимит
+ * посчитан без него). Правило живёт в приложении (`GoodsBoard.stuck`).
+ */
+export const STICKY_FROM = 20;
+
+/** Сколько на уровне липких товаров. */
+export function stickyCount(L: number): number {
+  const свой = L === 20 || L === 23 || L === 27 || (L >= 30 && L % 6 === 0);
+  if (!свой || collapseLevel(L) || movingNiches(L) || goalPlan(L).kind === 'moves') return 0;
+  return L < 23 ? 1 : L < 36 ? 2 : 3;
+}
 
 /** Через сколько ходов ниши меняются местами. Чаще — шум, реже — незаметно. */
 export const MOVE_SHIFT_EVERY = 5;
@@ -1435,7 +1447,8 @@ export function poolForLevel(L: number, base: number[]): number[] {
 }
 
 export function movingNiches(L: number): boolean {
-  if (L < MOVING_FROM || (L - MOVING_FROM) % 3 !== 0) return false;
+  // До 41-го — четыре уровня поштучно, дальше прежний шаг «раз в три».
+  if (L < 41 ? ![25, 29, 32, 35].includes(L) : (L - 41) % 3 !== 0) return false;
   if (obstaclePlan(L).frozenRow) return false;
   /**
    * ⚠️ И НЕ НА ЦЕЛИ «ОСВОБОДИТЬ НИШИ». Она помечает КОНКРЕТНЫЕ ниши номерами
@@ -1496,6 +1509,7 @@ export const THRESHOLD_RULES: Record<string, string | null> = {
   JOKER_FROM: 'joker',
   MONO_FROM: 'mono',
   MOVING_FROM: 'moving',
+  STICKY_FROM: 'sticky',
   SCROLL_FROM: 'showcase',
   COLLAPSE_FROM: 'collapse',
   BACK_FROM: 'backrow',
@@ -1870,8 +1884,9 @@ export function revealUncovered(covered: Iterable<string>, cells: number[][]): s
  * Где лимита нет — types × 3: каждой тройке нужно до трёх перекладываний
  * (тот же расчёт, из которого лимит потом и строится).
  */
-export function moveReference(cfg: { moveLimit: number; types: number }): number {
-  return cfg.moveLimit > 0 ? cfg.moveLimit : Math.round(cfg.types * REF_PER_TYPE);
+export function moveReference(cfg: { moveLimit: number; types: number; depth?: number }): number {
+  // Тройки второго ряда — такие же тройки: без них три звезды стали бы недостижимы.
+  return cfg.moveLimit > 0 ? cfg.moveLimit : Math.round((cfg.types + (cfg.depth ?? 0)) * REF_PER_TYPE);
 }
 
 /**
@@ -2629,7 +2644,7 @@ export function levelCfg(L: number, poolSize: number, narrow = false) {
   const moveLimit = goal.kind === 'moves' && over > 0
     ? Math.max(Math.ceil(types * 2.6), types * 3 - over)
     : 0;
-  return { types, spares, moveLimit, cols, rows, slots, mask, obst, usable, goal };
+  return { types, spares, moveLimit, cols, rows, slots, mask, obst, usable, goal, depth: backRowCount(L) };
 }
 
 export function threeSame(cell: number[]): boolean { return cell.length === 3 && cell[0] === cell[1] && cell[1] === cell[2]; }
@@ -3115,30 +3130,23 @@ export function dealCollapse(L: number, pool: number[], narrow = false, attempts
       все = generate(pool, cfg.types, cfg.spares + подПрепятствия, cfg.slots, всеCaps);
     }
     /*
-     * 🔴 ЗАДНИЕ РЯДЫ СОБИРАЮТСЯ ПЕРЕСТАНОВКОЙ, А НЕ ДОБАВЛЕНИЕМ ТОВАРОВ.
+     * 🔴 ВТОРОЙ РЯД — ЭТО ДОБАВЛЕННЫЕ ТРОЙКИ, А НЕ ПЕРЕЕХАВШИЕ НИШИ (24.12.2026).
      *
-     * Соблазн был раздать «побольше и часть спрятать» — тогда мультимножество
-     * перестало бы совпадать с тем, что считает раздача, и решаемость пришлось
-     * бы доказывать заново для другого набора. Вместо этого содержимое
-     * НЕСКОЛЬКИХ ниш переезжает ЗА СПИНУ других, а сами они остаются пустыми:
-     * товаров ровно столько же, геометрия та же, а глубина появилась.
-     *
-     * ⚠️ Пустые ниши, оставшиеся от переезда, — это запас манёвра, и он гасит
-     * часть добавленной трудности. Так и задумано: глубина без места для манёвра
-     * делает уровень не сложнее, а неразрешимее.
+     * Прежде содержимое ниши переезжало за спину соседней. Ходов прибавлялось почти столько
+     * же, но ниша пустела: на L35 и L38 с четырьмя рядами шкаф стоял полупустым, и человек
+     * видел, что стало ПРОЩЕ. Теперь передний ряд полон, как раньше, а за спинами стоят
+     * целые тройки видов этой же доски. Товар по-прежнему кратен трём; решаемость доказывает
+     * тот же решатель на всей партии, вместе с очередью.
      */
-    const задних = backRowCount(L);
     const back: number[][] = все.map(() => []);
+    const задних = backRowCount(L);
     if (задних > 0) {
-      const полные = все.map((c, i) => ({ i, n: c.length })).filter((x) => x.n > 0).map((x) => x.i);
-      const принимающие = [...полные].reverse();
-      for (let k = 0; k < задних && k < Math.floor(полные.length / 2); k += 1) {
-        const откуда = полные[(seed + k) % полные.length] as number;
-        const куда = принимающие[(seed + k) % принимающие.length] as number;
-        if (откуда === куда || back[куда]!.length > 0 || все[откуда]!.length === 0) continue;
-        back[куда] = [...(все[откуда] as number[])];
-        все[откуда] = [];
-      }
+      const места = shuffle(все.map((c, i) => (c.length > 0 ? i : -1)).filter((i) => i >= 0)).slice(0, задних);
+      const виды = shuffle(Array.from(new Set(все.flat()))).slice(0, места.length);
+      let товар = shuffle(виды.flatMap((t) => [t, t, t]));
+      // Готовая тройка за спиной схлопнулась бы сама в тот миг, когда выйдет вперёд.
+      for (let k = 0; k < 40 && места.some((_, m) => tripleIn(товар.slice(m * CORE_TRIPLE, (m + 1) * CORE_TRIPLE)) !== null); k += 1) товар = shuffle(товар);
+      места.forEach((куда, m) => { back[куда] = товар.slice(m * CORE_TRIPLE, (m + 1) * CORE_TRIPLE); });
     }
     /*
      * 🔴 В ОЧЕРЕДЬ УХОДЯТ ПОЛКИ, КОТОРЫЕ НЕ ЛИШАЮТ ДОСКУ СПОСОБНОСТИ ЗАКРЫВАТЬСЯ.
@@ -3175,15 +3183,19 @@ export function dealCollapse(L: number, pool: number[], narrow = false, attempts
      * наборе 2 → 12 уровней из 100. Длина очереди — это ОСЬ ТРУДНОСТИ, а
      * содержимое полки — приправа; менять первое на второе невыгодно.
      */
-    const сТоваром = все.map((_, i) => i).filter((i) => все[i]!.length > 0);
+    // Ниша со вторым рядом в очередь не идёт: полка уезжает без спины, и её товары пропали бы.
+    const сТоваром = все.map((_, i) => i).filter((i) => все[i]!.length > 0 && back[i]!.length === 0);
     const просторные = сТоваром.filter((i) => (всеCaps[i] ?? CAP) > CORE_TRIPLE);
     const обычные = сТоваром.filter((i) => (всеCaps[i] ?? CAP) <= CORE_TRIPLE);
     const пустые = все.map((_, i) => i).filter((i) => все[i]!.length === 0);
-    const кандидаты = [...просторные, ...обычные, ...пустые];
-    const начало = seed % Math.max(1, кандидаты.length);
+    // Разные места старта — только среди полок с товаром: пустые идут последними, иначе сдвиг
+    // приводил в очередь пустое место, и свободных ниш выходило то больше, то меньше.
+    const полки = [...просторные, ...обычные];
+    const начало = полки.length > 0 ? seed % полки.length : 0;
+    const кандидаты = [...полки.slice(начало), ...полки.slice(0, начало), ...пустые];
     const вОчередь = new Set<number>();
     for (let k = 0; k < сколькоВОчередь && k < кандидаты.length; k += 1) {
-      вОчередь.add(кандидаты[(начало + k) % кандидаты.length] as number);
+      вОчередь.add(кандидаты[k] as number);
     }
     /*
      * 🔴 ПОЛКА УХОДИТ В ОЧЕРЕДЬ, А МЕСТО ОСТАЁТСЯ НА ДОСКЕ ПУСТЫМ.

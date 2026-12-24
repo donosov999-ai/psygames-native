@@ -45,11 +45,15 @@ class GoodsField extends StatelessWidget {
     required this.onDrop,
     this.motion,
     this.interactive = true,
+    this.scrollTick = 0,
   });
 
   final GoodsLevel level;
   final GoodsMotion? motion;
   final bool interactive;
+
+  /// Растёт на каждый сдвиг полки со стрелкой.
+  final int scrollTick;
   final GoodsBoard board;
   final double fieldHeight;
 
@@ -117,7 +121,13 @@ class GoodsField extends StatelessWidget {
             children: [
               for (var r = 0; r < level.rows; r += 1) ...[
                 if (r > 0) SizedBox(height: GsLayout.shelfGap.toDouble()),
-                Row(
+                DecoratedBox(
+                  // Полка со стрелкой — одной лентой: видно, что ниши едут вместе.
+                  decoration: BoxDecoration(
+                    color: r == level.scrollRow ? Colors.amber.shade700 : null,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     for (var col = 0; col < level.cols; col += 1) ...[
@@ -140,6 +150,8 @@ class GoodsField extends StatelessWidget {
                                 goal: level.goal,
                                 obstacle: i < obstacles.length ? obstacles[i] : null,
                                 frozen: frozenRow != null && r == frozenRow,
+                                scrolls: r == level.scrollRow,
+                                scrollTick: scrollTick,
                                 covered: covered,
                                 selection: selection,
                                 canDrop: canDrop,
@@ -153,7 +165,7 @@ class GoodsField extends StatelessWidget {
                       ),
                     ],
                   ],
-                ),
+                )),
               ],
             ],
           ),
@@ -195,7 +207,12 @@ class _Niche extends StatelessWidget {
     required this.onDrop,
     this.motion,
     required this.interactive,
+    required this.scrolls,
+    required this.scrollTick,
   });
+
+  final bool scrolls;
+  final int scrollTick;
 
   final int index;
   final GoodsMotion? motion;
@@ -318,7 +335,10 @@ class _Niche extends StatelessWidget {
                         ],
                       ),
                     ),
-                  _Stack(
+                  _Belt(
+                    tick: scrolls && obstacle == null ? scrollTick : 0,
+                    child: _Stack(
+                    stuck: board.stuck.contains(index),
                     motion: motion,
                     niche: index,
                     cell: cell,
@@ -328,7 +348,15 @@ class _Niche extends StatelessWidget {
                     selection: selection,
                     enabled: interactive && obstacle == null && !frozen,
                     onPick: onPickItem,
-                  ),
+                  )),
+                  // Полка едет вправо после каждого хода — видно до первого из них.
+                  if (scrolls && obstacle == null)
+                    Positioned(
+                      top: 2,
+                      left: 3,
+                      child: Icon(Icons.keyboard_double_arrow_right,
+                          key: Key('goods-belt-$index'), size: 22, color: Colors.amberAccent),
+                    ),
                   // Сколько влезет — видно до хода. Со смешанной ёмкостью ниши
                   // выглядят одинаково, и вместимость узнавалась бы угадайкой.
                   if (mixedCaps)
@@ -430,7 +458,10 @@ class _Stack extends StatelessWidget {
     required this.enabled,
     required this.onPick,
     this.motion,
+    this.stuck = false,
   });
+
+  final bool stuck;
 
   final int niche;
   final GoodsMotion? motion;
@@ -468,6 +499,7 @@ class _Stack extends StatelessWidget {
           hiddenLevel: hiddenLevel,
           selected: selected,
           enabled: enabled,
+          stuck: stuck && k == 0,
           animateSelection: motion?.enabled ?? false,
           onPick: onPick,
         ))),
@@ -502,7 +534,11 @@ class _Item extends StatelessWidget {
     required this.enabled,
     required this.onPick,
     this.animateSelection = false,
+    this.stuck = false,
   });
+
+  /// Приклеен: на касание отвечает, но не берётся и не тянется.
+  final bool stuck;
 
   final GoodsPick pick;
   final bool animateSelection;
@@ -565,13 +601,14 @@ class _Item extends StatelessWidget {
           width: 2,
         ),
       ),
-      child: selected && animateSelection
+      child: stuck ? _Glued(key: Key('goods-stuck-${pick.cell}'), child: face) : selected && animateSelection
           ? face.animate().scale(begin: const Offset(1, 1), end: const Offset(1.06, 1.06), duration: 120.ms)
               .shake(rotation: .035, duration: 180.ms, hz: 2)
           : face,
     );
 
     if (!enabled) return body;
+    if (stuck) return GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onPick(pick), child: body);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -587,6 +624,55 @@ class _Item extends StatelessWidget {
         childWhenDragging: Opacity(opacity: 0.2, child: body),
         child: body,
       ),
+    );
+  }
+}
+
+/// Липкий товар: янтарная лужица под ним и кнопка-гвоздик сверху.
+class _Glued extends StatelessWidget {
+  const _Glued({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          FractionallySizedBox(
+            widthFactor: 1,
+            heightFactor: 0.3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.amber.shade700.withValues(alpha: 0.9),
+                borderRadius: const BorderRadius.vertical(top: Radius.elliptical(40, 24), bottom: Radius.circular(5)),
+              ),
+            ),
+          ),
+          child,
+          const Positioned(
+            top: 0,
+            left: 0,
+            child: Icon(Icons.push_pin, size: 18, color: Colors.amberAccent),
+          ),
+        ],
+      );
+}
+
+/// Въезд содержимого слева, когда полка со стрелкой сдвинулась. Край ниши его обрезает.
+class _Belt extends StatelessWidget {
+  const _Belt({required this.tick, required this.child});
+  final int tick;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tick == 0 || MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('goods-belt-tick-$tick'),
+      tween: Tween(begin: -1, end: 0),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (_, x, child) => FractionalTranslation(translation: Offset(x, 0), child: child),
+      child: child,
     );
   }
 }

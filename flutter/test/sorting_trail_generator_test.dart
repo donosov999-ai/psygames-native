@@ -17,7 +17,7 @@ void main() {
   final published = (read(sortingTrailAsset)['steps'] as List).cast<TrailRow>();
 
   Map<String, TrailRow> changeGoods(void Function(List<TrailRow>) change) {
-    final source = catalogs['goods_sort.json']!;
+    final source = catalogs['goods_sort_trail.json']!;
     final levels = [
       for (final level in (source['levels'] as List).cast<TrailRow>())
         {...level},
@@ -25,7 +25,7 @@ void main() {
     change(levels);
     return {
       ...catalogs,
-      'goods_sort.json': {...source, 'levels': levels},
+      'goods_sort_trail.json': {...source, 'levels': levels},
     };
   }
 
@@ -46,7 +46,7 @@ void main() {
       final expanded = changeGoods((rows) {
         rows.add({...rows.first, 'level': rows.length + 1});
       });
-      final newLevel = (expanded['goods_sort.json']!['levels'] as List).length;
+      final newLevel = (expanded['goods_sort_trail.json']!['levels'] as List).length;
       final results = sortingTrailRows(hubs, expanded, published: published);
       expect(results.take(published.length), published);
       expect(results.skip(published.length).map((row) => row['taskId']), [

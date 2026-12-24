@@ -69,7 +69,8 @@ void main() {
   testWidgets('🔴 ход засчитывается ТАПОМ: товар уезжает в пустую нишу', (tester) async {
     await _boot(tester, state);
     await _tapMove(tester, 'item-5-1', 1);   // 37 из пятой ниши в пустую вторую
-    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsNothing,
+        reason: 'обычный ход — не достижение: галочка только за тройку');
     expect(find.byKey(const ValueKey('item-1-0')), findsOneWidget,
         reason: 'товар обязан появиться в нише-цели');
     expect(find.byKey(const ValueKey('item-5-1')), findsNothing, reason: 'и исчезнуть из прежней');
@@ -98,6 +99,8 @@ void main() {
     expect(find.byKey(const ValueKey('item-2-0')), findsNothing,
         reason: 'тройка обязана исчезнуть, ниша — опустеть');
     expect(find.text('50'), findsWidgets, reason: 'очки за собранную тройку');
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget,
+        reason: 'собранная тройка — галочка');
     expect(find.text('1'), findsWidgets, reason: 'ход сделан один');
   });
 

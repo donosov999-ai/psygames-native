@@ -18,7 +18,7 @@ void main(List<String> args) => syncTrailManifest(
     final modes = _read('puzzles/modes.json');
     final stock = [
       ('nut-sort', _read('levels/sort_tubes.json')['levels'] as List),
-      ('pizza-sort', _read('levels/cake_sort.json')['levels'] as List),
+      ('pizza-sort', _read('levels/cake_sort_trail.json')['levels'] as List),
     ];
     final sources = <List<TrailRow>>[
       for (final (slug, levels) in stock)

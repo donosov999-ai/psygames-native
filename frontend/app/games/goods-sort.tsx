@@ -199,6 +199,11 @@ const GOOD_SPRITES = [
   require('../../assets/images/goods/good41.webp'), // китёнок
   require('../../assets/images/goods/good42.webp'), // лягушонок
   require('../../assets/images/goods/good43.webp'), // динозаврик
+  // «Еда», 24.12.2026: предметы из «Пар» (набор pairs_coz) — рисовать заново не понадобилось.
+  require('../../assets/images/goods/good44.webp'), // кекс
+  require('../../assets/images/goods/good45.webp'), // вишни
+  require('../../assets/images/goods/good46.webp'), // клубника
+  require('../../assets/images/goods/good47.webp'), // макаруны
 ];
 
 /* ───────────────── когда набор ОТКРЫВАЕТСЯ (вывод, а не назначение) ─────────────────

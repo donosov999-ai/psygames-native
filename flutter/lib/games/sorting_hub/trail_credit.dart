@@ -32,8 +32,21 @@ Future<Map<String, Object?>> _catalog(String asset) async =>
       (raw) async => (jsonDecode(raw) as Map).cast<String, Object?>(),
     );
 
-TrailSourceKey? _source(SortingTrailBank bank, int level) {
-  final catalog = _catalogs['assets/levels/${bank.asset}'];
+Future<void> _loadBank(SortingTrailBank bank) async {
+  await _catalog('assets/levels/${bank.asset}');
+  if (bank.personalAsset case final own?) await _catalog('assets/levels/$own');
+}
+
+/// Источник уровня, если в личной лестнице стоит та же доска, что и в тропе.
+TrailSourceKey? _sharedSource(SortingTrailBank bank, int level) {
+  final source = _source(bank, level);
+  final own = bank.personalAsset;
+  if (own == null || source == null) return source;
+  return source == _source(bank, level, asset: own) ? source : null;
+}
+
+TrailSourceKey? _source(SortingTrailBank bank, int level, {String? asset}) {
+  final catalog = _catalogs['assets/levels/${asset ?? bank.asset}'];
   if (catalog == null) return null;
   final reference = bank.stockRef(
     actualMode: bank.modeId,
@@ -52,6 +65,8 @@ Future<TrailCreditService> _register(SharedState state) async {
     final index = await _catalog(sortingTrailAsset);
     final tasks = <TrailTask>[];
     final allowed = <TrailSourceKey>{};
+    // Доска личной лестницы другая: шаг помнит свои звёзды, но лестнице их не пишет.
+    final trailOnly = <TrailSourceKey>{};
     for (final row in (index['steps'] as List).cast<Map<String, Object?>>()) {
       final candidate = SortingTrailSourceCredit.fromTask(row);
       TrailSourceKey? source;
@@ -62,11 +77,12 @@ Future<TrailCreditService> _register(SharedState state) async {
         // Goods stores one star map for all of its sets and layouts.
         // Do not write a narrow Mix win into a different personal board.
         if (bank != SortingTrailBank.goods) {
-          await _catalog('assets/levels/${bank.asset}');
+          await _loadBank(bank);
           final actual = _source(bank, candidate.source.sourceLevelId);
           if (actual == _key(candidate.source)) {
             source = actual;
             allowed.add(actual!);
+            if (_sharedSource(bank, candidate.source.sourceLevelId) == null) trailOnly.add(actual);
           }
         }
       }
@@ -79,6 +95,7 @@ Future<TrailCreditService> _register(SharedState state) async {
         if (!allowed.contains(source)) {
           throw StateError('Unknown sorting source');
         }
+        if (trailOnly.contains(source)) return;
         final store = SharedLevelStore(state, profile: profile);
         final level = int.parse(source.sourceLevelId);
         final stars = await store.readStars(source.gameId);
@@ -111,7 +128,7 @@ SortingVictory? captureSortingVictory(
   if (guest == null && !ordinary) return null;
   return (result) async {
     if (result.level != actualLevel || state.activeProfile != profile) return;
-    final source = _source(bank, actualLevel);
+    final source = guest != null ? _source(bank, actualLevel) : _sharedSource(bank, actualLevel);
     if (source == null || state.activeProfile != profile || !context.mounted) {
       return;
     }
@@ -141,7 +158,7 @@ Future<void> recoverSortingPersonalLevel(
   try {
     // Load and validate the source with the board, never during the result.
     // A guest or an unfinished personal round still needs this identity.
-    await _catalog('assets/levels/${bank.asset}');
+    await _loadBank(bank);
     if (GamePreset.isPreset ||
         GamePreset.isTransit ||
         ladder.isReplay ||
@@ -153,7 +170,7 @@ Future<void> recoverSortingPersonalLevel(
     final original = ladder.level;
     var level = original;
     while (level < ladder.maxLevel) {
-      final source = _source(bank, level);
+      final source = _sharedSource(bank, level);
       if (source == null || !service.hasSourceVictory(profile, source)) break;
       level++;
     }

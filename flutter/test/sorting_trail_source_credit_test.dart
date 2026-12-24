@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,7 +58,9 @@ void main() {
       final data = await bankData(bank);
       final raw = jsonEncode(data);
       final narrow = GoodsLevelSet.fromJsonString(raw, width: 390).byLevel(1);
-      final wide = GoodsLevelSet.fromJsonString(raw, width: 800).byLevel(1);
+      // Широкая сетка есть только у личной лестницы: доски тропы — узкие, отдельным файлом.
+      final wide = GoodsLevelSet.fromJsonString(
+        File('assets/levels/goods_sort.json').readAsStringSync(), width: 800).byLevel(1);
       expect(narrow.cells, isNot(equals(wide.cells)));
       final step = SortingTrailSourceCredit.fromTask(task(bank, 1))!;
       for (final mode in ['mix/wide', 'food/narrow', 'food/wide', 'mix']) {
