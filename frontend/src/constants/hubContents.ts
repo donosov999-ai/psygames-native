@@ -86,6 +86,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
       descKey: 'suitePositionsDesc',
       suiteId: 'suite_positions',
     },
+    { route: '/games/quick-count', icon: 'locate', nameKey: 'quickCount', descKey: 'quickCountDesc' },
     /**
      * Три «охвата с нагрузкой» — добавлены 04.09.2026. Отличие от первых трёх в том,
      * что запоминать приходится НЕ в тишине: между стимулами человек читает, слушает
@@ -490,9 +491,7 @@ export type ЭлементХаба = string | {
 
 const movedOwners: Readonly<Record<string, string>> = movedPuzzleHubs;
 
-export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
-  '/games/quick-count': '/games/corsi',
-};
+export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {};
 
 /** Saved playlists can still name a card under its former hub. Keep its
  * inclusion and descriptor, but never display it in both hubs. */

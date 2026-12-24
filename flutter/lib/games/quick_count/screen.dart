@@ -12,7 +12,6 @@ import '../../shell/l10n.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
-import '../../shell/hub_screen.dart' show HubCardTap;
 import '../../shell/lesson.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/level_ladder.dart';
@@ -513,12 +512,6 @@ class _QuickCountScreenState extends State<QuickCountScreen>
         summary: quickCountSetupSummary(level),
         rules: L.t('qcIntro'),
         settings: [
-          TextButton.icon(
-            key: const Key('quick-count-back-to-corsi'),
-            onPressed: () => Navigator.of(context).pop(const HubCardTap('/games/corsi', replace: true)),
-            icon: const Icon(Icons.grid_on),
-            label: Text(L.t('corsi')),
-          ),
           if (_decoys)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
