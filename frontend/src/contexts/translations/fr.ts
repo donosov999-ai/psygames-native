@@ -2324,7 +2324,6 @@ const t: Record<string, string> = {
   "cakePlace": "Placer les assiettes",
   "cakePlaceDesc": "Pose les assiettes côte à côte : les parts identiques se rejoignent",
   "cakePlaceIntroDesc": "Pose une assiette de ta main sur une place libre : fais-la glisser, ou touche l’assiette puis la place. Les parts identiques des assiettes voisines vont d’elles-mêmes vers celle qui en a le plus. Six parts identiques font un gâteau et libèrent la place. Termine assez de gâteaux avant que la table soit pleine ou qu’il n’y ait plus d’assiettes.",
-  "cakePlacePlate": "Assiette",
   "cakePlaceGoal": "Gâteaux",
   "cakePlaceLeft": "Assiettes",
   "cakePlaceFull": "Plus de place",

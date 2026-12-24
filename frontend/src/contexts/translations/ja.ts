@@ -2323,7 +2323,6 @@ const t: Record<string, string> = {
   "cakePlace": "お皿ならべ",
   "cakePlaceDesc": "お皿を隣に置くと、同じひと切れが集まります",
   "cakePlaceIntroDesc": "手札のお皿を空いている場所に置きます。ドラッグするか、お皿を押してから場所を押してください。隣り合うお皿の同じひと切れは、多いほうのお皿へ自動で集まります。同じものが六つそろうとケーキが完成し、場所が空きます。テーブルが埋まるかお皿がなくなる前に、必要な数のケーキを作りましょう。",
-  "cakePlacePlate": "お皿",
   "cakePlaceGoal": "ケーキ",
   "cakePlaceLeft": "お皿",
   "cakePlaceFull": "置く場所がありません",

@@ -433,7 +433,7 @@
 "cakePlaceFull":"No room left",
 "cakePlaceGoal":"Cakes",
 "cakePlaceLeft":"Plates",
-"cakePlacePlate":"Plate",
+"cakePlate":"Plate",
 "cakeSort":"Cake Sort",
 "cakeSortDesc":"Gather a circle of six matching slices",
 "cakeSortIntroDesc":"Drag a cake slice from one plate to another — or tap the slice, then the plate. A slice only goes onto its own flavour or onto an empty spot. Complete a full circle of six matching slices and the plate leaves, freeing the spot. Some plates wait in a queue and come out by themselves as soon as a spot opens: the queue is finite and shown in the header. That is the whole task — free up space in good time instead of piling a mix onto every plate.",

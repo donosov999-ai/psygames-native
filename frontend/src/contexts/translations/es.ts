@@ -2329,7 +2329,6 @@ const t: Record<string, string> = {
   "cakePlace": "Colocar platos",
   "cakePlaceDesc": "Pon platos juntos y las porciones iguales se reunirán",
   "cakePlaceIntroDesc": "Pon un plato de la mano en un sitio libre: arrástralo o toca el plato y luego el sitio. Las porciones iguales de platos vecinos pasan solas al plato que tiene más. Seis iguales forman una tarta y dejan libre el sitio. Completa las tartas necesarias antes de que se llene la mesa o se acaben los platos.",
-  "cakePlacePlate": "Plato",
   "cakePlaceGoal": "Tartas",
   "cakePlaceLeft": "Platos",
   "cakePlaceFull": "No queda sitio",

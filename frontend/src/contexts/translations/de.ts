@@ -2329,7 +2329,6 @@ const t: Record<string, string> = {
   "cakePlace": "Teller stellen",
   "cakePlaceDesc": "Stell Teller nebeneinander – gleiche Stücke finden sich",
   "cakePlaceIntroDesc": "Stell einen Teller aus der Hand auf einen freien Platz: zieh ihn oder tippe erst auf den Teller, dann auf den Platz. Gleiche Stücke benachbarter Teller wandern von selbst dorthin, wo mehr davon liegen. Sechs gleiche ergeben eine Torte und machen den Platz frei. Schaffe genug Torten, bevor der Tisch voll ist oder die Teller ausgehen.",
-  "cakePlacePlate": "Teller",
   "cakePlaceGoal": "Torten",
   "cakePlaceLeft": "Teller",
   "cakePlaceFull": "Kein Platz mehr",

@@ -141,7 +141,7 @@ class PlaceTable extends StatelessWidget {
     return Semantics(
       button: true,
       selected: picked,
-      label: '${L.t('cakePlacePlate')} ${slot + 1}',
+      label: '${L.t('cakePlate')} ${slot + 1}',
       child: GestureDetector(
         key: key,
         onTap: () => select(slot),

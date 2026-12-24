@@ -433,7 +433,7 @@
 "cakePlaceFull":"Plus de place",
 "cakePlaceGoal":"Gâteaux",
 "cakePlaceLeft":"Assiettes",
-"cakePlacePlate":"Assiette",
+"cakePlate":"Assiette",
 "cakeSort":"Gâteaux",
 "cakeSortDesc":"Réunis un cercle de six parts identiques",
 "cakeSortIntroDesc":"Fais glisser une part de gâteau d’une assiette à l’autre, ou touche la part puis l’assiette. Elle ne se pose que sur son propre parfum ou sur une place libre. Un cercle complet de six parts identiques, et l’assiette s’en va en libérant la place. Certaines assiettes attendent dans une file et sortent d’elles-mêmes dès qu’une place se libère : la file est finie et s’affiche en haut. Tout est là — libérer la place à temps plutôt que d’entasser un mélange sur chaque assiette.",
