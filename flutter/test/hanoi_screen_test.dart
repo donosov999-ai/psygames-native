@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/hanoi/board.dart';
+import 'package:psygames_flutter/games/hanoi/model.dart';
+import 'package:psygames_flutter/games/hanoi/puzzle.dart';
 import 'package:psygames_flutter/games/hanoi/screen.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,6 +98,34 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
     expect(_pegs(tester)[2], [1], reason: 'перетаскивание обязано давать тот же ход, что и тап');
+  });
+
+  testWidgets('🔴 диск берётся за ВЕСЬ стержень, мимо самого диска (отзыв 7cf8938d)', (tester) async {
+    await _boot(tester, state);
+    final peg = tester.getRect(find.byKey(const ValueKey('peg-0')));
+    final disc = tester.getRect(find.byKey(const ValueKey('disc-0-1')));
+    final from = Offset(peg.left + 6, peg.bottom - 10);   // край стержня, ниже верхнего диска
+    expect(disc.contains(from), isFalse, reason: 'премиса: палец не на верхнем диске');
+    final g = await tester.startGesture(from);
+    await g.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await g.moveTo(tester.getCenter(find.byKey(const ValueKey('peg-2'))));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(_pegs(tester)[2], [1], reason: 'взялись за стержень — едет его верхний диск');
+  });
+
+  testWidgets('🔴 уровень с разложенными дисками: минимум в шапке — от стартовой доски', (tester) async {
+    SharedPreferences.setMockInitialValues({'psygames_hanoi_level_nzt48': '31', 'psygames_rulehint_hanoi_scatter': '1'});
+    await _boot(tester, await SharedState.open());
+    final min = levelParams(31).minimum;
+    expect(_pegs(tester), HanoiState.start(31).pegs);
+    expect(find.text('0/$min'), findsOneWidget);
+    final first = hanoiRoute(HanoiState.start(31)).first;
+    await _tapMove(tester, first.from, first.to);
+    expect(find.text('1/$min'), findsOneWidget, reason: 'минимум считается от старта, а не от текущей доски');
+    await tester.pumpAndSettle();
   });
 
   testWidgets('🔴 ИТОГ ПАРТИИ НАЗЫВАЕТСЯ ЧИСЛОМ — жалоба «непонятно, что ты молодец»', (tester) async {

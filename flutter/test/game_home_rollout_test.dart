@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/goods_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/sets.dart';
 import 'package:psygames_flutter/games/hanoi/board.dart';
+import 'package:psygames_flutter/games/hanoi/model.dart' show levelParams;
 import 'package:psygames_flutter/games/kids_sort/screen.dart' show KidsSortSetupField;
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
@@ -480,7 +481,7 @@ void main() {
       if (preview is HanoiBoard) {
         final live = t.widget<HanoiBoard>(board);
         expect(live.state.pegs, preview.state.pegs);
-        expect(live.state.discs, 8);
+        expect(live.state.discs, levelParams(8).discs);
         expect(live.onDrop, isNotNull);
       } else {
         final demo = preview as TolBoard;

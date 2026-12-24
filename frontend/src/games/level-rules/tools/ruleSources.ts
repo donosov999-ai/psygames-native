@@ -54,6 +54,7 @@ export function ruleSources(): RuleSource[] {
   const товары = require('@/src/games/goods-sort/core/level');
   const отличия = require('@/src/games/find-differences/core/levelRules');
   const зрительный = require('@/src/games/visual-search/core/nativeRules');
+  const ханой = require('@/src/games/hanoi/nativeRules');
   const сет = require('@/src/games/set-game/core/nativeRules');
   const шульте = require('@/src/games/schulte/core/levelRules');
   const маджонг = require('@/src/games/mahjong/nativeRules');
@@ -71,7 +72,8 @@ export function ruleSources(): RuleSource[] {
     s(['digit_span'], игра('digit-span').DS_RULES),
     s(['find_differences'], отличия.FD_RULES),
     { ids: ['goods_sort'], rulesAt: товары.gsRulesForLevel },
-    s(['hanoi'], игра('hanoi').HN_RULES),
+    // Лестница приложения своя (отзыв d0df6377): веб-правила сюда не идут.
+    s(['hanoi'], ханой.HN_NATIVE_RULES),
     s(['kids_sort'], nativeOnly.KIDS_SORT_RULES),
     s(['listening_span'], игра('listening-span').LISTENINGSPAN_RULES),
     // Веб-правила первыми, нативные следом: на 29-м и выше действует последнее подошедшее.
