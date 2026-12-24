@@ -14,7 +14,7 @@ const _tracks = [
   ('goods-sort', 'goods_sort_trail.json', {'set': 'mix', 'layout': 'narrow'}),
   ('water-sort', 'sort_tubes.json', {'skin': 'water'}),
   ('ball-sort', 'sort_tubes.json', {'skin': 'balls'}),
-  ('cake-sort', 'cake_sort.json', {'skin': 'cake'}),
+  ('cake-sort', 'cake_sort_trail.json', {'skin': 'cake'}),
   ('tower-london', 'tower_london.json', {'rounds': 'stock'}),
 ];
 const _intro = [

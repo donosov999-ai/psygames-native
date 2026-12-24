@@ -127,6 +127,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
   }
 
   Future<void> _boot() async {
+    final trail = GamePreset.str('ladderGame').endsWith('_hub_trail');
     /*
      * 🔴 РЕШЕНИЯ ЗАПИСАНЫ, А НЕ ИЩУТСЯ. У тортов ветвление такое, что поиск пути на
      * телефоне стоит секунды: замер веб-стороны — L10 (102 продолжения) 24 954 мс,
@@ -136,7 +137,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
      * решение, а не «поиск что-то нашёл».
      */
     try {
-      final bytes = await rootBundle.load('assets/levels/cake_solutions.json');
+      final bytes = await rootBundle.load('assets/levels/cake_solutions${trail ? '_trail' : ''}.json');
       final sol = jsonDecode(utf8.decode(bytes.buffer.asUint8List(
         bytes.offsetInBytes, bytes.lengthInBytes,
       ))) as Map<String, dynamic>;
@@ -146,7 +147,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
     } catch (_) {
       // Решений нет — кнопки разбора не будет; играть это не мешает.
     }
-    final bank = await loadCakeLevelBank();
+    final bank = await loadCakeLevelBank(trail: trail);
     await _ladder.load();
     await recoverSortingPersonalLevel(widget.state, _creditProfile, _creditBank, _ladder);
     if (!mounted) return;
