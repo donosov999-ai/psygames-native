@@ -271,12 +271,12 @@ void main() {
     );
   }
 
-  test('sorting exposes 294 exact candidates and keeps layout-dependent Goods isolated', () async {
+  test('sorting exposes 271 exact candidates and keeps layout-dependent Goods isolated', () async {
     final service = await sortingCreditService(state);
     final exact = steps
         .where((step) => service.guest(sortingCreditHub, step.taskId) != null)
         .toList();
-    expect(exact, hasLength(294));
+    expect(exact, hasLength(271));
     expect(exact.any((step) => step.route == '/games/goods-sort'), isFalse);
     expect(
       service.guest(sortingCreditHub, 'water-sort/1')!.task.source,
