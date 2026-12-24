@@ -60,6 +60,7 @@ abstract final class StandaloneGameHomes {
     '/games/nut-sort',
     '/games/cake-sort',
     '/games/pizza-sort',
+    '/games/cake-place',
     '/games/hanoi',
     '/games/tower-london',
     '/games/puzzles?mode=Flood',

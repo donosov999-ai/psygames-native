@@ -339,6 +339,8 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/nut-sort', icon: 'settings', nameKey: 'nutSort', descKey: 'nutSortDesc' },
     { route: '/games/cake-sort', icon: 'cafe', nameKey: 'cakeSort', descKey: 'cakeSortDesc' },
     { route: '/games/pizza-sort', icon: 'pizza', nameKey: 'pizzaSort', descKey: 'pizzaSortDesc' },
+    // «Расстановка» (24.12.2026): только нативный экран, `flutter/lib/games/cake_place`.
+    { route: '/games/cake-place', icon: 'grid', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
     /**
      * 🔴 БАШНИ ВЛИТЫ СЮДА ЦЕЛИКОМ (решение Дениса 06.09.2026: «всё, что в хабе
      * башни, переносим в сортировку, ханой и лондонская тоже»).

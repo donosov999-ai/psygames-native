@@ -104,7 +104,7 @@
 - **Корректура: фокус** — `/games/proofreading`
 - **Кто спрятался?** — `/games/hidden-character`
 
-### Сортировка · `/games/sorting-hub` — 13
+### Сортировка · `/games/sorting-hub` — 14
 
 - **Сортировка товаров** — `/games/goods-sort`
 - **Пробирки** — `/games/water-sort`
@@ -112,6 +112,7 @@
 - **Сортировка гаек** — `/games/nut-sort`
 - **Торты** — `/games/cake-sort`
 - **Пицца** — `/games/pizza-sort`
+- **Расстановка** — `/games/cake-place`
 - **Ханойская башня** — `/games/hanoi`
 - **Башня Лондона** — `/games/tower-london`
 - **Косынка** — `/games/card-solitaire`

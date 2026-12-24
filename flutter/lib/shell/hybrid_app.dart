@@ -59,6 +59,7 @@ import '../games/fractal/screen.dart';
 import '../games/goods_sort/screen.dart';
 import '../games/sort_tubes/board.dart' show TubeSkin;
 import '../games/cake_sort/board.dart' show CakeSkin;
+import '../games/cake_place/screen.dart';
 import '../games/cake_sort/screen.dart';
 import '../games/hanoi/screen.dart';
 import '../games/tower_london/screen.dart';
@@ -512,6 +513,8 @@ class HybridApp extends StatefulWidget {
       title: L.t('pizzaSort'),
       skin: CakeSkin.pizza,
     ),
+    // «Расстановка» (24.12.2026): тарелки ставят на стол, экран только нативный.
+    '/games/cake-place': (s) => CakePlaceScreen(state: s),
     '/games/hanoi': (s) => HanoiScreen(state: s),
     '/games/tower-london': (s) => TowerLondonScreen(state: s),
     // MindLab (решение Дениса 30.09.2026): только нативные, веб-двойника у них нет.
