@@ -908,8 +908,14 @@ void main() {
       await _waitFor(t, () => state.get(level) == '${position + 1}');
       final saved =
           jsonDecode(state.get(sudokuTrailOrderKey(_profile))!) as List;
-      expect(saved.take(plan.steps.length), jsonDecode(order));
-      expect(saved, expanded.steps.map((step) => step.toJson()).toList());
+      expect(saved.take(position), (jsonDecode(order) as List).take(position));
+      expect(
+        saved,
+        expanded
+            .orderForProfile(previousOrder: plan.steps, reached: position)
+            .map((step) => step.toJson())
+            .toList(),
+      );
     },
     skip: !enabled,
   );
@@ -962,7 +968,9 @@ void main() {
       await t.pump(LevelTransition.closeDelay);
       await _waitFor(t, () => state.get(level) == '${position + 1}');
       expect(adapter.starsFor(_profile, binding.source!), 3);
-      expect(state.get(sudokuTrailOrderKey(_profile)), order);
+      final saved =
+          jsonDecode(state.get(sudokuTrailOrderKey(_profile))!) as List;
+      expect(saved.take(position), (jsonDecode(order) as List).take(position));
     },
     skip: !enabled,
   );
