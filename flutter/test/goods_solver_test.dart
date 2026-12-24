@@ -342,6 +342,7 @@ void main() {
           (p.board.back ?? const <List<int>>[]).fold<int>(0, (n, b) => n + b.length),
           p.obstacles.map((o) => o == null ? '-' : '${o.kind}${o.movesLeft}').join(),
           p.frozenRow,
+          p.board.stuck.join(','),
         ].join('#');
 
     // Наборов шесть, и у каждого своя выгрузка уровней: профиль играет своим
@@ -378,7 +379,8 @@ void main() {
             break;
           }
           final type = play.board.cells[m.from].last;
-          if (last != null && m.from == last.to && m.to == last.from && type == lastType) {
+          final belt = play.scrollShift(play.board, play.obstacles);
+          if (last != null && m.from == (belt[last.to] ?? last.to) && m.to == (belt[last.from] ?? last.from) && type == lastType) {
             bad.add('L$lv, шаг $steps: тот же товар назад, ${m.from}→${m.to}');
           }
           final next = play.moveTopOf(m.from, m.to);

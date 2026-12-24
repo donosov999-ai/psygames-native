@@ -195,6 +195,9 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   bool get _owned => GamePreset.isWarmup || GamePreset.isTransit;
   bool get _undoable => _history.isNotEmpty && (!_won || _resultFuture == null || _recordedLoss);
   int _deal = 0;
+
+  /// Сколько раз ехала полка со стрелкой: от него запускается её движение на экране.
+  int _scrollTick = 0;
   final List<_Snapshot> _history = [];
 
   @override
@@ -381,6 +384,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
           o == null ? null : {'kind': o.kind, 'movesLeft': o.movesLeft},
       ],
       'covered': s.covered.toList(), 'row': ?s.frozenRow, 'type': ?s.frozenType,
+      if (board.stuck.isNotEmpty) 'stuck': board.stuck.toList(),
       'moves': s.moves, 'score': s.score, 'from': s.move.from, 'to': s.move.to,
     };
   }
@@ -394,6 +398,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       jokers: (v['jokers'] as List?)?.cast<bool>(),
       ids: (v['ids'] as List?)?.cast<int>(), col: (v['col'] as List?)?.cast<int>(),
       back: v['back'] == null ? null : rows(v['back']),
+      stuck: (v['stuck'] as List? ?? const []).cast<int>().toSet(),
       queue: [
         for (final q in v['queue'] as List)
           Shelf.fromJson((q as Map).cast<String, dynamic>()),
@@ -516,6 +521,15 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   void _pick(GoodsPick p) {
     if (_won || _lost || _motion.busy || _effectsHeld) return;
     if (!_usable(p.cell)) return;
+    if (_board!.isStuck(p.cell, p.index)) {
+      // Липкий товар не берётся, но К НЕМУ несут: с товаром в руке касание — это «положить сюда».
+      if (_sel != null && _sel!.cell != p.cell) {
+        _tapNiche(p.cell);
+      } else {
+        unawaited(_answerFeedback.show('board', null, right: false));
+      }
+      return;
+    }
     setState(() {
       if (_sel != null && _sel!.cell == p.cell && _sel!.index == p.index) {
         _sel = null;   // повторный тык по тому же товару — отмена выбора
@@ -570,11 +584,12 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       // не «ход верный». Обычный ход подтверждает лёгкий щелчок вибрации.
       unawaited(collected ? _answerFeedback.show('board', 'board') : AppHaptics(widget.state).hit());
     }
+    final arrived = report.shift[to] ?? to;
     final animated = _motion.begin(pick.cell, pick.index, pick.type, to,
       onLand: landed,
       hide: !report.clearedTypes.contains(pick.type) &&
-          played.board.cells[to].isNotEmpty && played.board.cells[to].last == pick.type
-          ? '$to:${played.board.cells[to].length - 1}' : null);
+          played.board.cells[arrived].isNotEmpty && played.board.cells[arrived].last == pick.type
+          ? '$arrived:${played.board.cells[arrived].length - 1}' : null);
     final after = played.board;
 
     // ⚠️ СНИМОК ДЛЯ ОТМЕНЫ — ПОСЛЕ проверки хода, а не до неё: иначе отказанный
@@ -601,10 +616,18 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
      * самодельная версия этих двух правил тут уже стояла и путала их в одно.
      */
     _covered = revealUncovered(
-      shiftCoveredAfterTake(_covered, pick.cell, pick.index),
+      [
+        for (final k in shiftCoveredAfterTake(_covered, pick.cell, pick.index))
+          // Полка со стрелкой увозит скрытый товар вместе с его нишей.
+          if (report.shift[int.parse(k.split(':').first)] case final int seat)
+            '$seat:${k.split(':').last}'
+          else
+            k,
+      ],
       after.cells,
     ).toSet();
 
+    if (report.shift.isNotEmpty) _scrollTick += 1;
     _obstacles = played.obstacles;
     _frozenRow = played.frozenRow;
     _frozenType = played.frozenType;
@@ -746,7 +769,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   String _why(GoodsPlay before, GoodsMove m, GoodsPlay after) {
     int goods(GoodsPlay p) => p.board.cells.fold<int>(0, (n, c) => n + c.length);
     if (goods(after) < goods(before)) return L.t('teachGoodsWhyTriple');
-    if (after.board.cells[m.from].isEmpty) return L.t('teachGoodsWhyFree');
+    // По доске ДО хода: полка со стрелкой после него уже подвезла на это место другое.
+    if (before.board.cells[m.from].length == 1 && (before.board.back?[m.from] ?? const []).isEmpty) return L.t('teachGoodsWhyFree');
     // «К своему виду» — только когда сверху и правда свой: на мягком уровне и на
     // джокере путь кладёт товар и на чужой (запасной перебор, 07.10.2026).
     final dst = before.board.cells[m.to];
@@ -870,6 +894,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
           value: 'board',
           child: GoodsField(
             motion: _motion,
+            scrollTick: _scrollTick,
             level: level,
             board: board,
             fieldHeight: height,

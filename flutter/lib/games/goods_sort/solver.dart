@@ -137,6 +137,8 @@ class _Places {
 ///     стартах, до 387 ходов вместо 25 — основной перебор кладёт на джокер только
 ///     свой вид, то есть для него это обычная ниша. Запасной ходит по настоящим
 ///     правилам, и ему признак нужен.
+///   · место на полке со стрелкой (24.12.2026): ниша едет целиком, стопки те же, меняется
+///     адрес. С местом в ключе цепочка подсказок на 720 уровнях шла 105 с вместо 6.
 List<int> _nicheCodes(GoodsPlay play, Map<int, int> types, _Places places, {required bool jokers}) {
   final board = play.board;
   final n = board.cells.length;
@@ -156,6 +158,7 @@ List<int> _nicheCodes(GoodsPlay play, Map<int, int> types, _Places places, {requ
     if (frozenRow != null && places.rowOf[i] == frozenRow) code |= 1 << 22;
     final o = i < play.obstacles.length ? play.obstacles[i] : null;
     if (o != null) code |= (o.kind == 'locked' ? 1 + (o.movesLeft < 29 ? o.movesLeft : 29) : 31) << 23;
+    if (board.stuck.contains(i)) code |= 1 << 28;
     codes[i] = code;
   }
   return codes;
@@ -422,6 +425,7 @@ GoodsSolve _solveBest(
     for (var from = 0; from < board.cells.length; from += 1) {
       if (!play.usable(from) || board.cells[from].isEmpty) continue;
       final src = board.cells[from];
+      if (board.isStuck(from, src.length - 1)) continue;
       for (var to = 0; to < board.cells.length; to += 1) {
         if (to == from || !play.usable(to)) continue;
         if (!board.canPlace(to, src.last, play.level.strict)) continue;
@@ -432,12 +436,19 @@ GoodsSolve _solveBest(
         }
         final next = play.moveTopOf(from, to);
         if (next == null) continue;
-        final back = last != null && from == last.to && to == last.from ? 1 : 0;
+        final back = last != null && _undoes(play, from, to, last) ? 1 : 0;
         open.add(_Node(next, node, (from: from, to: to), node.g + 1, node.g + 1 + back + 3 * _estimate(next)));
       }
     }
   }
   return GoodsSolve(solvable: false, exhausted: false, path: const [], nodes: nodes);
+}
+
+/// Ход ровно обратный прошлому. Полка со стрелкой после прошлого хода сдвинулась, и обе
+/// ниши ищем там, куда они приехали.
+bool _undoes(GoodsPlay play, int from, int to, GoodsMove last) {
+  final shift = play.scrollShift(play.board, play.obstacles);
+  return from == (shift[last.to] ?? last.to) && to == (shift[last.from] ?? last.from);
 }
 
 GoodsSolve _solveStrict(
@@ -520,7 +531,7 @@ GoodsSolve _solveStrict(
     for (var from = 0; from < board.cells.length; from += 1) {
       if (!play.usable(from)) continue;
       final src = board.cells[from];
-      if (src.isEmpty) continue;
+      if (src.isEmpty || board.isStuck(from, src.length - 1)) continue;
       final type = src.last;
       var srcUniform = true;
       for (var j = 1; j < src.length; j += 1) {
@@ -567,7 +578,7 @@ GoodsSolve _solveStrict(
               dst.length + 1 == kTriple &&
               (back == null || back[to].isEmpty);
           rank = closes ? 0 : 1;
-        } else if (last != null && from == last.to && to == last.from) {
+        } else if (last != null && _undoes(play, from, to, last)) {
           // Обратный ход — последним (см. `lastMove`). Тройку не трогаем: ход,
           // который её складывает, хорош при любом прошлом.
           rank = 5;
@@ -635,7 +646,7 @@ bool hasAnyMove(GoodsPlay play) {
   for (var from = 0; from < board.cells.length; from += 1) {
     if (!play.usable(from)) continue;
     final src = board.cells[from];
-    if (src.isEmpty) continue;
+    if (src.isEmpty || board.isStuck(from, src.length - 1)) continue;
     final type = src.last;
     for (var to = 0; to < board.cells.length; to += 1) {
       if (to == from || !play.usable(to) || board.roomIn(to) <= 0) continue;

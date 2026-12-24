@@ -90,11 +90,15 @@ export const GS_RULES: LevelRule[] = [
    */
   { key: 'backrow', fromLevel: 17 },   // = BACK_FROM
   { key: 'mixedcap', fromLevel: 18 },
+  /** Липкий товар (L20+, не на схлопывании). Тексты — `lr_goods_sort_sticky_*`. `fromLevel` равен `STICKY_FROM`. */
+  { key: 'sticky', fromLevel: 20 },
   {
     key: 'locked', fromLevel: 22,
     ru: { title: 'Замок по ходам', rule: 'Ниша с часами откроется сама через столько ходов, сколько показывает счётчик. Ждать не обязательно — просто считай её занятой, пока идёт отсчёт.', example: 'Пример: ⏱ 5 — откроется через пять твоих ходов. Каждый ход счётчик убывает.' },
     en: { title: 'Timed lock', rule: 'A niche with a clock opens by itself after as many moves as the counter shows. No need to wait for it — just treat it as taken while it counts down.', example: 'Example: ⏱ 5 — opens in five of your moves. Every move takes one off.' },
   },
+  /** Полка со стрелкой (L25+). Тексты — `lr_goods_sort_moving_*`. `fromLevel` равен `MOVING_FROM`. */
+  { key: 'moving', fromLevel: 25 },
   {
     key: 'frozen', fromLevel: 26,
     ru: { title: 'Примёрзший ряд', rule: 'Синий ряд не работает: ни взять, ни положить. Оттает, когда ты соберёшь тройку того товара, что примёрз — он показан снежинкой.', example: 'Пример: ❄ ряд внизу примёрз на соке. Собери тройку сока где угодно — ряд оттает.' },
@@ -168,11 +172,6 @@ export const GS_RULES: LevelRule[] = [
    * словаре на двенадцати языках (`lr_goods_sort_mono_*`).
    */
   { key: 'mono', fromLevel: 38 },     // = MONO_FROM
-  /**
-   * Подвижные ниши (L41+, фаза «раз в три»). Тексты — в словаре на двенадцати
-   * языках (`lr_goods_sort_moving_*`). `fromLevel` равен `MOVING_FROM`.
-   */
-  { key: 'moving', fromLevel: 41 },   // = MOVING_FROM
   /**
    * 🔴 ВИТРИНА ВЫШЕ ЭКРАНА (L46+). Тексты — в словаре на двенадцати языках
    * (`lr_goods_sort_showcase_*`). `fromLevel` равен `SCROLL_FROM`.
@@ -1357,7 +1356,23 @@ export function jokersForBoard(L: number, cells: readonly unknown[][]): boolean[
  * значит менять посреди партии, что именно заморожено, — и уровень может стать
  * нерешаемым, причём молча.
  */
-export const MOVING_FROM = 41;
+export const MOVING_FROM = 25;
+
+/* ───────────────── ЛИПКИЙ ТОВАР — десятая механика (24.12.2026) ─────────────────
+ *
+ * Самый дальний товар ниши приклеен: с места не берётся, к нему несут остальные два.
+ * Забирает выбор «где собирать тройку» — обычно её собирают там, где просторнее.
+ * Только без схлопывания (там ниши меняют номера) и не на «уложись в ходы» (лимит
+ * посчитан без него). Правило живёт в приложении (`GoodsBoard.stuck`).
+ */
+export const STICKY_FROM = 20;
+
+/** Сколько на уровне липких товаров. */
+export function stickyCount(L: number): number {
+  const свой = L === 20 || L === 23 || L === 27 || (L >= 30 && L % 6 === 0);
+  if (!свой || collapseLevel(L) || movingNiches(L) || goalPlan(L).kind === 'moves') return 0;
+  return L < 23 ? 1 : L < 36 ? 2 : 3;
+}
 
 /** Через сколько ходов ниши меняются местами. Чаще — шум, реже — незаметно. */
 export const MOVE_SHIFT_EVERY = 5;
@@ -1432,7 +1447,8 @@ export function poolForLevel(L: number, base: number[]): number[] {
 }
 
 export function movingNiches(L: number): boolean {
-  if (L < MOVING_FROM || (L - MOVING_FROM) % 3 !== 0) return false;
+  // До 41-го — четыре уровня поштучно, дальше прежний шаг «раз в три».
+  if (L < 41 ? ![25, 29, 32, 35].includes(L) : (L - 41) % 3 !== 0) return false;
   if (obstaclePlan(L).frozenRow) return false;
   /**
    * ⚠️ И НЕ НА ЦЕЛИ «ОСВОБОДИТЬ НИШИ». Она помечает КОНКРЕТНЫЕ ниши номерами
@@ -1493,6 +1509,7 @@ export const THRESHOLD_RULES: Record<string, string | null> = {
   JOKER_FROM: 'joker',
   MONO_FROM: 'mono',
   MOVING_FROM: 'moving',
+  STICKY_FROM: 'sticky',
   SCROLL_FROM: 'showcase',
   COLLAPSE_FROM: 'collapse',
   BACK_FROM: 'backrow',

@@ -38,7 +38,7 @@ import type { Shelf } from '../core/board';
 import {
   capsForBoard, collapseLevel, dealBoard, GOOD_SETS, hiddenInfo, hideDeepSpots,
   ITEM_FLOOR, jokersForBoard, levelCfg, monochromeLevel, moveReference,
-  movingNiches, pickFrozen, PROFILE_GOOD_SET, rowOfNiche, SCROLL_FROM, setUnlockLevel, shuffle,
+  movingNiches, pickFrozen, PROFILE_GOOD_SET, rowOfNiche, SCROLL_FROM, setUnlockLevel, shuffle, stickyCount,
   strictPlacement, WIDEST_POOL, целымиТройками,
   type Goal,
 } from '../core/level';
@@ -99,6 +99,10 @@ interface ВыгруженныйУровень {
   proven: boolean | null;
   reference: number;
   floorItem: number;
+  /** Ниши, где дальний товар приклеен. */
+  stuck?: number[];
+  /** Полка со стрелкой: после каждого хода её содержимое едет на нишу вправо. */
+  scrollRow?: number;
 }
 
 /**
@@ -135,6 +139,30 @@ function собратьУровень(L: number, пул: number[], narrow: boole
     if (n >= 1) goal = { kind: 'free', niches: shuffle(movable).slice(0, n) };
   }
 
+  // Помехи приложения: выбираются последними — им нужны и препятствия, и лёд, и цель.
+  const caps = deal.caps ?? capsForBoard(L, cells);
+  const ряд = (i: number) => rowOfNiche(i, cfg.mask, cfg.cols);
+  let scrollRow: number | undefined;
+  if (movingNiches(L)) {
+    const сила = Array.from({ length: cfg.rows }, (_, r) => {
+      const ниши = cells.map((_, i) => i).filter((i) => ряд(i) === r && !obs[i] && r !== frozenRow);
+      return Math.max(0, ...ниши.map((i) => ниши.filter((j) => caps[j] === caps[i]).length));
+    });
+    const лучший = Math.max(...сила);
+    if (лучший > 1) scrollRow = shuffle(сила.map((_, r) => r).filter((r) => сила[r] === лучший))[0];
+  }
+  const stuck: number[] = [];
+  const виды = new Set<number>();
+  for (const i of shuffle(cells.map((_, k) => k))) {
+    if (stuck.length >= stickyCount(L)) break;
+    const вид = cells[i]![0];
+    // Тройке нужна ниша на три; липкие — разных видов и не в нише, которую велено освободить.
+    if (вид === undefined || caps[i]! < 3 || cells[i]!.length < 2 || obs[i] || ряд(i) === frozenRow || виды.has(вид)) continue;
+    if (goal.kind === 'free' && goal.niches.includes(i)) continue;
+    stuck.push(i);
+    виды.add(вид);
+  }
+
   return {
     level: L,
     cols: cfg.cols,
@@ -149,7 +177,7 @@ function собратьУровень(L: number, пул: number[], narrow: boole
     moving: movingNiches(L),
     collapse: collapseLevel(L),
     cells,
-    caps: deal.caps ?? capsForBoard(L, cells),
+    caps,
     jokers: jokersForBoard(L, cells),
     col: deal.col ?? null,
     ids: deal.ids ?? null,
@@ -163,6 +191,8 @@ function собратьУровень(L: number, пул: number[], narrow: boole
     reference: moveReference(cfg),
     // Пол размера товара — чисто раскладочный: с уровня прокрутки товар не ужимается.
     floorItem: L >= SCROLL_FROM ? ITEM_FLOOR : 0,
+    ...(stuck.length > 0 ? { stuck } : {}),
+    ...(scrollRow === undefined ? {} : { scrollRow }),
   };
 }
 
@@ -184,7 +214,7 @@ function прежниеДоски(новые: ВыгруженныйУровен
   const устройство = (l: ВыгруженныйУровень) => JSON.stringify([
     l.cols, l.rows, l.mask, l.types, l.spares, l.moveLimit, l.strict, l.hidden, l.moving, l.collapse,
     l.caps, l.goal.kind, l.obstacles.map((o) => o?.kind ?? '').sort(), !!l.frozen,
-    l.back.filter((b) => b.length > 0).length,
+    l.back.filter((b) => b.length > 0).length, l.stuck?.length ?? 0, l.scrollRow !== undefined,
   ]);
   let сменилось = 0;
   новые.forEach((l, i) => {
@@ -202,9 +232,13 @@ function прежниеДоски(новые: ВыгруженныйУровен
  */
 const СВОЁ_ЗЕРНО: Readonly<Record<string, number>> = {
   'dairy/narrow/44': 1,
+  'drinks/narrow/47': 1,
   'drinks/narrow/55': 1,
   'drinks/wide/24': 1,
   'food/wide/50': 1,
+  'mix/narrow/35': 1,
+  'mix/wide/36': 1,
+  'toys/narrow/47': 1,
   'toys/narrow/55': 1,
   'toys/wide/24': 1,
 };

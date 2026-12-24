@@ -43,6 +43,9 @@ class CollapseReport {
   final List<int> clearedIds = [];
   final List<int> closedIds = [];
   final List<int> revealedIds = [];
+
+  /// Полка со стрелкой сдвинулась: из какой ниши в какую переехало содержимое.
+  Map<int, int> shift = const {};
   int arrived = 0;
 
   bool get isEmpty =>
@@ -59,6 +62,7 @@ class GoodsBoard {
     this.ids,
     List<Shelf>? queue,
     this.back,
+    this.stuck = const {},
   }) : queue = queue ?? const [] {
     if (cells.length != caps.length) {
       throw StateError('доска собрана неверно: ниш ${cells.length}, ёмкостей ${caps.length}');
@@ -90,6 +94,14 @@ class GoodsBoard {
   /// Задний ряд: товары, которых на доске ещё нет. Выходят вперёд, когда передний
   /// разобран. Это НЕ «накрытый товар»: там скрыт тип, здесь — само наличие.
   final List<List<int>>? back;
+
+  /// Ниши с ЛИПКИМ товаром: самый дальний товар приклеен и с места не берётся, к
+  /// нему несут остальные два. Живёт в доске, а не рядом с ней: так отмену,
+  /// решатель, разбор и сохранение он проходит без отдельного кода. Встречается
+  /// только на уровнях без схлопывания полок, поэтому номера ниш не съезжают.
+  final Set<int> stuck;
+
+  bool isStuck(int niche, int index) => index == 0 && stuck.contains(niche);
 
   bool isJoker(int i) => jokers != null && i < jokers!.length && jokers![i];
 
@@ -144,6 +156,7 @@ class GoodsBoard {
     List<int>? caps,
     List<bool>? jokers,
     List<int>? ids,
+    Set<int>? stuck,
   }) =>
       GoodsBoard(
         cells: cells ?? this.cells.map((c) => [...c]).toList(),
@@ -153,6 +166,7 @@ class GoodsBoard {
         ids: ids ?? this.ids?.toList(),
         queue: queue ?? this.queue.map((s) => s.copy()).toList(),
         back: back ?? this.back?.map((b) => [...b]).toList(),
+        stuck: stuck ?? this.stuck,
       );
 }
 
@@ -220,12 +234,15 @@ GoodsBoard collapseTriples(GoodsBoard board, [CollapseReport? report]) {
   reveal();
 
   if (board.col == null) {
+    final stuck = {...board.stuck};
     var again = true;
     while (again) {
       again = false;
       for (var i = 0; i < cells.length; i += 1) {
         final t = tripleIn(cells[i]);
         if (t != null) {
+          // Липкий товар ушёл вместе со своей тройкой; чужая тройка рядом его не снимает.
+          if (cells[i].first == t) stuck.remove(i);
           cells[i] = removeTriple(cells[i], t);
           again = true;
           report?.clearedTypes.add(t);
@@ -234,7 +251,7 @@ GoodsBoard collapseTriples(GoodsBoard board, [CollapseReport? report]) {
       }
       if (reveal()) again = true;
     }
-    return board.copyWith(cells: cells, back: back);
+    return board.copyWith(cells: cells, back: back, stuck: stuck);
   }
 
   // Столбцовая модель: ниши по столбцам В ПОРЯДКЕ МАССИВА (он идёт по рядам
@@ -538,6 +555,8 @@ class GoodsLevel {
     required this.goal,
     required this.reference,
     required this.floorItem,
+    this.stuck = const {},
+    this.scrollRow,
   });
 
   factory GoodsLevel.fromJson(Map<String, dynamic> j) {
@@ -566,6 +585,8 @@ class GoodsLevel {
       goal: Goal.fromJson(j['goal'] as Map<String, dynamic>),
       reference: (j['reference'] as num).toInt(),
       floorItem: (j['floorItem'] as num?)?.toInt() ?? 0,
+      stuck: (j['stuck'] as List? ?? const []).cast<int>().toSet(),
+      scrollRow: j['scrollRow'] as int?,
     );
   }
 
@@ -608,6 +629,12 @@ class GoodsLevel {
   /// поведение сорока пяти сыгранных уровней. Число приходит ДАННЫМ уровня.
   final int floorItem;
 
+  /// Ниши, где дальний товар приклеен (см. `GoodsBoard.stuck`).
+  final Set<int> stuck;
+
+  /// Полка со стрелкой: после каждого хода её содержимое сдвигается на нишу вправо.
+  final int? scrollRow;
+
   GoodsBoard freshBoard() => GoodsBoard(
         cells: cells.map((c) => [...c]).toList(),
         caps: [...caps],
@@ -616,6 +643,7 @@ class GoodsLevel {
         ids: ids?.toList(),
         queue: queue.map((s) => s.copy()).toList(),
         back: back.isEmpty ? null : back.map((b) => [...b]).toList(),
+        stuck: {...stuck},
       );
 
   /// Ряд ниши по её номеру среди существующих: генератор не знает про дыры формы.
@@ -783,6 +811,24 @@ class GoodsPlay {
     return out;
   }
 
+  /// Куда переедет содержимое полки со стрелкой: ниша → следующая справа, с края —
+  /// в начало. Ниши под замком и ниши другой вместимости стоят на месте: стопка из
+  /// четырёх в нише на два — невозможная доска.
+  Map<int, int> scrollShift(GoodsBoard on, List<Obstacle?> blocked) {
+    final row = level.scrollRow;
+    if (row == null) return const {};
+    final byCap = <int, List<int>>{};
+    for (var i = 0; i < on.cells.length; i += 1) {
+      if (level.rowOfNiche(i) != row || (i < blocked.length && blocked[i] != null)) continue;
+      (byCap[on.capOf(i)] ??= []).add(i);
+    }
+    return {
+      for (final g in byCap.values)
+        if (g.length > 1)
+          for (var k = 0; k < g.length; k += 1) g[k]: g[(k + 1) % g.length],
+    };
+  }
+
   /// Ход: взять товар с позиции [index] ниши [from] и положить в нишу [to].
   /// Возвращает НОВОЕ положение; null — ход незаконен.
   ///
@@ -795,6 +841,7 @@ class GoodsPlay {
     if (!usable(from) || !usable(to)) return null;
     final src = board.cells[from];
     if (index < 0 || index >= src.length) return null;
+    if (board.isStuck(from, index)) return null;
     final type = src[index];
     if (!board.canPlace(to, type, level.strict)) return null;
 
@@ -802,7 +849,7 @@ class GoodsPlay {
     cells[from].removeAt(index);
     cells[to].add(type);
     final rep = report ?? CollapseReport();
-    final after = collapseTriples(board.copyWith(cells: cells), rep);
+    var after = collapseTriples(board.copyWith(cells: cells), rep);
 
     final nextObstacles = [...obstacles];
     for (var i = 0; i < nextObstacles.length; i += 1) {
@@ -824,6 +871,20 @@ class GoodsPlay {
     if (frozenType != null && rep.clearedTypes.contains(frozenType)) {
       nextFrozenRow = null;
       nextFrozenType = null;
+    }
+
+    // Полка едет ПОСЛЕ троек и замков. На взятом уровне — уже нет: сдвиг в миг
+    // победы читался бы как сбой.
+    final shift = scrollShift(after, nextObstacles);
+    if (shift.isNotEmpty && !levelWon(after.cells, level.goal, queueLength: after.queue.length, back: after.back)) {
+      final moved = [...after.cells];
+      final behind = after.back == null ? null : [...after.back!];
+      shift.forEach((a, b) {
+        moved[b] = after.cells[a];
+        if (behind != null) behind[b] = after.back![a];
+      });
+      after = after.copyWith(cells: moved, back: behind);
+      rep.shift = shift;
     }
 
     return GoodsPlay(
