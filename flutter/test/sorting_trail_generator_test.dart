@@ -29,11 +29,22 @@ void main() {
     };
   }
 
-  test('shared generator reproduces the published 325 distinct sorting tasks', () {
-    expect(sortingTrailRows(hubs, catalogs), published);
+  test('shared generator reproduces the published 331 distinct sorting tasks', () {
+    // Первые 325 шагов опубликованы с Лондоном на 25 уровней, их порядок закреплён.
+    // Уровни 26–31 (24.12.2026) дописаны в конец: вставь их в чередование — и у
+    // людей сдвинулись бы пройденные шаги.
+    final london = catalogs['tower_london.json']!;
+    final first = {
+      ...catalogs,
+      'tower_london.json': {...london, 'levels': (london['levels'] as List).take(25).toList()},
+    };
+    expect(sortingTrailRows(hubs, first), published.take(325));
+    expect(published.skip(325).map((row) => row['taskId']), [
+      for (var level = 26; level <= 31; level++) 'tower-london/$level',
+    ]);
     final rows = sortingTrailRows(hubs, catalogs, published: published);
-    expect(rows, hasLength(325));
-    expect(rows.map((row) => row['taskId']).toSet(), hasLength(325));
+    expect(rows, hasLength(331));
+    expect(rows.map((row) => row['taskId']).toSet(), hasLength(331));
     expect(
       '${const JsonEncoder.withIndent('  ').convert({'version': 1, 'steps': rows})}\n',
       File(sortingTrailAsset).readAsStringSync(),
