@@ -1,6 +1,20 @@
 {
  "entries": [
   {
+   "version": "2.75.15",
+   "date": "2026-12-24",
+   "en": [
+    "Records in Schulte: Attention, N-back and Digit Span: see your best level, your place among friends and the full table.",
+    "Classic Sudoku and Tatham’s Sudoku are now one 48-level map. Your progress and stars are kept.",
+    "The Sudoku trail now has ten games by default: sudoku games and Cats. Add others in the trail settings."
+   ],
+   "ru": [
+    "Рекорды в играх «Шульте: внимание», N-back и «Запомни цифры»: лучший уровень, место среди друзей и общая таблица.",
+    "Классическое судоку и «Судоку Тэтхэма» теперь одна карта на 48 уровней. Прогресс и звёзды сохранились.",
+    "В тропе «Судоку» по умолчанию десять игр: судоку и «Кошки». Другие можно добавить в настройках тропы."
+   ]
+  },
+  {
    "version": "2.75.13",
    "date": "2026-12-24",
    "en": [
