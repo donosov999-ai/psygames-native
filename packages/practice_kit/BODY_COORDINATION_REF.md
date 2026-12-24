@@ -36,7 +36,7 @@ Negative control: temporarily disabling the coordinated scheduler makes the
 alignment test fail (0 PASS / 1 FAIL); the mutation was removed, not committed.
 mutation-no-sync.log is saved in the same evidence directory.
 
-/Users/denisonosov/Documents/TeamOps/smart-alarm-ux/body-rituals-20261025/
+The owner's local evidence folder `body-rituals-20261025` (not in this repository)
 contains kit-tests-final.log and four body-{theme}-{scale}.png Flutter-rendered
 frames. These are widget-test frames, not physical-device or store acceptance.
 Existing stage test now measures MuscleBodyVisual instead of the replaced single
