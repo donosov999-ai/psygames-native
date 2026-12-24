@@ -72,10 +72,11 @@ void main() {
 
   for (final (card, old) in [
     ('/games/sudoku-classic', '/games/sudoku?mode=classic'),
+    ('/games/sudoku-classic', '/games/puzzles?mode=Solo'),
     ('/games/sudoku?mode=junior', '/games/sudoku?mode=junior-size'),
     ('/games/cats', '/games/cats?mode=sizes'),
   ]) {
-    testWidgets('$card has one map: no separate easy entry in its menu', (
+    testWidgets('$card has one map: $old is not a separate entry', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({

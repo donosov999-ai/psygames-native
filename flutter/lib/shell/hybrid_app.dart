@@ -191,8 +191,6 @@ import 'warmup_screens.dart';
 /// `tools/embed-l10n.mjs` собрал их в словарь: в коде они зовутся через
 /// `modeDetails` данными, литералом в вызове их нет.
 const sudokuHubDetailKeys = <String>[
-  'sudokuHubDiffClassicEasy',
-  'sudokuHubDiffSolo',
   'sudokuHubDiffTowersNative',
   'sudokuHubDiffTowersTatham',
   'sudokuHubDiffUnequalNative',
@@ -436,27 +434,13 @@ class HybridApp extends StatefulWidget {
       hubRoute: '/games/sudoku-hub',
       pinnedTrail: sudokuTrailCard,
       additionalCards: const [classicalSudokuCard],
+      absorbedRoutes: const {'/games/puzzles?mode=Solo'},
       icon: Icons.apps,
       gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
       isNative: native.containsKey,
       standaloneHomes: StandaloneGameHomes.sudoku,
       modeHomes: true,
       modeGroups: const [
-        HubModeGroup(
-          'sudokuClassicStandalone',
-          [
-            '/games/sudoku-classic',
-            '/games/puzzles?mode=Solo',
-          ],
-          nativeHomeRoutes: {'/games/sudoku-classic'},
-          modeDetails: {
-            '/games/sudoku-classic': 'sudokuHubDiffClassicEasy',
-            '/games/puzzles?mode=Solo': 'sudokuHubDiffSolo',
-          },
-          art: {
-            '/games/sudoku-classic': 'assets/game_icons/sudoku.webp',
-          },
-        ),
         HubModeGroup(
           'sudokuTowersTitle',
           ['/games/sudoku?mode=towers', '/games/puzzles?mode=Towers'],

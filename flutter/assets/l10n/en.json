@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"The regions have irregular shapes. Each symbol appears exactly once in each region.",
 "sudokuGrowthNoRectangles":"This board has no rectangular blocks. Symbols cannot repeat in a row or column.",
 "sudokuHiddenWord":"Hidden word: {w}",
-"sudokuHubDiffClassicEasy":"Starts on the smallest grid: the size grows 4×4 → 9×9",
-"sudokuHubDiffSolo":"Tatham engine: a fresh 9×9 board every time, steps by difficulty",
 "sudokuHubDiffTowersNative":"Authored boards from the web set: grids from 4×4 to 9×9",
 "sudokuHubDiffTowersTatham":"Tatham engine: a fresh board every time, 4×4 to 9×9 by difficulty",
 "sudokuHubDiffUnequalNative":"Authored 4×4–9×9 boards: place numbers by following the signs between cells",

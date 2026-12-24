@@ -7,7 +7,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// SDK-03 (21.12.2026): на выборе «Небоскрёбы», «Классическое судоку» и
+/// SDK-03 (21.12.2026): на выборе «Небоскрёбы» и
 /// «Неравенства» у каждого варианта — 1–2 строки, чем он отличается (наборы
 /// досок / размер / лесенка / управление — правила внутри семьи одни и те же),
 /// и видимый предпросмотр тем же механизмом `art`, что у остальных режимов.
@@ -73,13 +73,6 @@ void main() {
   }
 
   for (final (card, variants) in [
-    (
-      '/games/sudoku-classic',
-      {
-        '/games/sudoku-classic': 'sudokuHubDiffClassicEasy',
-        '/games/puzzles?mode=Solo': 'sudokuHubDiffSolo',
-      },
-    ),
     (
       '/games/sudoku?mode=towers',
       {
