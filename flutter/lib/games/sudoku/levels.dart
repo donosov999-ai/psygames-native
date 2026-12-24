@@ -345,6 +345,15 @@ class SudokuLevels {
     return _fromRow(level, pool[index]);
   }
 
+  /// Обычное 9×9 трудности [rating] (полоса банка) — для карты классики.
+  ({List<List<int>> puzzle, List<List<int>> solution})? bankBoard(double rating, {required int seed}) {
+    final pool = _bank[_bandKey(rating)];
+    if (pool == null || pool.isEmpty) return null;
+    final puzzle = _parse(pool[Random(seed).nextInt(pool.length)], 9);
+    final solution = solveGrid(puzzle, 9, 3, 3);
+    return solution == null ? null : (puzzle: puzzle, solution: solution);
+  }
+
   /// Доска уровня. `seed` задаёт выбор из полосы: одно и то же зерно — одна и та же доска.
   /// [road] — дорога: на банке сдвиг полосы, на вариантной ступени — доски своей дороги.
   SudokuBoard? boardFor(int level, {int seed = 0, int shift = 0, SudokuRoad road = defaultSudokuRoad}) {

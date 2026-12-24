@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"区域形状不规则。每个符号在每个区域中恰好出现一次。",
 "sudokuGrowthNoRectangles":"此棋盘没有矩形宫格。每行和每列的符号不得重复。",
 "sudokuHiddenWord":"隐藏的单词：{w}",
-"sudokuHubDiffClassicEasy":"从最小的棋盘开始：尺寸从 4×4 增长到 9×9",
-"sudokuHubDiffSolo":"Tatham 引擎：每次都是新的 9×9 谜题，按难度分级",
 "sudokuHubDiffTowersNative":"来自网络题集的预制谜题：棋盘从 4×4 到 9×9",
 "sudokuHubDiffTowersTatham":"Tatham 引擎：每次都是新谜题，按难度从 4×4 到 9×9",
 "sudokuHubDiffUnequalNative":"来自网络题集的预制谜题：棋盘从 4×4 到 9×9",

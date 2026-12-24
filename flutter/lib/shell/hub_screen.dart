@@ -65,6 +65,7 @@ class HubScreen extends StatefulWidget {
     this.standaloneHomes = const {},
     this.pinnedTrail,
     this.additionalCards = const [],
+    this.absorbedRoutes = const {},
   });
 
   final SharedState state;
@@ -107,6 +108,10 @@ class HubScreen extends StatefulWidget {
   final Set<String> standaloneHomes;
   final HubCard? pinnedTrail;
   final List<HubCard> additionalCards;
+
+  /// Игры, чьи уровни вошли в карту другой карточки раздела. Скрыты только
+  /// здесь: состав тропы, зарядка и прямой адрес берут их как прежде.
+  final Set<String> absorbedRoutes;
   final List<HubGridSection> sections;
   final String? otherSectionTitle;
 
@@ -654,7 +659,10 @@ class _HubScreenState extends State<HubScreen> {
       widget.hubRoute,
     ).resolve(j, pinned: pinned, additional: widget.additionalCards);
     _adaptiveOrder = roster.adaptiveOrder;
-    final cards = [...roster.cards];
+    final cards = [
+      for (final card in roster.cards)
+        if (!widget.absorbedRoutes.contains(card.route)) card,
+    ];
     final suites = await GameSuites.load();
     Catalog? catalog;
     try {

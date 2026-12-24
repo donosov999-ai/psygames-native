@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"Le regioni hanno forme irregolari. Ogni simbolo compare una sola volta in ogni regione.",
 "sudokuGrowthNoRectangles":"Questa griglia non ha blocchi rettangolari. I simboli non si ripetono in una riga o colonna.",
 "sudokuHiddenWord":"Parola nascosta: {w}",
-"sudokuHubDiffClassicEasy":"Si parte dallo schema più piccolo: la misura cresce 4×4 → 9×9",
-"sudokuHubDiffSolo":"Motore Tatham: uno schema 9×9 nuovo ogni volta, livelli per difficoltà",
 "sudokuHubDiffTowersNative":"Schemi pronti dal set web: campi da 4×4 a 9×9",
 "sudokuHubDiffTowersTatham":"Motore Tatham: uno schema nuovo ogni volta, da 4×4 a 9×9 per difficoltà",
 "sudokuHubDiffUnequalNative":"Schemi pronti dal set web: campi da 4×4 a 9×9",

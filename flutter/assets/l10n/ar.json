@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"المناطق غير منتظمة الشكل. يظهر كل رمز مرة واحدة فقط في كل منطقة.",
 "sudokuGrowthNoRectangles":"لا توجد كتل مستطيلة في هذه اللوحة. لا يجوز تكرار الرموز في أي صف أو عمود.",
 "sudokuHiddenWord":"الكلمة المخفية: {w}",
-"sudokuHubDiffClassicEasy":"يبدأ من أصغر لوحة: يكبر الحجم 4×4 → 9×9",
-"sudokuHubDiffSolo":"محرك Tatham: لوحة 9×9 جديدة كل مرة، ومراحل حسب الصعوبة",
 "sudokuHubDiffTowersNative":"لوحات جاهزة من مجموعة الويب: حقول من 4×4 إلى 9×9",
 "sudokuHubDiffTowersTatham":"محرك Tatham: لوحة جديدة كل مرة، من 4×4 إلى 9×9 حسب الصعوبة",
 "sudokuHubDiffUnequalNative":"لوحات جاهزة من مجموعة الويب: حقول من 4×4 إلى 9×9",

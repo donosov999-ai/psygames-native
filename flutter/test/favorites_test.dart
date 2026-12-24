@@ -51,6 +51,8 @@ void main() {
         row('/games/cats', {}, 3),
         row('/games/sudoku', {'mode': 'killer', 'lvl': '7'}, 2),
         row('/games/anagrams', {'mode': 'classic'}, 1),
+        row('/games/puzzles', {'mode': 'Solo', 'lvl': '4'}, 0),
+        row('/games/puzzles', {'mode': 'Towers', 'lvl': '4'}, 0),
       ]),
     });
     final store = FavoritesStore(await SharedState.open());
@@ -60,6 +62,7 @@ void main() {
       ('/games/cats', '{}'),
       ('/games/sudoku', '{mode: killer, lvl: 7}'),
       ('/games/anagrams', '{mode: classic}'),
+      ('/games/puzzles', '{mode: Towers, lvl: 4}'),
     ]);
     final entry = favoriteEntry('/games/cats?mode=sizes', const {})!;
     expect((entry.route, '${entry.params}'), ('/games/cats', '{}'));

@@ -30,8 +30,8 @@ const Set<String> favoriteTransientParams = {
   return _onOneMap(uri.path, params);
 }
 
-/// Прежние входы «Полегче»: их поля теперь уровни общей карты. Номер ступени
-/// лёгкой дорожки на карте значит другое, поэтому `lvl` вместе с ней уходит.
+/// Прежние входы «Полегче» и «Судоку Тэтхэма»: их поля теперь уровни общей карты.
+/// Номер прежней ступени на карте значит другое, поэтому `lvl` вместе с ней уходит.
 ({String route, Map<String, String> params}) _onOneMap(
   String route,
   Map<String, String> params,
@@ -40,6 +40,7 @@ const Set<String> favoriteTransientParams = {
     ('/games/sudoku', 'classic') => ('/games/sudoku-classic', null),
     ('/games/sudoku', 'junior-size') => ('/games/sudoku', 'junior'),
     ('/games/cats', 'sizes') => ('/games/cats', null),
+    ('/games/puzzles', 'Solo') => ('/games/sudoku-classic', null),
     _ => null,
   };
   if (target == null) return (route: route, params: params);

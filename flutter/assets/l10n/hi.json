@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"क्षेत्रों के आकार अनियमित हैं। हर चिह्न प्रत्येक क्षेत्र में ठीक एक बार आता है।",
 "sudokuGrowthNoRectangles":"इस बोर्ड पर आयताकार खंड नहीं हैं। किसी पंक्ति या स्तंभ में चिह्न दोहराया नहीं जा सकता।",
 "sudokuHiddenWord":"छिपा हुआ शब्द: {w}",
-"sudokuHubDiffClassicEasy":"सबसे छोटे बोर्ड से शुरुआत: आकार 4×4 → 9×9 तक बढ़ता है",
-"sudokuHubDiffSolo":"Tatham इंजन: हर बार नया 9×9 बोर्ड, कठिनाई के स्तर",
 "sudokuHubDiffTowersNative":"वेब-सेट के तैयार बोर्ड: 4×4 से 9×9 तक के क्षेत्र",
 "sudokuHubDiffTowersTatham":"Tatham इंजन: हर बार नया बोर्ड, कठिनाई के साथ 4×4 से 9×9",
 "sudokuHubDiffUnequalNative":"वेब-सेट के तैयार बोर्ड: 4×4 से 9×9 तक के क्षेत्र",

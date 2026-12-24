@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"Las regiones son irregulares. Cada símbolo aparece una sola vez en cada región.",
 "sudokuGrowthNoRectangles":"Este tablero no tiene bloques rectangulares. Los símbolos no se repiten en una fila ni en una columna.",
 "sudokuHiddenWord":"Palabra oculta: {w}",
-"sudokuHubDiffClassicEasy":"Empieza en el tablero más pequeño: el tamaño crece 4×4 → 9×9",
-"sudokuHubDiffSolo":"Motor Tatham: un tablero 9×9 nuevo cada vez, niveles por dificultad",
 "sudokuHubDiffTowersNative":"Tableros listos del conjunto web: campos de 4×4 a 9×9",
 "sudokuHubDiffTowersTatham":"Motor Tatham: un tablero nuevo cada vez, de 4×4 a 9×9 por dificultad",
 "sudokuHubDiffUnequalNative":"Tableros listos del conjunto web: campos de 4×4 a 9×9",

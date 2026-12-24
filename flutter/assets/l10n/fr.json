@@ -2967,8 +2967,6 @@
 "sudokuGrowthIrregularRegions":"Les régions sont irrégulières. Chaque symbole apparaît une seule fois dans chaque région.",
 "sudokuGrowthNoRectangles":"Cette grille ne comporte pas de blocs rectangulaires. Chaque symbole apparaît au plus une fois par ligne ou colonne.",
 "sudokuHiddenWord":"Mot caché : {w}",
-"sudokuHubDiffClassicEasy":"Départ sur la plus petite grille : la taille grandit 4×4 → 9×9",
-"sudokuHubDiffSolo":"Moteur Tatham : une grille 9×9 nouvelle à chaque fois, niveaux par difficulté",
 "sudokuHubDiffTowersNative":"Grilles prêtes du set web : de 4×4 à 9×9",
 "sudokuHubDiffTowersTatham":"Moteur Tatham : une grille nouvelle à chaque fois, de 4×4 à 9×9 par difficulté",
 "sudokuHubDiffUnequalNative":"Grilles prêtes du set web : de 4×4 à 9×9",
