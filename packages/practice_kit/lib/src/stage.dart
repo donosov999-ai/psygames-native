@@ -27,6 +27,10 @@ class PracticeStage extends StatelessWidget {
   final int elapsed;
   final bool running;
   final String locale;
+
+  /// Фигура с зонами живота и тазового дна вместо прежней картинки. Включает
+  /// само приложение: вид «Паузы» PsyGames решением Дениса остаётся прежним.
+  final bool bodyFigure;
   const PracticeStage({
     super.key,
     this.onEyeHit,
@@ -35,6 +39,7 @@ class PracticeStage extends StatelessWidget {
     required this.elapsed,
     this.running = true,
     this.locale = 'ru',
+    this.bodyFigure = false,
   });
   @override
   Widget build(BuildContext context) {
@@ -45,6 +50,7 @@ class PracticeStage extends StatelessWidget {
     final abdomen = cues.where((c) => c['setId'] == 'abdomen').firstOrNull;
     final pelvic = cues.where((c) => c['setId'] == 'pelvic-floor').firstOrNull;
     final bodyZones =
+        bodyFigure &&
         (abdomen != null || pelvic != null) &&
         cues.every(
           (c) => [

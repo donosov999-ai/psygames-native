@@ -108,6 +108,22 @@ void main() {
       expect(elapsedTime(s, 100000), 1500);
     },
   );
+  testWidgets('без явного включения сцена прежняя, новой фигуры нет', (t) async {
+    final plan = engine.plan(request());
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PracticeStage(
+            engine: engine,
+            cues: objects(engine.frame(plan, 7000)['cues']),
+            elapsed: 7000,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(MuscleBodyVisual), findsNothing);
+    expect(find.byType(PracticeArtwork), findsWidgets);
+  });
   for (final dark in [false, true]) {
     for (final large in [false, true]) {
       testWidgets(
@@ -138,6 +154,7 @@ void main() {
                         : const Color(0xfffaf6ef),
                     child: PracticeStage(
                       engine: engine,
+                      bodyFigure: true,
                       cues: objects(engine.frame(plan, 7000)['cues']),
                       elapsed: 7000,
                     ),

@@ -5,7 +5,10 @@ Owner: smart-alarm-codex-mac, direct instruction by Denis. TeamOps
 
 ## Contract
 
-- PracticeStage uses one existing cosmic-body asset with separate abdomen and
+- The body scene is opt-in: `PracticeStage(bodyFigure: true)`. The default is
+  `false`, so PsyGames keeps its previous picture (Denis, 24.12.2026). Smart Alarm
+  must pass `true` when it moves its pin past this commit.
+- With the flag on, PracticeStage uses one existing cosmic-body asset with separate abdomen and
   pelvic-floor cue overlays. Both stay visible with eye-gym; eye targets remain
   foreground and the body is muted. No second animation clock, sensor inference,
   gesture capture, muscle completion event or haptics implementation is added.
@@ -27,7 +30,7 @@ Owner: smart-alarm-codex-mac, direct instruction by Denis. TeamOps
 
 ## Evidence and acceptance
 
-129 shared package tests PASS; engine checks both selection orders, with/without
+130 shared package tests PASS; engine checks both selection orders, with/without
 breathing, identical lane phase/progress, independent defaults, incompatible
 vacuum/box/quick modes, and session pause. Widget matrix 320×480, light/dark,
 normal/large text: both anatomical indicators and eye targets remain present.
@@ -39,8 +42,7 @@ mutation-no-sync.log is saved in the same evidence directory.
 The owner's local evidence folder `body-rituals-20261025` (not in this repository)
 contains kit-tests-final.log and four body-{theme}-{scale}.png Flutter-rendered
 frames. These are widget-test frames, not physical-device or store acceptance.
-Existing stage test now measures MuscleBodyVisual instead of the replaced single
-PracticeArtwork, retaining stationary bounds and perimeter assertions.
+The stage test still measures PracticeArtwork, because the default stage is unchanged.
 
 ## Medical/content boundary
 
