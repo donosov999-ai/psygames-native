@@ -175,7 +175,7 @@ void main() {
     expect(state.get('psygames_sudoku_junior_level_${SharedState.sharedProgressProfile}'), '12');
     await tester.tap(find.byKey(const Key('next')));
     await tester.pump();
-    expect(find.text('12/12'), findsOneWidget);
+    expect(find.text('15/18'), findsOneWidget, reason: '12-я ступень на единой карте');
   });
 
   testWidgets('🔴 ступень 1, звери 4×4: партия нажатиями двигает свою ступень, лестница не тронута', (tester) async {
@@ -183,7 +183,7 @@ void main() {
     final state = await open(tester, reports: reports);
     expect(find.byKey(const Key('cell_3_3')), findsOneWidget, reason: 'поле 4×4');
     expect(find.byKey(const Key('cell_4_4')), findsNothing);
-    expect(find.text('1/12'), findsOneWidget, reason: 'своя мини-лестница: двенадцать ступеней дорожки');
+    expect(find.text('1/18'), findsOneWidget, reason: 'единая карта: 12 ступеней и 6 лёгких полей');
     for (var v = 1; v <= 4; v++) {
       expect(keyImage(tester, v), animalImage(animalPicks[4]![v - 1]), reason: 'клавиша $v — зверь (по умолчанию у малышей)');
     }
@@ -207,7 +207,7 @@ void main() {
   testWidgets('🔴 «Мяу» (ступень 4): кот и мышь, доска с котом без мыши НЕ засчитывается', (tester) async {
     final reports = <Map<String, dynamic>>[];
     final state = await open(tester, step: 4, reports: reports);
-    expect(find.text('4/12'), findsOneWidget);
+    expect(find.text('5/18'), findsOneWidget);
     expect(find.text(L.t('sdkRule_friends')), findsOneWidget, reason: 'правило названо в полосе счётчиков');
     expect(keyImage(tester, friendsCat), animalImage(0), reason: 'клавиша 1 — кот');
     expect(keyImage(tester, friendsMouse), isNull, reason: 'картинки мыши пока нет');
@@ -245,7 +245,7 @@ void main() {
 
   testWidgets('🔴 ступень 7: поле 6×6 со зверями', (tester) async {
     await open(tester, step: 7);
-    expect(find.text('7/12'), findsOneWidget);
+    expect(find.text('9/18'), findsOneWidget);
     expect(find.byKey(const Key('cell_5_5')), findsOneWidget, reason: 'поле 6×6');
     expect(find.byKey(const Key('cell_6_6')), findsNothing);
     for (var v = 1; v <= 6; v++) {

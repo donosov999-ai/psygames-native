@@ -342,7 +342,7 @@ void main() {
       expect(state.snapshot(), before);
       if (url == '/games/cats') {
         expect(t.widget<CatsBoardView>(previewField).board.n, 7);
-        await tap(t, const Key('level-node-1'));
+        await tap(t, const Key('level-node-3'));
         await waitFor(t, previewField);
         expect(t.widget<CatsBoardView>(previewField).board.n, 6);
         expect(state.snapshot(), before);
@@ -423,11 +423,9 @@ void main() {
   });
 
   for (final (mode, alias, selectMode) in [
-    ('classic', 'classic', false),
     ('unequal', 'unequal', true),
     ('killer', 'killer', true),
     ('free', 'free', true),
-    ('animals', 'junior-size', false),
   ]) {
     testWidgets('$mode size ladder loads and saves each board shape 4–9', (t) async {
       final state = await SharedState.open();

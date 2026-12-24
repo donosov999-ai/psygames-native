@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../games/cats/one_map.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
 import '../games/sudoku/modes.dart';
+import '../games/sudoku/one_map.dart';
 import 'aurora_glass.dart';
 import 'catalog.dart';
 import 'catalog_options.dart';
@@ -23,7 +25,6 @@ import 'profiles.dart';
 import 'profile_order.dart';
 import 'playing_affinity.dart';
 import 'shared_state.dart';
-import 'soft_entry.dart';
 import 'standalone_game_homes.dart';
 import 'suite_switch.dart';
 import 'web_theme.dart';
@@ -743,6 +744,10 @@ class _HubScreenState extends State<HubScreen> {
       // Шульте пишет уровень как `schulte_table`, два режима «Лаборатории» —
       // с суффиксом режима. Человеку на девятом уровне развилка показывала
       // «ур. 1» — замер 23.09.2026 пробой развилок «Поиска» и «Счёта».
+      if (await _oneMapLevel(c.route) case final level?) {
+        _levels[c.route] = level;
+        continue;
+      }
       final id = c.levelKey ?? StandaloneGameHomes.levelKey(c.route);
       // Reading a hub must not claim LevelLadder.current or clear a game's
       // lesson marker: those belong to the actual attempt, not its card.
@@ -752,8 +757,6 @@ class _HubScreenState extends State<HubScreen> {
           : null;
       final puzzle = StandaloneGameHomes.puzzleMode(c.route);
       final progressKey = switch (side) {
-        _ when c.route == '/games/sudoku-classic' => 'sudoku_classic.step',
-        SideMode.classic || SideMode.animals => '${sudokuGrowthId(side!)}.step',
         SideMode.towers || SideMode.unequal || SideMode.killer =>
           prefersSudokuGrowth(widget.state, side!)
               ? '${sudokuGrowthId(side)}.step'
@@ -804,6 +807,17 @@ class _HubScreenState extends State<HubScreen> {
       }
     }
   }
+
+  /// У этих игр лёгкие поля стоят в общей карте, и номер на карточке — место на
+  /// ней: ступень одной из двух прежних записей показала бы другое число.
+  Future<int?> _oneMapLevel(String route) async => switch (route) {
+    '/games/sudoku-classic' => SudokuMapProgress.classic(widget.state).current,
+    '/games/sudoku?mode=junior' =>
+      SudokuMapProgress.junior(widget.state, juniorMapLayout).current,
+    '/games/cats' =>
+      await CatsMapStore(widget.state).readInt('cats.level') ?? 1,
+    _ => null,
+  };
 
   List<HubModeGroup> _nativeGroups(
     List<GameSuite> suites,
@@ -916,10 +930,7 @@ class _HubScreenState extends State<HubScreen> {
       return profile.includes(widget.hubRoute, hub?.id);
     }
     final original = switch (card.route) {
-      '/games/sudoku?mode=classic' => '/games/sudoku',
       '/games/sudoku-classic' => '/games/sudoku',
-      '/games/sudoku?mode=junior-size' => '/games/sudoku?mode=junior',
-      '/games/cats?mode=sizes' => '/games/cats',
       _ => null,
     };
     final originalId = _catalog?.entries
@@ -1008,45 +1019,13 @@ class _HubScreenState extends State<HubScreen> {
           if (_nativeModeRoutes.contains(mode.route)) mode.route,
       };
       final q = _query.trim().toLowerCase();
-      final intro = switch (c.route) {
-        '/games/sudoku-classic' => (
-          '/games/sudoku?mode=classic',
-          'sudoku_classic',
-        ),
-        '/games/sudoku?mode=junior' => (
-          '/games/sudoku?mode=junior-size',
-          'sudoku_junior',
-        ),
-        '/games/cats' => ('/games/cats?mode=sizes', 'cats'),
-        _ => null,
-      };
-      final profile = widget.state.activeProfile;
-      final fresh =
-          intro != null &&
-          widget.state.get(regularAfterIntroKey(widget.state, intro.$2)) !=
-              '1' &&
-          (intro.$2 != 'sudoku_classic' ||
-              (widget.state.get(regularAfterIntroKey(widget.state, 'sudoku')) !=
-                      '1' &&
-                  widget.state.get(
-                        '${SharedState.prefix}sudoku_classic_step_${SharedState.progressProfile(profile)}',
-                      ) ==
-                      null)) &&
-          widget.state.get(SharedState.levelKey(intro.$2, profile)) == null &&
-          widget.state.get(
-                '${SharedState.prefix}resume_${intro.$2}_${SharedState.progressProfile(profile)}',
-              ) ==
-              null;
-      final defaultRoute = fresh && group.any((mode) => mode.route == intro.$1)
-          ? intro.$1
-          : c.route;
       final matched =
           (group.any((mode) => mode.route == initialModeRoute)
               ? initialModeRoute
               : null) ??
           (q.isEmpty
-              ? (group.any((mode) => mode.route == defaultRoute)
-                    ? defaultRoute
+              ? (group.any((mode) => mode.route == c.route)
+                    ? c.route
                     : group.first.route)
               : group
                     .firstWhere(

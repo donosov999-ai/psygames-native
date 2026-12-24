@@ -40,6 +40,31 @@ void main() {
     expect(reopened.contains(route, params), isFalse);
   });
 
+  test('старая закладка «Полегче» ведёт на общую карту и не двоится', () async {
+    Map<String, Object> row(String route, Map<String, String> params, int at) =>
+        {'route': route, 'params': params, 'addedAt': at};
+    SharedPreferences.setMockInitialValues({
+      FavoritesStore.key: jsonEncode([
+        row('/games/sudoku', {'mode': 'classic'}, 6),
+        row('/games/sudoku', {'mode': 'junior-size', 'lvl': '3'}, 5),
+        row('/games/cats', {'mode': 'sizes'}, 4),
+        row('/games/cats', {}, 3),
+        row('/games/sudoku', {'mode': 'killer', 'lvl': '7'}, 2),
+        row('/games/anagrams', {'mode': 'classic'}, 1),
+      ]),
+    });
+    final store = FavoritesStore(await SharedState.open());
+    expect([for (final g in store.load()) (g.route, '${g.params}')], [
+      ('/games/sudoku-classic', '{}'),
+      ('/games/sudoku', '{mode: junior}'),
+      ('/games/cats', '{}'),
+      ('/games/sudoku', '{mode: killer, lvl: 7}'),
+      ('/games/anagrams', '{mode: classic}'),
+    ]);
+    final entry = favoriteEntry('/games/cats?mode=sizes', const {})!;
+    expect((entry.route, '${entry.params}'), ('/games/cats', '{}'));
+  });
+
   test('блок избранного появляется на главной и ведёт на сохранённый режим', () async {
     await L.load('ru');
     SharedPreferences.setMockInitialValues({});

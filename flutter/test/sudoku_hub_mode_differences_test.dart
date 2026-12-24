@@ -76,8 +76,7 @@ void main() {
     (
       '/games/sudoku-classic',
       {
-        '/games/sudoku-classic': 'sudokuHubDiffClassic',
-        '/games/sudoku?mode=classic': 'sudokuHubDiffClassicEasy',
+        '/games/sudoku-classic': 'sudokuHubDiffClassicEasy',
         '/games/puzzles?mode=Solo': 'sudokuHubDiffSolo',
       },
     ),
