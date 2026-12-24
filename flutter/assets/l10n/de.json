@@ -2942,7 +2942,7 @@
 "sudokuBaseRule":"Basis: Jede Ziffer 1–{n} genau einmal pro Zeile, Spalte und Block.",
 "sudokuClassicStandalone":"Klassisches Sudoku",
 "sudokuColorMode":"Farbe",
-"sudokuDesc":"Ziffern 1–6 in jeder Zeile, Spalte und jedem Block",
+"sudokuDesc":"Ziffern ohne Wiederholung in jeder Zeile, Spalte und jedem Block",
 "sudokuEx_antiking":"Die blaue 3 steht. Diagonal angrenzende rote Zellen dürfen keine weitere 3 tragen.",
 "sudokuEx_antiknight":"Die blaue 3 steht. Rote Zellen (ein „L“, wie der Springer zieht) dürfen keine weitere 3 tragen.",
 "sudokuEx_arrow":"Beispiel: Der Kreis zeigt 8, der Pfeil trägt 3 und 5 — ihre Summe ergibt den Kreiswert.",

@@ -2434,7 +2434,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final saved = (_fixedSideSize != null || level == initial || mode == SideMode.free)
         ? _peekSetupSave(road, level)
         : null;
-    final seed = saved?.level ?? 7301 + level;
+    // Образец — по номеру в своей записи: у прежнего игрока на карте то же поле, что было.
+    final seed = saved?.level ?? 7301 + (_map?.at(level).level ?? level);
     SudokuBoard? board;
     SideBoard? side;
     if (mode != null) {

@@ -255,6 +255,22 @@ void main() {
     });
   }
 
+  testWidgets('junior: old step 8 opens as place 11 with the same sample and its own boards', (t) async {
+    final s = await state({kidsStep: '8'});
+    await open(t, s, '/games/sudoku?mode=junior');
+    await wait(t, find.byType(LevelSetupTrail));
+    expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 11);
+    // 7301 + ступень — образец, который игрок видел до единой карты.
+    expect(view(t).board.puzzle, kids.board(8, 7301 + 8).puzzle);
+    await t.tap(find.byKey(const Key('game-start')));
+    await wait(t, find.byKey(const Key('cell_0_0')));
+    expect(
+      [for (var i = 0; i < 12; i++) kids.board(8, i).puzzle.toString()],
+      contains(view(t).board.puzzle.toString()),
+    );
+    expect(s.get(kidsStep), '8');
+  });
+
   testWidgets('homes show one map without a track choice', (t) async {
     for (final (route, last) in [
       ('/games/sudoku-classic', 6),
