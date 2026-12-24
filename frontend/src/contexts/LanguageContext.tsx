@@ -4878,6 +4878,13 @@ const translations: Translations = {
   tolWonPreset: { ru: 'Партия взята: лишних ходов {e} из {r}', en: 'Round cleared: {e} extra moves out of {r}' },
   puzzleOutOfMoves: { ru: 'Не уложился в ходы: потрачено {m} из {n}. Тут важно не залить поле, а залить его за отведённые ходы.', en: 'Out of moves: {m} used of {n}. The aim is not just to flood the board, but to flood it within the move budget.' },
   cakeSortSlice: { ru: 'Кусок', en: 'Slice' },
+  cakePlace: { ru: 'Расстановка', en: 'Plate Placement' },
+  cakePlaceDesc: { ru: 'Ставь тарелки рядом — одинаковые куски съедутся', en: 'Place plates side by side and matching slices gather' },
+  cakePlaceIntroDesc: { ru: 'Поставь тарелку из руки на свободное место стола: перетащи её или нажми на тарелку, потом на клетку. Одинаковые куски соседних тарелок сами съезжаются на ту, где их больше. Шесть одинаковых — торт готов, место свободно. Собери нужное число тортов, пока стол не заполнился и тарелки не кончились.', en: 'Put a plate from your hand on a free spot: drag it, or tap the plate and then the spot. Matching slices on neighbouring plates move by themselves to the plate that has more of them. Six alike make a cake and free the spot. Make enough cakes before the table fills up or the plates run out.' },
+  cakePlacePlate: { ru: 'Тарелка', en: 'Plate' },
+  cakePlaceGoal: { ru: 'Торты', en: 'Cakes' },
+  cakePlaceLeft: { ru: 'Тарелки', en: 'Plates' },
+  cakePlaceFull: { ru: 'Ставить некуда', en: 'No room left' },
   cakeSortPickSlice: { ru: 'Выбери кусок, который переложить', en: 'Pick the slice to move' },
   // Текст дословно тот же, что у тортов: правило игры одно, разная только еда.
   pizzaSortDesc: { ru: 'Собирайте круг из шести одинаковых кусков', en: 'Gather a circle of six matching slices' },

@@ -165,7 +165,6 @@ class _Plate extends StatelessWidget {
   Widget build(BuildContext context) {
     final plate = board.plates[index];
     final r = size / 2;
-    final cake = cakeRadius(size);
 
     final body = SizedBox(
       width: size,
@@ -173,32 +172,7 @@ class _Plate extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Посуда: у пиццы доска, у тортов тарелка темы.
-          Image.asset(dishAsset(skin, index), width: size, height: size, fit: BoxFit.contain),
-          // Куски: цвет вида ПОД картинкой начинки — цвет виден по краям и
-          // работает, когда начинки похожи.
-          for (var k = 0; k < plate.length; k += 1)
-            SizedBox(
-              width: size,
-              height: size,
-              child: ClipPath(
-                clipper: _WedgeClipper(k, cake),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: cakeColors[plate[k] % cakeColors.length]),
-                    Center(
-                      child: Image.asset(
-                        topAsset(skin, plate[k]),
-                        width: cake * 2,
-                        height: cake * 2,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          CakePlateView(plate: plate, size: size, skin: skin, dish: index),
           if (selected || highlighted)
             CustomPaint(
               size: Size(size, size),
@@ -269,6 +243,64 @@ class _Plate extends StatelessWidget {
     );
   }
 
+}
+
+/// Посуда с кусками — один рисунок на «Торты», «Пиццу» и «Расстановку».
+class CakePlateView extends StatelessWidget {
+  const CakePlateView({
+    super.key,
+    required this.plate,
+    required this.size,
+    required this.skin,
+    required this.dish,
+  });
+
+  final List<int> plate;
+  final double size;
+  final CakeSkin skin;
+
+  /// Номер посуды: тарелки на столе разные.
+  final int dish;
+
+  @override
+  Widget build(BuildContext context) {
+    final cake = cakeRadius(size);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Посуда: у пиццы доска, у тортов тарелка темы.
+          Image.asset(dishAsset(skin, dish), width: size, height: size, fit: BoxFit.contain),
+          // Куски: цвет вида ПОД картинкой начинки — цвет виден по краям и
+          // работает, когда начинки похожи.
+          for (var k = 0; k < plate.length; k += 1)
+            SizedBox(
+              width: size,
+              height: size,
+              child: ClipPath(
+                clipper: _WedgeClipper(k, cake),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: cakeColors[plate[k] % cakeColors.length]),
+                    Center(
+                      child: Image.asset(
+                        topAsset(skin, plate[k]),
+                        width: cake * 2,
+                        height: cake * 2,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Кусок круга: сектор от центра, шестая часть по умолчанию.
