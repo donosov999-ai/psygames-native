@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/app_haptics.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -25,6 +26,7 @@ import 'solver.dart';
 import 'motion.dart';
 import 'feedback.dart';
 import 'first_triple.dart';
+import 'goal_strip.dart';
 
 /// «СОРТИРОВКА ТОВАРОВ» на общем каркасе — первый экран раздела на Flutter.
 ///
@@ -561,10 +563,12 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     void landed() {
       if (!mounted || deal != _deal || _effectsHeld) return;
       _audio.emit(GameSound.landing, soundToken);
-      if (report.clearedTypes.isNotEmpty) _audio.emit(GameSound.group, soundToken);
-      if (!GamePreset.isPreset) {
-        unawaited(_answerFeedback.show('board', 'board'));
-      }
+      final collected = report.clearedTypes.isNotEmpty;
+      if (collected) _audio.emit(GameSound.group, soundToken);
+      if (GamePreset.isPreset) return;
+      // Галочка и звук «верно» — только за собранную тройку: «ход разрешён» ещё
+      // не «ход верный». Обычный ход подтверждает лёгкий щелчок вибрации.
+      unawaited(collected ? _answerFeedback.show('board', 'board') : AppHaptics(widget.state).hit());
     }
     final animated = _motion.begin(pick.cell, pick.index, pick.type, to,
       onLand: landed,
@@ -835,7 +839,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     if (level == null || board == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final progress = goalProgress(board.cells, level.goal);
+    final left = typesLeft(board);
+    final progress = goalProgress(board.cells, level.goal, left: left);
     // Keep the sample separate from the real round and from preset launches.
     final showStarter = _playedLevel == 1 && _ladder.best == 1 &&
         !GamePreset.isWarmup && !GamePreset.isTransit;
@@ -884,10 +889,10 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
             }),
           ),
         );
-        if (!showStarter) return field(h);
         return Column(
           children: [
-            TextButton.icon(
+            GoodsGoalStrip(goal: level.goal, text: _goalText(level), left: left),
+            if (showStarter) TextButton.icon(
               key: const Key('goods-first-triple'),
               icon: const Icon(Icons.play_circle_outline),
               label: Text(L.t('sudokuPracticeExample')),
@@ -919,7 +924,6 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
           label: '${L.t('goodsSetsLabel')}: ${goodsSetTitle(_setKey, _sets)}',
           onPressed: _sets == null ? null : _pickSet,
         ),
-        AuxAction(icon: Icons.task_alt, label: _goalText(level), onPressed: null),
       ]),
       toolbar: _outcome(),
       pauseActions: [

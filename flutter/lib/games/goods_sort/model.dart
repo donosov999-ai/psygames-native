@@ -422,11 +422,20 @@ bool movesExhausted(int moves, int moveLimit, List<List<int>> cells, Goal goal) 
   return !goalMet(cells, goal);
 }
 
+/// Виды, которые ещё есть в партии: на полках, в задних рядах и в очереди полок.
+/// По одним полкам названный товар из заднего ряда считался бы уже собранным.
+Set<int> typesLeft(GoodsBoard board) => {
+      for (final c in board.cells) ...c,
+      for (final b in board.back ?? const <List<int>>[]) ...b,
+      for (final q in board.queue) ...q.cell,
+    };
+
 /// Сколько из цели сделано — для бейджа в шапке. Для 'all'/'moves' бейджа нет.
-({int done, int total})? goalProgress(List<List<int>> cells, Goal goal) {
+/// [left] — что ещё есть в партии (см. [typesLeft]); без него считаются полки.
+({int done, int total})? goalProgress(List<List<int>> cells, Goal goal, {Set<int>? left}) {
   if (goal.kind == 'pick') {
-    final left = <int>{for (final c in cells) ...c};
-    return (done: goal.types.where((t) => !left.contains(t)).length, total: goal.types.length);
+    left ??= <int>{for (final c in cells) ...c};
+    return (done: goal.types.where((t) => !left!.contains(t)).length, total: goal.types.length);
   }
   if (goal.kind == 'free') {
     return (
