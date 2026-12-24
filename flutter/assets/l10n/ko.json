@@ -2967,7 +2967,6 @@
 "sudokuGrowthIrregularRegions":"영역의 모양이 불규칙합니다. 각 영역에서 기호는 한 번씩만 나옵니다.",
 "sudokuGrowthNoRectangles":"이 보드에는 직사각형 블록이 없습니다. 같은 행이나 열에 기호가 반복될 수 없습니다.",
 "sudokuHiddenWord":"숨은 단어: {w}",
-"sudokuHubDiffClassic":"준비된 보드의 자체 사다리: 6×6에서 시작해 9×9까지",
 "sudokuHubDiffClassicEasy":"가장 작은 판에서 시작: 크기가 4×4 → 9×9로 커집니다",
 "sudokuHubDiffSolo":"Tatham 엔진: 매번 새로운 9×9 보드, 난이도별 단계",
 "sudokuHubDiffTowersNative":"웹 세트의 준비된 보드: 4×4부터 9×9까지",

@@ -2967,7 +2967,6 @@
 "sudokuGrowthIrregularRegions":"Die Bereiche sind unregelmäßig. Jedes Symbol kommt in jedem Bereich genau einmal vor.",
 "sudokuGrowthNoRectangles":"Dieses Feld hat keine rechteckigen Blöcke. Symbole dürfen sich in einer Zeile oder Spalte nicht wiederholen.",
 "sudokuHiddenWord":"Verstecktes Wort: {w}",
-"sudokuHubDiffClassic":"Eigene Leiter fertiger Rätsel: Start mit 6×6, dann 9×9",
 "sudokuHubDiffClassicEasy":"Einstieg auf dem kleinsten Feld: die Größe wächst 4×4 → 9×9",
 "sudokuHubDiffSolo":"Tatham-Engine: jedes Mal ein neues 9×9-Rätsel, Stufen nach Schwierigkeit",
 "sudokuHubDiffTowersNative":"Fertige Rätsel aus dem Web-Set: Felder von 4×4 bis 9×9",

@@ -2967,7 +2967,6 @@
 "sudokuGrowthIrregularRegions":"As regiões são irregulares. Cada símbolo aparece exatamente uma vez em cada região.",
 "sudokuGrowthNoRectangles":"Este tabuleiro não tem blocos retangulares. Os símbolos não se podem repetir numa linha ou coluna.",
 "sudokuHiddenWord":"Palavra escondida: {w}",
-"sudokuHubDiffClassic":"Escada própria de tabuleiros prontos: começa em 6×6 e vai até 9×9",
 "sudokuHubDiffClassicEasy":"Começa no tabuleiro menor: o tamanho cresce 4×4 → 9×9",
 "sudokuHubDiffSolo":"Motor Tatham: um tabuleiro 9×9 novo a cada vez, níveis por dificuldade",
 "sudokuHubDiffTowersNative":"Tabuleiros prontos do conjunto web: grades de 4×4 a 9×9",

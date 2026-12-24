@@ -2967,7 +2967,6 @@
 "sudokuGrowthIrregularRegions":"領域は不規則な形です。同じ領域では各記号が1回ずつ現れます。",
 "sudokuGrowthNoRectangles":"この盤面には長方形のブロックがありません。同じ行や列に同じ記号は入りません。",
 "sudokuHiddenWord":"隠された言葉：{w}",
-"sudokuHubDiffClassic":"既成盤の独自ラダー：6×6で始まり、9×9へ",
 "sudokuHubDiffClassicEasy":"最小の盤からスタート：サイズは4×4 → 9×9へ拡大",
 "sudokuHubDiffSolo":"Tathamエンジン：毎回新しい9×9盤、難易度ステップ",
 "sudokuHubDiffTowersNative":"Webセットの既成盤：4×4から9×9まで",
