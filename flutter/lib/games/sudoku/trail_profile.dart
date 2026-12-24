@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../shell/shared_state.dart';
 import '../../shell/trail/default_settings.dart';
+import '../../shell/trail/hub_playlist.dart';
 import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/profile_schedule_store.dart';
 import '../authored_trails/existing_cards.dart';
@@ -89,7 +90,7 @@ Future<SudokuTrailProfile?> openSudokuTrail(
   final profile = state.activeProfile;
   final key = sudokuTrailOrderKey(profile);
   final saved = state.get(key);
-  final authored = await loadSudokuTrailPlan(bundle: bundle);
+  var authored = await loadSudokuTrailPlan(bundle: bundle);
   final previous = saved == null
       ? legacy.legacyOrder()
       : (jsonDecode(saved) as List)
@@ -115,13 +116,18 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     trailRoute: sudokuTrailCard.route,
     additional: const [classicalSudokuCard],
   );
-  final covered = authored.steps
-      .map(
-        (step) => step.route == SudokuTrailPlan.sudoku
-            ? classicalSudokuCard.route
-            : step.route,
-      )
-      .toSet();
+  Set<String> coveredBy(SudokuTrailPlan plan) => {
+    for (final step in plan.steps)
+      step.route == SudokuTrailPlan.sudoku
+          ? classicalSudokuCard.route
+          : step.route,
+  };
+  final added = <String, int>{
+    for (final step in await HubPlaylist.stepsFor(roster, coveredBy(authored)))
+      step.route: step.level,
+  };
+  if (added.isNotEmpty) authored = authored.withAdditionalSources(added);
+  final covered = coveredBy(authored);
   final complete =
       roster.routes.length == covered.length &&
       roster.uncoveredBy(covered).isEmpty;

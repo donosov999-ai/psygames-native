@@ -40,12 +40,8 @@ class AuthoredTrailStep {
   });
 
   /// Шаг, который тропа построила сама по плейлисту хаба ([HubPlaylist]).
-  factory AuthoredTrailStep.fromPlaylist(
-    String route,
-    int level,
-    String label,
-  ) {
-    final id = 'playlist/v1$route/$level';
+  factory AuthoredTrailStep.fromPlaylist(PlaylistStep step) {
+    final (:id, :route, :level, :label) = step;
     return AuthoredTrailStep(
       id,
       label,
@@ -312,24 +308,14 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               displayGroups: composition.displayGroups,
               modeGroups: composition.modeGroups,
             );
-      // Игра или режим появились в хабе, а подобранных заданий для них нет:
-      // шаги строятся по плейлисту. Они в конце каталога, поэтому пройденное
-      // не сдвигается, а место в непройденной части даёт генератор тропы.
-      final added = roster.uncoveredBy(steps.map(composition.routeOf));
-      if (added.isNotEmpty) {
-        final playlist = await HubPlaylist.load();
-        steps = [
-          ...steps,
-          for (final route in roster.routes)
-            if (added.contains(route) && LevelTransition.resolve(route) != null)
-              for (final level in playlist.levelsOf(route))
-                AuthoredTrailStep.fromPlaylist(
-                  route,
-                  level,
-                  roster.labelOf(route)!,
-                ),
-        ];
-      }
+      steps = [
+        ...steps,
+        for (final step in await HubPlaylist.stepsFor(
+          roster,
+          steps.map(composition.routeOf),
+        ))
+          AuthoredTrailStep.fromPlaylist(step),
+      ];
       final playable = steps.map(composition.routeOf).toSet();
       final missing = roster.uncoveredBy(playable);
       if (missing.isNotEmpty || !roster.routes.containsAll(playable)) {

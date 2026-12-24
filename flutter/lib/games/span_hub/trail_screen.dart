@@ -11,6 +11,7 @@ import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/adaptive_trail_controller.dart';
+import '../../shell/trail/hub_playlist.dart';
 import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/profile_schedule_controller.dart';
 import '../../shell/trail/profile_schedule_store.dart';
@@ -83,15 +84,33 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
       trailRoute: '/games/span-trail',
       suiteIds: const {'suite_positions'},
     );
-    final playable = spanTrailSteps.map(spanTrailRosterRoute).toSet();
+    final added = await HubPlaylist.stepsFor(
+      roster,
+      spanTrailSteps.map(spanTrailRosterRoute),
+    );
+    final addedRoutes = {for (final step in added) step.id: step.route};
+    final catalog = [
+      ...spanTrailSteps,
+      for (final step in added)
+        SpanTrailStep(
+          step.id,
+          '${step.route}${step.route.contains('?') ? '&' : '?'}spanTrail=1',
+          step.level,
+          step.label,
+          null,
+        ),
+    ];
+    String rosterRoute(SpanTrailStep step) =>
+        addedRoutes[step.id] ?? spanTrailRosterRoute(step);
+    final playable = catalog.map(rosterRoute).toSet();
     if (roster.routes.containsAll(playable) &&
         roster.uncoveredBy(playable).isEmpty) {
       _schedule = TrailProfileScheduleController(
         store: TrailProfileScheduleStore(widget.state, hub: spanCreditHub),
         profile: _profile,
-        catalog: spanTrailSteps,
+        catalog: catalog,
         idOf: (step) => step.id,
-        gameOf: (step) => roster.gameOf(spanTrailRosterRoute(step))!,
+        gameOf: (step) => roster.gameOf(rosterRoute(step))!,
         games: roster.games,
         defaultGames: roster.defaultGames,
         legacyReached: () {

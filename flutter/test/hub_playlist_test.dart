@@ -9,6 +9,10 @@ import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/sudoku/junior.dart';
+import 'package:psygames_flutter/games/sudoku/levels.dart';
+import 'package:psygames_flutter/games/sudoku/modes.dart';
+import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
@@ -70,6 +74,17 @@ void main() {
             .keys
             .cast<String>();
     final engine = File(_library).existsSync();
+    // Боковые режимы Судоку при переходе открывают главную лестницу, а их
+    // ступени лежат в их же данных.
+    final side = (await tester.runAsync(SideModes.load))!;
+    final kids = (await tester.runAsync(KidsBoards.load))!;
+    final sideLevels = {
+      '/games/sudoku?mode=towers': side.authoredSteps(SideMode.towers),
+      '/games/sudoku?mode=unequal': side.authoredSteps(SideMode.unequal),
+      '/games/sudoku?mode=killer': side.authoredSteps(SideMode.killer),
+      '/games/sudoku?mode=free': side.authoredSteps(SideMode.free),
+      '/games/sudoku?mode=junior': kids.steps.length,
+    };
     final measured = <String, int?>{};
     final silent = <String>[], unmeasured = <String>[];
     final reportError = FlutterError.onError;
@@ -82,6 +97,10 @@ void main() {
       final routes = (await tester.runAsync(() => _hubRoutes(state, hub)))!;
       for (final route in routes) {
         if (measured.containsKey(route)) continue;
+        if (sideLevels[route] case final last?) {
+          measured[route] = last;
+          continue;
+        }
         final uri = Uri.parse(route);
         final puzzle = uri.path == '/games/puzzles';
         if (puzzle && !engine) {
@@ -122,6 +141,11 @@ void main() {
         if (ladder == null) {
           silent.add(route);
         } else {
+          expect(
+            route.startsWith('/games/sudoku?') && ladder!.gameId == 'sudoku',
+            isFalse,
+            reason: '$route: снята чужая лестница',
+          );
           final last = ladder!.lastLevel ?? ladder!.maxLevel;
           measured[route] = last >= _open ? null : last;
         }
@@ -157,6 +181,110 @@ void main() {
       reason: 'WRITE=1 flutter test test/hub_playlist_test.dart',
     );
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  group('в хаб добавили игру — его тропа берёт её сама', () {
+    const trails = {
+      '/games/counting-hub': '/games/counting-trail',
+      '/games/search-hub': '/games/search-trail',
+      '/games/chess-hub': '/games/chess-trail',
+      '/games/sorting-hub': '/games/sorting-trail',
+      '/games/attention-conflict': '/games/attention-trail',
+      '/games/span': '/games/span-trail',
+      '/games/spatial-hub': '/games/spatial-trail',
+      '/games/words-hub': '/games/words-trail',
+      '/games/mnemonics-hub': '/games/mnemonics-trail',
+      '/games/hearing-hub': '/games/hearing-trail',
+      '/games/relaxation-hub': '/games/relaxation-trail',
+      '/games/languages-hub': '/games/languages-trail',
+    };
+    // Игра чужого раздела: ни в одной из этих троп заданий для неё нет.
+    String guestOf(String hub) =>
+        hub == '/games/sudoku-hub' || hub == '/games/spatial-hub'
+        ? '/games/hanoi'
+        : '/games/one-line';
+
+    void addToHub(WidgetTester tester, String hub) {
+      final data =
+          jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map;
+      final hubs = data['hubs'] as Map;
+      final card = hubs.values
+          .expand((cards) => cards as List)
+          .firstWhere((card) => (card as Map)['route'] == guestOf(hub));
+      (hubs[hub] as List).add(card);
+      final patched = utf8.encode(jsonEncode(data));
+      tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        'flutter/assets',
+        (message) async {
+          final key = utf8.decode(message!.buffer.asUint8List());
+          final file = File(key == 'assets/hubs.json' ? '' : 'build/unit_test_assets/$key');
+          return ByteData.sublistView(
+            key == 'assets/hubs.json'
+                ? Uint8List.fromList(patched)
+                : file.readAsBytesSync(),
+          );
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+          'flutter/assets',
+          null,
+        ),
+      );
+    }
+
+    test('проверены все хабы приложения', () {
+      final hubs =
+          (jsonDecode(File('assets/hubs.json').readAsStringSync())
+                  as Map)['hubs']
+              as Map;
+      expect({...trails.keys, '/games/sudoku-hub'}, hubs.keys.toSet());
+    });
+
+    for (final MapEntry(key: hub, value: trail) in trails.entries) {
+      testWidgets(hub, (tester) async {
+        LevelTransition.resolve = (url) =>
+            HybridApp.native[HybridApp.routeOf(url)];
+        addToHub(tester, hub);
+        final state = (await tester.runAsync(_state))!;
+        await tester.pumpWidget(
+          MaterialApp(home: HybridApp.native[trail]!(state)),
+        );
+        for (
+          var i = 0;
+          i < 200 && find.byType(HubTrailSetup).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        final setup = tester.widget<HubTrailSetup>(find.byType(HubTrailSetup));
+        expect(setup.onTrailSettings, isNotNull, reason: 'настройки отключились');
+        final guests = [
+          for (var n = 1; n <= setup.last; n++)
+            if (Uri.parse(setup.previewAt!(n)!.route).path == guestOf(hub)) n,
+        ];
+        final playlist = (await tester.runAsync(HubPlaylist.load))!;
+        expect(guests, hasLength(playlist.levelsOf(guestOf(hub)).length));
+      });
+    }
+
+    testWidgets('/games/sudoku-hub', (tester) async {
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
+      addToHub(tester, '/games/sudoku-hub');
+      final state = (await tester.runAsync(_state))!;
+      final profile = (await tester.runAsync(
+        () async => openSudokuTrail(state, await SudokuLevels.load()),
+      ))!;
+      expect(profile.canConfigure, isTrue, reason: 'настройки отключились');
+      expect(
+        profile.roster!.games.map((game) => game.id),
+        contains(guestOf('/games/sudoku-hub')),
+      );
+    });
+  });
 
   group('тропа сама принимает новое из хаба', () {
     const trail = '/games/chess-trail', hub = '/games/chess-hub';
