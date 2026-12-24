@@ -2942,7 +2942,7 @@
 "sudokuBaseRule":"Base: each digit 1–{n} exactly once per row, column and box.",
 "sudokuClassicStandalone":"Classic Sudoku",
 "sudokuColorMode":"Color",
-"sudokuDesc":"Digits with no repeats in each row, column and box (6×6 and 9×9)",
+"sudokuDesc":"Digits with no repeats in each row, column and box",
 "sudokuEx_antiking":"The blue 3 is placed. Diagonally touching red cells cannot hold another 3.",
 "sudokuEx_antiknight":"The blue 3 is placed. Red cells (an “L”, like a knight moves) cannot hold another 3.",
 "sudokuEx_arrow":"Example: the circle shows 8, the arrow holds 3 and 5 — they sum to the circle.",

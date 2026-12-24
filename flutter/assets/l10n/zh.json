@@ -2942,7 +2942,7 @@
 "sudokuBaseRule":"基本规则：数字 1–{n} 在每行、每列、每宫恰好出现一次。",
 "sudokuClassicStandalone":"经典数独",
 "sudokuColorMode":"颜色",
-"sudokuDesc":"每行、每列、每个宫格填入数字 1–6",
+"sudokuDesc":"每行、每列、每个宫格内数字不重复",
 "sudokuEx_antiking":"蓝色 3 已放好。斜向紧邻的红色格不能再放 3。",
 "sudokuEx_antiknight":"蓝色 3 已放好。红色格（「L」形马步位）不能再放 3。",
 "sudokuEx_arrow":"例：圆圈中是 8，箭头上是 3 和 5——两者之和等于圆圈的数。",

@@ -70,12 +70,12 @@ void main() {
     },
   );
 
-  for (final (card, intro) in [
+  for (final (card, old) in [
     ('/games/sudoku-classic', '/games/sudoku?mode=classic'),
     ('/games/sudoku?mode=junior', '/games/sudoku?mode=junior-size'),
     ('/games/cats', '/games/cats?mode=sizes'),
   ]) {
-    testWidgets('a new player is offered the size ladder from $card', (
+    testWidgets('$card has one map: no separate easy entry in its menu', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({
@@ -102,19 +102,56 @@ void main() {
         }
       });
       await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('hub-card-$old')), findsNothing);
       await tester.ensureVisible(tile);
       await tester.tap(tile);
       await tester.pumpAndSettle();
-      final picker = tester.widget<HubModePicker>(find.byType(HubModePicker));
-      expect(picker.initialRoute, intro);
-      expect(
-        picker.options.map((mode) => mode.route),
-        containsAll([card, intro]),
-      );
-      await tester.tap(find.byKey(const Key('hub-mode-play')));
-      await tester.pumpAndSettle();
-      expect((await selected)?.route, intro);
-      expect(HybridApp.routeOf('$intro&auto=1'), intro);
+      final picker = find.byType(HubModePicker);
+      if (picker.evaluate().isNotEmpty) {
+        final menu = tester.widget<HubModePicker>(picker);
+        expect(menu.initialRoute, card);
+        expect(menu.options.map((mode) => mode.route), isNot(contains(old)));
+        await tester.tap(find.byKey(const Key('hub-mode-play')));
+        await tester.pumpAndSettle();
+      }
+      expect((await selected)?.route, card);
+      // Прежний адрес жив: его держат закладки и сохранённые зарядки.
+      expect(HybridApp.routeOf('$old&auto=1'), old);
     });
   }
+
+  testWidgets('a returning player sees the map position on the card', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+      SharedState.levelKey('sudoku_junior', 'nzt48'): '8',
+      SharedState.levelKey('cats', 'nzt48'): '9',
+    });
+    final state = await SharedState.open();
+    tester.view.physicalSize = const Size(430, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(home: HybridApp.native['/games/sudoku-hub']!(state)),
+    );
+    final cats = find.byKey(const ValueKey('hub-card-/games/cats'));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 80 && cats.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 8));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    });
+    await tester.pumpAndSettle();
+    Finder level(Finder card, String n) =>
+        find.descendant(of: card, matching: find.textContaining(n));
+    expect(level(cats, '13'), findsOneWidget);
+    expect(
+      level(
+        find.byKey(const ValueKey('hub-card-/games/sudoku?mode=junior')),
+        '11',
+      ),
+      findsOneWidget,
+    );
+  });
 }

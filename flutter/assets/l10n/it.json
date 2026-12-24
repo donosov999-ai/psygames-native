@@ -2942,7 +2942,7 @@
 "sudokuBaseRule":"Base: ogni cifra 1–{n} esattamente una volta per riga, colonna e blocco.",
 "sudokuClassicStandalone":"Sudoku classico",
 "sudokuColorMode":"Colore",
-"sudokuDesc":"Cifre senza ripetizioni in riga, colonna e blocco (6×6 e 9×9)",
+"sudokuDesc":"Cifre senza ripetizioni in riga, colonna e blocco",
 "sudokuEx_antiking":"Il 3 blu è piazzato. Le celle rosse a contatto diagonale non ammettono un altro 3.",
 "sudokuEx_antiknight":"Il 3 blu è piazzato. Le celle rosse (una «L», come muove il cavallo) non ammettono un altro 3.",
 "sudokuEx_arrow":"Esempio: il cerchio mostra 8, la freccia porta 3 e 5 — la loro somma è il valore del cerchio.",

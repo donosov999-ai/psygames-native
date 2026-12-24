@@ -2942,7 +2942,7 @@
 "sudokuBaseRule":"기본: 1–{n} 숫자를 각 행·열·블록에 정확히 한 번씩.",
 "sudokuClassicStandalone":"클래식 스도쿠",
 "sudokuColorMode":"색상",
-"sudokuDesc":"각 행·열·박스에 숫자가 겹치지 않게 (6×6, 9×9)",
+"sudokuDesc":"각 행·열·박스에 숫자가 겹치지 않게",
 "sudokuEx_antiking":"파란 3이 놓였습니다. 대각선으로 맞닿은 빨간 칸에는 다른 3을 둘 수 없습니다.",
 "sudokuEx_antiknight":"파란 3이 놓였습니다. 빨간 칸(나이트의 \"L\" 이동 위치)에는 다른 3을 둘 수 없습니다.",
 "sudokuEx_arrow":"예: 원 안은 8, 화살표 위는 3과 5 — 합이 원의 숫자와 같습니다.",

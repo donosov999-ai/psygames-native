@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/games/sudoku/mode_board.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -140,12 +139,10 @@ void main() {
   tearDown(GamePreset.clear);
 
   for (final (mode, alias, settings, normal) in [
-    ('classic', 'classic', false, null),
     ('towers', 'towers', true, 'towers'),
     ('unequal', 'unequal', true, 'unequal'),
     ('killer', 'killer', true, 'killer'),
     ('free', 'free', true, 'free'),
-    ('animals', 'junior-size', false, 'junior'),
   ]) {
     testWidgets('$mode: six real wins, cold resume and first regular move', (
       t,
@@ -156,11 +153,7 @@ void main() {
       final route = '/games/sudoku?mode=$alias';
       final progress = 'psygames_sudoku_${mode}_growth_step___shared__';
       final stars = 'psygames_sudoku_${mode}_growth_stars___shared__';
-      final ordinaryKey = switch (normal) {
-        null => 'psygames_sudoku_level___shared__',
-        'junior' => 'psygames_sudoku_junior_level___shared__',
-        _ => 'psygames_sudoku_${normal}_step___shared__',
-      };
+      final ordinaryKey = 'psygames_sudoku_${normal}_step___shared__';
       var state = await SharedState.open();
       await _open(t, state, route);
       if (settings) await _tap(t, find.byKey(Key('setup-$mode-growth')));
@@ -277,52 +270,5 @@ void main() {
     final (nr, nc) = empty[2];
     await _digit(t, nr, nc, regular.solution[nr][nc]);
     expect(_sudoku(t).grid[nr][nc], regular.solution[nr][nc]);
-  });
-
-  testWidgets('cats: six real wins, cold resume and first regular move', (
-    t,
-  ) async {
-    t.view.physicalSize = const Size(390, 844);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    const route = '/games/cats?mode=sizes';
-    const progress = 'psygames_cats_sizes_level___shared__';
-    var state = await SharedState.open();
-    await _open(t, state, '$route&auto=1');
-    for (var size = 4; size <= 9; size++) {
-      await _waitFor(t, find.byKey(_firstCell));
-      final board = t.widget<CatsBoardView>(find.byType(CatsBoardView)).board;
-      expect(board.n, size);
-      for (var row = 0; row < size; row++) {
-        await t.longPress(
-          find.byKey(Key('cell_${row}_${board.solution[row]}')),
-        );
-        await t.pump();
-      }
-      if (size < 9) {
-        final next = find.byKey(const Key('level-result-next'));
-        await _waitFor(t, next);
-        expect(state.get(progress), '${size - 2}');
-        await _tap(t, next);
-        await _waitFor(t, find.byKey(Key('cell_${size}_$size')));
-        await t.pumpWidget(const SizedBox());
-        await t.pump();
-        state = await SharedState.open();
-        await _open(t, state, '$route&auto=1');
-      } else {
-        await _tap(t, find.text(L.t('sudokuRegularLevels')));
-        await _waitFor(t, find.byKey(_firstCell));
-        expect(state.get('psygames_cats_level___shared__'), anyOf(isNull, '1'));
-        final regular = t
-            .widget<CatsBoardView>(find.byType(CatsBoardView))
-            .board;
-        await t.longPress(find.byKey(Key('cell_0_${regular.solution.first}')));
-        await t.pump();
-        expect(
-          find.byKey(Key('cat_0_${regular.solution.first}')),
-          findsOneWidget,
-        );
-      }
-    }
   });
 }

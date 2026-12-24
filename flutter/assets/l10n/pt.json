@@ -2942,7 +2942,7 @@
 "sudokuBaseRule":"Base: cada dígito 1–{n} exatamente uma vez por linha, coluna e bloco.",
 "sudokuClassicStandalone":"Sudoku clássico",
 "sudokuColorMode":"Cor",
-"sudokuDesc":"Dígitos 1–6 em cada linha, coluna e bloco",
+"sudokuDesc":"Dígitos sem repetição em cada linha, coluna e bloco",
 "sudokuEx_antiking":"O 3 azul está. As células vermelhas na diagonal encostada não aceitam outro 3.",
 "sudokuEx_antiknight":"O 3 azul já está. As células vermelhas (um «L», como o cavalo pula) não aceitam outro 3.",
 "sudokuEx_arrow":"Exemplo: o círculo mostra 8, a flecha traz 3 e 5 — somam o valor do círculo.",

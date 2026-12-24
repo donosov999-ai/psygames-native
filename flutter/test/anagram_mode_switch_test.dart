@@ -304,9 +304,17 @@ void main() {
       );
     }
 
+    // Прежние «Полегче»: из меню убраны (24.12.2026), но адреса держат старые
+    // закладки и сохранённые зарядки — открывают ту же общую карту.
+    const formerEasyEntries = {
+      '/games/sudoku?mode=classic',
+      '/games/sudoku?mode=junior-size',
+      '/games/cats?mode=sizes',
+    };
     final unreachable = <String>[];
     for (final key in HybridApp.native.keys.where((k) => k.contains('?'))) {
-      if (!listedInAssets(key) &&
+      if (!formerEasyEntries.contains(key) &&
+          !listedInAssets(key) &&
           !reachableHubExtras.contains(key) &&
           !switches.contains(key) &&
           !fromWarmup(key)) {
