@@ -16,6 +16,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'board.dart';
 import 'model.dart';
 
@@ -41,6 +42,11 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
   late PlaceGame _game;
   late PlaceGame _shown;
   final List<PlaceGame> _history = [];
+
+  /// Ходы партии парами «место в руке, клетка» — запись прерванного шага тропы.
+  final List<List<int>> _moves = [];
+  late final TrailCheckpoint? _trail =
+      TrailCheckpoint.current(widget.state, host: 'sorting_hub_trail');
   GameTimer? _frames;
 
   int? _selected = 0;
@@ -69,7 +75,39 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
     setState(() {
       _set = PlaceLevelSet.fromJsonString(raw);
       _start();
+      _resume();
     });
+  }
+
+  /// Прерванный шаг тропы продолжается с того же стола: ходы проигрываются заново.
+  /// Хоть один невозможный ход — запись чужая, остаётся чистая партия.
+  void _resume() {
+    final saved = _trail?.read();
+    if (saved == null || saved['level'] != _playedLevel) return;
+    final moves = saved['moves'];
+    if (moves is! List) return;
+    var game = _game;
+    final history = <PlaceGame>[];
+    for (final move in moves) {
+      if (move is! List || move.length != 2 || move.any((v) => v is! int)) return;
+      final frames = game.place(move[0] as int, move[1] as int);
+      if (frames == null) return;
+      history.add(game);
+      game = frames.last;
+    }
+    if (game.won) return;
+    _shown = _game = game;
+    _history.addAll(history);
+    _moves.addAll([for (final move in moves) (move as List).cast<int>()]);
+    _selected = _firstInHand();
+  }
+
+  void _saveTrail() {
+    if (_game.won) return;
+    unawaited(_trail?.save({
+      'level': _playedLevel,
+      'moves': [for (final move in _moves) [...move]],
+    }));
   }
 
   void _start() {
@@ -80,12 +118,16 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
     _level = _set!.byLevel(_playedLevel);
     _shown = _game = PlaceGame.start(_level);
     _history.clear();
+    _moves.clear();
     _selected = 0;
     _countedWin = false;
     _settled = false;
   }
 
-  void _restart() => setState(_start);
+  void _restart() {
+    setState(_start);
+    _saveTrail();
+  }
 
   void _place(int slot, int cell) {
     if (_game.won || _game.lost) return;
@@ -97,6 +139,7 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
     final before = _game;
     setState(() {
       _history.add(before);
+      _moves.add([slot, cell]);
       _game = frames.last;
       // Выбранной остаётся та же рука; место опустело — первая оставшаяся.
       _selected = _game.hand[slot] != null ? slot : _firstInHand();
@@ -107,7 +150,11 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
     } else {
       unawaited(AppHaptics(widget.state).hit());
     }
-    if (_game.won) unawaited(_finish());
+    if (_game.won) {
+      unawaited(_finish());
+    } else {
+      _saveTrail();
+    }
   }
 
   int? _firstInHand() {
@@ -138,6 +185,7 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
   Future<void> _finish() async {
     final attempt = _attempt;
     final counted = await _ladder.win(stars: placeStars(_game.used, _level.reference));
+    await _trail?.clear();
     if (!mounted || attempt != _attempt) return;
     setState(() {
       _countedWin = counted;
@@ -151,8 +199,10 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
     _feedback.clear();
     setState(() {
       _shown = _game = _history.removeLast();
+      _moves.removeLast();
       _selected = _selected ?? _firstInHand();
     });
+    _saveTrail();
   }
 
   Future<void> _openLesson() async {
