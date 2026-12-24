@@ -13,6 +13,16 @@ Future<String> loadGoodsLevelData(GoodsSet set) async {
   return utf8.decode(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
 }
 
+/// ДОСКИ ТРОПЫ — ОТДЕЛЬНЫМ ФАЙЛОМ, А НЕ ЛИЧНОЙ ЛЕСТНИЦЕЙ «МИКСА» (24.12.2026). Опубликованный
+/// шаг тропы закреплён отпечатком доски и меняться не имеет права, а личная лестница растёт
+/// (второй ряд с 17-го уровня). Файл — снимок «Микса» до этой правки, узкая сетка.
+const goodsTrailAsset = 'assets/levels/goods_sort_trail.json';
+
+Future<String> loadGoodsTrailData() async {
+  final bytes = await rootBundle.load(goodsTrailAsset);
+  return utf8.decode(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+}
+
 /// Keep literal l10n keys so embed-l10n can find them.
 String goodsSetTitle(String key, GoodsSets? sets) {
   final word = switch (key) {

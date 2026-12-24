@@ -26,7 +26,7 @@
  * ЗАПУСК (из frontend):
  *   npx jest --testMatch '**\/goods-sort/tools/*.gen.ts' --testTimeout 1800000
  * Выгружает все наборы плюс каталог `goods_sets.json`. Переменные среды:
- *   GOODS_SEED=20260923            зерно
+ *   GOODS_SEED=20261224            зерно новых досок (прежние — 20260923)
  *   GOODS_SET=food                 только один набор
  *   GOODS_OUT=<путь>               куда писать (только с GOODS_SET)
  *   GOODS_DIR=../flutter/assets/levels   папка выгрузки
@@ -49,7 +49,7 @@ const fs = require('fs');
 const path = require('path');
 
 const СТУПЕНЕЙ = Number(process.env.GOODS_LEVELS ?? 60);
-const ЗЕРНО = Number(process.env.GOODS_SEED ?? 20260923);
+const ЗЕРНО = Number(process.env.GOODS_SEED ?? 20261224);
 const ОДИН_НАБОР = process.env.GOODS_SET ?? '';
 /** Порог узкой сетки — тот же, что читает приложение (`narrowWidth` в выгрузке). */
 const УЗКАЯ_ДО = 560;
@@ -174,6 +174,41 @@ function файлНабора(ключ: string): string {
 const ПАПКА = process.env.GOODS_DIR
   ?? path.resolve(__dirname, '../../../../../flutter/assets/levels');
 
+/**
+ * 🔴 ПЕРЕСНИМАЕТСЯ ТОЛЬКО ТО, ЧТО ИЗМЕНИЛОСЬ (24.12.2026). Зерно одно на всю лестницу, и
+ * правка одного уровня сдвигала раздачу всех следующих: человек находил бы другие доски и там,
+ * где ничего не менялось. Устройство уровня (сетка, виды, ёмкости, помехи, цель, число задних
+ * рядов) то же и товары из пула набора — доска остаётся прежней. Переснять всё: `GOODS_FRESH=1`.
+ */
+function прежниеДоски(новые: ВыгруженныйУровень[], старые?: ВыгруженныйУровень[]): number {
+  const устройство = (l: ВыгруженныйУровень) => JSON.stringify([
+    l.cols, l.rows, l.mask, l.types, l.spares, l.moveLimit, l.strict, l.hidden, l.moving, l.collapse,
+    l.caps, l.goal.kind, l.obstacles.map((o) => o?.kind ?? '').sort(), !!l.frozen,
+    l.back.filter((b) => b.length > 0).length,
+  ]);
+  let сменилось = 0;
+  новые.forEach((l, i) => {
+    const старый = старые?.[i];
+    if (старый && устройство(старый) === устройство(l)) новые[i] = старый;
+    else сменилось += 1;
+  });
+  return сменилось;
+}
+
+/**
+ * ДОСКИ СО СВОИМ ЗЕРНОМ. Раздача доказывает решаемость, но у решателя приложения свой бюджет,
+ * и на нескольких досках «Разбор» или цепочка подсказок в него не укладываются
+ * (`flutter/test/goods_solver_test.dart`). Такая доска переснимается одна, остальные стоят.
+ */
+const СВОЁ_ЗЕРНО: Readonly<Record<string, number>> = {
+  'dairy/narrow/44': 1,
+  'drinks/narrow/55': 1,
+  'drinks/wide/24': 1,
+  'food/wide/50': 1,
+  'toys/narrow/55': 1,
+  'toys/wide/24': 1,
+};
+
 /** Одна лестница: собрать обе сетки, проверить себя и записать. */
 function выгрузитьНабор(ключ: string, выход: string): void {
   const набор = GOOD_SETS.find((s) => s.key === ключ) ?? GOOD_SETS[0];
@@ -186,9 +221,20 @@ function выгрузитьНабор(ключ: string, выход: string): voi
   try {
     levels = Array.from({ length: СТУПЕНЕЙ }, (_, i) => собратьУровень(i + 1, пул, true));
     wide = Array.from({ length: СТУПЕНЕЙ }, (_, i) => собратьУровень(i + 1, пул, false));
+    for (const [сетка, список] of [['narrow', levels], ['wide', wide]] as const) {
+      for (let L = 1; L <= СТУПЕНЕЙ; L += 1) {
+        const зерно = СВОЁ_ЗЕРНО[`${ключ}/${сетка}/${L}`];
+        if (зерно === undefined) continue;
+        Math.random = mulberry32(зерно);
+        список[L - 1] = собратьУровень(L, пул, сетка === 'narrow');
+      }
+    }
   } finally {
     Math.random = настоящий;
   }
+  // Уровни, чьё устройство не изменилось, остаются прежними досками (`прежниеДоски`).
+  const было = fs.existsSync(выход) && !process.env.GOODS_FRESH ? JSON.parse(fs.readFileSync(выход, 'utf8')) : null;
+  const новых = [прежниеДоски(levels, было?.levels), прежниеДоски(wide, было?.wide)];
 
   /**
    * 🔴 ВЫГРУЗКА ПРОВЕРЯЕТ СЕБЯ ДО ЗАПИСИ. Инварианты стоят и в раздаче, но файл,
@@ -240,6 +286,7 @@ function выгрузитьНабор(ключ: string, выход: string): voi
   fs.writeFileSync(выход, `${JSON.stringify(данные, null, 1)}\n`);
   console.log(`ВЫГРУЗКА: ${levels.length} + ${wide.length} ступеней, зерно ${ЗЕРНО}, `
     + `набор ${набор.key} (${пул.length} видов) → ${выход}\n`
+    + `  новых досок: ${новых.join(' + ')}\n`
     + `  одноцветных ${levels.filter((l) => monochromeLevel(l.level)).length}, `
     + `строгих ${levels.filter((l) => l.strict).length}, `
     + `со схлопыванием ${levels.filter((l) => l.collapse).length}, `

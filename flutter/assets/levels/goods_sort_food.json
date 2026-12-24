@@ -1,7 +1,7 @@
 {
  "generator": "goods-sort dealBoard (живой TS)",
- "exportedAt": "2026-10-07",
- "seed": 20260923,
+ "exportedAt": "2026-12-24",
+ "seed": 20261224,
  "set": "food",
  "pool": [
   6,
@@ -9,7 +9,12 @@
   8,
   9,
   10,
-  11
+  11,
+  5,
+  44,
+  45,
+  46,
+  47
  ],
  "narrowWidth": 560,
  "levels": [
@@ -768,49 +773,56 @@
     true
    ],
    "slots": 11,
-   "types": 6,
-   "spares": 3,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [
-     6,
-     11,
-     6
-    ],
     [],
     [
-     10,
+     5,
+     7,
      7
     ],
     [
-     7,
-     9,
-     11
+     44,
+     5,
+     7
     ],
     [
-     7,
-     8
-    ],
-    [],
-    [
-     8,
-     11
+     11,
+     45,
+     44
     ],
     [
-     10,
-     9,
-     8
-    ],
-    [
+     47,
      6,
-     9,
-     10
+     47
     ],
     [],
+    [
+     46,
+     6,
+     45
+    ],
+    [
+     46,
+     11,
+     6
+    ],
+    [
+     45,
+     47,
+     11
+    ],
+    [
+     46,
+     44,
+     5
+    ],
     []
    ],
    "caps": [
@@ -845,13 +857,13 @@
    "back": [],
    "obstacles": [
     null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     null,
@@ -864,7 +876,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 0
   },
   {
@@ -889,7 +901,7 @@
     false
    ],
    "slots": 11,
-   "types": 6,
+   "types": 8,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -898,41 +910,47 @@
    "collapse": false,
    "cells": [
     [
-     11,
+     47,
+     5,
      8
     ],
     [
+     46,
+     47,
+     47
+    ],
+    [
+     10,
+     11,
+     5
+    ],
+    [],
+    [
+     46,
+     46,
+     5
+    ],
+    [
+     9,
      8,
+     45
+    ],
+    [
+     45,
+     10,
      10
     ],
-    [
-     10,
-     8
-    ],
     [],
-    [
-     7,
-     9
-    ],
-    [],
-    [
-     10,
-     6
-    ],
-    [
-     11,
-     6,
-     7
-    ],
     [],
     [
      9,
-     6,
+     11,
      11
     ],
     [
-     7,
-     9
+     45,
+     9,
+     8
     ]
    ],
    "caps": [
@@ -984,7 +1002,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 0
   },
   {
@@ -1009,8 +1027,8 @@
     true
    ],
    "slots": 9,
-   "types": 6,
-   "spares": 3,
+   "types": 7,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -1018,37 +1036,41 @@
    "collapse": false,
    "cells": [
     [
-     6,
-     7,
-     7
+     10,
+     11,
+     10
     ],
+    [
+     44,
+     9,
+     6
+    ],
+    [
+     45,
+     11,
+     6
+    ],
+    [],
     [
      8,
-     10,
-     6
-    ],
-    [],
-    [],
-    [],
-    [
-     10,
-     11,
-     6
-    ],
-    [
-     7,
-     9,
-     8
-    ],
-    [
-     10,
-     11,
+     8,
      11
     ],
     [
      9,
+     45,
+     6
+    ],
+    [
+     10,
      8,
      9
+    ],
+    [],
+    [
+     45,
+     44,
+     44
     ]
    ],
    "caps": [
@@ -1098,7 +1120,7 @@
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 15,
    "floorItem": 0
   },
   {
@@ -1123,8 +1145,8 @@
     true
    ],
    "slots": 11,
-   "types": 6,
-   "spares": 3,
+   "types": 7,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -1132,40 +1154,44 @@
    "collapse": false,
    "cells": [
     [
-     11,
+     8,
      7,
-     11
+     6
+    ],
+    [
+     10,
+     5,
+     46
+    ],
+    [
+     8,
+     46,
+     9
     ],
     [],
+    [],
     [
+     7,
      9,
-     11,
-     6
-    ],
-    [],
-    [
-     7,
-     8,
      9
     ],
+    [
+     5,
+     46,
+     7
+    ],
     [],
     [
      8,
-     10,
-     10
-    ],
-    [
-     7,
      6,
-     9
+     6
     ],
     [],
     [
-     8,
      10,
-     6
-    ],
-    []
+     5,
+     10
+    ]
    ],
    "caps": [
     3,
@@ -1199,19 +1225,19 @@
    "back": [],
    "obstacles": [
     null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
     null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [],
@@ -1220,7 +1246,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 15,
    "floorItem": 0
   },
   {
@@ -1248,51 +1274,64 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
     [
+     11,
+     46,
+     5
+    ],
+    [
+     47,
+     47,
+     44
+    ],
+    [
+     44,
      10,
-     9
-    ],
-    [
-     8,
-     8
-    ],
-    [],
-    [],
-    [
-     6,
      11
     ],
     [
+     47,
+     6,
+     10
+    ],
+    [],
+    [
      7,
+     9,
      6
     ],
+    [],
     [
-     11,
-     7
+     8,
+     6,
+     8
     ],
     [
-     6,
-     9
+     46,
+     7,
+     5
     ],
     [
      9,
-     7
-    ],
-    [
      11,
-     10
+     5
     ],
     [
+     7,
      10,
+     46
+    ],
+    [
+     44,
+     9,
      8
     ]
    ],
@@ -1347,11 +1386,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     2
+     8
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -1379,51 +1418,61 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
+    [],
     [
-     7,
+     47,
+     46,
      11
     ],
     [
-     7,
-     11
+     46,
+     8,
+     45
     ],
     [
-     9,
+     5,
+     5,
+     6
+    ],
+    [
+     45,
+     47,
      8
-    ],
-    [
-     9,
-     11
     ],
     [],
     [
+     47,
+     46,
+     11
+    ],
+    [
      10,
-     8,
+     6,
      10
     ],
     [],
-    [],
-    [],
+    [
+     11,
+     7,
+     10
+    ],
+    [
+     6,
+     8,
+     5
+    ],
     [
      7,
-     6
-    ],
-    [
-     10,
-     6
-    ],
-    [
-     9,
-     8,
-     6
+     7,
+     45
     ]
    ],
    "caps": [
@@ -1459,17 +1508,17 @@
    "queue": [],
    "back": [],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null
@@ -1480,7 +1529,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 20,
    "floorItem": 0
   },
   {
@@ -1508,8 +1557,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -1517,44 +1566,57 @@
    "collapse": false,
    "cells": [
     [
-     10,
+     6,
+     9,
      11
     ],
-    [],
     [
-     11,
+     10,
+     8,
      9
     ],
     [
-     11,
-     6
+     45,
+     45,
+     47
     ],
     [
-     9,
+     7,
+     5,
+     11
+    ],
+    [
+     46,
+     7,
      10
     ],
     [
-     10,
-     8
+     45,
+     47,
+     5
     ],
     [
-     9,
+     6,
+     10,
+     5
+    ],
+    [],
+    [
+     8,
+     46,
      6
     ],
     [
-     7,
-     7
+     9,
+     11,
+     47
     ],
-    [],
-    [
-     6,
-     8
-    ],
-    [],
     [
      7,
-     8
-    ]
+     8,
+     46
+    ],
+    []
    ],
    "caps": [
     3,
@@ -1603,20 +1665,19 @@
     null
    ],
    "covered": [
-    "3:0",
-    "0:0",
-    "2:0"
+    "1:1",
+    "10:0",
+    "8:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     3,
-     7
+     9
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -1644,8 +1705,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -1653,42 +1714,49 @@
    "collapse": false,
    "cells": [
     [],
+    [
+     8,
+     47,
+     47
+    ],
+    [
+     10,
+     47,
+     7
+    ],
+    [
+     10,
+     8,
+     45
+    ],
+    [
+     6,
+     7,
+     9
+    ],
+    [
+     44,
+     7,
+     8
+    ],
+    [],
     [],
     [
      6,
-     6,
-     11
-    ],
-    [
-     11,
-     10,
-     10
-    ],
-    [
-     11,
-     10
-    ],
-    [
-     8,
      9,
+     9
+    ],
+    [],
+    [
+     10,
+     44,
      6
     ],
     [
-     7,
-     8,
-     9
-    ],
-    [],
-    [
-     7,
-     9
-    ],
-    [],
-    [
-     8,
-     7
-    ],
-    []
+     45,
+     44,
+     45
+    ]
    ],
    "caps": [
     3,
@@ -1729,28 +1797,27 @@
     null,
     null,
     null,
-    null,
     {
      "kind": "blocked"
     },
     null,
     null,
-    null,
     {
      "kind": "blocked"
-    }
+    },
+    null,
+    null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     4,
-     3
+     1
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 0
   },
   {
@@ -1778,53 +1845,66 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 10,
+   "spares": 2,
+   "moveLimit": 26,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
     [
-     7,
-     8
-    ],
-    [
-     11,
-     9
-    ],
-    [],
-    [
-     6,
-     9
-    ],
-    [
-     10,
-     8
-    ],
-    [],
-    [],
-    [
-     6,
-     10
-    ],
-    [
      8,
+     44,
      11
     ],
     [
+     5,
+     7,
+     7
+    ],
+    [
      10,
+     45,
      6
     ],
     [
-     7,
+     9,
+     10,
      9
     ],
     [
-     7,
+     9,
+     6,
+     6
+    ],
+    [
+     45,
+     44,
      11
-    ]
+    ],
+    [
+     10,
+     8,
+     46
+    ],
+    [
+     5,
+     11,
+     8
+    ],
+    [],
+    [
+     44,
+     5,
+     7
+    ],
+    [
+     46,
+     45,
+     46
+    ],
+    []
    ],
    "caps": [
     3,
@@ -1876,10 +1956,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 26
    },
    "proven": null,
-   "reference": 16,
+   "reference": 26,
    "floorItem": 0
   },
   {
@@ -1907,8 +1987,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -1916,46 +1996,62 @@
    "collapse": false,
    "cells": [
     [
-     6,
-     11
-    ],
-    [
-     10,
-     7
-    ],
-    [],
-    [],
-    [
-     10
-    ],
-    [],
-    [
-     9,
+     44,
+     7,
      8
     ],
+    [],
+    [],
     [
-     7,
+     8,
+     10,
      6
     ],
     [
-     8,
+     46,
+     45,
+     6
+    ],
+    [
+     44,
+     11,
+     9
+    ],
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     46,
+     45,
+     11
+    ],
+    [
+     47,
+     45,
      10
     ],
     [
-     11
-    ],
-    [],
-    [
      7,
-     9
+     5,
+     47
     ],
     [
-     8,
-     11
+     46,
+     9,
+     44
     ],
     [
      6,
-     9
+     5,
+     5
+    ],
+    [],
+    [
+     47,
+     8,
+     7
     ]
    ],
    "caps": [
@@ -1991,10 +2087,55 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [
+     6,
+     6,
+     44
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     44,
+     44
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -2003,29 +2144,22 @@
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [
-    "13:0",
-    "11:0"
+    "5:0",
+    "3:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     9,
-     8
+     10,
+     5
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -2053,55 +2187,71 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
     [
+     5,
+     7,
+     5
+    ],
+    [
+     46,
+     10,
+     45
+    ],
+    [
+     47,
+     9,
+     11
+    ],
+    [
+     7,
+     11,
      6
     ],
     [
-     8,
-     9
-    ],
-    [
      9,
-     10
-    ],
-    [],
-    [
-     6,
-     11
-    ],
-    [],
-    [
-     9,
-     10
-    ],
-    [
-     11,
      7
     ],
     [
-     6,
+     5,
+     11,
      8
     ],
     [
-     8,
-     7
+     44,
+     45,
+     44
     ],
     [
-     7
+     46,
+     9,
+     6
+    ],
+    [],
+    [
+     6,
+     10,
+     47,
+     46
     ],
     [
-     11,
-     10
+     10,
+     44,
+     8
     ],
+    [
+     47,
+     45,
+     8
+    ],
+    [],
     []
    ],
    "caps": [
@@ -2137,34 +2287,72 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     46,
+     10,
+     46
+    ],
+    [],
+    [
+     10,
+     46,
+     10
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null,
     null,
     {
      "kind": "blocked"
-    },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null
+    }
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -2192,7 +2380,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -2201,47 +2389,62 @@
    "collapse": false,
    "cells": [
     [
-     11
+     47,
+     9,
+     45
     ],
     [
-     8,
-     8
-    ],
-    [
-     10
-    ],
-    [
+     10,
      6,
-     10
+     44
     ],
     [],
     [
-     10,
+     5,
+     44,
+     5
+    ],
+    [
+     45,
+     44,
      9
     ],
     [],
     [
-     11,
-     8
-    ],
-    [],
-    [
-     6,
-     7
-    ],
-    [
+     8,
      11,
      6
     ],
     [
+     11,
+     46,
+     47
+    ],
+    [
      9,
-     7
+     10,
+     10
     ],
     [
-     9
+     8,
+     8,
+     11
     ],
     [
-     7
+     5,
+     46,
+     45
+    ],
+    [
+     7,
+     7,
+     47
+    ],
+    [],
+    [
+     6,
+     7,
+     46
     ]
    ],
    "caps": [
@@ -2277,9 +2480,47 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [
+     44,
+     5,
+     44
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     5,
+     44
+    ],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -2301,13 +2542,13 @@
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     9,
-     11
+     8,
+     47,
+     46
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -2335,7 +2576,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -2344,47 +2585,62 @@
    "collapse": false,
    "cells": [
     [
-     7
-    ],
-    [
-     11
-    ],
-    [
-     11,
-     10
-    ],
-    [
-     8
-    ],
-    [
-     11,
-     9
-    ],
-    [
-     6
+     8,
+     7,
+     44
     ],
     [
      9,
-     7
+     46,
+     47
     ],
     [
-     7,
-     10
-    ],
-    [],
-    [
-     10,
-     8
-    ],
-    [
+     11,
      8,
      6
     ],
+    [
+     5,
+     9,
+     5
+    ],
+    [],
+    [
+     44,
+     45,
+     47
+    ],
+    [
+     7,
+     8
+    ],
     [],
     [],
     [
+     7,
+     5,
+     10
+    ],
+    [
      6,
-     9
+     45,
+     44
+    ],
+    [
+     10,
+     11,
+     6,
+     45
+    ],
+    [
+     46,
+     9,
+     11
+    ],
+    [
+     10,
+     46,
+     47
     ]
    ],
    "caps": [
@@ -2420,9 +2676,47 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [
+     47,
+     47,
+     11
+    ],
+    [],
+    [],
+    [
+     11,
+     11,
+     47
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -2440,15 +2734,15 @@
     null
    ],
    "covered": [
-    "2:0",
-    "7:0"
+    "10:1",
+    "5:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -2476,54 +2770,67 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 10,
+   "spares": 2,
+   "moveLimit": 26,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
     [
-     7,
-     10
+     46,
+     8,
+     5
     ],
     [],
     [
-     8,
-     6
-    ],
-    [
-     10,
+     6,
+     7,
      9
+    ],
+    [],
+    [],
+    [
+     44,
+     47,
+     11
     ],
     [
      11,
+     9,
      6
     ],
-    [],
     [
-     8,
-     7
+     47,
+     46
     ],
     [
      6,
-     9
-    ],
-    [
      11,
-     9
-    ],
-    [],
-    [
-     11,
-     10
-    ],
-    [],
-    [],
-    [
-     7,
      8
+    ],
+    [
+     8,
+     44,
+     5
+    ],
+    [],
+    [
+     5,
+     45,
+     7
+    ],
+    [
+     47,
+     44,
+     45,
+     7
+    ],
+    [
+     9,
+     45,
+     46
     ]
    ],
    "caps": [
@@ -2568,17 +2875,17 @@
      "kind": "blocked"
     },
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null
    ],
@@ -2586,10 +2893,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 26
    },
    "proven": null,
-   "reference": 16,
+   "reference": 26,
    "floorItem": 0
   },
   {
@@ -2617,8 +2924,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -2626,46 +2933,62 @@
    "collapse": false,
    "cells": [
     [
-     11,
-     10
-    ],
-    [
-     9
-    ],
-    [],
-    [],
-    [
-     11,
-     8
-    ],
-    [],
-    [
-     10,
-     6
-    ],
-    [
+     46,
      6,
-     11
+     7
     ],
     [
-     10
+     9,
+     46,
+     8
     ],
     [
      8,
-     7
-    ],
-    [
-     7,
-     9
+     10,
+     10
     ],
     [
      6,
-     7
+     44,
+     45
+    ],
+    [
+     7,
+     44,
+     10
+    ],
+    [
+     11,
+     9,
+     46
     ],
     [],
     [
+     47,
+     8,
+     45
+    ],
+    [
+     6,
+     5
+    ],
+    [],
+    [
+     47,
+     5,
+     45
+    ],
+    [],
+    [
+     11,
+     47,
+     44
+    ],
+    [
      9,
-     8
+     11,
+     7,
+     5
     ]
    ],
    "caps": [
@@ -2701,10 +3024,54 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     6,
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     11,
+     11
+    ]
+   ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -2715,12 +3082,6 @@
      "movesLeft": 5
     },
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [],
@@ -2728,12 +3089,12 @@
    "goal": {
     "kind": "pick",
     "types": [
-     7,
-     10
+     9,
+     7
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -2761,8 +3122,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -2770,47 +3131,63 @@
    "collapse": false,
    "cells": [
     [
-     6
-    ],
-    [
-     11,
-     8
-    ],
-    [
      9,
-     9
-    ],
-    [
+     5,
      8,
-     7
-    ],
-    [],
-    [
-     11,
-     10
-    ],
-    [],
-    [
-     6
-    ],
-    [],
-    [
-     6,
      11
     ],
     [
+     10,
+     6,
+     44
+    ],
+    [
      9,
+     10,
+     47
+    ],
+    [
+     11,
+     47,
+     45
+    ],
+    [
+     9,
+     11,
+     47
+    ],
+    [
+     46,
+     45,
      8
     ],
     [
+     8,
      7,
-     7
+     46
+    ],
+    [
+     46,
+     6,
+     44
+    ],
+    [
+     6,
+     44,
+     5
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     7,
+     7,
+     45
     ],
     [],
-    [
-     10,
-     10
-    ]
+    [],
+    []
    ],
    "caps": [
     4,
@@ -2845,10 +3222,55 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [
+     46,
+     6,
+     45
+    ],
+    [],
+    [],
+    [],
+    [
+     46,
+     6,
+     6
+    ],
+    [],
+    [],
+    [],
+    [
+     45,
+     45,
+     46
+    ],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -2861,21 +3283,18 @@
      "kind": "blocked"
     },
     null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [
-    "13:0",
-    "2:0"
+    "10:0",
+    "3:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -2903,7 +3322,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -2913,47 +3332,62 @@
    "cells": [
     [
      8,
-     9
-    ],
-    [
-     11,
+     10,
      11
     ],
     [
+     46,
+     8,
+     5,
+     45
+    ],
+    [
      11,
+     10,
+     47
+    ],
+    [
+     44,
+     5,
+     8
+    ],
+    [],
+    [
+     7,
+     44,
      9
     ],
     [
-     7
+     46,
+     6,
+     47
     ],
     [
-     6
+     11,
+     10,
+     45
     ],
     [],
+    [],
     [
-     10,
-     10
+     9,
+     9
+    ],
+    [
+     45,
+     6,
+     7
     ],
     [
      7,
-     6
+     44,
+     46
     ],
-    [
-     8
-    ],
-    [
-     7
-    ],
-    [],
     [
      6,
-     8
-    ],
-    [
-     9,
-     10
-    ],
-    []
+     5,
+     47
+    ]
    ],
    "caps": [
     3,
@@ -2988,9 +3422,51 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [
+     11,
+     44,
+     7
+    ],
+    [],
+    [],
+    [
+     44,
+     7,
+     7
+    ],
+    [],
+    [],
+    [],
+    [
+     11,
+     44,
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -3008,9 +3484,9 @@
     null
    ],
    "covered": [
-    "6:0",
-    "12:0",
-    "7:0"
+    "3:0",
+    "6:1",
+    "1:2"
    ],
    "frozen": null,
    "goal": {
@@ -3019,8 +3495,8 @@
      6
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -3048,53 +3524,63 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
-    [
-     10,
-     6,
-     7
-    ],
-    [
-     8,
-     11
-    ],
-    [],
     [
      11,
-     7
+     46,
+     45
+    ],
+    [
+     11,
+     7,
+     5
+    ],
+    [
+     6,
+     45,
+     46
     ],
     [],
+    [
+     5,
+     46,
+     47
+    ],
     [
      8,
-     7
+     44,
+     8
     ],
-    [],
     [
-     10,
-     9
+     11,
+     44,
+     5
     ],
-    [],
     [
-     9,
+     47,
      6,
      6
     ],
-    [
-     11,
-     8
-    ],
+    [],
+    [],
+    [],
     [],
     [
-     10,
-     9
+     7,
+     47,
+     8
+    ],
+    [
+     45,
+     44,
+     7
     ]
    ],
    "caps": [
@@ -3130,30 +3616,72 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [
+     7,
+     7,
+     46
+    ],
+    [
+     46,
+     47,
+     47
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     7,
+     47,
+     46
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
     null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
     {
      "kind": "blocked"
     },
     null,
     null,
     null,
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
     null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
+    null,
     null
    ],
    "covered": [],
@@ -3161,8 +3689,8 @@
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 26,
    "floorItem": 0
   },
   {
@@ -3190,7 +3718,7 @@
     false
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -3199,47 +3727,62 @@
    "collapse": false,
    "cells": [
     [
+     46,
+     8,
+     5
+    ],
+    [
+     46,
      9,
-     11
-    ],
-    [
-     6,
-     8
-    ],
-    [
-     10,
-     11
+     10
     ],
     [],
     [
+     11,
+     7,
      7
     ],
     [
      8,
-     9
-    ],
-    [
-     6,
-     10
-    ],
-    [],
-    [
-     7,
-     9
-    ],
-    [],
-    [
-     7
-    ],
-    [
-     10
-    ],
-    [
+     5,
      11
     ],
     [
-     6,
+     45,
+     9,
+     44
+    ],
+    [
+     47,
+     9,
+     6
+    ],
+    [
+     11,
+     44,
+     6
+    ],
+    [
+     46,
+     47,
+     7
+    ],
+    [],
+    [
+     47,
+     10,
      8
+    ],
+    [
+     5,
+     45,
+     10
+    ],
+    [],
+    [
+     45,
+     44,
+     6
     ]
    ],
    "caps": [
@@ -3275,9 +3818,51 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [
+     45,
+     5,
+     7
+    ],
+    [],
+    [],
+    [],
+    [
+     45,
+     5,
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     7,
+     7,
+     45
+    ]
+   ],
    "obstacles": [
     null,
     null,
@@ -3297,17 +3882,17 @@
    "covered": [],
    "frozen": {
     "row": 3,
-    "type": 10
+    "type": 8
    },
    "goal": {
     "kind": "free",
     "niches": [
-     13,
-     5
+     4,
+     13
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -3335,8 +3920,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -3344,44 +3929,57 @@
    "collapse": false,
    "cells": [
     [
+     10,
      9,
-     10
+     6
+    ],
+    [
+     7,
+     6,
+     46
     ],
     [],
     [
+     44,
      11,
-     7
+     5
     ],
     [
      8,
-     10
-    ],
-    [
-     11,
-     11
-    ],
-    [],
-    [
-     7,
+     44,
      9
     ],
     [
-     6,
-     6
+     44,
+     9,
+     10
     ],
     [
-     8,
+     10,
+     11,
+     7
+    ],
+    [
+     45,
+     5,
      7
     ],
     [],
-    [
-     9,
-     6
-    ],
     [],
     [
-     8,
-     10
+     46,
+     45,
+     5
+    ],
+    [
+     11,
+     6,
+     8
+    ],
+    [
+     45,
+     46,
+     8
     ],
     []
    ],
@@ -3418,17 +4016,52 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     7,
+     5
+    ],
+    [],
+    [
+     7,
+     6,
+     6
+    ],
+    [
+     7,
+     5,
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     {
@@ -3438,24 +4071,30 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     }
    ],
    "covered": [
-    "12:0",
-    "6:0"
+    "10:0",
+    "12:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     8,
-     10
+     0
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -3483,9 +4122,9 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 11,
+   "spares": 2,
+   "moveLimit": 29,
    "strict": false,
    "hidden": false,
    "moving": false,
@@ -3494,45 +4133,61 @@
     [],
     [
      11,
-     6
-    ],
-    [
-     10,
-     8
-    ],
-    [
-     11
+     7
     ],
     [],
     [
-     9,
+     46,
+     8,
+     47
+    ],
+    [
+     47,
+     10,
+     46
+    ],
+    [
+     46,
+     6,
      7
     ],
     [
-     7,
-     6
-    ],
-    [
-     7,
-     9
+     5,
+     45,
+     8
     ],
     [],
     [
-     9,
-     11
+     6,
+     5,
+     47
     ],
     [
      10,
-     8
+     11,
+     44
     ],
     [
+     5,
+     44,
+     9,
+     9
+    ],
+    [
+     44,
      6,
      8
     ],
     [
-     10
+     7,
+     9,
+     11
     ],
-    []
+    [
+     45,
+     45,
+     10
+    ]
    ],
    "caps": [
     1,
@@ -3578,10 +4233,10 @@
     null,
     null,
     null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
     null,
     null,
     null,
@@ -3592,10 +4247,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 29
    },
    "proven": null,
-   "reference": 16,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -3623,7 +4278,7 @@
     false
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -3632,47 +4287,62 @@
    "collapse": false,
    "cells": [
     [
-     9
-    ],
-    [
-     7
-    ],
-    [
-     6,
-     7
-    ],
-    [],
-    [
+     45,
      11,
-     10
-    ],
-    [
-     6,
-     8
+     47
     ],
     [],
     [
-     10,
-     10
-    ],
-    [
-     7,
-     11
-    ],
-    [
      6,
      8
     ],
     [
-     9
+     46,
+     10,
+     47
     ],
     [
      9,
-     8
+     7,
+     5
     ],
     [],
     [
+     44,
+     5,
+     10
+    ],
+    [],
+    [
+     47,
+     9,
+     5
+    ],
+    [
+     10,
+     46,
+     44
+    ],
+    [
+     45,
+     8,
      11
+    ],
+    [
+     44,
+     6,
+     46,
+     6
+    ],
+    [
+     7,
+     9,
+     45
+    ],
+    [
+     7,
+     11,
+     8
     ]
    ],
    "caps": [
@@ -3708,9 +4378,55 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [
+     46,
+     47,
+     6
+    ],
+    [],
+    [],
+    [
+     6,
+     9,
+     46
+    ],
+    [
+     9,
+     6,
+     47
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     47,
+     9,
+     46
+    ],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -3732,12 +4448,12 @@
    "goal": {
     "kind": "pick",
     "types": [
-     9,
-     6
+     10,
+     46
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -3765,8 +4481,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -3774,43 +4490,56 @@
    "collapse": false,
    "cells": [
     [
+     47,
+     10,
+     9
+    ],
+    [
      8,
-     10
-    ],
-    [
-     10,
-     11
-    ],
-    [
-     6,
-     7
-    ],
-    [],
-    [
      9,
-     9
+     47
+    ],
+    [
+     8,
+     46,
+     5,
+     45
     ],
     [],
     [
-     8
-    ],
-    [
+     7,
      10,
-     9
+     45
     ],
-    [],
     [
+     5,
      6,
      6
     ],
+    [],
     [
-     7,
+     10,
+     46,
      11
     ],
     [
-     11,
+     47,
+     8,
+     5
+    ],
+    [
+     6,
+     9
+    ],
+    [
      7,
-     8
+     11,
+     46
+    ],
+    [
+     7,
+     11,
+     45
     ]
    ],
    "caps": [
@@ -3860,15 +4589,15 @@
     null
    ],
    "covered": [
-    "0:0",
-    "10:0"
+    "7:1",
+    "4:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -3896,8 +4625,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -3906,37 +4635,49 @@
    "cells": [
     [
      8,
-     9
-    ],
-    [
-     10,
-     8
-    ],
-    [],
-    [],
-    [],
-    [
-     10,
-     6
-    ],
-    [
-     7,
-     6
-    ],
-    [
      11,
+     45
+    ],
+    [
+     45,
+     5,
+     5
+    ],
+    [
+     8,
+     5,
+     47
+    ],
+    [],
+    [],
+    [],
+    [
+     6,
+     46,
      9
     ],
     [
-     7,
-     8
+     8,
+     44,
+     45
     ],
     [],
     [
-     7,
-     10
+     47,
+     46,
+     11,
+     46
     ],
-    [],
+    [
+     7,
+     47,
+     44
+    ],
+    [
+     6,
+     7,
+     11
+    ],
     [],
     []
    ],
@@ -4007,20 +4748,31 @@
    "queue": [
     {
      "cell": [
-      6,
-      9
+      9,
+      44
      ],
-     "cap": 4
+     "cap": 2
     },
     {
      "cell": [
-      11,
-      11
+      6,
+      7,
+      9
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
+    [
+     7,
+     46,
+     9
+    ],
+    [
+     7,
+     9,
+     45
+    ],
     [],
     [],
     [],
@@ -4028,10 +4780,16 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
+    [
+     46,
+     7,
+     45
+    ],
+    [
+     45,
+     9,
+     46
+    ],
     [],
     [],
     []
@@ -4040,19 +4798,19 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
+    {
+     "kind": "blocked"
+    },
     {
      "kind": "blocked"
     },
     null,
-    {
-     "kind": "blocked"
-    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null
    ],
@@ -4061,13 +4819,13 @@
    "goal": {
     "kind": "pick",
     "types": [
-     10,
+     6,
      9,
-     6
+     44
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -4095,8 +4853,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -4104,40 +4862,53 @@
    "collapse": true,
    "cells": [
     [
+     45,
+     7,
+     6,
+     10
+    ],
+    [],
+    [
+     45,
+     5,
+     47
+    ],
+    [
+     11,
      9,
+     9
+    ],
+    [],
+    [
+     8,
+     45
+    ],
+    [],
+    [
+     8,
+     10,
      11
     ],
     [],
     [
-     6,
-     9
+     9,
+     8,
+     11
+    ],
+    [
+     46,
+     10,
+     5
     ],
     [
      7,
-     9
+     7,
+     44
     ],
     [
-     10
-    ],
-    [
-     8,
-     10
-    ],
-    [],
-    [
-     8,
+     6,
+     44,
      6
-    ],
-    [],
-    [],
-    [
-     8,
-     6
-    ],
-    [],
-    [
-     10,
-     11
     ],
     []
    ],
@@ -4208,16 +4979,19 @@
    "queue": [
     {
      "cell": [
-      7
+      5,
+      47,
+      47,
+      46
      ],
      "cap": 4
     },
     {
      "cell": [
-      7,
-      11
+      44,
+      46
      ],
-     "cap": 4
+     "cap": 2
     }
    ],
    "back": [
@@ -4226,14 +5000,30 @@
     [],
     [],
     [],
+    [
+     10,
+     10,
+     7
+    ],
     [],
     [],
     [],
+    [
+     47,
+     7,
+     11
+    ],
+    [
+     10,
+     47,
+     47
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
+    [
+     11,
+     11,
+     7
+    ],
     []
    ],
    "obstacles": [
@@ -4261,7 +5051,7 @@
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -4289,51 +5079,61 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 9,
+   "spares": 2,
+   "moveLimit": 24,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
     [
-     9,
-     8
+     46,
+     44
     ],
+    [],
     [
-     11,
-     11,
+     10,
+     5,
+     44,
      10
     ],
-    [],
     [
      6,
-     7,
-     8
+     8,
+     46
     ],
     [
      9,
-     11
+     45,
+     9
     ],
-    [],
     [
-     10,
-     6
-    ],
-    [],
-    [
+     45,
      9,
-     10,
      6
     ],
     [
-     8
+     8,
+     47,
+     10
+    ],
+    [
+     6,
+     45,
+     46,
+     47
     ],
     [],
+    [],
     [
-     7,
-     7
+     8,
+     47
+    ],
+    [
+     5,
+     5,
+     44
     ]
    ],
    "caps": [
@@ -4370,31 +5170,31 @@
    "back": [],
    "obstacles": [
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null
    ],
    "covered": [
     "3:0",
-    "0:0"
+    "5:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 24
    },
    "proven": null,
-   "reference": 16,
+   "reference": 24,
    "floorItem": 0
   },
   {
@@ -4422,7 +5222,7 @@
     false
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -4431,42 +5231,53 @@
    "collapse": true,
    "cells": [
     [
-     6,
-     11
+     47,
+     8,
+     45
     ],
     [
-     6
+     7,
+     9,
+     47
+    ],
+    [
+     47,
+     6,
+     45
     ],
     [],
     [
      8,
-     11
-    ],
-    [],
-    [
-     9,
-     10
+     11,
+     44
     ],
     [
-     7
+     5,
+     46,
+     5
     ],
     [
-     10,
-     7
-    ],
-    [
-     7,
      8
     ],
     [],
     [
-     8,
-     9
+     6,
+     6,
+     11,
+     7
+    ],
+    [
+     9,
+     44,
+     11
     ],
     [],
     [],
+    [],
     [
-     6
+     45,
+     46,
+     10
     ]
    ],
    "caps": [
@@ -4536,13 +5347,17 @@
    "queue": [
     {
      "cell": [
-      11,
-      10
+      44,
+      10,
+      5,
+      46
      ],
      "cap": 4
     },
     {
      "cell": [
+      10,
+      7,
       9
      ],
      "cap": 4
@@ -4550,12 +5365,28 @@
    ],
    "back": [
     [],
+    [
+     9,
+     44,
+     47
+    ],
+    [
+     10,
+     10,
+     44
+    ],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
+    [
+     47,
+     10,
+     9
+    ],
+    [
+     47,
+     44,
+     9
+    ],
     [],
     [],
     [],
@@ -4582,25 +5413,36 @@
    ],
    "covered": [
     "0:0",
-    "3:0",
+    "0:1",
+    "1:0",
+    "1:1",
+    "2:0",
+    "2:1",
+    "4:0",
+    "4:1",
     "5:0",
-    "7:0",
+    "5:1",
     "8:0",
-    "10:0"
+    "8:1",
+    "8:2",
+    "9:0",
+    "9:1",
+    "13:0",
+    "13:1"
    ],
    "frozen": {
     "row": 2,
-    "type": 8
+    "type": 47
    },
    "goal": {
     "kind": "pick",
     "types": [
-     7,
+     44,
      10
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -4628,47 +5470,55 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
+    [],
+    [],
+    [],
     [
      10,
-     7
-    ],
-    [],
-    [
-     6,
-     8
-    ],
-    [],
-    [],
-    [],
-    [
-     11,
-     11
+     46,
+     44,
+     6
     ],
     [
+     7,
      9
     ],
+    [
+     44,
+     7,
+     6
+    ],
     [],
     [
-     6,
-     11,
-     8
+     5
     ],
+    [
+     5,
+     6
+    ],
+    [],
+    [],
     [],
     [
      8,
-     10,
-     10
+     9,
+     45,
+     5
     ],
-    [],
-    []
+    [
+     46,
+     10,
+     7,
+     45
+    ]
    ],
    "caps": [
     3,
@@ -4737,18 +5587,20 @@
    "queue": [
     {
      "cell": [
-      6,
-      7
+      9,
+      46,
+      10,
+      8
      ],
      "cap": 4
     },
     {
      "cell": [
-      9,
-      7,
-      9
+      45,
+      44,
+      8
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
@@ -4756,16 +5608,36 @@
     [],
     [],
     [],
+    [
+     44,
+     8,
+     44
+    ],
+    [
+     6,
+     7,
+     7
+    ],
+    [],
+    [],
+    [
+     9,
+     6,
+     8
+    ],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     8,
+     44,
+     6
+    ],
+    [
+     9,
+     7,
+     9
+    ]
    ],
    "obstacles": [
     null,
@@ -4780,15 +5652,15 @@
     null,
     null,
     null,
-    null,
-    null,
+    {
+     "kind": "blocked"
+    },
     {
      "kind": "locked",
      "movesLeft": 5
     },
-    {
-     "kind": "blocked"
-    }
+    null,
+    null
    ],
    "covered": [],
    "frozen": null,
@@ -4796,7 +5668,7 @@
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -4824,8 +5696,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -4833,43 +5705,56 @@
    "collapse": false,
    "cells": [
     [
-     7
+     8
     ],
-    [],
     [
-     6,
-     11
-    ],
-    [],
-    [
-     8,
-     7
-    ],
-    [],
-    [
-     8,
-     6,
+     46,
      9
     ],
     [
-     8,
-     10
+     11,
+     10,
+     46
+    ],
+    [],
+    [
+     47,
+     7,
+     7
     ],
     [
-     7,
-     11
+     47,
+     5,
+     11,
+     44
     ],
+    [
+     8,
+     46,
+     8,
+     9
+    ],
+    [
+     45,
+     11,
+     45
+    ],
+    [
+     5,
+     45,
+     47,
+     44
+    ],
+    [
+     5,
+     44,
+     10
+    ],
+    [],
     [
      10,
-     6
-    ],
-    [
      9,
-     10
-    ],
-    [
-     9,
-     11
+     7
     ]
    ],
    "caps": [
@@ -4920,17 +5805,17 @@
    ],
    "covered": [],
    "frozen": {
-    "row": 1,
-    "type": 8
+    "row": 3,
+    "type": 10
    },
    "goal": {
     "kind": "free",
     "niches": [
-     9
+     1
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -4958,8 +5843,8 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": true,
@@ -4967,39 +5852,50 @@
    "collapse": true,
    "cells": [
     [
-     11,
+     5,
+     47,
+     44
+    ],
+    [
+     6,
+     46,
      11
     ],
     [],
-    [
-     6,
-     7
-    ],
-    [],
     [],
     [],
     [
-     10,
-     8
+     11,
+     7,
+     44,
+     44
     ],
-    [
-     6,
-     6
-    ],
-    [],
-    [],
     [],
     [
      9,
-     8
+     8,
+     11
     ],
     [
-     9,
+     8,
+     8,
      9
     ],
+    [],
     [
-     10,
-     8
+     45,
+     7
+    ],
+    [
+     47,
+     46,
+     45
+    ],
+    [],
+    [
+     5,
+     7,
+     6
     ]
    ],
    "caps": [
@@ -5069,36 +5965,65 @@
    "queue": [
     {
      "cell": [
-      10,
-      11
+      9,
+      6,
+      5
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
-      7,
-      7
+      46,
+      45,
+      47
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
+    [
+     9,
+     5,
+     9
+    ],
     [],
     [],
     [],
     [],
+    [
+     45,
+     45,
+     44
+    ],
+    [],
+    [
+     5,
+     44,
+     44
+    ],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     9,
+     7,
+     5
+    ],
+    [
+     7,
+     45,
+     7
+    ],
     [],
     []
    ],
    "obstacles": [
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
+    null,
     null,
     {
      "kind": "locked",
@@ -5110,30 +6035,32 @@
     null,
     null,
     null,
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
-    null,
-    null,
     null
    ],
    "covered": [
     "0:0",
-    "2:0",
-    "6:0",
+    "0:1",
+    "1:0",
+    "1:1",
+    "5:0",
+    "5:1",
+    "5:2",
     "7:0",
+    "7:1",
+    "8:0",
+    "8:1",
+    "10:0",
     "11:0",
-    "12:0",
-    "13:0"
+    "11:1",
+    "13:0",
+    "13:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -5161,51 +6088,64 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
+    [],
     [
+     45,
      9,
-     10
+     5
     ],
     [
+     46,
+     44,
      8,
-     10
-    ],
-    [],
-    [
-     6,
-     11
-    ],
-    [
-     8,
-     7
-    ],
-    [],
-    [],
-    [
-     6
-    ],
-    [
-     7,
-     6
-    ],
-    [
-     11,
-     10
-    ],
-    [],
-    [
-     9,
      9
     ],
     [],
-    []
+    [
+     11,
+     8,
+     9
+    ],
+    [
+     11,
+     47,
+     11
+    ],
+    [],
+    [
+     5,
+     10
+    ],
+    [
+     6,
+     6,
+     44
+    ],
+    [],
+    [],
+    [
+     5,
+     46
+    ],
+    [
+     47,
+     10,
+     46,
+     10
+    ],
+    [
+     7,
+     8,
+     7
+    ]
    ],
    "caps": [
     3,
@@ -5274,32 +6214,55 @@
    "queue": [
     {
      "cell": [
-      8,
-      7
+      45,
+      47,
+      44
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      45,
+      6,
+      7
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
     [],
+    [
+     7,
+     9,
+     5
+    ],
+    [],
+    [],
+    [
+     44,
+     6,
+     44
+    ],
+    [],
+    [],
+    [
+     7,
+     44,
+     9
+    ],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     5,
+     6,
+     9
+    ],
+    [
+     7,
+     6,
+     5
+    ],
     []
    ],
    "obstacles": [
@@ -5313,24 +6276,23 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
-    }
+    },
+    null,
+    null,
+    null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     4,
-     11
+     8
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 35,
    "floorItem": 0
   },
   {
@@ -5358,8 +6320,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -5367,43 +6329,56 @@
    "collapse": false,
    "cells": [
     [
+     46,
      11,
-     7
-    ],
-    [
-     10,
-     9
-    ],
-    [],
-    [
-     6
-    ],
-    [],
-    [
-     9,
-     7,
-     11
+     44
     ],
     [
      6,
-     8
-    ],
-    [
-     9,
-     8
-    ],
-    [
-     7,
+     11,
+     6,
      10
     ],
+    [
+     47,
+     11,
+     9
+    ],
+    [
+     7
+    ],
+    [],
     [],
     [
-     6,
+     10,
+     6
+    ],
+    [
+     7,
+     8,
+     46
+    ],
+    [
+     47,
+     46,
+     45,
+     10
+    ],
+    [
+     44,
+     9,
+     9
+    ],
+    [
+     45,
+     7,
      8
     ],
     [
-     10,
-     11
+     47,
+     45,
+     8,
+     44
     ]
    ],
    "caps": [
@@ -5457,12 +6432,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     0,
-     11
+     7
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -5490,52 +6464,63 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
-   "moveLimit": 16,
+   "moveLimit": 29,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
     [
-     11,
+     9,
+     45,
+     44,
      9
     ],
     [
-     10
-    ],
-    [
-     6,
-     9
-    ],
-    [],
-    [],
-    [],
-    [
-     7,
-     8
-    ],
-    [],
-    [
+     47,
      8,
      10
     ],
     [
-     7,
-     8
-    ],
-    [
+     46,
      11,
-     11
+     47
+    ],
+    [],
+    [],
+    [
+     46,
+     47,
+     44
     ],
     [],
     [
-     10
+     11,
+     8,
+     9
     ],
     [
-     9
-    ]
+     6,
+     5,
+     5,
+     6
+    ],
+    [
+     7,
+     10
+    ],
+    [],
+    [
+     44,
+     8,
+     6
+    ],
+    [
+     46
+    ],
+    []
    ],
    "caps": [
     4,
@@ -5604,14 +6589,18 @@
    "queue": [
     {
      "cell": [
-      7
+      45,
+      7,
+      10
      ],
      "cap": 4
     },
     {
      "cell": [
-      6,
-      6
+      5,
+      11,
+      45,
+      7
      ],
      "cap": 4
     }
@@ -5649,16 +6638,16 @@
     null
    ],
    "covered": [
-    "8:0",
-    "0:0"
+    "0:0",
+    "0:2"
    ],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 29
    },
    "proven": true,
-   "reference": 16,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -5686,47 +6675,58 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": true,
    "collapse": true,
    "cells": [
+    [],
     [
-     7,
-     11
-    ],
-    [
-     7,
-     8
-    ],
-    [
+     6,
      9,
      6
     ],
+    [],
     [
-     10,
+     5,
+     7,
      10
     ],
-    [],
+    [
+     44,
+     7,
+     10
+    ],
+    [
+     46,
+     11,
+     11
+    ],
+    [
+     46,
+     8,
+     5
+    ],
+    [
+     9,
+     7,
+     44
+    ],
+    [
+     46,
+     10,
+     45
+    ],
     [],
     [],
     [],
     [
      11,
-     10
-    ],
-    [],
-    [
-     8,
-     11
-    ],
-    [],
-    [
      9,
-     6
+     8
     ],
     []
    ],
@@ -5797,40 +6797,62 @@
    "queue": [
     {
      "cell": [
+      45,
+      8,
       6,
-      8
+      45
      ],
      "cap": 4
     },
     {
      "cell": [
-      9,
-      7
+      44,
+      5
      ],
-     "cap": 4
+     "cap": 2
     }
    ],
    "back": [
     [],
     [],
     [],
+    [
+     6,
+     45,
+     45
+    ],
+    [
+     6,
+     7,
+     9
+    ],
+    [
+     10,
+     5,
+     9
+    ],
+    [
+     7,
+     7,
+     10
+    ],
+    [
+     9,
+     5,
+     6
+    ],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     10,
+     5,
+     45
+    ],
     []
    ],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     {
@@ -5842,21 +6864,25 @@
     null,
     null,
     null,
+    null,
     {
      "kind": "blocked"
-    }
+    },
+    null,
+    null,
+    null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     9,
-     10
+     45,
+     9
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 35,
    "floorItem": 0
   },
   {
@@ -5884,8 +6910,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -5893,43 +6919,53 @@
    "collapse": false,
    "cells": [
     [
-     9,
-     8
-    ],
-    [
+     6,
      11,
-     10
-    ],
-    [],
-    [],
-    [],
-    [
-     9,
      8,
-     11
-    ],
-    [
-     10
-    ],
-    [],
-    [
-     7,
-     11,
-     6
-    ],
-    [
-     9,
-     7
+     47
     ],
     [
      6,
+     11,
+     8
+    ],
+    [],
+    [
+     5,
+     10,
      10
     ],
     [
-     8,
+     6,
+     47,
      7,
-     6
-    ]
+     7
+    ],
+    [
+     46,
+     46,
+     9
+    ],
+    [],
+    [
+     7,
+     8
+    ],
+    [
+     47,
+     5,
+     46
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     9,
+     11,
+     9
+    ],
+    []
    ],
    "caps": [
     4,
@@ -5986,7 +7022,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 20,
    "floorItem": 0
   },
   {
@@ -6014,48 +7050,59 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": true,
    "moving": false,
    "collapse": true,
    "cells": [
+    [
+     9,
+     47,
+     9
+    ],
+    [
+     7
+    ],
     [],
+    [
+     10,
+     45,
+     44,
+     7
+    ],
     [],
     [],
     [
      11,
+     9,
+     11,
      8
     ],
+    [],
+    [],
+    [],
     [
+     10,
      7,
-     9
+     46
     ],
     [
      8,
-     7
-    ],
-    [],
-    [],
-    [
-     6,
-     7
+     46,
+     8,
+     46
     ],
     [
      6,
-     11
-    ],
-    [],
-    [],
-    [
-     10,
-     10
+     5
     ],
     [
-     10,
-     11
+     45,
+     45,
+     5
     ]
    ],
    "caps": [
@@ -6125,41 +7172,73 @@
    "queue": [
     {
      "cell": [
-      8
+      44,
+      10,
+      5
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
+      6,
+      47,
       6
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
-      9,
-      9
+      44,
+      47,
+      11
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
+    [
+     7,
+     11,
+     10
+    ],
+    [
+     11,
+     11,
+     10
+    ],
     [],
     [],
     [],
     [],
+    [
+     5,
+     45,
+     10
+    ],
     [],
     [],
     [],
+    [
+     5,
+     7,
+     6
+    ],
+    [
+     6,
+     5,
+     7
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     6,
+     45,
+     45
+    ]
    ],
    "obstacles": [
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -6172,31 +7251,37 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [
+    "0:0",
+    "0:1",
     "3:0",
-    "4:0",
-    "5:0",
-    "8:0",
-    "9:0",
+    "3:1",
+    "3:2",
+    "6:0",
+    "6:1",
+    "6:2",
+    "10:0",
+    "10:1",
+    "11:0",
+    "11:1",
+    "11:2",
     "12:0",
-    "13:0"
+    "13:0",
+    "13:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     11,
-     9
+     5,
+     45,
+     47
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 0
   },
   {
@@ -6224,7 +7309,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -6232,40 +7317,50 @@
    "moving": false,
    "collapse": true,
    "cells": [
-    [],
-    [],
-    [],
     [
-     11
-    ],
-    [
+     45,
+     7,
      8
     ],
+    [],
     [
-     11,
      10
     ],
-    [
-     7,
-     9
-    ],
-    [],
     [],
     [
-     6
-    ],
-    [
-     9,
+     11,
+     10,
      11
+    ],
+    [],
+    [
+     47,
+     44,
+     5
     ],
     [
      8,
-     8
+     10,
+     9,
+     7
     ],
     [],
+    [],
+    [],
     [
-     10,
-     7
+     45,
+     9,
+     6
+    ],
+    [
+     44,
+     9,
+     6,
+     6
+    ],
+    [
+     5,
+     47
     ]
    ],
    "caps": [
@@ -6335,40 +7430,69 @@
    "queue": [
     {
      "cell": [
-      9,
+      44,
+      8,
+      46,
+      11
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      46,
+      5,
       7
      ],
      "cap": 3
     },
     {
      "cell": [
-      6,
-      10
+      45,
+      46,
+      47
      ],
      "cap": 3
-    },
-    {
-     "cell": [
-      6
-     ],
-     "cap": 1
     }
    ],
    "back": [
+    [
+     8,
+     45,
+     5
+    ],
+    [],
+    [
+     5,
+     10,
+     5
+    ],
+    [],
+    [
+     7,
+     11,
+     10
+    ],
     [],
     [],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     11,
+     8,
+     45
+    ],
+    [
+     11,
+     8,
+     45
+    ],
+    [
+     7,
+     10,
+     7
+    ]
    ],
    "obstacles": [
     null,
@@ -6387,19 +7511,19 @@
     null
    ],
    "covered": [
-    "5:0",
-    "6:0",
-    "10:0"
+    "0:0",
+    "4:1",
+    "6:1"
    ],
    "frozen": {
-    "row": 1,
-    "type": 8
+    "row": 5,
+    "type": 10
    },
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 0
   },
   {
@@ -6427,49 +7551,53 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 7,
+   "spares": 2,
+   "moveLimit": 19,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
-    [],
-    [
-     11,
-     8,
-     11,
-     10
-    ],
-    [],
-    [],
-    [],
     [
      6,
+     6
+    ],
+    [],
+    [
+     44,
+     46,
+     44,
+     8
+    ],
+    [
+     46,
+     46,
      9,
-     10
+     8
     ],
     [
-     10,
-     6,
-     7,
+     47,
+     47,
      6
     ],
     [
      9,
-     7,
-     11
+     10,
+     8,
+     47
     ],
+    [],
+    [],
+    [],
     [
      9
     ],
     [],
     [
-     8,
-     7,
-     8
+     10,
+     44,
+     10
     ]
    ],
    "caps": [
@@ -6506,33 +7634,33 @@
    "back": [],
    "obstacles": [
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 19
    },
    "proven": null,
-   "reference": 16,
+   "reference": 19,
    "floorItem": 0
   },
   {
@@ -6566,7 +7694,7 @@
     false
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -6574,55 +7702,67 @@
    "moving": false,
    "collapse": true,
    "cells": [
+    [],
     [
+     11,
+     7
+    ],
+    [],
+    [],
+    [
+     10,
+     9
+    ],
+    [
+     47,
+     11
+    ],
+    [
+     10
+    ],
+    [],
+    [
+     44,
+     44
+    ],
+    [
+     45,
+     46
+    ],
+    [
+     45,
      6
     ],
     [
+     8,
      8
     ],
     [
-     10
-    ],
-    [
-     9
-    ],
-    [
-     10
-    ],
-    [
-     9
-    ],
-    [
-     6
-    ],
-    [
-     9,
+     5,
      11
     ],
     [],
+    [],
     [
-     8
+     7,
+     46
     ],
     [
-     6
+     47,
+     44
     ],
     [
+     9,
      10
     ],
     [
-     7
-    ],
-    [],
-    [],
-    [],
-    [
+     47,
      7
     ],
     [
-     7
-    ],
-    [],
-    []
+     5,
+     45
+    ]
    ],
    "caps": [
     4,
@@ -6715,43 +7855,70 @@
    "queue": [
     {
      "cell": [
-      8
+      6,
+      5
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      46,
+      6
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      8,
+      9
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
     [],
+    [
+     9,
+     45,
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     8,
+     45,
+     45
+    ],
+    [],
+    [],
+    [
+     11,
+     10,
+     9
+    ],
     [],
     [],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     10,
+     11,
+     8
+    ],
+    [
+     9,
+     8,
+     11
+    ],
+    [
+     10,
+     5,
+     5
+    ],
     []
    ],
    "obstacles": [
@@ -6777,21 +7944,33 @@
     null
    ],
    "covered": [
-    "7:0"
+    "1:0",
+    "4:0",
+    "5:0",
+    "8:0",
+    "9:0",
+    "10:0",
+    "11:0",
+    "12:0",
+    "15:0",
+    "16:0",
+    "17:0",
+    "18:0",
+    "19:0"
    ],
    "frozen": {
-    "row": 3,
+    "row": 2,
     "type": 7
    },
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     11
+     11,
+     46
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -6825,7 +8004,7 @@
     true
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -6835,49 +8014,61 @@
    "cells": [
     [],
     [
-     11
-    ],
-    [],
-    [],
-    [
-     11
-    ],
-    [],
-    [],
-    [
-     11
-    ],
-    [
-     9,
+     47,
+     5,
      8
     ],
-    [],
     [
-     7
-    ],
-    [
-     10
-    ],
-    [
-     9
-    ],
-    [
-     8
-    ],
-    [],
-    [],
-    [
-     6,
+     5,
      6
     ],
     [
      10,
+     47
+    ],
+    [],
+    [],
+    [],
+    [
+     10
+    ],
+    [
+     45,
+     45
+    ],
+    [],
+    [
+     44,
+     9
+    ],
+    [
+     7,
+     46,
      7
     ],
+    [],
     [
-     6
+     5,
+     11
     ],
     [
+     44,
+     7,
+     11
+    ],
+    [],
+    [],
+    [
+     46,
+     47
+    ],
+    [
+     46,
+     9,
+     44
+    ],
+    [
+     8,
      9
     ]
    ],
@@ -6972,25 +8163,58 @@
    "queue": [
     {
      "cell": [
-      10
+      6,
+      45
      ],
      "cap": 4
     },
     {
      "cell": [
-      7
+      6,
+      10
      ],
      "cap": 3
     },
     {
      "cell": [
+      11,
       8
      ],
-     "cap": 2
+     "cap": 3
     }
    ],
    "back": [
     [],
+    [
+     6,
+     47,
+     7
+    ],
+    [
+     7,
+     47,
+     6
+    ],
+    [
+     11,
+     45,
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     46,
+     46
+    ],
+    [],
+    [
+     7,
+     46,
+     45
+    ],
     [],
     [],
     [],
@@ -6998,23 +8222,17 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     45,
+     11,
+     47
+    ],
     []
    ],
    "obstacles": [
-    {
-     "kind": "blocked"
-    },
+    null,
+    null,
+    null,
     null,
     {
      "kind": "locked",
@@ -7024,9 +8242,9 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
+    {
+     "kind": "blocked"
+    },
     null,
     null,
     null,
@@ -7039,15 +8257,15 @@
     null
    ],
    "covered": [
-    "17:0",
-    "16:0"
+    "14:1",
+    "18:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -7075,51 +8293,61 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [
-     9
-    ],
     [],
     [
-     11,
-     10,
+     44,
      6
     ],
     [],
     [
-     7,
-     9
-    ],
-    [],
-    [
-     6,
-     11
-    ],
-    [
-     6,
-     8
-    ],
-    [
-     7,
-     10,
-     7
+     46,
+     6
     ],
     [
      11,
+     8,
+     46
+    ],
+    [
+     44,
+     7,
+     45
+    ],
+    [
+     9,
+     11,
+     9,
      8
+    ],
+    [
+     5,
+     11,
+     45
+    ],
+    [
+     5,
+     9,
+     8,
+     7
     ],
     [],
     [
-     8,
-     10,
-     9
+     45,
+     5,
+     44
+    ],
+    [
+     7,
+     46,
+     6
     ]
    ],
    "caps": [
@@ -7160,13 +8388,13 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
     null,
     null
    ],
@@ -7175,11 +8403,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     9
+     10
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 20,
    "floorItem": 30
   },
   {
@@ -7213,7 +8441,7 @@
     true
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -7221,53 +8449,65 @@
    "moving": false,
    "collapse": true,
    "cells": [
+    [
+     10,
+     47
+    ],
     [],
     [
-     6,
+     10,
+     6
+    ],
+    [
+     8,
+     6
+    ],
+    [],
+    [
+     45,
+     44
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     46,
+     11
+    ],
+    [],
+    [
+     9
+    ],
+    [
+     44,
+     6
+    ],
+    [
+     45,
+     46
+    ],
+    [
+     45,
+     47
+    ],
+    [
+     46,
      7
     ],
     [
+     8,
      11
     ],
     [
-     9
-    ],
-    [
-     10
-    ],
-    [
-     8
-    ],
-    [
-     9
-    ],
-    [
-     6
-    ],
-    [
-     9
-    ],
-    [],
-    [
+     8,
      7
     ],
     [],
-    [
-     6
-    ],
-    [
-     8
-    ],
-    [
-     10
-    ],
-    [
-     8
-    ],
-    [],
     [],
     [],
     [
+     5,
      11
     ]
    ],
@@ -7362,38 +8602,65 @@
    "queue": [
     {
      "cell": [
+      44,
+      47
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      7,
       10
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
-      7
+      9,
+      9
      ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      11
-     ],
-     "cap": 4
+     "cap": 2
     }
    ],
    "back": [
+    [
+     7,
+     5,
+     9
+    ],
+    [],
+    [
+     7,
+     10,
+     11
+    ],
+    [],
+    [],
+    [
+     11,
+     8,
+     9
+    ],
     [],
     [],
     [],
     [],
+    [
+     5,
+     11,
+     10
+    ],
+    [
+     7,
+     5,
+     9
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     10,
+     8,
+     8
+    ],
     [],
     [],
     [],
@@ -7424,14 +8691,26 @@
     null
    ],
    "covered": [
-    "1:0"
+    "0:0",
+    "2:0",
+    "3:0",
+    "5:0",
+    "6:0",
+    "7:0",
+    "10:0",
+    "11:0",
+    "12:0",
+    "13:0",
+    "14:0",
+    "15:0",
+    "19:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -7465,7 +8744,7 @@
     true
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -7475,52 +8754,64 @@
    "cells": [
     [],
     [
-     6
+     9,
+     11
+    ],
+    [],
+    [
+     11,
+     44
+    ],
+    [],
+    [
+     6,
+     45
+    ],
+    [
+     46,
+     8
     ],
     [
      6,
-     10
+     46
     ],
     [],
     [
-     10
+     47,
+     9
     ],
     [
      10
     ],
     [
-     11
-    ],
-    [
-     7
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     8
-    ],
-    [
+     46,
      6
     ],
-    [],
     [
-     9
-    ],
-    [
-     8
-    ],
-    [
+     47,
      7
     ],
     [
-     11
+     10,
+     44
+    ],
+    [
+     8,
+     5
+    ],
+    [
+     45,
+     7
+    ],
+    [
+     9,
+     7
     ],
     [],
     [],
     [
-     9
+     47,
+     5
     ]
    ],
    "caps": [
@@ -7614,41 +8905,68 @@
    "queue": [
     {
      "cell": [
-      9
+      8,
+      44
      ],
      "cap": 4
     },
     {
      "cell": [
-      7
+      5,
+      10
      ],
      "cap": 4
     },
     {
      "cell": [
-      8
+      45,
+      11
      ],
      "cap": 3
     }
    ],
    "back": [
     [],
+    [
+     6,
+     7,
+     6
+    ],
+    [],
+    [
+     46,
+     9,
+     9
+    ],
+    [],
+    [
+     5,
+     7,
+     8
+    ],
     [],
     [],
     [],
     [],
+    [
+     7,
+     8,
+     6
+    ],
+    [
+     5,
+     8,
+     46
+    ],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     5,
+     9,
+     46
+    ],
     [],
     [],
     []
@@ -7676,18 +8994,19 @@
     null
    ],
    "covered": [
-    "2:0"
+    "12:0",
+    "19:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     11,
-     7
+     3,
+     14
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -7715,51 +9034,58 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
+    [
+     11,
+     11,
+     45
+    ],
+    [
+     9,
+     10,
+     46,
+     7
+    ],
+    [],
     [],
     [
-     7,
+     8,
+     8
+    ],
+    [],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     45,
+     8
+    ],
+    [
+     6,
+     9,
+     7
+    ],
+    [
+     46,
+     11,
+     9,
      6
     ],
     [
      10,
-     11,
-     7
-    ],
-    [],
-    [
-     9,
-     10
-    ],
-    [
-     8,
-     11,
-     10
-    ],
-    [
-     8,
-     6
-    ],
-    [],
-    [
-     9,
-     8,
-     6
-    ],
-    [],
-    [],
-    [
      7,
-     11,
-     9
-    ]
+     6
+    ],
+    []
    ],
    "caps": [
     3,
@@ -7794,6 +9120,13 @@
    "queue": [],
    "back": [],
    "obstacles": [
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
+    null,
     {
      "kind": "blocked"
     },
@@ -7801,13 +9134,6 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    },
     null,
     null
    ],
@@ -7816,12 +9142,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     11,
-     2
+     1
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 30
   },
   {
@@ -7861,67 +9186,86 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
-   "moveLimit": 16,
+   "moveLimit": 29,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
+    [
+     44
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     45,
+     5
+    ],
+    [
+     8
+    ],
+    [
+     47,
+     6
+    ],
     [],
     [
      10
     ],
     [
+     11
+    ],
+    [
+     47,
+     45
+    ],
+    [
+     11,
+     46
+    ],
+    [],
+    [],
+    [
+     46,
+     5
+    ],
+    [
+     44
+    ],
+    [],
+    [
+     6
+    ],
+    [],
+    [
+     9,
      10
+    ],
+    [
+     44,
+     45
+    ],
+    [
+     6
     ],
     [
      7
-    ],
-    [
-     11
-    ],
-    [],
-    [
-     11
     ],
     [],
     [
      8
     ],
     [
-     6
+     7
     ],
     [
+     46,
      9
     ],
     [
-     6
-    ],
-    [
-     9
-    ],
-    [],
-    [
-     8
-    ],
-    [
+     9,
      10
-    ],
-    [],
-    [
-     7
-    ],
-    [
-     7
     ]
    ],
    "caps": [
@@ -8039,21 +9383,23 @@
    "queue": [
     {
      "cell": [
-      6
+      5,
+      11
      ],
      "cap": 4
     },
     {
      "cell": [
-      9
+      8
      ],
-     "cap": 3
+     "cap": 4
     },
     {
      "cell": [
-      11
+      7,
+      47
      ],
-     "cap": 3
+     "cap": 4
     }
    ],
    "back": [
@@ -8081,17 +9427,15 @@
     [],
     [],
     [],
-    [
-     8
-    ],
+    [],
     []
    ],
    "obstacles": [
+    null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
-    null,
     null,
     null,
     null,
@@ -8121,10 +9465,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 29
    },
    "proven": true,
-   "reference": 16,
+   "reference": 29,
    "floorItem": 30
   },
   {
@@ -8164,7 +9508,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -8173,59 +9517,79 @@
    "collapse": true,
    "cells": [
     [
+     7,
+     8
+    ],
+    [],
+    [],
+    [
+     45
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     5
+    ],
+    [
+     45
+    ],
+    [
+     9,
+     46
+    ],
+    [
+     5,
+     44
+    ],
+    [
      6
     ],
-    [],
     [
-     8
-    ],
-    [
-     10
-    ],
-    [
-     9
-    ],
-    [
+     10,
      11
-    ],
-    [],
-    [],
-    [
-     10
-    ],
-    [
-     11
-    ],
-    [],
-    [],
-    [
-     8
-    ],
-    [
-     6
-    ],
-    [
-     8
-    ],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [
-     7
     ],
     [
      7
     ],
     [
+     10,
+     8
+    ],
+    [
+     6
+    ],
+    [
+     47,
+     47
+    ],
+    [],
+    [
+     44,
+     7
+    ],
+    [],
+    [
      9
     ],
     [
-     10
+     5
     ],
     [],
-    []
+    [],
+    [],
+    [
+     47,
+     46
+    ],
+    [
+     45
+    ],
+    [
+     11,
+     46
+    ]
    ],
    "caps": [
     2,
@@ -8342,13 +9706,14 @@
    "queue": [
     {
      "cell": [
-      7
+      10
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      11,
+      44
      ],
      "cap": 4
     },
@@ -8356,19 +9721,42 @@
      "cell": [
       9
      ],
-     "cap": 4
+     "cap": 1
     }
    ],
    "back": [
+    [
+     9,
+     47,
+     11
+    ],
     [],
     [],
     [],
+    [
+     5,
+     10,
+     9
+    ],
+    [
+     47,
+     44,
+     44
+    ],
     [],
     [],
+    [
+     44,
+     11,
+     10
+    ],
     [],
     [],
-    [],
-    [],
+    [
+     5,
+     10,
+     11
+    ],
     [],
     [],
     [],
@@ -8383,13 +9771,18 @@
     [],
     [],
     [
-     6
-    ],
-    [],
-    [],
-    []
+     5,
+     47,
+     9
+    ]
    ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -8411,25 +9804,22 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
-   "covered": [],
+   "covered": [
+    "25:0",
+    "16:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     11,
-     6
+     45,
+     5
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -8457,52 +9847,65 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
+    [
+     6,
+     7,
+     44
+    ],
+    [
+     8,
+     46,
+     5
+    ],
+    [
+     6,
+     6,
+     45,
+     47
+    ],
+    [
+     46,
+     9,
+     7
+    ],
+    [
+     10,
+     9,
+     46
+    ],
+    [
+     47,
+     47,
+     7
+    ],
     [],
     [
      10,
      9
     ],
     [
-     8,
-     7
+     45,
+     44,
+     44
     ],
     [
-     8,
-     6
-    ],
-    [
-     11,
-     6
-    ],
-    [
-     7,
-     6,
-     9
-    ],
-    [
-     11
+     5,
+     5
     ],
     [],
     [
+     10,
      8,
-     10
-    ],
-    [],
-    [
-     11,
-     10
-    ],
-    [
-     7,
-     9
+     45,
+     8
     ]
    ],
    "caps": [
@@ -8552,19 +9955,19 @@
     null
    ],
    "covered": [
-    "8:0",
-    "4:0",
-    "10:0"
+    "2:1",
+    "5:1",
+    "8:0"
    ],
    "frozen": {
-    "row": 3,
-    "type": 10
+    "row": 2,
+    "type": 5
    },
    "goal": {
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 30
   },
   {
@@ -8604,7 +10007,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -8612,57 +10015,75 @@
    "moving": false,
    "collapse": true,
    "cells": [
-    [],
-    [],
+    [
+     5,
+     45
+    ],
+    [
+     46
+    ],
     [],
     [],
     [
+     8,
+     45
+    ],
+    [
+     6,
+     11
+    ],
+    [
+     46,
+     47
+    ],
+    [
+     9,
      9
     ],
     [],
     [
-     11
+     46,
+     47
+    ],
+    [
+     8,
+     44
+    ],
+    [
+     6
+    ],
+    [
+     8,
+     47
+    ],
+    [],
+    [],
+    [
+     44,
+     9
     ],
     [
      6
     ],
     [],
     [
-     8
-    ],
-    [
+     10,
      7
     ],
     [],
     [
-     6
+     5,
+     5
     ],
-    [],
     [
+     11,
      10
     ],
     [],
     [],
     [],
     [
-     11
-    ],
-    [
-     9
-    ],
-    [
-     7
-    ],
-    [],
-    [
-     9
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     10
+     44
     ]
    ],
    "caps": [
@@ -8780,13 +10201,8 @@
    "queue": [
     {
      "cell": [
-      8
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      10
+      10,
+      11
      ],
      "cap": 4
     },
@@ -8798,30 +10214,50 @@
     },
     {
      "cell": [
-      8
+      7
      ],
-     "cap": 2
+     "cap": 4
+    },
+    {
+     "cell": [
+      45
+     ],
+     "cap": 4
     }
    ],
    "back": [
+    [
+     46,
+     7,
+     45
+    ],
     [],
     [],
     [],
+    [
+     11,
+     7,
+     47
+    ],
+    [],
+    [
+     45,
+     7,
+     47
+    ],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     46,
+     8,
+     46
+    ],
+    [
+     8,
+     45,
+     11
+    ],
     [],
     [],
     [],
@@ -8829,11 +10265,21 @@
     [],
     [],
     [
-     6
+     8,
+     47,
+     11
     ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
     []
    ],
    "obstacles": [
+    null,
+    null,
     null,
     {
      "kind": "locked",
@@ -8848,6 +10294,12 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
@@ -8858,28 +10310,33 @@
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
-   "covered": [],
+   "covered": [
+    "0:0",
+    "4:0",
+    "5:0",
+    "6:0",
+    "7:0",
+    "9:0",
+    "10:0",
+    "12:0",
+    "15:0",
+    "18:0",
+    "20:0",
+    "21:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     9,
-     6
+     45,
+     11,
+     47
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -8919,7 +10376,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -8928,56 +10385,76 @@
    "collapse": true,
    "cells": [
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [
-     6
-    ],
-    [
-     10
-    ],
-    [],
-    [],
-    [
-     10
-    ],
-    [
-     6
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     11
-    ],
-    [
-     6
-    ],
-    [
-     8
-    ],
-    [],
-    [
-     8
-    ],
-    [
-     9
-    ],
-    [
-     9
-    ],
-    [],
-    [
-     11
-    ],
-    [],
-    [],
     [
      7
+    ],
+    [
+     8,
+     11
+    ],
+    [
+     8,
+     9
+    ],
+    [
+     8
+    ],
+    [],
+    [
+     7,
+     44
+    ],
+    [],
+    [
+     6
+    ],
+    [
+     46,
+     9
+    ],
+    [
+     44
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     44,
+     6
+    ],
+    [],
+    [],
+    [
+     45,
+     9
+    ],
+    [
+     10
+    ],
+    [
+     45
+    ],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [
+     10,
+     45
+    ],
+    [
+     11
+    ],
+    [
+     11
+    ],
+    [],
+    [],
+    [
+     47
     ]
    ],
    "caps": [
@@ -9095,25 +10572,27 @@
    "queue": [
     {
      "cell": [
-      7
+      47,
+      47
      ],
-     "cap": 3
+     "cap": 4
     },
     {
      "cell": [
-      8
+      5,
+      46
      ],
-     "cap": 3
+     "cap": 4
     },
     {
      "cell": [
-      9
+      10
      ],
-     "cap": 2
+     "cap": 4
     },
     {
      "cell": [
-      7
+      46
      ],
      "cap": 3
     }
@@ -9128,21 +10607,43 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     47,
+     9,
+     6
+    ],
+    [
+     7,
+     47,
+     46
+    ],
+    [
+     47,
+     44,
+     7
+    ],
     [],
     [],
     [],
     [
-     10
+     6,
+     44,
+     46
     ],
     [],
     [],
+    [],
+    [
+     6,
+     46,
+     7
+    ],
+    [],
+    [
+     44,
+     9,
+     9
+    ],
     [],
     [],
     [],
@@ -9178,14 +10679,14 @@
    ],
    "covered": [],
    "frozen": {
-    "row": 1,
-    "type": 6
+    "row": 5,
+    "type": 7
    },
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -9213,48 +10714,55 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 8,
+   "spares": 2,
+   "moveLimit": 21,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
     [
-     11,
-     9
+     5,
+     45
     ],
-    [],
-    [],
     [
-     8,
-     7,
      6,
-     10
-    ],
-    [],
-    [
-     11,
-     7,
-     9
-    ],
-    [
-     8,
-     8,
-     6
-    ],
-    [],
-    [
      10,
-     7,
-     9
+     11
     ],
     [
+     8,
+     45,
+     6,
+     5
+    ],
+    [],
+    [
+     5,
+     44,
      10
     ],
     [
+     8,
+     46,
+     45,
+     11
+    ],
+    [],
+    [
+     44,
+     10,
+     46
+    ],
+    [
      11,
+     8,
+     46
+    ],
+    [],
+    [
+     44,
      6
     ],
     []
@@ -9293,6 +10801,8 @@
    "back": [],
    "obstacles": [
     null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
@@ -9301,26 +10811,24 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "locked",
      "movesLeft": 5
-    }
+    },
+    null,
+    null
    ],
    "covered": [
-    "6:1",
-    "5:1"
+    "7:1",
+    "0:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 21
    },
    "proven": null,
-   "reference": 16,
+   "reference": 21,
    "floorItem": 30
   },
   {
@@ -9360,7 +10868,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -9369,55 +10877,75 @@
    "collapse": true,
    "cells": [
     [
-     11
-    ],
-    [],
-    [],
-    [
-     6
+     45
     ],
     [
-     8
+     47
     ],
-    [],
-    [],
-    [],
-    [],
-    [],
     [
-     6
-    ],
-    [],
-    [
+     44,
      7
     ],
     [
-     10
+     47,
+     7
     ],
     [
+     5
+    ],
+    [
+     46,
+     6
+    ],
+    [
+     6
+    ],
+    [],
+    [],
+    [],
+    [
+     9,
      11
     ],
     [],
-    [],
+    [
+     47
+    ],
+    [
+     44,
+     5
+    ],
     [
      10
     ],
     [],
+    [],
+    [
+     44,
+     6
+    ],
+    [
+     46
+    ],
+    [
+     10,
+     45
+    ],
     [
      9
     ],
     [],
     [
-     6
-    ],
-    [
      8
     ],
+    [],
     [
      11
     ],
-    [],
-    []
+    [
+     8,
+     46
+    ]
    ],
    "caps": [
     4,
@@ -9534,25 +11062,28 @@
    "queue": [
     {
      "cell": [
-      10
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      9
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
+      10,
       8
      ],
      "cap": 4
     },
     {
      "cell": [
+      11
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      5,
       7
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      45,
+      9
      ],
      "cap": 4
     }
@@ -9563,17 +11094,16 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     5,
+     46,
+     47
+    ],
+    [
+     8,
+     45,
+     47
+    ],
     [],
     [],
     [],
@@ -9581,12 +11111,33 @@
     [],
     [],
     [
+     5,
+     8,
      7
     ],
+    [],
+    [],
+    [],
     [
-     9
+     7,
+     46,
+     7
     ],
     [],
+    [],
+    [
+     8,
+     47,
+     45
+    ],
+    [],
+    [],
+    [],
+    [
+     5,
+     45,
+     46
+    ],
     []
    ],
    "obstacles": [
@@ -9611,25 +11162,34 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
-    }
+    },
+    null,
+    null,
+    null,
+    null
    ],
-   "covered": [],
+   "covered": [
+    "2:0",
+    "3:0",
+    "5:0",
+    "10:0",
+    "13:0",
+    "17:0",
+    "19:0",
+    "25:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
      7,
-     6
+     44
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -9669,7 +11229,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -9677,56 +11237,77 @@
    "moving": true,
    "collapse": true,
    "cells": [
+    [],
+    [
+     11
+    ],
+    [],
+    [],
+    [],
     [
      6
-    ],
-    [],
-    [],
-    [],
-    [
-     10
-    ],
-    [
-     8
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     7
-    ],
-    [
-     11
-    ],
-    [],
-    [
-     7
     ],
     [],
     [
      9
     ],
-    [],
     [
-     11
+     5
+    ],
+    [
+     46,
+     7
+    ],
+    [
+     47
+    ],
+    [
+     10,
+     10
     ],
     [],
+    [
+     8,
+     44
+    ],
+    [
+     6
+    ],
+    [
+     46
+    ],
     [],
-    [],
+    [
+     7,
+     44
+    ],
+    [
+     11,
+     11
+    ],
+    [
+     5
+    ],
+    [
+     47,
+     45
+    ],
+    [
+     10,
+     45
+    ],
+    [
+     7
+    ],
     [
      8
     ],
     [
-     10
-    ],
-    [],
-    [],
-    [
      6
     ],
-    [],
-    []
+    [
+     47
+    ]
    ],
    "caps": [
     4,
@@ -9843,27 +11424,30 @@
    "queue": [
     {
      "cell": [
-      7
+      44,
+      8
      ],
      "cap": 4
     },
     {
      "cell": [
-      6
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
+      9,
       9
      ],
      "cap": 4
     },
     {
      "cell": [
-      8
+      5,
+      45
      ],
-     "cap": 4
+     "cap": 3
+    },
+    {
+     "cell": [
+      46
+     ],
+     "cap": 3
     }
    ],
    "back": [
@@ -9877,26 +11461,46 @@
     [],
     [],
     [],
+    [
+     6,
+     44,
+     8
+    ],
     [],
     [],
     [],
     [],
+    [
+     45,
+     11,
+     45
+    ],
+    [],
+    [
+     44,
+     8,
+     5
+    ],
+    [
+     11,
+     5,
+     8
+    ],
     [],
     [],
     [],
     [],
     [],
     [
-     10
+     11,
+     6,
+     5
     ],
     [
-     9
-    ],
-    [],
-    [],
-    [],
-    [],
-    []
+     44,
+     6,
+     45
+    ]
    ],
    "obstacles": [
     null,
@@ -9932,7 +11536,7 @@
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -9960,53 +11564,66 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [
-     10
-    ],
-    [],
-    [
-     7,
-     9
-    ],
     [],
     [
      6,
-     9
-    ],
-    [
-     8,
-     10
+     44
     ],
     [
      9,
-     11
-    ],
-    [
-     8,
-     6,
-     10
-    ],
-    [],
-    [
-     11,
-     11
-    ],
-    [
-     6,
+     47,
      8
     ],
     [
-     7,
-     7
-    ]
+     10,
+     46
+    ],
+    [
+     11,
+     45,
+     44
+    ],
+    [
+     5,
+     5,
+     8,
+     11
+    ],
+    [
+     5,
+     9,
+     47,
+     8
+    ],
+    [
+     10,
+     6,
+     47
+    ],
+    [
+     46,
+     11,
+     45
+    ],
+    [
+     9,
+     45,
+     6
+    ],
+    [
+     10,
+     44,
+     46
+    ],
+    []
    ],
    "caps": [
     1,
@@ -10055,18 +11672,18 @@
     null
    ],
    "covered": [
-    "5:0",
-    "4:0"
+    "6:1",
+    "8:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     6
+     5
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 30
   }
  ],
@@ -10792,8 +12409,125 @@
     true
    ],
    "slots": 10,
-   "types": 6,
-   "spares": 3,
+   "types": 7,
+   "spares": 2,
+   "moveLimit": 0,
+   "strict": false,
+   "hidden": false,
+   "moving": false,
+   "collapse": false,
+   "cells": [
+    [],
+    [
+     11,
+     6,
+     44
+    ],
+    [],
+    [
+     46,
+     6,
+     47
+    ],
+    [
+     10,
+     44,
+     11
+    ],
+    [
+     47,
+     44,
+     6
+    ],
+    [
+     47,
+     7,
+     7
+    ],
+    [],
+    [
+     11,
+     10,
+     46
+    ],
+    [
+     10,
+     46,
+     7
+    ]
+   ],
+   "caps": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "jokers": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "col": null,
+   "ids": null,
+   "queue": [],
+   "back": [],
+   "obstacles": [
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "covered": [],
+   "frozen": null,
+   "goal": {
+    "kind": "all"
+   },
+   "proven": null,
+   "reference": 15,
+   "floorItem": 0
+  },
+  {
+   "level": 9,
+   "cols": 4,
+   "rows": 3,
+   "mask": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "slots": 10,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -10801,38 +12535,46 @@
    "collapse": false,
    "cells": [
     [
-     10,
-     9,
-     11
-    ],
-    [
-     6,
-     8,
-     11
-    ],
-    [
-     8,
-     6,
-     7
-    ],
-    [],
-    [],
-    [
-     6,
-     9,
-     7
-    ],
-    [
-     10,
+     47,
      11,
+     45
+    ],
+    [
+     6,
+     45,
+     6
+    ],
+    [
+     44,
+     6,
+     45
+    ],
+    [],
+    [
+     9,
+     47,
+     11
+    ],
+    [
+     9,
+     47,
      10
     ],
     [
      9,
-     8,
-     7
+     5,
+     5
     ],
-    [],
+    [
+     10,
+     44,
+     44
+    ],
+    [
+     11,
+     5,
+     10
+    ],
     []
    ],
    "caps": [
@@ -10868,120 +12610,6 @@
     null,
     null,
     null,
-    {
-     "kind": "blocked"
-    },
-    null,
-    null,
-    null,
-    null,
-    null
-   ],
-   "covered": [],
-   "frozen": null,
-   "goal": {
-    "kind": "all"
-   },
-   "proven": null,
-   "reference": 13,
-   "floorItem": 0
-  },
-  {
-   "level": 9,
-   "cols": 4,
-   "rows": 3,
-   "mask": [
-    true,
-    true,
-    true,
-    false,
-    true,
-    true,
-    true,
-    true,
-    false,
-    true,
-    true,
-    true
-   ],
-   "slots": 10,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 0,
-   "strict": false,
-   "hidden": false,
-   "moving": false,
-   "collapse": false,
-   "cells": [
-    [],
-    [
-     10,
-     9,
-     6
-    ],
-    [
-     8,
-     11
-    ],
-    [
-     9,
-     7,
-     8
-    ],
-    [
-     7,
-     6
-    ],
-    [],
-    [],
-    [
-     10,
-     11,
-     11
-    ],
-    [
-     6,
-     9
-    ],
-    [
-     7,
-     10,
-     8
-    ]
-   ],
-   "caps": [
-    3,
-    3,
-    3,
-    3,
-    3,
-    3,
-    3,
-    3,
-    3,
-    3
-   ],
-   "jokers": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "col": null,
-   "ids": null,
-   "queue": [],
-   "back": [],
-   "obstacles": [
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     null,
@@ -10995,7 +12623,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 0
   },
   {
@@ -11017,48 +12645,55 @@
     true
    ],
    "slots": 10,
-   "types": 6,
-   "spares": 3,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
     [
-     10,
-     7
+     5,
+     47,
+     44
     ],
-    [
-     10,
-     8
-    ],
-    [
-     6,
-     9
-    ],
-    [],
     [],
     [
      9,
-     11,
-     8
-    ],
-    [
-     11,
-     11,
-     10
+     9,
+     45
     ],
     [
      6,
+     6,
+     44
+    ],
+    [
+     47,
+     9,
+     47
+    ],
+    [
+     6,
+     5,
+     5
+    ],
+    [],
+    [
+     45,
+     46,
+     8
+    ],
+    [
+     46,
      8,
-     7
+     8
     ],
     [
-     9,
-     7,
-     6
+     46,
+     44,
+     45
     ]
    ],
    "caps": [
@@ -11106,12 +12741,12 @@
    "goal": {
     "kind": "pick",
     "types": [
-     8,
-     6
+     46,
+     44
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 0
   },
   {
@@ -11252,8 +12887,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -11261,43 +12896,56 @@
    "collapse": false,
    "cells": [
     [
-     10,
-     6
+     8,
+     11,
+     11
     ],
     [
-     8,
+     5,
+     10,
+     5
+    ],
+    [
+     45,
+     9,
      10
     ],
     [
-     9,
-     7
-    ],
-    [],
-    [],
-    [
-     11,
-     9
-    ],
-    [
-     9,
-     7
-    ],
-    [
-     11,
-     8
-    ],
-    [
-     8,
-     6
+     7,
+     46,
+     46
     ],
     [
      6,
+     46,
+     45
+    ],
+    [
+     7,
+     8,
      11
     ],
     [],
+    [],
+    [
+     45,
+     8,
+     5
+    ],
+    [
+     44,
+     6,
+     9
+    ],
     [
      10,
-     7
+     44,
+     44
+    ],
+    [
+     7,
+     6,
+     9
     ]
    ],
    "caps": [
@@ -11351,11 +12999,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     8
+     1
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -11381,8 +13029,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -11391,41 +13039,51 @@
    "cells": [
     [],
     [
-     11,
-     7
-    ],
-    [],
-    [
-     6,
-     8
+     45,
+     8,
+     11
     ],
     [
-     11,
-     11,
-     10
+     5,
+     7,
+     46
     ],
     [
+     44,
      7,
      9
     ],
+    [
+     45,
+     5,
+     9
+    ],
+    [
+     7,
+     45,
+     10
+    ],
+    [
+     44,
+     46,
+     11
+    ],
+    [
+     10,
+     8,
+     5
+    ],
+    [],
     [],
     [
      10,
-     9
+     44,
+     46
     ],
     [
-     7,
-     9
-    ],
-    [
-     6,
-     8,
-     6
-    ],
-    [],
-    [
-     8,
-     10
+     11,
+     9,
+     8
     ]
    ],
    "caps": [
@@ -11461,15 +13119,15 @@
    "queue": [],
    "back": [],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -11482,7 +13140,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 20,
    "floorItem": 0
   },
   {
@@ -11508,53 +13166,66 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
-    [
-     6,
-     10
-    ],
-    [
-     7,
-     10
-    ],
     [
      9,
-     11
-    ],
-    [
-     6,
-     7
-    ],
-    [
-     10,
-     8
-    ],
-    [
      7,
-     9
+     45
+    ],
+    [
+     5,
+     10,
+     47
+    ],
+    [
+     45,
+     7,
+     8
     ],
     [
      8,
-     11
+     44,
+     45
     ],
-    [],
     [
-     6,
-     11
+     10,
+     7,
+     47
     ],
     [
      9,
-     8
+     10,
+     44
     ],
-    []
+    [],
+    [],
+    [
+     46,
+     6,
+     6
+    ],
+    [
+     6,
+     46,
+     9
+    ],
+    [
+     5,
+     8,
+     47
+    ],
+    [
+     44,
+     5,
+     46
+    ]
    ],
    "caps": [
     3,
@@ -11603,20 +13274,19 @@
     null
    ],
    "covered": [
-    "1:0",
-    "10:0",
+    "9:0",
+    "8:1",
     "2:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     6,
-     10
+     5
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -11642,8 +13312,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -11651,42 +13321,49 @@
    "collapse": false,
    "cells": [
     [
-     11,
-     6,
+     46,
+     8,
+     46
+    ],
+    [
+     44,
+     45,
+     5
+    ],
+    [],
+    [
+     8,
+     44,
      6
     ],
-    [],
-    [],
     [
-     11,
+     6,
+     45,
      7
     ],
-    [],
-    [],
     [
-     9,
-     9
+     11,
+     5,
+     11
     ],
     [
      6,
-     10,
-     10
+     45,
+     44
     ],
+    [],
     [
-     9,
+     46,
+     11,
      8
     ],
     [
-     11,
-     8,
+     5,
+     7,
      7
     ],
     [],
-    [
-     10,
-     8,
-     7
-    ]
+    []
    ],
    "caps": [
     3,
@@ -11723,16 +13400,16 @@
    "obstacles": [
     null,
     null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    },
     {
      "kind": "blocked"
     },
     null,
     null,
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
     null,
     null,
     null,
@@ -11743,12 +13420,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     11,
-     7
+     3
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 0
   },
   {
@@ -11774,52 +13450,65 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 10,
+   "spares": 2,
+   "moveLimit": 26,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [
-     8,
-     9
-    ],
+    [],
     [
      9,
-     11
+     5,
+     45
     ],
     [
+     5,
+     11,
+     46
+    ],
+    [
+     11,
      9,
      10
     ],
     [
      11,
-     7
+     45,
+     5
     ],
     [
-     7,
-     8
-    ],
-    [],
-    [
-     8,
-     10
-    ],
-    [],
-    [
-     10,
+     6,
+     44,
      7
     ],
     [
      6,
-     6
+     44,
+     46
+    ],
+    [
+     7,
+     46,
+     10
+    ],
+    [
+     9,
+     8,
+     10
+    ],
+    [
+     6,
+     44,
+     7
     ],
     [],
     [
-     11,
-     6
+     45,
+     8,
+     8
     ]
    ],
    "caps": [
@@ -11872,10 +13561,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 26
    },
    "proven": null,
-   "reference": 16,
+   "reference": 26,
    "floorItem": 0
   },
   {
@@ -11901,8 +13590,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -11910,47 +13599,63 @@
    "collapse": false,
    "cells": [
     [
-     8,
-     10
+     46,
+     45,
+     9
     ],
+    [
+     47,
+     6,
+     44
+    ],
+    [
+     47,
+     11,
+     7
+    ],
+    [
+     7,
+     8,
+     45
+    ],
+    [],
+    [
+     10,
+     11,
+     6
+    ],
+    [
+     10,
+     44,
+     46
+    ],
+    [
+     8,
+     7,
+     9
+    ],
+    [],
+    [
+     5,
+     8,
+     46
+    ],
+    [],
     [
      6,
-     9
-    ],
-    [
-     9,
-     9
-    ],
-    [
-     6
-    ],
-    [
-     11,
+     47,
      11
     ],
     [
-     7,
-     10
+     44,
+     5,
+     45
     ],
     [
-     11
-    ],
-    [],
-    [
-     7,
-     6
-    ],
-    [
-     8,
-     8
-    ],
-    [],
-    [],
-    [
-     7,
-     10
-    ],
-    []
+     10,
+     5,
+     9
+    ]
    ],
    "caps": [
     3,
@@ -11985,13 +13690,48 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [
+     11,
+     47,
+     47
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     11,
+     47,
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
-    null,
-    null,
-    null,
     null,
     null,
     null,
@@ -12004,22 +13744,25 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
     null
    ],
    "covered": [
-    "8:0",
-    "4:0"
+    "2:1",
+    "13:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     7
+     5,
+     44
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -12045,8 +13788,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -12054,46 +13797,62 @@
    "collapse": false,
    "cells": [
     [
+     9,
+     47,
+     45
+    ],
+    [
      10,
-     10
-    ],
-    [
-     9,
-     8
-    ],
-    [],
-    [],
-    [
-     9,
+     8,
      7
     ],
     [
-     11
-    ],
-    [],
-    [
-     6,
-     11
-    ],
-    [
-     11
-    ],
-    [
-     7,
+     47,
+     8,
      6
     ],
     [
-     7,
-     10
-    ],
-    [
-     6,
-     9
+     46,
+     5,
+     8
     ],
     [],
     [
-     8,
-     8
+     44,
+     9,
+     44
+    ],
+    [
+     10,
+     11,
+     11
+    ],
+    [
+     5,
+     10,
+     6
+    ],
+    [
+     11,
+     44,
+     9
+    ],
+    [
+     5,
+     47,
+     7
+    ],
+    [],
+    [],
+    [
+     45,
+     46,
+     7
+    ],
+    [
+     6,
+     45,
+     46
     ]
    ],
    "caps": [
@@ -12129,24 +13888,62 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [
+     6,
+     8,
+     8
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     8,
+     6
+    ],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null,
     null
    ],
@@ -12155,8 +13952,8 @@
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -12182,7 +13979,7 @@
     false
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -12190,48 +13987,63 @@
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
-    [
-     8
-    ],
-    [
-     10,
-     10
-    ],
-    [
-     9
-    ],
-    [
-     11,
-     6
-    ],
     [
      6,
-     7
+     8,
+     44
     ],
-    [],
-    [
-     10,
-     7
-    ],
-    [],
     [
      9,
-     8
+     10,
+     5
     ],
     [
-     11,
-     11
-    ],
-    [
+     45,
+     7,
      9
-    ],
-    [
-     6
     ],
     [
      8,
-     7
+     45,
+     47
+    ],
+    [
+     45,
+     46,
+     11
+    ],
+    [
+     46,
+     44
+    ],
+    [
+     47,
+     44,
+     8
+    ],
+    [],
+    [],
+    [
+     6,
+     7,
+     9
+    ],
+    [
+     6,
+     11,
+     11,
+     5
+    ],
+    [
+     5,
+     47,
+     10
+    ],
+    [],
+    [
+     46,
+     7,
+     10
     ]
    ],
    "caps": [
@@ -12267,9 +14079,47 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [
+     5,
+     7,
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     7,
+     7
+    ],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -12292,12 +14142,12 @@
     "kind": "pick",
     "types": [
      10,
-     7,
-     6
+     5,
+     46
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -12323,7 +14173,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -12332,46 +14182,61 @@
    "collapse": false,
    "cells": [
     [
-     6,
-     11
-    ],
-    [
-     6,
-     6
-    ],
-    [
-     7,
-     8
-    ],
-    [
+     45,
      8,
      7
     ],
     [
+     44,
      10,
-     7
+     44
     ],
     [
-     9
-    ],
-    [
-     10,
+     47,
+     7,
      8
     ],
     [
-     11
+     9,
+     7,
+     46
     ],
-    [],
-    [],
     [
+     8,
+     46,
      9
     ],
     [
-     9,
-     11
+     11,
+     11,
+     6
+    ],
+    [],
+    [
+     10,
+     5,
+     45
     ],
     [
-     10
+     45,
+     5,
+     46
+    ],
+    [],
+    [
+     10,
+     47,
+     47
+    ],
+    [
+     6,
+     6,
+     44
+    ],
+    [
+     9,
+     11,
+     5
     ],
     []
    ],
@@ -12408,9 +14273,47 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     11,
+     8,
+     8
+    ],
+    [],
+    [
+     8,
+     11,
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -12428,15 +14331,15 @@
     null
    ],
    "covered": [
-    "4:0",
-    "3:0"
+    "7:1",
+    "7:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -12462,55 +14365,68 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 10,
+   "spares": 2,
+   "moveLimit": 26,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
     [
+     10,
+     5,
+     46
+    ],
+    [
+     5,
      9,
-     6
+     44
+    ],
+    [
+     8,
+     10,
+     11
     ],
     [],
     [
-     11,
-     10
+     47,
+     46,
+     44
     ],
     [
+     45,
      7,
-     6
-    ],
-    [
-     7,
-     10
-    ],
-    [
-     11,
      7
     ],
     [
-     6,
+     9,
+     9,
+     47
+    ],
+    [],
+    [
+     44,
+     8,
+     5
+    ],
+    [
+     45,
+     11,
      11
     ],
     [
+     10,
      8,
-     8
+     47
     ],
     [],
     [],
     [
-     8,
-     9
-    ],
-    [
-     9,
-     10
-    ],
-    []
+     46,
+     45,
+     7
+    ]
    ],
    "caps": [
     3,
@@ -12549,22 +14465,22 @@
    "queue": [],
    "back": [],
    "obstacles": [
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null,
     null
    ],
@@ -12572,10 +14488,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 26
    },
    "proven": null,
-   "reference": 16,
+   "reference": 26,
    "floorItem": 0
   },
   {
@@ -12601,55 +14517,71 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
     [
-     11,
-     10
-    ],
-    [],
-    [],
-    [
+     45,
+     7,
      8
     ],
-    [
-     9,
-     7
-    ],
-    [
-     11,
-     6
-    ],
-    [
-     8
-    ],
-    [
-     9,
-     7
-    ],
-    [],
     [
      6,
-     6
+     46,
+     45
     ],
     [
      9,
+     44,
      10
     ],
     [
      11,
-     7
+     10,
+     11
+    ],
+    [],
+    [
+     11,
+     45,
+     47
+    ],
+    [
+     7,
+     6,
+     5
+    ],
+    [
+     47,
+     44,
+     47
+    ],
+    [],
+    [
+     10,
+     7,
+     8
+    ],
+    [],
+    [
+     46,
+     9,
+     5
+    ],
+    [
+     46,
+     5,
+     44
     ],
     [
      8,
-     10
+     9,
+     6
     ]
    ],
    "caps": [
@@ -12685,10 +14617,53 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     5,
+     44
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     44,
+     44
+    ]
+   ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -12700,11 +14675,6 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [],
@@ -12712,12 +14682,12 @@
    "goal": {
     "kind": "pick",
     "types": [
-     8,
-     7
+     5,
+     9
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -12743,8 +14713,8 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -12752,45 +14722,61 @@
    "collapse": false,
    "cells": [
     [
-     10
-    ],
-    [
-     9,
-     6
-    ],
-    [
-     7,
-     6
-    ],
-    [
-     7,
-     9
-    ],
-    [
-     8,
-     11
-    ],
-    [],
-    [],
-    [
-     8,
-     9
-    ],
-    [
-     8,
-     10
-    ],
-    [
-     11
-    ],
-    [
      6,
-     7
+     47,
+     8,
+     44
+    ],
+    [
+     10,
+     45,
+     46
     ],
     [],
+    [
+     7,
+     47,
+     6
+    ],
+    [
+     10,
+     8,
+     44
+    ],
     [],
+    [
+     45,
+     11,
+     9
+    ],
+    [
+     47,
+     9,
+     5
+    ],
+    [
+     44,
+     9,
+     46
+    ],
+    [
+     7,
+     6
+    ],
     [
      11,
+     5,
+     46
+    ],
+    [
+     11,
+     7,
+     5
+    ],
+    [],
+    [
+     45,
+     8,
      10
     ]
    ],
@@ -12827,37 +14813,79 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     47,
+     10,
+     10
+    ],
+    [
+     9,
+     10,
+     47
+    ],
+    [
+     9,
+     47,
+     9
+    ],
+    [],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null
    ],
    "covered": [
-    "8:0",
-    "1:0"
+    "6:0",
+    "7:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -12883,7 +14911,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -12892,47 +14920,62 @@
    "collapse": false,
    "cells": [
     [
-     9
+     5,
+     45,
+     47
     ],
     [
-     11,
-     8
-    ],
-    [
-     7,
-     9
-    ],
-    [
-     11,
-     8
-    ],
-    [
-     10
-    ],
-    [
-     7,
-     9
-    ],
-    [
+     45,
      6,
+     46,
+     47
+    ],
+    [
+     9,
+     8,
+     5
+    ],
+    [
+     10,
+     44,
+     9
+    ],
+    [
+     8,
+     10,
+     45
+    ],
+    [],
+    [
+     46,
+     46,
+     6
+    ],
+    [
+     11,
+     6,
+     8
+    ],
+    [
+     7,
+     11,
      7
     ],
     [
+     47,
+     9,
+     10
+    ],
+    [
      11,
-     10
-    ],
-    [
-     6
+     44
     ],
     [],
     [],
-    [],
     [
-     6,
-     8
-    ],
-    [
-     10
+     44,
+     5,
+     7
     ]
    ],
    "caps": [
@@ -12968,9 +15011,51 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [
+     47,
+     8,
+     47
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     47,
+     11,
+     8
+    ],
+    [],
+    [],
+    [],
+    [
+     11,
+     8,
+     11
+    ]
+   ],
    "obstacles": [
     null,
     null,
@@ -12988,19 +15073,19 @@
     null
    ],
    "covered": [
-    "5:0",
-    "12:0",
-    "6:0"
+    "13:0",
+    "7:1",
+    "3:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     7
+     8
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -13026,8 +15111,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -13036,44 +15121,54 @@
    "cells": [
     [
      11,
-     11,
-     6
-    ],
-    [],
-    [],
-    [
-     6,
-     10
-    ],
-    [
      8,
-     7
-    ],
-    [
-     10,
-     8
+     5
     ],
     [],
+    [
+     47,
+     47,
+     46,
+     45
+    ],
     [],
     [
-     6,
+     46,
+     11,
      9
     ],
     [],
     [
-     7,
      9,
-     7
+     45,
+     5
     ],
     [
-     11,
-     10
+     6,
+     47,
+     5
     ],
+    [],
     [
-     9,
+     45,
+     44,
      8
     ],
-    []
+    [
+     6,
+     44,
+     6
+    ],
+    [
+     46,
+     9
+    ],
+    [],
+    [
+     8,
+     11,
+     44
+    ]
    ],
    "caps": [
     3,
@@ -13108,30 +15203,72 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [
+     47,
+     11,
+     47
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     6,
+     11,
+     6
+    ],
+    [],
+    [],
+    [
+     11,
+     6,
+     47
+    ],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
-    null,
     null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
     null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
-    null,
     {
      "kind": "blocked"
     },
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
     null
    ],
    "covered": [],
@@ -13139,8 +15276,8 @@
    "goal": {
     "kind": "all"
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 26,
    "floorItem": 0
   },
   {
@@ -13166,7 +15303,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -13175,46 +15312,61 @@
    "collapse": false,
    "cells": [
     [
-     8,
-     7
-    ],
-    [
      6,
-     10
-    ],
-    [
-     7
-    ],
-    [
      8,
-     10
+     45
     ],
     [],
     [
-     9
+     47,
+     7,
+     45
     ],
-    [
-     9,
-     9
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     6
-    ],
-    [],
     [
      11,
-     11
+     44,
+     10,
+     5
     ],
     [
      7,
-     6
+     5,
+     10
     ],
     [
+     5,
      8,
+     45
+    ],
+    [],
+    [
+     44,
+     6,
+     46
+    ],
+    [],
+    [
+     44,
+     7,
+     8
+    ],
+    [
+     47,
+     9,
+     11
+    ],
+    [
+     9,
+     47,
+     46
+    ],
+    [
+     11,
+     46
+    ],
+    [
+     9,
+     6,
      10
     ]
    ],
@@ -13251,9 +15403,51 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [
+     6,
+     8,
+     44
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     8,
+     44,
+     44
+    ],
+    [
+     6,
+     6,
+     8
+    ],
+    [],
+    []
+   ],
    "obstacles": [
     null,
     null,
@@ -13272,18 +15466,18 @@
    ],
    "covered": [],
    "frozen": {
-    "row": 3,
-    "type": 9
+    "row": 1,
+    "type": 46
    },
    "goal": {
     "kind": "free",
     "niches": [
      3,
-     5
+     2
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -13309,53 +15503,66 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [],
-    [],
-    [],
-    [
-     7,
-     8
-    ],
-    [
-     9,
-     6
-    ],
-    [],
-    [
-     11,
-     8
-    ],
-    [
-     7,
-     6
-    ],
     [
      10,
-     6
+     45,
+     5
     ],
     [
      7,
-     9
+     5,
+     46
+    ],
+    [],
+    [
+     47,
+     9,
+     47
     ],
     [
+     5,
+     6,
+     46,
+     45
+    ],
+    [
+     47,
+     6,
+     10
+    ],
+    [],
+    [
+     7,
      11,
-     11
+     8
     ],
     [],
     [
      8,
-     10
+     10,
+     45
     ],
     [
-     10,
+     7,
+     11,
+     9
+    ],
+    [],
+    [
+     6,
+     8,
+     46
+    ],
+    [
+     11,
      9
     ]
    ],
@@ -13392,13 +15599,52 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [],
+    [
+     7,
+     11,
+     8
+    ],
+    [],
+    [],
+    [
+     8,
+     11,
+     7
+    ],
+    [],
+    [],
+    [
+     7,
+     8,
+     11
+    ],
+    [],
+    [],
+    []
+   ],
    "obstacles": [
-    null,
-    null,
-    null,
     null,
     null,
     {
@@ -13414,22 +15660,24 @@
      "kind": "blocked"
     },
     null,
+    null,
+    null,
+    null,
     null
    ],
    "covered": [
-    "4:0",
-    "9:0"
+    "7:0",
+    "1:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     13,
-     10
+     0
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -13455,9 +15703,9 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 11,
+   "spares": 2,
+   "moveLimit": 29,
    "strict": false,
    "hidden": false,
    "moving": false,
@@ -13465,45 +15713,61 @@
    "cells": [
     [],
     [
-     10,
-     11
-    ],
-    [],
-    [
-     10,
+     5,
      8
     ],
     [
-     6,
-     6
+     45,
+     44,
+     10
     ],
     [
-     7,
-     11
-    ],
-    [],
-    [
+     46,
      9,
      7
     ],
-    [
-     9,
-     8
-    ],
-    [
-     7,
-     6
-    ],
     [],
     [
-     9
+     45,
+     47,
+     9,
+     11
     ],
     [
-     8
+     47,
+     8,
+     47
     ],
     [
      11,
+     44,
+     7
+    ],
+    [
+     6,
+     8,
+     9
+    ],
+    [],
+    [
+     6,
+     5,
+     44
+    ],
+    [
+     10,
+     11,
      10
+    ],
+    [
+     45,
+     46,
+     6
+    ],
+    [
+     5,
+     46,
+     7
     ]
    ],
    "caps": [
@@ -13543,19 +15807,19 @@
    "queue": [],
    "back": [],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     null
@@ -13564,10 +15828,10 @@
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 29
    },
    "proven": null,
-   "reference": 16,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -13593,7 +15857,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -13602,48 +15866,63 @@
    "collapse": false,
    "cells": [
     [
-     6,
-     11
-    ],
-    [
-     10
-    ],
-    [
-     6
-    ],
-    [
-     9,
-     10
-    ],
-    [
-     10
-    ],
-    [
-     9,
-     9
+     44,
+     7,
+     45
     ],
     [],
     [
-     8
+     46,
+     47
     ],
-    [],
     [
      7,
+     44,
+     46
+    ],
+    [
+     10,
+     8,
      11
     ],
+    [],
     [
-     8,
-     6
-    ],
-    [
-     8,
+     11,
+     9,
      7
     ],
     [
-     7,
-     11
+     6,
+     47,
+     8,
+     5
     ],
-    []
+    [
+     5,
+     9,
+     8
+    ],
+    [
+     10,
+     44,
+     6
+    ],
+    [
+     10,
+     45,
+     5
+    ],
+    [],
+    [
+     11,
+     6,
+     9
+    ],
+    [
+     45,
+     47,
+     46
+    ]
    ],
    "caps": [
     3,
@@ -13678,9 +15957,55 @@
     false
    ],
    "col": null,
-   "ids": null,
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
    "queue": [],
-   "back": [],
+   "back": [
+    [],
+    [],
+    [],
+    [
+     11,
+     5,
+     5
+    ],
+    [],
+    [],
+    [
+     10,
+     5,
+     9
+    ],
+    [],
+    [
+     10,
+     10,
+     9
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     11,
+     11
+    ]
+   ],
    "obstacles": [
     null,
     null,
@@ -13702,12 +16027,12 @@
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     8
+     45,
+     5
     ]
    },
-   "proven": null,
-   "reference": 13,
+   "proven": true,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -13733,8 +16058,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -13743,42 +16068,55 @@
    "cells": [
     [
      6,
-     9
-    ],
-    [
-     6,
-     6
-    ],
-    [
-     9,
-     9
-    ],
-    [
-     10,
-     7
-    ],
-    [],
-    [
-     10,
-     8
-    ],
-    [
+     11,
      10
     ],
     [
-     7,
-     11
+     6,
+     11,
+     44
     ],
     [],
     [
-     7,
-     8
+     47,
+     45,
+     10
     ],
-    [],
+    [
+     5,
+     8,
+     47,
+     11
+    ],
     [
      8,
-     11,
-     11
+     46,
+     47
+    ],
+    [],
+    [
+     10,
+     45,
+     9
+    ],
+    [
+     44,
+     44,
+     5
+    ],
+    [
+     9,
+     46
+    ],
+    [
+     9,
+     6,
+     5
+    ],
+    [
+     8,
+     46,
+     45
     ]
    ],
    "caps": [
@@ -13828,15 +16166,15 @@
     null
    ],
    "covered": [
-    "7:0",
-    "0:0"
+    "11:0",
+    "1:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -13862,8 +16200,8 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -13871,39 +16209,50 @@
    "collapse": true,
    "cells": [
     [],
-    [],
-    [],
-    [
-     9
-    ],
     [
      8,
-     6
+     6,
+     9
+    ],
+    [],
+    [],
+    [
+     10,
+     8
+    ],
+    [
+     44,
+     45,
+     45
+    ],
+    [
+     10,
+     45,
+     44
     ],
     [
      9,
-     11
-    ],
-    [
-     10,
-     11
-    ],
-    [],
-    [
-     7,
-     7
-    ],
-    [],
-    [],
-    [
-     11,
-     10,
+     9,
      10
     ],
     [
      8,
-     8
+     11,
+     11,
+     5
     ],
+    [
+     46,
+     6,
+     44
+    ],
+    [
+     5,
+     5,
+     47
+    ],
+    [],
+    [],
     []
    ],
    "caps": [
@@ -13921,204 +16270,6 @@
     3,
     3,
     4
-   ],
-   "jokers": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "col": [
-    0,
-    1,
-    2,
-    3,
-    0,
-    1,
-    2,
-    3,
-    0,
-    1,
-    2,
-    3,
-    0,
-    1
-   ],
-   "ids": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
-    13
-   ],
-   "queue": [
-    {
-     "cell": [
-      6,
-      9
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      7,
-      6
-     ],
-     "cap": 3
-    }
-   ],
-   "back": [
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
-   ],
-   "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
-    null,
-    {
-     "kind": "blocked"
-    }
-   ],
-   "covered": [],
-   "frozen": null,
-   "goal": {
-    "kind": "pick",
-    "types": [
-     7,
-     10,
-     11
-    ]
-   },
-   "proven": true,
-   "reference": 13,
-   "floorItem": 0
-  },
-  {
-   "level": 32,
-   "cols": 4,
-   "rows": 4,
-   "mask": [
-    true,
-    false,
-    false,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true,
-    true
-   ],
-   "slots": 14,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 0,
-   "strict": false,
-   "hidden": false,
-   "moving": false,
-   "collapse": true,
-   "cells": [
-    [
-     9,
-     7
-    ],
-    [
-     7
-    ],
-    [
-     11,
-     7
-    ],
-    [
-     11,
-     10
-    ],
-    [],
-    [
-     6
-    ],
-    [],
-    [],
-    [
-     10,
-     10
-    ],
-    [],
-    [],
-    [
-     6,
-     9
-    ],
-    [],
-    [
-     8,
-     8
-    ]
-   ],
-   "caps": [
-    4,
-    2,
-    3,
-    3,
-    1,
-    2,
-    4,
-    3,
-    3,
-    4,
-    4,
-    3,
-    3,
-    3
    ],
    "jokers": [
     false,
@@ -14172,16 +16323,18 @@
     {
      "cell": [
       11,
-      9
+      47,
+      46
      ],
      "cap": 4
     },
     {
      "cell": [
-      8,
+      46,
+      47,
       6
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
@@ -14189,13 +16342,29 @@
     [],
     [],
     [],
+    [
+     11,
+     5,
+     11
+    ],
+    [
+     44,
+     5,
+     45
+    ],
     [],
     [],
+    [
+     5,
+     45,
+     11
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
+    [
+     45,
+     44,
+     44
+    ],
     [],
     [],
     []
@@ -14212,11 +16381,241 @@
     null,
     null,
     null,
+    {
+     "kind": "blocked"
+    },
+    null,
+    {
+     "kind": "blocked"
+    }
+   ],
+   "covered": [],
+   "frozen": null,
+   "goal": {
+    "kind": "pick",
+    "types": [
+     8,
+     46,
+     6
+    ]
+   },
+   "proven": true,
+   "reference": 31,
+   "floorItem": 0
+  },
+  {
+   "level": 32,
+   "cols": 4,
+   "rows": 4,
+   "mask": [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "slots": 14,
+   "types": 11,
+   "spares": 2,
+   "moveLimit": 0,
+   "strict": false,
+   "hidden": false,
+   "moving": false,
+   "collapse": true,
+   "cells": [
+    [
+     10,
+     10,
+     8,
+     44
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     9,
+     45,
+     7
+    ],
+    [
+     44,
+     44,
+     6
+    ],
+    [],
+    [
+     7,
+     5
+    ],
+    [
+     11,
+     6,
+     46
+    ],
+    [
+     46,
+     47,
+     10
+    ],
+    [],
+    [],
+    [],
+    [
+     11,
+     47,
+     9
+    ],
+    [],
+    [
+     45,
+     11,
+     8
+    ]
+   ],
+   "caps": [
+    4,
+    2,
+    3,
+    3,
+    1,
+    2,
+    4,
+    3,
+    3,
+    4,
+    4,
+    3,
+    3,
+    3
+   ],
+   "jokers": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "col": [
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    0,
+    1
+   ],
+   "ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "queue": [
+    {
+     "cell": [
+      46,
+      47,
+      7
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      9,
+      5,
+      8,
+      45
+     ],
+     "cap": 4
+    }
+   ],
+   "back": [
+    [
+     45,
+     10,
+     10
+    ],
+    [
+     9,
+     45,
+     6
+    ],
+    [],
+    [],
+    [],
+    [
+     9,
+     10,
+     6
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     45,
+     6
+    ],
+    [],
+    []
+   ],
+   "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
+    null,
+    null,
     null
    ],
    "covered": [],
@@ -14225,7 +16624,7 @@
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -14251,51 +16650,61 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 9,
+   "spares": 2,
+   "moveLimit": 24,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [
-     10,
-     10
-    ],
-    [
-     11,
-     11
-    ],
     [],
     [
      9,
-     9,
-     8
-    ],
-    [
-     11,
-     6,
-     8
-    ],
-    [
-     7,
-     6,
-     9
-    ],
-    [],
-    [],
-    [],
-    [
-     8
-    ],
-    [
-     7,
+     8,
      6
     ],
     [
-     7,
-     10
+     8,
+     6,
+     11,
+     7
+    ],
+    [
+     10,
+     10,
+     5
+    ],
+    [],
+    [
+     11,
+     45,
+     45,
+     5
+    ],
+    [
+     45,
+     44,
+     5
+    ],
+    [
+     9,
+     9,
+     44,
+     7
+    ],
+    [],
+    [
+     8
+    ],
+    [
+     6,
+     44
+    ],
+    [
+     11,
+     10,
+     7
     ]
    ],
    "caps": [
@@ -14331,32 +16740,32 @@
    "queue": [],
    "back": [],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null
    ],
    "covered": [
-    "3:1",
-    "3:0"
+    "7:2",
+    "5:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 24
    },
    "proven": null,
-   "reference": 16,
+   "reference": 24,
    "floorItem": 0
   },
   {
@@ -14382,7 +16791,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -14390,42 +16799,53 @@
    "moving": false,
    "collapse": true,
    "cells": [
-    [],
     [
-     6,
-     8
-    ],
-    [],
-    [
+     46,
+     11,
      6
     ],
+    [],
     [
-     9,
-     7
-    ],
-    [
+     5,
+     10,
      8,
-     11
-    ],
-    [
-     10
-    ],
-    [
-     7,
      9
     ],
     [
+     8,
+     47
+    ],
+    [
+     47,
+     7,
+     6
+    ],
+    [],
+    [
+     44
+    ],
+    [
+     44,
+     44
+    ],
+    [],
+    [],
+    [
+     45,
+     46,
+     9
+    ],
+    [],
+    [
+     7,
      11,
-     7
+     46,
+     45
     ],
     [
-     10
-    ],
-    [],
-    [],
-    [],
-    [
-     11
+     6,
+     10,
+     45
     ]
    ],
    "caps": [
@@ -14495,15 +16915,19 @@
    "queue": [
     {
      "cell": [
-      8,
-      6
+      9,
+      47,
+      11,
+      5
      ],
      "cap": 4
     },
     {
      "cell": [
-      9,
-      10
+      7,
+      10,
+      5,
+      8
      ],
      "cap": 4
     }
@@ -14512,17 +16936,33 @@
     [],
     [],
     [],
+    [
+     10,
+     7,
+     44
+    ],
+    [],
+    [],
+    [
+     7,
+     11,
+     10
+    ],
     [],
     [],
     [],
+    [
+     7,
+     44,
+     11
+    ],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     44,
+     10,
+     11
+    ]
    ],
    "obstacles": [
     null,
@@ -14541,25 +16981,36 @@
     null
    ],
    "covered": [
-    "1:0",
+    "0:0",
+    "0:1",
+    "2:0",
+    "2:1",
+    "2:2",
+    "3:0",
     "4:0",
-    "5:0",
+    "4:1",
     "7:0",
-    "8:0"
+    "10:0",
+    "10:1",
+    "12:0",
+    "12:1",
+    "12:2",
+    "13:0",
+    "13:1"
    ],
    "frozen": {
     "row": 3,
-    "type": 7
+    "type": 44
    },
    "goal": {
     "kind": "pick",
     "types": [
      6,
-     11
+     7
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -14585,46 +17036,55 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
-    [],
-    [],
-    [],
     [
+     6,
      11,
-     7
+     5
     ],
     [
      8,
-     6
+     6,
+     7
     ],
+    [],
     [
-     11,
-     10
-    ],
-    [
+     45,
      7,
-     9,
+     6,
+     44
+    ],
+    [],
+    [],
+    [],
+    [
+     11
+    ],
+    [],
+    [],
+    [
+     11,
+     8,
      10
     ],
     [
-     8
+     5,
+     45,
+     7
     ],
-    [],
-    [],
     [
-     9,
-     11,
-     6
+     10,
+     5,
+     8,
+     46
     ],
-    [],
-    [],
     []
    ],
    "caps": [
@@ -14694,56 +17154,77 @@
    "queue": [
     {
      "cell": [
-      8,
-      6
+      45,
+      46,
+      46,
+      10
      ],
      "cap": 4
     },
     {
      "cell": [
-      9,
-      10,
-      7
+      44,
+      44
      ],
-     "cap": 3
+     "cap": 2
     }
    ],
    "back": [
+    [
+     45,
+     5,
+     10
+    ],
+    [
+     10,
+     11,
+     7
+    ],
+    [],
+    [
+     7,
+     11,
+     45
+    ],
     [],
     [],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     45,
+     10,
+     5
+    ],
+    [
+     5,
+     7,
+     11
+    ],
     [],
     []
    ],
    "obstacles": [
-    {
-     "kind": "blocked"
-    },
+    null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
+    {
+     "kind": "blocked"
+    },
     null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
     null,
     null
    ],
@@ -14753,7 +17234,7 @@
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 31,
    "floorItem": 0
   },
   {
@@ -14779,8 +17260,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -14791,40 +17272,53 @@
      6
     ],
     [
-     8,
-     11
+     11,
+     47
     ],
     [
+     46,
+     11,
+     46
+    ],
+    [],
+    [
+     46,
+     9,
+     44
+    ],
+    [],
+    [
+     8,
+     10,
+     10,
+     44
+    ],
+    [
+     5,
      9,
      10
     ],
     [
-     9,
-     7
-    ],
-    [],
-    [
-     9,
-     7
-    ],
-    [
-     8,
-     11
-    ],
-    [],
-    [
-     8,
-     10
-    ],
-    [],
-    [
-     6,
-     6
+     47,
+     45,
+     5,
+     45
     ],
     [
      11,
-     7,
-     10
+     6,
+     44
+    ],
+    [
+     8,
+     6,
+     5,
+     9
+    ],
+    [
+     8,
+     45,
+     47
     ]
    ],
    "caps": [
@@ -14876,7 +17370,7 @@
    "covered": [],
    "frozen": {
     "row": 3,
-    "type": 9
+    "type": 10
    },
    "goal": {
     "kind": "free",
@@ -14885,7 +17379,7 @@
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -14911,48 +17405,60 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": true,
    "moving": false,
    "collapse": true,
    "cells": [
+    [
+     47,
+     45,
+     9
+    ],
+    [
+     9,
+     44,
+     46
+    ],
+    [
+     6,
+     44,
+     10
+    ],
+    [],
+    [
+     9,
+     5,
+     11
+    ],
+    [
+     6,
+     11,
+     46,
+     7
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     11,
+     44
+    ],
+    [
+     5,
+     5,
+     45,
+     7
+    ],
     [],
     [
      10,
-     6,
-     9
-    ],
-    [],
-    [
-     6,
-     9
-    ],
-    [],
-    [],
-    [],
-    [],
-    [
-     11,
-     7
-    ],
-    [
-     9
-    ],
-    [
-     11,
-     6
-    ],
-    [],
-    [
-     11,
-     10
-    ],
-    [
-     8,
-     8
+     10,
+     47
     ]
    ],
    "caps": [
@@ -15022,36 +17528,61 @@
    "queue": [
     {
      "cell": [
-      10,
-      8
+      47,
+      45,
+      46
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
       7,
-      7
+      6
      ],
-     "cap": 3
+     "cap": 2
     }
    ],
    "back": [
+    [
+     5,
+     10,
+     10
+    ],
+    [],
+    [
+     5,
+     6,
+     45
+    ],
+    [],
+    [
+     10,
+     45,
+     5
+    ],
+    [
+     7,
+     7,
+     45
+    ],
     [],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     6,
+     7,
+     6
+    ],
     [],
     []
    ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
     null,
     null,
     {
@@ -15061,32 +17592,38 @@
     null,
     null,
     null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [
+    "0:0",
+    "0:1",
     "1:0",
     "1:1",
-    "3:0",
-    "8:0",
+    "2:0",
+    "2:1",
+    "4:0",
+    "4:1",
+    "5:0",
+    "5:1",
+    "5:2",
     "10:0",
-    "12:0",
-    "13:0"
+    "11:0",
+    "11:1",
+    "11:2",
+    "13:0",
+    "13:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 33,
    "floorItem": 0
   },
   {
@@ -15112,8 +17649,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -15121,41 +17658,55 @@
    "collapse": true,
    "cells": [
     [],
+    [
+     10,
+     8,
+     5,
+     47
+    ],
     [],
     [
      9,
+     5,
+     47
+    ],
+    [],
+    [
+     11,
+     9,
+     11
+    ],
+    [
+     8,
+     6,
+     8,
+     11
+    ],
+    [
+     45,
      7
     ],
     [
-     11,
-     6
-    ],
-    [
-     6,
-     9
-    ],
-    [
-     8
-    ],
-    [],
-    [],
-    [],
-    [
-     11,
-     10
-    ],
-    [
-     10
+     10,
+     45,
+     46
     ],
     [
      7,
-     11
+     46,
+     6
+    ],
+    [
+     45
     ],
     [],
     [
-     10,
-     6
-    ]
+     44,
+     7,
+     44,
+     46
+    ],
+    []
    ],
    "caps": [
     3,
@@ -15224,40 +17775,58 @@
    "queue": [
     {
      "cell": [
-      9,
-      8
+      5,
+      10,
+      6
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
-      7,
-      8
+      47,
+      9,
+      44
      ],
      "cap": 3
     }
    ],
    "back": [
     [],
+    [
+     11,
+     44,
+     7
+    ],
+    [],
+    [
+     7,
+     11,
+     7
+    ],
     [],
     [],
     [],
     [],
+    [
+     46,
+     11,
+     9
+    ],
+    [
+     46,
+     9,
+     9
+    ],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     46,
+     44,
+     44
+    ],
     []
    ],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     null,
@@ -15269,6 +17838,10 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
     null
    ],
    "covered": [],
@@ -15276,12 +17849,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     9,
-     13
+     7
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 35,
    "floorItem": 0
   },
   {
@@ -15307,8 +17879,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -15316,43 +17888,56 @@
    "collapse": false,
    "cells": [
     [
-     11,
-     10
-    ],
-    [],
-    [
-     8,
-     10
-    ],
-    [
-     6
-    ],
-    [
-     9,
-     7
+     7,
+     45,
+     5
     ],
     [
      10,
-     9
+     11,
+     47
+    ],
+    [
+     44,
+     8,
+     44
     ],
     [],
     [
-     7,
-     6
+     47,
+     5
     ],
     [
-     7,
+     6,
+     10,
+     5
+    ],
+    [
      8,
+     47
+    ],
+    [
+     46,
+     45,
+     7
+    ],
+    [
+     11,
+     6,
+     11,
+     46
+    ],
+    [],
+    [
+     46,
+     45,
      8
     ],
     [
-     9,
-     11
-    ],
-    [],
-    [
-     11,
-     6
+     6,
+     7,
+     10,
+     44
     ]
    ],
    "caps": [
@@ -15406,12 +17991,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     8,
-     11
+     6
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 0
   },
   {
@@ -15437,50 +18021,61 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
-   "moveLimit": 16,
+   "moveLimit": 29,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
-    [
-     11,
-     8
-    ],
-    [
-     9,
-     10
-    ],
-    [],
-    [],
     [],
     [
-     9,
-     7
+     47,
+     47,
+     45
     ],
     [
      7,
+     10,
+     9
+    ],
+    [
+     9,
+     46,
+     5,
      11
     ],
     [],
     [
+     45,
+     44,
      6
+    ],
+    [
+     7,
+     11,
+     46
+    ],
+    [
+     45,
+     7,
+     47
+    ],
+    [],
+    [],
+    [
+     44,
+     6,
+     9
     ],
     [],
     [
-     10,
-     10
+     8
     ],
     [
+     46,
      6
-    ],
-    [
-     6
-    ],
-    [
-     7
     ]
    ],
    "caps": [
@@ -15550,15 +18145,19 @@
    "queue": [
     {
      "cell": [
+      5,
+      44,
       8,
-      9
+      11
      ],
      "cap": 4
     },
     {
      "cell": [
-      8,
-      11
+      5,
+      10,
+      10,
+      8
      ],
      "cap": 4
     }
@@ -15596,16 +18195,16 @@
     null
    ],
    "covered": [
-    "6:0",
-    "1:0"
+    "2:0",
+    "13:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 29
    },
    "proven": true,
-   "reference": 16,
+   "reference": 29,
    "floorItem": 0
   },
   {
@@ -15631,8 +18230,8 @@
     true
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": false,
@@ -15640,40 +18239,49 @@
    "collapse": true,
    "cells": [
     [],
-    [],
-    [],
     [
-     8,
+     47,
+     47,
+     46,
      9
     ],
-    [],
-    [],
     [
-     6,
+     9,
+     9,
+     6
+    ],
+    [
+     7,
+     8,
      6
     ],
     [],
+    [],
     [
      8,
-     11
+     11,
+     47
     ],
     [
-     6,
-     9
-    ],
-    [
-     10,
-     11
-    ],
-    [
+     5,
      10,
      7
     ],
     [
-     10,
-     7
+     7,
+     46,
+     11
     ],
-    []
+    [],
+    [
+     11,
+     8
+    ],
+    [],
+    [],
+    [
+     5
+    ]
    ],
    "caps": [
     2,
@@ -15742,34 +18350,62 @@
    "queue": [
     {
      "cell": [
-      8,
-      9
+      45,
+      46,
+      5,
+      45
      ],
-     "cap": 2
+     "cap": 4
     },
     {
      "cell": [
-      7,
-      11
+      10,
+      6,
+      45,
+      10
      ],
-     "cap": 3
+     "cap": 4
     }
    ],
    "back": [
     [],
     [],
+    [
+     46,
+     46,
+     8
+    ],
     [],
     [],
     [],
+    [
+     46,
+     9,
+     8
+    ],
+    [
+     10,
+     7,
+     9
+    ],
+    [
+     11,
+     7,
+     11
+    ],
+    [],
+    [
+     10,
+     9,
+     11
+    ],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     10,
+     8,
+     7
+    ]
    ],
    "obstacles": [
     {
@@ -15778,12 +18414,12 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -15796,12 +18432,12 @@
    "goal": {
     "kind": "pick",
     "types": [
-     8,
-     11
+     46,
+     6
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 35,
    "floorItem": 0
   },
   {
@@ -15827,8 +18463,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -15836,42 +18472,52 @@
    "collapse": false,
    "cells": [
     [
-     7,
-     8
+     11,
+     9,
+     47
     ],
-    [],
-    [],
     [
-     8,
+     11,
+     9,
      10
     ],
     [
-     9,
+     6,
      10,
-     6
-    ],
-    [
-     7,
-     9,
-     6
-    ],
-    [
+     8,
      9
     ],
     [
      11,
-     8
+     8,
+     45
+    ],
+    [
+     45,
+     7,
+     8,
+     47
     ],
     [],
-    [
-     10,
-     11
-    ],
     [],
     [
      7,
-     11,
-     6
+     47
+    ],
+    [
+     10,
+     46,
+     45
+    ],
+    [
+     46,
+     7
+    ],
+    [],
+    [
+     6,
+     6,
+     46
     ]
    ],
    "caps": [
@@ -15909,18 +18555,18 @@
    "obstacles": [
     null,
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "locked",
      "movesLeft": 5
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
    "covered": [],
@@ -15929,7 +18575,7 @@
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 20,
    "floorItem": 0
   },
   {
@@ -15955,8 +18601,8 @@
     false
    ],
    "slots": 14,
-   "types": 6,
-   "spares": 3,
+   "types": 11,
+   "spares": 2,
    "moveLimit": 0,
    "strict": false,
    "hidden": true,
@@ -15965,36 +18611,47 @@
    "cells": [
     [],
     [],
-    [],
     [
-     9,
-     8
+     46,
+     9
+    ],
+    [
+     46,
+     6,
+     9
     ],
     [
      10,
+     8,
+     44
+    ],
+    [],
+    [
+     45,
+     45,
+     47,
      7
     ],
+    [],
     [
-     10,
+     6,
+     47,
+     10
+    ],
+    [
+     47,
+     44,
      7
     ],
     [],
     [],
     [
-     11
+     11,
+     5
     ],
     [
+     8,
      9,
-     11
-    ],
-    [
-     6,
-     11
-    ],
-    [],
-    [],
-    [
-     6,
      8
     ]
    ],
@@ -16065,43 +18722,71 @@
    "queue": [
     {
      "cell": [
-      9,
-      8
+      44,
+      6,
+      10,
+      11
      ],
      "cap": 4
     },
     {
      "cell": [
+      5,
       7,
-      10
+      45
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
-      6
+      46,
+      11,
+      5
      ],
-     "cap": 1
+     "cap": 3
     }
    ],
    "back": [
     [],
     [],
+    [
+     45,
+     11,
+     46
+    ],
+    [
+     45,
+     46,
+     11
+    ],
+    [
+     10,
+     11,
+     5
+    ],
     [],
     [],
     [],
     [],
+    [
+     45,
+     9,
+     5
+    ],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     5,
+     46,
+     10
+    ],
+    [
+     10,
+     9,
+     9
+    ]
    ],
    "obstacles": [
-    null,
     null,
     {
      "kind": "blocked"
@@ -16116,27 +18801,37 @@
     null,
     null,
     null,
+    null,
     null
    ],
    "covered": [
+    "2:0",
     "3:0",
+    "3:1",
     "4:0",
-    "5:0",
+    "4:1",
+    "6:0",
+    "6:1",
+    "6:2",
+    "8:0",
+    "8:1",
     "9:0",
-    "10:0",
-    "13:0"
+    "9:1",
+    "12:0",
+    "13:0",
+    "13:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     9,
-     8,
-     10
+     10,
+     45,
+     6
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 0
   },
   {
@@ -16162,7 +18857,7 @@
     true
    ],
    "slots": 14,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -16171,39 +18866,49 @@
    "collapse": true,
    "cells": [
     [],
+    [],
     [
-     9
+     11
     ],
     [],
+    [
+     10,
+     11,
+     46
+    ],
     [
      8,
-     9
+     9,
+     6
     ],
     [],
     [
-     6
+     9,
+     47,
+     44,
+     5
+    ],
+    [
+     5,
+     11,
+     6,
+     46
+    ],
+    [
+     45,
+     46,
+     47
     ],
     [
      10,
-     9
+     9,
+     45
     ],
-    [
-     11,
-     11
-    ],
+    [],
     [],
     [
      8,
-     6
-    ],
-    [
-     8,
-     7
-    ],
-    [],
-    [],
-    [
-     11
+     44
     ]
    ],
    "caps": [
@@ -16273,12 +18978,8 @@
    "queue": [
     {
      "cell": [
-      7
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
+      7,
+      44,
       10,
       6
      ],
@@ -16286,8 +18987,17 @@
     },
     {
      "cell": [
+      45,
       7,
-      10
+      47
+     ],
+     "cap": 3
+    },
+    {
+     "cell": [
+      8,
+      5,
+      7
      ],
      "cap": 3
     }
@@ -16295,15 +19005,39 @@
    "back": [
     [],
     [],
+    [
+     45,
+     7,
+     7
+    ],
     [],
     [],
+    [
+     45,
+     46,
+     10
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     10,
+     45,
+     8
+    ],
+    [
+     47,
+     8,
+     7
+    ],
+    [
+     10,
+     46,
+     47
+    ],
+    [
+     47,
+     46,
+     8
+    ],
     [],
     [],
     []
@@ -16325,19 +19059,19 @@
     null
    ],
    "covered": [
-    "10:0",
-    "7:0",
-    "3:0"
+    "9:1",
+    "8:0",
+    "7:2"
    ],
    "frozen": {
-    "row": 1,
+    "row": 3,
     "type": 11
    },
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 0
   },
   {
@@ -16363,9 +19097,9 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 7,
+   "spares": 2,
+   "moveLimit": 19,
    "strict": true,
    "hidden": false,
    "moving": false,
@@ -16373,39 +19107,43 @@
    "cells": [
     [],
     [
-     10,
      11,
-     7
+     7,
+     6
     ],
-    [],
+    [
+     47,
+     11,
+     46
+    ],
+    [
+     7,
+     7,
+     11
+    ],
+    [
+     44,
+     5,
+     5
+    ],
+    [
+     44,
+     6,
+     47
+    ],
     [
      6,
-     7,
-     9,
-     9
-    ],
-    [
-     8,
-     8,
-     10
+     46,
+     46
     ],
     [],
     [],
     [],
-    [
-     7,
-     11,
-     6
-    ],
     [],
     [
-     10,
-     8
-    ],
-    [
-     11,
-     9,
-     6
+     47,
+     44,
+     5
     ]
    ],
    "caps": [
@@ -16447,9 +19185,7 @@
     null,
     null,
     null,
-    {
-     "kind": "blocked"
-    },
+    null,
     {
      "kind": "locked",
      "movesLeft": 5
@@ -16458,17 +19194,19 @@
     {
      "kind": "blocked"
     },
-    null,
+    {
+     "kind": "blocked"
+    },
     null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 19
    },
    "proven": null,
-   "reference": 16,
+   "reference": 19,
    "floorItem": 0
   },
   {
@@ -16502,7 +19240,7 @@
     false
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -16511,54 +19249,66 @@
    "collapse": true,
    "cells": [
     [
+     46,
+     11
+    ],
+    [
+     7,
      9
     ],
     [
-     11
+     8,
+     6
     ],
     [
-     11
+     44,
+     47
+    ],
+    [
+     44,
+     5
+    ],
+    [
+     47,
+     5
     ],
     [
      10
     ],
     [
-     11
+     6,
+     9
+    ],
+    [],
+    [
+     46,
+     47
+    ],
+    [],
+    [
+     45,
+     46
     ],
     [
+     6,
      8
     ],
     [],
+    [],
     [
-     6
+     7,
+     44
+    ],
+    [
+     7,
+     45
     ],
     [],
     [
+     10,
      10
     ],
-    [
-     6
-    ],
-    [],
-    [
-     9,
-     8
-    ],
-    [],
-    [],
-    [
-     7
-    ],
-    [
-     8
-    ],
-    [],
-    [
-     6
-    ],
-    [
-     7
-    ]
+    []
    ],
    "caps": [
     4,
@@ -16651,41 +19401,68 @@
    "queue": [
     {
      "cell": [
+      8,
+      11
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      45,
+      5
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      11,
       9
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      10
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      7
      ],
      "cap": 4
     }
    ],
    "back": [
     [],
+    [
+     47,
+     47,
+     6
+    ],
+    [],
+    [],
+    [
+     8,
+     10,
+     5
+    ],
+    [],
+    [
+     47,
+     7,
+     10
+    ],
+    [
+     7,
+     6,
+     8
+    ],
+    [],
+    [],
+    [],
+    [
+     7,
+     8,
+     6
+    ],
     [],
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     10,
+     5,
+     5
+    ],
     [],
     [],
     []
@@ -16713,21 +19490,33 @@
     null
    ],
    "covered": [
-    "12:0"
+    "0:0",
+    "1:0",
+    "2:0",
+    "3:0",
+    "4:0",
+    "5:0",
+    "7:0",
+    "9:0",
+    "11:0",
+    "12:0",
+    "15:0",
+    "16:0",
+    "18:0"
    ],
    "frozen": {
-    "row": 4,
-    "type": 11
+    "row": 3,
+    "type": 44
    },
    "goal": {
     "kind": "pick",
     "types": [
-     10,
+     11,
      9
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -16761,7 +19550,7 @@
     true
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -16769,52 +19558,64 @@
    "moving": true,
    "collapse": true,
    "cells": [
-    [],
     [
-     7
-    ],
-    [
-     7
-    ],
-    [
+     44,
      10
     ],
     [
-     9
+     8,
+     8,
+     11
     ],
+    [],
+    [],
+    [],
     [
      7,
-     6
-    ],
-    [],
-    [],
-    [
-     10
-    ],
-    [],
-    [
-     8
-    ],
-    [
-     11,
-     10
-    ],
-    [
-     11
-    ],
-    [
-     8
-    ],
-    [],
-    [],
-    [
-     11
+     7
     ],
     [],
     [
      9
     ],
-    []
+    [
+     6,
+     45
+    ],
+    [],
+    [
+     10,
+     5
+    ],
+    [
+     5,
+     44
+    ],
+    [
+     9,
+     6,
+     9
+    ],
+    [
+     10,
+     44
+    ],
+    [],
+    [],
+    [
+     45,
+     47
+    ],
+    [
+     8,
+     6,
+     47
+    ],
+    [],
+    [
+     11,
+     46
+    ]
    ],
    "caps": [
     3,
@@ -16907,25 +19708,60 @@
    "queue": [
     {
      "cell": [
-      9
+      47,
+      5
      ],
      "cap": 4
     },
     {
      "cell": [
-      8
+      45,
+      46,
+      11
      ],
      "cap": 4
     },
     {
      "cell": [
-      6,
-      6
+      7,
+      46
      ],
-     "cap": 3
+     "cap": 2
     }
    ],
    "back": [
+    [
+     7,
+     7,
+     9
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     46,
+     5
+    ],
+    [],
+    [
+     11,
+     46,
+     5
+    ],
+    [],
+    [],
+    [
+     46,
+     7,
+     5
+    ],
+    [
+     9,
+     8,
+     8
+    ],
     [],
     [],
     [],
@@ -16933,21 +19769,23 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     8,
+     11,
+     11
+    ]
    ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -16962,28 +19800,18 @@
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    },
-    null,
     null
    ],
    "covered": [
-    "11:0",
-    "5:0"
+    "1:1",
+    "17:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -17009,51 +19837,61 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 9,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
+    [],
     [
-     6
+     5,
+     11
+    ],
+    [
+     10,
+     46,
+     5
+    ],
+    [
+     8,
+     11
     ],
     [],
     [
      9,
-     7
-    ],
-    [],
-    [
-     11,
-     11,
-     7
+     47,
+     8
     ],
     [
      8,
      9,
+     46,
+     47
+    ],
+    [],
+    [
+     10,
+     7,
      6
     ],
     [
-     10,
-     11,
-     8
-    ],
-    [
+     6,
      9,
-     8
-    ],
-    [
-     10,
      7
     ],
-    [],
-    [],
     [
+     46,
+     10,
+     47,
+     11
+    ],
+    [
+     7,
      6,
-     10
+     5
     ]
    ],
    "caps": [
@@ -17092,13 +19930,13 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     null,
@@ -17109,11 +19947,11 @@
    "goal": {
     "kind": "free",
     "niches": [
-     2
+     6
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 20,
    "floorItem": 30
   },
   {
@@ -17147,7 +19985,7 @@
     true
    ],
    "slots": 20,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -17155,54 +19993,66 @@
    "moving": false,
    "collapse": true,
    "cells": [
-    [
-     6
-    ],
     [],
     [
-     8
-    ],
-    [
+     9,
      9
     ],
     [
-     9
-    ],
-    [
-     9
-    ],
-    [
-     6,
-     10
-    ],
-    [
-     7
-    ],
-    [],
-    [
+     45,
      7
     ],
     [
+     5,
      6
+    ],
+    [
+     5,
+     45
     ],
     [],
     [
+     47,
      11
     ],
     [
+     6
+    ],
+    [],
+    [],
+    [
+     45,
+     44
+    ],
+    [
+     8,
      7
     ],
     [
-     10
-    ],
-    [],
-    [],
-    [],
-    [
-     10
+     44,
+     7
     ],
     [
+     10,
+     6
+    ],
+    [
+     47,
      8
+    ],
+    [
+     5,
+     10
+    ],
+    [],
+    [],
+    [
+     47,
+     11
+    ],
+    [
+     8,
+     11
     ]
    ],
    "caps": [
@@ -17296,38 +20146,65 @@
    "queue": [
     {
      "cell": [
-      8
+      9,
+      46
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      46,
+      44
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      46,
+      10
      ],
-     "cap": 4
+     "cap": 3
     }
    ],
    "back": [
     [],
+    [
+     46,
+     8,
+     46
+    ],
+    [
+     46,
+     11,
+     44
+    ],
+    [],
+    [
+     5,
+     5,
+     8
+    ],
     [],
     [],
     [],
     [],
     [],
+    [
+     11,
+     8,
+     5
+    ],
+    [
+     44,
+     9,
+     9
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     11,
+     44,
+     9
+    ],
     [],
     [],
     [],
@@ -17358,14 +20235,26 @@
     null
    ],
    "covered": [
-    "6:0"
+    "1:0",
+    "2:0",
+    "3:0",
+    "4:0",
+    "6:0",
+    "10:0",
+    "11:0",
+    "12:0",
+    "13:0",
+    "14:0",
+    "15:0",
+    "18:0",
+    "19:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -17399,7 +20288,7 @@
     true
    ],
    "slots": 22,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -17409,55 +20298,69 @@
    "cells": [
     [],
     [],
+    [
+     8
+    ],
     [],
-    [
-     10
-    ],
-    [
-     7
-    ],
     [
      9
     ],
     [
-     10
+     47,
+     47
     ],
     [
-     11
+     44
     ],
     [
-     7
-    ],
-    [
-     10
-    ],
-    [
-     8
-    ],
-    [],
-    [],
-    [
-     11
-    ],
-    [],
-    [
-     8
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     8
-    ],
-    [
+     8,
      9
     ],
     [
+     46,
+     9
+    ],
+    [
+     45
+    ],
+    [
+     6,
+     8
+    ],
+    [],
+    [
+     10,
      7
     ],
     [
+     44,
+     5
+    ],
+    [
+     7,
+     45
+    ],
+    [],
+    [],
+    [
+     10,
+     11
+    ],
+    [
+     5,
      6
+    ],
+    [
+     10,
+     46
+    ],
+    [
+     47,
+     11
+    ],
+    [
+     6,
+     5
     ]
    ],
    "caps": [
@@ -17559,19 +20462,21 @@
    "queue": [
     {
      "cell": [
-      6
+      7,
+      46
      ],
      "cap": 4
     },
     {
      "cell": [
-      6
+      45
      ],
-     "cap": 4
+     "cap": 3
     },
     {
      "cell": [
-      9
+      44,
+      11
      ],
      "cap": 3
     }
@@ -17579,6 +20484,28 @@
    "back": [
     [],
     [],
+    [
+     11,
+     6,
+     8
+    ],
+    [],
+    [
+     44,
+     10,
+     6
+    ],
+    [
+     6,
+     44,
+     9
+    ],
+    [],
+    [
+     11,
+     9,
+     8
+    ],
     [],
     [],
     [],
@@ -17590,15 +20517,17 @@
     [],
     [],
     [],
+    [
+     44,
+     10,
+     11
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    []
+    [
+     10,
+     8,
+     9
+    ]
    ],
    "obstacles": [
     null,
@@ -17624,17 +20553,20 @@
     null,
     null
    ],
-   "covered": [],
+   "covered": [
+    "14:0",
+    "8:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     15,
-     18
+     17,
+     21
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -17660,8 +20592,8 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 8,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -17669,41 +20601,48 @@
    "collapse": false,
    "cells": [
     [
-     9,
-     10,
-     8
-    ],
-    [],
-    [],
-    [
-     10
-    ],
-    [
+     44,
      8,
-     6
+     45
+    ],
+    [
+     6,
+     5,
+     5
+    ],
+    [
+     6,
+     44,
+     46
     ],
     [],
     [
-     10,
-     6
-    ],
-    [
-     11,
-     9,
-     6
-    ],
-    [
-     7,
-     7,
-     11
-    ],
-    [
-     11,
-     9,
      8,
      7
     ],
+    [
+     45,
+     9,
+     7
+    ],
     [],
+    [
+     8,
+     9,
+     6
+    ],
+    [],
+    [
+     7,
+     45,
+     44,
+     46
+    ],
+    [
+     46,
+     9,
+     5
+    ],
     []
    ],
    "caps": [
@@ -17744,29 +20683,28 @@
     null,
     null,
     null,
+    null,
+    {
+     "kind": "blocked"
+    },
+    null,
     {
      "kind": "blocked"
     },
     null,
     null,
-    null,
-    null,
-    null,
-    {
-     "kind": "blocked"
-    }
+    null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     7,
-     9
+     2
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 18,
    "floorItem": 30
   },
   {
@@ -17808,68 +20746,89 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
-   "moveLimit": 16,
+   "moveLimit": 29,
    "strict": false,
    "hidden": false,
    "moving": false,
    "collapse": true,
    "cells": [
-    [],
     [
-     7
+     46
+    ],
+    [
+     44
+    ],
+    [
+     10
+    ],
+    [
+     47,
+     44
+    ],
+    [
+     10
     ],
     [],
     [
+     5,
      8
+    ],
+    [],
+    [
+     9,
+     46
+    ],
+    [
+     8
+    ],
+    [],
+    [
+     45,
+     5
+    ],
+    [
+     8
+    ],
+    [],
+    [],
+    [
+     11
+    ],
+    [
+     46,
+     45
+    ],
+    [
+     7,
+     10
     ],
     [
      9
     ],
-    [],
-    [],
     [
-     8
+     7,
+     47
     ],
     [
+     5,
+     11
+    ],
+    [
+     45,
      6
     ],
     [
+     7,
      6
     ],
     [],
     [
-     7
-    ],
-    [
+     44,
      11
     ],
-    [
-     11
-    ],
-    [],
-    [],
-    [
-     11
-    ],
-    [
-     10
-    ],
-    [
-     10
-    ],
-    [],
-    [],
-    [],
-    [
-     7
-    ],
-    [],
-    [],
-    [
-     10
-    ]
+    []
    ],
    "caps": [
     1,
@@ -17992,7 +20951,7 @@
     },
     {
      "cell": [
-      8
+      47
      ],
      "cap": 4
     },
@@ -18026,15 +20985,12 @@
     [],
     [],
     [],
-    [
-     9
-    ],
+    [],
     [],
     [],
     []
    ],
    "obstacles": [
-    null,
     null,
     null,
     null,
@@ -18062,16 +21018,17 @@
     null,
     null,
     null,
+    null,
     null
    ],
    "covered": [],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 29
    },
    "proven": true,
-   "reference": 16,
+   "reference": 29,
    "floorItem": 30
   },
   {
@@ -18113,7 +21070,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -18122,58 +21079,77 @@
    "collapse": true,
    "cells": [
     [
-     9
+     7
     ],
-    [],
-    [],
-    [],
     [
+     44
+    ],
+    [
+     9,
      6
     ],
     [
-     9
+     44
     ],
     [],
+    [],
     [
+     10,
+     11
+    ],
+    [
+     47
+    ],
+    [
+     5,
      8
     ],
+    [
+     7,
+     46
+    ],
+    [
+     46
+    ],
     [],
     [
-     7
+     8,
+     6
+    ],
+    [],
+    [
+     9,
+     45
+    ],
+    [],
+    [],
+    [
+     5
+    ],
+    [
+     9,
+     45
+    ],
+    [
+     6,
+     11
+    ],
+    [
+     46
+    ],
+    [],
+    [
+     5
     ],
     [
      10
     ],
-    [],
     [
      11
     ],
     [
-     8
-    ],
-    [
-     11
-    ],
-    [],
-    [],
-    [],
-    [],
-    [
-     8
-    ],
-    [],
-    [],
-    [
-     6
-    ],
-    [
-     7
-    ],
-    [
-     7
-    ],
-    [
-     9
+     8,
+     44
     ]
    ],
    "caps": [
@@ -18291,19 +21267,21 @@
    "queue": [
     {
      "cell": [
-      10
+      45,
+      47
      ],
      "cap": 4
     },
     {
      "cell": [
-      6
+      10,
+      47
      ],
      "cap": 4
     },
     {
      "cell": [
-      10
+      7
      ],
      "cap": 4
     }
@@ -18312,19 +21290,11 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     47,
+     8,
+     10
+    ],
     [],
     [],
     [],
@@ -18334,19 +21304,41 @@
     [],
     [],
     [
-     11
+     44,
+     8,
+     44
     ],
+    [],
+    [],
+    [],
+    [],
+    [
+     10,
+     9,
+     46
+    ],
+    [
+     9,
+     47,
+     10
+    ],
+    [],
+    [],
+    [],
+    [
+     47,
+     9,
+     44
+    ],
+    [
+     46,
+     8,
+     46
+    ],
+    [],
     []
    ],
    "obstacles": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null,
     null,
     null,
@@ -18366,19 +21358,30 @@
     null,
     null,
     null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null
    ],
-   "covered": [],
+   "covered": [
+    "19:0",
+    "6:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     8,
-     6
+     11,
+     47
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -18404,8 +21407,8 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
@@ -18413,20 +21416,31 @@
    "collapse": false,
    "cells": [
     [
-     7,
-     11
+     45,
+     5,
+     46
     ],
     [
-     6,
-     6
-    ],
-    [
-     7,
-     10
+     47,
+     9,
+     46
     ],
     [
      8,
-     8
+     8,
+     44,
+     44
+    ],
+    [
+     7,
+     7,
+     47
+    ],
+    [],
+    [
+     9,
+     8,
+     11
     ],
     [],
     [
@@ -18434,22 +21448,24 @@
      11
     ],
     [
-     6
-    ],
-    [],
-    [],
-    [
+     11,
      9,
+     46
+    ],
+    [
+     10,
+     5
+    ],
+    [
+     45,
+     45,
      10
     ],
     [
-     8,
-     9,
-     11
-    ],
-    [
-     7,
-     9
+     44,
+     47,
+     5,
+     7
     ]
    ],
    "caps": [
@@ -18499,19 +21515,19 @@
     null
    ],
    "covered": [
-    "5:0",
+    "11:1",
     "2:0",
-    "10:1"
+    "7:0"
    ],
    "frozen": {
-    "row": 3,
-    "type": 6
+    "row": 1,
+    "type": 44
    },
    "goal": {
     "kind": "all"
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 30
   },
   {
@@ -18553,7 +21569,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -18563,55 +21579,71 @@
    "cells": [
     [],
     [],
-    [],
-    [],
-    [],
     [
-     11
+     47,
+     10
     ],
-    [
-     9
-    ],
-    [
-     7
-    ],
-    [],
-    [],
     [
      8
     ],
-    [],
     [
-     11
-    ],
-    [],
-    [
+     46,
      10
     ],
     [
      6
     ],
     [],
-    [],
     [
-     6
+     10,
+     9
     ],
     [
-     10
+     7,
+     44
     ],
     [],
+    [],
+    [
+     6,
+     5
+    ],
+    [
+     44,
+     9
+    ],
+    [],
+    [
+     45,
+     7
+    ],
+    [
+     44,
+     8
+    ],
+    [
+     47
+    ],
+    [],
+    [],
+    [
+     45,
+     11
+    ],
     [
      7
     ],
     [
+     11
+    ],
+    [
+     11,
      8
     ],
     [],
+    [],
     [
-     7
-    ],
-    [
-     9
+     5
     ]
    ],
    "caps": [
@@ -18735,19 +21767,22 @@
     },
     {
      "cell": [
-      8
+      46,
+      47
      ],
      "cap": 4
     },
     {
      "cell": [
-      11
+      6,
+      45
      ],
      "cap": 4
     },
     {
      "cell": [
-      10
+      5,
+      46
      ],
      "cap": 3
     }
@@ -18758,46 +21793,75 @@
     [],
     [],
     [],
+    [
+     6,
+     9,
+     7
+    ],
+    [],
+    [],
+    [
+     7,
+     10,
+     45
+    ],
     [],
     [],
     [],
+    [
+     47,
+     45,
+     10
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     9,
+     47,
+     10
+    ],
     [],
     [],
     [],
     [],
     [
+     7,
+     6,
      6
     ],
+    [],
+    [
+     45,
+     47,
+     9
+    ],
+    [],
+    [],
+    [],
     []
    ],
    "obstacles": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
      "kind": "blocked"
     },
     null,
     null,
     null,
-    null,
-    null,
-    null,
-    null,
     {
      "kind": "blocked"
     },
-    null,
-    null,
     null,
     null,
     null,
@@ -18808,27 +21872,31 @@
      "kind": "locked",
      "movesLeft": 5
     },
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
     null
    ],
-   "covered": [],
+   "covered": [
+    "2:0",
+    "4:0",
+    "7:0",
+    "8:0",
+    "11:0",
+    "12:0",
+    "14:0",
+    "15:0",
+    "19:0",
+    "22:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     8,
-     11
+     11,
+     7,
+     46
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -18870,7 +21938,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -18879,57 +21947,76 @@
    "collapse": true,
    "cells": [
     [],
+    [],
+    [],
+    [
+     45,
+     7
+    ],
+    [
+     47
+    ],
+    [
+     5
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     8,
+     46
+    ],
+    [
+     47,
+     10
+    ],
+    [],
+    [
+     6
+    ],
     [
      8
     ],
-    [],
-    [
-     7
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     6
-    ],
-    [],
-    [],
-    [],
-    [
-     10
-    ],
-    [
-     11
-    ],
-    [
-     11
-    ],
-    [
-     6
-    ],
-    [],
-    [],
-    [
-     10
-    ],
-    [
-     9
-    ],
-    [],
     [
      7
     ],
     [
-     6
+     44,
+     46
+    ],
+    [],
+    [
+     45,
+     9
     ],
     [
      9
     ],
+    [
+     5,
+     10
+    ],
+    [
+     44
+    ],
+    [
+     10
+    ],
+    [
+     47
+    ],
+    [
+     11
+    ],
+    [
+     46
+    ],
     [],
     [],
-    [],
-    []
+    [
+     11
+    ]
    ],
    "caps": [
     3,
@@ -19046,27 +22133,30 @@
    "queue": [
     {
      "cell": [
-      8
+      9,
+      7
      ],
      "cap": 4
     },
     {
      "cell": [
-      8
+      5,
+      11
      ],
      "cap": 4
     },
     {
      "cell": [
-      9
+      6
      ],
      "cap": 4
     },
     {
      "cell": [
-      10
+      44,
+      45
      ],
-     "cap": 3
+     "cap": 2
     }
    ],
    "back": [
@@ -19076,24 +22166,46 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     7,
+     46,
+     6
+    ],
+    [
+     9,
+     46,
+     10
+    ],
     [],
     [],
     [],
     [],
     [],
     [
+     44,
+     6,
      7
     ],
+    [],
+    [],
+    [
+     6,
+     9,
+     10
+    ],
+    [],
+    [],
+    [
+     46,
+     9,
+     10
+    ],
+    [
+     44,
+     44,
+     7
+    ],
+    [],
     [],
     [],
     [],
@@ -19129,14 +22241,14 @@
    ],
    "covered": [],
    "frozen": {
-    "row": 5,
-    "type": 11
+    "row": 3,
+    "type": 10
    },
    "goal": {
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -19162,50 +22274,57 @@
     false
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
-   "moveLimit": 16,
+   "types": 8,
+   "spares": 2,
+   "moveLimit": 21,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
+    [],
     [
-     11,
+     10,
+     6,
      9
     ],
     [],
     [
-     11,
-     8,
-     9
-    ],
-    [
-     8,
-     6,
-     6,
-     11
-    ],
-    [
+     45,
+     44,
      10,
+     46
+    ],
+    [],
+    [
+     5,
+     5,
+     9,
+     8
+    ],
+    [
+     5,
      6,
      8
     ],
-    [],
-    [],
-    [],
-    [],
-    [
-     9
-    ],
-    [
-     7,
-     10
-    ],
     [
      10,
-     7,
-     7
+     45,
+     44,
+     45
+    ],
+    [],
+    [
+     8
+    ],
+    [
+     9,
+     46
+    ],
+    [
+     6,
+     46,
+     44
     ]
    ],
    "caps": [
@@ -19241,6 +22360,12 @@
    "queue": [],
    "back": [],
    "obstacles": [
+    {
+     "kind": "locked",
+     "movesLeft": 5
+    },
+    null,
+    null,
     null,
     null,
     null,
@@ -19250,26 +22375,20 @@
      "kind": "blocked"
     },
     null,
-    {
-     "kind": "locked",
-     "movesLeft": 5
-    },
-    null,
-    null,
     null,
     null
    ],
    "covered": [
-    "10:0",
-    "4:1"
+    "11:1",
+    "10:0"
    ],
    "frozen": null,
    "goal": {
     "kind": "moves",
-    "limit": 16
+    "limit": 21
    },
    "proven": null,
-   "reference": 16,
+   "reference": 21,
    "floorItem": 30
   },
   {
@@ -19311,7 +22430,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -19320,54 +22439,74 @@
    "collapse": true,
    "cells": [
     [
-     10
+     5,
+     8
+    ],
+    [],
+    [
+     9,
+     7
     ],
     [],
     [],
+    [
+     46
+    ],
+    [
+     8
+    ],
     [],
+    [
+     44,
+     10
+    ],
     [],
-    [],
+    [
+     5,
+     47
+    ],
+    [
+     5
+    ],
+    [
+     46
+    ],
     [
      11
     ],
     [
-     7
-    ],
-    [
      6
     ],
     [],
+    [],
     [
+     46
+    ],
+    [
+     10,
      9
     ],
-    [],
     [
-     6
+     44,
+     10
     ],
     [
-     6
+     8,
+     45
+    ],
+    [
+     45
     ],
     [
      7
     ],
-    [],
-    [],
-    [
-     9
-    ],
-    [],
-    [],
     [
      11
     ],
-    [],
     [
-     7
+     44,
+     6
     ],
-    [
-     10
-    ],
-    [],
     []
    ],
    "caps": [
@@ -19485,62 +22624,87 @@
    "queue": [
     {
      "cell": [
+      11,
+      47
+     ],
+     "cap": 4
+    },
+    {
+     "cell": [
+      45,
       9
      ],
      "cap": 4
     },
     {
      "cell": [
-      10
-     ],
-     "cap": 4
-    },
-    {
-     "cell": [
-      8
+      6,
+      7
      ],
      "cap": 3
     },
     {
      "cell": [
-      8
+      47
      ],
-     "cap": 2
+     "cap": 3
     }
    ],
    "back": [
+    [
+     45,
+     45,
+     6
+    ],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
+    [
+     10,
+     7,
+     6
+    ],
     [],
     [],
     [
+     46,
+     46,
      8
     ],
     [],
+    [],
     [
-     11
+     7,
+     8,
+     45
     ],
+    [],
+    [],
+    [],
+    [
+     10,
+     7,
+     10
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     46,
+     6,
+     8
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
     [],
     [],
     []
    ],
    "obstacles": [
+    null,
+    null,
     null,
     null,
     null,
@@ -19566,21 +22730,28 @@
     null,
     null,
     null,
-    null,
-    null,
     null
    ],
-   "covered": [],
+   "covered": [
+    "0:0",
+    "2:0",
+    "8:0",
+    "10:0",
+    "18:0",
+    "19:0",
+    "20:0",
+    "24:0"
+   ],
    "frozen": null,
    "goal": {
     "kind": "pick",
     "types": [
-     10,
-     7
+     46,
+     11
     ]
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -19622,7 +22793,7 @@
     true
    ],
    "slots": 26,
-   "types": 6,
+   "types": 11,
    "spares": 3,
    "moveLimit": 0,
    "strict": false,
@@ -19631,54 +22802,76 @@
    "collapse": true,
    "cells": [
     [
-     8
+     47
     ],
     [],
+    [],
+    [
+     8,
+     5
+    ],
+    [
+     11
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     44
+    ],
+    [
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     5
+    ],
+    [
+     8
+    ],
+    [
+     44
+    ],
+    [
+     11,
+     7
+    ],
+    [],
+    [
+     45
+    ],
     [],
     [],
     [],
     [
+     47,
+     5
+    ],
+    [
+     47,
+     46
+    ],
+    [
+     6,
      10
     ],
-    [],
-    [],
     [
      7
     ],
     [
-     6
+     9
     ],
     [],
     [
-     11
-    ],
-    [],
-    [],
-    [
-     8
+     46
     ],
     [
-     6
-    ],
-    [],
-    [],
-    [
-     6
-    ],
-    [],
-    [
-     11
-    ],
-    [
-     11
-    ],
-    [],
-    [
-     8
-    ],
-    [],
-    [
-     10
+     45,
+     46
     ]
    ],
    "caps": [
@@ -19796,25 +22989,27 @@
    "queue": [
     {
      "cell": [
-      7
+      11
      ],
      "cap": 4
     },
     {
      "cell": [
-      7
+      9,
+      6
      ],
      "cap": 4
     },
     {
      "cell": [
-      9
+      6,
+      45
      ],
-     "cap": 3
+     "cap": 4
     },
     {
      "cell": [
-      10
+      8
      ],
      "cap": 3
     }
@@ -19826,28 +23021,48 @@
     [],
     [],
     [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
     [
-     9
+     45,
+     10,
+     47
     ],
     [],
     [
-     9
+     10,
+     5,
+     6
     ],
+    [
+     47,
+     8,
+     47
+    ],
+    [
+     6,
+     45,
+     5
+    ],
+    [],
+    [
+     10,
+     8,
+     8
+    ],
+    [],
+    [
+     6,
+     5,
+     45
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
     [],
     []
    ],
@@ -19885,7 +23100,7 @@
     "kind": "all"
    },
    "proven": true,
-   "reference": 13,
+   "reference": 37,
    "floorItem": 30
   },
   {
@@ -19911,53 +23126,66 @@
     true
    ],
    "slots": 12,
-   "types": 6,
-   "spares": 3,
+   "types": 10,
+   "spares": 2,
    "moveLimit": 0,
    "strict": true,
    "hidden": false,
    "moving": false,
    "collapse": false,
    "cells": [
-    [
-     8
-    ],
-    [
-     9,
-     7
-    ],
-    [
-     10,
-     11
-    ],
     [],
     [
      6,
+     7
+    ],
+    [],
+    [
+     5,
+     47
+    ],
+    [
+     8,
+     44,
+     11
+    ],
+    [
+     46,
+     45,
      9
     ],
     [
-     9,
-     8
-    ],
-    [
-     6,
-     11
-    ],
-    [
-     11,
-     10
-    ],
-    [
-     10,
-     7,
-     6
-    ],
-    [],
-    [
+     8,
      8,
      7
     ],
-    []
+    [
+     45,
+     46,
+     44
+    ],
+    [
+     9,
+     11,
+     47,
+     46
+    ],
+    [
+     11,
+     5,
+     9
+    ],
+    [
+     6,
+     45,
+     47,
+     6
+    ],
+    [
+     44,
+     5,
+     7
+    ]
    ],
    "caps": [
     1,
@@ -20006,18 +23234,18 @@
     null
    ],
    "covered": [
-    "10:0",
-    "7:0"
+    "6:0",
+    "5:1"
    ],
    "frozen": null,
    "goal": {
     "kind": "free",
     "niches": [
-     2
+     8
     ]
    },
    "proven": null,
-   "reference": 13,
+   "reference": 22,
    "floorItem": 30
   }
  ]

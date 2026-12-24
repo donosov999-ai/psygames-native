@@ -45,7 +45,7 @@ typedef SortingStockRef = ({
 });
 
 enum SortingTrailBank {
-  goods('goods-sort', 'goods_sort', 'mix/narrow', 'goods_sort.json', {
+  goods('goods-sort', 'goods_sort', 'mix/narrow', 'goods_sort_trail.json', {
     'set': 'mix',
     'layout': 'narrow',
   }),

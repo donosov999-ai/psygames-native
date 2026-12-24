@@ -183,8 +183,13 @@
    ],
    [
     16,
-    17,
+    16,
     "movelimit"
+   ],
+   [
+    17,
+    17,
+    "backrow"
    ],
    [
     18,
@@ -243,13 +248,8 @@
    ],
    [
     46,
-    51,
-    "showcase"
-   ],
-   [
-    52,
     null,
-    "backrow"
+    "showcase"
    ]
   ],
   "hanoi": [

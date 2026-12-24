@@ -250,7 +250,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
         : (chosen != null && sets.available(chosen, _ladder.best))
             ? chosen
             : sets.defaultFor(widget.state.activeProfile, _ladder.best);
-    final raw = await loadGoodsLevelData(sets.byKey(key));
+    final raw = await (_fixedTrailBoard ? loadGoodsTrailData() : loadGoodsLevelData(sets.byKey(key)));
     /*
      * 🔴 РАЗДАЧА БЕРЁТСЯ ПО ШИРИНЕ ЭКРАНА, А НЕ ОДНА НА ВСЕХ. На телефоне сетка
      * узкая (3 колонки, больше рядов — «вниз экран тянется, вбок нет»), и от неё

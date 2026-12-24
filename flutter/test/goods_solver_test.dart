@@ -334,6 +334,8 @@ void main() {
   /// один запрет на пройденное оставил девять таких переносов, и ни один не был
   /// нужен — путь без него находился всегда.
   test('🔴 подсказка за подсказкой не ходит туда-обратно и доводит до победы', () {
+    // Копится по всем лестницам: первая же упавшая скрывала остальные.
+    final badEverywhere = <String>[];
     String position(GoodsPlay p) => [
           p.board.cells.map((c) => c.join(',')).join('|'),
           p.board.queue.length,
@@ -400,9 +402,10 @@ void main() {
           bad.add('L$lv: за 200 подсказок победы нет');
         }
       }
-      expect(bad, isEmpty, reason: '$file, ширина $width');
+      badEverywhere.addAll([for (final b in bad) '$file ${width.toInt()} $b']);
       expect(won, greaterThan(50), reason: '$file, ширина $width: цепочка почти не доходит до победы — проба не о том');
     }
+    expect(badEverywhere, isEmpty);
   });
 
   test('🔴 тупик: разобранная доска тупиком НЕ считается', () {
