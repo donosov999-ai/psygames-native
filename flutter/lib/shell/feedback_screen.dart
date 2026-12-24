@@ -472,13 +472,58 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
             ),
           ),
-          IconButton(
-            key: const ValueKey('feedback-close'),
-            tooltip: _s(m['close']),
-            onPressed: _close,
-            icon: Icon(Icons.close, color: ink),
-          ),
+          const SizedBox(width: 8),
+          _closePill(context, _s(m['close']), ink),
         ],
+      ),
+    );
+  }
+
+  /// Выход словом на тёмной плашке: тонкий крестик терялся на бликах шапки
+  /// (Денис, 24.12.2026). Высота постоянная, длинное слово и крупный текст
+  /// ужимаются внутри и не вытесняют заголовок.
+  Widget _closePill(BuildContext context, String label, Color ink) {
+    final width = MediaQuery.sizeOf(context).width;
+    // Очень крупный текст на узком экране: остаётся крестик на той же плашке,
+    // чтобы заголовок не обрезался. Слово при этом слышит экранный диктор.
+    final iconOnly = width / MediaQuery.textScalerOf(context).scale(1) < 240;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width * 0.42),
+      child: FilledButton(
+        key: const ValueKey('feedback-close'),
+        onPressed: _close,
+        style: FilledButton.styleFrom(
+          backgroundColor: ink,
+          foregroundColor: Colors.white,
+          // Плашка 40 не задевает рамку; зона нажатия 48, как у прежней
+          // кнопки, поэтому шапка не меняется ни на пиксель.
+          minimumSize: const Size(48, 40),
+          maximumSize: const Size.fromHeight(40),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+          padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 14),
+          shape: const StadiumBorder(),
+        ),
+        child: iconOnly
+            ? Icon(Icons.close, size: 26, semanticLabel: label)
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.close, size: 20),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }
