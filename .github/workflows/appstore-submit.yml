@@ -29,7 +29,8 @@ on:
 
 jobs:
   submit:
-    runs-on: macos-latest
+    # Mac здесь не нужен: скрипт на Node, а очередь на macOS стоила часов.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

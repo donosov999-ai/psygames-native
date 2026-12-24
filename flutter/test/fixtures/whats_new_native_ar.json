@@ -8,16 +8,25 @@
  "primary": "#a855f7",
  "check": "التحقق من التحديثات",
  "recentVersions": [
+  "v2.75.13",
   "v2.75.12",
-  "v2.75.11",
-  "v2.75.10"
+  "v2.75.11"
  ],
  "entries": [
+  {
+   "version": "v2.75.13",
+   "date": "2026-12-24",
+   "items": [
+    "In 16 logic puzzles, easy boards are now the first levels of one level map. Your progress and stars are kept.",
+    "In Nut Sort, nuts sit straight on the bolt and no longer show through each other.",
+    "BugFix has a clearly visible Close button."
+   ]
+  },
   {
    "version": "v2.75.12",
    "date": "2026-12-22",
    "items": [
-    "BugFix opens full screen for feedback and recent updates. In the iPhone test build, replies appear in the same conversation.",
+    "BugFix opens full screen, with feedback and recent updates in one place.",
     "Fixed a crash on iPhone while opening pages inside the app."
    ]
   },
