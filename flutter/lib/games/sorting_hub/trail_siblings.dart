@@ -9,6 +9,9 @@ import '../../shell/trail_step_preview.dart';
 import '../puzzles/fixed_task.dart';
 import '../puzzles/screen.dart';
 
+/// Сколько шагов было в `sorting-trail-candidate.json`, когда за ними встали шаги этого файла.
+const sortingTrailFirstEdition = 325;
+
 /// Games present in the hub that were not in its original 325-task catalog.
 /// Stock skins use the engine's authored levels; unbounded games contribute a
 /// finite authored range. This does not infer a match with old personal stars.
