@@ -310,4 +310,11 @@ void main() {
       expect(cats ? t.widget<CatsBoardView>(find.byType(CatsBoardView)).board.n : view(t).board.n, n);
     }
   });
+
+  test('карта детского для раздела совпадает с картой по доскам', () async {
+    expect(
+      juniorMapLayout,
+      juniorOneMap(await KidsBoards.load(), await SideModes.load()),
+    );
+  });
 }

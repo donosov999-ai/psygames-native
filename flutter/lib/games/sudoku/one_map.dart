@@ -30,6 +30,20 @@ final classicOneMap = List<SudokuMapStep>.unmodifiable([
   for (var step = 1; step <= sudokuGrowthSteps; step++) (size: true, level: step, twin: step),
 ]);
 
+/// Та же детская карта без чтения досок: разделу нужен только номер на карточке, а
+/// файлы досок весят больше мегабайта. С [juniorOneMap] её сверяет проба.
+final juniorMapLayout = List<SudokuMapStep>.unmodifiable(() {
+  const easyAt = [2, 8, 10, 16, 17, 18];
+  var kids = 0;
+  return [
+    for (var position = 1; position <= 18; position++)
+      if (easyAt.contains(position))
+        (size: true, level: easyAt.indexOf(position) + 1, twin: null)
+      else
+        (size: false, level: ++kids, twin: null),
+  ];
+}());
+
 /// Детское: поле растёт, внутри размера цифр в задании всё меньше.
 List<SudokuMapStep> juniorOneMap(KidsBoards kids, SideModes modes) {
   double givens(SideBoard b) =>

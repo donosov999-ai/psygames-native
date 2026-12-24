@@ -6,7 +6,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../games/cats/one_map.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
-import '../games/sudoku/junior.dart';
 import '../games/sudoku/modes.dart';
 import '../games/sudoku/one_map.dart';
 import 'aurora_glass.dart';
@@ -813,10 +812,8 @@ class _HubScreenState extends State<HubScreen> {
   /// ней: ступень одной из двух прежних записей показала бы другое число.
   Future<int?> _oneMapLevel(String route) async => switch (route) {
     '/games/sudoku-classic' => SudokuMapProgress.classic(widget.state).current,
-    '/games/sudoku?mode=junior' => SudokuMapProgress.junior(
-      widget.state,
-      juniorOneMap(await KidsBoards.load(), await SideModes.load()),
-    ).current,
+    '/games/sudoku?mode=junior' =>
+      SudokuMapProgress.junior(widget.state, juniorMapLayout).current,
     '/games/cats' =>
       await CatsMapStore(widget.state).readInt('cats.level') ?? 1,
     _ => null,

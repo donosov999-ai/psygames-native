@@ -49,9 +49,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('🔴 «Кошки»: победа на 1-й — в шапке «Уровень: 1» до «Далее», после — 2', (tester) async {
+  testWidgets('🔴 «Кошки»: победа на 1-м обычном (место 3) — в шапке «Уровень: 3» до «Далее», после — 4', (tester) async {
     final semantics = tester.ensureSemantics();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'${SharedState.prefix}cats_level___shared__': '1'});
     await tester.runAsync(() async => state = await SharedState.open());
     await mount(tester, CatsScreen(state: state), 'cell_0_0');
     final first = dealCatsLevel(1, 'cats|L1|A0')!.puzzle;
@@ -62,7 +62,7 @@ void main() {
     await settle(tester);
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'победа на экране');
     expect(state.get('${SharedState.prefix}cats_level___shared__'), '2', reason: 'лестница уже поднята');
-    expect(hud(tester, L.t('level')), ['${L.t('level')}: 1'], reason: 'над решённой доской — сыгранная ступень');
+    expect(hud(tester, L.t('level')), ['${L.t('level')}: 3'], reason: 'над решённой доской — сыгранная ступень');
     final next = find.byKey(const Key('level-result-next'));
     await tester.ensureVisible(next);
     await tester.pump();
@@ -71,10 +71,10 @@ void main() {
     await settle(tester);
     if (LevelResult.effects) {
       expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
-      expect(hud(tester, L.t('level')), ['${L.t('level')}: 1']);
+      expect(hud(tester, L.t('level')), ['${L.t('level')}: 3']);
       await tester.pumpAndSettle();
     }
-    expect(hud(tester, L.t('level')), ['${L.t('level')}: 2'], reason: 'новая доска — новая ступень');
+    expect(hud(tester, L.t('level')), ['${L.t('level')}: 4'], reason: 'новая доска — новая ступень');
     semantics.dispose();
   });
 
