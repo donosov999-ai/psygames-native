@@ -123,7 +123,7 @@ void main() {
       'psygames_sudoku_classic_growth_stars___shared__': '{"1":1,"2":2,"3":2,"4":2}',
     });
     final p = SudokuMapProgress.classic(s);
-    expect((p.current, p.best, p.last), (5, 5, 6));
+    expect((p.current, p.best, p.last), (5, 5, 48));
     expect(await p.readStars(), {1: 3, 2: 2, 3: 2, 4: 2});
     await p.recordWin(5, 3);
     expect((s.get(classicStep), s.get(classicEasy), p.current), ('6', '6', 6));
@@ -273,7 +273,7 @@ void main() {
 
   testWidgets('homes show one map without a track choice', (t) async {
     for (final (route, last) in [
-      ('/games/sudoku-classic', 6),
+      ('/games/sudoku-classic', 48),
       ('/games/sudoku?mode=junior', 18),
       ('/games/sudoku?mode=junior-size', 18),
     ]) {

@@ -46,7 +46,9 @@ import 'reject_why.dart';
 import 'level_map.dart';
 import 'rule_help.dart';
 import 'modes.dart';
+import 'classic_map.dart';
 import 'one_map.dart';
+import '../puzzles/ladder.dart' show PuzzleModes;
 import 'recorded_progress.dart';
 import 'resume.dart';
 import 'roads.dart';
@@ -206,6 +208,17 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Единая карта классики и детского (`one_map.dart`); `null` — у экрана одна дорожка
   /// либо это тропа или зарядка со своими номерами.
   SudokuMapProgress? _map;
+  ClassicBoards? _classic;
+
+  /// Доска ступени режима; у единой карты классики — её места.
+  SideBoard? _modeBoard(int step, {required int seed, bool authored = false}) => _classic != null
+      ? _classic!.board(step, seed: seed, authored: authored)
+      : _sideModes?.boardFor(widget.mode!, step, seed: seed);
+
+  /// Партия, начатая в отдельном «Судоку Тэтхэма» до объединения.
+  Map<String, Object?>? _tathamSave(int step) => _classic != null && _map!.resumesTatham(step)
+      ? soloResume(ResumeStore(widget.state, 'puzzles_native_puzzles_solo', 1).peek(), step)
+      : null;
 
   /// Ступень на экране: у карты — место на ней, у режима — его счётчик.
   int get _modeStep => _sideAttemptStep ?? _map?.current ?? _side?.step ?? 1;
@@ -671,6 +684,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     // так же, как в веб-половине (там в режиме `level` держит номер ступени).
     final modes = widget.mode == null && !widget.junior ? null : await SideModes.load();
     final kids = widget.junior ? await KidsBoards.load() : null;
+    if (widget.mode == SideMode.classic) await PuzzleModes.load();
     if (!mounted) return;
     setState(() {
       _levels = levels;
@@ -715,6 +729,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         }
         if (mode == SideMode.classic && !_ownedLaunch) {
           _map = SudokuMapProgress.classic(widget.state);
+          _classic = ClassicBoards(modes, original);
         }
         if (GamePreset.isTransit) {
           final currentSide = _side!;
@@ -937,8 +952,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
         sameSlot: (raw) => sudokuFromSnapshot(raw, mode: sideModeName(mode))?.level == step,
       );
     }
-    if (saved == null || !mounted) return false;
-    final r = sudokuFromSnapshot(saved, mode: sideModeName(mode));
+    if (!mounted) return false;
+    SudokuResumed? decode(Map<String, Object?>? raw) =>
+        raw == null ? null : sudokuFromSnapshot(raw, mode: sideModeName(mode));
+    final own = decode(saved);
+    final r = own?.level == step ? own : decode(_tathamSave(step));
     if (r == null || r.level != step || (size != null && r.n != size)) return false;
     final board = SideBoard(
       step: r.level,
@@ -1088,7 +1106,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       final board = sudokuDistinctBoard<SideBoard>(
         draw: (i) => size != null
             ? modes.sizedBoard(mode, size, step: step, seed: seed + i)
-            : modes.boardFor(mode, step, seed: seed + i),
+            : _modeBoard(step, seed: seed + i, authored: i == 0),
         identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
         reject: _guestResume == null ? _rejectIndependent : (_) => false,
       );
@@ -2258,7 +2276,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final side = widget.mode == null ? null : sudokuDistinctBoard<SideBoard>(
       draw: (i) => size != null
           ? _sideModes?.sizedBoard(widget.mode!, size, step: lessonStep!, seed: seed + i)
-          : _sideModes?.boardFor(widget.mode!, lessonStep ?? _modeStep, seed: seed + i),
+          : _modeBoard(lessonStep ?? _modeStep, seed: seed + i),
       identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
       reject: (id) => id == activeId,
     );
@@ -2405,6 +2423,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     if (alternate != null && !belongs) {
       match = decode(ResumeStore(widget.state, alternate, sudokuResumeVersion).peek());
     }
+    if (match?.level != level) match = decode(_tathamSave(level));
     if (match?.level != level || (mode == null && match?.road != road.name)) {
       return null;
     }
@@ -2442,7 +2461,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       side = saved == null
           ? _setupSideExamples.putIfAbsent(
               (level, size), () => size == null
-                  ? _sideModes?.boardFor(mode, level, seed: seed)
+                  ? _modeBoard(level, seed: seed, authored: true)
                   : _sideModes?.sizedBoard(mode, size, step: level, seed: seed),
             )
           : SideBoard(
