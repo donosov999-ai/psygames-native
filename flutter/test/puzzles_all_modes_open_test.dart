@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -91,6 +92,8 @@ void main() {
   testWidgets('🔴 режим без своей лестницы поднимается экраном, а не падает', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
+    // Первый контакт начинается с показа хода; здесь проверяется сама доска.
+    await state.set(tathamSoftEntry('Mosaic')!.doneKey(state.activeProfile), '1');
     // «Мозаика» — из тех 28: в `modes.json` у неё `steps: []`.
     expect(PuzzleModes.all['Mosaic']!.steps, isEmpty, reason: 'взял не тот образец');
     await tester.runAsync(() async {

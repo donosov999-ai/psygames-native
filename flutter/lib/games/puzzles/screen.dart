@@ -331,13 +331,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     } else {
       _resume = null;
     }
-    // Генератор исходов считает доски, а не номера: у карты свой набор досок.
-    final poolKey = one == null ? _progressKey : '${_progressKey}_map';
     _genPool = trailSteps.isEmpty
-        ? ladderPool(gameId: poolKey, stepKeys: [for (final s in _steps) s.templateKey])
+        ? ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.templateKey])
         : const [];
     _shadow = trailSteps.isEmpty
-        ? GeneratorShadow(GeneratorStore(widget.state, gameId: poolKey))
+        ? GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey))
         : null;
     final levelStore = SharedLevelStore(widget.state, profile: _profile);
     if (!GamePreset.isTransit) {

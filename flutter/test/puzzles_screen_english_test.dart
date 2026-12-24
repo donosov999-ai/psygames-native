@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +47,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     state = await SharedState.open();
+    await state.set(tathamSoftEntry('Solo')!.doneKey(state.activeProfile), '1');
   });
 
   Future<void> boot(WidgetTester tester, String mode) async {
@@ -73,7 +75,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     L.useForTest('en', dict('en'));
     await boot(tester, 'Solo');
-    expect(find.bySemanticsLabel(RegExp(r'Step: 1/12')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'Step: 1/17')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp(r'Board: ')), findsWidgets);
     final russian = shownTexts(tester).where((s) => cyrillic.hasMatch(s) && !stepTitles.contains(s)).toList();
     expect(russian, isEmpty, reason: 'на английском экране осталась кириллица');
@@ -90,7 +92,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     L.useForTest('ru', dict('ru'));
     await boot(tester, 'Solo');
-    expect(find.bySemanticsLabel(RegExp(r'Ступень: 1/12')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'Ступень: 1/17')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp(r'Доска: ')), findsWidgets);
     semantics.dispose();
   });

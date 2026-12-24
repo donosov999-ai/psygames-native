@@ -121,7 +121,7 @@ void main() {
     final r = reports.single;
     expect(r['game_type'], 'puzzles');
     expect(r['mode'], 'Solo');
-    expect(r['difficulty'], 'Solo-1', reason: 'трудность пишется как в вебе: <режим>-<ступень>');
+    expect(r['difficulty'], 'Solo-6', reason: 'трудность — <режим>-<уровень карты>: 9×9 стоит шестым');
     expect((r['details'] as Map)['solver_used'], true);
     expect((r['details'] as Map)['passed'], false);
 
@@ -131,8 +131,9 @@ void main() {
     expect(s.skillRating, 1200, reason: 'с подсказкой рейтинг не двигается (§8.4 эталона)');
     // У генератора свои ключи. Экран сохраняет только собственную
     // доску ДО решателя и помечает эту попытку как разбор.
-    final snapshot = ResumeStore(state, 'puzzles_native_puzzles_solo', 1).peek();
-    expect(snapshot?['scope'], 'level:1');
+    final snapshot = ResumeStore(state, 'puzzles_native_puzzles_solo_sizes', 1).peek();
+    // 9×9 «начальная» — последняя лёгкая доска: партия лежит в её дорожке.
+    expect(snapshot?['scope'], 'level:6');
     expect(snapshot?['lesson'], isTrue);
     final native = TathamEngine.open(libPath);
     expect(native.restoreGame(native.indexOf('Solo'), snapshot!['snapshot'] as String),
@@ -142,7 +143,7 @@ void main() {
     expect(touched.difference({
       'psygames_puzzles_solo_level___shared__',
       'psygames_puzzles_solo_best___shared__',
-      'psygames_resume_puzzles_native_puzzles_solo___shared__',
+      'psygames_resume_puzzles_native_puzzles_solo_sizes___shared__',
       store.stateKey,
       store.shadowKey,
     }), isEmpty, reason: 'генератор тронул чужие ключи');
@@ -150,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(retry, findsNothing);
     expect(state.get('psygames_puzzles_solo_level___shared__'), '1');
-    expect(ResumeStore(state, 'puzzles_native_puzzles_solo', 1).peek(), isNull);
+    expect(ResumeStore(state, 'puzzles_native_puzzles_solo_sizes', 1).peek(), isNull);
   });
 
   testWidgets('показ решения в зарядке не завершает шаг', (tester) async {

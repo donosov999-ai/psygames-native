@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
@@ -126,12 +127,18 @@ void main() {
         legacyParams,
         reason: 'stored ordinal keys must keep the original authored boards',
       );
-      expect(LevelLadder.current!.level, 3);
-      expect(LevelLadder.current!.best, 3);
-      expect(await LevelLadder.current!.stars(), {1: 2, 2: 3});
+      // Номер на единой карте сдвинут лёгкими полями, доска и звёзды — прежние.
+      final map = puzzleOneMap(mode, stages);
+      final store = PuzzleMapStore(state, rules, map);
+      int at(int level) => store.positionOf(size: false, level: level);
+      expect(at(3), greaterThanOrEqualTo(3));
+      expect(map[at(3) - 1].step.params, legacyParams[2]);
+      expect(LevelLadder.current!.level, at(3));
+      expect(LevelLadder.current!.best, at(3));
+      expect(await LevelLadder.current!.stars(), {at(1): 2, at(2): 3});
       expect(
         t.widget<GameShell>(find.byType(GameShell)).hud.first.value,
-        '3/${stages.length}',
+        '${at(3)}/${map.length}',
       );
 
       await t.tap(find.byTooltip(L.t('teachPause')));
@@ -139,21 +146,21 @@ void main() {
       await t.tap(find.text(L.t('levelMap')));
       await t.pumpAndSettle();
       expect(find.byKey(_levelMap), findsOneWidget);
-      expect(find.byKey(const Key('level-stars-1')), findsOneWidget);
-      expect(find.byKey(const Key('level-stars-2')), findsOneWidget);
-      final node = find.byKey(const Key('level-node-2'));
+      expect(find.byKey(Key('level-stars-${at(1)}')), findsOneWidget);
+      expect(find.byKey(Key('level-stars-${at(2)}')), findsOneWidget);
+      final node = find.byKey(Key('level-node-${at(2)}'));
       await t.ensureVisible(node);
       await t.pumpAndSettle();
       await t.tap(node);
       await t.pump();
       await waitForBoard(t);
       await t.pumpAndSettle();
-      expect(LevelLadder.current!.level, 2);
+      expect(LevelLadder.current!.level, at(2));
       final replay = PuzzlesScreen.debugEngine!;
       final replayImage = _boardSignature(replay);
       expect(
         t.widget<GameShell>(find.byType(GameShell)).hud.first.value,
-        '2/${stages.length}',
+        '${at(2)}/${map.length}',
       );
       // The visible replay is the actual old preset, not just a label.
       expect(replay.start(replay.indexOf(mode), legacyParams[1], seed), isTrue);
@@ -165,7 +172,7 @@ void main() {
       expectProgress(state);
       await t.pumpWidget(const SizedBox());
       final reopened = await open(t, seed + 1);
-      expect(LevelLadder.current!.level, 3);
+      expect(LevelLadder.current!.level, at(3));
       expectProgress(reopened);
       debugPrint(
         'BUGFX_STARTER_PROGRESS $mode firstThree=${stages.take(3).map((s) => s.params).join(",")} replay=2 savedLevel=3 stars=2,3',

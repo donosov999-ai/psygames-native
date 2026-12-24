@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/soft_entry.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
 import 'package:psygames_flutter/games/sudoku/rule_help.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
@@ -47,6 +49,9 @@ void main() {
   }
 
   Future<void> mount(WidgetTester tester, Widget screen, Map<String, Object> prefs, {required bool Function() ready}) async {
+    // Кэш ассетов держит загрузку прошлой пробы: в её остановленном времени
+    // она не завершится никогда.
+    rootBundle.clear();
     SharedPreferences.setMockInitialValues(prefs);
     await tester.runAsync(() async => state = await SharedState.open());
     await tester.pumpWidget(MaterialApp(home: screen));
@@ -105,7 +110,11 @@ void main() {
     Future<void> boot(WidgetTester tester) => mount(
           tester,
           Builder(builder: (_) => PuzzlesScreen(state: state, mode: 'Unruly', libraryPath: libPath)),
-          {'language': 'ru', 'psygames_active_profile': 'nzt48'},
+          {
+            'language': 'ru',
+            'psygames_active_profile': 'nzt48',
+            tathamSoftEntry('Unruly')!.doneKey('nzt48'): '1',
+          },
           ready: () => find.byKey(const Key('game-lesson')).evaluate().isNotEmpty,
         );
 
