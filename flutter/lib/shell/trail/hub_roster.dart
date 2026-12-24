@@ -103,17 +103,20 @@ class HubTrailRoster {
       final game =
           displayGroups[card.route] ?? (id: card.route, label: card.name);
       _byRoute[card.route] = game.id;
+      _labels[card.route] = card.name;
       games.putIfAbsent(game.id, () => game);
     }
     this.games = List.unmodifiable(games.values);
   }
 
   final _byRoute = <String, String>{};
+  final _labels = <String, String>{};
   late final List<TrailSettingsGame> games;
   Set<String> get defaultGames => {for (final game in games) game.id};
   Set<String> get routes => _byRoute.keys.toSet();
 
   String? gameOf(String route) => _byRoute[route];
+  String? labelOf(String route) => _labels[route];
 
   /// Helps catch a game that is visible in the real hub but cannot be
   /// selected in the trail yet. A missing adapter cannot change the default.
