@@ -21,12 +21,16 @@ import 'engine.dart';
 /// классов нет вовсе — его лестница растёт только размером поля.
 
 class PuzzleStep {
-  const PuzzleStep(this.title, this.params, [this.parts = const [], this.seed]);
+  const PuzzleStep(this.title, this.params, [this.parts = const [], this.seed, this.goal]);
   final String title;
   final String params;
   final int? seed;
+
+  /// «Снос групп»: пройдено, если осталось не больше стольких плиток (`same_game_goal.dart`).
+  final int? goal;
+
   /// Fixed boards with the same geometry still have independent adaptive history.
-  String get templateKey => previewKey;
+  String get templateKey => goal == null ? previewKey : '$previewKey≤$goal';
   String get previewKey => seed == null ? params : '$params#$seed';
 
   /// Имя по частям для языков кроме русского (`games/puzzles/step_title.dart`).
@@ -242,6 +246,7 @@ class PuzzleModes {
                     s['params'] as String,
                     [for (final p in (s['parts'] as List?) ?? const []) StepPart.fromJson(p as Map<String, dynamic>)],
                     s['seed'] as int?,
+                    s['goal'] as int?,
                   ))
               .toList(),
           owner: m['owner'] as String?,

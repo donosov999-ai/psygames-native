@@ -106,6 +106,7 @@ for (const f of readdirSync(SECTIONS).sort()) {
       params: s['параметры'],
       parts: stepParts(s['имя']),
       ...(s['зерно'] == null ? {} : { seed: s['зерно'] }),
+      ...(s['цель'] == null ? {} : { goal: s['цель'] }),
     }));
     if (steps.length) withLadder++;
     modes[engineName] = {
