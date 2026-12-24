@@ -40,6 +40,7 @@ import 'lesson.dart';
 import 'mistakes.dart';
 import 'ladder.dart';
 import 'one_map.dart';
+import 'same_game_goal.dart';
 import 'size_ladder.dart';
 import 'soft_entry.dart';
 import 'soft_entry_demo.dart';
@@ -165,6 +166,20 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
   bool _won = false;
+
+  /// Осталось плиток — только у ступеней с целью ([PuzzleStep.goal]).
+  int? _left;
+  int? _goal;
+
+  /// Цель доски, которая лежит на столе. Подготовительная доска мягкого входа меньше доски
+  /// уровня, поэтому ступень сверяется по параметрам, а не только по номеру.
+  int? _goalOf(String params) {
+    if (_mode.engineName != 'Same Game') return null;
+    final own = _mode.steps.elementAtOrNull(_dealLevel - 1);
+    if (own?.params == params) return own!.goal;
+    return _mode.steps.where((s) => s.params == params).firstOrNull?.goal;
+  }
+
   bool? _countedWin;
   String? _failure;
 
@@ -660,6 +675,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _resultRecorded = false;
     _reviewAfterLoss = false;
     _dealLevel = widget.fixedTask?.level ?? _ladder.level;
+    _goal = _goalOf(step.params);
     _bindResume(_dealLevel);
     _lastSavedPos = null;
     if (!restore) _clearResume();
@@ -769,7 +785,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final engine = _engine;
     if (engine == null) return;
     final frame = PuzzleFrame.parse(markMistakes(engine.draw(), _solution));
-    final status = engine.status;
+    var status = engine.status;
+    final goal = _goal;
+    _left = goal == null ? null : sameGameLeft(engine.saveGame());
+    // Ходов больше нет, а цель уровня взята — это победа, хотя движок ждёт пустого поля.
+    if (_left case final left? when status == 0 && left <= goal! &&
+        puzzleNeedsRecovery(_mode.engineName, status, engine.statusText)) {
+      status = 1;
+    }
     final finished = status != 0 && !_resultRecorded && !_solverUsed;
     // Решённая подготовительная доска — не исход: лестница, звёзды, отчёт и
     // переход ждут самостоятельной зачётной доски этого же шага.
@@ -793,7 +816,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       } else if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size);
       }
-      _status = engine.statusText;
+      _status = _left == null
+          ? engine.statusText
+          : L.f('puzzleSameGameLeft', {'left': '$_left', 'goal': '$goal'});
       _won = status == 1;
       // Some Tatham games intentionally keep status 0 after a dead end, to
       // allow undo. Show recovery without fabricating a failed SessionReport.
@@ -839,7 +864,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       final guest = LevelTransition.guestWinOf(context);
       final proof = _introSource;
       final map = _map;
+      final goal = _goal;
       unawaited(_ladder.win(
+        stars: goal == null || _left == null ? null : sameGameStars(_left!, goal),
         timeSeconds: timeSeconds, difficulty: difficulty, details: details,
         onConfirmedVictory: proof == null ? null : (result) async {
           if (widget.state.activeProfile != _profile || attempt != _eventId) return;
@@ -1054,7 +1081,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final rejected = !input && frameAfter == _gestureFrame;
     _refresh();
     // Итог партии уже дал свой сигнал в `_refresh` — повторный не нужен.
-    if (input && engine.status == 0) {
+    if (input && engine.status == 0 && !_won) {
       _showAnswer(_moveRight(true, wrongBefore));
     } else if (rejected) {
       _showAnswer(false);
@@ -1074,7 +1101,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final moved = engine.statePos != before || engine.status != 0;
     final rejected = !moved && engine.draw().join('\n') == frameBefore.join('\n');
     _refresh();
-    if (moved && engine.status == 0) {
+    if (moved && engine.status == 0 && !_won) {
       _showAnswer(_moveRight(true, wrongBefore));
     } else if (rejected) {
       _showAnswer(false);
@@ -1489,7 +1516,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       final moves = RegExp(r'(\d+)\s*/\s*(\d+)').firstMatch(_status);
       final summary = _mode.engineName == 'Flood' && moves != null
           ? L.f('puzzleFloodLimit', {'moves': moves.group(1)!, 'limit': moves.group(2)!})
-          : L.t('puzzleRoundLost');
+          : _left != null
+              ? L.f('puzzleSameGameStuck', {'left': '$_left', 'goal': '$_goal'})
+              : L.t('puzzleRoundLost');
       if (!owned && !_softPrepActive) {
         return LevelResult.adapt(
           key: const Key('puzzle-loss'),

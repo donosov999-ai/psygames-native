@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'model.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 
 /// Цвета шаров. ⚠️ Вторая опора рядом с цветом — БУКВА на шаре: шары
@@ -29,6 +30,10 @@ import '../../shell/l10n.dart';
 /// ⚠️ Критерий не «побольше», а «НЕ СТАНОВИТСЯ УЗКИМ МЕСТОМ»: нынешний минимум
 /// среди шести — пара R-Y, 41,3. Розовый (46,5), фуксия (46,2) и коричневый
 /// (42,2) его проходят, остальные девять сделали бы слабым звеном СЕБЯ.
+///
+/// ВОСЬМОЙ (`N`, коричневый #5B2C0A) — 24.12.2026, вместе с восьмишаровыми ступенями. Тот же
+/// критерий: до ближайшего из семи (янтарь Y) ΔE76 52,7 — слабым местом не становится.
+/// Отклонены: сине-серый #475569 (31,0), серый #6B7280 (28,2), тёмно-синий #1E3A8A (34,2).
 const Map<String, List<Color>> ballColors = {
   'R': [Color(0xFFFCA5A5), Color(0xFFDC2626)],
   'G': [Color(0xFF86EFAC), Color(0xFF16A34A)],
@@ -37,6 +42,7 @@ const Map<String, List<Color>> ballColors = {
   'M': [Color(0xFFF0ABFC), Color(0xFFA21CAF)],
   'C': [Color(0xFF67E8F9), Color(0xFF0891B2)],
   'P': [Color(0xFFF9A8D4), Color(0xFFDB2777)],
+  'N': [Color(0xFFB98A6A), Color(0xFF5B2C0A)],
 };
 
 /// ПОЛЕ «ЛОНДОНСКОЙ БАШНИ»: сверху мелко цель, в центре рабочие стержни.
@@ -250,9 +256,9 @@ class _Peg extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: active
-                  ? const Color(0xFF22C55E)
+                  ? GameColors.of(context).correct
                   : selected
-                      ? const Color(0xFFF59E0B)
+                      ? GameColors.of(context).selected
                       : Colors.transparent,
               width: active || selected ? 2 : 0,
             ),

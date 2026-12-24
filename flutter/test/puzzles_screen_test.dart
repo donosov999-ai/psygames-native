@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(PuzzlesScreen.debugEngine!.status, 0);
     expect(find.byKey(const Key('puzzle-loss')), findsNothing);
-    expect(find.text('2/7'), findsOneWidget);
+    expect(find.text('2/30'), findsOneWidget);
     expect(reports.length, 1, reason: 'повтор не создаёт вторую партию сам по себе');
     await tester.pumpWidget(const SizedBox());
   });

@@ -70,7 +70,7 @@ typedef Rung = ({int level, List<String> balls, List<int> caps, int plan});
 /// Буквы шаров. ⚠️ Пятый и шестой добавлены вместе с шестишаровыми ступенями,
 /// седьмой (`P`, розовый) — вместе с семишаровыми; цвета подобраны замером ΔE в
 /// `board.dart` — не переименовывать порознь.
-const _colours = ['R', 'G', 'B', 'Y', 'M', 'C', 'P'];
+const _colours = ['R', 'G', 'B', 'Y', 'M', 'C', 'P', 'N'];
 
 /// 🔴 ЛЕСТНИЦА — ТАБЛИЦЕЙ, ЧТОБЫ ЕЁ МОЖНО БЫЛО ОСПОРИТЬ ОДНИМ ВЗГЛЯДОМ.
 ///
@@ -80,6 +80,12 @@ const _colours = ['R', 'G', 'B', 'Y', 'M', 'C', 'P'];
 ///   L8–L13  4 шара 4-3-1, план 9…14   (предел 14 — тоже досуха)
 ///   L14–L20 6 шаров 4-4-3, план 10…16 (предел 16 — досуха)
 ///   L21–L25 7 шаров 4-4-3, план 17…21 (предел 21 — досуха; 25.09.2026)
+///   L26–L31 8 шаров 4-4-4, план 22…27 (предел 27 — досуха; 24.12.2026)
+///
+/// 🔴 ПЯТЫЙ ОТРЕЗОК (24.12.2026). После 25-го шли одни и те же пять задач. Прежний вывод
+/// «больше места — легче» верен для шести и семи шаров (4-4-4: 15 и 19), но не для восьми:
+/// 8 шаров на 4-4-4 — 604 800 положений, предел 27 против 19 на 4-4-3. Свободных мест на
+/// доске по-прежнему четыре, как у семи шаров на 4-4-3. Дальше L31 — `TolLevelSet.byLevel`.
 ///
 /// ⚠️ ЧЕТВЁРТЫЙ ОТРЕЗОК НЕ ПАДАЕТ НА СТЫКЕ: 16 → 17. Конфигурация та же самая
 /// (стержни 4-4-3), прибавляется ровно один шар — и этого хватает, чтобы план
@@ -103,6 +109,9 @@ List<Rung> ladder() {
   }
   for (var i = 0; i < 5; i += 1) {
     out.add((level: out.length + 1, balls: _colours.take(7).toList(), caps: [4, 4, 3], plan: 17 + i));
+  }
+  for (var i = 0; i < 6; i += 1) {
+    out.add((level: out.length + 1, balls: _colours.take(8).toList(), caps: [4, 4, 4], plan: 22 + i));
   }
   return out;
 }
@@ -189,6 +198,7 @@ List<List<String>> _orders(List<String> xs) {
 ///   Замер: 3 шара — 6 стартов, 18…42 пары на план; 4 шара — 24 старта,
 ///   24…768 пар; 6 шаров — 720 стартов, тысячи пар.
 List<Map<String, dynamic>> puzzlesFor(Rung rung, Random rnd) {
+  if (rung.balls.length >= 8) return _recoloured(rung, rnd);
   final seen = <String>{};
   final out = <Map<String, dynamic>>[];
   final starts = _orders(rung.balls).map((b) => packed(b, rung.caps)).toList()
@@ -215,6 +225,36 @@ List<Map<String, dynamic>> puzzlesFor(Rung rung, Random rnd) {
     }
   }
   return out;
+}
+
+/// Восемь шаров: один обход и разные РАСЦВЕТКИ вместо обхода из каждого старта.
+///
+/// Правила не различают шары, поэтому перестановка цветов сохраняет длину плана. Обход из
+/// каждого из 40 320 стартов дал бы то же самое, только по 604 800 положений на каждый. Старт
+/// у всех восьми задач ступени разный: раньше все они начинались с одной башни.
+List<Map<String, dynamic>> _recoloured(Rung rung, Random rnd) {
+  final start = packed(rung.balls, rung.caps);
+  final goals = _reach(start).entries.where((e) => e.value == rung.plan).map((e) => e.key).toList()..shuffle(rnd);
+  return [
+    for (final goal in goals.take(kPuzzlesPerLevel))
+      () {
+        final to = [...rung.balls]..shuffle(rnd);
+        List<List<String>> paint(String key) => [
+              for (final peg in key.split('|')) [for (final b in peg.split('')) to[rung.balls.indexOf(b)]],
+            ];
+        return {'start': paint(start.key), 'goal': paint(goal), 'minMoves': rung.plan, 'caps': rung.caps};
+      }(),
+  ];
+}
+
+final _reached = <String, Map<String, int>>{};
+Map<String, int> _reach(TolState start) => _reached['${start.key}/${start.caps}'] ??= distances(start);
+
+/// Та же задача, где шары старта названы по порядку: все такие старты — одно положение.
+int? planOf(TolState start, String goalKey) {
+  final order = start.pegs.expand((p) => p).toList();
+  String name(String key) => [for (final c in key.split('')) c == '|' ? c : _colours[order.indexOf(c)]].join();
+  return _reach(stateOf(name(start.key), start.caps))[name(goalKey)];
 }
 
 void main() {
@@ -252,7 +292,7 @@ void main() {
       final start = TolState(
           (p['start'] as List).map((e) => (e as List).cast<String>()).toList(), caps);
       final goalKey = (p['goal'] as List).map((e) => (e as List).cast<String>().join()).join('|');
-      final d = distances(start)[goalKey];
+      final d = planOf(start, goalKey);
       if (d != p['minMoves']) {
         stderr.writeln('L${lv['level']}: заявлен план ${p['minMoves']}, а поиск даёт $d');
         exit(4);
