@@ -125,6 +125,18 @@ const entries = games.map(({ route, nameKey, skillKey }) => {
   return [route, { nameKey, skillKey, introKey }];
 }).filter(Boolean);
 
+/**
+ * Игры только с нативным экраном в GAMES не числятся, и справка приложения показывала им
+ * короткую подпись карточки вместо правил. Берём тех, у кого в словаре есть свой IntroDesc.
+ */
+const нативные = readFileSync(join(SRC, 'constants', 'nativeOnlyGames.ts'), 'utf8');
+for (const [, route, nameKey] of нативные.matchAll(/\{ route: '([^']+)', nameKey: '([^']+)'/g)) {
+  const introKey = `${nameKey}IntroDesc`;
+  if (keys.has(introKey) && !entries.some(([r]) => r === route)) {
+    entries.push([route, { nameKey, skillKey: 'skillPlanning', introKey }]);
+  }
+}
+
 /* ── раскрытие `/games/puzzles` по режимам ──────────────────────────────── */
 const базовая = entries.find(([route]) => route === '/games/puzzles');
 const безСправки = [];

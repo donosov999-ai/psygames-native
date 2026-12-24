@@ -51,6 +51,7 @@ AuthoredTrailStep _guest(String id, String slug, int level) {
     'animal-queue' => L.t('animalQueue'),
     'kids-sort' => L.t('kidsSort'),
     'card-solitaire' => L.t('cardSolitaire'),
+    'cake-place' => L.t('cakePlace'),
     _ => throw FormatException('Unknown Sorting game $slug'),
   };
   return AuthoredTrailStep(

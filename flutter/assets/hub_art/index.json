@@ -374,6 +374,10 @@
       "light": "assets/hub_art/light/pizza-sort.webp",
       "dark": "assets/hub_art/dark/pizza-sort.webp"
     },
+    "/games/cake-place": {
+      "light": "assets/hub_art/light/cake-place.webp",
+      "dark": "assets/hub_art/dark/cake-place.webp"
+    },
     "/games/hanoi": {
       "light": "assets/hub_art/light/hanoi.webp",
       "dark": "assets/hub_art/dark/hanoi.webp"

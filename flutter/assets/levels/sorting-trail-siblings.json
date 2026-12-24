@@ -313,6 +313,26 @@
     {"id":"sorting-native/v1/Same Game/10x15c6s2#56126","mode":"Same Game","level":27,"params":"10x15c6s2","seed":56126},
     {"id":"sorting-native/v1/Same Game/14x18c5s2#56127","mode":"Same Game","level":28,"params":"14x18c5s2","seed":56127},
     {"id":"sorting-native/v1/Same Game/15x20c5s2#56128","mode":"Same Game","level":29,"params":"15x20c5s2","seed":56128},
-    {"id":"sorting-native/v1/Same Game/15x20c6s2#56129","mode":"Same Game","level":30,"params":"15x20c6s2","seed":56129}
+    {"id":"sorting-native/v1/Same Game/15x20c6s2#56129","mode":"Same Game","level":30,"params":"15x20c6s2","seed":56129},
+    {"id":"sorting-native/v1/cake-place/1","slug":"cake-place","level":1},
+    {"id":"sorting-native/v1/cake-place/2","slug":"cake-place","level":2},
+    {"id":"sorting-native/v1/cake-place/3","slug":"cake-place","level":3},
+    {"id":"sorting-native/v1/cake-place/4","slug":"cake-place","level":4},
+    {"id":"sorting-native/v1/cake-place/5","slug":"cake-place","level":5},
+    {"id":"sorting-native/v1/cake-place/6","slug":"cake-place","level":6},
+    {"id":"sorting-native/v1/cake-place/7","slug":"cake-place","level":7},
+    {"id":"sorting-native/v1/cake-place/8","slug":"cake-place","level":8},
+    {"id":"sorting-native/v1/cake-place/9","slug":"cake-place","level":9},
+    {"id":"sorting-native/v1/cake-place/10","slug":"cake-place","level":10},
+    {"id":"sorting-native/v1/cake-place/11","slug":"cake-place","level":11},
+    {"id":"sorting-native/v1/cake-place/12","slug":"cake-place","level":12},
+    {"id":"sorting-native/v1/cake-place/13","slug":"cake-place","level":13},
+    {"id":"sorting-native/v1/cake-place/14","slug":"cake-place","level":14},
+    {"id":"sorting-native/v1/cake-place/15","slug":"cake-place","level":15},
+    {"id":"sorting-native/v1/cake-place/16","slug":"cake-place","level":16},
+    {"id":"sorting-native/v1/cake-place/17","slug":"cake-place","level":17},
+    {"id":"sorting-native/v1/cake-place/18","slug":"cake-place","level":18},
+    {"id":"sorting-native/v1/cake-place/19","slug":"cake-place","level":19},
+    {"id":"sorting-native/v1/cake-place/20","slug":"cake-place","level":20}
   ]
 }

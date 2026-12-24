@@ -465,6 +465,8 @@ void main() {
       '/games/kids-sort',
       // «Косынка» (19.12.2026) — карточный пасьянс, только нативный.
       '/games/card-solitaire',
+      // «Расстановка» (24.12.2026) — только нативная.
+      '/games/cake-place',
       // MindLab у координатора (задача f5034811): четыре игры только нативные.
       '/games/traffic-jam',
       '/games/monster-traits',

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/guess/model.dart';
 import 'package:psygames_flutter/games/anagrams/guess/screen.dart';
+import 'package:psygames_flutter/games/cake_place/board.dart';
+import 'package:psygames_flutter/games/cake_place/screen.dart';
 import 'package:psygames_flutter/games/card_solitaire/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -31,6 +33,8 @@ void main() {
         ))
         .load();
   });
+
+  setUp(rootBundle.clear);
 
   Future<SharedState> boot(
     WidgetTester tester,
@@ -118,6 +122,12 @@ void main() {
         '/games/card-solitaire',
         'card-solitaire.webp',
       ),
+      (
+        'cake-place',
+        '/games/sorting-hub',
+        '/games/cake-place',
+        'cake-place.webp',
+      ),
     ]) {
       testWidgets('${entry.$1} entry ${brightness.name}', (tester) async {
         await boot(
@@ -192,6 +202,55 @@ void main() {
     expect(find.byKey(const Key('klondike-stock')), findsOneWidget);
     await capture(tester, 'card-solitaire');
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('cake place: home, board and lesson ${brightness.name}', (
+      tester,
+    ) async {
+      await boot(
+        tester,
+        (state) => HybridApp.native['/games/sorting-hub']!(state),
+        brightness: brightness,
+      );
+      final card = find.byKey(const Key('hub-card-/games/cake-place'));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 80 && card.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      // Экран настройки: пример стола уровня и «Начать»; партия ещё не идёт.
+      expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+      final sample = find.byKey(const ValueKey('cake-place-preview-1'));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 80 && sample.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      expect(sample, findsOneWidget);
+      expect(find.byType(CakePlaceScreen), findsNothing);
+      await capture(tester, 'cake-place-home-${brightness.name}');
+      await tester.pumpWidget(const SizedBox());
+
+      await boot(
+        tester,
+        (state) => HybridApp.native['/games/cake-place']!(state),
+        brightness: brightness,
+      );
+      expect(find.byType(PlaceTable), findsOneWidget);
+      await capture(tester, 'cake-place-game-${brightness.name}');
+
+      await tester.tap(find.byIcon(Icons.school_outlined).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('lesson-text')), findsOneWidget);
+      await capture(tester, 'cake-place-lesson-${brightness.name}');
+    });
+  }
 
   testWidgets('guess word fits short screen and large text', (tester) async {
     final day = DateTime(2026, 12, 20, 12);

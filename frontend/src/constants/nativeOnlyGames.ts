@@ -55,6 +55,8 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/sudoku?mode=junior', nameKey: 'sudokuJuniorTitle', descKey: 'sudokuSkinAnimals' },
   // «Косынка» (раздел «Сортировка», 19.12.2026): карточный пасьянс, экран только нативный.
   { route: '/games/card-solitaire', nameKey: 'cardSolitaire', descKey: 'cardSolitaireDesc' },
+  // «Расстановка» (раздел «Сортировка», 24.12.2026): экран только нативный.
+  { route: '/games/cake-place', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
 ];
 
 export const NATIVE_ONLY_ROUTES: readonly string[] = NATIVE_ONLY_GAMES.map((g) => g.route);

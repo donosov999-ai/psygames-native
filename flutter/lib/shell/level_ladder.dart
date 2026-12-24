@@ -202,7 +202,12 @@ class LevelLadder {
   bool get _frozen => (_launchParams['wu'] == '1' && _launchParams['progress'] != '1') ||
       (_launchParams['ladderGame'] ?? '').isNotEmpty;
 
+  /// Генератор плейлистов узнаёт число уровней у самой игры, а не из списка.
+  @visibleForTesting
+  static void Function(LevelLadder ladder)? onLoad;
+
   Future<void> load() async {
+    onLoad?.call(this);
     _lastUnlock = null;
     _lastGuestWin = null;
     _lastSavedWin = null;

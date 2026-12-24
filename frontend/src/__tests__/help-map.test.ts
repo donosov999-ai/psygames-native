@@ -22,6 +22,7 @@ declare function require(m: string): any;
 const { readFileSync } = require('fs');
 const { join } = require('path');
 
+import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 import { HELP_MAP } from '../constants/helpMap';
 
 const SRC = join(__dirname, '..');
@@ -52,7 +53,9 @@ describe('карта справки', () => {
      * на четырёх РАЗНЫХ головоломках за 90 секунд). Сверяется всё равно маршрут:
      * часть до «?» обязана быть в каталоге, выдумать её режимом нельзя.
      */
-    const stale = Object.keys(HELP_MAP).filter((r) => !routes.includes(r.split('?')[0]));
+    // Игры только с нативным экраном в GAMES не числятся, их реестр — nativeOnlyGames.
+    const known = [...routes, ...NATIVE_ONLY_ROUTES];
+    const stale = Object.keys(HELP_MAP).filter((r) => !known.includes(r.split('?')[0]));
     expect(stale).toEqual([]);
   });
 

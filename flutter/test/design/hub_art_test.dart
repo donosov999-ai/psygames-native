@@ -54,6 +54,7 @@ void main() {
         '/games/anagrams?course=native': 'anagrams-trail-native.webp',
         '/games/anagrams?course=foreign': 'anagrams-trail-foreign.webp',
         '/games/card-solitaire': 'card-solitaire.webp',
+        '/games/cake-place': 'cake-place.webp',
       };
       for (final entry in expected.entries) {
         for (final theme in Brightness.values) {

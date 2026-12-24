@@ -10,6 +10,7 @@ import '../../shell/level_transition.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/adaptive_trail_controller.dart';
+import '../../shell/trail/hub_playlist.dart';
 import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/profile_schedule_controller.dart';
 import '../../shell/trail/profile_schedule_store.dart';
@@ -154,8 +155,18 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       trailRoute: '/games/attention-trail',
       suiteIds: attentionHubModeSuites,
     );
-    String route(AttentionStep step) => Uri.parse(step.route).path;
-    final playable = plan.steps.map(route).toSet();
+    String route(AttentionStep step) => roster.gameOf(step.route) != null
+        ? step.route
+        : Uri.parse(step.route).path;
+    final catalog = [
+      ...plan.steps,
+      for (final step in await HubPlaylist.stepsFor(
+        roster,
+        plan.steps.map(route),
+      ))
+        AttentionStep(step.route, step.level),
+    ];
+    final playable = catalog.map(route).toSet();
     if (roster.uncoveredBy(playable).isNotEmpty ||
         !roster.routes.containsAll(playable)) {
       return null;
@@ -163,7 +174,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
     return TrailProfileScheduleController(
       store: TrailProfileScheduleStore(widget.state, hub: _host),
       profile: profile,
-      catalog: plan.steps,
+      catalog: catalog,
       idOf: (step) => step.key,
       gameOf: (step) => roster.gameOf(route(step))!,
       games: roster.games,

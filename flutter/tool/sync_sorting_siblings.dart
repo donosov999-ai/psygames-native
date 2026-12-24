@@ -44,6 +44,8 @@ void main(List<String> args) => syncTrailManifest(
               index == 0 ? 20261011 : bias + index,
             ),
         ],
+      // «Расстановка» (24.12.2026): последним источником — прежние места не двигаются.
+      [for (var level = 1; level <= 20; level++) _task('cake-place', level)],
     ];
     final rows = TrailGenerator<TrailRow>(
       idOf: (row) => row['id'] as String,

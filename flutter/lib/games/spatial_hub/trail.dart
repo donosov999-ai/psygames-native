@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/adaptive_trail_controller.dart';
+import '../../shell/trail/hub_playlist.dart';
 import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/profile_schedule_controller.dart';
 import '../../shell/trail/profile_schedule_store.dart';
@@ -211,7 +212,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
 
   Future<List<_SpatialTask>> _loadEntries() async {
     final profile = _profile;
-    final tasks = await _loadSpatialTrail(includeTatham: widget.includeTatham);
+    var tasks = await _loadSpatialTrail(includeTatham: widget.includeTatham);
     if (!widget.includeTatham || !widget.configureHubTrail) return tasks;
     final roster = await HubTrailRoster.forHub(
       state: widget.state,
@@ -219,7 +220,21 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
       trailRoute: '/games/spatial-trail',
       modeGroups: spatialModeGroups,
     );
-    final playable = tasks.map(_game).toSet();
+    final added = await HubPlaylist.stepsFor(roster, tasks.map(_game));
+    final addedRoutes = {for (final step in added) step.id: step.route};
+    tasks = [
+      ...tasks,
+      for (final step in added)
+        _SpatialTask.guest((
+          id: step.id,
+          level: step.level,
+          track: step.route,
+          titleKey: step.label,
+        ), step.route),
+    ];
+    String rosterRoute(_SpatialTask task) =>
+        addedRoutes[task.id] ?? _game(task);
+    final playable = tasks.map(rosterRoute).toSet();
     if (roster.uncoveredBy(playable).isEmpty &&
         roster.routes.containsAll(playable)) {
       _schedule = TrailProfileScheduleController(
@@ -227,7 +242,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         profile: profile,
         catalog: tasks,
         idOf: (task) => task.id,
-        gameOf: (task) => roster.gameOf(_game(task))!,
+        gameOf: (task) => roster.gameOf(rosterRoute(task))!,
         games: roster.games,
         defaultGames: roster.defaultGames,
         preferredFirst: '/games/mental-rotation',
@@ -243,7 +258,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         hub: _host,
         taskIds: route.map((task) => task.id).toList(),
         gameOf: (id) => roster.gameOf(
-          _game(_schedule!.catalog.firstWhere((task) => task.id == id)),
+          rosterRoute(_schedule!.catalog.firstWhere((task) => task.id == id)),
         )!,
       );
       await _adaptive!.load();

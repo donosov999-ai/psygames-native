@@ -389,7 +389,7 @@ export const HELP_MAP: Record<string, HelpEntry> = {
   },
   "/games/quick-count": {
     "nameKey": "quickCount",
-    "skillKey": "skillAttention",
+    "skillKey": "skillVisualMemory",
     "introKey": "quickCountIntroDesc"
   },
   "/games/cpt": {
@@ -477,6 +477,11 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "skillKey": "skillSpatial",
     "introKey": "spatialGroupIntroDesc"
   },
+  "/games/cake-place": {
+    "nameKey": "cakePlace",
+    "skillKey": "skillPlanning",
+    "introKey": "cakePlaceIntroDesc"
+  },
   "/games/puzzles?mode=Mines": {
     "nameKey": "puzzlesMines",
     "skillKey": "skillLogic",
@@ -502,35 +507,10 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "skillKey": "skillLogic",
     "introKey": "puzzlesMagnetsIntroDesc"
   },
-  "/games/puzzles?mode=Galaxies": {
-    "nameKey": "puzzlesGalaxies",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesGalaxiesIntroDesc"
-  },
   "/games/puzzles?mode=Palisade": {
     "nameKey": "puzzlesPalisade",
     "skillKey": "skillLogic",
     "introKey": "puzzlesPalisadeIntroDesc"
-  },
-  "/games/puzzles?mode=Unruly": {
-    "nameKey": "puzzlesUnruly",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesUnrulyIntroDesc"
-  },
-  "/games/puzzles?mode=Slant": {
-    "nameKey": "puzzlesSlant",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesSlantIntroDesc"
-  },
-  "/games/puzzles?mode=Black Box": {
-    "nameKey": "puzzlesBlackBox",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesBlackBoxIntroDesc"
-  },
-  "/games/puzzles?mode=Guess": {
-    "nameKey": "puzzlesGuess",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesGuessIntroDesc"
   },
   "/games/puzzles?mode=Light Up": {
     "nameKey": "puzzlesLightUp",
@@ -542,25 +522,25 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "skillKey": "skillLogic",
     "introKey": "puzzlesTentsIntroDesc"
   },
-  "/games/puzzles?mode=Dominosa": {
-    "nameKey": "puzzlesDominosa",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesDominosaIntroDesc"
-  },
   "/games/puzzles?mode=Rectangles": {
     "nameKey": "puzzlesRectangles",
     "skillKey": "skillLogic",
     "introKey": "puzzlesRectanglesIntroDesc"
   },
+  "/games/puzzles?mode=Guess": {
+    "nameKey": "puzzlesGuess",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesGuessIntroDesc"
+  },
+  "/games/puzzles?mode=Dominosa": {
+    "nameKey": "puzzlesDominosa",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesDominosaIntroDesc"
+  },
   "/games/puzzles?mode=Map": {
     "nameKey": "puzzlesMap",
     "skillKey": "skillLogic",
     "introKey": "puzzlesMapIntroDesc"
-  },
-  "/games/puzzles?mode=Pegs": {
-    "nameKey": "puzzlesPegs",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesPegsDesc"
   },
   "/games/puzzles?mode=Flood": {
     "nameKey": "puzzlesFlood",
@@ -572,6 +552,11 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "skillKey": "skillLogic",
     "introKey": "puzzlesSameGameDesc"
   },
+  "/games/puzzles?mode=Pegs": {
+    "nameKey": "puzzlesPegs",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesPegsDesc"
+  },
   "/games/puzzles?mode=Signpost": {
     "nameKey": "puzzlesSignpost",
     "skillKey": "skillLogic",
@@ -581,26 +566,6 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "nameKey": "puzzlesInertia",
     "skillKey": "skillLogic",
     "introKey": "puzzlesInertiaDesc"
-  },
-  "/games/puzzles?mode=Loopy": {
-    "nameKey": "puzzlesLoopy",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesLoopyDesc"
-  },
-  "/games/puzzles?mode=Pearl": {
-    "nameKey": "puzzlesPearl",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesPearlDesc"
-  },
-  "/games/puzzles?mode=Bridges": {
-    "nameKey": "puzzlesBridges",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesBridgesDesc"
-  },
-  "/games/puzzles?mode=Train Tracks": {
-    "nameKey": "puzzlesTracks",
-    "skillKey": "skillLogic",
-    "introKey": "puzzlesTracksDesc"
   },
   "/games/puzzles?mode=Slide": {
     "nameKey": "puzzlesSlide",
@@ -652,6 +617,41 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "skillKey": "skillLogic",
     "introKey": "puzzlesUntangleIntroDesc"
   },
+  "/games/puzzles?mode=Loopy": {
+    "nameKey": "puzzlesLoopy",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesLoopyDesc"
+  },
+  "/games/puzzles?mode=Pearl": {
+    "nameKey": "puzzlesPearl",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesPearlDesc"
+  },
+  "/games/puzzles?mode=Bridges": {
+    "nameKey": "puzzlesBridges",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesBridgesDesc"
+  },
+  "/games/puzzles?mode=Train Tracks": {
+    "nameKey": "puzzlesTracks",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesTracksDesc"
+  },
+  "/games/puzzles?mode=Galaxies": {
+    "nameKey": "puzzlesGalaxies",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesGalaxiesIntroDesc"
+  },
+  "/games/puzzles?mode=Slant": {
+    "nameKey": "puzzlesSlant",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesSlantIntroDesc"
+  },
+  "/games/puzzles?mode=Black Box": {
+    "nameKey": "puzzlesBlackBox",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesBlackBoxIntroDesc"
+  },
   "/games/puzzles?mode=Solo": {
     "nameKey": "puzzlesSolo",
     "skillKey": "skillLogic",
@@ -686,6 +686,11 @@ export const HELP_MAP: Record<string, HelpEntry> = {
     "nameKey": "puzzlesUndead",
     "skillKey": "skillLogic",
     "introKey": "puzzlesUndeadDesc"
+  },
+  "/games/puzzles?mode=Unruly": {
+    "nameKey": "puzzlesUnruly",
+    "skillKey": "skillLogic",
+    "introKey": "puzzlesUnrulyIntroDesc"
   },
   "/games/anagrams?mode=classic": {
     "nameKey": "classicLabel",

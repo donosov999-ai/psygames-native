@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/animal_queue/screen.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/cake_sort/board.dart';
+import 'package:psygames_flutter/games/cake_place/board.dart';
+import 'package:psygames_flutter/games/cake_place/model.dart';
 import 'package:psygames_flutter/games/card_solitaire/klondike.dart' show Klondike;
 import 'package:psygames_flutter/games/card_solitaire/screen.dart';
 import 'package:psygames_flutter/games/goods_sort/board.dart';
@@ -911,6 +913,7 @@ void main() {
     ('/games/animal-queue', '', 'animal_queue'),
     ('/games/kids-sort', '', 'kids_sort'),
     ('/games/card-solitaire', '', 'card_solitaire'),
+    ('/games/cake-place', '', 'cake_place'),
     ('/games/puzzles?mode=Flood', 'Flood', 'puzzles_flood'),
     ('/games/puzzles?mode=Same%20Game', 'Same Game', 'puzzles_samegame'),
   ]) {
@@ -971,6 +974,7 @@ void main() {
         'animal_queue' => find.byType(AnimalQueueBoard),
         'kids_sort' => find.byKey(const Key('ks-card')),
         'card_solitaire' => find.byType(KlondikeBoard),
+        'cake_place' => find.byType(PlaceTable),
         _ => find.byKey(const Key('board')),
       };
       Future<void> tapPuzzle(Offset at) async {
@@ -1084,6 +1088,22 @@ void main() {
                 await resume();
                 expect(checkpoint.read()!['boxes'], [box]);
               }
+            }
+          }
+        case 'cake_place':
+          PlaceGame table() => t.widget<PlaceTable>(field).game;
+          final way = table().level.solution;
+          for (var i = 0; i < way.length; i += 2) {
+            await t.tap(find.byKey(ValueKey('place-hand-${way[i]}')));
+            await t.pump();
+            await t.tap(find.byKey(ValueKey('place-cell-${way[i + 1]}')));
+            await t.pump();
+            await t.pump(const Duration(seconds: 3));
+            if (i == 2) {
+              final expected = table().toJson();
+              expect(checkpoint.read()!['moves'], hasLength(2));
+              await resume();
+              expect(table().toJson(), expected, reason: 'шаг тропы продолжается с того же стола');
             }
           }
         case 'card_solitaire':

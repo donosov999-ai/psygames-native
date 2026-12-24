@@ -12,6 +12,7 @@ import 'level_ladder.dart';
 import 'level_transition.dart';
 import 'shared_state.dart';
 import 'trail/credit_service.dart';
+import 'trail/hub_playlist.dart';
 import 'trail/hub_roster.dart';
 import 'trail/profile_schedule.dart';
 import 'trail/profile_schedule_controller.dart';
@@ -30,12 +31,39 @@ typedef AuthoredTrailPlay = Future<TransitOutcome> Function(
 });
 
 class AuthoredTrailStep {
-  const AuthoredTrailStep(this.id, this.label, this.play, {this.preview});
+  const AuthoredTrailStep(
+    this.id,
+    this.label,
+    this.play, {
+    this.preview,
+    this.rosterRoute,
+  });
+
+  /// Шаг, который тропа построила сама по плейлисту хаба ([HubPlaylist]).
+  factory AuthoredTrailStep.fromPlaylist(PlaylistStep step) {
+    final (:id, :route, :level, :label) = step;
+    return AuthoredTrailStep(
+      id,
+      label,
+      (context, state, host, {skipAction}) => LevelTransition.play(
+        context,
+        state: state,
+        host: host,
+        step: LadderTransit(game: route, gameLevel: level, taskId: id),
+        skipAction: skipAction,
+      ),
+      preview: TrailStepPreview(taskId: id, route: route),
+      rosterRoute: route,
+    );
+  }
 
   final String id;
   final String label;
   final AuthoredTrailPlay play;
   final TrailStepPreview? preview;
+
+  /// Адрес карточки в хабе, когда он известен точно; иначе его выводит состав тропы.
+  final String? rosterRoute;
 }
 
 /// A hub declares playable games and defaults, not its navigation algorithm.
@@ -63,7 +91,7 @@ class AuthoredTrailComposition {
   final Set<String> nonDefaultGames;
 
   String routeOf(AuthoredTrailStep step) =>
-      sourceRoute?.call(step) ?? step.preview!.route;
+      step.rosterRoute ?? sourceRoute?.call(step) ?? step.preview!.route;
 }
 
 /// The visible number is a projection of a generated list, not a save key.
@@ -245,7 +273,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   }
 
   Future<List<AuthoredTrailStep>> _readMap() async {
-    final steps = await widget.load();
+    var steps = await widget.load();
     if (steps.isEmpty ||
         steps.map((s) => s.id).toSet().length != steps.length) {
       throw const FormatException('Empty or duplicate authored trail');
@@ -280,6 +308,14 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               displayGroups: composition.displayGroups,
               modeGroups: composition.modeGroups,
             );
+      steps = [
+        ...steps,
+        for (final step in await HubPlaylist.stepsFor(
+          roster,
+          steps.map(composition.routeOf),
+        ))
+          AuthoredTrailStep.fromPlaylist(step),
+      ];
       final playable = steps.map(composition.routeOf).toSet();
       final missing = roster.uncoveredBy(playable);
       if (missing.isNotEmpty || !roster.routes.containsAll(playable)) {

@@ -1,9 +1,12 @@
 import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../games/animal_queue/model.dart';
 import '../games/animal_queue/screen.dart' show AnimalQueueBoard;
+import '../games/cake_place/board.dart';
+import '../games/cake_place/model.dart';
 import '../games/cake_sort/board.dart';
 import '../games/cake_sort/level_bank.dart';
 import '../games/card_solitaire/klondike.dart';
@@ -68,6 +71,22 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
       return _loadCakeTable(CakeSkin.cake);
     case '/games/pizza-sort':
       return _loadCakeTable(CakeSkin.pizza);
+    case '/games/cake-place':
+      final levels = PlaceLevelSet.fromJsonString(
+          await rootBundle.loadString('assets/levels/cake_place.json'));
+      return (
+        lastLevel: null,
+        board: (level) => _fitBoard(
+          width: 390,
+          height: 420,
+          board: PlaceTable(
+            key: ValueKey('cake-place-preview-$level'),
+            game: PlaceGame.start(levels.byLevel(level)),
+            height: 420,
+            selected: null,
+          ),
+        ),
+      );
     case '/games/card-solitaire':
       final seeds = await KlondikeSeeds.load();
       return (
