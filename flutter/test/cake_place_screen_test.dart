@@ -64,6 +64,34 @@ void main() {
     expect(find.text('Расстановка'), findsOneWidget, reason: 'название из словаря, а не ключ');
   });
 
+  testWidgets('разбор объясняет правило, цель, съезд кусков и торт', (tester) async {
+    await boot(tester);
+    final moves = game(tester).level.solution.length ~/ 2;
+    await tester.tap(find.byIcon(Icons.school_outlined).first);
+    await tester.pumpAndSettle();
+    String text() => tester.widget<Text>(find.byKey(const Key('lesson-text'))).data!;
+    PlaceGame shown() => tester.widgetList<PlaceTable>(find.byType(PlaceTable)).last.game;
+    expect(text(), L.t('teachCakePlacePut'));
+    await tester.tap(find.byKey(const Key('lesson-next')));
+    await tester.pump();
+    expect(text(), L.t('teachCakePlaceGoal'));
+    var before = shown();
+    var gathers = 0, cakes = 0;
+    for (var i = 0; i < moves; i++) {
+      await tester.tap(find.byKey(const Key('lesson-next')));
+      await tester.pump();
+      final cake = shown().done > before.done;
+      expect(text().contains(L.t('teachCakePlaceSix')), cake, reason: 'ход ${i + 1}');
+      if (cake) cakes++;
+      if (text().contains(L.t('teachCakePlaceGather'))) gathers++;
+      before = shown();
+    }
+    expect(before.won, isTrue);
+    expect(gathers, greaterThan(0));
+    expect(cakes, game(tester).level.goal);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('на занятую клетку не ставится, и это видно', (tester) async {
     await boot(tester);
     await tester.tap(cell(0));

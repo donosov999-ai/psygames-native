@@ -160,20 +160,40 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
     final moves = [
       for (var i = 0; i < level.solution.length; i += 2) (level.solution[i], level.solution[i + 1]),
     ];
-    final games = [PlaceGame.start(level)];
+    // Сначала правило и цель, потом ходы. Подпись хода говорит, что он сделал:
+    // куски съехались или собрался торт. Первый торт объясняет сразу оба события.
+    final games = [PlaceGame.start(level), PlaceGame.start(level)];
+    final steps = [
+      LessonStep(text: L.t('teachCakePlacePut')),
+      LessonStep(text: L.t('teachCakePlaceGoal')),
+    ];
+    var gatherShown = false;
     for (final (slot, cell) in moves) {
-      games.add(games.last.place(slot, cell)!.last);
+      final before = games.last;
+      final frames = before.place(slot, cell)!;
+      final after = frames.last;
+      final gathered = frames.length > 1, cake = after.done > before.done;
+      steps.add(LessonStep(
+        text: !gathered
+            ? null
+            : [
+                if (!cake || !gatherShown) L.t('teachCakePlaceGather'),
+                if (cake) L.t('teachCakePlaceSix'),
+              ].join(' '),
+      ));
+      gatherShown = gatherShown || gathered;
+      games.add(after);
     }
     LessonUsed.mark();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: L.t('cakePlace'),
-        steps: [for (final m in moves) LessonStep(payload: m)],
+        steps: steps,
         board: (context, side, shown) => PlaceTable(
-          game: games[shown.clamp(0, moves.length)],
+          game: games[shown.clamp(0, games.length - 1)],
           height: side,
-          // Какую тарелку берут следующим ходом.
-          selected: shown < moves.length ? moves[shown].$1 : null,
+          // Какую тарелку берут следующим ходом (первые два шага — правило, без хода).
+          selected: shown > 0 && shown <= moves.length ? moves[shown - 1].$1 : null,
         ),
       ),
     ));
