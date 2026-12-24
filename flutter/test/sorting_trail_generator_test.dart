@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/hub_trail_setup.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../tool/sync_sorting_trail.dart';
 import '../tool/sync_trail_manifest.dart';
@@ -69,6 +73,48 @@ void main() {
     final passed = {for (final id in ids.take(400)) id: 3};
     expect(AuthoredTrailProgress.firstUnfinished(ids, passed), 400);
   });
+
+  // Раздачи «Косынки» и лестница «Ханоя» сменились под прежними id (24.12.2026).
+  // Запись — как её оставила прошлая версия: `id → звёзды`, без слова о доске.
+  for (final (name, all) in [('вся прежняя тропа', true), ('только «Косынка» и «Ханой»', false)]) {
+    testWidgets('пройденное до обновления остаётся пройденным: $name', (t) async {
+      await L.load('ru');
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      const kind = HubTrailKind.sorting;
+      final ids = (await t.runAsync(() async {
+        await PuzzleModes.load();
+        return [for (final step in await kind.load()) step.id];
+      }))!;
+      final changed = [
+        for (var level = 1; level <= 20; level++) 'sorting-native/v1/card-solitaire/$level',
+        for (var level = 3; level <= 13; level++) 'sorting-native/v1/hanoi/$level',
+      ];
+      final passed = all ? ids.take(590).toList() : changed;
+      expect(passed, containsAll(changed));
+      await state.set(
+        AuthoredTrailProgress.key(state.activeProfile, kind.host),
+        jsonEncode({for (final id in passed) id: 2}),
+      );
+      final setup = find.byType(HubTrailSetup);
+      await t.runAsync(() async {
+        await t.pumpWidget(MaterialApp(home: kind.screen(state)));
+        for (var i = 0; i < 200 && setup.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await t.pump();
+        }
+      });
+      final map = t.widget<HubTrailSetup>(setup);
+      final onMap = {
+        for (final at in map.stars.keys) map.previewAt!(at)?.taskId ?? 'место $at': map.stars[at],
+      };
+      expect(map.stars, hasLength(passed.length));
+      expect(onMap.keys, containsAll(changed));
+      expect(map.stars.values.toSet(), {2});
+      expect(map.current, all ? 591 : 1);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   test(
     'one new goods board appends exactly once without moving other tasks',
