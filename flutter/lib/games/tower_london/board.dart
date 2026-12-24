@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'model.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 
 /// Цвета шаров. ⚠️ Вторая опора рядом с цветом — БУКВА на шаре: шары
@@ -255,9 +256,9 @@ class _Peg extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: active
-                  ? const Color(0xFF22C55E)
+                  ? GameColors.of(context).correct
                   : selected
-                      ? const Color(0xFFF59E0B)
+                      ? GameColors.of(context).selected
                       : Colors.transparent,
               width: active || selected ? 2 : 0,
             ),

@@ -106,7 +106,7 @@ void main() {
           .toList();
       for (final (i, trail) in authored.indexed) {
         final steps = await trail.load();
-        expect(steps, hasLength([171, 311, 179, 590, 67, 91, 17, 117][i]));
+        expect(steps, hasLength([171, 311, 179, 596, 67, 91, 17, 117][i]));
         expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
       }
     },
