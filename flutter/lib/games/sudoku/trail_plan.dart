@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../shell/trail/default_settings.dart';
 import '../../shell/trail/generator.dart';
 import '../../shell/trail/profile_schedule.dart';
 import '../../shell/trail/profile_schedule_store.dart';
@@ -18,22 +19,6 @@ class SudokuTrailPlan {
   static const asset = 'assets/levels/sudoku-trail.json';
   static const fixedThrough = 90;
 
-  /// Игры, включённые в тропе, пока игрок не выбрал свои в настройках:
-  /// решение Дениса 24.12.2026 — только судочные и «Кошки». Остальные игры
-  /// каталога, «Самурай» и «Фрактал» тоже, включаются шестерёнкой тропы.
-  static const defaultGames = {
-    standaloneClassic,
-    '/games/sudoku?mode=towers',
-    '/games/sudoku?mode=unequal',
-    '/games/sudoku?mode=killer',
-    '/games/sudoku?mode=free',
-    '/games/puzzles?mode=Solo',
-    '/games/puzzles?mode=Towers',
-    '/games/puzzles?mode=Unequal',
-    '/games/puzzles?mode=Keen',
-    '/games/cats',
-  };
-
   /// Last authored level already considered for each source, including those
   /// intentionally left in a standalone game when the trail was first created.
   final Map<String, int> accountedThrough;
@@ -46,6 +31,7 @@ class SudokuTrailPlan {
     required List<SudokuTrailStep> previousOrder,
     required int reached,
     TrailProfileScheduleState? settings,
+    TrailDefaultSettings initial = const TrailDefaultSettings(),
   }) {
     if (previousOrder.length < fixedThrough ||
         reached < 1 ||
@@ -73,12 +59,13 @@ class SudokuTrailPlan {
     String gameOf(SudokuTrailStep step) =>
         step.route == sudoku ? standaloneClassic : step.route;
     final games = catalog.map(gameOf).toSet();
+    final defaults = initial.enabledGames ?? games;
     final order = TrailProfileSchedule.build(
       catalog: catalog,
       idOf: (step) => step.taskId,
       gameOf: gameOf,
       eligibleGames: games,
-      defaultGames: defaultGames,
+      defaultGames: defaults,
       selectedGames: settings?.selectedGames,
       protectedPrefix: pinned.map((step) => step.taskId).toList(),
       levelsPerGame: settings?.levelsPerGame,
@@ -87,10 +74,10 @@ class SudokuTrailPlan {
     // Босс-приглашение в выключенную игру — та же игра в тропе с чёрного хода.
     // Ступень остаётся боссом, но бой идёт на своём поле.
     final chosen = settings?.selectedGames?.intersection(games) ?? const {};
-    final enabled = chosen.isEmpty ? defaultGames : chosen;
+    final enabled = chosen.isEmpty ? defaults : chosen;
     return List.unmodifiable([
       for (final (index, step) in order.indexed)
-        index < preserve ? step : step._withBossFrom(enabled),
+        index < preserve ? step : step._withBossFrom(initial, enabled),
     ]);
   }
 
@@ -244,11 +231,12 @@ class SudokuTrailStep {
   final SudokuTrailTrack track;
   final Map<String, Object> boss;
 
-  SudokuTrailStep _withBossFrom(Set<String> enabled) {
+  SudokuTrailStep _withBossFrom(
+    TrailDefaultSettings initial,
+    Set<String> enabled,
+  ) {
     final game = boss['bossGame'];
-    // «Глубина» — режим «Фрактала», отдельной строки в шестерёнке у неё нет.
-    final owner = game == '/games/sudoku-fractal-deep' ? '/games/sudoku-fractal' : game;
-    if (owner == null || enabled.contains(owner)) return this;
+    if (game is! String || initial.allows(game, enabled)) return this;
     return SudokuTrailStep(route, level, track, {
       if (boss['boss'] case final Object value) 'boss': value,
     });

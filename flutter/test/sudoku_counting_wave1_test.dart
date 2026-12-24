@@ -27,6 +27,7 @@ import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/default_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _seed = 20261011;
@@ -912,7 +913,11 @@ void main() {
       expect(
         saved,
         expanded
-            .orderForProfile(previousOrder: plan.steps, reached: position)
+            .orderForProfile(
+              previousOrder: plan.steps,
+              reached: position,
+              initial: TrailDefaultSettings.of('/games/sudoku'),
+            )
             .map((step) => step.toJson())
             .toList(),
       );

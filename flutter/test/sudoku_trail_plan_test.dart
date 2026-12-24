@@ -121,11 +121,6 @@ void main() {
       expect(
         order.skip(current).map((step) => step.identity),
         plan.steps
-            .where(
-              (step) =>
-                  step.route == SudokuTrailPlan.sudoku ||
-                  SudokuTrailPlan.defaultGames.contains(step.route),
-            )
             .map((step) => step.identity)
             .where((id) => !visited.contains(id)),
       );
@@ -134,11 +129,11 @@ void main() {
   );
 
   test('new levels inserted into a published tail do not move the profile off its current task', () {
-    const killer = '/games/sudoku?mode=killer';
-    final newLevel = plan.accountedThrough[killer]! + 1;
+    const mosaic = '/games/puzzles?mode=Mosaic';
+    final newLevel = plan.accountedThrough[mosaic]! + 1;
     final next = plan.extend({
       ...plan.accountedThrough,
-      killer: newLevel,
+      mosaic: newLevel,
     });
     const reached = 500;
     final order = next.orderForProfile(
@@ -150,7 +145,7 @@ void main() {
       order
           .skip(reached)
           .where(
-            (step) => step.identity == (killer, SudokuTrailTrack.regular, newLevel),
+            (step) => step.identity == (mosaic, SudokuTrailTrack.regular, newLevel),
           ),
       hasLength(1),
     );
@@ -162,7 +157,7 @@ void main() {
           )
           .last
           .identity,
-      (killer, SudokuTrailTrack.regular, newLevel),
+      (mosaic, SudokuTrailTrack.regular, newLevel),
     );
     expect(
       () => next.orderForProfile(

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 
 import '../../shell/shared_state.dart';
+import '../../shell/trail/default_settings.dart';
 import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/profile_schedule_store.dart';
 import '../authored_trails/existing_cards.dart';
@@ -37,6 +38,12 @@ class SudokuTrailProfile {
   final TrailProfileScheduleState? settings;
 
   bool get canConfigure => roster != null;
+
+  /// Включённое до первого выбора игрока — и для шестерёнки, и для сборщика.
+  Set<String> get defaultGames =>
+      TrailDefaultSettings.of(sudokuTrailCard.route).enabledGames ??
+      roster?.defaultGames ??
+      const {};
 
   Future<bool> updateSettings(
     SharedState state,
@@ -128,6 +135,7 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     previousOrder: previous,
     reached: reached,
     settings: settings,
+    initial: TrailDefaultSettings.of(sudokuTrailCard.route),
   );
   final levels = legacy.withTrailOrder(order);
   final encoded = jsonEncode(order.map((step) => step.toJson()).toList());
