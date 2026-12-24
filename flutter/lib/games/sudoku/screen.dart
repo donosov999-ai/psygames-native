@@ -2562,7 +2562,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     setState(() => _editingTrailSettings = true);
     try {
       final next = await showTrailSettings(
-        context, games: roster.games, defaultGames: roster.defaultGames,
+        context, games: roster.games, defaultGames: trail.defaultGames,
         current: trail.settings ?? TrailProfileScheduleState(),
         defaultLevelsPerGame: null,
       );

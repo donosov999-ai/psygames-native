@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../shell/trail/default_settings.dart';
 import '../../shell/trail/generator.dart';
 import '../../shell/trail/profile_schedule.dart';
 import '../../shell/trail/profile_schedule_store.dart';
@@ -30,6 +31,7 @@ class SudokuTrailPlan {
     required List<SudokuTrailStep> previousOrder,
     required int reached,
     TrailProfileScheduleState? settings,
+    TrailDefaultSettings initial = const TrailDefaultSettings(),
   }) {
     if (previousOrder.length < fixedThrough ||
         reached < 1 ||
@@ -54,21 +56,29 @@ class SudokuTrailPlan {
       for (final step in steps)
         if (used.add(step.identity)) step,
     ];
-    if (settings == null) return List.unmodifiable(catalog);
     String gameOf(SudokuTrailStep step) =>
         step.route == sudoku ? standaloneClassic : step.route;
     final games = catalog.map(gameOf).toSet();
-    return TrailProfileSchedule.build(
+    final defaults = initial.enabledGames ?? games;
+    final order = TrailProfileSchedule.build(
       catalog: catalog,
       idOf: (step) => step.taskId,
       gameOf: gameOf,
       eligibleGames: games,
-      defaultGames: games,
-      selectedGames: settings.selectedGames,
+      defaultGames: defaults,
+      selectedGames: settings?.selectedGames,
       protectedPrefix: pinned.map((step) => step.taskId).toList(),
-      levelsPerGame: settings.levelsPerGame,
+      levelsPerGame: settings?.levelsPerGame,
       defaultLevelsPerGame: null,
     );
+    // Босс-приглашение в выключенную игру — та же игра в тропе с чёрного хода.
+    // Ступень остаётся боссом, но бой идёт на своём поле.
+    final chosen = settings?.selectedGames?.intersection(games) ?? const {};
+    final enabled = chosen.isEmpty ? defaults : chosen;
+    return List.unmodifiable([
+      for (final (index, step) in order.indexed)
+        index < preserve ? step : step._withBossFrom(initial, enabled),
+    ]);
   }
 
   /// Add missing sibling routes at the end without shifting a shipped step.
@@ -220,6 +230,17 @@ class SudokuTrailStep {
   final int level;
   final SudokuTrailTrack track;
   final Map<String, Object> boss;
+
+  SudokuTrailStep _withBossFrom(
+    TrailDefaultSettings initial,
+    Set<String> enabled,
+  ) {
+    final game = boss['bossGame'];
+    if (game is! String || initial.allows(game, enabled)) return this;
+    return SudokuTrailStep(route, level, track, {
+      if (boss['boss'] case final Object value) 'boss': value,
+    });
+  }
 
   (String, SudokuTrailTrack, int) get identity => (route, track, level);
   String get taskId => jsonEncode([route, track.name, level]);
