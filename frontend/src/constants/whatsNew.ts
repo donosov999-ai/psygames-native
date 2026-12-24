@@ -17,14 +17,28 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.13',
+    date: '2026-12-24',
+    en: [
+      'In 16 logic puzzles, easy boards are now the first levels of one level map. Your progress and stars are kept.',
+      'In Nut Sort, nuts sit straight on the bolt and no longer show through each other.',
+      'BugFix has a clearly visible Close button.',
+    ],
+    ru: [
+      'В 16 логических головоломках лёгкие поля стали первыми уровнями одной карты. Прогресс и звёзды сохранились.',
+      'В «Сортировке гаек» гайки ровно сидят на болте и не просвечивают друг сквозь друга.',
+      'В окне BugFix появилась заметная кнопка «Закрыть».',
+    ],
+  },
+  {
     version: '2.75.12',
     date: '2026-12-22',
     en: [
-      'BugFix opens full screen for feedback and recent updates. In the iPhone test build, replies appear in the same conversation.',
+      'BugFix opens full screen, with feedback and recent updates in one place.',
       'Fixed a crash on iPhone while opening pages inside the app.',
     ],
     ru: [
-      'В приложении BugFix открывается на весь экран: здесь отзывы и последние обновления. В тестовой сборке для iPhone в той же ленте видны личные ответы команды.',
+      'BugFix открывается на весь экран: здесь отзывы и последние обновления.',
       'Исправили вылет на iPhone при открытии страниц внутри приложения.',
     ],
   },

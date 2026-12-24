@@ -16,6 +16,12 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.13] — 2026-12-24
+
+- Easy boards in 16 logic puzzles are now the first levels of one level map. Progress and stars from both former tracks are kept.
+- Nut Sort: nuts sit straight on the bolt, share one size and no longer show through each other.
+- BugFix has a clearly visible Close button.
+
 ## [2.75.12] — 2026-12-22
 
 - In the mobile app, send feedback and see recent updates in a full-screen BugFix window. In the iPhone test build, the same conversation shows personal replies.
