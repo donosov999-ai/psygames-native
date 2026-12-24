@@ -121,7 +121,7 @@
    "empty": "Nobody in your circle has played “Schulte: Attention” yet. Pick another game, or invite them to play it.",
    "rows": []
   },
-  "scoresOnly": "Only scores from qualifying runs are shown here — the ones you sent to the record table yourself. Training days and their history stay on your device and never leave it.",
+  "scoresOnly": "Only scores from qualifying runs are shown here — the best ones are sent to the leaderboard automatically. Training days and their history stay on your device and never leave it.",
   "circle": {
    "title": "Your circle · 1",
    "remove": "Remove from circle",

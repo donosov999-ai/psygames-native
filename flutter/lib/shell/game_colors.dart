@@ -115,6 +115,13 @@ class GameColors extends ThemeExtension<GameColors> {
   static const startRim = Color(0xFF1F8C76);
   static const startShadow = Color(0x46043126);
 
+  /// Таблица рекордов: медали первых трёх мест и выбранная вкладка.
+  static const rankGold = Color(0xFFE0A100);
+  static const rankSilver = Color(0xFF8C97A6);
+  static const rankBronze = Color(0xFFB8733A);
+  static const rankTab = Color(0xFFFFD54A);
+  static const onRankTab = Color(0xFF2B2100);
+
   /// A player's position on a scale: warm badge and high-contrast digits,
   /// with a pin that stands out from the field in either theme. This is not
   /// a success, warning, or crystal-selection color.

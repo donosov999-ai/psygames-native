@@ -91,7 +91,7 @@
    "empty": "We could not ask the server. That does not mean the circle is empty — there is simply no connection now.",
    "rows": []
   },
-  "scoresOnly": "Only scores from qualifying runs are shown here — the ones you sent to the record table yourself. Training days and their history stay on your device and never leave it.",
+  "scoresOnly": "Only scores from qualifying runs are shown here — the best ones are sent to the leaderboard automatically. Training days and their history stay on your device and never leave it.",
   "circle": null
  }
 }

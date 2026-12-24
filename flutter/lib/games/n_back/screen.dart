@@ -17,6 +17,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/hub_mode_picker.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
+import '../../shell/leaderboard.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
@@ -781,6 +782,10 @@ class _NBackScreenState extends State<NBackScreen> with WidgetsBindingObserver {
         difficulty: difficulty,
         details: details,
       );
+      // Прежняя доска «N-back» экрана «Друзья»: достигнутая ступень, только раунд в 20 проб (веб).
+      if (counted && g.trials == nbDefaultTrials) {
+        unawaited(Leaderboard.instance?.record(nBackBoard, _playedLevel + 1));
+      }
       return counted;
     }
 
