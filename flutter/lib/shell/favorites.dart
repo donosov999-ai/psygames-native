@@ -27,7 +27,30 @@ const Set<String> favoriteTransientParams = {
     ...uri.queryParameters,
     ...launchParams,
   }..removeWhere((key, _) => favoriteTransientParams.contains(key));
-  return (route: uri.path, params: params);
+  return _onOneMap(uri.path, params);
+}
+
+/// Прежние входы «Полегче»: их поля теперь уровни общей карты. Номер ступени
+/// лёгкой дорожки на карте значит другое, поэтому `lvl` вместе с ней уходит.
+({String route, Map<String, String> params}) _onOneMap(
+  String route,
+  Map<String, String> params,
+) {
+  final target = switch ((route, params['mode'])) {
+    ('/games/sudoku', 'classic') => ('/games/sudoku-classic', null),
+    ('/games/sudoku', 'junior-size') => ('/games/sudoku', 'junior'),
+    ('/games/cats', 'sizes') => ('/games/cats', null),
+    _ => null,
+  };
+  if (target == null) return (route: route, params: params);
+  return (
+    route: target.$1,
+    params: {
+      for (final e in params.entries)
+        if (e.key != 'mode' && e.key != 'lvl') e.key: e.value,
+      'mode': ?target.$2,
+    },
+  );
 }
 
 /// Одна запись избранного: маршрут игры плюс параметры выбранного режима.
@@ -59,7 +82,8 @@ class FavoriteGame {
         if (e.key is String && e.value is String) params[e.key as String] = e.value as String;
       }
     }
-    return FavoriteGame(route: route, params: params, addedAt: addedAt);
+    final entry = _onOneMap(route, params);
+    return FavoriteGame(route: entry.route, params: entry.params, addedAt: addedAt);
   }
 }
 

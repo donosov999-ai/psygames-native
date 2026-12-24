@@ -191,7 +191,6 @@ import 'warmup_screens.dart';
 /// `tools/embed-l10n.mjs` собрал их в словарь: в коде они зовутся через
 /// `modeDetails` данными, литералом в вызове их нет.
 const sudokuHubDetailKeys = <String>[
-  'sudokuHubDiffClassic',
   'sudokuHubDiffClassicEasy',
   'sudokuHubDiffSolo',
   'sudokuHubDiffTowersNative',
@@ -447,62 +446,16 @@ class HybridApp extends StatefulWidget {
           'sudokuClassicStandalone',
           [
             '/games/sudoku-classic',
-            '/games/sudoku?mode=classic',
             '/games/puzzles?mode=Solo',
           ],
-          extras: [
-            HubCard(
-              route: '/games/sudoku?mode=classic',
-              icon: 'apps',
-              nameKey: 'sudokuRoadEasy',
-              descKey: 'sudokuDesc',
-              type: null,
-              levelKey: 'sudoku_classic_growth',
-            ),
-          ],
-          nativeHomeRoutes: {
-            '/games/sudoku-classic',
-            '/games/sudoku?mode=classic',
-          },
+          nativeHomeRoutes: {'/games/sudoku-classic'},
           modeDetails: {
-            '/games/sudoku-classic': 'sudokuHubDiffClassic',
-            '/games/sudoku?mode=classic': 'sudokuHubDiffClassicEasy',
+            '/games/sudoku-classic': 'sudokuHubDiffClassicEasy',
             '/games/puzzles?mode=Solo': 'sudokuHubDiffSolo',
           },
           art: {
             '/games/sudoku-classic': 'assets/game_icons/sudoku.webp',
-            '/games/sudoku?mode=classic': 'assets/game_icons/sudoku.webp',
           },
-        ),
-        HubModeGroup(
-          'sudokuJuniorTitle',
-          ['/games/sudoku?mode=junior', '/games/sudoku?mode=junior-size'],
-          extras: [
-            HubCard(
-              route: '/games/sudoku?mode=junior-size',
-              icon: 'apps',
-              nameKey: 'sudokuRoadEasy',
-              descKey: 'sudokuDesc',
-              type: null,
-              levelKey: 'sudoku_animals_growth',
-            ),
-          ],
-          nativeHomes: true,
-        ),
-        HubModeGroup(
-          'catsTitle',
-          ['/games/cats', '/games/cats?mode=sizes'],
-          extras: [
-            HubCard(
-              route: '/games/cats?mode=sizes',
-              icon: 'apps',
-              nameKey: 'sudokuRoadEasy',
-              descKey: 'catsDesc',
-              type: null,
-              levelKey: 'cats_sizes',
-            ),
-          ],
-          nativeHomes: true,
         ),
         HubModeGroup(
           'sudokuTowersTitle',
