@@ -24,8 +24,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   late SharedState state;
 
+  // Игрок на первом обычном уровне: на единой карте перед ним стоят 4×4 и 5×5
+  // (их проверяет `sudoku_one_map_test.dart`).
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({SharedState.levelKey('cats', 'nzt48'): '1'});
     state = await SharedState.open();
     await L.load('ru');
   });

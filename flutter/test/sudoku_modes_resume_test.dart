@@ -155,7 +155,8 @@ void main() {
     });
   }
 
-  for (final mode in SideMode.values) {
+  // Звери — лёгкие поля детской карты, их партию держит `sudoku_one_map_test.dart`.
+  for (final mode in SideMode.values.where((m) => m != SideMode.animals)) {
     final name = sideModeName(mode);
     testWidgets('🔴 «$name»: ушёл посреди доски — вернулся к ней же; доска лестницы цела', (tester) async {
       await boot(tester, mode, {});
