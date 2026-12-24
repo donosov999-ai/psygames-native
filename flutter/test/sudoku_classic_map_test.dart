@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Классика и «Судоку Тэтхэма» — одна карта (Денис, 24.12.2026).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const library = 'build/tatham/libtatham.dylib';
+  // Имена — как в tool/build_tatham.sh: проверка GitHub идёт на Linux.
+  final library = 'build/tatham/libtatham.${Platform.isMacOS ? 'dylib' : 'so'}';
   const step = 'psygames_sudoku_classic_step___shared__';
   const solo = 'psygames_puzzles_solo_level___shared__';
   const soloStars = 'psygames_puzzles_solo_stars___shared__';
