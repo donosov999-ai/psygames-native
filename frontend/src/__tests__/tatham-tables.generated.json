@@ -50,26 +50,18 @@
     "Pattern": "puzzlesPattern",
     "Range": "puzzlesRange",
     "Magnets": "puzzlesMagnets",
-    "Galaxies": "puzzlesGalaxies",
     "Palisade": "puzzlesPalisade",
-    "Unruly": "puzzlesUnruly",
-    "Slant": "puzzlesSlant",
-    "Black Box": "puzzlesBlackBox",
-    "Guess": "puzzlesGuess",
     "Light Up": "puzzlesLightUp",
     "Tents": "puzzlesTents",
-    "Dominosa": "puzzlesDominosa",
     "Rectangles": "puzzlesRectangles",
+    "Guess": "puzzlesGuess",
+    "Dominosa": "puzzlesDominosa",
     "Map": "puzzlesMap",
-    "Pegs": "puzzlesPegs",
     "Flood": "puzzlesFlood",
     "Same Game": "puzzlesSameGame",
+    "Pegs": "puzzlesPegs",
     "Signpost": "puzzlesSignpost",
     "Inertia": "puzzlesInertia",
-    "Loopy": "puzzlesLoopy",
-    "Pearl": "puzzlesPearl",
-    "Bridges": "puzzlesBridges",
-    "Train Tracks": "puzzlesTracks",
     "Slide": "puzzlesSlide",
     "Sokoban": "puzzlesSokoban",
     "Net": "puzzlesNet",
@@ -80,13 +72,21 @@
     "Sixteen": "puzzlesSixteen",
     "Fifteen": "puzzlesFifteen",
     "Untangle": "puzzlesUntangle",
+    "Loopy": "puzzlesLoopy",
+    "Pearl": "puzzlesPearl",
+    "Bridges": "puzzlesBridges",
+    "Train Tracks": "puzzlesTracks",
+    "Galaxies": "puzzlesGalaxies",
+    "Slant": "puzzlesSlant",
+    "Black Box": "puzzlesBlackBox",
     "Solo": "puzzlesSolo",
     "Towers": "puzzlesTowers",
     "Unequal": "puzzlesUnequal",
     "Keen": "puzzlesKeen",
     "Singles": "puzzlesSingles",
     "Filling": "puzzlesFilling",
-    "Undead": "puzzlesUndead"
+    "Undead": "puzzlesUndead",
+    "Unruly": "puzzlesUnruly"
   },
   "ключОписания": {
     "Mines": "puzzlesMinesDesc",
@@ -94,26 +94,18 @@
     "Pattern": "puzzlesPatternDesc",
     "Range": "puzzlesRangeDesc",
     "Magnets": "puzzlesMagnetsDesc",
-    "Galaxies": "puzzlesGalaxiesDesc",
     "Palisade": "puzzlesPalisadeDesc",
-    "Unruly": "puzzlesUnrulyDesc",
-    "Slant": "puzzlesSlantDesc",
-    "Black Box": "puzzlesBlackBoxDesc",
-    "Guess": "puzzlesGuessDesc",
     "Light Up": "puzzlesLightUpDesc",
     "Tents": "puzzlesTentsDesc",
-    "Dominosa": "puzzlesDominosaDesc",
     "Rectangles": "puzzlesRectanglesDesc",
+    "Guess": "puzzlesGuessDesc",
+    "Dominosa": "puzzlesDominosaDesc",
     "Map": "puzzlesMapDesc",
-    "Pegs": "puzzlesPegsDesc",
     "Flood": "puzzlesFloodDesc",
     "Same Game": "puzzlesSameGameDesc",
+    "Pegs": "puzzlesPegsDesc",
     "Signpost": "puzzlesSignpostDesc",
     "Inertia": "puzzlesInertiaDesc",
-    "Loopy": "puzzlesLoopyDesc",
-    "Pearl": "puzzlesPearlDesc",
-    "Bridges": "puzzlesBridgesDesc",
-    "Train Tracks": "puzzlesTracksDesc",
     "Slide": "puzzlesSlideDesc",
     "Sokoban": "puzzlesSokobanDesc",
     "Net": "puzzlesNetDesc",
@@ -124,13 +116,21 @@
     "Sixteen": "puzzlesSixteenDesc",
     "Fifteen": "puzzlesFifteenDesc",
     "Untangle": "puzzlesUntangleDesc",
+    "Loopy": "puzzlesLoopyDesc",
+    "Pearl": "puzzlesPearlDesc",
+    "Bridges": "puzzlesBridgesDesc",
+    "Train Tracks": "puzzlesTracksDesc",
+    "Galaxies": "puzzlesGalaxiesDesc",
+    "Slant": "puzzlesSlantDesc",
+    "Black Box": "puzzlesBlackBoxDesc",
     "Solo": "puzzlesSoloDesc",
     "Towers": "puzzlesTowersDesc",
     "Unequal": "puzzlesUnequalDesc",
     "Keen": "puzzlesKeenDesc",
     "Singles": "puzzlesSinglesDesc",
     "Filling": "puzzlesFillingDesc",
-    "Undead": "puzzlesUndeadDesc"
+    "Undead": "puzzlesUndeadDesc",
+    "Unruly": "puzzlesUnrulyDesc"
   },
   "имяВторого": {
     "Mines": "puzzleSecondFlag",
@@ -138,23 +138,23 @@
     "Pattern": "puzzleSecondCross",
     "Range": "puzzleSecondDot",
     "Magnets": "puzzleSecondEmpty",
-    "Galaxies": "puzzleSecondMark",
-    "Guess": "puzzleSecondKeep",
     "Palisade": "puzzleSecondMark",
     "Light Up": "puzzleSecondNoLamp",
     "Tents": "puzzleSecondGrass",
-    "Dominosa": "puzzleSecondNoDomino",
     "Rectangles": "puzzleSecondErase",
+    "Guess": "puzzleSecondKeep",
+    "Dominosa": "puzzleSecondNoDomino",
     "Map": "puzzleSecondPencil",
     "Signpost": "puzzleSecondToPrev",
-    "Loopy": "puzzleSecondNoLine",
-    "Pearl": "puzzleSecondNoLine",
-    "Bridges": "puzzleSecondNoBridge",
-    "Train Tracks": "puzzleSecondNoTrack",
     "Net": "puzzleSecondTurnBack",
     "Netslide": "puzzleSecondSlideBack",
     "Twiddle": "puzzleSecondTurnBack",
     "Sixteen": "puzzleSecondSlideBack",
+    "Loopy": "puzzleSecondNoLine",
+    "Pearl": "puzzleSecondNoLine",
+    "Bridges": "puzzleSecondNoBridge",
+    "Train Tracks": "puzzleSecondNoTrack",
+    "Galaxies": "puzzleSecondMark",
     "Solo": "puzzleSecondPencil",
     "Towers": "puzzleSecondPencil",
     "Unequal": "puzzleSecondPencil",
@@ -284,6 +284,302 @@
         "параметры": "24x20n99"
       }
     ],
+    "Guess": [
+      {
+        "имя": "4 цвета, 3 места",
+        "параметры": "c4p3g8Bm"
+      },
+      {
+        "имя": "5 цветов, 4 места",
+        "параметры": "c5p4g10Bm"
+      },
+      {
+        "имя": "6 цветов, 4 места",
+        "параметры": "c6p4g10Bm"
+      },
+      {
+        "имя": "7 цветов, 5 мест",
+        "параметры": "c7p5g12Bm"
+      },
+      {
+        "имя": "8 цветов, 5 мест",
+        "параметры": "c8p5g12Bm"
+      }
+    ],
+    "Flood": [
+      {
+        "имя": "12×12, 3 цвета",
+        "параметры": "12x12c3m0"
+      },
+      {
+        "имя": "12×12, 4 цвета",
+        "параметры": "12x12c4m0"
+      },
+      {
+        "имя": "12×12, лёгкая",
+        "параметры": "12x12c6m5"
+      },
+      {
+        "имя": "12×12, средняя",
+        "параметры": "12x12c6m2"
+      },
+      {
+        "имя": "12×12, трудная",
+        "параметры": "12x12c6m0"
+      },
+      {
+        "имя": "16×16, средняя",
+        "параметры": "16x16c6m2"
+      },
+      {
+        "имя": "16×16, трудная",
+        "параметры": "16x16c6m0"
+      },
+      {
+        "имя": "12×14, 8 цветов",
+        "параметры": "12x14c8m0"
+      },
+      {
+        "имя": "12×18, 7 цветов",
+        "параметры": "12x18c7m0"
+      },
+      {
+        "имя": "12×16, 8 цветов",
+        "параметры": "12x16c8m0"
+      },
+      {
+        "имя": "12×14, 9 цветов",
+        "параметры": "12x14c9m0"
+      },
+      {
+        "имя": "12×18, 8 цветов",
+        "параметры": "12x18c8m0"
+      },
+      {
+        "имя": "14×16, 8 цветов",
+        "параметры": "14x16c8m0"
+      },
+      {
+        "имя": "14×20, 7 цветов",
+        "параметры": "14x20c7m0"
+      },
+      {
+        "имя": "12×16, 9 цветов",
+        "параметры": "12x16c9m0"
+      },
+      {
+        "имя": "12×14, 10 цветов",
+        "параметры": "12x14c10m0"
+      },
+      {
+        "имя": "14×18, 8 цветов",
+        "параметры": "14x18c8m0"
+      },
+      {
+        "имя": "12×18, 9 цветов",
+        "параметры": "12x18c9m0"
+      },
+      {
+        "имя": "14×16, 9 цветов",
+        "параметры": "14x16c9m0"
+      },
+      {
+        "имя": "14×20, 8 цветов",
+        "параметры": "14x20c8m0"
+      },
+      {
+        "имя": "16×18, 8 цветов",
+        "параметры": "16x18c8m0"
+      },
+      {
+        "имя": "14×18, 9 цветов",
+        "параметры": "14x18c9m0"
+      },
+      {
+        "имя": "12×18, 10 цветов",
+        "параметры": "12x18c10m0"
+      },
+      {
+        "имя": "16×20, 8 цветов",
+        "параметры": "16x20c8m0"
+      },
+      {
+        "имя": "14×20, 9 цветов",
+        "параметры": "14x20c9m0"
+      },
+      {
+        "имя": "16×18, 9 цветов",
+        "параметры": "16x18c9m0"
+      },
+      {
+        "имя": "14×18, 10 цветов",
+        "параметры": "14x18c10m0"
+      },
+      {
+        "имя": "16×20, 9 цветов",
+        "параметры": "16x20c9m0"
+      },
+      {
+        "имя": "14×20, 10 цветов",
+        "параметры": "14x20c10m0"
+      },
+      {
+        "имя": "16×20, 10 цветов",
+        "параметры": "16x20c10m0"
+      }
+    ],
+    "Same Game": [
+      {
+        "имя": "5×5, 3 цвета",
+        "параметры": "5x5c3s2",
+        "цель": 6
+      },
+      {
+        "имя": "5×10, 3 цвета",
+        "параметры": "5x10c3s2",
+        "цель": 5
+      },
+      {
+        "имя": "10×15, 3 цвета",
+        "параметры": "10x15c3s2",
+        "цель": 6
+      },
+      {
+        "имя": "10×15, 4 цвета",
+        "параметры": "10x15c4s2",
+        "цель": 13
+      },
+      {
+        "имя": "15×20, 4 цвета",
+        "параметры": "15x20c4s2",
+        "цель": 17
+      },
+      {
+        "имя": "8×12, 4 цвета",
+        "параметры": "8x12c4s2",
+        "цель": 10
+      },
+      {
+        "имя": "10×12, 4 цвета",
+        "параметры": "10x12c4s2",
+        "цель": 9
+      },
+      {
+        "имя": "12×16, 4 цвета",
+        "параметры": "12x16c4s2",
+        "цель": 14
+      },
+      {
+        "имя": "14×18, 4 цвета",
+        "параметры": "14x18c4s2",
+        "цель": 15
+      },
+      {
+        "имя": "10×12, 5 цветов",
+        "параметры": "10x12c5s2",
+        "цель": 14
+      },
+      {
+        "имя": "10×15, 4 цвета",
+        "параметры": "10x15c4s2",
+        "цель": 9
+      },
+      {
+        "имя": "8×12, 5 цветов",
+        "параметры": "8x12c5s2",
+        "цель": 10
+      },
+      {
+        "имя": "12×16, 4 цвета",
+        "параметры": "12x16c4s2",
+        "цель": 10
+      },
+      {
+        "имя": "10×15, 5 цветов",
+        "параметры": "10x15c5s2",
+        "цель": 12
+      },
+      {
+        "имя": "14×18, 4 цвета",
+        "параметры": "14x18c4s2",
+        "цель": 10
+      },
+      {
+        "имя": "12×16, 5 цветов",
+        "параметры": "12x16c5s2",
+        "цель": 13
+      },
+      {
+        "имя": "15×20, 4 цвета",
+        "параметры": "15x20c4s2",
+        "цель": 8
+      },
+      {
+        "имя": "10×12, 5 цветов",
+        "параметры": "10x12c5s2",
+        "цель": 9
+      },
+      {
+        "имя": "14×18, 5 цветов",
+        "параметры": "14x18c5s2",
+        "цель": 15
+      },
+      {
+        "имя": "10×15, 5 цветов",
+        "параметры": "10x15c5s2",
+        "цель": 9
+      },
+      {
+        "имя": "12×16, 5 цветов",
+        "параметры": "12x16c5s2",
+        "цель": 10
+      },
+      {
+        "имя": "15×20, 5 цветов",
+        "параметры": "15x20c5s2",
+        "цель": 14
+      },
+      {
+        "имя": "10×15, 6 цветов",
+        "параметры": "10x15c6s2",
+        "цель": 10
+      },
+      {
+        "имя": "14×18, 5 цветов",
+        "параметры": "14x18c5s2",
+        "цель": 11
+      },
+      {
+        "имя": "12×16, 5 цветов",
+        "параметры": "12x16c5s2",
+        "цель": 8
+      },
+      {
+        "имя": "15×20, 5 цветов",
+        "параметры": "15x20c5s2",
+        "цель": 12
+      },
+      {
+        "имя": "10×15, 6 цветов",
+        "параметры": "10x15c6s2",
+        "цель": 8
+      },
+      {
+        "имя": "14×18, 5 цветов",
+        "параметры": "14x18c5s2",
+        "цель": 8
+      },
+      {
+        "имя": "15×20, 5 цветов",
+        "параметры": "15x20c5s2",
+        "цель": 9
+      },
+      {
+        "имя": "15×20, 6 цветов",
+        "параметры": "15x20c6s2",
+        "цель": 15
+      }
+    ],
     "Pegs": [
       {
         "имя": "Случайная 5×5",
@@ -320,155 +616,6 @@
       {
         "имя": "Крест 9×9",
         "параметры": "9x9cross"
-      }
-    ],
-    "Flood": [
-      {
-        "имя": "12×12, 3 цвета",
-        "параметры": "12x12c3m0"
-      },
-      {
-        "имя": "12×12, 4 цвета",
-        "параметры": "12x12c4m0"
-      },
-      {
-        "имя": "12×12, лёгкая",
-        "параметры": "12x12c6m5"
-      },
-      {
-        "имя": "12×12, средняя",
-        "параметры": "12x12c6m2"
-      },
-      {
-        "имя": "12×12, трудная",
-        "параметры": "12x12c6m0"
-      },
-      {
-        "имя": "16×16, средняя",
-        "параметры": "16x16c6m2"
-      },
-      {
-        "имя": "16×16, трудная",
-        "параметры": "16x16c6m0"
-      }
-    ],
-    "Same Game": [
-      {
-        "имя": "5×5, 3 цвета",
-        "параметры": "5x5c3s2"
-      },
-      {
-        "имя": "5×10, 3 цвета",
-        "параметры": "5x10c3s2"
-      },
-      {
-        "имя": "10×15, 3 цвета",
-        "параметры": "10x15c3s2"
-      },
-      {
-        "имя": "10×15, 4 цвета",
-        "параметры": "10x15c4s2"
-      },
-      {
-        "имя": "15×20, 4 цвета",
-        "параметры": "15x20c4s2"
-      }
-    ],
-    "Loopy": [
-      {
-        "имя": "7×7, лёгкая",
-        "параметры": "7x7t0de"
-      },
-      {
-        "имя": "7×7, обычная",
-        "параметры": "7x7t0dn"
-      },
-      {
-        "имя": "10×10, трудная",
-        "параметры": "10x10t0dh"
-      },
-      {
-        "имя": "12×10, трудная",
-        "параметры": "12x10t0dh"
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh"
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh",
-        "зерно": 80
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh",
-        "зерно": 18
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh",
-        "зерно": 61
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh",
-        "зерно": 44
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh",
-        "зерно": 87
-      },
-      {
-        "имя": "15×15, трудная",
-        "параметры": "15x15t0dh",
-        "зерно": 46
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 58
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 25
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 39
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 43
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 40
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 21
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 54
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 77
-      },
-      {
-        "имя": "15×16, трудная",
-        "параметры": "15x16t0dh",
-        "зерно": 12
       }
     ],
     "Slide": [
@@ -1430,6 +1577,103 @@
         "имя": "25 points",
         "параметры": "25",
         "зерно": 58
+      }
+    ],
+    "Loopy": [
+      {
+        "имя": "7×7, лёгкая",
+        "параметры": "7x7t0de"
+      },
+      {
+        "имя": "7×7, обычная",
+        "параметры": "7x7t0dn"
+      },
+      {
+        "имя": "10×10, трудная",
+        "параметры": "10x10t0dh"
+      },
+      {
+        "имя": "12×10, трудная",
+        "параметры": "12x10t0dh"
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh"
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh",
+        "зерно": 80
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh",
+        "зерно": 18
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh",
+        "зерно": 61
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh",
+        "зерно": 44
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh",
+        "зерно": 87
+      },
+      {
+        "имя": "15×15, трудная",
+        "параметры": "15x15t0dh",
+        "зерно": 46
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 58
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 25
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 39
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 43
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 40
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 21
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 54
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 77
+      },
+      {
+        "имя": "15×16, трудная",
+        "параметры": "15x16t0dh",
+        "зерно": 12
       }
     ],
     "Pearl": [
@@ -2401,28 +2645,6 @@
         "имя": "9×6, хитрая",
         "параметры": "9x6dt",
         "зерно": 124905
-      }
-    ],
-    "Guess": [
-      {
-        "имя": "4 цвета, 3 места",
-        "параметры": "c4p3g8Bm"
-      },
-      {
-        "имя": "5 цветов, 4 места",
-        "параметры": "c5p4g10Bm"
-      },
-      {
-        "имя": "6 цветов, 4 места",
-        "параметры": "c6p4g10Bm"
-      },
-      {
-        "имя": "7 цветов, 5 мест",
-        "параметры": "c7p5g12Bm"
-      },
-      {
-        "имя": "8 цветов, 5 мест",
-        "параметры": "c8p5g12Bm"
       }
     ],
     "Unruly": [

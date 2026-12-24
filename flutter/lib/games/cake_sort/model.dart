@@ -208,7 +208,7 @@ CakeBoard? moveType(CakeBoard board, int from, int type, int to) {
 // ─────────────────────────── ЗВЁЗДЫ ───────────────────────────
 
 /// Ходов на собранный круг — ИЗМЕРЕННОЕ число, а не прикидка.
-const double refPerType = 4.65;
+const double refPerType = 4.55;
 
 int moveReference(int circles) => (circles * refPerType).round();
 
@@ -251,8 +251,13 @@ CakeLevelCfg levelCfg(int level) {
   final types = 11 < 2 + ((n + 1) ~/ 2) ? 11 : 2 + ((n + 1) ~/ 2);
   final spares = sparesMin > 2 + n ~/ 6 ? sparesMin : 2 + n ~/ 6;
   final plates = platesMax < types + spares ? platesMax : types + spares;
-  final queue = n < queueFrom ? 0 : 1 + (n - queueFrom) ~/ 8;
-  return CakeLevelCfg(types, plates, queue < 0 ? 0 : queue);
+  // С L18 растёт только очередь, поэтому шаг вдвое чаще — до L42 (см. `queueFor` в TS).
+  final queue = n < queueFrom
+      ? 0
+      : n < 18
+          ? 1 + (n - queueFrom) ~/ 8
+          : 3 + ((n < 42 ? n : 42) - 18) ~/ 4 + (n < 42 ? 0 : (n - 42) ~/ 8);
+  return CakeLevelCfg(types, plates, queue);
 }
 
 /// Вшитый уровень: расклад, доказанный решателем при сборке файла.

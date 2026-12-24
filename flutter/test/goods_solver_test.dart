@@ -334,12 +334,15 @@ void main() {
   /// один запрет на пройденное оставил девять таких переносов, и ни один не был
   /// нужен — путь без него находился всегда.
   test('🔴 подсказка за подсказкой не ходит туда-обратно и доводит до победы', () {
+    // Копится по всем лестницам: первая же упавшая скрывала остальные.
+    final badEverywhere = <String>[];
     String position(GoodsPlay p) => [
           p.board.cells.map((c) => c.join(',')).join('|'),
           p.board.queue.length,
           (p.board.back ?? const <List<int>>[]).fold<int>(0, (n, b) => n + b.length),
           p.obstacles.map((o) => o == null ? '-' : '${o.kind}${o.movesLeft}').join(),
           p.frozenRow,
+          p.board.stuck.join(','),
         ].join('#');
 
     // Наборов шесть, и у каждого своя выгрузка уровней: профиль играет своим
@@ -376,7 +379,8 @@ void main() {
             break;
           }
           final type = play.board.cells[m.from].last;
-          if (last != null && m.from == last.to && m.to == last.from && type == lastType) {
+          final belt = play.scrollShift(play.board, play.obstacles);
+          if (last != null && m.from == (belt[last.to] ?? last.to) && m.to == (belt[last.from] ?? last.from) && type == lastType) {
             bad.add('L$lv, шаг $steps: тот же товар назад, ${m.from}→${m.to}');
           }
           final next = play.moveTopOf(m.from, m.to);
@@ -400,9 +404,10 @@ void main() {
           bad.add('L$lv: за 200 подсказок победы нет');
         }
       }
-      expect(bad, isEmpty, reason: '$file, ширина $width');
+      badEverywhere.addAll([for (final b in bad) '$file ${width.toInt()} $b']);
       expect(won, greaterThan(50), reason: '$file, ширина $width: цепочка почти не доходит до победы — проба не о том');
     }
+    expect(badEverywhere, isEmpty);
   });
 
   test('🔴 тупик: разобранная доска тупиком НЕ считается', () {

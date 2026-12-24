@@ -45,7 +45,7 @@ typedef SortingStockRef = ({
 });
 
 enum SortingTrailBank {
-  goods('goods-sort', 'goods_sort', 'mix/narrow', 'goods_sort.json', {
+  goods('goods-sort', 'goods_sort', 'mix/narrow', 'goods_sort_trail.json', {
     'set': 'mix',
     'layout': 'narrow',
   }),
@@ -55,7 +55,14 @@ enum SortingTrailBank {
   balls('ball-sort', 'ball_sort', 'balls', 'sort_tubes.json', {
     'skin': 'balls',
   }),
-  cake('cake-sort', 'cake_sort', 'cake', 'cake_sort.json', {'skin': 'cake'}),
+  cake(
+    'cake-sort',
+    'cake_sort',
+    'cake',
+    'cake_sort_trail.json',
+    {'skin': 'cake'},
+    personalAsset: 'cake_sort.json',
+  ),
   tower('tower-london', 'tower_london', 'stock', 'tower_london.json', {
     'rounds': 'stock',
   });
@@ -65,13 +72,19 @@ enum SortingTrailBank {
     this.gameId,
     this.modeId,
     this.asset,
-    this.params,
-  );
+    this.params, {
+    this.personalAsset,
+  });
 
   final String slug;
   final String gameId;
   final String modeId;
+  /// Доски тропы.
   final String asset;
+
+  /// Личная лестница, если она уже не совпадает с досками тропы. Победа переносится между
+  /// ними только там, где доска одна и та же.
+  final String? personalAsset;
   final Map<String, String> params;
 
   String get route => '/games/$slug';

@@ -75,7 +75,10 @@ class HanoiBoard extends StatelessWidget {
                 children: [
                   for (var i = 0; i < n; i += 1)
                     Builder(builder: (context) {
-                      Widget peg(bool active) {
+                      double widthOf(int size) => baseW + (size - 1) * step;
+                      Widget disc(int size) =>
+                          _Disc(size: size, width: widthOf(size), height: discH - 2, peg: i);
+                      Widget peg(bool active, {bool lifted = false}) {
                         // 🔴 ЦЕЛЬ ВИДНА НА САМОМ ПОЛЕ (отзыв af75de31, 14.10.2026: «what i had
                         // to do»). На старте три стержня выглядели одинаково, и куда нести
                         // башню, знал только тот, кто открыл правила. Цель — последний
@@ -164,12 +167,9 @@ class HanoiBoard extends StatelessWidget {
                                   for (var k = 0; k < state.pegs[i].length; k += 1)
                                     Positioned(
                                       bottom: 6 + k * discH,
-                                      child: _Disc(
-                                        size: state.pegs[i][k],
-                                        width: baseW + (state.pegs[i][k] - 1) * step,
-                                        height: discH - 2,
-                                        peg: i,
-                                        top: interactive && k == state.pegs[i].length - 1,
+                                      child: Opacity(
+                                        opacity: lifted && k == state.pegs[i].length - 1 ? 0.3 : 1,
+                                        child: disc(state.pegs[i][k]),
                                       ),
                                     ),
                                 ],
@@ -179,10 +179,27 @@ class HanoiBoard extends StatelessWidget {
                         );
                       }
                       if (!interactive) return peg(false);
+                      // 🔴 ВЕРХНИЙ ДИСК БЕРЁТСЯ ЗА ВЕСЬ СТЕРЖЕНЬ (отзыв 7cf8938d, 12.12.2026).
+                      // Раньше тащился только сам диск — полоска не выше 26 точек, и палец
+                      // мимо неё не давал ничего: ни хода, ни ошибки.
+                      Widget held(bool active) {
+                        if (state.pegs[i].isEmpty) return peg(active);
+                        final top = state.pegs[i].last;
+                        return Draggable<int>(
+                          data: i,
+                          dragAnchorStrategy: pointerDragAnchorStrategy,
+                          feedback: Transform.translate(
+                            offset: Offset(-widthOf(top) / 2, -(discH - 2) / 2),
+                            child: Opacity(opacity: 0.9, child: disc(top)),
+                          ),
+                          childWhenDragging: peg(active, lifted: true),
+                          child: peg(active),
+                        );
+                      }
                       return DragTarget<int>(
                         onWillAcceptWithDetails: (d) => state.canMove(d.data, i),
                         onAcceptWithDetails: (d) => drop(d.data, i),
-                        builder: (_, candidate, _) => peg(candidate.isNotEmpty),
+                        builder: (_, candidate, _) => held(candidate.isNotEmpty),
                       );
                     }),
                 ],
@@ -195,22 +212,19 @@ class HanoiBoard extends StatelessWidget {
   }
 }
 
-/// Диск. Верхний — берётся пальцем; нижние нарисованы, но не тащатся: иначе
-/// перетаскивание обещало бы ход, которого в игре нет.
+/// Диск — только рисунок: берёт его стержень, на котором он лежит.
 class _Disc extends StatelessWidget {
   const _Disc({
     required this.size,
     required this.width,
     required this.height,
     required this.peg,
-    required this.top,
   });
 
   final int size;
   final double width;
   final double height;
   final int peg;
-  final bool top;
 
   static const List<Color> colors = [
     Color(0xFFEF4444),
@@ -229,7 +243,7 @@ class _Disc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = Container(
+    return Container(
       key: ValueKey('disc-$peg-$size'),
       width: width,
       height: height,
@@ -250,17 +264,6 @@ class _Disc extends StatelessWidget {
           ),
         ),
       ),
-    );
-    if (!top) return body;
-    return Draggable<int>(
-      data: peg,
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: Transform.translate(
-        offset: Offset(-width / 2, -height / 2),
-        child: Opacity(opacity: 0.9, child: body),
-      ),
-      childWhenDragging: Opacity(opacity: 0.3, child: body),
-      child: body,
     );
   }
 }

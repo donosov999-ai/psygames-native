@@ -51,8 +51,18 @@ export function levelCfg(L: number): CakeLevel {
   const n = Math.max(1, Math.floor(L) || 1);
   const types = Math.min(11, 2 + Math.floor((n + 1) / 2));
   const plates = Math.min(PLATES_MAX, types + Math.max(SPARES_MIN, 2 + Math.floor(n / 6)));
-  const queue = n < QUEUE_FROM ? 0 : 1 + Math.floor((n - QUEUE_FROM) / 8);
-  return { types, plates, queue: Math.max(0, queue) };
+  return { types, plates, queue: queueFor(n) };
+}
+
+/**
+ * Сколько кругов приходит из очереди. Виды кончаются на L17, и дальше растёт только она,
+ * поэтому с L18 шаг вдвое чаще — раз в четыре уровня до L42, где кончаются и тарелки;
+ * потом прежний, раз в восемь. L18: 3, L42: 9, L120: 18 (24.12.2026, было 2, 5 и 15).
+ */
+function queueFor(n: number): number {
+  if (n < QUEUE_FROM) return 0;
+  if (n < 18) return 1 + Math.floor((n - QUEUE_FROM) / 8);
+  return 3 + Math.floor((Math.min(n, 42) - 18) / 4) + Math.floor(Math.max(0, n - 42) / 8);
 }
 
 /**
@@ -197,7 +207,7 @@ export function dealRejected(board: Board): false | 'готовый круг' | 
  * шесть вызовов дают одну и ту же): виды замирают на L17 — потолок 11, столько
  * цветов в палитре; тарелки на L42 — `PLATES_MAX = 20`; и с L42 СТАРТОВЫЙ СТОЛ
  * СОВПАДАЕТ на каждом уровне до L200: 11 занятых, 9 пустых, 66 секторов, 99
- * законных ходов. Растёт одна очередь: 5 полок на L42 → 25 на L200. Выше сорок
+ * законных ходов. Растёт одна очередь: 9 полок на L42 → 28 на L200. Выше сорок
  * второго уровень становится ДЛИННЕЕ, а не труднее — рост одномерный.
  *
  * 🔴 ПОЧЕМУ КРУГИ ИМЕННО 4, 6 И 8, А НЕ 6 И 8. Мультимножество обязано остаться

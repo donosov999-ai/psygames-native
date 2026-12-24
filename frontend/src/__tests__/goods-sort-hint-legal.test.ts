@@ -64,7 +64,8 @@ describe('сортировка товаров: подсказка', () => {
       for (let k = 0; k < DEALS; k++) {
         const d = dealBoard(L, POOL);
         const caps = capsFor(L, d.cells.length);
-        const board = makeBoard(d.cells, caps);
+        // Со второго ряда часть троек стоит за спиной: без него доска неполна и решения нет.
+        const board = makeBoard(d.cells, caps, d.back ? { back: d.back } : undefined);
         const h = hintMove(board);
         if (!h) continue;
         found++;

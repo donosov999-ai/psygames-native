@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/app_haptics.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -25,6 +26,7 @@ import 'solver.dart';
 import 'motion.dart';
 import 'feedback.dart';
 import 'first_triple.dart';
+import 'goal_strip.dart';
 
 /// «СОРТИРОВКА ТОВАРОВ» на общем каркасе — первый экран раздела на Flutter.
 ///
@@ -193,6 +195,9 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   bool get _owned => GamePreset.isWarmup || GamePreset.isTransit;
   bool get _undoable => _history.isNotEmpty && (!_won || _resultFuture == null || _recordedLoss);
   int _deal = 0;
+
+  /// Сколько раз ехала полка со стрелкой: от него запускается её движение на экране.
+  int _scrollTick = 0;
   final List<_Snapshot> _history = [];
 
   @override
@@ -248,7 +253,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
         : (chosen != null && sets.available(chosen, _ladder.best))
             ? chosen
             : sets.defaultFor(widget.state.activeProfile, _ladder.best);
-    final raw = await loadGoodsLevelData(sets.byKey(key));
+    final raw = await (_fixedTrailBoard ? loadGoodsTrailData() : loadGoodsLevelData(sets.byKey(key)));
     /*
      * 🔴 РАЗДАЧА БЕРЁТСЯ ПО ШИРИНЕ ЭКРАНА, А НЕ ОДНА НА ВСЕХ. На телефоне сетка
      * узкая (3 колонки, больше рядов — «вниз экран тянется, вбок нет»), и от неё
@@ -379,6 +384,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
           o == null ? null : {'kind': o.kind, 'movesLeft': o.movesLeft},
       ],
       'covered': s.covered.toList(), 'row': ?s.frozenRow, 'type': ?s.frozenType,
+      if (board.stuck.isNotEmpty) 'stuck': board.stuck.toList(),
       'moves': s.moves, 'score': s.score, 'from': s.move.from, 'to': s.move.to,
     };
   }
@@ -392,6 +398,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       jokers: (v['jokers'] as List?)?.cast<bool>(),
       ids: (v['ids'] as List?)?.cast<int>(), col: (v['col'] as List?)?.cast<int>(),
       back: v['back'] == null ? null : rows(v['back']),
+      stuck: (v['stuck'] as List? ?? const []).cast<int>().toSet(),
       queue: [
         for (final q in v['queue'] as List)
           Shelf.fromJson((q as Map).cast<String, dynamic>()),
@@ -514,6 +521,15 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   void _pick(GoodsPick p) {
     if (_won || _lost || _motion.busy || _effectsHeld) return;
     if (!_usable(p.cell)) return;
+    if (_board!.isStuck(p.cell, p.index)) {
+      // Липкий товар не берётся, но К НЕМУ несут: с товаром в руке касание — это «положить сюда».
+      if (_sel != null && _sel!.cell != p.cell) {
+        _tapNiche(p.cell);
+      } else {
+        unawaited(_answerFeedback.show('board', null, right: false));
+      }
+      return;
+    }
     setState(() {
       if (_sel != null && _sel!.cell == p.cell && _sel!.index == p.index) {
         _sel = null;   // повторный тык по тому же товару — отмена выбора
@@ -561,16 +577,19 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     void landed() {
       if (!mounted || deal != _deal || _effectsHeld) return;
       _audio.emit(GameSound.landing, soundToken);
-      if (report.clearedTypes.isNotEmpty) _audio.emit(GameSound.group, soundToken);
-      if (!GamePreset.isPreset) {
-        unawaited(_answerFeedback.show('board', 'board'));
-      }
+      final collected = report.clearedTypes.isNotEmpty;
+      if (collected) _audio.emit(GameSound.group, soundToken);
+      if (GamePreset.isPreset) return;
+      // Галочка и звук «верно» — только за собранную тройку: «ход разрешён» ещё
+      // не «ход верный». Обычный ход подтверждает лёгкий щелчок вибрации.
+      unawaited(collected ? _answerFeedback.show('board', 'board') : AppHaptics(widget.state).hit());
     }
+    final arrived = report.shift[to] ?? to;
     final animated = _motion.begin(pick.cell, pick.index, pick.type, to,
       onLand: landed,
       hide: !report.clearedTypes.contains(pick.type) &&
-          played.board.cells[to].isNotEmpty && played.board.cells[to].last == pick.type
-          ? '$to:${played.board.cells[to].length - 1}' : null);
+          played.board.cells[arrived].isNotEmpty && played.board.cells[arrived].last == pick.type
+          ? '$arrived:${played.board.cells[arrived].length - 1}' : null);
     final after = played.board;
 
     // ⚠️ СНИМОК ДЛЯ ОТМЕНЫ — ПОСЛЕ проверки хода, а не до неё: иначе отказанный
@@ -597,10 +616,18 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
      * самодельная версия этих двух правил тут уже стояла и путала их в одно.
      */
     _covered = revealUncovered(
-      shiftCoveredAfterTake(_covered, pick.cell, pick.index),
+      [
+        for (final k in shiftCoveredAfterTake(_covered, pick.cell, pick.index))
+          // Полка со стрелкой увозит скрытый товар вместе с его нишей.
+          if (report.shift[int.parse(k.split(':').first)] case final int seat)
+            '$seat:${k.split(':').last}'
+          else
+            k,
+      ],
       after.cells,
     ).toSet();
 
+    if (report.shift.isNotEmpty) _scrollTick += 1;
     _obstacles = played.obstacles;
     _frozenRow = played.frozenRow;
     _frozenType = played.frozenType;
@@ -742,7 +769,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   String _why(GoodsPlay before, GoodsMove m, GoodsPlay after) {
     int goods(GoodsPlay p) => p.board.cells.fold<int>(0, (n, c) => n + c.length);
     if (goods(after) < goods(before)) return L.t('teachGoodsWhyTriple');
-    if (after.board.cells[m.from].isEmpty) return L.t('teachGoodsWhyFree');
+    // По доске ДО хода: полка со стрелкой после него уже подвезла на это место другое.
+    if (before.board.cells[m.from].length == 1 && (before.board.back?[m.from] ?? const []).isEmpty) return L.t('teachGoodsWhyFree');
     // «К своему виду» — только когда сверху и правда свой: на мягком уровне и на
     // джокере путь кладёт товар и на чужой (запасной перебор, 07.10.2026).
     final dst = before.board.cells[m.to];
@@ -835,7 +863,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     if (level == null || board == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final progress = goalProgress(board.cells, level.goal);
+    final left = typesLeft(board);
+    final progress = goalProgress(board.cells, level.goal, left: left);
     // Keep the sample separate from the real round and from preset launches.
     final showStarter = _playedLevel == 1 && _ladder.best == 1 &&
         !GamePreset.isWarmup && !GamePreset.isTransit;
@@ -865,6 +894,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
           value: 'board',
           child: GoodsField(
             motion: _motion,
+            scrollTick: _scrollTick,
             level: level,
             board: board,
             fieldHeight: height,
@@ -884,10 +914,10 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
             }),
           ),
         );
-        if (!showStarter) return field(h);
         return Column(
           children: [
-            TextButton.icon(
+            GoodsGoalStrip(goal: level.goal, text: _goalText(level), left: left),
+            if (showStarter) TextButton.icon(
               key: const Key('goods-first-triple'),
               icon: const Icon(Icons.play_circle_outline),
               label: Text(L.t('sudokuPracticeExample')),
@@ -919,7 +949,6 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
           label: '${L.t('goodsSetsLabel')}: ${goodsSetTitle(_setKey, _sets)}',
           onPressed: _sets == null ? null : _pickSet,
         ),
-        AuxAction(icon: Icons.task_alt, label: _goalText(level), onPressed: null),
       ]),
       toolbar: _outcome(),
       pauseActions: [

@@ -207,12 +207,21 @@ Future<List<AuthoredTrailStep>> _sorting() async {
               );
             }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
   ];
+  // Шаги, дописанные в первый список позже, идут в конец ВСЕЙ тропы. Стой они сразу за
+  // прежними 325 — человека, прошедшего дальше, вернуло бы назад: тропа продолжается с
+  // первого непройденного шага.
+  final first = published.take(sortingTrailFirstEdition).toList();
+  final siblings = await sortingTrailSiblings();
   return TrailGenerator<AuthoredTrailStep>(
     idOf: (step) => step.id,
     identityOf: (step) => [step.id, step.preview!.route],
     blockSize: 1,
     allocation: TrailAllocation.roundRobin,
-  ).generate([published, await sortingTrailSiblings()], published: published);
+  ).generate(
+    [first, siblings, published.skip(sortingTrailFirstEdition).toList()],
+    published: first,
+    opening: [for (final step in first) step.id, for (final step in siblings) step.id],
+  );
 }
 
 Future<String> _text(String asset) async {

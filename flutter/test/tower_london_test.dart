@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/tower_london/model.dart';
+import 'package:psygames_flutter/games/tower_london/puzzle.dart';
 
 /// СВЕРКА «ЛОНДОНСКОЙ БАШНИ» С ЖИВЫМ TS.
 ///
@@ -60,14 +61,16 @@ void main() {
     }
   });
 
-  test('🔴 КАЖДАЯ выгруженная задача решается ровно за свой минимум (200 задач)', () {
+  test('🔴 КАЖДАЯ выгруженная задача решается ровно за свой минимум (248 задач)', () {
     // Данные без этой проверки — обещание на слово. Здесь оно проверяется
     // ПОИСКОМ: если выгрузка разъедется с правилами, увидит проба, а не игрок.
     var checked = 0;
     final bad = <String>[];
     for (final level in set.levels) {
       for (final p in level.puzzles) {
-        final got = bfs(p.start, p.goal);
+        // Восемь шаров — 604 800 положений: полный обход 48 задач шёл бы минуту. Встречный
+        // поиск сверен с полным обходом в `tower_london_growth_test.dart`.
+        final got = level.balls < 8 ? bfs(p.start, p.goal) : tolRoute(p.start, p.goal).length;
         checked += 1;
         if (got != p.minMoves) {
           bad.add('L${level.level}: в файле ${p.minMoves}, поиском $got');
@@ -78,7 +81,8 @@ void main() {
     // отрезок на СЕМИ шарах (решение Дениса «растить дальше новой осью»).
     // Число здесь — перепись, а не порог: оно обязано расти вместе с лестницей и
     // обязано покраснеть, если ступени молча пропадут.
-    expect(checked, 200);
+    // 200 → 248 (24.12.2026): шесть ступеней на восьми шарах.
+    expect(checked, 248);
     expect(bad, isEmpty, reason: bad.take(3).join('\n'));
   });
 
@@ -118,7 +122,8 @@ void main() {
      * Верх лестницы по-прежнему стоит на ИЗМЕРЕННОМ пределе конфигурации, а не
      * на круглом числе.
      */
-    expect(set.levels.last.targetMoves, 21,
+    // 21 → 27 (24.12.2026): 8 шаров 4-4-4 — 604 800 положений, предел 27.
+    expect(set.levels.last.targetMoves, 27,
         reason: 'верх лестницы стоит на измеренном пределе, а не на круглом числе');
   });
 

@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/hanoi/model.dart';
+import 'package:psygames_flutter/games/hanoi/puzzle.dart';
+import 'package:psygames_flutter/shell/board_solver.dart';
 
 /// СВЕРКА «ХАНОЯ» С ЖИВЫМ TS.
 ///
@@ -35,14 +38,96 @@ void main() {
     expect(frameStewart(12, 5), 47);
   });
 
-  test('🔴 лестница уровней совпадает: диски и число стержней', () {
-    for (final raw in ref['levels'] as List) {
-      final l = raw as Map<String, dynamic>;
-      final p = levelParams(l['level'] as int);
-      expect(p.discs, l['discs'], reason: 'дисков на L${l['level']}');
-      expect(p.pegs, l['pegs'], reason: 'стержней на L${l['level']}');
-      expect(frameStewart(p.discs, p.pegs), l['optimal'], reason: 'минимум на L${l['level']}');
+  // Лестница приложения разошлась с веб-версией осознанно (отзыв d0df6377, 24.12.2026):
+  // там с 13-го уровня одна и та же доска. Поэтому сверяется не с TS, а с правилом.
+  test('🔴 каждый следующий уровень требует больше ходов — до самого конца лестницы', () {
+    for (var level = 2; level <= hanoiLadder.length; level += 1) {
+      expect(levelParams(level).minimum, greaterThan(levelParams(level - 1).minimum), reason: 'L$level не труднее L${level - 1}');
     }
+    expect(hanoiLadder.length, greaterThan(100));
+    expect(levelParams(hanoiLadder.length).minimum, 255);
+  });
+
+  test('🔴 соседние доски не повторяются и после конца лестницы', () {
+    for (var level = 2; level <= 400; level += 1) {
+      expect(HanoiState.start(level).toJson(), isNot(HanoiState.start(level - 1).toJson()), reason: 'L$level');
+    }
+  });
+
+  test('🔴 кто застрял на одинаковых уровнях, получает доску труднее прежней', () {
+    // Прежняя раздача с 13-го: 12 дисков на 5 стержнях, 47 ходов.
+    for (var level = 13; level <= 400; level += 1) {
+      expect(levelParams(level).minimum, greaterThan(47), reason: 'L$level');
+    }
+  });
+
+  test('🔴 стартовая доска законна, и её минимум — настоящий (сверка полным перебором)', () {
+    for (var level = 1; level <= 400; level += 1) {
+      final p = levelParams(level), s = HanoiState.start(level);
+      expect(s.pegs.length, p.pegs);
+      expect(s.discs, p.discs);
+      expect(s.minimumFromStart, p.minimum, reason: 'L$level');
+      expect(s.solved, isFalse);
+      expect([for (final peg in s.pegs) ...peg]..sort(), [for (var d = 1; d <= p.discs; d += 1) d]);
+      for (final peg in s.pegs) {
+        for (var k = 1; k < peg.length; k += 1) {
+          expect(peg[k], lessThan(peg[k - 1]), reason: 'L$level: больший диск на меньшем');
+        }
+      }
+      if (p.scattered) expect(s.pegs.where((peg) => peg.isNotEmpty).length, greaterThan(1), reason: 'L$level');
+    }
+    for (final level in [for (var l = 1; l <= 6; l += 1) l, 13, 14, 17, 25, 40, 55, 56, 90, hanoiLadder.length]) {
+      expect(BoardSolver.solve(const HanoiPuzzle(), HanoiState.start(level)).length, levelParams(level).minimum, reason: 'L$level');
+    }
+  });
+
+  test('🔴 подсказки ведут с любого уровня к победе ровно за минимум', () {
+    for (var level = 1; level <= hanoiLadder.length; level += 1) {
+      var s = HanoiState.start(level);
+      final min = levelParams(level).minimum;
+      expect(hanoiRoute(s).length, min, reason: 'L$level: разбор длиннее минимума');
+      var moves = 0;
+      while (!s.solved && moves <= min) {
+        final m = hanoiRoute(s).first;   // как в игре: путь пересчитывается после каждого хода
+        s = s.move(m.from, m.to)!;
+        moves += 1;
+      }
+      expect(moves, min, reason: 'L$level: подсказки увели с кратчайшего пути');
+    }
+  });
+
+  test('🔴 подсказка есть и посреди запутанной партии на 4–5 стержнях', () {
+    final rnd = Random(7);
+    for (var n = 0; n < 300; n += 1) {
+      final pegCount = 4 + n % 2;
+      final pegs = List.generate(pegCount, (_) => <int>[]);
+      for (var d = 12; d >= 1; d -= 1) {
+        pegs[rnd.nextInt(pegCount)].add(d);
+      }
+      var s = HanoiState(pegs, 12);
+      for (final m in hanoiRoute(s)) {
+        s = s.move(m.from, m.to)!;
+      }
+      expect(s.solved, isTrue, reason: '$pegs');
+    }
+  });
+
+  test('🔴 карточки правил стоят ровно там, где правило действует', () {
+    final games = (jsonDecode(File('assets/level_rules.json').readAsStringSync()) as Map)['games'] as Map;
+    String? card(int level) {
+      for (final r in games['hanoi'] as List) {
+        if (level >= (r[0] as int) && (r[1] == null || level <= (r[1] as int))) return r[2] as String?;
+      }
+      return null;
+    }
+    for (var level = 1; level <= 400; level += 1) {
+      final p = levelParams(level);
+      expect(card(level), p.scattered ? 'scatter' : (p.pegs == 3 ? null : 'pegs${p.pegs}'), reason: 'L$level');
+    }
+  });
+
+  test('предел шага зарядки прежний: новичку на трёх стержнях много дисков не дают', () {
+    expect([for (final l in [1, 3, 4, 5, 9, 10, 13, 40]) masteredDiscs(l)], [3, 5, 6, 5, 9, 9, 12, 12]);
   });
 
   test('🔴 звёзды и счёт совпадают', () {

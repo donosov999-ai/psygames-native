@@ -24,7 +24,7 @@
  * выдано, одинаково в каждой раздаче.
  */
 // Лист без React: 14 мс против 3298 мс у экрана (замер 06.09.2026).
-import { dealBoard, collapseLevel, backRowLevel, backRowCount } from '@/src/games/goods-sort/core/level';
+import { dealBoard, collapseLevel, backRowLevel } from '@/src/games/goods-sort/core/level';
 import { blockersOf, isFree } from '@/src/games/mahjong/board';
 import { generateDeal } from '@/app/games/mahjong';
 import { mahjongLevel } from '@/src/services/mahjongLevels';
@@ -145,13 +145,16 @@ describe('сортировка: свободное место не пляшет'
    * обычным уровням — прежнее равенство, схлопывающимся — равенство с учётом
    * того, что им предстоит принять.
    */
-  const ОБЫЧНЫЕ = [1, 3, 5, 10, 14, 18, 20, 26, 29];
+  const ОБЫЧНЫЕ = [1, 3, 5, 10, 14, 16, 21, 28];
+  // С 24.12.2026 второй ряд идёт с L17: до схлопывания есть уровни только с ним.
+  const ТОЛЬКО_ВТОРОЙ_РЯД = [17, 18, 20, 26, 29];
   const СО_СХЛОПЫВАНИЕМ = [31, 34, 40, 44, 50, 52, 56, 58];
 
   it('разделение покрывает ОБА вида уровней, а не один', () => {
     // Иначе половина гейта молча простаивала бы, как простояла месяц до 25.09.
     expect(ОБЫЧНЫЕ.filter((L) => collapseLevel(L) || backRowLevel(L))).toEqual([]);
     expect(СО_СХЛОПЫВАНИЕМ.filter((L) => !collapseLevel(L))).toEqual([]);
+    expect(ТОЛЬКО_ВТОРОЙ_РЯД.filter((L) => collapseLevel(L) || !backRowLevel(L))).toEqual([]);
     expect(СО_СХЛОПЫВАНИЕМ.filter((L) => backRowLevel(L)).length).toBeGreaterThan(0);
   });
 
@@ -178,17 +181,17 @@ describe('сортировка: свободное место не пляшет'
    * трудность, только незаметнее — человек видит не «просторную доску», а
    * «полка приехала, а место всё равно осталось».
    */
-  it('🔴 со схлопыванием: выдано = запас + приедет из очереди + выйдет из-за спин', () => {
+  it('🔴 со схлопыванием: и со вторым рядом: выдано = запас + приедет из очереди', () => {
     const bad: string[] = [];
-    for (const L of СО_СХЛОПЫВАНИЕМ) {
+    for (const L of [...ТОЛЬКО_ВТОРОЙ_РЯД, ...СО_СХЛОПЫВАНИЕМ]) {
       const seen = new Set<string>();
       for (let k = 0; k < 20; k++) {
         const d = dealBoard(L, POOL);
         const spares = (d.cfg as unknown as { spares: number }).spares;
         const ждёт = (d.queue ?? []).length;
-        seen.add(`${d.freeNiches} = ${spares}+${ждёт}+${backRowCount(L)}`);
-        if (d.freeNiches !== spares + ждёт + backRowCount(L)) {
-          bad.push(`L${L}: выдано ${d.freeNiches}, а запас ${spares} + очередь ${ждёт} + задних ${backRowCount(L)}`);
+        seen.add(`${d.freeNiches} = ${spares}+${ждёт}`);
+        if (d.freeNiches !== spares + ждёт) {
+          bad.push(`L${L}: выдано ${d.freeNiches}, а запас ${spares} + очередь ${ждёт}`);
         }
       }
       // Пляска запрещена и здесь: одна ступень — один расклад по свободному месту.
@@ -202,7 +205,7 @@ describe('сортировка: свободное место не пляшет'
    * место обязано остаться — без него доска не разбирается вовсе.
    */
   it('🔴 свободные ниши есть, а не сведены в ноль ради постоянства', () => {
-    for (const L of [...ОБЫЧНЫЕ, ...СО_СХЛОПЫВАНИЕМ]) {
+    for (const L of [...ОБЫЧНЫЕ, ...ТОЛЬКО_ВТОРОЙ_РЯД, ...СО_СХЛОПЫВАНИЕМ]) {
       const d = dealBoard(L, POOL);
       expect(`L${L}: свободных ${d.freeNiches >= 2}`).toBe(`L${L}: свободных true`);
     }
@@ -213,15 +216,15 @@ describe('сортировка: свободное место не пляшет'
    * ниша, иначе его некуда собирать. Отсюда «шесть свободных» из жалобы и
    * невозможны: с пятого уровня годных ниш 7–8 при 5–6 типах.
    *
-   * На схлопывании потолок считается от того же `spares`, а не от выданных ниш:
+   * На схлопывании и со вторым рядом потолок считается от того же `spares`, а не от выданных ниш:
    * приехавшие полки займут разницу, и «сверх типов» останется ровно запас.
    */
   it('🔴 запас не превышает того, что остаётся сверх типов', () => {
-    for (const L of [...ОБЫЧНЫЕ, ...СО_СХЛОПЫВАНИЕМ]) {
+    for (const L of [...ОБЫЧНЫЕ, ...ТОЛЬКО_ВТОРОЙ_РЯД, ...СО_СХЛОПЫВАНИЕМ]) {
       const d = dealBoard(L, POOL);
       const c = d.cfg as unknown as { slots: number; types: number; spares: number; obst: { blocked: number; locked: number } };
       const usable = c.slots - c.obst.blocked - c.obst.locked;
-      const запас = collapseLevel(L) ? c.spares : d.freeNiches;
+      const запас = collapseLevel(L) || backRowLevel(L) ? c.spares : d.freeNiches;
       expect(`L${L}: ${запас} ≤ ${usable - c.types}`).toBe(`L${L}: ${Math.min(запас, usable - c.types)} ≤ ${usable - c.types}`);
     }
   });

@@ -29,7 +29,7 @@ void main() {
       expect(LevelRules.activeKey('corsi', 399), 'hold', reason: 'последний отрезок открыт');
     });
 
-    test('у всех 16 перенесённых игр с правилами таблица есть, всего 57 правил', () {
+    test('у всех 16 перенесённых игр с правилами таблица есть, всего 59 правил', () {
       const ported = [
         'goods_sort', 'math_sprint', 'mahjong', 'water_sort', 'memory_matrix', 'cpt',
         'digit_span', 'spatial_span', 'corsi', 'hanoi', 'stroop', 'word_pairs',
@@ -43,7 +43,9 @@ void main() {
         }
       }
       // 57 = 56 + «время на доску» маджонга с 29-го (02.10.2026, задача 7f81fbc6).
-      expect(keys.length, 57);
+      // 58 = 57 + «липкий товар» сортировки товаров с 20-го (24.12.2026).
+      // 59 = 58 + «Диски вразброс» Ханойской башни (24.12.2026).
+      expect(keys.length, 59);
     });
   });
 

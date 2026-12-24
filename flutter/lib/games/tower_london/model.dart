@@ -12,6 +12,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 /// Цвет шара: R, G, B и Y (четвёртый — с одиннадцатого уровня).
 typedef Peg = List<String>;
@@ -114,7 +115,37 @@ class TolLevelSet {
   TolLevel byLevel(int level) {
     if (levels.isEmpty) throw StateError('уровней нет');
     if (level <= levels.length) return levels[level - 1];
-    return levels.last;
+    return _beyond(level);
+  }
+
+  /// ДАЛЬШЕ КОНЦА ЛЕСТНИЦЫ — НОВЫЕ ЗАДАЧИ, А НЕ ТЕ ЖЕ ПЯТЬ.
+  ///
+  /// 🔴 До 24.12.2026 здесь стояло `levels.last`: с 26-го уровня человек решал один и тот же
+  /// набор без конца. Длиннее 27 ходов на трёх стержнях с восемью шарами задач нет (замер — в
+  /// `tool/export_tol_levels.dart`), поэтому трудность держится на трёх верхних ступенях, а
+  /// задачи меняются: порядок сдвигается, шары перекрашиваются. Правила цветов не различают,
+  /// и минимум ходов при перекраске остаётся точным.
+  TolLevel _beyond(int level) {
+    final top = min(3, levels.length);
+    final src = levels[levels.length - top + (level - levels.length - 1) % top];
+    final rnd = Random(level);
+    final pool = [...src.puzzles]..shuffle(rnd);
+    return TolLevel(
+      level: level,
+      targetMoves: src.targetMoves,
+      balls: src.balls,
+      puzzles: [for (final p in pool) _recolour(p, rnd)],
+    );
+  }
+
+  static TolPuzzle _recolour(TolPuzzle p, Random rnd) {
+    final from = p.start.pegs.expand((peg) => peg).toList();
+    final to = [...from]..shuffle(rnd);
+    TolState paint(TolState s) => TolState(
+          [for (final peg in s.pegs) [for (final ball in peg) to[from.indexOf(ball)]]],
+          [...s.caps],
+        );
+    return TolPuzzle(start: paint(p.start), goal: paint(p.goal), minMoves: p.minMoves, caps: p.caps);
   }
 
   /// Уровень с заданной длиной плана и числом шаров — для ШАГА ЗАРЯДКИ.
@@ -144,6 +175,9 @@ class TolLevelSet {
 /// Партия пройдена, если ЛИШНИХ ходов (сверх минимума, по всем задачам) не
 /// больше, чем задач. То есть в среднем не больше одного лишнего хода на задачу.
 bool tolPassed(int extraMoves, int rounds) => extraMoves <= rounds;
+
+/// Звёзды партии: без лишних ходов — три, до двух лишних на всю партию — две, дальше одна.
+int tolStars(int extraMoves) => extraMoves <= 0 ? 3 : (extraMoves <= 2 ? 2 : 1);
 
 /// Счёт партии — та же формула, что в вебе.
 int tolScore(int solved, int extraMoves, int errors, int seconds) {

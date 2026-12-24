@@ -59,7 +59,7 @@ describe('порог выведен из числа видов в пуле, а �
      * силуэта, различимых только оттенком этикетки. Различение оттенков
      * осталось в «Молочном», где оно и есть суть набора.
      */
-      .toEqual(['mix:34', 'food:6', 'drinks:8', 'toys:8', 'dairy:9', 'pets:12']);
+      .toEqual(['mix:34', 'food:11', 'drinks:8', 'toys:8', 'dairy:9', 'pets:12']);
   });
 
   /**
@@ -68,7 +68,7 @@ describe('порог выведен из числа видов в пуле, а �
    * раньше — ещё нет. Назначь порог числом «от балды» — любая из двух половин
    * покраснеет, потому что она считается из размера пула, а не из порога.
    */
-  it.each(['food', 'drinks', 'toys', 'dairy', 'pets'])('порог набора %s зажат размером его пула с обеих сторон', (key) => {
+  it.each(['drinks', 'toys', 'dairy', 'pets'])('порог набора %s зажат размером его пула с обеих сторон', (key) => {
     const P = GOOD_SET_POOL_SIZE(key);
     const L = setUnlockLevel(key);
     expect(`${key}: пул ${P}, порог ${L}, бюджет на пороге ${typeBudget(L)}, на уровень раньше ${typeBudget(L - 1)}`)
@@ -76,9 +76,15 @@ describe('порог выведен из числа видов в пуле, а �
   });
 
   it('порог каждого набора совпадает с чистым выводом poolBitesAt(размер пула)', () => {
-    const got = ['food', 'drinks', 'toys', 'dairy', 'pets'].map((k) => `${k}:${setUnlockLevel(k)}`);
-    const want = ['food', 'drinks', 'toys', 'dairy', 'pets'].map((k) => `${k}:${poolBitesAt(GOOD_SET_POOL_SIZE(k))}`);
+    const got = ['drinks', 'toys', 'dairy', 'pets'].map((k) => `${k}:${setUnlockLevel(k)}`);
+    const want = ['drinks', 'toys', 'dairy', 'pets'].map((k) => `${k}:${poolBitesAt(GOOD_SET_POOL_SIZE(k))}`);
     expect(got).toEqual(want);
+  });
+
+  it('🔴 «Еда» выросла до 11 видов, а открывается по-прежнему с шестого уровня', () => {
+    // Порог по одиннадцати видам уехал бы на L16 — набор отобрали бы у тех, кто в него играет.
+    expect(poolBitesAt(GOOD_SET_POOL_SIZE('food'))).toBe(16);
+    expect(setUnlockLevel('food')).toBe(6);
   });
 
   it('пороги — те самые, что дал замер', () => {
@@ -126,7 +132,7 @@ describe('до порога набор ничем не отличается, п�
     expect(bad).toEqual([]);
   });
 
-  it.each(['food', 'drinks', 'toys', 'dairy'])('%s с порога уже расходится с «Миксом» — набор перестал быть украшением', (key) => {
+  it.each(['drinks', 'toys', 'dairy'])('%s с порога уже расходится с «Миксом» — набор перестал быть украшением', (key) => {
     const P = GOOD_SET_POOL_SIZE(key);
     const from = setUnlockLevel(key);
     const bad: string[] = [];
@@ -154,6 +160,7 @@ describe('до порога набор ничем не отличается, п�
     for (const key of GOOD_SETS_KEYS) {
       const P = GOOD_SET_POOL_SIZE(key);
       const L = setUnlockLevel(key);
+      if (key === 'food') continue;      // порог держится прежним размером пула (`unlockPool`)
       if (L <= 1 || L > 500) continue;   // открыт сразу (mix) либо пул шире любой доски — порога нет
       // На пороге игра просит столько видов, сколько в наборе есть, — не больше.
       expect(`${key}: до порога ${typeBudget(L - 1)} ≤ ${P}`).toBe(`${key}: до порога ${typeBudget(L - 1)} ≤ ${P}`);
