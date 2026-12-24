@@ -27,6 +27,7 @@ import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/level_bank.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
 import 'package:psygames_flutter/games/sort_tubes/screen.dart';
+import 'package:psygames_flutter/games/sorting_hub/trail_siblings.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_credit.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_task.dart';
 import 'package:psygames_flutter/games/tower_london/board.dart';
@@ -952,7 +953,10 @@ void main() {
       );
       await state.set(kidsInputKey(state), 'tap');
       final catalog = (await t.runAsync(kind.load))!;
-      expect(catalog.take(steps.length).map((step) => step.id), steps.map((step) => step.taskId));
+      // Прежнее начало тропы — на своих местах; дописанное позже есть, но в конце.
+      final ids = [for (final step in catalog) step.id];
+      expect(ids.take(sortingTrailFirstEdition), steps.take(sortingTrailFirstEdition).map((step) => step.taskId));
+      expect(ids, containsAll(steps.map((step) => step.taskId)));
       final task = catalog.firstWhere((step) => step.preview!.route == route);
       final checkpoint = TrailCheckpoint.forTask(
         state, profile: profile, host: kind.host, id: task.id,

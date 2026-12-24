@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 
 import '../tool/sync_sorting_trail.dart';
 import '../tool/sync_trail_manifest.dart';
@@ -49,6 +53,21 @@ void main() {
       '${const JsonEncoder.withIndent('  ').convert({'version': 1, 'steps': rows})}\n',
       File(sortingTrailAsset).readAsStringSync(),
     );
+  });
+
+  test('новые шаги встают в конец всей тропы и не возвращают прошедшего дальше', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await L.load('ru');
+    await PuzzleModes.load();
+    final ids = [for (final step in await HubTrailKind.sorting.load()) step.id];
+    expect(ids.take(325), published.take(325).map((row) => row['taskId']));
+    // Места, опубликованные до 24.12.2026: первый и последний шаг второго списка.
+    expect(ids[325], 'sorting-native/v1/nut-sort/1');
+    expect(ids[589], 'sorting-native/v1/card-solitaire/20');
+    expect(ids.skip(ids.length - 6), [for (var level = 26; level <= 31; level++) 'tower-london/$level']);
+
+    final passed = {for (final id in ids.take(400)) id: 3};
+    expect(AuthoredTrailProgress.firstUnfinished(ids, passed), 400);
   });
 
   test(
