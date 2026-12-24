@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
@@ -65,9 +66,14 @@ void main() {
     await PuzzleModes.load();
     final ids = [for (final step in await HubTrailKind.sorting.load()) step.id];
     expect(ids.take(325), published.take(325).map((row) => row['taskId']));
-    // Места, опубликованные до 24.12.2026: первый и последний шаг второго списка.
+    // Все 590 мест, опубликованных до 24.12.2026: отпечаток снят с тропы, собранной
+    // из main 2a3ad9556. Переставил любой шаг — отпечаток другой.
     expect(ids[325], 'sorting-native/v1/nut-sort/1');
     expect(ids[589], 'sorting-native/v1/card-solitaire/20');
+    expect(
+      sha256.convert(utf8.encode(ids.take(590).join('\n'))).toString(),
+      '5d79c9c246b7697869013fa9f0341388a288a2a68859a384683d08dc1ef0211c',
+    );
     expect(ids.skip(ids.length - 6), [for (var level = 26; level <= 31; level++) 'tower-london/$level']);
 
     final passed = {for (final id in ids.take(400)) id: 3};
