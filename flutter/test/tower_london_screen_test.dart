@@ -74,7 +74,8 @@ void main() {
   testWidgets('🔴 ход ТАПОМ и отказ ПО ВМЕСТИМОСТИ считаются по-разному', (tester) async {
     await _boot(tester, state);
     await _tapMove(tester, 0, 2);   // третий стержень одноместный
-    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsNothing,
+        reason: 'галочка — за собранную задачу, а не за каждый ход');
     expect(_board(tester).state.pegs[2].length, 1, reason: 'первый шар туда влезает');
     await _tapMove(tester, 0, 2);   // а второй — уже нет
     expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
@@ -166,6 +167,9 @@ Future<void> _solveRound(WidgetTester tester) async {
     for (final m in path!) {
       await _tapMove(tester, m.from, m.to);
     }
+    // Собранная задача держится на экране вместе с галочкой, потом открывается следующая.
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
   }
 }
 

@@ -855,6 +855,11 @@ void main() {
           for (final move in solution) {
             await _tap(t, 'peg-${move.from}', 'peg-${move.to}');
           }
+          // Собранная задача держится на экране, потом открывается следующая.
+          if (round < rounds - 1) {
+            await t.pump(const Duration(milliseconds: 700));
+            await t.pump();
+          }
         }
       }
 

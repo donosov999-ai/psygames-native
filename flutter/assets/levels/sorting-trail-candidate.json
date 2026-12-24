@@ -2985,6 +2985,60 @@
         "skin": "cake"
       },
       "boardSha256": "b1c6c6beff63d60f296d3bcc8f82d7398073f9be423ba7ccddc75964f7560fbc"
+    },
+    {
+      "taskId": "tower-london/26",
+      "route": "/games/tower-london",
+      "gameLevel": 26,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "d6905dfd9f8bcb2b0ba154c6b6395edc00837bdb7a4f0f245b479905f8aac6b0"
+    },
+    {
+      "taskId": "tower-london/27",
+      "route": "/games/tower-london",
+      "gameLevel": 27,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "f313714c8c28b4ca2655853965b1f056212de122d7c76d0b4bb10d569af34d09"
+    },
+    {
+      "taskId": "tower-london/28",
+      "route": "/games/tower-london",
+      "gameLevel": 28,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "d0d8cc01d419d62e3206435d48f839e7a56d2d3ab6c4bebba0c5ec3d30ad6745"
+    },
+    {
+      "taskId": "tower-london/29",
+      "route": "/games/tower-london",
+      "gameLevel": 29,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "39237c12fef4e0ed4194099c358a1957b34e203c3abe4a12735779fc2ceb6b02"
+    },
+    {
+      "taskId": "tower-london/30",
+      "route": "/games/tower-london",
+      "gameLevel": 30,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "69cc4e3a582cbb0538046d1fee6b41b5f08d3a12c55547945969adfd02b0edb0"
+    },
+    {
+      "taskId": "tower-london/31",
+      "route": "/games/tower-london",
+      "gameLevel": 31,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "f07122d62beafab306ebaf92bf132da346a5a7e24fe11a36f83561fffc71aaf5"
     }
   ]
 }

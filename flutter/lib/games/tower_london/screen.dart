@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/app_haptics.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_shell.dart';
@@ -12,7 +13,6 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
-import '../../shell/board_solver.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
@@ -70,6 +70,9 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   bool _outcomeReady = false;
   bool _reviewing = false;
   int _attempt = 0;
+
+  /// Задача собрана, показываем это; следующая откроется сама. Ввод на это время закрыт.
+  bool _between = false;
   int _playedLevel = 1;
   late final _creditProfile = widget.state.activeProfile;
   final List<TolState> _history = [];
@@ -127,6 +130,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
     _round = 1;
     _extra = 0;
     _errors = 0;
+    _between = false;
     _done = false;
     _passed = false;
     _countedWin = false;
@@ -153,7 +157,11 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   }
 
   @override
-  Map<String, Object?>? authoredSnapshot() => _state == null || _done ? null : {
+  Map<String, Object?>? authoredSnapshot() => _state == null || _done ? null : _between ? {
+    // Ушли, пока показывали собранную задачу, — вернёмся сразу к следующей.
+    'round': _round + 1, 'extra': _extra, 'errors': _errors,
+    'board': _level!.puzzles[_round % _level!.puzzles.length].start.pegs, 'history': const <Object?>[],
+  } : {
     'round': _round, 'extra': _extra, 'errors': _errors, 'board': _state!.pegs,
     'history': [for (final s in _history) s.pegs],
     'selected': ?_sel,
@@ -206,6 +214,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
     var counted = false;
     if (_passed) {
       counted = await _ladder.win(
+        stars: tolStars(_extra),
         onConfirmedVictory: captureSortingVictory(
           context, state: widget.state, profile: _creditProfile,
           bank: SortingTrailBank.tower, actualLevel: _level!.level,
@@ -223,7 +232,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   }
 
   void _tapPeg(int i) {
-    if (_done) return;
+    if (_done || _between) return;
     setState(() {
       final st = _state!;
       if (_sel == null) {
@@ -242,6 +251,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   }
 
   void _move(int from, int to) {
+    if (_done || _between) return;
     final st = _state!;
     final after = st.move(from, to);
     if (after == null) {
@@ -251,27 +261,46 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
       saveAuthoredAttempt();
       return;
     }
-    unawaited(_answerFeedback.show('board', 'board'));
+    /*
+     * ✅ ГАЛОЧКА — ТОЛЬКО ЗА СОБРАННУЮ ЗАДАЧУ (отзыв 200a604c, 15.11.2026: «doesn't say if
+     * solved»). Раньше она вспыхивала на каждом ходе, а собранная доска тем же кадром
+     * сменялась следующей: понять, что задача решена, было нельзя.
+     */
+    final solved = after.key == _puzzle!.goal.key;
+    final shown = solved ? _answerFeedback.show('board', 'board') : null;
+    if (!solved) unawaited(AppHaptics(widget.state).hit());
     _history.add(st.copy());
     _moves += 1;
     _state = after;
-    if (after.key == _puzzle!.goal.key) {
+    if (solved) {
       final extra = _moves - _puzzle!.minMoves;
       _extra += extra > 0 ? extra : 0;
       if (_round >= _rounds) {
         _finish();
       } else {
-        _round += 1;
-        _startRound();
+        _between = true;
+        unawaited(_nextRound(_attempt, shown!));
       }
     }
+    saveAuthoredAttempt();
+  }
+
+  /// Собранная башня стоит на экране, пока держится галочка, потом — следующая задача.
+  Future<void> _nextRound(int attempt, Future<void> shown) async {
+    await shown;
+    if (!mounted || attempt != _attempt || !_between) return;
+    setState(() {
+      _between = false;
+      _round += 1;
+      _startRound();
+    });
     saveAuthoredAttempt();
   }
 
   bool get _trailOwnsOutcome => _done && TrailResultControl.primaryOf(context) != null;
 
   void _undo() {
-    if (_trailOwnsOutcome) return;
+    if (_trailOwnsOutcome || _between) return;
     if (_history.isEmpty) return;
     setState(() {
       if (_done) _reviewing = true;
@@ -283,14 +312,8 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   }
 
   /*
-   * 🔴 РАЗБОР БЕРЁТСЯ У ОБЩЕГО ПОИСКА, А НЕ ПИШЕТСЯ ЗДЕСЬ.
-   *
-   * Вся связь игры с разбором — `TolPuzzleAdapter`: снимок, ходы, «применить»,
-   * «решено». Эти четыре вещи у `TolState` уже были — они нужны самой игре.
-   *
-   * ⚠️ ЦЕЛЬ У БАШЕН СВОЯ У КАЖДОЙ ЗАДАЧИ, а не встроена в правила, как у ханоя.
-   * Поэтому она передаётся адаптеру параметром: иначе разбор решал бы не ту
-   * задачу, что показана человеку.
+   * 🔴 ШАГИ РАЗБОРА — ИЗ [tolRoute], А НЕ ИЗ ОБЩЕГО ПЕРЕБОРА: тот сдаётся на 120 000
+   * положений, а у восьми шаров их 604 800. Плеер и вид шагов — по-прежнему общие.
    */
   /// ⚠️ Название одной строкой на весь экран: второй литерал был бы вторым местом,
   /// где его переводить, и первым, где забудут.
@@ -300,9 +323,12 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
     final from = _state;
     final puzzle = _puzzle;
     if (from == null || puzzle == null) return;
-    final game = TolPuzzleAdapter(puzzle.goal.key);
-    final steps = await BoardLesson(game, from).steps();
-    if (!mounted || steps.isEmpty) return;
+    var at = from;
+    final steps = [
+      for (final move in tolRoute(from, puzzle.goal))
+        LessonStep(payload: (move: move, after: at = at.move(move.from, move.to)!)),
+    ];
+    if (steps.isEmpty) return;
     LessonUsed.mark();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
@@ -388,7 +414,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
         ),
       ),
       auxRow: AuxBar(children: [
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty || _trailOwnsOutcome ? null : _undo),
+        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty || _trailOwnsOutcome || _between ? null : _undo),
         if (!_trailOwnsOutcome)
           AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
@@ -396,7 +422,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
       pauseActions: [
         if (!_trailOwnsOutcome)
           PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        if (_history.isNotEmpty && !_trailOwnsOutcome)
+        if (_history.isNotEmpty && !_trailOwnsOutcome && !_between)
           PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
       ],
     );
