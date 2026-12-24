@@ -56,14 +56,103 @@ int hanoiStars(int moves, int min) {
   return 1;
 }
 
-/// Уровень: сначала растут диски на трёх стержнях, потом появляется четвёртый и
-/// пятый — новый стержень это новый вызов (решение резко короче), после чего
-/// снова растут диски.
-({int discs, int pegs}) levelParams(int level) {
-  if (level <= 4) return (discs: 2 + level, pegs: 3);
-  if (level <= 9) return (discs: level < 9 ? level : 9, pegs: 4);
-  final d = level - 1;
-  return (discs: d < 12 ? d : 12, pegs: 5);
+/// Расклад уровня: диски, стержни и минимум ходов. [scattered] — диски уже
+/// разложены по стержням, а не стоят башней на первом.
+typedef HanoiLevel = ({int discs, int pegs, int minimum, bool scattered});
+
+HanoiLevel _tower(int discs, int pegs) =>
+    (discs: discs, pegs: pegs, minimum: frameStewart(discs, pegs), scattered: false);
+
+int _bits(int v) {
+  var n = 0;
+  for (var x = v; x > 0; x >>= 1) {
+    n += x & 1;
+  }
+  return n;
+}
+
+/// ЛЕСТНИЦА: КАЖДЫЙ УРОВЕНЬ ТРЕБУЕТ БОЛЬШЕ ХОДОВ, ЧЕМ ПРЕДЫДУЩИЙ.
+///
+/// 🔴 ПОВОД (отзыв d0df6377, 24.12.2026, L31: «why does it stop at 12 with no adding
+/// difficulty?»). Прежняя раздача с 13-го уровня была одной и той же доской (12 дисков,
+/// 5 стержней, 47 ходов), а раньше проваливалась дважды: L4 — 63 хода, L5 — 13; L9 — 41,
+/// L10 — 27. Новый стержень считался «новым вызовом», но на деле облегчал уровень.
+///
+/// Сначала полные башни по возрастанию минимума, дальше — три стержня и диски, уже
+/// разложенные вперемешку. Минимум для такой доски известен точно ([scatteredMinimum]),
+/// поэтому звёзды и счёт остаются честными.
+///
+/// ⚠️ Полных башен больше 12 дисков нет намеренно: на пяти стержнях телефона соседние
+/// диски отличались бы по ширине меньше чем на 3 точки.
+final List<HanoiLevel> hanoiLadder = () {
+  final out = <HanoiLevel>[
+    for (final (discs, pegs) in const [
+      (3, 3), (4, 3), (6, 4), (7, 4), (5, 3), (8, 4),
+      (11, 5), (9, 4), (12, 5), (10, 4), (6, 3), (11, 4), (12, 4),
+    ])
+      _tower(discs, pegs),
+    // Меньше четырёх единиц в записи минимума — почти собранная башня, а не россыпь.
+    for (var m = 66; m < 256; m += 1)
+      if (_bits(m) >= 4 && m != 81) (discs: m < 128 ? 7 : 8, pegs: 3, minimum: m, scattered: true),
+  ];
+  return out..sort((a, b) => a.minimum.compareTo(b.minimum));
+}();
+
+/// Сколько последних ступеней ходит по кругу после конца лестницы.
+const int _tailCycle = 40;
+
+/// Раздача уровня. Дальше конца лестницы — её последние ступени по кругу, но с другой
+/// раскладкой дисков: одинаковых уровней подряд нет.
+HanoiLevel levelParams(int level) {
+  final i = level < 1 ? 0 : level - 1;
+  final n = hanoiLadder.length;
+  return hanoiLadder[i < n ? i : n - _tailCycle + (i - n) % _tailCycle];
+}
+
+/// Сколько дисков считается освоенным — предел для шага зарядки (там всегда три стержня).
+///
+/// ⚠️ ОТДЕЛЬНО ОТ ЛЕСТНИЦЫ: на 3-м уровне шесть дисков, но на ЧЕТЫРЁХ стержнях (17 ходов).
+/// Шаг зарядки с шестью дисками на трёх — это 63 хода, новичку рано.
+int masteredDiscs(int level) {
+  if (level <= 4) return 2 + (level < 1 ? 1 : level);
+  if (level <= 9) return level;
+  return level - 1 < 12 ? level - 1 : 12;
+}
+
+/// Точный минимум ходов до «всё на последнем стержне» из ЛЮБОЙ расстановки на трёх
+/// стержнях. Идём от самого большого диска: стоит не там, куда надо, — один ход его
+/// самого и 2^k − 1 ходов башни из k меньших, которую сперва надо собрать на третьем стержне.
+int scatteredMinimum(HanoiState s) {
+  assert(s.pegs.length == 3, 'формула верна только для трёх стержней');
+  var target = 2, total = 0;
+  for (var disc = s.discs; disc >= 1; disc -= 1) {
+    final at = s.pegs.indexWhere((p) => p.contains(disc));
+    if (at == target) continue;
+    total += 1 << (disc - 1);
+    target = 3 - at - target;
+  }
+  return total;
+}
+
+/// Расстановка с заданным минимумом ходов: та же формула в обратную сторону. Единица в
+/// записи [minimum] — диск не на своём месте (на каком из двух чужих, решает [seed]).
+HanoiState _scatter(int discs, int minimum, int seed) {
+  final pegs = [<int>[], <int>[], <int>[]];
+  var target = 2;
+  var rnd = (seed * 2654435761) & 0x7fffffff;
+  for (var disc = discs; disc >= 1; disc -= 1) {
+    if (minimum & (1 << (disc - 1)) == 0) {
+      pegs[target].add(disc);
+      continue;
+    }
+    rnd = (rnd * 1103515245 + 12345) & 0x7fffffff;
+    final at = (target + 1 + ((rnd >> 16) & 1)) % 3;
+    pegs[at].add(disc);
+    target = 3 - at - target;
+  }
+  // Все диски на первом стержне — это обычная башня: меняем место самого маленького.
+  if (pegs[0].length == discs) pegs[target == 1 ? 2 : 1].add(pegs[0].removeLast());
+  return HanoiState(pegs, discs);
 }
 
 /// Стержни: снизу вверх, число — размер диска (больше = шире).
@@ -72,7 +161,7 @@ class HanoiState {
 
   factory HanoiState.start(int level) {
     final p = levelParams(level);
-    return HanoiState.ofDiscs(p.discs, p.pegs);
+    return p.scattered ? _scatter(p.discs, p.minimum, level) : HanoiState.ofDiscs(p.discs, p.pegs);
   }
 
   /// Доска из заданного числа дисков и стержней — МИНУЯ лестницу.
@@ -90,6 +179,10 @@ class HanoiState {
 
   final List<List<int>> pegs;
   final int discs;
+
+  /// Минимум ходов, если партия НАЧИНАЕТСЯ с этой доски. Спрашивать только у стартовой
+  /// расстановки: на четырёх и пяти стержнях формула знает лишь полную башню.
+  int get minimumFromStart => pegs.length == 3 ? scatteredMinimum(this) : frameStewart(discs, pegs.length);
 
   HanoiState copy() => HanoiState(pegs.map((p) => [...p]).toList(), discs);
 

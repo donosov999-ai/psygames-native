@@ -11,7 +11,6 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
-import '../../shell/board_solver.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/shared_state.dart';
@@ -97,17 +96,12 @@ class _HanoiScreenState extends State<HanoiScreen> {
     });
   }
 
-  /// Один ход того же решения, что у разбора (`HanoiPuzzle` + `BoardSolver`).
-  /// Предел положений меньше, чем у разбора: подсказка зовётся на нажатии и не
-  /// должна подвешивать экран на крупных башнях. Не нашлось — открываем разбор.
+  /// Один ход того же решения, что у разбора ([hanoiRoute]).
   void _showHint() {
     final board = _board;
     if (board == null || _won) return;
-    final route = BoardSolver.solve(const HanoiPuzzle(), board, maxStates: 20000);
-    if (route.isEmpty) {
-      _openLesson();
-      return;
-    }
+    final route = hanoiRoute(board);
+    if (route.isEmpty) return;
     setState(() {
       _sel = null;
       _hint = route.first;
@@ -118,6 +112,9 @@ class _HanoiScreenState extends State<HanoiScreen> {
   HanoiState? _board;
   int? _sel;
   int _moves = 0;
+
+  /// Минимум ходов — от СТАРТОВОЙ доски партии: по текущей его не восстановить.
+  int _minimum = 0;
   int _errors = 0;
   bool _won = false;
   // Undo keeps this attempt's claimed result; only a new deal resets it.
@@ -206,7 +203,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
     if (want <= 0) return null;
     return capPresetByLevel(
       want: want,
-      atLevel: levelParams(_playedLevel).discs,
+      atLevel: masteredDiscs(_playedLevel),
       atTop: _playedLevel >= 15,
     );
   }
@@ -219,6 +216,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
     _playedLevel = level ?? _ladder.level;
     final preset = _presetDiscs();
     _board = preset != null ? HanoiState.ofDiscs(preset, 3) : HanoiState.start(_playedLevel);
+    _minimum = _board!.minimumFromStart;
     _sel = null;
     _moves = 0;
     _errors = 0;
@@ -237,8 +235,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
     _saveTrail();
   }
 
-  String _moveScore(HanoiState board) =>
-      '${L.t('hud_moves')}: $_moves / ${frameStewart(board.discs, board.pegs.length)}';
+  String get _moveScore => '${L.t('hud_moves')}: $_moves / $_minimum';
 
   SavedLevelWin? get _guestBoardWin => _won ? LevelResult.authoredBoardWin(context, _ladder) : null;
 
@@ -251,7 +248,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
       final counted = await (_resultFuture ??= _ladder.win());
       if (!mounted || generation != _generation || !_won) return;
       final mayContinue = await LevelResult.presentSavedBoardWin(
-        context, _ladder, counted: counted, score: _moveScore(_board!),
+        context, _ladder, counted: counted, score: _moveScore,
       );
       if (!mayContinue) return;
       if (!mounted || generation != _generation || !_won) return;
@@ -307,7 +304,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
       _won = true;
       _idle?.cancel();
       if (_trail case final trail?) {
-        _resultFuture = _recordTrailWin(trail, after);
+        _resultFuture = _recordTrailWin(trail);
       }
       _scheduleNext();
     } else {
@@ -316,9 +313,8 @@ class _HanoiScreenState extends State<HanoiScreen> {
     }
   }
 
-  Future<bool> _recordTrailWin(TrailCheckpoint trail, HanoiState board) async {
-    final minimum = frameStewart(board.discs, board.pegs.length);
-    final counted = await _ladder.win(errors: _errors, stars: hanoiStars(_moves, minimum));
+  Future<bool> _recordTrailWin(TrailCheckpoint trail) async {
+    final counted = await _ladder.win(errors: _errors, stars: hanoiStars(_moves, _minimum));
     await trail.clear();
     return counted;
   }
@@ -341,11 +337,9 @@ class _HanoiScreenState extends State<HanoiScreen> {
   }
 
   /*
-   * 🔴 РАЗБОР БЕРЁТСЯ У ОБЩЕГО РЕШАТЕЛЯ, А НЕ ПИШЕТСЯ ЗДЕСЬ.
-   *
-   * Вся связь игры с разбором — `HanoiPuzzle`: снимок положения, законные ходы,
-   * «применить», «решено». Эти четыре вещи у `HanoiState` уже были, потому что
-   * нужны самой игре. Ни строки про правила ханоя в разборе нет.
+   * 🔴 ШАГИ РАЗБОРА — ИЗ [hanoiRoute], А НЕ ПЕРЕБОРОМ. Общий решатель сдаётся на 9
+   * дисках при 4 стержнях (262 144 положения при потолке 120 000), и кнопка разбора на
+   * больших башнях не делала ничего. Плеер и вид шагов — по-прежнему общие.
    *
    * ⚠️ Партия после разбора в уровень не засчитывается (`LessonUsed.mark`):
    * решение показали, и мерить по нему человека нечестно.
@@ -363,8 +357,11 @@ class _HanoiScreenState extends State<HanoiScreen> {
   Future<void> _openLesson() async {
     final from = _board;
     if (from == null) return;
-    final steps = await BoardLesson(const HanoiPuzzle(), from).steps();
-    if (!mounted || steps.isEmpty) return;
+    var at = from;
+    final steps = [
+      for (final move in hanoiRoute(from)) LessonStep(payload: (move: move, after: at = at.move(move.from, move.to)!)),
+    ];
+    if (steps.isEmpty) return;
     LessonUsed.mark();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
@@ -400,7 +397,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
     // Пока пресета не было, копии совпадали; с шагом зарядки доска приходит
     // мимо лестницы, и шапка показывала бы ЧУЖИЕ диски и чужой минимум ходов
     // при верной доске на экране.
-    final min = frameStewart(board.discs, board.pegs.length);
+    final min = _minimum;
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -522,7 +519,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
       ]),
       toolbar: _won
           ? LevelResult.pendingBoard(
-              score: _moveScore(board),
+              score: _moveScore,
               authoredWin: _guestBoardWin,
               titleKey: const ValueKey('hanoi-result'),
               confirm: _nextPending ? null : _next,

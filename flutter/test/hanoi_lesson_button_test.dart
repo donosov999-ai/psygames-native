@@ -34,4 +34,17 @@ void main() {
     expect(find.textContaining('Шаг 1 из'), findsOneWidget);
     expect(LessonUsed.inRound, isTrue, reason: 'партия после разбора обязана перестать быть зачётной');
   });
+
+  testWidgets('🔴 разбор открывается и на большой башне, где перебор сдавался', (tester) async {
+    // L12 — 11 дисков на 4 стержнях: 4¹¹ положений при потолке перебора 120 000.
+    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48', 'psygames_hanoi_level_nzt48': '12', 'psygames_rulehint_hanoi_pegs4': '1'});
+    final state = await SharedState.open();
+    await tester.pumpWidget(MaterialApp(home: HanoiScreen(state: state)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('Шаг 1 из 65'), findsOneWidget);
+  });
 }
