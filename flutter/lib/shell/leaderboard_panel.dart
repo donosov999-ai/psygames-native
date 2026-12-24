@@ -531,7 +531,7 @@ class _RankLine extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              row.me ? L.t('ranksYou') : row.name.replaceAll('_', ' '),
+              row.me ? L.t('pairsDuelYou') : row.name.replaceAll('_', ' '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 16, fontWeight: row.me ? FontWeight.w800 : FontWeight.w600, color: web.text),

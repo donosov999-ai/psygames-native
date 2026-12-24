@@ -2979,7 +2979,6 @@ const t: Record<string, string> = {
   "ranksInvite": "邀请好友",
   "ranksEmpty": "这里还没有其他人。",
   "ranksOffline": "无法连接服务器。您的纪录已保存在本设备上。",
-  "ranksYou": "您",
   "friendsMyCode": "你的邀请码",
   "friendsMyCodeHint": "把这串码念给别人听，或者直接给对方看。谁在自己那边输入，谁就进入你的圈子，你也会进入他的圈子：这条连接永远是双向的。",
   "friendsCodeOffline": "没拿到邀请码——服务器没有回应。它并没有丢：等有网络时再来看看。",

@@ -2979,7 +2979,6 @@ const t: Record<string, string> = {
   "ranksInvite": "Convidar um amigo",
   "ranksEmpty": "Ainda não há mais ninguém aqui.",
   "ranksOffline": "Sem ligação ao servidor. Seu recorde está salvo neste dispositivo.",
-  "ranksYou": "Você",
   "friendsMyCode": "Seu código de convite",
   "friendsMyCodeHint": "Dite ou mostre este código. Quem digitar entra no seu círculo, e você no dele: o vínculo vale sempre para os dois.",
   "friendsCodeOffline": "O código não chegou — o servidor não respondeu. Ele não se perdeu: volte aqui quando tiver conexão.",

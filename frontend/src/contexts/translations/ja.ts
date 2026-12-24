@@ -2973,7 +2973,6 @@ const t: Record<string, string> = {
   "ranksInvite": "フレンドを招待",
   "ranksEmpty": "まだほかの人はいません。",
   "ranksOffline": "サーバーに接続できません。記録はこの端末に保存されています。",
-  "ranksYou": "あなた",
   "friendsMyCode": "あなたの招待コード",
   "friendsMyCodeHint": "このコードを読み上げるか、そのまま見せてください。相手が入力すると、その人はあなたの輪に入り、あなたも相手の輪に入ります。つながりは必ず両方向です。",
   "friendsCodeOffline": "コードを受け取れませんでした——サーバーが応答しません。消えたわけではありません。通信できるときにまた開いてください。",

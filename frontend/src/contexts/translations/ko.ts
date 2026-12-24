@@ -2974,7 +2974,6 @@ const t: Record<string, string> = {
   "ranksInvite": "친구 초대",
   "ranksEmpty": "아직 다른 사람이 없습니다.",
   "ranksOffline": "서버에 연결할 수 없습니다. 기록은 이 기기에 저장되어 있습니다.",
-  "ranksYou": "나",
   "friendsMyCode": "내 초대 코드",
   "friendsMyCodeHint": "이 코드를 불러 주거나 화면을 보여 주세요. 상대가 입력하면 그 사람이 내 서클에 들어오고, 나도 상대의 서클에 들어갑니다. 연결은 언제나 양방향입니다.",
   "friendsCodeOffline": "코드를 받지 못했습니다 — 서버가 응답하지 않았어요. 사라진 건 아니니 연결이 되면 다시 열어 보세요.",
