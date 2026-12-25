@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'arcade_announcer.dart';
 import 'game_clock.dart';
 import 'l10n.dart';
 import 'lesson.dart';
@@ -63,11 +64,16 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   /// Разбор открыт ПОВЕРХ партии: пока он на экране, часы партии стоят (задача 430d1299).
   /// Свой таймер плеера — обычный `Timer`: он листает шаги разбора, а не партию.
   VoidCallback? _releaseGame;
+  ArcadeAnnouncer? _voice;
 
   @override
   void initState() {
     super.initState();
     _releaseGame = holdGame();
+    if (!widget.staticNote) {
+      _voice = ArcadeAnnouncerHost.of(context);
+      _voice?.lessonStart();
+    }
     _arm();
   }
 
@@ -75,6 +81,8 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   void dispose() {
     _timer?.cancel();
     _releaseGame?.call();
+    // Закрыл разбор — его слова не догоняют человека в партии.
+    _voice?.stop();
     super.dispose();
   }
 
@@ -87,10 +95,12 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   }
 
   void _go(int to) {
+    final ended = _index < widget.steps.length && to >= widget.steps.length;
     setState(() {
       _index = to.clamp(0, widget.steps.length);
       if (_index >= widget.steps.length) _playing = false;
     });
+    if (ended) _voice?.lessonEnd();
     _arm();
   }
 

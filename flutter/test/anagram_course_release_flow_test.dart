@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/anagrams/course/runtime.dart';
 import 'package:psygames_flutter/games/anagrams/course/screen.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
@@ -13,10 +14,10 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Voice implements ArcadeVoicePlayer {
-  final calls = <(ArcadeCue, double)>[];
+  final calls = <(VoiceClip, double)>[];
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -42,6 +43,7 @@ void main() {
         t.view.devicePixelRatio = 1;
         addTearDown(t.view.reset);
         SharedPreferences.setMockInitialValues({
+          'psygames_voice_style': 'arcade',
           'language': 'ru',
           'psygames_volume': '80',
         });
@@ -112,7 +114,7 @@ void main() {
         baseLanguage: 'ru',
         targetLanguage: 'ru',
       );
-      SharedPreferences.setMockInitialValues({'language': 'ru'});
+      SharedPreferences.setMockInitialValues({'psygames_voice_style': 'arcade', 'language': 'ru'});
       final state = await SharedState.open();
       await L.load('ru');
       final voice = _Voice();

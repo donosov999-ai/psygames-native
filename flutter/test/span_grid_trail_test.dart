@@ -26,6 +26,7 @@ import 'package:psygames_flutter/games/spatial_span/screen.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
@@ -61,11 +62,11 @@ Future<SharedState> _openPublishedCampaign() async {
 }
 
 class _VoiceSpy implements ArcadeVoicePlayer {
-  final cues = <ArcadeCue>[];
+  final cues = <VoiceClip>[];
 
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -211,6 +212,7 @@ void main() {
           ..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync()))))
         .load();
     SharedPreferences.setMockInitialValues({
+      'psygames_voice_style': 'arcade',
       'language': 'ru',
       'psygames_active_profile': 'nzt48',
     });
@@ -274,6 +276,7 @@ void main() {
         const personalLevel = 'psygames_memory_matrix_level___shared__';
         const personalStars = 'psygames_memory_matrix_stars___shared__';
         SharedPreferences.setMockInitialValues({
+          'psygames_voice_style': 'arcade',
           'psygames_active_profile': 'nzt48',
           if (returning) personalLevel: '21',
           if (returning) personalStars: '{"20":2}',
@@ -449,6 +452,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      'psygames_voice_style': 'arcade',
       'psygames_memory_matrix_level___shared__': '21',
       'psygames_span_grid_trail_level___shared__': '1',
     });
@@ -534,7 +538,7 @@ void main() {
       const id = 'matrix/sequential/1';
       const key = 'psygames_span_grid_trail_level___shared__';
       final position = spanTrailMap.indexOf(id) + 1;
-      SharedPreferences.setMockInitialValues({key: '$position'});
+      SharedPreferences.setMockInitialValues({'psygames_voice_style': 'arcade', key: '$position'});
       final state = await _openPublishedCampaign();
       final resolver = LevelTransition.resolve;
       final previousClock = gameWallMs;
@@ -628,6 +632,7 @@ void main() {
   ) async {
     final index = spanTrailMap.indexOf('picture-pairs/pictures/2/1');
     SharedPreferences.setMockInitialValues({
+      'psygames_voice_style': 'arcade',
       'psygames_span_grid_trail_level___shared__': '${index + 1}',
     });
     final state = await _openPublishedCampaign();
@@ -690,6 +695,7 @@ void main() {
       const personal = 'psygames_quick_count_level___shared__';
       final position = spanTrailMap.indexOf('quick-count/grid/1') + 1;
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': 'nzt48',
         level: '$position',
         personal: '21',
@@ -811,6 +817,7 @@ void main() {
     ) async {
       final index = spanTrailMap.indexOf('corsi/${layout.name}/1');
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_span_grid_trail_level___shared__': '${index + 1}',
         'psygames_corsi_layout___shared__': layout == CorsiLayout.grid
             ? 'classic'
@@ -846,6 +853,7 @@ void main() {
       const personal = 'psygames_corsi_grid_level___shared__';
       final position = spanTrailMap.indexOf(id) + 1;
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': 'nzt48',
         level: '$position',
         personal: '11',
@@ -985,7 +993,7 @@ void main() {
     const map = 'psygames_span_grid_trail_level___shared__';
     const personal = 'psygames_spatial_span_level___shared__';
     final position = spanTrailMap.indexOf(id) + 1;
-    SharedPreferences.setMockInitialValues({map: '$position', personal: '9'});
+    SharedPreferences.setMockInitialValues({'psygames_voice_style': 'arcade', map: '$position', personal: '9'});
     final state = await _openPublishedCampaign();
     final resolver = LevelTransition.resolve;
     final priorClock = gameWallMs;
@@ -1096,6 +1104,7 @@ void main() {
       const progress = 'psygames_span_grid_trail_level___shared__';
       const personal = 'psygames_n_back_level___shared__';
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         progress: '$position',
         personal: '22',
       });
@@ -1244,6 +1253,7 @@ void main() {
     const map = Key('level-advance-trail');
     final position = spanTrailMap.indexOf('targets/field/1') + 1;
     SharedPreferences.setMockInitialValues({
+      'psygames_voice_style': 'arcade',
       'psygames_active_profile': 'nzt48',
       'psygames_arcade_announcer_enabled': 'true',
       'psygames_sound_enabled': 'true',
@@ -1253,7 +1263,7 @@ void main() {
     });
     final state = await _openPublishedCampaign();
     final voice = _VoiceSpy();
-    List<ArcadeCue> outcomes() => voice.cues
+    List<VoiceClip> outcomes() => voice.cues
         .where(
           (cue) => cue == ArcadeCue.playerWins || cue == ArcadeCue.roundLost,
         )
@@ -1395,6 +1405,7 @@ void main() {
       const resumeId = 'span_grid_targets_joker_1';
       final position = spanTrailMap.indexOf('targets/joker/1') + 1;
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': 'nzt48',
         level: '$position',
       });
@@ -1474,7 +1485,7 @@ void main() {
     (t) async {
       const level = 'psygames_span_grid_trail_level___shared__';
       final position = spanTrailMap.indexOf('targets/field/1') + 1;
-      SharedPreferences.setMockInitialValues({level: '$position'});
+      SharedPreferences.setMockInitialValues({'psygames_voice_style': 'arcade', level: '$position'});
       final state = await _openPublishedCampaign();
       final checkpoint = ResumeStore(state, 'span_grid_targets_field_1', 1);
       final resolver = LevelTransition.resolve;

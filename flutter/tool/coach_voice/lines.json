@@ -1,0 +1,338 @@
+{
+ "win": {
+  "mood": "Sincerely pleased, energetic.",
+  "ru": [
+   "Есть! Уровень твой.",
+   "Готово. Идём дальше!",
+   "Отличная работа!",
+   "Получилось! Следующий ждёт.",
+   "Вот так! Уровень взят.",
+   "Чистая работа мысли.",
+   "Здорово! Ещё один позади.",
+   "Да! Именно так.",
+   "Уровень пройден. Хороший темп!",
+   "Красиво решено!"
+  ],
+  "en": [
+   "Yes! The level is yours.",
+   "Done. On we go!",
+   "Great work!",
+   "You did it! The next one is waiting.",
+   "That's it! Level complete.",
+   "Pure brainwork.",
+   "Nice! Another one behind you.",
+   "Yes! Exactly like that.",
+   "Level cleared. Good pace!",
+   "Beautifully solved!"
+  ]
+ },
+ "flawless": {
+  "mood": "Impressed and delighted.",
+  "ru": [
+   "Ни одной ошибки!",
+   "Безупречно!",
+   "Идеально. Придраться не к чему.",
+   "Чисто от начала до конца.",
+   "Ноль ошибок. Вот это внимание!",
+   "Точность на высоте!"
+  ],
+  "en": [
+   "Not a single mistake!",
+   "Flawless!",
+   "Perfect. Nothing to improve.",
+   "Clean from start to finish.",
+   "Zero mistakes. What focus!",
+   "Top-notch accuracy!"
+  ]
+ },
+ "comeback": {
+  "mood": "Proud, relieved, warm.",
+  "ru": [
+   "Вот оно! Упорство сработало.",
+   "Не с первого раза, зато получилось!",
+   "А вот теперь — да!",
+   "Уровень сопротивлялся, но сдался.",
+   "Ещё одна попытка решила всё.",
+   "Вот что значит не бросать."
+  ],
+  "en": [
+   "There it is! Persistence paid off.",
+   "Not on the first try, but you got it!",
+   "Now that's a yes!",
+   "The level put up a fight, but it gave in.",
+   "One more try made all the difference.",
+   "That's what not giving up looks like."
+  ]
+ },
+ "record": {
+  "mood": "Excited, celebrating.",
+  "ru": [
+   "Новый рекорд!",
+   "Это твой лучший результат!",
+   "Рекорд побит. Так держать!",
+   "Так хорошо ещё не было!",
+   "Планка поднята выше!"
+  ],
+  "en": [
+   "New record!",
+   "That's your best result yet!",
+   "Record broken. Keep it up!",
+   "Your best one so far!",
+   "You've raised the bar!"
+  ]
+ },
+ "trail-step": {
+  "mood": "Inviting, light.",
+  "ru": [
+   "Тропа продолжается!",
+   "Ещё один шаг по тропе.",
+   "Дорога открыта!",
+   "Шаг за шагом. Отличный путь!",
+   "Впереди новая игра. Посмотрим?"
+  ],
+  "en": [
+   "The trail goes on!",
+   "One more step along the trail.",
+   "The way is open!",
+   "Step by step. A great journey!",
+   "A new game ahead. Shall we take a look?"
+  ]
+ },
+ "win-kids": {
+  "mood": "Playful and joyful, speaking to a small child.",
+  "ru": [
+   "Ура! Получилось!",
+   "Вот это да!",
+   "Молодец!",
+   "Ух ты, как здорово!",
+   "Супер! Давай ещё!",
+   "Победа! Хлопаем!",
+   "Умница!",
+   "Всё верно! Идём дальше!"
+  ],
+  "en": [
+   "Hooray! You did it!",
+   "Wow!",
+   "Well done!",
+   "Oh, that's great!",
+   "Super! Let's do another!",
+   "You win! Clap, clap!",
+   "So clever!",
+   "All correct! On we go!"
+  ]
+ },
+ "lose": {
+  "mood": "Calm, kind and encouraging, not sad.",
+  "ru": [
+   "Не в этот раз. Попробуем ещё?",
+   "Бывает. Следующая попытка будет точнее.",
+   "Пока не вышло. Не спеши.",
+   "Уровень непростой. Ещё разок?",
+   "Ошибка тоже тренировка.",
+   "Ничего страшного. Начнём заново.",
+   "Теперь видно, где сложно. Это уже полдела.",
+   "Сделай вдох и попробуй снова."
+  ],
+  "en": [
+   "Not this time. Shall we try again?",
+   "It happens. The next try will be sharper.",
+   "Not yet. Take your time.",
+   "This one is tricky. One more go?",
+   "Mistakes are training too.",
+   "No problem. Let's start over.",
+   "Now you know where the hard part is. That's half the job.",
+   "Take a breath and try again."
+  ]
+ },
+ "struggle": {
+  "mood": "Gentle, supportive, unhurried.",
+  "ru": [
+   "Крепкий орешек. Загляни в обучение.",
+   "Можно сделать паузу и вернуться позже.",
+   "Попробуй уровень полегче, а сюда вернёмся.",
+   "Подсказка тоже честный способ.",
+   "Сложно, значит, мозг работает.",
+   "Смени игру на время. Свежий взгляд поможет."
+  ],
+  "en": [
+   "A tough nut. Take a look at the tutorial.",
+   "You can take a break and come back later.",
+   "Try an easier level, and we'll return to this one.",
+   "Using a hint is fair play.",
+   "If it's hard, your brain is working.",
+   "Switch games for a while. Fresh eyes help."
+  ]
+ },
+ "time-up": {
+  "mood": "Light, sympathetic.",
+  "ru": [
+   "Время вышло. Ещё раз?",
+   "Чуть-чуть не хватило времени.",
+   "Время кончилось, но ход мысли верный.",
+   "Часы победили. Возьмём реванш?"
+  ],
+  "en": [
+   "Time's up. Once more?",
+   "Just a little short on time.",
+   "Time ran out, but keep that line of thought.",
+   "The clock won. Rematch?"
+  ]
+ },
+ "almost": {
+  "mood": "Rooting for the player.",
+  "ru": [
+   "Совсем чуть-чуть не хватило!",
+   "Почти! Ещё одна попытка.",
+   "Так близко! Давай ещё раз.",
+   "Ещё немного, и уровень твой."
+  ],
+  "en": [
+   "So very close!",
+   "Almost! One more try.",
+   "That close! Let's go again.",
+   "A little more and the level is yours."
+  ]
+ },
+ "session-start": {
+  "mood": "Friendly greeting.",
+  "ru": [
+   "Привет! Начнём?",
+   "Рад встрече. Разомнём голову?",
+   "Пара минут, и мозг проснётся.",
+   "Начнём с простого.",
+   "Хорошее время для игры.",
+   "Готовность номер один. Поехали!"
+  ],
+  "en": [
+   "Hi! Shall we start?",
+   "Good to see you. Shall we warm up the brain?",
+   "A couple of minutes and your brain is awake.",
+   "Let's start with something simple.",
+   "A good time to play.",
+   "All set. Let's go!"
+  ]
+ },
+ "streak": {
+  "mood": "Warm, approving.",
+  "ru": [
+   "Серия продолжается!",
+   "Ещё один день в копилку.",
+   "Огонёк горит. Так держать!",
+   "Привычка крепнет с каждым днём.",
+   "Твоя самая длинная серия!"
+  ],
+  "en": [
+   "The streak goes on!",
+   "Another day in the bank.",
+   "The flame is burning. Keep it up!",
+   "The habit grows stronger every day.",
+   "Your longest streak yet!"
+  ]
+ },
+ "welcome-back": {
+  "mood": "Glad to see an old friend.",
+  "ru": [
+   "С возвращением!",
+   "Давно не виделись! Начнём с лёгкого?",
+   "Твоё место на тропе сохранилось.",
+   "Перерыв тоже бывает полезен. Продолжим?",
+   "Всё на месте. Можно продолжать."
+  ],
+  "en": [
+   "Welcome back!",
+   "Long time no see! Start with an easy one?",
+   "Your place on the trail is saved.",
+   "Breaks can be good too. Shall we continue?",
+   "Everything is where you left it. Ready when you are."
+  ]
+ },
+ "workout-end": {
+  "mood": "Satisfied, warm.",
+  "ru": [
+   "Зарядка окончена. Отличное начало!",
+   "Всё! На сегодня план выполнен.",
+   "Голова размялась. Хорошего дня!",
+   "Готово. До завтра!",
+   "Зарядка пройдена. Можно отдохнуть."
+  ],
+  "en": [
+   "Workout finished. A great start!",
+   "That's it! Today's plan is done.",
+   "Brain warmed up. Have a good day!",
+   "Done. See you tomorrow!",
+   "Workout complete. Time to rest."
+  ]
+ },
+ "lesson-start": {
+  "mood": "A clear, friendly teacher.",
+  "ru": [
+   "Сейчас покажу, как это работает.",
+   "Разберём на простом примере.",
+   "Смотри внимательно, это быстро.",
+   "Сначала покажу, потом попробуешь.",
+   "Правило простое. Смотри."
+  ],
+  "en": [
+   "Let me show you how it works.",
+   "Let's go through a simple example.",
+   "Watch closely, it's quick.",
+   "First I'll show you, then you try.",
+   "The rule is simple. Watch."
+  ]
+ },
+ "lesson-right": {
+  "mood": "Short, approving teacher.",
+  "ru": [
+   "Верно!",
+   "Да, сюда.",
+   "Точно!",
+   "Правильно. Дальше.",
+   "Именно так.",
+   "Хорошо. Следующий шаг."
+  ],
+  "en": [
+   "Correct!",
+   "Yes, right here.",
+   "Exactly!",
+   "That's right. Next.",
+   "Just like that.",
+   "Good. Next step."
+  ]
+ },
+ "lesson-wrong": {
+  "mood": "Patient, kind teacher.",
+  "ru": [
+   "Не совсем. Посмотри ещё раз.",
+   "Попробуй другое место.",
+   "Не спеши. Перечитай правило.",
+   "Обрати внимание на подсветку.",
+   "Здесь правило нарушено.",
+   "Ошибаться можно. Это же обучение."
+  ],
+  "en": [
+   "Not quite. Take another look.",
+   "Try a different spot.",
+   "No rush. Read the rule again.",
+   "Notice the highlight.",
+   "This breaks the rule.",
+   "Mistakes are fine. That's what a tutorial is for."
+  ]
+ },
+ "lesson-end": {
+  "mood": "Encouraging teacher.",
+  "ru": [
+   "Вот и всё. Теперь твоя очередь!",
+   "Правило понятно? Играем!",
+   "Обучение закончено. Начинаем!",
+   "Забудешь правило — обучение всегда рядом.",
+   "Теперь попробуй без подсказок."
+  ],
+  "en": [
+   "That's all. Now it's your turn!",
+   "Got the rule? Let's play!",
+   "Tutorial complete. Here we go!",
+   "If you forget the rule, the tutorial is always here.",
+   "Now try it without hints."
+  ]
+ }
+}

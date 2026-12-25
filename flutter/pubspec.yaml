@@ -161,6 +161,8 @@ flutter:
     - assets/aurora_game_chrome/home_nav_extraction_trial/
     - assets/game_sfx_pilot/
     - assets/arcade_announcer/en/
+    - assets/coach_voice/ru/
+    - assets/coach_voice/en/
     - assets/trail_landmarks/
     - assets/trail_covers/
     - assets/trail_cat/

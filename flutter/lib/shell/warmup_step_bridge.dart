@@ -433,9 +433,12 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
         return;
       }
       _announcedStart = true;
-      ArcadeAnnouncerHost.of(context)?.play(
-        info.idx == 0 ? ArcadeCue.roundOne : ArcadeCue.finalRound,
-      );
+      final announcer = ArcadeAnnouncerHost.of(context);
+      if (info.idx == 0) {
+        announcer?.workoutStart();
+      } else {
+        announcer?.play(ArcadeCue.finalRound);
+      }
     });
   }
 

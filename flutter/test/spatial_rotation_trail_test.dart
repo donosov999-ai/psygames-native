@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/mental_rotation/task.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -20,11 +21,11 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _VoiceSpy implements ArcadeVoicePlayer {
-  final cues = <ArcadeCue>[];
+  final cues = <VoiceClip>[];
 
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -58,6 +59,7 @@ void main() {
       const first = 'mental-rotation/net-05';
       const second = 'mental-rotation/net-06';
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': profile,
         SpatialTrailProgress.key(profile): jsonEncode({
           'current': second,
@@ -123,6 +125,7 @@ void main() {
     'a stored task ID reopens the same fixed question and awards the trail only',
     (tester) async {
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': 'returning',
         'psygames_mental_rotation_level_returning': '7',
         'psygames_mental_rotation_stars_returning': '{"1":3}',
@@ -187,6 +190,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     const id = 'mental-rotation/net-05';
     SharedPreferences.setMockInitialValues({
+      'psygames_voice_style': 'arcade',
       'psygames_active_profile': 'prism',
       SpatialTrailProgress.key('prism'): jsonEncode({'current': id}),
     });
@@ -226,6 +230,7 @@ void main() {
       const id = 'mental-rotation/memory-01';
       const profile = 'rotation-memory-resume';
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': profile,
         'psygames_mental_rotation_level_$profile': '7',
         SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
@@ -322,6 +327,7 @@ void main() {
       const id = 'mental-rotation/net-05';
       final progressKey = SpatialTrailProgress.key('failure');
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'psygames_active_profile': 'failure',
         progressKey: jsonEncode({'current': id}),
         arcadeAnnouncerKey: 'true',
