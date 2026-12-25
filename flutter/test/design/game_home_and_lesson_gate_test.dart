@@ -38,12 +38,14 @@ import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/game_screen_mode.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hub_mode_home.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson_player.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/noise.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -189,6 +191,7 @@ void main() {
   HttpClient? images;
   setUpAll(() async {
     await L.load('ru');
+    await GameRules.load();
     if (lib.existsSync()) TathamEngine.debugLibraryPath = lib.path;
   });
   tearDownAll(() async {
@@ -244,6 +247,7 @@ void main() {
       PetHost.unbind(owner);
       GameExit.feedback = null;
       GameExit.home = null;
+      GameRules.currentRoute = null;
       GamePreset.clear();
     });
     final state = await SharedState.open();
@@ -448,6 +452,49 @@ void main() {
             '$route: шапочка не ведёт в урок (нет Key(game-lesson); '
             'без onLesson оболочка рисует шапочку «Правила»)',
       );
+      // 🔴 УРОК НАЧИНАЕТСЯ С ПРАВИЛА (отзыв efaf5286, 25.12.2026): кнопка была у всех, а что делать в игре,
+      // урок не говорил у 60 адресов. Адрес ставим только сейчас — с ним на входе открылось бы окно правила.
+      GameRules.currentRoute = route;
+      // Своё окно правила уровня («Маджонг», «Очередь зверей») закрываем, как человек.
+      final card = find.byKey(const Key('level-rule-ok')).hitTestable();
+      if (card.evaluate().isNotEmpty) {
+        await t.tap(card);
+        for (var j = 0; j < 8; j++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+        final cap = find.byKey(const Key('game-help-menu')).hitTestable();
+        if (cap.evaluate().isNotEmpty) await t.tap(cap.first);
+        for (var j = 0; j < 8; j++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+      }
+      await t.tap(find.byKey(const Key('game-lesson')).hitTestable().first);
+      // Часть игр сначала спрашивает «разбор или проба», часть готовит разбор в настоящем времени.
+      final player = find.byType(LessonPlayerScreen);
+      for (var j = 0; j < 25 && player.evaluate().isEmpty; j++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await t.pump(const Duration(milliseconds: 60));
+        final demo = find.byWidgetPredicate((w) =>
+            w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.endsWith('-demo-option')).hitTestable();
+        if (demo.evaluate().isNotEmpty) await t.tap(demo.first);
+      }
+      expect(player, findsOneWidget, reason: '$route: урок не открылся');
+      final lesson = t.widget<LessonPlayerScreen>(player);
+      final first = t.widget<Text>(find.byKey(const Key('lesson-text'))).data!;
+      final rule = lesson.rule ?? GameRules.introFor(route);
+      expect(rule, isNotNull, reason: '$route: у игры нет правила');
+      expect(rule!.length, greaterThan(40), reason: '$route: вместо правила подпись «$rule»');
+      expect(first.contains(rule) || rule.contains(first) && first.length > 80, isTrue,
+          reason: '$route: урок открывается не правилом, а «$first»');
+      final raw = [
+        for (final step in lesson.steps)
+          if (step.text case final text?)
+            if (RegExp(r'^[a-z]+[A-Z][A-Za-z0-9_]*$').hasMatch(text)) text
+            else if (RegExp(r'\b(?:teach|face)[A-Z]\w+').firstMatch(text) case final m?) m[0]!
+          else if (step.techniqueKey case final key? when !L.has(key)) key,
+      ];
+      expect(raw, isEmpty, reason: '$route: в уроке служебные ключи вместо текста');
+      GameRules.currentRoute = null;
       await t.pumpWidget(const SizedBox.shrink());
       // HttpClient картинок держит простаивающее соединение 15 с
       // (idleTimeout) — в поддельном времени теста его надо прокрутить.

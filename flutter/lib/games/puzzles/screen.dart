@@ -476,7 +476,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           // из тех же строк движка — второго рисователя тут не заводим.
           final lines = <String>[
             ...base,
-            for (var i = 0; i < shown && i < steps.length; i++)
+            // Ход виден вместе со своим шагом: первый шаг — правило, и со сдвигом второй
+            // говорил «Следующий шаг» над той же пустой доской.
+            for (var i = 0; i <= shown && i < steps.length; i++)
               ...(steps[i].payload as List<String>),
           ];
           final frame = PuzzleFrame.parse(lines);
@@ -492,6 +494,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
               numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
               engineSize: _size,
               background: Theme.of(context).colorScheme.surface,
+              fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
             ),
           );
         },
@@ -741,6 +744,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     if (ok) _prepareLesson();
   }
 
+  /// Полное правило режима — из того же реестра, что пауза и каталог. До 25.12.2026 «Правила» и урок
+  /// читали здесь подпись карточки («Числа уже расставлены: вычеркни повторы…»), хотя полный текст
+  /// был написан и переведён: отзывы 47bacde6 («Мозаика») и 32e471b0 («Лишние числа»).
+  String? get _rulesKey =>
+      GameRules.fullKeyFor('/games/puzzles?mode=${_mode.engineName}') ?? _mode.rulesKey;
+
   /// Посчитать разбор для нынешней раздачи.
   ///
   /// ⚠️ Генератор просит движок решить и возвращает доску обратно отменой — то
@@ -755,17 +764,16 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     // 🔴 РАЗБОР НАЧИНАЕТСЯ С ПРАВИЛА, ЕСЛИ У РЕЖИМА ЕСТЬ ПОЛНАЯ СПРАВКА (отзыв ab1e8434, 10.10:
     // «в учителе непонятно ничего, что за игра»). Решатель движка про игру не знает ничего и
     // показывал ходы без единого слова о правилах. Первый шаг — сама справка, доска ещё пустая.
-    final help = _mode.helpKey;
+    final rules = _rulesKey;
     // 🔴 РЕЖИМ БЕЗ РЕШАТЕЛЯ ТОЖЕ ОТКРЫВАЕТ УРОК (стандарт трёх снимков, 06.12.2026). У Pegs,
     // Sokoban, Cube, Same Game и Mines автор решателя не дал (`can_solve=false`), и шапочка
     // вела только в «Правила». Теперь урок — карточка с правилом игры, без ходов: решения
     // она не раскрывает, поэтому партию как разобранную не помечает.
-    final rules = _mode.rulesKey;
     final steps = moves.isEmpty
         ? (rules == null ? const <LessonStep>[] : [LessonStep(text: L.t(rules), payload: const <String>[])])
-        : help == null
+        : rules == null
             ? moves
-            : [LessonStep(text: L.t(help), payload: const <String>[]), ...moves];
+            : [LessonStep(text: L.t(rules), payload: const <String>[]), ...moves];
     _lessonRevealsMoves = moves.isNotEmpty;
     if (mounted && revision == _dealRevision) {
       setState(() {
@@ -1265,9 +1273,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       onLesson: _lessonSteps.isEmpty || _softPrepActive ? null : _openLesson,
       // Правило игры — из словаря: полная справка, если владелец режима её завёл (`справка`),
       // иначе описание карточки. Нет ключа — нет и кнопки: пустое окно справки хуже её отсутствия.
-      onRules: _modeOrNull?.rulesKey == null
+      onRules: _modeOrNull == null || _rulesKey == null
           ? null
-          : () => showGameRules(context, title: _mode.title, ruleKey: _mode.rulesKey!),
+          : () => showGameRules(context, title: _mode.title, ruleKey: _rulesKey!),
       hud: [
         HudItem(
           label: L.t('puzzleHudLevel'),

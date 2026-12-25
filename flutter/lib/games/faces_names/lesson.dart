@@ -2,6 +2,16 @@ library;
 
 import 'model.dart';
 
+/// Ключи урока списком: `tools/embed-l10n.mjs` видит только литералы в `L.t('…')` и списки `…Keys`, а здесь
+/// ключ приходит переменной. Без списка урок показывал «teachFacesIntro» вместо текста (замер 25.12.2026).
+const facesLessonKeys = <String>[
+  'teachFacesIntro', 'teachFacesFeatureFirst', 'teachFacesFeature', 'teachFacesNoFeature',
+  'teachFacesInterference', 'teachFacesRecognition', 'teachFacesNameAndFact', 'teachFacesName', 'teachFacesDone',
+  'faceFeatureGlasses', 'faceFeatureNoGlasses',
+  'faceShapeRound', 'faceShapeOval', 'faceShapeLong', 'faceShapeAngular',
+  'faceHairCrop', 'faceHairParted', 'faceHairWave', 'faceHairCurve',
+];
+
 /// 🔴 ЧЕРТА ЛИЦА — ТА, ЧТО ОТЛИЧАЕТ ЕГО ОТ СОСЕДНИХ, А НЕ ПРОСТО ОПИСАНИЕ.
 ///
 /// Лицо запоминается не целиком, а одной ЧЕРТОЙ, за которую цепляется имя. Но

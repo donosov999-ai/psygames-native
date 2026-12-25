@@ -33,7 +33,11 @@ void main() {
   late Trace trace;
   setUp(() async {
     resetHarnessSingletons();
-    SharedPreferences.setMockInitialValues({'psygames_first_run_done': '1'});
+    SharedPreferences.setMockInitialValues({
+      'psygames_first_run_done': '1',
+      // Окно первого правила здесь ни при чём: проба про сдачу шага.
+      for (final g in ['sdmt', 'switching-task']) 'psygames_rules_seen_/games/$g': '1',
+    });
     state = await SharedState.open();
     await GameRules.load();
     await LevelRules.load();

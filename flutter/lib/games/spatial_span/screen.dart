@@ -348,17 +348,6 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
         _saveTrail();
         await lesson;
       },
-      onRules: () => showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(_title),
-          // Правила — те же, что у веб-справки этой игры (`helpMap.ts`: introKey).
-          content: Text(L.t('spatialSpanIntroDesc')),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(L.t('btn_got_it'))),
-          ],
-        ),
-      ),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),

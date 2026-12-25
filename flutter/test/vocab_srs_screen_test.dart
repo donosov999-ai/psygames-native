@@ -1138,6 +1138,7 @@ void main() {
       const AlwaysStoppedAnimation<int>(0),
     );
     GameRules.currentRoute = '/games/vocab-srs';
+    state.set('psygames_rules_seen_/games/vocab-srs', '1');
     addTearDown(() {
       PetHost.unbind(owner);
       GameRules.currentRoute = null;

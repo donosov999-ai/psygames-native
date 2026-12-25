@@ -202,19 +202,6 @@ class _OneLineScreenState extends State<OneLineScreen> {
     return GameShell(
       title: _title,
       allowPause: false,
-      onRules: () => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(_title),
-          content: SingleChildScrollView(child: Text(L.t('oneLineIntroDesc'))),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(L.t('btn_got_it')),
-            ),
-          ],
-        ),
-      ),
       startAction: GameStartAction(onTap: () => setState(() {
         if (active == null) {
           _dealAt(level);
