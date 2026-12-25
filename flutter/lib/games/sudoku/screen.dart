@@ -3946,6 +3946,7 @@ class _Toolbar extends StatelessWidget {
           : ReportOutcomeAdapter(
               title: won ? L.t('done') : L.t('sameLevelRetry'),
               layout: GameOutcomeLayout.inline,
+              announceLoss: lost && !owned,
               score: score,
               details: details,
               action: GameResultAction(key: const Key('next'), label: label,

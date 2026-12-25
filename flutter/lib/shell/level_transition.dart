@@ -224,7 +224,11 @@ class LevelTransition {
     // scored journey step can celebrate an unlock belonging to the host.
     final scoredJourney = step.blocks && !step.boss &&
         !GamePreset.isWarmup && !GamePreset.isTransit;
-    final voice = scoredJourney && step.announce ? ArcadeAnnouncerHost.of(context) : null;
+    // Босс хозяину уровень не засчитывает, но это такая же партия с итогом.
+    final voice = (scoredJourney || step.boss) && step.announce &&
+            !GamePreset.isWarmup && !GamePreset.isTransit
+        ? ArcadeAnnouncerHost.of(context)
+        : null;
     final q = step.game.indexOf('?');
     final run = '${++_run}';
     GamePreset.set({
@@ -372,6 +376,14 @@ class LevelTransition {
                 : TransitOutcome.failed;
     bool canPresent() => scoredJourney && returnedByShell &&
         state.activeProfile == profile && hostPage?.isCurrent != false;
+    if (step.boss && context.mounted && returnedByShell &&
+        hostPage?.isCurrent != false) {
+      if (outcome == TransitOutcome.passed) {
+        voice?.win(spokenAttempt, playedLevel);
+      } else if (outcome == TransitOutcome.failed) {
+        voice?.lose(guestGameId, route: spokenAttempt);
+      }
+    }
     if (!step.blocks || outcome == TransitOutcome.passed) {
       final proof = state.activeProfile == profile ? confirmed : null;
       if (proof != null && outcome == TransitOutcome.passed) {
