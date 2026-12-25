@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.16] — 2026-12-25
+
+- Rules come first: a short window explains a new game when you open it, and every lesson starts with the rule.
+- A coach’s voice cheers you on after rounds, on trails and in warm-ups. You can change or mute it in the sound settings.
+- New game in Sorting: Plate Placement, 60 levels.
+- New levels in Goods Sort, Cake Sort, Pizza, Tower of London and Tower of Hanoi, plus new steps on the Sorting trail.
+
 ## [2.75.15] — 2026-12-24
 
 - Records in Schulte: Attention, N-back and Digit Span: your best level, your place among friends and the full table. Best results are sent automatically under an anonymous name; the children’s profile sends nothing.

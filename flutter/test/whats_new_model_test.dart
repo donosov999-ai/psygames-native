@@ -206,16 +206,21 @@ void main() {
       .backgroundColor!
       .resolve({})!;
 
-  Future<void> reveal(WidgetTester t, String id) => t.scrollUntilVisible(
-    key(id),
-    250,
-    scrollable: find
-        .descendant(
-          of: key('whats-new-list'),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
+  Future<void> reveal(WidgetTester t, String id) async {
+    await t.scrollUntilVisible(
+      key(id),
+      250,
+      scrollable: find
+          .descendant(
+            of: key('whats-new-list'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    // Длина заметок меняется каждый выпуск: кнопка могла остаться под нижней панелью.
+    await Scrollable.ensureVisible(t.element(key(id)), alignment: 0.5);
+    await t.pump();
+  }
 
   testWidgets(
     'native own page: three available versions, then actions; archive and Done still work',
