@@ -955,11 +955,11 @@ extension _SettingsRedesign on _SettingsScreenState {
     const SizedBox(height: 12),
     _sectionLabel(L.t('settingsVoice')),
     _choices(context, [
-      for (final (style, label) in _voiceStyles)
+      for (final (style, label) in _voiceStyles())
         _choice(
           context,
           key: 'settings-voice-${style.name}',
-          text: L.t(label),
+          text: label,
           selected: voiceStyle(_s) == style,
           onTap: () => _put(voiceStyleKey, style.name),
         ),

@@ -364,6 +364,9 @@ void main() {
       await tap(t, 'settings-volume-up');
       expect(state.get(SettingsScreen.volume), '90');
       expect(voiceStyle(state), VoiceStyle.coach);
+      for (final name in ['Coach', 'Arcade announcer', 'No voice']) {
+        expect(find.text(name), findsOneWidget);
+      }
       for (final style in [VoiceStyle.arcade, VoiceStyle.off, VoiceStyle.coach]) {
         await tap(t, 'settings-voice-${style.name}');
         expect(voiceStyle(await SharedState.open()), style);

@@ -41,10 +41,11 @@ import 'game_colors.dart';
 
 part 'settings_redesign.dart';
 
-const _voiceStyles = [
-  (VoiceStyle.coach, 'settingsVoiceCoach'),
-  (VoiceStyle.arcade, 'settingsVoiceArcade'),
-  (VoiceStyle.off, 'settingsVoiceOff'),
+// Ключи записаны прямо в L.t: сборщик словаря берёт только такие.
+List<(VoiceStyle, String)> _voiceStyles() => [
+  (VoiceStyle.coach, L.t('settingsVoiceCoach')),
+  (VoiceStyle.arcade, L.t('settingsVoiceArcade')),
+  (VoiceStyle.off, L.t('settingsVoiceOff')),
 ];
 
 /// 🔴 НАСТРОЙКИ НА FLUTTER — ПЕРЕНОС ПО ФУНКЦИЯМ ВЕБ-ЭКРАНА (задача eae0879c).
@@ -836,10 +837,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ]),
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final (style, label) in _voiceStyles)
+                  for (final (style, label) in _voiceStyles())
                     ChoiceChip(
                       key: Key('settings-voice-${style.name}'),
-                      label: Text(L.t(label)),
+                      label: Text(label),
                       selected: voiceStyle(_s) == style,
                       selectedColor: accent,
                       labelStyle: TextStyle(color: voiceStyle(_s) == style ? Colors.white : text, fontWeight: FontWeight.w600),
