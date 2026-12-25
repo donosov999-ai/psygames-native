@@ -551,8 +551,8 @@ class _LevelResultState extends State<LevelResult>
   }
 
   bool get _canAnnounce =>
-      widget.report == null && !_ownedWarmupFrame &&
-      !GamePreset.isWarmup && !GamePreset.isTransit && !LessonUsed.inRound;
+      !_ownedWarmupFrame && !GamePreset.isWarmup && !LessonUsed.inRound &&
+      (widget.report?.announceLoss ?? !GamePreset.isTransit);
 
   bool get _readyToAnnounce =>
       _canAnnounce && (!widget.passed || (widget.celebrate && !_pendingWin));

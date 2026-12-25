@@ -428,6 +428,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
               ? LevelResult.adapt(ReportOutcomeAdapter(
                   layout: GameOutcomeLayout.inline,
                   title: L.t('sameLevelRetry'),
+                  announceLoss: true,
                   moreActions: [
                     GameResultAction(
                       onTap: _history.isEmpty ? _restart : _undo,
