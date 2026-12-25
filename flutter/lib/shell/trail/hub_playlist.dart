@@ -35,8 +35,16 @@ class HubPlaylist {
 
   Set<String> get routes => _last.keys.toSet();
 
-  static Future<HubPlaylist> load() async =>
-      decode(await rootBundle.loadString(asset));
+  static Future<HubPlaylist> load() async {
+    // Байтами, как HubCardRoster.loadCatalog: loadString хранит Future прошлой пробы,
+    // и в следующей он уже не завершается.
+    final data = await rootBundle.load(asset);
+    return decode(
+      utf8.decode(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      ),
+    );
+  }
 
   static HubPlaylist decode(String raw) {
     final data = jsonDecode(raw);
