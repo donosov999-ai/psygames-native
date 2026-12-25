@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'arcade_announcer.dart';
 import 'game_clock.dart';
+import 'game_rules.dart';
 import 'l10n.dart';
 import 'lesson.dart';
 
@@ -29,6 +30,7 @@ class LessonPlayerScreen extends StatefulWidget {
     required this.steps,
     required this.board,
     this.staticNote = false,
+    this.rule,
     this.onNewBoard,
     this.newBoardLabel,
   });
@@ -41,6 +43,10 @@ class LessonPlayerScreen extends StatefulWidget {
   /// Null means the step contains an explanation without a visual stimulus.
   final Widget? Function(BuildContext context, double side, int shown) board;
   final bool staticNote;
+
+  /// Правило игры для первого шага. Не задано — плеер берёт его сам по адресу открытой игры
+  /// ([GameRules.introFor]); игра уточняет только там, где правило зависит от доски (судоку).
+  final String? rule;
 
   /// «Новая доска» — если игра умеет раздать заново прямо отсюда.
   final VoidCallback? onNewBoard;
@@ -56,8 +62,9 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   Timer? _timer;
 
   /// Длительность шага — та же формула, что в вебе (`длительностьШага`).
-  static Duration _hold(String text) {
-    final ms = (1200 + (text.length / 15) * 1000).clamp(2600, 9000).round();
+  /// Правило — исключение из потолка в 9 с: это абзац, и уехать раньше, чем его прочли, оно не должно.
+  static Duration _hold(String text, {bool rule = false}) {
+    final ms = (1200 + (text.length / 15) * 1000).clamp(2600, rule ? 40000 : 9000).round();
     return Duration(milliseconds: ms);
   }
 
@@ -65,6 +72,21 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   /// Свой таймер плеера — обычный `Timer`: он листает шаги разбора, а не партию.
   VoidCallback? _releaseGame;
   ArcadeAnnouncer? _voice;
+
+  /// 🔴 УРОК НАЧИНАЕТСЯ С ПРАВИЛА — У ВСЕХ ИГР, ЗДЕСЬ, А НЕ В КАЖДОМ ЭКРАНЕ. Доска на этом шаге та же,
+  /// что у первого шага игры: номер, который видит [LessonPlayerScreen.board], правило не сдвигает.
+  late final String? _rule = _ruleStep();
+
+  String? _ruleStep() {
+    final rule = widget.rule ?? GameRules.introFor(GameRules.currentRoute);
+    if (rule == null || widget.steps.isEmpty) return null;
+    // Урок уже открывается этим правилом (головоломки, языковые игры) — второй раз не повторяем.
+    final first = _stepText(widget.steps.first);
+    return first.contains(rule) || rule.contains(first) && first.length > 80 ? null : rule;
+  }
+
+  int get _lead => _rule == null || widget.staticNote ? 0 : 1;
+  int get _total => widget.steps.length + _lead;
 
   @override
   void initState() {
@@ -88,27 +110,34 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
 
   void _arm() {
     _timer?.cancel();
-    if (widget.staticNote || !_playing || _index >= widget.steps.length) return;
-    _timer = Timer(_hold(_text(_index)), () {
+    if (widget.staticNote || !_playing || _index >= _total) return;
+    _timer = Timer(_hold(_text(_index), rule: _index < _lead), () {
       if (mounted) _go(_index + 1);
     });
   }
 
   void _go(int to) {
-    final ended = _index < widget.steps.length && to >= widget.steps.length;
+    final ended = _index < _total && to >= _total;
     setState(() {
-      _index = to.clamp(0, widget.steps.length);
-      if (_index >= widget.steps.length) _playing = false;
+      _index = to.clamp(0, _total);
+      if (_index >= _total) _playing = false;
     });
     if (ended) _voice?.lessonEnd();
     _arm();
   }
 
   String _text(int i) {
-    if (i >= widget.steps.length) return L.t('teachNewBoard');
-    final ready = widget.steps[i].text;
+    if (i >= _total) return L.t('teachNewBoard');
+    if (i < _lead) return _rule!;
+    final text = _stepText(widget.steps[i - _lead]);
+    // Карточка без шагов: правило и подсказка на одном экране.
+    return widget.staticNote && _rule != null ? '$_rule\n\n$text' : text;
+  }
+
+  String _stepText(LessonStep step) {
+    final ready = step.text;
     if (ready != null) return ready;
-    final key = widget.steps[i].techniqueKey;
+    final key = step.techniqueKey;
     // Приёма назвать нечем — говорим только про ход. Это честнее, чем придумать
     // объяснение: разбор показывает, ЧТО поставить, а «почему» приходит отдельным
     // слоем (словарь приёмов), и до него у части игр очередь ещё не дошла.
@@ -118,7 +147,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final total = widget.steps.length;
+    final total = _total;
     final done = _index >= total;
     return Scaffold(
       appBar: AppBar(
@@ -151,7 +180,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
             final h = c.maxHeight;
             final byHeight = math.max(h * 0.4, math.min(h * 0.55, h - chrome - textRoom));
             final side = (c.maxWidth - 24).clamp(0.0, byHeight);
-            final board = widget.board(context, side, _index);
+            final board = widget.board(context, side, math.max(0, _index - _lead));
             final noteOnly = widget.staticNote;
             return Column(
               children: [

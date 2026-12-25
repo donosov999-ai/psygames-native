@@ -25,7 +25,7 @@ void main() {
   late Object owner;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'psygames_rules_seen_/games/cats': '1'});
     state = await SharedState.open();
     owner = Object();
     PetHost.bind(owner, state, 'http://127.0.0.1:1', const AlwaysStoppedAnimation<int>(0));

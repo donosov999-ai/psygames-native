@@ -2319,6 +2319,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: '$_title · ${L.t('sudokuPracticeExample')}',
+        // Правило ЭТОЙ доски: базовое и вариант, если он выдан.
+        rule: [
+          widget.mode == SideMode.animals ? L.t('sudokuAnimalsRule') : L.f('sudokuBaseRule', {'n': '$n'}),
+          if (_hasRuleHelp && widget.mode != SideMode.animals) L.t(sudokuRuleTextKey(_ruleNow)!),
+        ].join('\n\n'),
         steps: steps,
         onNewBoard: _newIndependentBoard,
         newBoardLabel: L.t('sudokuTryIndependently'),

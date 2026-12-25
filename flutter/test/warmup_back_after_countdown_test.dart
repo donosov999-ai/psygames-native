@@ -81,6 +81,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(PicturePairsScreen), findsOneWidget);
 
+    // Первый вход в игру открывает её правило: первое «Назад» закрывает окно, а не зарядку.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const Key('game-rules')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const Key('game-rules')), findsNothing);
+    expect(find.byType(PicturePairsScreen), findsOneWidget);
+
     final before = page.js.length;
     await tester.binding.handlePopRoute(); // системная «Назад»
     for (var i = 0; i < 10; i++) {

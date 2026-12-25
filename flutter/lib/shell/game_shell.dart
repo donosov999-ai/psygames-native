@@ -8,6 +8,7 @@ import 'aurora_scope.dart';
 import 'design_template.dart';
 import 'direction_pad.dart';
 import 'crystal_palette.dart';
+import 'first_entry_rules.dart';
 import 'game_clock.dart';
 import 'game_colors.dart';
 import 'feedback_fab.dart';
@@ -407,7 +408,7 @@ class GameShell extends StatelessWidget {
           decoration: fieldBackground ?? (profileColor == null
               ? AuroraGlass.backdrop(dark, lightPilot: auroraTransparentField || profilePlaySurface)
               : BoxDecoration(color: profileColor)),
-          child: SafeArea(child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body)),
+          child: SafeArea(child: _withFirstRules(context, spot == null ? body : LevelRuleWatcher(spot: spot, child: body))),
         )),
       );
     }
@@ -499,7 +500,7 @@ class GameShell extends StatelessWidget {
       body: _withAnswerFeedback(DecoratedBox(
         decoration: fieldBackground ?? const BoxDecoration(),
         child: SafeArea(
-          child: spot == null ? classicBody : LevelRuleWatcher(spot: spot, child: classicBody),
+          child: _withFirstRules(context, spot == null ? classicBody : LevelRuleWatcher(spot: spot, child: classicBody)),
         ),
       )),
     );
@@ -724,11 +725,27 @@ class GameShell extends StatelessWidget {
    * уточнить поведение, но не может его ОТМЕНИТЬ, и это верно: экран без выхода
    * — не экран, а ловушка.
    */
+  /// Правило при первом входе в игру ([FirstEntryRules]).
+  Widget _withFirstRules(BuildContext context, Widget child) {
+    final state = PetHost.state;
+    final spot = levelRule;
+    final shown = [for (final h in _effectiveHud) if (h.label == L.t('level')) h.value.split('/').first.trim()];
+    return FirstEntryRules(
+      state: state,
+      open: intermission ? null : onRules ?? _rulesByRoute(context, intro: true),
+      hudLevel: shown.isEmpty ? null : int.tryParse(shown.first),
+      home: startAction != null,
+      blocked: spot != null && LevelRules.cardDue(spot.state, spot.gameId, spot.level),
+      child: child,
+    );
+  }
+
   /// Справка по адресу открытой игры; null — правила для неё нет.
-  VoidCallback? _rulesByRoute(BuildContext context) {
+  /// [intro] — только суть, для окна первого входа.
+  VoidCallback? _rulesByRoute(BuildContext context, {bool intro = false}) {
     final key = GameRules.fullKeyFor(GameRules.currentRoute);
     if (key == null) return null;
-    return () => showGameRules(context, title: title, ruleKey: key);
+    return () => showGameRules(context, title: title, ruleKey: key, intro: intro);
   }
 
   /// Выйти из игры тем же путём, что «‹» шапки: изнутри поля (итог уровня [LevelResult] и т. п.).

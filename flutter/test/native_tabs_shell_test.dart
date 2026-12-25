@@ -137,6 +137,15 @@ class RecDelegate extends wv.PlatformNavigationDelegate {
   Future<void> setOnPageFinished(wv.PageEventCallback cb) async => finished = cb;
 }
 
+/// Первый вход в игру открывает её правило (25.12.2026) — закрываем, как человек.
+Future<void> closeFirstRules(WidgetTester t) async {
+  await t.tap(find.byKey(const Key('game-rules-close')));
+  for (var i = 0; i < 5; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+  expect(find.byKey(const Key('game-rules')), findsNothing);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late AssetServer server;
@@ -326,6 +335,7 @@ void main() {
     }
     expect(find.byType(NativeTabBar).hitTestable(), findsNothing, reason: 'в игре полосы нет — экран лёг поверх');
 
+    await closeFirstRules(t);
     Navigator.of(t.element(find.byType(OneLineScreen))).pop();
     await settle(t, () => find.byType(NativeTabBar).evaluate().isNotEmpty);
     expect(find.byType(NativeTabBar), findsOneWidget);
@@ -723,6 +733,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(HomeScreen).hitTestable(), findsNothing, reason: 'игра легла поверх');
+    await closeFirstRules(t);
     Navigator.of(t.element(find.byType(NativeTabBar, skipOffstage: false))).pop();
     await settle(t, () => page().js.any((s) => s.contains('["/"].refresh(')));
     expect(page().js.any((s) => s.contains('["/"].refresh(')), isTrue);

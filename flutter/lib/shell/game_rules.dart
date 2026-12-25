@@ -18,10 +18,13 @@ import 'l10n.dart';
 ///
 /// ⚠️ Показываем ровно текст из словаря и ничего не дописываем от себя: правило
 /// пишет владелец игры, выверяя его на людях, а справка — только окно.
+///
+/// [intro] — первое знакомство: только суть ([GameRules.introOf]), без таблицы уровней и науки.
 Future<void> showGameRules(
   BuildContext context, {
   required String title,
   required String ruleKey,
+  bool intro = false,
 }) {
   return showDialog<void>(
     context: context,
@@ -30,7 +33,7 @@ Future<void> showGameRules(
       title: Text(title),
       content: SingleChildScrollView(
         child: Text(
-          L.t(ruleKey),
+          intro ? GameRules.introOf(L.t(ruleKey)) : L.t(ruleKey),
           key: const Key('game-rules-text'),
           style: const TextStyle(fontSize: 16, height: 1.35),
         ),
@@ -39,7 +42,7 @@ Future<void> showGameRules(
         FilledButton(
           key: const Key('game-rules-close'),
           onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(L.t('close')),
+          child: Text(L.t(intro ? 'ctaGotIt' : 'close')),
         ),
       ],
     ),
@@ -64,6 +67,20 @@ class GameRules {
   /// Адрес игры, открытой поверх страницы; ставит оболочка. Пусто — игра открыта
   /// не через перехват (настольная проба), и правило искать не по чему.
   static String? currentRoute;
+
+  /// Адреса развилок: «правило» у них — описание раздела, а не игры.
+  static Set<String> _hubs = const {};
+
+  /// Режимы, которых нет в веб-реестре справки (нативные) или у которых там только подпись карточки.
+  /// 25.12.2026: «Угадай слово» показывало правила другой игры, «Судоку для малышей» — «Звери вместо цифр».
+  static const _modeRuleKeys = <String, String>{
+    '/games/anagrams?mode=guess': 'anagramGuessIntroDesc',
+    '/games/sudoku?mode=killer': 'sudokuKillerRule',
+    '/games/sudoku?mode=towers': 'sudokuRuleTowers',
+    '/games/sudoku?mode=unequal': 'sudokuRuleUnequal',
+    '/games/sudoku?mode=junior': 'sudokuAnimalsRule',
+    '/games/sudoku?mode=free': 'sudokuDesc',
+  };
 
   /// Прочитать реестр один раз на запуск.
   static Future<void> load() async {
@@ -91,6 +108,7 @@ class GameRules {
         if (route != null && key != null && key.isNotEmpty) out[route] = key;
       }
       _byRoute = out;
+      _hubs = (j['hubs'] as Map<String, dynamic>).keys.toSet();
       final helpBytes = await rootBundle.load('assets/game_help_routes.json');
       final help = jsonDecode(utf8.decode(helpBytes.buffer.asUint8List(
           helpBytes.offsetInBytes, helpBytes.lengthInBytes))) as Map<String, dynamic>;
@@ -112,9 +130,42 @@ class GameRules {
     final mode = uri?.queryParameters['mode'];
     final normalized = uri == null ? route :
         '${uri.path}${mode == null ? '' : '?mode=$mode'}';
-    final full = _fullByRoute[normalized];
+    final full = _modeRuleKeys[normalized] ?? _fullByRoute[normalized];
     if (full != null && L.has(full)) return full;
     return keyFor(route);
+  }
+
+  /// Адрес игры без параметров запуска — по нему помнится «правило уже показано».
+  /// `null` — это развилка или меню тропы: у них своих правил игры нет.
+  static String? gameIdOf(String? route) {
+    final uri = route == null ? null : Uri.tryParse(route);
+    if (uri == null || !uri.path.startsWith('/games/')) return null;
+    if (_hubs.contains(uri.path) || uri.path.endsWith('-hub') || isTrailMenu(uri.path)) return null;
+    final mode = uri.queryParameters['mode'];
+    return mode == null ? uri.path : '${uri.path}?mode=$mode';
+  }
+
+  /// 🔴 ПРАВИЛО ДЛЯ ПЕРВОГО ШАГА УРОКА (отзыв efaf5286 по «Морскому бою», 24.12.2026: «there's no
+  /// instructions»). Урок учил тактике, а что нажимать, не говорил.
+  ///
+  /// Берётся начало полной справки: дальше в ней уровни, режимы и наука — на первом шаге они лишние.
+  /// Короткое вступление («классический тренажёр…») правилом не считается — к нему идёт следующий абзац.
+  static String? introFor(String? route) {
+    if (gameIdOf(route) == null) return null;
+    final key = fullKeyFor(route);
+    if (key == null || !L.has(key)) return null;
+    return introOf(L.t(key));
+  }
+
+  static String introOf(String full) {
+    final parts = full.split(RegExp(r'\n\s*\n')).map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return full.trim();
+    // Иероглиф несёт больше буквы: 80 знаков по-китайски — уже два абзаца.
+    final short = RegExp(r'[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3]').hasMatch(parts.first) ? 25 : 80;
+    final intro = parts.first.length < short && parts.length > 1 ? '${parts.first}\n\n${parts[1]}' : parts.first;
+    // «5 модификаций под уровень нагрузки:» — подводка к списку, который сюда не попал.
+    final lead = RegExp(r'^([\s\S]*[.!?。！？।])[^.!?。！？।]*[:：]$').firstMatch(intro);
+    return lead?[1] ?? intro;
   }
 
   /// Голый адрес открывает режим по умолчанию (`puzzle_routes.g.dart`: `/games/puzzles` — «Чёт-нечет»).

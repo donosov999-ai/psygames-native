@@ -100,7 +100,12 @@ void main() {
   late Trace trace;
   setUp(() async {
     resetHarnessSingletons();
-    SharedPreferences.setMockInitialValues({'psygames_first_run_done': '1'});
+    SharedPreferences.setMockInitialValues({
+      'psygames_first_run_done': '1',
+      // Окно первого правила здесь ни при чём: проба считает маршруты над игрой.
+      'psygames_rules_seen_/games/one-line': '1',
+      'psygames_rules_seen_/games/stroop': '1',
+    });
     state = await SharedState.open(); await GameRules.load(); await LevelRules.load();
     server = await AssetServer.start(); web = FakeWebViewPlatform(); wv.WebViewPlatform.instance = web; trace = Trace();
   });

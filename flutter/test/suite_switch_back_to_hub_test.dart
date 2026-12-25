@@ -28,6 +28,8 @@ void main() {
     // Профиль и состав, посчитанный вебом (`hubVisibility.ts`): у набора «Позиции» открыты три игры.
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'free',
+      // Окно первого правила здесь ни при чём: проба про возврат в раздел.
+      for (final g in ['corsi', 'memory-matrix', 'spatial-span']) 'psygames_rules_seen_/games/$g': '1',
       for (final k in ['grid6', 'fast', 'two_series', 'decoys']) LevelRules.seenKey('memory_matrix', k): '1',
       'psygames_hub_visible': jsonEncode({
         'profile': 'free',

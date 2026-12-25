@@ -542,27 +542,27 @@
   "/games/puzzles?mode=Flood": {
     "nameKey": "puzzlesFlood",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesFloodDesc"
+    "introKey": "puzzlesFloodIntroDesc"
   },
   "/games/puzzles?mode=Same Game": {
     "nameKey": "puzzlesSameGame",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesSameGameDesc"
+    "introKey": "puzzlesSameGameIntroDesc"
   },
   "/games/puzzles?mode=Pegs": {
     "nameKey": "puzzlesPegs",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesPegsDesc"
+    "introKey": "puzzlesPegsIntroDesc"
   },
   "/games/puzzles?mode=Signpost": {
     "nameKey": "puzzlesSignpost",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesSignpostDesc"
+    "introKey": "puzzlesSignpostIntroDesc"
   },
   "/games/puzzles?mode=Inertia": {
     "nameKey": "puzzlesInertia",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesInertiaDesc"
+    "introKey": "puzzlesInertiaIntroDesc"
   },
   "/games/puzzles?mode=Slide": {
     "nameKey": "puzzlesSlide",
@@ -617,22 +617,22 @@
   "/games/puzzles?mode=Loopy": {
     "nameKey": "puzzlesLoopy",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesLoopyDesc"
+    "introKey": "puzzlesLoopyIntroDesc"
   },
   "/games/puzzles?mode=Pearl": {
     "nameKey": "puzzlesPearl",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesPearlDesc"
+    "introKey": "puzzlesPearlIntroDesc"
   },
   "/games/puzzles?mode=Bridges": {
     "nameKey": "puzzlesBridges",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesBridgesDesc"
+    "introKey": "puzzlesBridgesIntroDesc"
   },
   "/games/puzzles?mode=Train Tracks": {
     "nameKey": "puzzlesTracks",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesTracksDesc"
+    "introKey": "puzzlesTracksIntroDesc"
   },
   "/games/puzzles?mode=Galaxies": {
     "nameKey": "puzzlesGalaxies",
@@ -652,37 +652,37 @@
   "/games/puzzles?mode=Solo": {
     "nameKey": "puzzlesSolo",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesSoloDesc"
+    "introKey": "puzzlesSoloIntroDesc"
   },
   "/games/puzzles?mode=Towers": {
     "nameKey": "puzzlesTowers",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesTowersDesc"
+    "introKey": "puzzlesTowersIntroDesc"
   },
   "/games/puzzles?mode=Unequal": {
     "nameKey": "puzzlesUnequal",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesUnequalDesc"
+    "introKey": "puzzlesUnequalIntroDesc"
   },
   "/games/puzzles?mode=Keen": {
     "nameKey": "puzzlesKeen",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesKeenDesc"
+    "introKey": "puzzlesKeenIntroDesc"
   },
   "/games/puzzles?mode=Singles": {
     "nameKey": "puzzlesSingles",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesSinglesDesc"
+    "introKey": "puzzlesSinglesIntroDesc"
   },
   "/games/puzzles?mode=Filling": {
     "nameKey": "puzzlesFilling",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesFillingDesc"
+    "introKey": "puzzlesFillingIntroDesc"
   },
   "/games/puzzles?mode=Undead": {
     "nameKey": "puzzlesUndead",
     "skillKey": "skillLogic",
-    "introKey": "puzzlesUndeadDesc"
+    "introKey": "puzzlesUndeadIntroDesc"
   },
   "/games/puzzles?mode=Unruly": {
     "nameKey": "puzzlesUnruly",

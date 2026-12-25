@@ -343,6 +343,7 @@ class _GuessWordScreenState extends State<GuessWordScreen> {
     return GameShell(
       title: title,
       levelMap: false,
+      onLesson: _openLesson,
       hud: hud,
       field: (context, h) => round.over
           ? SizedBox(
