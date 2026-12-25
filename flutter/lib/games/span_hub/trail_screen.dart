@@ -32,6 +32,15 @@ String spanTrailRosterRoute(SpanTrailStep step) {
   return path == '/games/quick-count' ? '/games/corsi' : path;
 }
 
+/// Адрес режима без служебной пометки тропы.
+String _playRoute(String route) {
+  final uri = Uri.parse(route);
+  final query = {...uri.queryParameters}..remove('spanTrail');
+  return query.isEmpty
+      ? uri.path
+      : uri.replace(queryParameters: query).toString();
+}
+
 class _SpanLevelStore extends SharedLevelStore implements TrailJourneyStore {
   _SpanLevelStore(super.state, {required super.profile, required this.next});
   final int? Function(int from) next;
@@ -86,9 +95,16 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
     );
     final added = await HubPlaylist.stepsFor(
       roster,
-      spanTrailSteps.map(spanTrailRosterRoute),
+      [
+        for (final step in spanTrailSteps)
+          (
+            game: spanTrailRosterRoute(step),
+            route: _playRoute(step.route),
+            level: step.level,
+          ),
+      ],
     );
-    final addedRoutes = {for (final step in added) step.id: step.route};
+    final addedRoutes = {for (final step in added) step.id: step.game};
     final catalog = [
       ...spanTrailSteps,
       for (final step in added)

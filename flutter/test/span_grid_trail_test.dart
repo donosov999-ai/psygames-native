@@ -468,7 +468,8 @@ void main() {
     });
     LevelTransition.closeDelay = const Duration(milliseconds: 10);
     LevelTransition.resolve = (route) {
-      expect(Uri.parse(route).path, '/games/memory-matrix');
+      // Плейлист спрашивает и про другие игры; открыться здесь может только эта.
+      if (Uri.parse(route).path != '/games/memory-matrix') return null;
       return (state) => MemoryMatrixScreen(state: state);
     };
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
@@ -655,7 +656,8 @@ void main() {
       LevelTransition.resolve = previous;
     });
     LevelTransition.resolve = (route) {
-      expect(Uri.parse(route).path, '/games/picture-pairs');
+      // Плейлист спрашивает и про другие игры; открыться здесь может только эта.
+      if (Uri.parse(route).path != '/games/picture-pairs') return null;
       return (state) => PicturePairsScreen(
         state: state,
         theme: PairsTheme(
@@ -719,7 +721,8 @@ void main() {
       gameWallMs = () => ms;
       LevelTransition.closeDelay = const Duration(milliseconds: 900);
       LevelTransition.resolve = (route) {
-        expect(Uri.parse(route).path, '/games/quick-count');
+        // Плейлист спрашивает и про другие игры; открыться здесь может только эта.
+        if (Uri.parse(route).path != '/games/quick-count') return null;
         return (state) => QuickCountScreen(state: state);
       };
       final settings = quick.levelParams(1);

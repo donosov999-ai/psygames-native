@@ -162,7 +162,10 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       ...plan.steps,
       for (final step in await HubPlaylist.stepsFor(
         roster,
-        plan.steps.map(route),
+        [
+          for (final step in plan.steps)
+            (game: route(step), route: step.route, level: step.level),
+        ],
       ))
         AttentionStep(step.route, step.level),
     ];
