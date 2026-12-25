@@ -152,7 +152,13 @@ class PencilMarksLayer extends StatelessWidget {
     required this.color,
     this.glyph,
     this.withZero = false,
+    this.highlight = 0,
+    this.highlightColor,
   });
+
+  /// Цифра, пометки которой подсвечены (помощники); 0 — ни одной.
+  final int highlight;
+  final Color? highlightColor;
 
   final int mask;
   final int value;
@@ -189,7 +195,14 @@ class PencilMarksLayer extends StatelessWidget {
                     SizedBox(
                       width: slot,
                       height: slot,
-                      child: Center(
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: highlight == row * 3 + col + 1 && digits.contains(highlight)
+                            ? BoxDecoration(
+                                color: (highlightColor ?? color).withValues(alpha: 0.3),
+                                borderRadius: BorderRadius.circular(3),
+                              )
+                            : null,
                         child: Text(
                           digits.contains(row * 3 + col + 1)
                               ? (glyph?.call(row * 3 + col + 1) ?? '${row * 3 + col + 1}')
