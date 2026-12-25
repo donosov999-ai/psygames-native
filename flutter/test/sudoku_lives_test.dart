@@ -18,7 +18,9 @@ void main() {
   tearDown(() => SessionReport.sink = null);
 
   Future<List<Map<String, dynamic>>> boot(WidgetTester tester, int level) async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_level_nzt48': '$level', 'language': 'ru'});
+    // Помощники выключены: проба ошибается нарочно, а законченную цифру они нажать не дают.
+    SharedPreferences.setMockInitialValues(
+        {'psygames_sudoku_level_nzt48': '$level', 'language': 'ru', 'psygames_sudoku_helpers___shared__': '0'});
     final reports = <Map<String, dynamic>>[];
     SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
     await tester.pumpWidget(const SizedBox());

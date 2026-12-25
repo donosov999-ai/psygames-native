@@ -40,6 +40,8 @@ import '../../shell/resume_store.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'lesson.dart';
 import 'attempt.dart';
+import 'help_view.dart';
+import 'helpers.dart';
 import 'highlight.dart';
 import 'mode_board.dart';
 import 'reject_why.dart';
@@ -308,6 +310,47 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Почему последняя цифра не подошла — ключ словаря (`reject_why.dart`); живёт до следующей
   /// верной цифры или новой раздачи, как строка веба (`rejectWhy`).
   String? _whyKey;
+
+  /// Помощники (`helpers.dart`): настройка «Обычной» дороги, строка над клавишами, мешающая
+  /// цифра и открытое объяснение подсказки.
+  late bool _helpersSetting = sudokuHelpersSetting(widget.state, widget.state.activeProfile);
+  ({String text, bool error})? _helpNote;
+  SudokuCellRef? _helpConflict;
+  SudokuHintReason? _hintShown;
+
+  bool get _helpers =>
+      _onRoad && _board != null && _sideBoard == null &&
+      sudokuHelpersFit(_board!.variant) && sudokuHelpersOn(_road, setting: _helpersSetting);
+
+  SudokuHelperBoard _helperBoard() => SudokuHelperBoard(
+      grid: _grid, solution: _solution!, br: _board!.br, bc: _board!.bc,
+      variant: _board!.variant, regions: _board!.geometry.regions);
+
+  void _clearHelp() {
+    _helpNote = null;
+    _helpConflict = null;
+    _hintShown = null;
+  }
+
+  void _setHelpers(bool on) {
+    unawaited(widget.state.set(sudokuHelpersKey(), on ? '1' : '0'));
+    setState(() {
+      _helpersSetting = on;
+      _clearHelp();
+    });
+  }
+
+  /// Что доске показать от помощников; `null` — вид обычный.
+  SudokuBoardHelp? get _boardHelp {
+    if (!_helpers) return null;
+    final sel = _selected, why = _hintShown;
+    return SudokuBoardHelp(
+      highlight: why?.digit ?? (sel == null ? 0 : _grid[sel.r][sel.c]),
+      conflict: _helpConflict,
+      hint: why,
+    );
+  }
+
   int _hintsUsed = 0;
   bool _answersRevealed = false;
   late final _revealed = SudokuRevealedBoards(widget.state);
@@ -841,7 +884,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       moves: [
         for (final h in _history)
           (
-            kind: switch (h.kind) { _StepKind.digit => 'digit', _StepKind.mark => 'pencil', _StepKind.color => 'color' },
+            kind: switch (h.kind) { _StepKind.digit => 'digit', _StepKind.mark => 'pencil', _StepKind.color => 'color', _StepKind.swept => 'swept' },
             r: h.r,
             c: h.c,
             from: h.was,
@@ -849,6 +892,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
           ),
       ],
     );
+    if (_onRoad) unawaited(keepSudokuHelpersSetting(widget.state, _helpersSetting));
     unawaited(guest?.save(snapshot) ?? slot.save(snapshot));
   }
 
@@ -896,7 +940,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         ..addAll([
           for (final m in r.moves)
             _Step(
-              switch (m.kind) { 'pencil' => _StepKind.mark, 'color' => _StepKind.color, _ => _StepKind.digit },
+              switch (m.kind) { 'pencil' => _StepKind.mark, 'color' => _StepKind.color, 'swept' => _StepKind.swept, _ => _StepKind.digit },
               m.r,
               m.c,
               m.from,
@@ -980,7 +1024,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         ..addAll([
           for (final m in r.moves)
             _Step(
-              switch (m.kind) { 'pencil' => _StepKind.mark, 'color' => _StepKind.color, _ => _StepKind.digit },
+              switch (m.kind) { 'pencil' => _StepKind.mark, 'color' => _StepKind.color, 'swept' => _StepKind.swept, _ => _StepKind.digit },
               m.r,
               m.c,
               m.from,
@@ -1404,7 +1448,10 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _paintCell(r, c, paint);
       return;
     }
-    setState(() => _selected = (r: r, c: c));
+    setState(() {
+      _selected = (r: r, c: c);
+      _clearHelp();
+    });
   }
 
   /// Пустые пометки и раскраска под доску стороны [n].
@@ -1416,6 +1463,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     _colors = n == 0 ? const [] : emptyCellColors(n);
     _pencil = false;
     _paint = null;
+    _clearHelp();
   }
 
   /// Покрасить клетку. Повтор того же цвета снимает метку.
@@ -1452,7 +1500,23 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Пометка карандашом. Ластик (0) чистит клетку целиком — одно движение вместо девяти.
   void _mark(int r, int c, int digit) {
     if (r >= _marks.length || c >= _marks[r].length) return;
+    if (_helpers && digit > 0 && !hasPencilMark(_marks, r, c, digit)) {
+      final stop = _helperBoard().blocker(r, c, digit);
+      if (stop != null) {
+        setState(() {
+          _helpConflict = stop.at;
+          final d = _symbols.glyph(digit);
+          _helpNote = (error: true, text: switch (stop.unit) {
+            SudokuUnit.row => L.f('sudokuNoteInRow', {'d': d}),
+            SudokuUnit.col => L.f('sudokuNoteInCol', {'d': d}),
+            SudokuUnit.box => L.f('sudokuNoteInBox', {'d': d}),
+          });
+        });
+        return;
+      }
+    }
     setState(() {
+      _clearHelp();
       final was = _marks[r][c];
       _marks[r][c] = pencilInput(was, digit, max: _isSchro ? pencilMaxDigitWithZero : pencilMaxDigit);
       _history.add(_Step(_StepKind.mark, r, c, was, _marks[r][c]));
@@ -1479,6 +1543,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
     setState(() {
       final was = _grid[sel.r][sel.c];
       if (was != 0 && was != value) _backtracks += 1;
+      _clearHelp();
+      if (value != 0 && value == correct) _dropStaleMarks(sel.r, sel.c, value);
       _history.add(_Step(_StepKind.digit, sel.r, sel.c, was, value));
       _grid[sel.r][sel.c] = value;
       if (value != 0 && solution[sel.r][sel.c] == value) _whyKey = null;
@@ -1519,6 +1585,22 @@ class _SudokuScreenState extends State<SudokuScreen> {
   }
 
   void _erase() => _onKey(0);
+
+  /// Помощник: верная цифра стирает ставшие лишними пометки. Шаги ложатся в историю ПЕРЕД
+  /// цифрой ([_StepKind.swept]), и одна отмена возвращает всё разом. Подсказка в историю не
+  /// пишется — и её чистка тоже. Зовётся внутри `setState`.
+  void _dropStaleMarks(int r, int c, int digit, {bool record = true}) {
+    if (!_helpers) return;
+    final stale = _helperBoard().staleMarks(_marks, r, c, digit);
+    for (final p in stale) {
+      final was = _marks[p.r][p.c];
+      _marks[p.r][p.c] = was & ~(1 << (digit - 1));
+      if (record) _history.add(_Step(_StepKind.swept, p.r, p.c, was, _marks[p.r][p.c]));
+    }
+    // Пометка, скрытая под стоящей цифрой, стирается молча: человек её не видит.
+    final seen = stale.where((p) => _grid[p.r][p.c] == 0).length;
+    if (seen > 0) _helpNote = (error: false, text: L.f('sudokuMarksCleared', {'n': '$seen'}));
+  }
 
   /// Ошибки кончились. Штука в кошельке есть, а жизнь в этой партии ещё не тратили — партия
   /// замирает и спрашивает; иначе — проигрыш. Зовётся внутри `setState`.
@@ -1631,11 +1713,16 @@ class _SudokuScreenState extends State<SudokuScreen> {
   void _undo() {
     if (_history.isEmpty || _halted) return;
     setState(() {
+      _clearHelp();
       final last = _history.removeLast();
       switch (last.kind) {
         case _StepKind.digit:
           _grid[last.r][last.c] = last.was;
-        case _StepKind.mark:
+          while (_history.isNotEmpty && _history.last.kind == _StepKind.swept) {
+            final swept = _history.removeLast();
+            _marks[swept.r][swept.c] = swept.was;
+          }
+        case _StepKind.mark || _StepKind.swept:
           _marks[last.r][last.c] = last.was;
         case _StepKind.color:
           _colors[last.r][last.c] = last.was;
@@ -1651,6 +1738,25 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// продаёт помощь, а не ступень — уровень с подсказкой засчитывается, рейтинг не растёт. Клетку
   /// задания и уже верную не открываем — подсказка ушла бы впустую.
   Future<void> _hint() async {
+    final solution = _solution;
+    if (_helpers && solution != null && !_halted) {
+      // Сначала — почему; цифру ставит и подсказку тратит кнопка объяснения.
+      final why = _helperBoard().hint(_selected);
+      if (why == null) return;
+      setState(() {
+        _clearHelp();
+        _pencil = false;
+        _paint = null;
+        _selected = (r: why.r, c: why.c);
+        _hintShown = why;
+      });
+      return;
+    }
+    await _spendHint();
+  }
+
+  /// Открыть выбранную клетку: бесплатной подсказкой, а когда они кончились — купленной.
+  Future<void> _spendHint() async {
     final solution = _solution;
     final sel = _selected;
     if (solution == null || sel == null || _halted) return;
@@ -1686,7 +1792,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
       // отменить подсказку значит вернуть клетку, не вернув потраченную подсказку.
       // 🔴 Моя первая редакция шаг писала, и писала НЕВЕРНО — клала в «было» саму
       // разгадку, поэтому отмена ставила ту же цифру заново и выглядела сломанной.
+      _clearHelp();
       _grid[sel.r][sel.c] = solution[sel.r][sel.c];
+      _dropStaleMarks(sel.r, sel.c, solution[sel.r][sel.c], record: false);
       _hintsUsed += 1;
       _checkWin();
     });
@@ -2799,6 +2907,13 @@ class _SudokuScreenState extends State<SudokuScreen> {
                   });
                 },
               ),
+              if (_onRoad && road == SudokuRoad.normal) SwitchListTile(
+                key: const Key('setup-sudoku-helpers'),
+                title: Text(L.t('sudokuHelpers')),
+                subtitle: Text(L.t('sudokuHelpersDesc')),
+                value: _helpersSetting,
+                onChanged: _startingFromSetup ? null : _setHelpers,
+              ),
               if (mode == SideMode.free && _sideSizeChoice == null) SetupChoice<int>(
                 label: L.t('difficultyLabel'),
                 options: [
@@ -2929,6 +3044,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
             selected: _selected,
             height: height,
             onTap: _select,
+            help: _boardHelp,
             symbols: widget.mode == SideMode.animals ? _symbols : null,
           ));
         }
@@ -2971,6 +3087,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
           height: height,
           onTap: _select,
           symbols: _symbols,
+          help: _boardHelp,
         ));
       },
       // 🔴 ЧЕТЫРЕ ЗНАЧКА, КАК В ВЕБЕ, А НЕ ТРИ. Первая редакция нативного экрана
@@ -2984,7 +3101,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
           icon: Icons.undo,
           jewelAssetId: 'undo',
           label: L.t('btn_undo'),
-          count: _history.isEmpty ? null : _history.length,
+          count: _history.isEmpty ? null : _history.where((h) => h.kind != _StepKind.swept).length,
           onPressed: _history.isEmpty || _halted ? null : _undo,
         ),
         AuxAction(
@@ -2994,7 +3111,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
           tint: GameColors.of(context).hint,
           // Остаток — бесплатные плюс купленные: купленная подсказка — та же кнопка.
           count: _hintMax > 0 || _boughtLeft > 0 ? _freeHintsLeft + _boughtLeft : null,
-          onPressed: (_freeHintsLeft + _boughtLeft > 0 && _selected != null && !_halted && !_spending)
+          onPressed: (_freeHintsLeft + _boughtLeft > 0 && (_selected != null || _helpers) && !_halted && !_spending)
               ? _hint
               : null,
         ),
@@ -3019,9 +3136,19 @@ class _SudokuScreenState extends State<SudokuScreen> {
       ]),
       toolbar: (board == null && _sideBoard == null)
           ? null
+          : _hintShown != null && !_halted
+          ? SudokuHintPanel(
+              key: const Key('sudoku-hint-panel'),
+              why: _hintShown!,
+              glyph: _symbols.glyph,
+              onClose: () => setState(_clearHelp),
+              onPlace: _spending ? null : _spendHint,
+            )
           : _Toolbar(
               feedback: _feedback,
               why: _whyKey == null ? null : L.t(_whyKey!),
+              note: _helpNote,
+              left: _helpers ? _helperBoard().left : null,
               n: _n,
               zero: _isSchro,
               won: _won,
@@ -3094,6 +3221,12 @@ class _SudokuScreenState extends State<SudokuScreen> {
               onPressed: () => restartGuarded(context, live: _live, deal: () => _switchRoad(r)),
               group: 'levels',
             ),
+        if (_onRoad && _road == SudokuRoad.normal)
+          PauseAction(
+            label: L.t('sudokuHelpers'),
+            icon: _helpersSetting ? Icons.check_box : Icons.check_box_outline_blank,
+            onPressed: () => _setHelpers(!_helpersSetting),
+          ),
         // «Стиль цифр»: буквы внутри — только на правилах без числового смысла
         // (symbols.dart); рисованные цифры — везде, это всё ещё цифры.
         if (widget.mode == null && board != null)
@@ -3112,7 +3245,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
 }
 
 /// Что именно вернёт отмена: цифру, пометку или цвет.
-enum _StepKind { digit, mark, color }
+/// `swept` — пометка, которую стёр помощник: возвращается вместе с цифрой, стоящей в ленте за ней.
+enum _StepKind { digit, mark, color, swept }
 
 /// Один шаг истории. Хранит ТО, ЧТО БЫЛО, а не то, что стало: отмена ставит обратно.
 class _Step {
@@ -3204,7 +3338,11 @@ class SudokuBoardView extends StatelessWidget {
     required this.height,
     this.onTap,
     this.symbols,
+    this.help,
   });
+
+  /// Помощники: подсветка пометок, мешающая цифра, объяснение подсказки.
+  final SudokuBoardHelp? help;
 
   final SudokuBoard board;
   final List<List<int>> grid;
@@ -3298,6 +3436,7 @@ class SudokuBoardView extends StatelessWidget {
                             cageSum: cageSumAt(r, col),
                             letter: cipherLetterAt(g, r, col),
                             fogged: fogOpen != null && !fogOpen[r][col],
+                            help: help,
                             borderClue: g.chaos == null || g.chaos![r][col] < 0 ? null : g.chaos![r][col],
                           ),
                       ],
@@ -3438,7 +3577,10 @@ class _Cell extends StatelessWidget {
     this.letter,
     this.fogged = false,
     this.borderClue,
+    this.help,
   });
+
+  final SudokuBoardHelp? help;
 
   final double size;
   final int row;
@@ -3591,6 +3733,8 @@ class _Cell extends StatelessWidget {
                       color: look.selected && !ring ? gc.onStrong : gc.notesInk,
                       glyph: glyph,
                       withZero: board.variant == 'schrodinger',
+                      highlight: help?.highlight ?? 0,
+                      highlightColor: gc.highlight,
                     )
                   : _picture() ?? Text(
                       value == 0
@@ -3659,6 +3803,7 @@ class _Cell extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (help != null) SudokuCellHelp(help: help!, r: row, c: col, size: size),
               // «Аврора», лист 11: выбор — кольцо роли `selected` поверх клетки, а не заливка.
               if (ring && look.selected && !look.wrong)
                 IgnorePointer(
@@ -3685,6 +3830,8 @@ class _Toolbar extends StatelessWidget {
   const _Toolbar({
     required this.feedback,
     this.why,
+    this.note,
+    this.left,
     this.zero = false,
     required this.n,
     required this.won,
@@ -3715,6 +3862,10 @@ class _Toolbar extends StatelessWidget {
 
   final AnswerFeedback feedback;
   final int n;
+
+  /// Строка помощника над клавишами и счётчик цифр (`helpers.dart`).
+  final ({String text, bool error})? note;
+  final int Function(int)? left;
 
   /// Клавиша «0» — у клеток Шрёдингера.
   final bool zero;
@@ -3807,15 +3958,33 @@ class _Toolbar extends StatelessWidget {
     }
     final keys = SudokuKeys(
         n: n, onDigit: onDigit, onErase: onErase, paint: paint, onPaint: onPaint, label: label, icon: icon, zero: zero,
-        feedback: feedback);
-    final w = why, life = lifeNote;
-    if (w == null && life == null) return keys;
+        feedback: feedback, left: left);
+    final w = why, life = lifeNote, help = note;
+    if (w == null && life == null && left == null) return keys;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (life != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
           child: Text(life, key: const Key('life-spent-note'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
         ),
+      // С помощниками место под строку занято всегда: иначе доска прыгала бы на каждом ходу.
+      if (left != null && w == null) SizedBox(
+        height: 24,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              help?.text ?? '',
+              key: const Key('sudoku-help-note'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: help?.error == true ? Theme.of(context).colorScheme.error : null,
+              ),
+            ),
+          ),
+        ),
+      ),
       if (w != null) Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
         child: Text(

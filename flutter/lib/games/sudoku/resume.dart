@@ -226,7 +226,7 @@ SudokuResumed? sudokuFromSnapshot(Map<String, Object?> s, {String mode = 'levels
       continue;
     }
     final kind = m['kind'] ?? 'digit';
-    if (kind is! String || (kind != 'digit' && kind != 'pencil' && kind != 'color')) continue;
+    if (kind is! String || (kind != 'digit' && kind != 'pencil' && kind != 'color' && kind != 'swept')) continue;
     moves.add((kind: kind, r: r, c: c, from: from, to: to));
   }
   final Map<String, Object?> geometry;

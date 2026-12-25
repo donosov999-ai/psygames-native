@@ -4,6 +4,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/design_template.dart';
 import '../../shell/aurora_glass.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/l10n.dart';
 import 'marks.dart';
 
 /// 🔴 КЛАВИШИ ПОД «АВРОРОЙ» — ТЁМНЫЕ ПЛИТКИ ПОЛЯ, НЕ АКЦЕНТ (лист 11, «Судоку»): фон `cell`, цифра `onCell`,
@@ -44,7 +45,11 @@ class SudokuKeys extends StatelessWidget {
     this.icon,
     this.feedback,
     this.zero = false,
+    this.left,
   });
+
+  /// Сколько цифр `v` осталось поставить (помощники); `null` — счётчика нет.
+  final int Function(int)? left;
 
   final AnswerFeedback? feedback;
 
@@ -66,6 +71,23 @@ class SudokuKeys extends StatelessWidget {
 
   /// Картинка клавиши цифры `v` (рисованные наборы веба); `null` — надпись.
   final Widget? Function(int)? icon;
+
+  Widget _counted(int v, Widget face) {
+    final rest = left?.call(v);
+    if (rest == null) return face;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 25, child: Center(child: face)),
+        SizedBox(
+          height: 14,
+          child: rest == 0
+              ? Icon(Icons.check, key: Key('left$v'), size: 14)
+              : Text(L.f('sudokuLeftShort', {'n': '$rest'}), key: Key('left$v'), style: const TextStyle(fontSize: 11, height: 1.2)),
+        ),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,10 +185,10 @@ class SudokuKeys extends StatelessWidget {
                       height: keyWidth,
                       child: marked(v, keySurface(FilledButton(
                         key: Key('digit$v'),
-                        onPressed: () => onDigit(v),
+                        onPressed: left?.call(v) == 0 ? null : () => onDigit(v),
                         style: _auroraKeyStyle(context) ?? FilledButton.styleFrom(padding: EdgeInsets.zero),
-                        child: icon?.call(v) ??
-                            Text(label?.call(v) ?? '$v', style: const TextStyle(fontSize: 20)),
+                        child: _counted(v, icon?.call(v) ??
+                            Text(label?.call(v) ?? '$v', style: const TextStyle(fontSize: 20))),
                       ))),
                     ),
                   SizedBox(

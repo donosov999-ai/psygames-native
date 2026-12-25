@@ -18,6 +18,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../shell/game_colors.dart';
+import 'help_view.dart';
 import 'highlight.dart';
 import 'marks.dart';
 import 'modes.dart';
@@ -35,7 +36,11 @@ class ModeBoard extends StatelessWidget {
     required this.selected,
     required this.height,
     this.onTap,
+    this.help,
   });
+
+  /// Помощники (`helpers.dart`); `null` — вид обычный.
+  final SudokuBoardHelp? help;
 
   final SideBoard board;
   final SideMode mode;
@@ -168,6 +173,8 @@ class ModeBoard extends StatelessWidget {
                         value: v,
                         cell: cell,
                         color: look.selected && !ring ? roles.onStrong : roles.notesInk,
+                        highlight: help?.highlight ?? 0,
+                        highlightColor: roles.highlight,
                       )
                     : Text(
                         v == 0 ? '' : '$v',
@@ -178,6 +185,7 @@ class ModeBoard extends StatelessWidget {
                         ),
                       ),
               ),
+              if (help != null) SudokuCellHelp(help: help!, r: r, c: c, size: cell),
               // «Аврора», лист 11: выбор — кольцо роли `selected`, а не заливка (как на доске лестницы).
               if (ring && look.selected && !look.wrong)
                 IgnorePointer(
