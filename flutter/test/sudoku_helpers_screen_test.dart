@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sudoku/helpers.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -174,23 +175,72 @@ void main() {
     expect(has('help-conflict-${at.r}_${at.c}'), isFalse, reason: 'следующее касание гасит помеху');
   });
 
-  testWidgets('подсказка: сначала объяснение; крестик бесплатен, «Поставить» тратит', (t) async {
+  testWidgets('🔴 подсказка тратится за объяснение один раз; снова открыть и «Поставить» — бесплатно', (t) async {
     await boot(t, {...level, helpersKey: '1'});
+    const slot = 'psygames_resume_sudoku___shared__';
+    int used() => RegExp(r'"hintUses":(\d+)').firstMatch(state.get(slot) ?? '')?.group(1) == null
+        ? 0
+        : int.parse(RegExp(r'"hintUses":(\d+)').firstMatch(state.get(slot)!)!.group(1)!);
+    Future<void> hint() async {
+      await t.tap(find.text('Подсказка'));
+      await t.pump(const Duration(milliseconds: 400));
+    }
+
     final why = helper(t).hint()!;
-    await t.tap(find.text('Подсказка'));
-    await t.pump(const Duration(milliseconds: 400));
+    await hint();
     expect(has('sudoku-hint-panel'), isTrue);
     expect(view(t).grid[why.r][why.c], 0, reason: 'объяснение цифру не ставит');
+    expect(used(), 1, reason: 'за объяснение подсказка уже потрачена');
     await shot(t, '4-hint');
     await tap(t, 'sudoku-hint-close');
     expect(has('sudoku-hint-panel'), isFalse);
-    expect(state.get('psygames_resume_sudoku___shared__') ?? '', isNot(contains('"hintUses":1')));
-    await t.tap(find.text('Подсказка'));
-    await t.pump(const Duration(milliseconds: 400));
+    await hint();
+    expect(has('sudoku-hint-panel'), isTrue);
+    expect(used(), 1, reason: 'то же объяснение второй раз не продаётся');
+
+    // Вышел и вернулся: оплаченное объяснение осталось оплаченным.
+    final saved = {for (final k in [slot, ...level.keys, helpersKey]) if (state.get(k) != null) k: state.get(k)!};
+    await t.pumpWidget(const SizedBox());
+    await boot(t, saved);
+    expect(view(t).grid[why.r][why.c], 0);
+    await tap(t, cell((r: why.r, c: why.c)));
+    await hint();
+    expect(used(), 1, reason: 'после возврата платить снова не нужно');
     await tap(t, 'sudoku-hint-place');
     expect(view(t).grid[why.r][why.c], why.digit);
     expect(has('sudoku-hint-panel'), isFalse);
-    expect(state.get('psygames_resume_sudoku___shared__'), contains('"hintUses":1'));
+    expect(used(), 1);
+
+    // Другая клетка — новая подсказка.
+    await tap(t, cell(empty(t).first));
+    await hint();
+    expect(used(), 2);
+  });
+
+  testWidgets('🔴 подсказки кончились: оплаченное объяснение открывается, новое — нет', (t) async {
+    await boot(t, {...level, helpersKey: '1'});
+    AuxAction button() => t.widget<AuxAction>(find.byWidgetPredicate((w) => w is AuxAction && w.jewelAssetId == 'hint'));
+    final cells = empty(t);
+    var i = 0;
+    while ((button().count ?? 0) > 0) {
+      await tap(t, cell(cells[i++]));
+      button().onPressed!();
+      await t.pump(const Duration(milliseconds: 400));
+      await tap(t, 'sudoku-hint-close');
+    }
+    expect(i, greaterThan(0));
+    await tap(t, cell(cells[i]));
+    button().onPressed!();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(view(t).selected, isNot(cells[i]), reason: 'новую клетку даром не объясняют');
+    expect(cells.take(i), contains(view(t).selected));
+    for (final p in cells.take(i)) {
+      await tap(t, cell(p));
+      button().onPressed!();
+      await t.pump(const Duration(milliseconds: 400));
+      await tap(t, 'sudoku-hint-place');
+    }
+    expect(button().onPressed, isNull);
   });
 
   testWidgets('законченная цифра гасит клавишу', (t) async {

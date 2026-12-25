@@ -100,6 +100,7 @@ Map<String, Object?> sudokuSnapshot({
   bool answersRevealed = false,
   bool secondLife = false,
   int boughtHints = 0,
+  Iterable<int> paidHints = const [],
 }) =>
     {
       'mode': mode,
@@ -123,6 +124,7 @@ Map<String, Object?> sudokuSnapshot({
       // партия забыла бы потраченную жизнь — и лестница выросла бы за купленную ступень.
       if (secondLife) 'secondLife': true,
       if (boughtHints > 0) 'boughtHints': boughtHints,
+      if (paidHints.isNotEmpty) 'paidHints': [...paidHints],
       'hintMax': hintMax,
       'backtrackCount': backtracks,
       'elapsed': elapsed,
@@ -159,6 +161,7 @@ class SudokuResumed {
     this.answersRevealed = false,
     this.secondLife = false,
     this.boughtHints = 0,
+    this.paidHints = const [],
   });
 
   final int level;
@@ -176,6 +179,9 @@ class SudokuResumed {
   /// Вторая жизнь в этой партии уже потрачена; купленных подсказок открыто.
   final bool secondLife;
   final int boughtHints;
+
+  /// Клетки (строка × сторона + столбец), за объяснение которых подсказка уже потрачена.
+  final List<int> paidHints;
 }
 
 List<List<int>>? _ints(Object? v, int n) {
@@ -266,5 +272,10 @@ SudokuResumed? sudokuFromSnapshot(Map<String, Object?> s, {String mode = 'levels
     moves: moves,
     secondLife: s['secondLife'] == true,
     boughtHints: _int(s['boughtHints']) ?? 0,
+    paidHints: [
+      if (s['paidHints'] case final List cells)
+        for (final cell in cells)
+          if (cell is int && cell >= 0 && cell < n * n) cell,
+    ],
   );
 }

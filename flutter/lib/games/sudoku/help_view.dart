@@ -45,7 +45,7 @@ class SudokuCellHelp extends StatelessWidget {
   }
 }
 
-/// Объяснение подсказки на месте клавиш. Крестик закрывает бесплатно; подсказку тратит «Поставить».
+/// Объяснение подсказки на месте клавиш. Подсказка потрачена при показе; «Поставить» и повторный показ бесплатны.
 class SudokuHintPanel extends StatelessWidget {
   const SudokuHintPanel({
     super.key,

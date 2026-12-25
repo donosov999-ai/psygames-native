@@ -352,6 +352,10 @@ class _SudokuScreenState extends State<SudokuScreen> {
   }
 
   int _hintsUsed = 0;
+
+  /// Клетки, за чьё объяснение подсказка уже потрачена: показать его снова и поставить
+  /// цифру — бесплатно. Живёт вместе с партией.
+  final Set<int> _paidHints = {};
   bool _answersRevealed = false;
   late final _revealed = SudokuRevealedBoards(widget.state);
   String get _answerId => sudokuAnswerId(
@@ -875,6 +879,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       geometry: side?.geometryJson ?? board!.geometryJson,
       errors: _errors,
       hintUses: _hintsUsed,
+      paidHints: _paidHints,
       answersRevealed: _answersRevealed,
       secondLife: _lifeSpent,
       boughtHints: _boughtHints,
@@ -955,6 +960,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _errors = r.errors;
       _whyKey = null;
       _hintsUsed = r.hintUses;
+      _paidHints
+        ..clear()
+        ..addAll(r.paidHints);
       // Подсказка ответов не показывает. Снимок с подсказками несёт флаг и запись в реестре от
       // правила 04.10–20.10 («подсказка = раскрытие»): учитель работает на ОТДЕЛЬНОЙ доске, так
       // что на этой доске их могла поставить только подсказка — по ним партию не судим.
@@ -1039,6 +1047,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _errors = r.errors;
       _whyKey = null;
       _hintsUsed = r.hintUses;
+      _paidHints
+        ..clear()
+        ..addAll(r.paidHints);
       // Подсказка ответов не показывает. Снимок с подсказками несёт флаг и запись в реестре от
       // правила 04.10–20.10 («подсказка = раскрытие»): учитель работает на ОТДЕЛЬНОЙ доске, так
       // что на этой доске их могла поставить только подсказка — по ним партию не судим.
@@ -1097,6 +1108,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _whyKey = null;
       _startedAt = gameNow();
       _hintsUsed = 0;
+      _paidHints.clear();
       _backtracks = 0;
       _won = false;
       _lost = false;
@@ -1168,6 +1180,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         _whyKey = null;
         _startedAt = gameNow();
         _hintsUsed = 0;
+        _paidHints.clear();
         _backtracks = 0;
         _won = false;
         _boss = null;
@@ -1221,6 +1234,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _whyKey = null;
       _startedAt = gameNow();
       _hintsUsed = 0;
+      _paidHints.clear();
       _backtracks = 0;
       _won = false;
       _boss = null;
@@ -1325,6 +1339,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _whyKey = null;
       _startedAt = gameNow();
       _hintsUsed = 0;
+      _paidHints.clear();
       _backtracks = 0;
       _won = false;
       _boss = null;
@@ -1740,19 +1755,56 @@ class _SudokuScreenState extends State<SudokuScreen> {
   Future<void> _hint() async {
     final solution = _solution;
     if (_helpers && solution != null && !_halted) {
-      // Сначала — почему; цифру ставит и подсказку тратит кнопка объяснения.
-      final why = _helperBoard().hint(_selected);
+      // Сначала — почему. Подсказка тратится за объяснение (решение Дениса 25.12.2026):
+      // иначе его читают даром и ставят цифру сами. Кнопка «Поставить» уже ничего не стоит.
+      final board = _helperBoard();
+      var why = board.hint(_selected);
       if (why == null) return;
+      if (!_paidHints.contains(why.r * _n + why.c)) {
+        if (_freeHintsLeft + _boughtLeft > 0) {
+          if (!await _payHint(why.r * _n + why.c) || _halted) return;
+        } else {
+          final paid = _paidOpen;
+          if (paid == null) return;
+          why = board.hint(paid)!;
+        }
+      }
+      final shown = why;
       setState(() {
         _clearHelp();
         _pencil = false;
         _paint = null;
-        _selected = (r: why.r, c: why.c);
-        _hintShown = why;
+        _selected = (r: shown.r, c: shown.c);
+        _hintShown = shown;
       });
       return;
     }
     await _spendHint();
+  }
+
+  /// Оплаченная, но ещё пустая клетка.
+  SudokuCellRef? get _paidOpen {
+    for (final i in _paidHints) {
+      if (_grid[i ~/ _n][i % _n] == 0) return (r: i ~/ _n, c: i % _n);
+    }
+    return null;
+  }
+
+  /// Потратить подсказку за объяснение клетки: бесплатную, а когда они кончились — купленную.
+  Future<bool> _payHint(int cell) async {
+    if (_spending) return false;
+    if (_freeHintsLeft == 0) {
+      setState(() => _spending = true);
+      final ok = await _wallet.spend(AbilityWallet.sudokuHint);
+      if (!mounted) return false;
+      setState(() => _spending = false);
+      if (!ok) return false;
+      _boughtHints += 1;
+    }
+    _hintsUsed += 1;
+    _paidHints.add(cell);
+    _persist();
+    return true;
   }
 
   /// Открыть выбранную клетку: бесплатной подсказкой, а когда они кончились — купленной.
@@ -1795,7 +1847,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _clearHelp();
       _grid[sel.r][sel.c] = solution[sel.r][sel.c];
       _dropStaleMarks(sel.r, sel.c, solution[sel.r][sel.c], record: false);
-      _hintsUsed += 1;
+      if (!_paidHints.contains(sel.r * _n + sel.c)) _hintsUsed += 1;
       _checkWin();
     });
     _persist();
@@ -3111,7 +3163,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
           tint: GameColors.of(context).hint,
           // Остаток — бесплатные плюс купленные: купленная подсказка — та же кнопка.
           count: _hintMax > 0 || _boughtLeft > 0 ? _freeHintsLeft + _boughtLeft : null,
-          onPressed: (_freeHintsLeft + _boughtLeft > 0 && (_selected != null || _helpers) && !_halted && !_spending)
+          onPressed: ((_freeHintsLeft + _boughtLeft > 0 || (_helpers && _paidOpen != null)) && (_selected != null || _helpers) && !_halted && !_spending)
               ? _hint
               : null,
         ),
@@ -3142,7 +3194,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
               why: _hintShown!,
               glyph: _symbols.glyph,
               onClose: () => setState(_clearHelp),
-              onPlace: _spending ? null : _spendHint,
+              onPlace: _spending ? null : _openCell,
             )
           : _Toolbar(
               feedback: _feedback,
