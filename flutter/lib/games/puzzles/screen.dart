@@ -45,6 +45,7 @@ import 'size_ladder.dart';
 import 'soft_entry.dart';
 import 'soft_entry_demo.dart';
 import 'slide_fixed_boards.dart';
+import 'solution_playback.dart';
 import 'step_title.dart';
 import 'sprite_atlas.dart';
 import 'undead_glyph.dart';
@@ -196,6 +197,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   /// puzzles.tsx: ступень не растёт и не падает). До 30.09.2026 нативный экран считал её
   /// победой и поднимал ступень — отчёты 8a1b20d6 и 67561a7f были про тот же исход в вебе.
   bool _solverUsed = false;
+
+  /// Показ решения ходами: кадры пути и номер показанного. Движок уже на решённой доске.
+  List<List<String>> _solutionFrames = const [];
+  int _solutionAt = 0;
+  GameTimer? _solutionTimer;
 
   /// Ступень, на которой розданы доска и партия: после победы лестница уже шагнула.
   int _dealLevel = 1;
@@ -672,6 +678,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _solutionAvailable = false;
     _lessonSteps = const [];
     _solverUsed = false;
+    _stopSolutionPlayback();
     _countedWin = null;
     _ladder.startIndependentAttempt();
     _lost = false;
@@ -792,7 +799,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   void _refresh() {
     final engine = _engine;
     if (engine == null) return;
-    final frame = PuzzleFrame.parse(markMistakes(engine.draw(), _solution));
+    final frame = PuzzleFrame.parse(markMistakes(
+        _solutionFrames.isEmpty ? engine.draw() : _solutionFrames[_solutionAt], _solution));
     var status = engine.status;
     final goal = _goal;
     _left = goal == null ? null : sameGameLeft(engine.saveGame());
@@ -812,7 +820,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       // Lock the viewport for the deal, not each move. Painting, pointer
       // coordinates, zoom and the solved preview use the same transform.
       if (mode == 'Slide') {
-        _slideArt = _solverUsed ? null : SlideArt.parse(frame, _size);
+        _slideArt = SlideArt.parse(frame, _size);
         // The native gesture transform and the custom paint use one crop.
         _viewport = _slideArt?.viewport ?? _viewport ??
             puzzleInkBounds(frame, _size, padding: 1);
@@ -952,6 +960,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
 
   @override
   void dispose() {
+    _solutionTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _saveResume(forceClock: true);
     _holdTimer?.cancel();
@@ -1160,6 +1169,36 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _saveResume();
   }
 
+  void _stopSolutionPlayback() {
+    _solutionTimer?.cancel();
+    _solutionTimer = null;
+    _solutionFrames = const [];
+    _solutionAt = 0;
+  }
+
+  /// Движок отдал путь, а не готовую доску — показываем его ход за ходом до конца.
+  void _startSolutionPlayback(TathamEngine engine) {
+    _stopSolutionPlayback();
+    final frames = playSolutionPath(engine, _mode.engineName);
+    if (frames.isEmpty) return;
+    _solutionFrames = frames;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _solutionAt = frames.length - 1;
+      return;
+    }
+    _scheduleSolutionStep();
+  }
+
+  void _scheduleSolutionStep() {
+    if (_solutionAt >= _solutionFrames.length - 1) return;
+    _solutionTimer = gameTimeout(solutionStepPause(_solutionFrames.length), () {
+      if (!mounted || _solutionFrames.isEmpty) return;
+      _solutionAt++;
+      _refresh();
+      _scheduleSolutionStep();
+    });
+  }
+
   void _solve() {
     final engine = _engine;
     if (engine == null || !_solutionAvailable || _won || _lost || _solverUsed) return;
@@ -1179,6 +1218,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       // turns this same assisted attempt into a newly scoreable one.
       _writeResume(resume, before, beforePos, true);
     }
+    _startSolutionPlayback(engine);
     _refresh();
     // Keep standalone analysis history but don't send a workout completion or
     // a transit outcome. In those modes the user can still play this step.
