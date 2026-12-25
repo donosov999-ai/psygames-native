@@ -391,7 +391,11 @@ class LevelTransition {
       }
       if (context.mounted && saved && canPresent() &&
           host.lastSavedWin?.level == playedLevel) {
-        voice?.win(spokenAttempt, playedLevel);
+        voice?.win(
+          spokenAttempt,
+          playedLevel,
+          trail: playedLevel < (host.lastLevel ?? host.maxLevel),
+        );
         final arrived = await presentLevelAdvance(context, host);
         if (!arrived) return TransitOutcome.passedAndPaused;
       }
@@ -404,7 +408,7 @@ class LevelTransition {
         emitOutcome: false,
         advance: !fixedTrail,
       );
-      if (context.mounted && canPresent()) voice?.lose(guestGameId);
+      if (context.mounted && canPresent()) voice?.lose(guestGameId, route: spokenAttempt);
       if (retryRequested && context.mounted && canPresent()) return null;
     }
     return outcome;

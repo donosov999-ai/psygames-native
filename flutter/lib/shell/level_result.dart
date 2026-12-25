@@ -571,7 +571,7 @@ class _LevelResultState extends State<LevelResult>
       final announcer = ArcadeAnnouncerHost.of(context);
       final ladder = _advanceLadder;
       if (!widget.passed) {
-        announcer?.lose(ladder?.gameId);
+        announcer?.lose(ladder?.gameId, route: route);
         return;
       }
       final saved = ladder?.lastSavedWin;

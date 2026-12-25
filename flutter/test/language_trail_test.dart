@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -19,11 +20,11 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _TrailVoice implements ArcadeVoicePlayer {
-  final cues = <ArcadeCue>[];
+  final cues = <VoiceClip>[];
 
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -76,6 +77,7 @@ void main() {
       await t.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => t.binding.setSurfaceSize(null));
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'language': 'ru',
         'psygames_active_profile': 'nzt48',
         'psygames_anagrams_level_nzt48': '8',
@@ -221,6 +223,7 @@ void main() {
         addTearDown(() => t.binding.setSurfaceSize(null));
         GamePreset.clear();
         SharedPreferences.setMockInitialValues({
+          'psygames_voice_style': 'arcade',
           'language': 'ru',
           'psygames_active_profile': 'nzt48',
           if (returning) 'psygames_anagrams_level_nzt48': '8',
@@ -325,6 +328,7 @@ void main() {
     'added level changes position while the old wheel and stars resume by key',
     (t) async {
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'language': 'ru',
         'psygames_active_profile': 'nzt48',
       });
@@ -409,6 +413,7 @@ void main() {
     'a selected course and its previous translation language survive a reopen',
     (t) async {
       SharedPreferences.setMockInitialValues({
+        'psygames_voice_style': 'arcade',
         'language': 'ru',
         'psygames_active_profile': 'nzt48',
       });

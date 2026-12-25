@@ -945,20 +945,24 @@ extension _SettingsRedesign on _SettingsScreenState {
       ),
       _settingSwitch(
         context,
-        'arcade-announcer',
-        Icons.record_voice_over_outlined,
-        L.t('settingsArcadeAnnouncer'),
-        _announcer,
-        (v) => _put(arcadeAnnouncerKey, '$v'),
-      ),
-      _settingSwitch(
-        context,
         'haptic',
         Icons.vibration,
         L.t('label_vibration'),
         _haptic,
         (v) => _put(SettingsScreen.haptic, '$v'),
       ),
+    ]),
+    const SizedBox(height: 12),
+    _sectionLabel(L.t('settingsVoice')),
+    _choices(context, [
+      for (final (style, label) in _voiceStyles())
+        _choice(
+          context,
+          key: 'settings-voice-${style.name}',
+          text: label,
+          selected: voiceStyle(_s) == style,
+          onTap: () => _put(voiceStyleKey, style.name),
+        ),
     ]),
   ];
 

@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/lesson_player.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -14,13 +17,13 @@ import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Player implements ArcadeVoicePlayer {
-  final played = <(ArcadeCue, double)>[];
+  final played = <(VoiceClip, double)>[];
   Completer<void>? loading;
   int stops = 0;
 
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -43,11 +46,17 @@ void main() {
   setUp(() async {
     GamePreset.clear();
     WarmupUi.complete.value = null;
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'psygames_voice_style': 'arcade', });
     state = await SharedState.open();
     player = _Player();
   });
   tearDown(GamePreset.clear);
+
+  Widget host(Widget home) => ArcadeAnnouncerHost(
+    state: state,
+    player: player,
+    child: MaterialApp(home: home),
+  );
 
   test('cue files are bundled English WAVs', () async {
     for (final cue in ArcadeCue.values) {
@@ -93,11 +102,11 @@ void main() {
     voice.lose('cats');
     await voice.settled;
     GamePreset.clear();
-    await state.set(arcadeAnnouncerKey, 'false');
+    await state.set(voiceStyleKey, 'off');
     voice.lose('cats');
     await voice.settled;
     expect(player.played, isEmpty);
-    await state.set(arcadeAnnouncerKey, 'true');
+    await state.set(voiceStyleKey, 'arcade');
     voice.lose('cats');
     await voice.settled;
     expect(player.played.map((event) => event.$1), [ArcadeCue.meowdokuWins]);
@@ -141,14 +150,14 @@ void main() {
       final pending = player.loading = Completer<void>();
       voice.play(ArcadeCue.roundOne);
       await Future<void>.delayed(Duration.zero);
-      await state.set(arcadeAnnouncerKey, 'false');
+      await state.set(voiceStyleKey, 'off');
       pending.complete();
       await voice.settled;
       expect(player.played, isEmpty);
       expect(player.stops, greaterThan(1));
-      expect(arcadeAnnouncerEnabled(await SharedState.open()), isFalse);
+      expect(voiceStyle(await SharedState.open()), VoiceStyle.off);
 
-      await state.set(arcadeAnnouncerKey, 'true');
+      await state.set(voiceStyleKey, 'arcade');
       await state.set('psygames_sound_enabled', 'false');
       voice.play(ArcadeCue.playerWins);
       await voice.settled;
@@ -170,11 +179,115 @@ void main() {
     },
   );
 
-  Widget host(Widget home) => ArcadeAnnouncerHost(
-    state: state,
-    player: player,
-    child: MaterialApp(home: home),
-  );
+  test('coach speaks its own clips, one voice at a time', () async {
+    await state.set(voiceStyleKey, 'coach');
+    await state.set('language', 'ru');
+    final voice = ArcadeAnnouncer(state, player: player);
+    addTearDown(voice.dispose);
+    final route = Object();
+    Future<CoachMoment?> after(void Function() event) async {
+      player.played.clear();
+      event();
+      await voice.settled;
+      if (player.played.isEmpty) return null;
+      final clip = player.played.single.$1 as CoachClip;
+      expect(clip.lang, 'ru');
+      return clip.moment;
+    }
+
+    expect(await after(() => voice.start(route)), isNull);
+    expect(await after(() => voice.lose('sudoku', route: route)), CoachMoment.lose);
+    expect(await after(() => voice.retry(route, 3)), isNull);
+    expect(await after(() => voice.lose('sudoku', route: route)), CoachMoment.lose);
+    expect(await after(() => voice.retry(route, 3)), isNull);
+    expect(await after(() => voice.lose('sudoku', route: route)), CoachMoment.struggle);
+    expect(await after(() => voice.win(route, 3)), CoachMoment.comeback);
+    expect(await after(() => voice.win(route, 4, perfect: true)), CoachMoment.flawless);
+    expect(await after(() => voice.win(route, 5)), CoachMoment.win);
+    expect(await after(() => voice.win(route, 6, trail: true)), CoachMoment.trailStep);
+    final now = DateTime(2026, 12, 25, 9);
+    Future<CoachMoment?> greeting(List<String> days) async {
+      await state.set(
+        'psygames_warmup_history',
+        '[${days.map((d) => '{"date":"$d","completed":true}').join(',')}]',
+      );
+      return after(() => voice.workoutStart(now));
+    }
+
+    expect(await greeting([]), CoachMoment.sessionStart);
+    expect(await greeting(['2026-12-24']), CoachMoment.sessionStart);
+    expect(await greeting(['2026-12-23', '2026-12-24']), CoachMoment.streak);
+    expect(await greeting(['2026-12-22']), CoachMoment.welcomeBack);
+    expect(await after(voice.lessonStart), CoachMoment.lessonStart);
+    expect(await after(voice.lessonEnd), CoachMoment.lessonEnd);
+    expect(await after(() => voice.play(ArcadeCue.finalRound)), isNull);
+    expect(await after(() => voice.workoutResult(1, record: true)), CoachMoment.record);
+    expect(await after(() => voice.workoutResult(2, record: false)), CoachMoment.workoutEnd);
+
+    await state.set('psygames_active_profile', 'kids');
+    expect(await after(() => voice.win(route, 6, perfect: true)), CoachMoment.winKids);
+    expect(await after(() => voice.lose('sudoku', route: route)), isNull);
+  });
+
+  test('voice default is the coach, an old mute stays mute', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(voiceStyle(await SharedState.open()), VoiceStyle.coach);
+    SharedPreferences.setMockInitialValues({arcadeAnnouncerKey: 'false'});
+    final muted = await SharedState.open();
+    expect(voiceStyle(muted), VoiceStyle.off);
+    await muted.set(voiceStyleKey, 'arcade');
+    expect(voiceStyle(muted), VoiceStyle.arcade);
+  });
+
+  test('every coach line the app can pick is bundled', () async {
+    for (final lang in CoachClip.languages) {
+      for (final moment in CoachMoment.values) {
+        for (var i = 0; i < moment.variants; i++) {
+          final bytes = await rootBundle.load(CoachClip(moment, i, lang).asset);
+          expect(bytes.lengthInBytes, greaterThan(2000));
+          expect(bytes.getUint32(4), 0x66747970); // ftyp
+        }
+      }
+    }
+  });
+
+  testWidgets('lesson player: coach opens and closes the lesson', (t) async {
+    await state.set(voiceStyleKey, 'coach');
+    await t.pumpWidget(
+      host(
+        LessonPlayerScreen(
+          title: 'x',
+          steps: const [LessonStep(text: 'a'), LessonStep(text: 'b')],
+          board: (_, _, _) => null,
+        ),
+      ),
+    );
+    await t.pump();
+    CoachMoment last() => (player.played.last.$1 as CoachClip).moment;
+    expect(last(), CoachMoment.lessonStart);
+    await t.tap(find.byKey(const Key('lesson-next')));
+    await t.pump();
+    expect(player.played, hasLength(1));
+    await t.tap(find.byKey(const Key('lesson-next')));
+    await t.pump();
+    expect(player.played, hasLength(2));
+    expect(last(), CoachMoment.lessonEnd);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  test('coach never repeats a line twice in a row, unknown languages get English', () {
+    final picker = CoachPicker();
+    final seen = <int>{};
+    int? last;
+    for (var i = 0; i < 400; i++) {
+      final clip = picker.next(CoachMoment.record, 'de');
+      expect(clip.lang, 'en');
+      expect(clip.variant, isNot(last));
+      seen.add(last = clip.variant);
+    }
+    expect(seen, {0, 1, 2, 3, 4});
+  });
+
 
   testWidgets('workout result reads only the explicit cue from the host', (
     t,

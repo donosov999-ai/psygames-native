@@ -41,6 +41,13 @@ import 'game_colors.dart';
 
 part 'settings_redesign.dart';
 
+// Ключи записаны прямо в L.t: сборщик словаря берёт только такие.
+List<(VoiceStyle, String)> _voiceStyles() => [
+  (VoiceStyle.coach, L.t('settingsVoiceCoach')),
+  (VoiceStyle.arcade, L.t('settingsVoiceArcade')),
+  (VoiceStyle.off, L.t('settingsVoiceOff')),
+];
+
 /// 🔴 НАСТРОЙКИ НА FLUTTER — ПЕРЕНОС ПО ФУНКЦИЯМ ВЕБ-ЭКРАНА (задача eae0879c).
 ///
 /// Источник — `frontend/app/settings.tsx` (1269 строк). Опись 19 функций и порядок частей —
@@ -168,7 +175,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // Чтение — с теми же умолчаниями, что у веба.
   bool get _sound => _s.get(SettingsScreen.sound) != 'false';
-  bool get _announcer => arcadeAnnouncerEnabled(_s);
   bool get _haptic => _s.get(SettingsScreen.haptic) != 'false';
   bool get _music => _s.get(SettingsScreen.music) == 'true';
   bool get _colorblind => _s.get(SettingsScreen.colorblind) == 'true';
@@ -823,9 +829,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ])),
               toggle('music', _music ? Icons.music_note : Icons.music_note_outlined, L.t('music'), _music,
                   (v) => _put(SettingsScreen.music, '$v')),
-              toggle('arcade-announcer', Icons.record_voice_over_outlined,
-                  L.t('settingsArcadeAnnouncer'), _announcer,
-                  (v) => _put(arcadeAnnouncerKey, '$v')),
+              card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.record_voice_over_outlined, color: accent, size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(L.t('settingsVoice'), style: TextStyle(color: text, fontSize: 16, fontWeight: FontWeight.w500))),
+                ]),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final (style, label) in _voiceStyles())
+                    ChoiceChip(
+                      key: Key('settings-voice-${style.name}'),
+                      label: Text(label),
+                      selected: voiceStyle(_s) == style,
+                      selectedColor: accent,
+                      labelStyle: TextStyle(color: voiceStyle(_s) == style ? Colors.white : text, fontWeight: FontWeight.w600),
+                      backgroundColor: tok('card'),
+                      side: BorderSide(color: tok('border')),
+                      showCheckmark: false,
+                      onSelected: (_) => _put(voiceStyleKey, style.name),
+                    ),
+                ]),
+              ])),
               toggle('haptic', Icons.vibration, L.t('label_vibration'), _haptic, (v) => _put(SettingsScreen.haptic, '$v')),
               toggle('colorblind', Icons.visibility_outlined, L.t('colorblindMode'), _colorblind,
                   (v) => _put(SettingsScreen.colorblind, '$v'),

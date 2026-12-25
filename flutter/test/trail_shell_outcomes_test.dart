@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/games/stroop/model.dart';
 import 'package:psygames_flutter/games/stroop/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -22,11 +23,11 @@ import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _VoiceSpy implements ArcadeVoicePlayer {
-  final cues = <ArcadeCue>[];
+  final cues = <VoiceClip>[];
 
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -66,6 +67,7 @@ void main() {
     host = LevelLadder(gameId: 'trail_gate', store: store, maxLevel: 3);
     await host.load();
     SharedPreferences.setMockInitialValues({
+      'psygames_voice_style': 'arcade',
       'psygames_active_profile': 'nzt48',
       'psygames_arcade_announcer_enabled': 'true',
       'psygames_sound_enabled': 'true',
@@ -451,7 +453,7 @@ void main() {
   testWidgets(
     'voice setting mutes the cue without cancelling the recorded walk',
     (t) async {
-      await state.set(arcadeAnnouncerKey, 'false');
+      await state.set(voiceStyleKey, 'off');
       await open(t, stroop);
       await stroopRound(t, correct: true);
       await returnFromGuest(t);

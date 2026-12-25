@@ -1,17 +1,36 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'audio_host.dart';
+import 'coach_voice.dart';
 import 'shared_state.dart';
+import 'streak_calendar_model.dart' show computeStreak, dayOf;
 
 const arcadeAnnouncerKey = '${SharedState.prefix}arcade_announcer_enabled';
 
-bool arcadeAnnouncerEnabled(SharedState state) =>
-    state.get(arcadeAnnouncerKey) != 'false';
+const voiceStyleKey = '${SharedState.prefix}voice_style';
 
-enum ArcadeCue {
+/// Чей голос звучит на итогах (решение Дениса 25.12.2026: выбор в настройках).
+/// Голос всегда один: тренер и аркадный диктор вместе не говорят.
+enum VoiceStyle { coach, arcade, off }
+
+/// Без выбора — тренер. Кто раньше выключил диктора ([arcadeAnnouncerKey]),
+/// остаётся в тишине, пока не выберет голос сам; старый ключ только читаем.
+VoiceStyle voiceStyle(SharedState state) {
+  final saved = state.get(voiceStyleKey);
+  for (final style in VoiceStyle.values) {
+    if (style.name == saved) return style;
+  }
+  return state.get(arcadeAnnouncerKey) == 'false'
+      ? VoiceStyle.off
+      : VoiceStyle.coach;
+}
+
+enum ArcadeCue implements VoiceClip {
   roundOne('01-round-one.wav'),
   roundTwo('02-round-two.wav'),
   roundThree('03-round-three.wav'),
@@ -34,6 +53,7 @@ enum ArcadeCue {
 
   const ArcadeCue(this.file);
   final String file;
+  @override
   String get asset => 'assets/arcade_announcer/en/$file';
 
   /// Pilot roster keyed by the saved game identity, never by localized titles.
@@ -54,7 +74,7 @@ enum ArcadeCue {
 }
 
 abstract interface class ArcadeVoicePlayer {
-  Future<void> play(ArcadeCue cue, double volume, bool Function() current);
+  Future<void> play(VoiceClip cue, double volume, bool Function() current);
   Future<void> stop();
   Future<void> dispose();
 }
@@ -64,7 +84,7 @@ class _AssetVoicePlayer implements ArcadeVoicePlayer {
 
   @override
   Future<void> play(
-    ArcadeCue cue,
+    VoiceClip cue,
     double volume,
     bool Function() current,
   ) async {
@@ -94,15 +114,18 @@ class _Round {
 /// One app-owned player; the latest event replaces the previous one.
 /// Attempts are ephemeral: changing routes or profiles cannot produce a comeback.
 class ArcadeAnnouncer {
-  ArcadeAnnouncer(this.state, {ArcadeVoicePlayer? player})
+  ArcadeAnnouncer(this.state, {ArcadeVoicePlayer? player, Random? random})
     : _player = player ?? _AssetVoicePlayer(),
+      _coach = CoachPicker(random),
       _profile = state.activeProfile {
     state.writes.addListener(_settingsChanged);
   }
 
   final SharedState state;
   final ArcadeVoicePlayer _player;
+  final CoachPicker _coach;
   String _profile;
+  late VoiceStyle _style = voiceStyle(state);
   var _rounds = Expando<_Round>();
   bool _foreground = true, _disposed = false;
   int _generation = 0;
@@ -110,14 +133,21 @@ class ArcadeAnnouncer {
   Future<void> _pending = Future.value();
 
   bool get _enabled =>
-      _foreground && arcadeAnnouncerEnabled(state) && appSoundOn(state);
+      _foreground && voiceStyle(state) != VoiceStyle.off && appSoundOn(state);
+
+  bool get _isKid =>
+      const {'preschool', 'kids'}.contains(state.activeProfile);
 
   void _settingsChanged() {
+    final style = voiceStyle(state);
+    final switched = style != _style;
+    _style = style;
     if (_profile != state.activeProfile) {
       _profile = state.activeProfile;
       _rounds = Expando<_Round>();
       stop();
-    } else if (!_enabled ||
+    } else if (switched ||
+        !_enabled ||
         (int.tryParse(state.get('${SharedState.prefix}volume') ?? '') ?? 80) <=
             0) {
       stop();
@@ -152,29 +182,52 @@ class ArcadeAnnouncer {
     }
   }
 
-  void win(Object route, int? level, {bool perfect = false}) {
+  /// [trail] — открылся следующий шаг тропы.
+  void win(
+    Object route,
+    int? level, {
+    bool perfect = false,
+    bool trail = false,
+  }) {
     final round = _round(route);
     final comeback = level != null && round.retrying && round.level == level;
     round.retrying = false;
     round.attempt = 1;
-    play(
+    _say(
       comeback
           ? ArcadeCue.comeback
           : perfect
           ? ArcadeCue.flawlessVictory
           : ArcadeCue.playerWins,
+      _isKid
+          ? CoachMoment.winKids
+          : comeback
+          ? CoachMoment.comeback
+          : perfect
+          ? CoachMoment.flawless
+          : trail
+          ? CoachMoment.trailStep
+          : CoachMoment.win,
     );
   }
 
-  void lose(String? gameId) {
-    if (const {'preschool', 'kids'}.contains(state.activeProfile)) return;
-    play(ArcadeCue.defeatFor(gameId));
+  /// [route] — экран партии: третья неудача подряд на нём звучит иначе.
+  void lose(String? gameId, {Object? route}) {
+    if (_isKid) return;
+    final attempt = route == null ? 1 : _round(route).attempt;
+    _say(
+      ArcadeCue.defeatFor(gameId),
+      attempt >= 3 ? CoachMoment.struggle : CoachMoment.lose,
+    );
   }
 
   void workoutResult(int run, {required bool record}) {
     if (run <= 0 || _lastWorkoutResult == run) return;
     _lastWorkoutResult = run;
-    play(record ? ArcadeCue.newRecord : ArcadeCue.playerWins);
+    _say(
+      record ? ArcadeCue.newRecord : ArcadeCue.playerWins,
+      record ? CoachMoment.record : CoachMoment.workoutEnd,
+    );
   }
 
   void stop() => _enqueue(null);
@@ -188,12 +241,54 @@ class ArcadeAnnouncer {
     stop();
   }
 
-  void play(ArcadeCue cue) {
-    if (!_enabled || _disposed) return;
-    _enqueue(cue);
+  void play(ArcadeCue cue) => _say(cue, null);
+
+  /// Начало зарядки: у тренера приветствие, у диктора первый раунд.
+  void workoutStart([DateTime? now]) =>
+      _say(ArcadeCue.roundOne, _greeting(now ?? DateTime.now()));
+
+  /// Перерыв от трёх дней — «с возвращением», серия от двух — про серию.
+  CoachMoment _greeting(DateTime now) {
+    List<Object?> history = const [];
+    try {
+      final saved = jsonDecode(state.get('psygames_warmup_history') ?? '[]');
+      if (saved is List) history = saved;
+    } on FormatException {
+      // Повреждённая история не мешает поздороваться.
+    }
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final gaps = [
+      for (final h in history)
+        if (h is Map && h['date'] is String)
+          if (DateTime.tryParse('${h['date']}T00:00:00Z') case final day?)
+            today.difference(day).inDays,
+    ];
+    if (gaps.isNotEmpty && gaps.reduce(min) >= 3) {
+      return CoachMoment.welcomeBack;
+    }
+    return computeStreak(history, dayOf(now)) >= 2
+        ? CoachMoment.streak
+        : CoachMoment.sessionStart;
   }
 
-  void _enqueue(ArcadeCue? cue) {
+  /// Обучение озвучивает только тренер: у диктора таких слов нет.
+  void lessonStart() => _say(null, CoachMoment.lessonStart);
+  void lessonEnd() => _say(null, CoachMoment.lessonEnd);
+
+  /// Одно событие — одна реплика выбранного голоса. Чего тренер не говорит
+  /// (объявления раундов), на том он молчит, а не зовёт диктора.
+  void _say(ArcadeCue? arcade, CoachMoment? coach) {
+    if (!_enabled || _disposed) return;
+    final clip = switch (voiceStyle(state)) {
+      VoiceStyle.arcade => arcade,
+      VoiceStyle.coach =>
+        coach == null ? null : _coach.next(coach, state.language),
+      VoiceStyle.off => null,
+    };
+    if (clip != null) _enqueue(clip);
+  }
+
+  void _enqueue(VoiceClip? cue) {
     if (_disposed) return;
     final token = ++_generation;
     _pending = _pending.then((_) async {

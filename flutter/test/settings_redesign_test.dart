@@ -363,10 +363,14 @@ void main() {
       );
       await tap(t, 'settings-volume-up');
       expect(state.get(SettingsScreen.volume), '90');
-      final voice = find.byKey(const Key('settings-arcade-announcer'));
-      expect(t.widget<Switch>(voice).value, isTrue);
-      await tap(t, 'settings-arcade-announcer');
-      expect(arcadeAnnouncerEnabled(await SharedState.open()), isFalse);
+      expect(voiceStyle(state), VoiceStyle.coach);
+      for (final name in ['Coach', 'Arcade announcer', 'No voice']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      for (final style in [VoiceStyle.arcade, VoiceStyle.off, VoiceStyle.coach]) {
+        await tap(t, 'settings-voice-${style.name}');
+        expect(voiceStyle(await SharedState.open()), style);
+      }
       expect(
         t.widget<Switch>(find.byKey(const Key('settings-sound'))).value,
         isTrue,
