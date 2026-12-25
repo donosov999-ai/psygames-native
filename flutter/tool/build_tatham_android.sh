@@ -56,9 +56,14 @@ for g in $GAMES; do echo "GAME($g)" >> "$WORK/gen/generated-games.h"; done
 # Те же две заплаты, что у хостовой и iOS-сборки: канон не трогаем, правим копии.
 # -DSOLVER_DIAGNOSTICS (учитель, задача 23773004): у slide.c под этим выключателем устаревший код
 # (board_text_format с тремя аргументами вместо четырёх) — печать ему выключаем, остальные движки печатают.
-{ echo '#undef SOLVER_DIAGNOSTICS'; sed 's/return state->completed ? +1 : 0;/return state->completed >= 0 ? +1 : 0;/' \
+# Второй ключ sed: midend.c превращает пробел в CURSOR_SELECT2, а slide.c ждал сам пробел — шаг
+# показанного решения в «Клоцках» не срабатывал никогда (25.12.2026).
+{ echo '#undef SOLVER_DIAGNOSTICS'; sed -e 's/return state->completed ? +1 : 0;/return state->completed >= 0 ? +1 : 0;/' \
+  -e "s/button == ' ' \&\& state->soln/IS_CURSOR_SELECT(button) \&\& state->soln/" \
   "$SRC/unfinished/slide.c"; } > "$WORK/patched/slide.c"
 grep -q 'return state->completed >= 0 ? +1 : 0;' "$WORK/patched/slide.c" \
+  || { echo "заплата slide.c не легла: канон изменился"; exit 4; }
+grep -q 'IS_CURSOR_SELECT(button) && state->soln' "$WORK/patched/slide.c" \
   || { echo "заплата slide.c не легла: канон изменился"; exit 4; }
 # pearl.c читает solver_show_working под SOLVER_DIAGNOSTICS, а объявляет её только для автономного
 # решателя (pearl.c:49–52) — без заплаты -DSOLVER_DIAGNOSTICS не собирается. Добавляем ветку #elif.

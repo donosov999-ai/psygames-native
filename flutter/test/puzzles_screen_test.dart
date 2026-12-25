@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
@@ -83,6 +84,72 @@ void main() {
     }
     expect(find.byKey(const Key('digit4')), findsNothing, reason: 'чудовищ трое');
   });
+
+  // До 25.12.2026 кнопка в этих трёх играх оставляла поле нерешённым: движок отдаёт путь.
+  for (final mode in const ['Slide', 'Inertia', 'Flood']) {
+    testWidgets('$mode: «Показать решение» ведёт доску ходами до конца', (tester) async {
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (body) async => reports.add(jsonDecode(body) as Map<String, dynamic>);
+      addTearDown(() => SessionReport.sink = null);
+      // Часы партии идут вместе с поддельным временем пробы, иначе показ замрёт на первом ходе.
+      final clock = gameWallMs;
+      gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+      addTearDown(() => gameWallMs = clock);
+      final level = 'psygames_puzzles_${mode.toLowerCase()}_level___shared__';
+      await state.set(level, '1');
+      await boot(tester, mode);
+      await tester.pump(const Duration(milliseconds: 300));
+      PuzzleFrame shown() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((w) => w.painter)
+          .whereType<PuzzlePainter>()
+          .first
+          .frame;
+      List<String> lines(PuzzleFrame f) => [
+            for (final op in f.ops)
+              switch (op) {
+                OpRect o => 'R ${o.x} ${o.y} ${o.w} ${o.h} ${o.colour}',
+                OpCircle o => 'C ${o.cx} ${o.cy} ${o.r} ${o.fill}',
+                OpPoly o => 'P ${o.fill} ${o.points}',
+                OpLine o => 'L ${o.x1} ${o.y1} ${o.x2} ${o.y2} ${o.colour}',
+                _ => '${op.runtimeType}',
+              },
+          ];
+      final start = shown();
+      final show = find.byKey(const Key('puzzle-show-solution'));
+      await tester.tap(show.evaluate().isEmpty ? find.bySemanticsLabel(L.t('puzzleShowSolution')).first : show);
+      await tester.pump();
+      final first = shown();
+      expect(identical(first, start), isFalse);
+      final solved = PuzzleFrame.parse(PuzzlesScreen.debugEngine!.draw());
+      expect(PuzzlesScreen.debugEngine!.status, 1);
+      expect(find.byKey(const Key('puzzle-solution-retry')), findsOneWidget);
+      var frames = <PuzzleFrame>{first};
+      for (var i = 0; i < 200; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        frames.add(shown());
+      }
+      expect(frames.length, greaterThan(4), reason: 'ходы видны по одному');
+      expect(lines(first), isNot(lines(solved)), reason: 'начинаем с первого хода');
+      expect(lines(shown()), lines(solved), reason: 'показ дошёл до решённой доски');
+      expect(state.get(level), '1', reason: 'показ решения не двигает ступень');
+      expect(reports.where((r) => r['passed'] == true), isEmpty);
+
+      // «Начать заново» посреди показа: новая доска, старый показ её не трогает.
+      await tester.tap(find.byKey(const Key('puzzle-solution-retry')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(show.evaluate().isEmpty ? find.bySemanticsLabel(L.t('puzzleShowSolution')).first : show);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('puzzle-solution-retry')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(PuzzlesScreen.debugEngine!.status, 0);
+      final fresh = shown();
+      await tester.pump(const Duration(seconds: 2));
+      expect(identical(shown(), fresh), isTrue);
+    });
+  }
 
   Future<void> loseFlood(WidgetTester tester) async {
     final engine = PuzzlesScreen.debugEngine!;
