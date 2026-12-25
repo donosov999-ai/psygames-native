@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/coach_voice.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Voice implements ArcadeVoicePlayer {
+  final said = <String>[];
+  @override
+  Future<void> play(VoiceClip clip, double volume, bool Function() current) async {
+    if (current()) said.add((clip as CoachClip).moment.name);
+  }
+
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> dispose() async {}
+}
+
+/// Тренер говорит на итоге шага КАЖДОЙ тропы (замечание Дениса 25.12.2026).
+/// Здесь проверяется путь от итога игры до голоса; что сами игры отдают итог,
+/// сторожит `level_transition_targets_test.dart`.
+void main() {
+  setUpAll(() => L.load('ru'));
+
+  for (final kind in HubTrailKind.values.where((k) => k != HubTrailKind.unified)) {
+    testWidgets('${kind.name}: победа и проигрыш озвучены', (t) async {
+      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_volume': '80'});
+      final state = await SharedState.open();
+      final voice = _Voice();
+      final resolve = LevelTransition.resolve;
+      addTearDown(() {
+        LevelTransition.resolve = resolve;
+        GamePreset.set({});
+      });
+      LevelTransition.resolve = (_) => (_) => const Scaffold(body: Text('игра'));
+      late BuildContext host;
+      await t.pumpWidget(ArcadeAnnouncerHost(
+        state: state,
+        player: voice,
+        child: MaterialApp(home: Builder(builder: (c) {
+          host = c;
+          return const Scaffold(body: Text('тропа'));
+        })),
+      ));
+      final steps = (await t.runAsync(kind.load))!;
+      final ids = [for (final s in steps) s.id];
+      final byRoute = <String, int>{};
+      for (final (i, s) in steps.indexed) {
+        byRoute.putIfAbsent(s.preview!.route, () => i);
+      }
+      final silent = <String>[];
+      for (final MapEntry(key: route, value: at) in byRoute.entries) {
+        for (final won in [true, false]) {
+          voice.said.clear();
+          final ladder = LevelLadder(
+            gameId: kind.host,
+            store: AuthoredTrailProgress(state, state.activeProfile, kind.host, ids, at + 1),
+            maxLevel: ids.length + 1,
+            lastLevel: ids.length,
+          );
+          await t.runAsync(ladder.load);
+          final before = LevelLadder.onOutcome;
+          var done = false;
+          TransitOutcome? outcome;
+          steps[at].play(host, state, ladder).then((o) {
+            outcome = o;
+            done = true;
+          });
+          for (var i = 0; i < 60 && identical(LevelLadder.onOutcome, before); i++) {
+            await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+            await t.pump(const Duration(milliseconds: 20));
+          }
+          await t.pump(const Duration(milliseconds: 400));
+          LevelLadder.onOutcome!(won, false);
+          for (var i = 0; i < 80 && !done; i++) {
+            await t.pump(const Duration(milliseconds: 200));
+            await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+          }
+          while (t.takeException() != null) {}
+          final wanted = won ? {'trailStep', 'win'} : {'lose'};
+          if (voice.said.length != 1 || !wanted.contains(voice.said.single)) {
+            silent.add('$route ${won ? 'победа' : 'проигрыш'}: ${voice.said} $outcome');
+          }
+        }
+      }
+      debugPrint('ТРОПА ${kind.name}: игр ${byRoute.length}, без голоса ${silent.length} $silent');
+      // Дыхание, гимнастика и отдых молчат нарочно: там нет победы и нужна тишина.
+      if (kind == HubTrailKind.relaxation) {
+        expect(silent, hasLength(byRoute.length * 2));
+      } else {
+        expect(silent, isEmpty);
+      }
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 10));
+    });
+  }
+}
