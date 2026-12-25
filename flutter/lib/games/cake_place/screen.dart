@@ -301,6 +301,7 @@ class _CakePlaceScreenState extends State<CakePlaceScreen> {
               ? LevelResult.adapt(ReportOutcomeAdapter(
                   layout: GameOutcomeLayout.inline,
                   title: L.t('cakePlaceFull'),
+                  announceLoss: true,
                   moreActions: [
                     GameResultAction(onTap: _undo, icon: Icons.undo, label: L.t('btn_undo')),
                     GameResultAction(onTap: _restart, icon: Icons.refresh, label: L.t('restart')),

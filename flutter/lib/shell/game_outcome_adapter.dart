@@ -124,6 +124,7 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
     this.starsKey,
     this.stats = const [],
     this.goalMet,
+    this.announceLoss = false,
     super.score,
     super.metric,
     super.details,
@@ -146,4 +147,8 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
 
   /// null is a completed exercise with no declared pass criterion.
   final bool? goalMet;
+
+  /// Партия проиграна, но уровень не закрыт (ход можно отменить): голос говорит
+  /// о проигрыше. В тропе такой итог к хозяину не уходит, поэтому говорит сам экран.
+  final bool announceLoss;
 }
