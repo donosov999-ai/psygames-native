@@ -146,6 +146,7 @@ enum HubTrailKind {
     counting => [
       for (final step in count_plan.readTrail(await _text(count_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
+            level: step.gameLevel,
             (context, state, host, {skipAction}) => count_guest.playStep(context, state, host, step, skipAction: skipAction),
             preview: TrailStepPreview(
               taskId: step.taskId,
@@ -158,6 +159,7 @@ enum HubTrailKind {
     search => [
       for (final step in search_plan.readTrail(await _text(search_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
+            level: step.gameLevel,
             (context, state, host, {skipAction}) => search_guest.playStep(context, state, host, step, skipAction: skipAction),
             preview: TrailStepPreview(
               taskId: step.taskId,
@@ -205,7 +207,8 @@ Future<List<AuthoredTrailStep>> _sorting() async {
                 buildGuest: task.buildGuest, credit: credit,
                 skipAction: skipAction,
               );
-            }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
+            }, level: task.transit.gameLevel,
+            preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
   ];
   // Шаги, дописанные в первый список позже, идут в конец ВСЕЙ тропы. Стой они сразу за
   // прежними 325 — человека, прошедшего дальше, вернуло бы назад: тропа продолжается с
@@ -281,7 +284,7 @@ AuthoredTrailStep _practiceStep(String id, String route, int level, String label
   return AuthoredTrailStep(id, label, (context, state, host, {skipAction}) => LevelTransition.play(
     context, state: state, host: host, step: transit,
     skipAction: skipAction,
-  ), preview: TrailStepPreview(taskId: id, route: route));
+  ), level: level, preview: TrailStepPreview(taskId: id, route: route));
 }
 
 Future<List<AuthoredTrailStep>> _standard(String asset) async {
@@ -309,6 +312,7 @@ Future<List<AuthoredTrailStep>> _mnemonics() async {
         ),
         skipAction: skipAction,
       ),
+      level: level,
       preview: TrailStepPreview(taskId: id, route: route),
     );
   }
@@ -364,6 +368,7 @@ AuthoredTrailStep _standardStep(Map<String, Object?> row) {
       step: transit,
       skipAction: skipAction,
     ),
+    level: level,
     preview: TrailStepPreview(taskId: id, route: route),
   );
 }
@@ -400,6 +405,7 @@ Future<List<AuthoredTrailStep>> _chess() async {
         buildGuest: guest,
         skipAction: skipAction,
       ),
+      level: level,
       preview: TrailStepPreview(
         taskId: id,
         route: route,
@@ -431,6 +437,7 @@ Future<List<AuthoredTrailStep>> _chess() async {
                   PuzzlesScreen(state: state, mode: task.mode, fixedTask: task),
               skipAction: skipAction,
             ),
+            level: task.level,
             preview: TrailStepPreview(taskId: task.id, route: chessPuzzleRoute(task.mode)),
           ),
   ];

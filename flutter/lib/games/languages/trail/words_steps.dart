@@ -241,5 +241,6 @@ AuthoredTrailStep _levelStep(
     step: LadderTransit(game: route, gameLevel: level, taskId: id),
     skipAction: skipAction,
   ),
+  level: level,
   preview: TrailStepPreview(taskId: id, route: Uri.parse(route).path),
 );

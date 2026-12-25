@@ -122,6 +122,27 @@ _SpatialTask _parseGuestTask(Map<String, dynamic> row) {
   ), address.toString());
 }
 
+/// Лаборатория берёт уровень и раскладку из адреса, как и у подобранных заданий.
+String _playlistAddress(PlaylistStep step) {
+  final uri = Uri.parse(step.route);
+  if (uri.path != '/games/spatial-lab') return step.route;
+  return uri
+      .replace(
+        queryParameters: {
+          ...uri.queryParameters,
+          'level': '${step.level}',
+          'seed': '${_stableSeed(step.id)}',
+        },
+      )
+      .toString();
+}
+
+/// Одно и то же задание всегда даёт одну раскладку: `hashCode` этого не обещает.
+int _stableSeed(String id) => id.codeUnits.fold<int>(
+  7,
+  (hash, unit) => (hash * 31 + unit) & 0x7fffffff,
+);
+
 _SpatialTask _parsePuzzleTask(Map<String, dynamic> row) {
   final route = row['route'] as String;
   final uri = Uri.parse(route);
@@ -220,8 +241,11 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
       trailRoute: '/games/spatial-trail',
       modeGroups: spatialModeGroups,
     );
-    final added = await HubPlaylist.stepsFor(roster, tasks.map(_game));
-    final addedRoutes = {for (final step in added) step.id: step.route};
+    final added = await HubPlaylist.stepsFor(roster, [
+      for (final task in tasks)
+        (game: _game(task), route: _game(task), level: task.level),
+    ]);
+    final addedRoutes = {for (final step in added) step.id: step.game};
     tasks = [
       ...tasks,
       for (final step in added)
@@ -230,7 +254,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           level: step.level,
           track: step.route,
           titleKey: step.label,
-        ), step.route),
+        ), _playlistAddress(step)),
     ];
     String rosterRoute(_SpatialTask task) =>
         addedRoutes[task.id] ?? _game(task);

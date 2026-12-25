@@ -107,6 +107,26 @@ class SudokuTrailPlan {
     return SudokuTrailPlan._({...accountedThrough, ...routes}, [...steps, ...added]);
   }
 
+  /// Шаги, которых в тропе не хватает по плейлисту хаба, — в конец, по кругу между играми.
+  SudokuTrailPlan withPlaylist(List<SudokuTrailStep> missing) {
+    if (missing.isEmpty) return this;
+    final byGame = <String, List<SudokuTrailStep>>{};
+    final through = {...accountedThrough};
+    for (final step in missing) {
+      (byGame[step.route] ??= []).add(step);
+      if (step.level > (through[step.route] ?? 0)) {
+        through[step.route] = step.level;
+      }
+    }
+    final added = TrailGenerator<SudokuTrailStep>(
+      idOf: (step) => step.taskId,
+      identityOf: (step) => step.toJson(),
+      blockSize: 1,
+      allocation: TrailAllocation.roundRobin,
+    ).generate(byGame.values.toList());
+    return SudokuTrailPlan._(through, [...steps, ...added]);
+  }
+
   factory SudokuTrailPlan.decode(String contents) {
     final json = jsonDecode(contents) as Map<String, dynamic>;
     if (json['version'] != 1) {
