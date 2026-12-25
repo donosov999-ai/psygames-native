@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.16",
   "v2.75.15",
-  "v2.75.13",
-  "v2.75.12"
+  "v2.75.13"
  ],
  "entries": [
+  {
+   "version": "v2.75.16",
+   "date": "2026-12-25",
+   "items": [
+    "Rules come first: a short window explains a new game when you open it, and every lesson starts with the rule.",
+    "A coach’s voice cheers you on after rounds, on trails and in warm-ups. You can change or mute it in the sound settings.",
+    "New game in Sorting: Plate Placement, 60 levels.",
+    "New levels in Goods Sort, Cake Sort, Pizza, Tower of London and Tower of Hanoi, plus new steps on the Sorting trail."
+   ]
+  },
   {
    "version": "v2.75.15",
    "date": "2026-12-24",

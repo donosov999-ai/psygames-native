@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.16',
+    date: '2026-12-25',
+    en: [
+      'Rules come first: a short window explains a new game when you open it, and every lesson starts with the rule.',
+      'A coach’s voice cheers you on after rounds, on trails and in warm-ups. You can change or mute it in the sound settings.',
+      'New game in Sorting: Plate Placement, 60 levels.',
+      'New levels in Goods Sort, Cake Sort, Pizza, Tower of London and Tower of Hanoi, plus new steps on the Sorting trail.',
+    ],
+    ru: [
+      'Сначала правила: при первом входе в игру короткое окно объясняет, что делать, и любой урок начинается с правила.',
+      'Голос тренера поддерживает после партии, на тропе и в зарядке. Сменить или выключить его можно в настройках звука.',
+      'Новая игра в «Сортировке»: «Расстановка», 60 уровней.',
+      'Новые уровни в «Сортировке товаров», «Тортах», «Пицце», «Башне Лондона» и «Ханойской башне», новые шаги в тропе «Сортировка».',
+    ],
+  },
+  {
     version: '2.75.15',
     date: '2026-12-24',
     en: [
