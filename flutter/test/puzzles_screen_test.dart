@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
@@ -90,6 +91,10 @@ void main() {
       final reports = <Map<String, dynamic>>[];
       SessionReport.sink = (body) async => reports.add(jsonDecode(body) as Map<String, dynamic>);
       addTearDown(() => SessionReport.sink = null);
+      // Часы партии идут вместе с поддельным временем пробы, иначе показ замрёт на первом ходе.
+      final clock = gameWallMs;
+      gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+      addTearDown(() => gameWallMs = clock);
       final level = 'psygames_puzzles_${mode.toLowerCase()}_level___shared__';
       await state.set(level, '1');
       await boot(tester, mode);
@@ -100,7 +105,16 @@ void main() {
           .whereType<PuzzlePainter>()
           .first
           .frame;
-      List<String> lines(PuzzleFrame f) => [for (final op in f.ops) op.toString()];
+      List<String> lines(PuzzleFrame f) => [
+            for (final op in f.ops)
+              switch (op) {
+                OpRect o => 'R ${o.x} ${o.y} ${o.w} ${o.h} ${o.colour}',
+                OpCircle o => 'C ${o.cx} ${o.cy} ${o.r} ${o.fill}',
+                OpPoly o => 'P ${o.fill} ${o.points}',
+                OpLine o => 'L ${o.x1} ${o.y1} ${o.x2} ${o.y2} ${o.colour}',
+                _ => '${op.runtimeType}',
+              },
+          ];
       final start = shown();
       final show = find.byKey(const Key('puzzle-show-solution'));
       await tester.tap(show.evaluate().isEmpty ? find.bySemanticsLabel(L.t('puzzleShowSolution')).first : show);
@@ -116,7 +130,8 @@ void main() {
         frames.add(shown());
       }
       expect(frames.length, greaterThan(4), reason: 'ходы видны по одному');
-      expect(lines(shown()).length, lines(solved).length, reason: 'показ дошёл до решённой доски');
+      expect(lines(first), isNot(lines(solved)), reason: 'начинаем с первого хода');
+      expect(lines(shown()), lines(solved), reason: 'показ дошёл до решённой доски');
       expect(state.get(level), '1', reason: 'показ решения не двигает ступень');
       expect(reports.where((r) => r['passed'] == true), isEmpty);
 
