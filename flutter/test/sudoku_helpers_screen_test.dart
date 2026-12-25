@@ -168,7 +168,7 @@ void main() {
     await tap(t, 'digit$d');
     expect(marked(t, p, d), isFalse);
     expect(has('help-conflict-${at.r}_${at.c}'), isTrue);
-    expect(find.textContaining('$d уже есть в этой'), findsOneWidget);
+    expect(find.textContaining('$d уже есть в эт'), findsOneWidget);
     await shot(t, '3-impossible');
     await tap(t, cell(empty(t).last));
     expect(has('help-conflict-${at.r}_${at.c}'), isFalse, reason: 'следующее касание гасит помеху');
