@@ -64,6 +64,7 @@ AuthoredTrailStep _guest(String id, String slug, int level) {
       step: LadderTransit(game: route, gameLevel: level, taskId: id),
       skipAction: skipAction,
     ),
+    level: level,
     preview: TrailStepPreview(taskId: id, route: route),
   );
 }
@@ -95,6 +96,7 @@ AuthoredTrailStep _puzzle(
           PuzzlesScreen(state: state, mode: mode, fixedTask: task),
       skipAction: skipAction,
     ),
+    level: level,
     preview: TrailStepPreview(taskId: id, route: route),
   );
 }

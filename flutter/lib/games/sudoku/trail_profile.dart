@@ -122,11 +122,23 @@ Future<SudokuTrailProfile?> openSudokuTrail(
           ? classicalSudokuCard.route
           : step.route,
   };
-  final added = <String, int>{
-    for (final step in await HubPlaylist.stepsFor(roster, coveredBy(authored)))
-      step.route: step.level,
-  };
-  if (added.isNotEmpty) authored = authored.withAdditionalSources(added);
+  authored = authored.withPlaylist([
+    // Уровень, который раздел уже рассмотрел и оставил вне тропы, сам не возвращается:
+    // у «Палаток» и ещё семи головоломок здесь свои шесть полей вместо ступеней игры.
+    for (final step in await HubPlaylist.stepsFor(roster, [
+      for (final MapEntry(key: route, value: last)
+          in authored.accountedThrough.entries)
+        for (var level = 1; level <= last; level++)
+          (
+            game: route == SudokuTrailPlan.sudoku
+                ? classicalSudokuCard.route
+                : route,
+            route: route,
+            level: level,
+          ),
+    ]))
+      SudokuTrailStep(step.route, step.level),
+  ]);
   final covered = coveredBy(authored);
   final complete =
       roster.routes.length == covered.length &&

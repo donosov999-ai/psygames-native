@@ -37,11 +37,12 @@ class AuthoredTrailStep {
     this.play, {
     this.preview,
     this.rosterRoute,
+    this.level,
   });
 
   /// Шаг, который тропа построила сама по плейлисту хаба ([HubPlaylist]).
   factory AuthoredTrailStep.fromPlaylist(PlaylistStep step) {
-    final (:id, :route, :level, :label) = step;
+    final (:id, :game, :route, :level, :label) = step;
     return AuthoredTrailStep(
       id,
       label,
@@ -53,7 +54,8 @@ class AuthoredTrailStep {
         skipAction: skipAction,
       ),
       preview: TrailStepPreview(taskId: id, route: route),
-      rosterRoute: route,
+      rosterRoute: game,
+      level: level,
     );
   }
 
@@ -64,6 +66,10 @@ class AuthoredTrailStep {
 
   /// Адрес карточки в хабе, когда он известен точно; иначе его выводит состав тропы.
   final String? rosterRoute;
+
+  /// Уровень игры, который занимает задание. По нему генератор плейлиста видит, каких
+  /// уровней в тропе не хватает; без номера игра новых уровней сама не получит.
+  final int? level;
 }
 
 /// A hub declares playable games and defaults, not its navigation algorithm.
@@ -312,7 +318,15 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         ...steps,
         for (final step in await HubPlaylist.stepsFor(
           roster,
-          steps.map(composition.routeOf),
+          [
+            for (final step in steps)
+              (
+                game: composition.routeOf(step),
+                route: composition.routeOf(step),
+                // Сборная тропа берёт по одному заданию из чужих хабов, а не всю лестницу.
+                level: composition.rosterFromPlayable ? null : step.level,
+              ),
+          ],
         ))
           AuthoredTrailStep.fromPlaylist(step),
       ];
