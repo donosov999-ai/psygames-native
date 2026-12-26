@@ -93,7 +93,7 @@ class _SokobanRunnerHudState extends State<SokobanRunnerHud> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              '${L.t('runnerSokobanMoves')}: ${run.moves}',
+              '${L.t('trafficJamMoves')}: ${run.moves}',
               key: const Key('runner-sokoban-moves'),
               style: TextStyle(color: widget.ink),
             ),

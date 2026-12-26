@@ -19,16 +19,17 @@ import 'set_search_road.dart';
 import 'submarines_road.dart';
 import 'submarines_road_hud.dart';
 
+/// Те же слова, что в обычном SET: берутся по приставке, поэтому названы для сборщика словарей.
 const runnerSetFeatureKeys = [
-  'runnerSetFeature_circle',
-  'runnerSetFeature_square',
-  'runnerSetFeature_triangle',
-  'runnerSetFeature_solid',
-  'runnerSetFeature_striped',
-  'runnerSetFeature_open',
-  'runnerSetFeature_red',
-  'runnerSetFeature_green',
-  'runnerSetFeature_purple',
+  'shape_circle',
+  'shape_square',
+  'shape_triangle',
+  'fill_solid',
+  'fill_striped',
+  'fill_open',
+  'color_red',
+  'color_green',
+  'color_purple',
 ];
 
 class SearchBoardHud extends StatelessWidget {
@@ -277,7 +278,7 @@ class SearchBoardHud extends StatelessWidget {
     final card = road.table[id];
     return Semantics(
       label:
-          '${road.cellName(row, column)}. ${L.f('runnerSetCard', {'n': '${card.count}', 's': L.t('runnerSetFeature_${card.shape}'), 'c': L.t('runnerSetFeature_${card.color}'), 'f': L.t('runnerSetFeature_${card.fill}')})}',
+          '${road.cellName(row, column)}. ${L.f('runnerSetCard', {'n': '${card.count}', 's': L.t('shape_${card.shape}'), 'c': L.t('color_${card.color}'), 'f': L.t('fill_${card.fill}')})}',
       selected: picked,
       child: Padding(
         padding: const EdgeInsets.all(2),

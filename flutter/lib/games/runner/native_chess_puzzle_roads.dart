@@ -47,8 +47,9 @@ class PegJumpRoad extends GridPortsRouteRunner {
       final y = (shape.cy - border) ~/ tile;
       if (x < 0 || x >= columns || y < 0 || y >= rows) continue;
       if (shape.cx != border + x * tile + tile ~/ 2 ||
-          shape.cy != border + y * tile + tile ~/ 2)
+          shape.cy != border + y * tile + tile ~/ 2) {
         continue;
+      }
       final cell = y * columns + x;
       if (shape.r == tile ~/ 3 && (shape.fill == 3 || shape.fill == 4)) {
         pegs.add(cell);
@@ -61,8 +62,9 @@ class PegJumpRoad extends GridPortsRouteRunner {
   int? destination(int cell, GridRoadDirection direction) {
     if (neighbour(cell, direction) case final middle?
         when pegs.contains(middle)) {
-      if (neighbour(middle, direction) case final end? when holes.contains(end))
+      if (neighbour(middle, direction) case final end? when holes.contains(end)) {
         return end;
+      }
     }
     return null;
   }

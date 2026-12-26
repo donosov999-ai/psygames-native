@@ -147,7 +147,7 @@ class BoardPathRunnerHud extends StatelessWidget {
                 style: TextButton.styleFrom(foregroundColor: ink),
                 onPressed: run.canEdit ? onNextPage : null,
                 child: Text(
-                  '${L.t('runnerFillingDigits')} ${run.page + 1}/${run.pageCount}',
+                  '${L.t('digitsLabel')} ${run.page + 1}/${run.pageCount}',
                 ),
               ),
             if (run is TentsAreaRoad || run is NonogramMarkRoad)
@@ -438,7 +438,7 @@ class BoardPathRunnerHud extends StatelessWidget {
                     width: cell,
                     height: cell,
                     child: Semantics(
-                      label: L.f('runnerLabCell', {
+                      label: L.f('spatialLabLinePos', {
                         'r': '${row + 1}',
                         'c': '${col + 1}',
                       }),

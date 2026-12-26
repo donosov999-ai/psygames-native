@@ -130,7 +130,7 @@ class SudokuVariantRoadHud extends StatelessWidget {
               children: [
                 IconButton(
                   key: const Key('runner-sudoku-erase-cargo'),
-                  tooltip: L.t('runnerSudokuErase'),
+                  tooltip: L.t('a11yErase'),
                   color: run.cargo == 0
                       ? Theme.of(context).colorScheme.tertiary
                       : ink,

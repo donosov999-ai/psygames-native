@@ -1060,7 +1060,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
           ],
           if (_running)
             IconButton(
-              tooltip: L.t('runnerPilotPause'),
+              tooltip: L.t('teachPause'),
               color: ink,
               onPressed: _pause,
               icon: const Icon(Icons.pause_rounded),
@@ -1708,7 +1708,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
               : 'runnerKlondikeDraw',
         ),
         KlondikeRoad.homeLane => L.t('runnerKlondikeHome'),
-        _ => L.f('runnerKlondikeColumn', {'n': choice}),
+        _ => L.f('teachCol', {'n': choice}),
       };
       return Text(
         choice,
@@ -1771,8 +1771,8 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     final label = Text(switch (gates) {
       DigitSpanRunner() => '$choice · ${gates.visibleChoices[lane]}',
       InhibitionRunner() when lane == 2 => L.t('runnerInhibitionBrake'),
-      RollBankRunner() when lane == 0 => L.t('runnerRollBankRoll'),
-      RollBankRunner() when lane == 2 => L.t('runnerRollBankSave'),
+      RollBankRunner() when lane == 0 => L.t('rbRoll'),
+      RollBankRunner() when lane == 2 => L.t('rbBank'),
       SpanRecallRoad() when choice == SpanRecallRoad.yesMark => L.t(
         gates.mathJudgment ? 'hud_correct' : 'makesSense',
       ),
@@ -1795,29 +1795,29 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
         'runnerOpenCommit',
       ),
       UndeadCellRoad() when lane == 0 && choice != BoardPathRunner.blank => L.t(
-        'runnerSudokuGhost',
+        'puzzleUndeadGhost',
       ),
       UndeadCellRoad() when lane == 1 && choice != BoardPathRunner.blank => L.t(
-        'runnerSudokuVampire',
+        'puzzleUndeadVampire',
       ),
       UndeadCellRoad() when lane == 2 && choice != BoardPathRunner.blank => L.t(
-        'runnerSudokuZombie',
+        'puzzleUndeadZombie',
       ),
       RectangleAreaRoad() when choice == SudokuCellRoad.erase => L.t(
         'runnerRectangleClear',
       ),
       SudokuCellRoad() when choice == SudokuCellRoad.erase => L.t(
-        'runnerSudokuErase',
+        'a11yErase',
       ),
       TentsAreaRoad() when choice == '⛺' => L.t('runnerTentsTent'),
-      TentsAreaRoad() when choice == '▧' => L.t('runnerTentsGrass'),
+      TentsAreaRoad() when choice == '▧' => L.t('puzzleSecondGrass'),
       RectangleAreaRoad() when choice == '▭' => L.t('runnerRectangleDraw'),
       ThreeMarkRoad() || NonogramMarkRoad()
           when choice == ThreeMarkRoad.shade =>
         L.t('runnerShadeCell'),
       ThreeMarkRoad() || NonogramMarkRoad()
           when choice == ThreeMarkRoad.white =>
-        L.t('runnerMarkWhite'),
+        L.t('puzzleSecondWhite'),
       LightUpMarkRoad() when choice == '☀' => L.t('runnerPlaceLight'),
       LightUpMarkRoad() when choice == '·' => L.t('runnerNoLight'),
       MagnetPairRoad() when choice == '00' => L.t('runnerNeutralPair'),
@@ -1915,7 +1915,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     final title = _error
         ? L.t('runnerPilotGpuUnavailable')
         : switch (phase) {
-            RunnerPhase.paused => L.t('runnerPilotPause'),
+            RunnerPhase.paused => L.t('teachPause'),
             RunnerPhase.passed => L.t('runnerPilotPassed'),
             RunnerPhase.missed => L.t('runnerPilotMissed'),
             _ => _title,

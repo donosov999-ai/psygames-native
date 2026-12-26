@@ -72,7 +72,7 @@ class FindMoveRoadHud extends StatelessWidget {
         if (source.verdict case final verdict?)
           Text(
             source.attempts.last.timeout
-                ? L.t('runnerScholarsTimeout')
+                ? L.t('timeIsUp')
                 : verdict.ok
                 ? '✓'
                 : '× ${L.t('runnerScholarsBest')}: ${verdict.best ?? '—'}',

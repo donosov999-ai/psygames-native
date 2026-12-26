@@ -144,7 +144,7 @@ class SpatialLabRunnerHud extends StatelessWidget {
 
   String _cellLabel(int i) {
     final width = run.board.width;
-    final position = L.f('runnerLabCell', {
+    final position = L.f('spatialLabLinePos', {
       'r': '${i ~/ width + 1}',
       'c': '${i % width + 1}',
     });

@@ -65,7 +65,7 @@ class NativeBoardRunnerHud extends StatelessWidget {
                         child: Text(
                           '${row + 1}',
                           semanticsLabel:
-                              '${L.t('runnerNativeBoardRow')} ${row + 1}',
+                              '${L.t('a11yRow')} ${row + 1}',
                         ),
                       ),
                     ),
@@ -91,7 +91,7 @@ class NativeBoardRunnerHud extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              '${L.t('runnerSokobanMoves')}: ${kind == NativeBoardKind.fifteen ? run.nativeSteps : run.moves}'
+              '${L.t('trafficJamMoves')}: ${kind == NativeBoardKind.fifteen ? run.nativeSteps : run.moves}'
               '${run.moveLimit == 0 ? '' : '/${run.moveLimit}'}'
               '${kind == NativeBoardKind.sameGame ? ' · ${L.t('score')}: ${run.groupPoints}' : ''}',
               key: const Key('runner-native-moves'),

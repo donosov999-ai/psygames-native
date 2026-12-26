@@ -75,7 +75,7 @@ class RotationFlightHud extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              tile(task.base, L.t('runnerRotationReference'), true, -1),
+              tile(task.base, L.t('mrReference'), true, -1),
               for (final (index, option) in task.options.indexed)
                 tile(
                   option.shape,

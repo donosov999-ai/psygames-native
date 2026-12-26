@@ -93,6 +93,7 @@ const used = new Set([
 // ⚠️ Пробелы и перенос строки вокруг точки — тоже вызов: `dart format` разбивает длинную цепочку на
 // `L` и `.t('ключ')` следующей строкой, и слитный шаблон ключ терял (07.10.2026, «Коллекция»: экран
 // показал бы «collectionSub»).
+const runnerLiterals = new Set();
 const call = /\bL\s*\.\s*[tf]\(\s*'([a-zA-Z_][a-zA-Z0-9_]*)'/g;
 // ⚠️ КОММЕНТАРИИ ОТСЕКАЕМ. В `l10n.dart` пример вызова стоит прямо в описании
 // (`L.f('levelOf', …)`), и без этого шага инструмент честно требовал завести в
@@ -118,9 +119,9 @@ for (const f of dartFiles(join(FLUTTER, 'lib'))) {
     for (const lit of m[1].matchAll(/'([A-Za-z][\w.]*)'/g)) used.add(lit[1]);
   }
   // Подписи забегов выбираются тернарником и switch, `L.t('…')` их не видит (26.12.2026: 27 служебных
-  // имён на экране). Приставка `runner` + заглавная — только у ключей словаря, берём каждую.
+  // имён на экране). Берём каждую строку, которая есть в словаре.
   if (f.includes('/games/runner/')) {
-    for (const m of withoutComments(src).matchAll(/'(runner[A-Z]\w*)'/g)) used.add(m[1]);
+    for (const m of withoutComments(src).matchAll(/'([a-z]\w*[A-Z_]\w*)'/g)) runnerLiterals.add(m[1]);
   }
   for (const m of src.matchAll(/\bHubModeGroup\(\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
   for (const m of src.matchAll(/\bHubGridSection\(\s*\[[^\]]*\],\s*titleKey:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
@@ -219,6 +220,7 @@ const base = evalObjectAfter(
   readFileSync(join(WEB, 'LanguageContext.tsx'), 'utf8'),
   'const translations: Translations = {',
 );
+for (const k of runnerLiterals) if (base[k]) used.add(k);
 const overlays = Object.fromEntries(
   [...OVERLAY, ...BETA].map((loc) => [
     loc,

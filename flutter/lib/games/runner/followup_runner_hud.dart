@@ -170,7 +170,7 @@ class FollowupRunnerHud extends StatelessWidget {
     final RollBankRunner dice => Column(
       children: [
         _label(
-          '${L.t('runnerRollBankYou')}: ${dice.playerBank} · +${dice.playerPosition - dice.playerBank}',
+          '${L.t('rbYou')}: ${dice.playerBank} · +${dice.playerPosition - dice.playerBank}',
           key: 'runner-roll-player',
         ),
         _label(
@@ -182,9 +182,9 @@ class FollowupRunnerHud extends StatelessWidget {
               ? L.t(
                   dice.botTurn
                       ? 'runnerRollBankRivalTurn'
-                      : 'runnerRollBankYourTurn',
+                      : 'rbYourTurn',
                 )
-              : '${dice.lastMover == 0 ? L.t('runnerRollBankYou') : L.t('runnerRollBankRival')}: '
+              : '${dice.lastMover == 0 ? L.t('rbYou') : L.t('runnerRollBankRival')}: '
                     '${const ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'][dice.face! - 1]}',
           key: 'runner-roll-face',
         ),

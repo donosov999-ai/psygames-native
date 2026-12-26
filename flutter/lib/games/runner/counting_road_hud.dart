@@ -133,7 +133,7 @@ class CountingRoadHud extends StatelessWidget {
         Text(
           L.t(switch (r.feedback) {
             CounterRoadFeedback.hit => 'runnerCounterMatched',
-            CounterRoadFeedback.timeout => 'runnerCounterTimeout',
+            CounterRoadFeedback.timeout => 'timeIsUp',
             _ when r.clearing => 'runnerCounterOvershot',
             _ => 'runnerCounterCues',
           }),
@@ -307,7 +307,7 @@ class CountingRoadHud extends StatelessWidget {
           children: [
             _tool(
               'runner-code-erase',
-              L.t('runnerSudokuErase'),
+              L.t('a11yErase'),
               r.carry == 0 && r.tool == CodeRoadTool.color,
               r.canEdit ? () => updated(() => r.carryColor(0)) : null,
             ),

@@ -48,7 +48,7 @@ class ObjectTrackerRoadHud extends StatelessWidget {
           key: const ValueKey('runner-tracker-step'),
           style: OutlinedButton.styleFrom(foregroundColor: ink),
           onPressed: () => updated(run.stepMotion),
-          child: Text(L.t('runnerTrackerStep')),
+          child: Text(L.t('hud_step')),
         ),
     ],
   );

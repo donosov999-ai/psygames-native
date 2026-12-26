@@ -37,7 +37,7 @@ class HearingRoadHud extends StatelessWidget {
       if (run is! ListeningSpanRoad && run.hasPrompt && !run.inputUnlocked)
         _label(
           L.t(switch (run) {
-            HearingChoiceRoad(chinese: true) => 'runnerHearTone',
+            HearingChoiceRoad(chinese: true) => 'ctPickTone',
             DictationRoad() => 'runnerHearPhrase',
             RhythmRoad() => 'runnerHearRhythm',
             _ => 'runnerPhonemeListen',

@@ -64,7 +64,7 @@ class ScholarsRunnerHud extends StatelessWidget {
         if (last != null && verdict != null)
           Text(
             last.timeout
-                ? L.t('runnerScholarsTimeout')
+                ? L.t('timeIsUp')
                 : verdict.ok
                 ? '✓ ${verdict.best ?? last.answer}'
                 : '× ${L.t('runnerScholarsBest')}: ${verdict.best ?? '—'}',

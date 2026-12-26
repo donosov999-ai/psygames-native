@@ -49,7 +49,7 @@ class ChessBlindRoadHud extends StatelessWidget {
         Text(
           switch (run.source.phase) {
             ChessBlindPhase.expose =>
-              '${L.t('runnerBlindMemorize')} · ${run.exposeLeft}″',
+              '${L.t('chessHintMemorize')} · ${run.exposeLeft}″',
             ChessBlindPhase.blind =>
               '${L.t('runnerBlindMasked')} · ${run.moveNumber}/${run.source.moves.length}',
             ChessBlindPhase.quiz || ChessBlindPhase.done => L.f(

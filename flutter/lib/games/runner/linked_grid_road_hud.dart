@@ -118,7 +118,7 @@ class LinkedGridRoadHud extends StatelessWidget {
                 if (run case final DigitPaneRoad digit)
                   IconButton(
                     key: const Key('runner-linked-erase'),
-                    tooltip: L.t('runnerSudokuErase'),
+                    tooltip: L.t('a11yErase'),
                     isSelected: digit.cargo == 0,
                     color: ink,
                     onPressed: run.canEdit

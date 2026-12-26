@@ -173,7 +173,7 @@ void main() {
       for (final key in [
         'runnerMemoryPalace',
         'runnerMemoryPalaceDesc',
-        'runnerPalaceObjects',
+        'anagramTheme_home',
         'runnerFacesNames',
         'runnerFacesNamesDesc',
       ]) {

@@ -50,8 +50,9 @@ class HiddenCharacterRoad extends BoardPathRunner {
   }
 
   Question? questionAt(int lane) {
-    if (pickRow != null || lane < 0 || lane >= deal.questions.length)
+    if (pickRow != null || lane < 0 || lane >= deal.questions.length) {
       return null;
+    }
     final q = deal.questions[lane];
     return deal.wasAskedQuestion(q) ? null : q;
   }

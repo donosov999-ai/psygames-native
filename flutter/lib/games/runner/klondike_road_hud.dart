@@ -117,7 +117,7 @@ class _KlondikeRoadHudState extends State<KlondikeRoadHud> {
                     Expanded(
                       child: IconButton(
                         key: ValueKey('runner-klondike-column-picker-$i'),
-                        tooltip: L.f('runnerKlondikeColumn', {'n': '${i + 1}'}),
+                        tooltip: L.f('teachCol', {'n': '${i + 1}'}),
                         color: i == _picker
                             ? const Color(0xffffcb6c)
                             : widget.ink,

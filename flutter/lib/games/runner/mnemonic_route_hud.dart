@@ -89,7 +89,7 @@ class MnemonicRouteHud extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: ink),
             onPressed: palace.canChangePage ? onNextPage : null,
             child: Text(
-              '${L.t('runnerPalaceObjects')} ${palace.page + 1}/${palace.pageCount}',
+              '${L.t('anagramTheme_home')} ${palace.page + 1}/${palace.pageCount}',
             ),
           ),
       ],

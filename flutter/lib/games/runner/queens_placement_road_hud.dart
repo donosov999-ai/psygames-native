@@ -119,7 +119,7 @@ class QueensPlacementRoadHud extends StatelessWidget {
             switch (verdict) {
               KqVerdict.solved => '✓',
               KqVerdict.stuck => L.t('runnerQueensConflict'),
-              KqVerdict.timeout => L.t('runnerScholarsTimeout'),
+              KqVerdict.timeout => L.t('timeIsUp'),
             },
             key: const Key('runner-queens-verdict'),
             style: style,

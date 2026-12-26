@@ -62,7 +62,7 @@ class SolitaireChessRoadHud extends StatelessWidget {
             switch (verdict) {
               SolitaireVerdict.solved => '✓',
               SolitaireVerdict.stuck => L.t('runnerSolitaireStuck'),
-              SolitaireVerdict.timeout => L.t('runnerScholarsTimeout'),
+              SolitaireVerdict.timeout => L.t('timeIsUp'),
             },
             key: const Key('runner-solitaire-verdict'),
             style: style,
