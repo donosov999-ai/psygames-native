@@ -284,6 +284,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         gameOf: (id) => roster.gameOf(
           rosterRoute(_schedule!.catalog.firstWhere((task) => task.id == id)),
         )!,
+        enabledGames: () => _schedule!.enabledGames,
       );
       await _adaptive!.load();
     }

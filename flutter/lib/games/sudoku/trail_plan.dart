@@ -27,9 +27,16 @@ class SudokuTrailPlan {
   /// Keep the profile's completed and current positions from the last map it
   /// played (or the legacy map for the first upgrade). Only future steps may
   /// move. Reaching the slot after the prior finale means that map is complete.
+  ///
+  /// [completed] — позиции, которые человек действительно взял. Личная очередь после
+  /// «Пропустить» уводит далеко вперёд (жалоба 26.12.2026: победа на 542-й ступени), и всё до
+  /// неё считалось пройденным: игра, выключенная шестерёнкой, оставалась в тропе навсегда.
+  /// Поэтому не взятые ступени выключенных ИГРОКОМ игр уступают место включённым; взятые
+  /// остаются на своих номерах — по номеру хранятся звёзды.
   List<SudokuTrailStep> orderForProfile({
     required List<SudokuTrailStep> previousOrder,
     required int reached,
+    Set<int>? completed,
     TrailProfileScheduleState? settings,
     TrailDefaultSettings initial = const TrailDefaultSettings(),
   }) {
@@ -71,12 +78,54 @@ class SudokuTrailPlan {
       levelsPerGame: settings?.levelsPerGame,
       defaultLevelsPerGame: null,
     );
+    // Сам игрок ничего не выбирал — прежнее правило: текущая ступень доигрывается.
+    final own = settings?.selectedGames?.intersection(games) ?? const <String>{};
+    bool drop(int index, SudokuTrailStep step) =>
+        completed != null &&
+        own.isNotEmpty &&
+        index >= fixedThrough &&
+        index < preserve &&
+        !completed.contains(index + 1) &&
+        step.route != sudoku &&
+        !own.contains(gameOf(step));
+    final dropped = {
+      for (final (index, step) in order.indexed)
+        if (drop(index, step)) index,
+    };
+    final placed = [...order];
+    if (dropped.isNotEmpty) {
+      // Включённые идут подряд в прежнем порядке: освободившиеся места, затем хвост.
+      final free = [
+        for (final (index, step) in order.indexed)
+          if (index >= fixedThrough && !(completed!.contains(index + 1)) && !dropped.contains(index)) step,
+      ];
+      final slots = [
+        for (var index = fixedThrough; index < order.length; index++)
+          if (!completed!.contains(index + 1)) index,
+      ];
+      for (final (i, index) in slots.indexed) {
+        if (i < free.length) placed[index] = free[i];
+      }
+      // Включённых меньше, чем мест до самой дальней взятой ступени: дыр в номерах быть не
+      // может, поэтому в самом конце остаются прежние ступени — личная очередь их не предложит.
+      final spare = [for (final index in dropped) order[index]];
+      final empty = slots.skip(free.length).toList();
+      final farthest = completed!.isEmpty ? 0 : completed.reduce((a, b) => a > b ? a : b);
+      for (final (i, index) in empty.indexed) {
+        placed[index] = spare[i];
+      }
+      placed.length = [
+        farthest,
+        if (free.isNotEmpty) slots[free.length - 1] + 1,
+        fixedThrough,
+      ].reduce((a, b) => a > b ? a : b);
+    }
     // Босс-приглашение в выключенную игру — та же игра в тропе с чёрного хода.
     // Ступень остаётся боссом, но бой идёт на своём поле.
     final chosen = settings?.selectedGames?.intersection(games) ?? const {};
     final enabled = chosen.isEmpty ? defaults : chosen;
     return List.unmodifiable([
-      for (final (index, step) in order.indexed)
+      for (final (index, step) in placed.indexed)
         index < preserve ? step : step._withBossFrom(initial, enabled),
     ]);
   }

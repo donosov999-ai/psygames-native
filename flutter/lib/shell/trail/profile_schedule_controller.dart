@@ -54,6 +54,14 @@ class TrailProfileScheduleController<T> {
   TrailProfileScheduleState get saved => _saved;
   List<T> get route => _project(_saved);
 
+  /// Игры, из которых сейчас собирается тропа: выбор игрока, без него — начальный список.
+  Set<String> get enabledGames {
+    final own = _saved.selectedGames?.intersection({
+      for (final game in games) game.id,
+    });
+    return own == null || own.isEmpty ? defaultGames : own;
+  }
+
   List<T> _project(TrailProfileScheduleState value) {
     return TrailProfileSchedule.build(
       catalog: catalog,

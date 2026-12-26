@@ -348,6 +348,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
             final step = steps.firstWhere((s) => s.id == id);
             return roster.gameOf(composition.routeOf(step)) ?? 'unknown';
           },
+          enabledGames: () => _schedule?.enabledGames ?? roster.defaultGames,
         );
         await _adaptive!.load();
         await _adaptive!.selectLocomotive(

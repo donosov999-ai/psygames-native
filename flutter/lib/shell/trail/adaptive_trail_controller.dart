@@ -82,6 +82,7 @@ class AdaptiveTrailController {
     required this.hub,
     required this.taskIds,
     required this.gameOf,
+    this.enabledGames,
     this.pilotThreshold = 5,
   });
 
@@ -90,6 +91,13 @@ class AdaptiveTrailController {
   final String hub;
   List<String> taskIds;
   final String Function(String taskId) gameOf;
+
+  /// Игры, включённые сейчас шестерёнкой. Маршрут хранит и начатые раньше ступени выключенных
+  /// игр (порядок взятого не меняется) — личная очередь их больше не предлагает.
+  /// Функцией: шестерёнку меняют, пока тропа открыта.
+  final Set<String> Function()? enabledGames;
+
+  bool _enabled(String taskId) => enabledGames?.call().contains(gameOf(taskId)) ?? true;
 
   /// Порог частоты показов для сводки разработчика.
   final int pilotThreshold;
@@ -368,7 +376,8 @@ class AdaptiveTrailController {
     // Settings can remove routes after the queue was saved. Prune before
     // gameOf resolves IDs against the current playlist, not the old one.
     final visible = taskIds.toSet();
-    bool unavailable(String id) => !visible.contains(id) || (stars[id] ?? 0) > 0;
+    bool unavailable(String id) =>
+        !visible.contains(id) || (stars[id] ?? 0) > 0 || !_enabled(id);
     _roundQueue.removeWhere(unavailable);
     _deferred.removeWhere(unavailable);
   }
@@ -385,6 +394,7 @@ class AdaptiveTrailController {
     final remaining = <String>[
       for (final id in taskIds)
         if ((stars[id] ?? 0) == 0 &&
+            _enabled(id) &&
             !_deferred.contains(id) &&
             !deferredGames.contains(gameOf(id))) id,
     ];
@@ -393,7 +403,7 @@ class AdaptiveTrailController {
     } else {
       _roundQueue = <String>[
         for (final id in _deferred)
-          if ((stars[id] ?? 0) == 0 && taskIds.contains(id)) id,
+          if ((stars[id] ?? 0) == 0 && taskIds.contains(id) && _enabled(id)) id,
         ...remaining,
       ];
       _deferred = [];

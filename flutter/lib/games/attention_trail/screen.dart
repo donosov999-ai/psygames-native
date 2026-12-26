@@ -125,6 +125,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
               gameOf: (id) => schedule.gameOf(
                 schedule.catalog.firstWhere((step) => step.key == id),
               ),
+              enabledGames: () => schedule.enabledGames,
             );
       await adaptive?.load();
       if (!mounted || state.activeProfile != profile) return;
