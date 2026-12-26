@@ -2084,7 +2084,7 @@ const t: Record<string, string> = {
   "sdkUp": "Yukarı",
   "sdkWholeShape": "Şeklin tamamı",
   "sdkZoomCloser": "Yakınlaştır",
-  "sdmt": "SDMT: Sembol → Rakam",
+  "sdmt": "SDMT: Kodlama",
   "sdmtDesc": "Tabloya bakarak sembolleri kodla",
   "searchGroup": "Görsel Arama",
   "searchGroupDesc": "Çok şey arasında tek olanı bul",
