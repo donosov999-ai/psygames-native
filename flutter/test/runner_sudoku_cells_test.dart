@@ -1,12 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/runner_hubs.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/runner/native_route_board_runner.dart';
 import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/pilot_screen.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
-import 'package:psygames_flutter/shell/shared_state.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'runner_native_route_board_test.dart'
     show ensureTestEngine, freshEngine, withReference;
@@ -89,15 +88,12 @@ void main() {
   setUpAll(ensureTestEngine);
 
   test('Sudoku flag adds four standalone route cards without replacing ordinary games', () async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    final state = await SharedState.open();
-    final hub = HybridApp.native['/games/sudoku-hub']!(state) as HubScreen;
     expect(HybridApp.native.containsKey('/games/puzzles'), isTrue);
     for (final name in ['unruly', 'singles', 'undead', 'keen']) {
       final path = '/games/$name-runner';
       expect(HybridApp.native.containsKey(path), runnerPilotEnabled);
       expect(
-        hub.additionalCards.any((card) => card.route == path),
+        runnersOf(RunnerHub.sudoku).any((card) => card.route == path),
         runnerPilotEnabled,
       );
     }

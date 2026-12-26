@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/runner_hubs.dart';
 import 'package:psygames_flutter/games/runner/runner_result.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,7 +35,7 @@ void main() {
     }
   });
 
-  test('в каждом хабе с забегами ровно одна карточка, и она ведёт на список', () {
+  test('в каждом хабе с забегами ровно одна игра', () {
     for (final hub in RunnerHub.values) {
       final cards = runnerCardsOf('/games/${hub.id}');
       expect(cards.length, runnersOf(hub).isEmpty ? 0 : 1, reason: hub.id);
@@ -43,6 +44,14 @@ void main() {
       }
     }
     expect(runnersOf(RunnerHub.languages), isEmpty);
+  });
+
+  test('каждая подпись забега и карточки есть во всех словарях приложения', () {
+    final keys = {...runnerHubKeys, for (final e in runnerCatalogue) ...[e.titleKey, e.descKey]};
+    for (final lang in ['ru', 'en', 'es', 'de', 'zh', 'hi', 'pt', 'fr', 'it', 'ja', 'ko', 'ar', 'tr']) {
+      final words = jsonDecode(File('assets/l10n/$lang.json').readAsStringSync()) as Map;
+      expect(keys.where((k) => (words[k] as String? ?? '').isEmpty), isEmpty, reason: lang);
+    }
   });
 
   test('ключи звёзд не сталкиваются', () {
@@ -81,12 +90,31 @@ void main() {
     expect(await after(_Run(4, 2, 4)), 3);
   });
 
-  testWidgets('список хаба показывает забеги и звёзды', (tester) async {
+  testWidgets('игра хаба открывается на первом непройденном забеге; уровни выбираются номером', (tester) async {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
+    await L.load('ru');
     final state = await SharedState.open();
-    await saveRunnerStars(state, runnersOf(RunnerHub.chess).first.gameId, 2);
-    await tester.pumpWidget(MaterialApp(home: RunnerListScreen(state: state, hub: RunnerHub.chess)));
+    final hub = RunnerHub.counting;
+    final entries = runnersOf(hub);
+    expect(runnerLevelOf(state, hub), 1);
+    await saveRunnerStars(state, entries.first.gameId, 2);
+    expect(runnerCardLevel(state, runnerListRoute(hub)), 2);
+    expect(runnerCardLevel(state, '/games/schulte'), isNull);
+
+    await tester.pumpWidget(MaterialApp(home: RunnerJourneyScreen(state: state, hub: hub)));
+    await tester.pump();
+    expect(find.text(L.t(entries[1].titleKey)), findsWidgets);
+    await tester.tap(find.byKey(const Key('runner-pilot-levels')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
-    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('runner-level-1')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(L.t(entries.first.titleKey)), findsWidgets);
+    for (final e in entries) {
+      await saveRunnerStars(state, e.gameId, 1);
+    }
+    expect(runnerLevelOf(state, hub), entries.length);
   });
 }

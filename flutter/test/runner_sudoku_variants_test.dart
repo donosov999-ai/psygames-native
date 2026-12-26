@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/runner_hubs.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/runner/board_path_runner.dart';
 import 'package:psygames_flutter/games/runner/followup_runner_kind.dart';
 import 'package:psygames_flutter/games/runner/pilot_run.dart';
@@ -9,11 +11,8 @@ import 'package:psygames_flutter/games/sudoku/junior.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
 import 'package:psygames_flutter/games/sudoku/one_map.dart';
 import 'package:psygames_flutter/games/sudoku/rules.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
-import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/hub_roster.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'runner_counting_new_test.dart' show tickCounting;
 import 'runner_reading_test.dart' show cross;
@@ -90,16 +89,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('variants have separate flag-gated cards and ordinary routes stay available', () async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    final state = await SharedState.open();
-    final hub = HybridApp.native['/games/sudoku-hub']!(state) as HubScreen;
     for (final kind in sudokuVariants.keys) {
       expect(
-        hub.additionalCards.any((card) => card.route == kind.route),
+        runnersOf(RunnerHub.sudoku).any((card) => card.route == kind.route),
         runnerPilotEnabled,
       );
       expect(HybridApp.native.containsKey(kind.route), runnerPilotEnabled);
-      expect(HubTrailRoster.runnerPaths, contains(kind.route));
+      expect(HubTrailRoster.isRunner(kind.route), isTrue);
     }
     for (final name in ['towers', 'unequal', 'killer', 'junior']) {
       expect(HybridApp.native, contains('/games/sudoku?mode=$name'));

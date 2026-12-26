@@ -26,14 +26,19 @@ class RunnerEntry {
 
   String get descKey => _descKey ?? '${titleKey}Desc';
 
+  /// В списке «3D-забеги» хвост «· 3D-забег» у каждой строки лишний.
+  String get shortTitle => L.t(titleKey).split(' · ').first;
+
   /// `/games/water-sort-runner` → `runner_water_sort`: ключ звёзд в общей памяти.
   String get gameId => gameIdOf(route);
 
   static String gameIdOf(String route) =>
       'runner_${route.split('/').last.replaceFirst(RegExp(r'-runner$'), '').replaceAll('-', '_')}';
 
-  Widget screen(SharedState state) => RunnerResultScope(
+  Widget screen(SharedState state, {VoidCallback? onNext, VoidCallback? onLevels}) => RunnerResultScope(
     onPassed: (stars) => saveRunnerStars(state, gameId, stars),
+    onNext: onNext,
+    onLevels: onLevels,
     child: _screen(state),
   );
 }
@@ -88,21 +93,44 @@ final List<RunnerEntry> runnerCatalogue = List.unmodifiable([
         kind.descriptionKey),
 ]);
 
+/// Ключи, которые едут в карточку хаба полем, а не вызовом `L.t`: сборщик словарей берёт их отсюда.
+const runnerHubKeys = ['runnersHubTitle', 'runnersHubDesc'];
+
+int runnerStarsOf(SharedState state, RunnerEntry entry) {
+  final key = '${SharedState.prefix}${entry.gameId}_stars_${SharedState.progressProfile(state.activeProfile)}';
+  return decodeLevelStars(state.get(key))[1] ?? 0;
+}
+
+/// Уровень игры хаба — первый ещё не пройденный забег. Всё пройдено — последний.
+int runnerLevelOf(SharedState state, RunnerHub hub) {
+  final entries = runnersOf(hub);
+  final next = entries.indexWhere((e) => runnerStarsOf(state, e) == 0);
+  return next < 0 ? entries.length : next + 1;
+}
+
+/// Уровень для карточки хаба; не наша карточка — null.
+int? runnerCardLevel(SharedState state, String route) {
+  for (final hub in RunnerHub.values) {
+    if (runnerListRoute(hub) == route) return runnerLevelOf(state, hub);
+  }
+  return null;
+}
+
 String runnerListRoute(RunnerHub hub) => '/games/${hub.id}-3d';
 
 List<RunnerEntry> runnersOf(RunnerHub hub) =>
     [for (final entry in runnerCatalogue) if (entry.hub == hub) entry];
 
-/// Маршруты забегов и списков — для карты нативных экранов оболочки.
+/// Маршруты забегов и игр хабов — для карты нативных экранов оболочки.
 Map<String, Widget Function(SharedState)> get runnerRoutes => {
   if (runnerPilotEnabled) ...{
     for (final entry in runnerCatalogue) entry.route: entry.screen,
     for (final hub in RunnerHub.values)
-      if (runnersOf(hub).isNotEmpty) runnerListRoute(hub): (s) => RunnerListScreen(state: s, hub: hub),
+      if (runnersOf(hub).isNotEmpty) runnerListRoute(hub): (s) => RunnerJourneyScreen(state: s, hub: hub),
   },
 };
 
-/// Одна карточка на весь хаб: двадцать забегов подряд похоронили бы сами игры.
+/// Одна игра на хаб: забеги раздела — её уровни (решение Дениса 26.12.2026: без списков).
 List<HubCard> runnerCardsOf(String hubRoute) => [
   if (runnerPilotEnabled)
     for (final hub in RunnerHub.values)
@@ -117,69 +145,73 @@ List<HubCard> runnerCardsOf(String hubRoute) => [
         ),
 ];
 
-/// Список 3D-забегов одного хаба: название, правило и заработанные звёзды.
-class RunnerListScreen extends StatelessWidget {
-  const RunnerListScreen({super.key, required this.state, required this.hub});
+/// Игра «3D-забеги» одного хаба: открывается сразу на текущем забеге, дальше — по уровням.
+class RunnerJourneyScreen extends StatefulWidget {
+  const RunnerJourneyScreen({super.key, required this.state, required this.hub});
   final SharedState state;
   final RunnerHub hub;
 
-  int _stars(RunnerEntry entry) {
-    final key = '${SharedState.prefix}${entry.gameId}_stars_${SharedState.progressProfile(state.activeProfile)}';
-    return decodeLevelStars(state.get(key))[1] ?? 0;
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final entries = runnersOf(hub);
-    final colors = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: Text(L.t('runnersHubTitle')), centerTitle: true),
-      body: SafeArea(
-        child: ValueListenableBuilder(
-          valueListenable: state.writes,
-          builder: (context, _, _) => ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: entries.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) {
-              final entry = entries[i];
-              final stars = _stars(entry);
-              return Card(
-                margin: EdgeInsets.zero,
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  key: ValueKey('runner-${entry.route}'),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  title: Text(L.t(entry.titleKey), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(L.t(entry.descKey), maxLines: 3, overflow: TextOverflow.ellipsis),
-                  ),
-                  trailing: Semantics(
-                    label: '$stars/3',
-                    child: ExcludeSemantics(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+  State<RunnerJourneyScreen> createState() => _RunnerJourneyScreenState();
+}
+
+class _RunnerJourneyScreenState extends State<RunnerJourneyScreen> {
+  late final _entries = runnersOf(widget.hub);
+  late int _index = runnerLevelOf(widget.state, widget.hub) - 1;
+
+  Future<void> _chooseLevel() async {
+    final chosen = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final (i, entry) in _entries.indexed)
+                Tooltip(
+                  message: entry.shortTitle,
+                  child: InkWell(
+                    key: ValueKey('runner-level-${i + 1}'),
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.pop(context, i),
+                    child: Ink(
+                      width: 72,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: i == _index
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Theme.of(context).colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          for (var n = 1; n <= 3; n++)
-                            Icon(
-                              n <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                              size: 20,
-                              color: n <= stars ? const Color(0xFFF5A623) : colors.outline,
-                            ),
+                          Text('${i + 1}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                          RunnerStars(runnerStarsOf(widget.state, entry), size: 16),
                         ],
                       ),
                     ),
                   ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => entry.screen(state)),
-                  ),
                 ),
-              );
-            },
+            ],
           ),
         ),
       ),
     );
+    if (chosen != null && mounted) setState(() => _index = chosen);
   }
+
+  @override
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: ValueKey(_entries[_index].route),
+    child: _entries[_index].screen(
+      widget.state,
+      onNext: _index + 1 < _entries.length ? () => setState(() => _index++) : null,
+      onLevels: _chooseLevel,
+    ),
+  );
 }

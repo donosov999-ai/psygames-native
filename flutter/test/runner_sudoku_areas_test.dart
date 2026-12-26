@@ -1,14 +1,13 @@
 import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/runner_hubs.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/runner/native_route_board_runner.dart';
 import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/pilot_screen.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
-import 'package:psygames_flutter/shell/shared_state.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'runner_native_route_board_test.dart'
     show ensureTestEngine, freshEngine, withReference;
@@ -142,13 +141,10 @@ void main() {
   setUpAll(ensureTestEngine);
 
   test('Four Sudoku additions are separate flag-gated cards', () async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    final state = await SharedState.open();
-    final hub = HybridApp.native['/games/sudoku-hub']!(state) as HubScreen;
     for (final slug in ['filling', 'tents', 'rectangles', 'palisade']) {
       final path = '/games/$slug-runner';
       expect(
-        hub.additionalCards.any((card) => card.route == path),
+        runnersOf(RunnerHub.sudoku).any((card) => card.route == path),
         runnerPilotEnabled,
       );
       expect(HybridApp.native.containsKey(path), runnerPilotEnabled);

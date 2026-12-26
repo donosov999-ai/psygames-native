@@ -589,6 +589,17 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     RunnerInputGate(:final inputUnlocked) => inputUnlocked,
     _ => true,
   };
+  /// Свой счёт звёзд есть у шести игр; у остальных — доля верных ответов.
+  int? get _ownStars => switch (_run) {
+    HanoiRunner(:final stars) ||
+    SliceSortRoad(:final stars) ||
+    CakePlaceRoad(:final stars) ||
+    LondonRoad(:final stars) ||
+    HiddenCharacterRoad(:final stars) => stars,
+    KidsSortRoad(:final session) => session.stars,
+    _ => null,
+  };
+  int get _earnedStars => (_ownStars ?? runnerStars(_run)).clamp(1, 3);
   String get _title => widget.title;
   String get _instructions => widget.instructions;
 
@@ -669,7 +680,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
       _hearingAudio?.sync();
       if (!_running) {
         _stopTicker();
-        RunnerResultScope.report(context, _run);
+        RunnerResultScope.report(context, _run, stars: _earnedStars);
         _dismissDraft();
         _hearingAudio?.stop();
         if (_run.phase == RunnerPhase.paused) _silence();
@@ -1936,6 +1947,8 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                       const SizedBox(height: 10),
                       if (phase == RunnerPhase.ready)
                         Text(_instructions, textAlign: TextAlign.center),
+                      if (phase == RunnerPhase.passed && _ownStars == null)
+                        RunnerStars(_earnedStars, size: 34),
                       if (ended)
                         Text(
                           _run is SpaceRun
@@ -2219,7 +2232,22 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                           key: const Key('runner-prl-result'),
                         ),
                       const SizedBox(height: 16),
-                      if (_ready)
+                      if (phase == RunnerPhase.passed &&
+                          RunnerResultScope.of(context)?.onNext != null)
+                        FilledButton(
+                          key: const Key('runner-pilot-next'),
+                          onPressed: RunnerResultScope.of(context)!.onNext,
+                          child: Text(L.t('softEntryContinue')),
+                        ),
+                      if (_ready &&
+                          phase == RunnerPhase.passed &&
+                          RunnerResultScope.of(context)?.onNext != null)
+                        TextButton(
+                          key: const Key('runner-pilot-start'),
+                          onPressed: _begin,
+                          child: Text(L.t('retry')),
+                        )
+                      else if (_ready)
                         FilledButton(
                           key: const Key('runner-pilot-start'),
                           onPressed: _begin,
@@ -2232,6 +2260,12 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                         )
                       else
                         const CircularProgressIndicator(),
+                      if (ended && Navigator.canPop(context))
+                        TextButton(
+                          key: const Key('runner-pilot-back'),
+                          onPressed: () => Navigator.maybePop(context),
+                          child: Text(L.t('back')),
+                        ),
                     ],
                   ],
                 ),
@@ -2261,6 +2295,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
           title: Text(_title),
           backgroundColor: backdrop,
           foregroundColor: Colors.white,
+          // Тема приложения красит заголовок и стрелку тёмным: на тёмной шапке их не видно.
+          titleTextStyle: Theme.of(
+            context,
+          ).appBarTheme.titleTextStyle?.copyWith(color: Colors.white),
+          iconTheme: const IconThemeData(color: Colors.white),
           automaticallyImplyLeading: false,
           leading: Navigator.canPop(context)
               ? IconButton(
@@ -2269,6 +2308,19 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                   icon: const Icon(Icons.arrow_back),
                 )
               : null,
+          actions: [
+            if (RunnerResultScope.of(context)?.onLevels case final levels?)
+              IconButton(
+                key: const Key('runner-pilot-levels'),
+                color: Colors.white,
+                tooltip: L.t('modeLevels'),
+                onPressed: () {
+                  if (_running) _pause();
+                  levels();
+                },
+                icon: const Icon(Icons.grid_view_rounded),
+              ),
+          ],
         ),
         body: LayoutBuilder(
           builder: (context, bounds) => Stack(

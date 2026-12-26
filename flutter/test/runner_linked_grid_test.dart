@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/runner_hubs.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/cats/ladder.dart';
 import 'package:psygames_flutter/games/cats/one_map.dart';
 import 'package:psygames_flutter/games/cats/rules.dart';
@@ -13,11 +15,8 @@ import 'package:psygames_flutter/games/runner/sudoku_variant_road.dart'
     show GridAddress;
 import 'package:psygames_flutter/games/samurai/levels.dart';
 import 'package:psygames_flutter/games/samurai/rules.dart' as sam;
-import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
-import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/hub_roster.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'runner_reading_test.dart' show cross;
 
@@ -53,18 +52,15 @@ void main() {
   test(
     'three distinct pilot cards stay out of the ordinary Sudoku trail',
     () async {
-      SharedPreferences.setMockInitialValues({'language': 'ru'});
-      final state = await SharedState.open();
-      final hub = HybridApp.native['/games/sudoku-hub']!(state) as HubScreen;
       for (final kind in [
         FollowupRunnerKind.samurai,
         FollowupRunnerKind.fractal,
         FollowupRunnerKind.cats,
       ]) {
-        expect(HubTrailRoster.runnerPaths, contains(kind.route));
+        expect(HubTrailRoster.isRunner(kind.route), isTrue);
         expect(HybridApp.native.containsKey(kind.route), runnerPilotEnabled);
         expect(
-          hub.additionalCards.any((card) => card.route == kind.route),
+          runnersOf(RunnerHub.sudoku).any((card) => card.route == kind.route),
           runnerPilotEnabled,
         );
       }

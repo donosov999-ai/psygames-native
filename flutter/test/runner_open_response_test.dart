@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/runner_hubs.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/phonemic_fluency/screen.dart';
 import 'package:psygames_flutter/games/runner/open_response_runner.dart';
 import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/pilot_screen.dart';
 import 'package:psygames_flutter/games/story_recall/model.dart';
 import 'package:psygames_flutter/games/story_recall/screen.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,6 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({'language': 'ru'});
       final state = await SharedState.open();
-      final hub = HybridApp.native['/games/words-hub']!(state) as HubScreen;
       expect(
         HybridApp.native['/games/story-recall']!(state),
         isA<StoryRecallScreen>(),
@@ -33,7 +33,7 @@ void main() {
       for (final path in ['story-recall', 'phonemic-fluency']) {
         final route = '/games/$path-runner';
         expect(
-          hub.additionalCards.any((card) => card.route == route),
+          runnersOf(RunnerHub.words).any((card) => card.route == route),
           runnerPilotEnabled,
         );
         expect(HybridApp.native.containsKey(route), runnerPilotEnabled);

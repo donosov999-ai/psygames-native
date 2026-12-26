@@ -1,17 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/runner_hubs.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/runner/followup_runner_kind.dart';
 import 'package:psygames_flutter/games/runner/hearing_road.dart';
 import 'package:psygames_flutter/games/runner/hearing_road_audio.dart';
 import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/pilot_screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/typing.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
-import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/voice.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'runner_counting_new_test.dart' show tickCounting;
 import 'runner_reading_test.dart' show cross;
@@ -50,9 +49,6 @@ void main() {
   test(
     'Hearing hub keeps all five source routes and switches only the new cards',
     () async {
-      SharedPreferences.setMockInitialValues({'language': 'ru'});
-      final state = await SharedState.open();
-      final hub = HybridApp.native['/games/hearing-hub']!(state) as HubScreen;
       for (final slug in [
         'phoneme-pairs',
         'chinese-tones',
@@ -63,7 +59,7 @@ void main() {
         expect(HybridApp.native.containsKey('/games/$slug'), isTrue);
         final route = '/games/$slug-runner';
         expect(
-          hub.additionalCards.any((card) => card.route == route),
+          runnersOf(RunnerHub.hearing).any((card) => card.route == route),
           runnerPilotEnabled,
         );
         expect(HybridApp.native.containsKey(route), runnerPilotEnabled);
