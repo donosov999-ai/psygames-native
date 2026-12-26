@@ -156,7 +156,12 @@ jobs:
           channel: stable
           cache: true
 
+      # Диалоги «Багфикса» на Android были пусты (отзыв 65da1ffe, 26.12.2026): переписку включали
+      # только на iPhone. Нужны обе половины — здесь веб-часть, ниже --dart-define. Условие из
+      # feedbackProfile.ts проверено: сервер вырезает ключ из записей (8 отзывов iOS, 0 с ключом).
       - name: Вложить веб-часть внутрь приложения
+        env:
+          EXPO_PUBLIC_PSYGAMES_FEEDBACK_AUTHOR_V1: '1'
         run: bash flutter/tools/embed-web.sh
 
       - name: Проверить, что веб-часть действительно вложена
