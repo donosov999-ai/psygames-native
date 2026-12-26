@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.17] — 2026-12-26
+
+- “Show solution” now plays every move through to the finished board in Klotski, Inertia and Flood.
+- Sudoku helpers: a counter of remaining digits, automatic clean-up of notes, and hints that explain the move.
+- Longer trails: more levels in Space and Targets: Reaction. Your progress and stars stay as they were.
+- The coach’s voice now also sounds between levels on more trails, after wins and losses.
+
 ## [2.75.16] — 2026-12-25
 
 - Rules come first: a short window explains a new game when you open it, and every lesson starts with the rule.

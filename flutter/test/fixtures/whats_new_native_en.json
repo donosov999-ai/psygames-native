@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.17",
   "v2.75.16",
-  "v2.75.15",
-  "v2.75.13"
+  "v2.75.15"
  ],
  "entries": [
+  {
+   "version": "v2.75.17",
+   "date": "2026-12-26",
+   "items": [
+    "“Show solution” now plays every move through to the finished board in Klotski, Inertia and Flood.",
+    "Sudoku helpers: a counter of remaining digits, automatic clean-up of notes, and hints that explain the move.",
+    "Longer trails: more levels in Space and Targets: Reaction. Your progress and stars stay as they were.",
+    "The coach’s voice now also sounds between levels on more trails, after wins and losses."
+   ]
+  },
   {
    "version": "v2.75.16",
    "date": "2026-12-25",

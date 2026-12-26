@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.75.17",
+   "date": "2026-12-26",
+   "en": [
+    "“Show solution” now plays every move through to the finished board in Klotski, Inertia and Flood.",
+    "Sudoku helpers: a counter of remaining digits, automatic clean-up of notes, and hints that explain the move.",
+    "Longer trails: more levels in Space and Targets: Reaction. Your progress and stars stay as they were.",
+    "The coach’s voice now also sounds between levels on more trails, after wins and losses."
+   ],
+   "ru": [
+    "«Показать решение» теперь доигрывает все ходы до готового поля в «Клоцках», «Инерции» и «Заливке».",
+    "Помощники в «Судоку»: счётчик оставшихся цифр, чистка лишних пометок и подсказка с объяснением хода.",
+    "Тропы стали длиннее: больше уровней в «Пространстве» и «Мишенях: реакция». Пройденное и звёзды сохраняются.",
+    "Голос тренера звучит между уровнями и там, где раньше молчал: после победы и поражения."
+   ]
+  },
+  {
    "version": "2.75.16",
    "date": "2026-12-25",
    "en": [
