@@ -179,6 +179,7 @@ void main() {
         expect(fresh.uiLanguage, code);
         expect(fresh.language, 'en');
         expect(fresh.bootstrapJs(), contains('"language":"en"'));
+        expect(fresh.bootstrapJs(), contains('window.__psyCaptionLang = "$code";'));
         expect(fresh.get('language'), code, reason: 'сам выбор человека не переписан');
       });
     });

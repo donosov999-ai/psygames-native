@@ -254,7 +254,7 @@ void main() {
         main.indexOf('await PsyGamesCloudRuntime.applyPending(state)'),
         lessThan(
           main.indexOf(
-            'await L.load(state.language);',
+            'await L.load(state.uiLanguage);',
             main.indexOf('// Язык'),
           ),
         ),

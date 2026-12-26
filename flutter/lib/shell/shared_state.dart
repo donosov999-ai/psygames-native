@@ -385,6 +385,8 @@ class SharedState extends ChangeNotifier {
     final snap = snapshot();
     if (L.beta.containsKey(snap['language'])) snap['language'] = language;
     final data = jsonEncode(snap);
+    // Подписи экранов, чьи тексты считает страница («Тренировка»), — на языке беты.
+    final caption = jsonEncode(uiLanguage);
     // Исключения мимо префикса уезжают в страницу списком, а не переписыванием
     // условия: добавится ключ в [extraKeys] — скрипт подхватит его сам.
     final extras = jsonEncode(extraKeys.toList());
@@ -392,6 +394,7 @@ class SharedState extends ChangeNotifier {
     return '''
 (function () {
   var snap = $data;
+  window.__psyCaptionLang = $caption;
   try {
     for (var k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) window.localStorage.setItem(k, snap[k]); }
   } catch (e) {}
