@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/faces_names/screen.dart';
 import 'package:psygames_flutter/games/fillwords/core/strings.dart';
 import 'package:psygames_flutter/games/languages/lang_names.dart';
+import 'package:psygames_flutter/games/memory_palace/screen.dart';
 import 'package:psygames_flutter/games/navigator/strings.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/module_strings.dart';
@@ -135,6 +138,24 @@ void main() {
         await L.load('en');
         expect((await NavigatorStrings.load()).t('start'), 'Start round');
         expect((await ModuleStrings.load('dots-connect')).t('undo'), 'Undo');
+      });
+
+      testWidgets('«Лица и имена» и «Дворец памяти» показывают кнопку «Начать» на языке беты', (t) async {
+        addTearDown(() => L.load('en'));
+        await L.load(code);
+        SharedPreferences.setMockInitialValues({'language': code});
+        final state = await SharedState.open();
+        final own = jsonDecode(File('assets/l10n/beta/$code.json').readAsStringSync()) as Map;
+        for (final (name, screen) in [
+          ('faces-names', FacesNamesScreen(state: state)),
+          ('memory-palace', MemoryPalaceScreen(state: state)),
+        ]) {
+          await t.pumpWidget(MaterialApp(home: screen));
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+          await t.pump();
+          expect(find.text(own[name]['start'] as String), findsWidgets, reason: name);
+          await t.pumpWidget(const SizedBox());
+        }
       });
 
       test('в меню языка стоит пометка (Beta)', () async {

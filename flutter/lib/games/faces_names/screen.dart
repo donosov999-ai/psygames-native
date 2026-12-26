@@ -75,6 +75,8 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
   Future<void> _boot() async {
     final lib = widget.library ??
         FacesNamesLibrary.fromJsonString(await rootBundle.loadString('assets/faces-names.json'));
+    // Бета-язык ложится поверх английских подписей здесь: модель читают скрипты без Flutter.
+    if (widget.library == null) lib.strings['en'] = L.module('faces-names', lib.strings['en']!);
     await _ladder.load();
     if (!mounted) return;
     setState(() {

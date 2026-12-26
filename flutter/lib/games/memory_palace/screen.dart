@@ -146,6 +146,8 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   Future<void> _boot() async {
     final content = widget.content ??
         MemoryPalaceContent.fromJsonString(await rootBundle.loadString('assets/memory-palace.json'));
+    // Бета-язык ложится поверх английских подписей здесь: модель читают скрипты без Flutter.
+    if (widget.content == null) content.strings['en'] = L.module('memory-palace', content.strings['en']!);
     await _ladder.load();
     // Шаг зарядки старую партию не поднимает: она подменила бы уровень шага (как в вебе).
     final saved = _personal ? _resume.peek() : null;

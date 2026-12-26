@@ -20,7 +20,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../../shell/js_compat.dart';
-import '../../shell/l10n.dart';
 
 const String memoryPalaceGeneratorVersion = 'memory-palace-generator-v1';
 const int memoryPalaceLevels = 15;
@@ -101,9 +100,7 @@ class MemoryPalaceContent {
   /// Подписи экрана на двенадцати языках — те же, что у веб-версии.
   final Map<String, Map<String, String>> strings;
 
-  String s(String locale, String key) => L.module('memory-palace', {
-        key: strings[locale]?[key] ?? strings['en']?[key] ?? key,
-      })[key]!;
+  String s(String locale, String key) => strings[locale]?[key] ?? strings['en']?[key] ?? key;
 
   String fill(String template, Map<String, Object> values) =>
       template.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) {

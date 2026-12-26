@@ -23,7 +23,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../../shell/js_compat.dart';
-import '../../shell/l10n.dart';
 
 const String facesNamesGeneratorVersion = 'faces-names-generator-v1';
 const int facesNamesLevels = 33;
@@ -169,9 +168,8 @@ class FacesNamesLibrary {
   final Map<String, NeutralFact> _factsById;
 
   /// Подпись по ключу. Нет перевода — берём английский, а не пустоту.
-  String s(String locale, String key) => L.module('faces-names', {
-        key: strings[locale]?[key] ?? strings['en']?[key] ?? key,
-      })[key]!;
+  String s(String locale, String key) =>
+      strings[locale]?[key] ?? strings['en']?[key] ?? key;
 
   /// Подстановка `{имя}` — тем же правилом, что в вебе (`interpolateFacesNames`).
   String fill(String template, Map<String, Object> values) =>
