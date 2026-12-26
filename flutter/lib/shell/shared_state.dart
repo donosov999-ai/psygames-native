@@ -363,6 +363,9 @@ class SharedState extends ChangeNotifier {
       case 'set':
         final v = m['value'];
         if (v is! String) return false;
+        // Языку в бете страница получает английский ([bootstrapJs]) и повторяет его обратно.
+        // Это эхо, а не выбор: язык в приложении выбирают в настройках.
+        if (key == 'language' && L.beta.containsKey(uiLanguage) && v == language) return true;
         await set(key, v);
         return true;
       case 'remove':
