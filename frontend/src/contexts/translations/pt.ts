@@ -4197,7 +4197,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "Regiões que partilham fronteira levam cores diferentes: ao lado da primeira vem a segunda.",
   "softEntryFloodRule": "A cor escolhida inunda tudo o que o canto já segura — é assim que o campo cresce.",
   "softEntrySameGameRule": "Um grupo de duas ou mais casas iguais é removido com um toque.",
-  "languageBetaNote": "(Beta): menus e botões estão traduzidos; o resto ainda está em inglês.",
   "runnerPilotWords": "Vocabulário SRS · Corrida 3D",
   "runnerPilotWordsDesc": "Dirija o pássaro pelo arco com a tradução em inglês. Acerte pelo menos duas respostas para concluir a fase.",
   "runnerPilotFlight": "Órbita · Voo 3D",

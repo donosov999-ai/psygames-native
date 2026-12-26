@@ -1636,7 +1636,6 @@ const t: Record<string, string> = {
   "ladderUndo": "Hamleyi geri alma",
   "langToTrain": "Çalışılacak dil",
   "language": "Dil",
-  "languageBetaNote": "(Beta): menüler ve düğmeler çevrildi, geri kalanı şimdilik İngilizce.",
   "languageTrailLoadError": "Yol açılamadı.",
   "languageTrailSaveError": "İlerleme kaydedilemedi. Yeniden dene.",
   "languageTrailSortHint": "Kelimeyi doğru gruba koy.",

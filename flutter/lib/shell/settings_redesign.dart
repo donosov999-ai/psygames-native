@@ -1040,14 +1040,6 @@ extension _SettingsRedesign on _SettingsScreenState {
           onTap: () => _setLanguage(code),
         ),
     ]),
-    Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-      child: Text(
-        L.t('languageBetaNote'),
-        key: const Key('settings-lang-beta-note'),
-        style: TextStyle(color: _secondary, fontSize: 13),
-      ),
-    ),
   ];
 
   List<Widget> _dataPane(BuildContext context) => [
