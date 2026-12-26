@@ -13,6 +13,7 @@
  * или свысока со взрослым 50+.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { captionLang } from '@/src/contexts/LanguageContext';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@/src/services/supabase';
 
 export type InsightKind = 'assessment' | 'daily_verdict' | 'weekly_digest';
@@ -68,7 +69,7 @@ export async function getAiInsight(
     const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-insight`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}` },
-      body: JSON.stringify({ kind, lang, tone, payload }),
+      body: JSON.stringify({ kind, lang: captionLang(lang), tone, payload }),
       signal: ctrl.signal,
     });
     clearTimeout(timer);
