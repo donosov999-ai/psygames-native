@@ -12,6 +12,10 @@ import 'streak_calendar_model.dart' show computeStreak, dayOf;
 
 const arcadeAnnouncerKey = '${SharedState.prefix}arcade_announcer_enabled';
 
+/// Сила голоса при ползунке 100 %. Было 0,5 — Денис 26.12.2026: «раза в два
+/// тише». На слух вдвое тише — это −10 дБ (×0,32), а не половина силы (−6 дБ).
+const voiceGain = .16;
+
 const voiceStyleKey = '${SharedState.prefix}voice_style';
 
 /// Чей голос звучит на итогах (решение Дениса 25.12.2026: выбор в настройках).
@@ -300,7 +304,8 @@ class ArcadeAnnouncer {
         final volume =
             (int.tryParse(state.get('${SharedState.prefix}volume') ?? '') ?? 80)
                 .clamp(0, 100) /
-            200;
+            100 *
+            voiceGain;
         if (volume > 0) await _player.play(cue, volume, current);
       } catch (_) {
         // Audio failure never blocks or changes the result or navigation.
