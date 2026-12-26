@@ -38,6 +38,9 @@ const double targetRate = 0.5;
 /// Раундов на уровень и потолок лестницы.
 const int roundsPerLevel = 10;
 const int targetsMaxLevel = 30;
+const int targetsFeedbackMs = 300;
+const int targetsGapMs = 200;
+const int targetsFirstGapMs = 500;
 
 /// Два режима: «поле» — совпадение ВНУТРИ раунда, «джокер» — совпадение с цветом
 /// круга ПРОШЛОГО раунда (нагрузка на удержание, а не на сличение).
@@ -122,6 +125,18 @@ class TargetsRound {
   final int? circleSymbol;
   final List<int> squareSymbols;
   final int circleIndex;
+
+  /// The primary field can duplicate two squares instead of the circle.
+  /// In the road that pair's colour belongs to the avatar. This preserves
+  /// the authored target/non-target ratio and makes both duplicates valid.
+  String get roadMatchColor {
+    if (squares.contains(circle)) return circle;
+    final seen = <String>{};
+    for (final color in squares) {
+      if (!seen.add(color)) return color;
+    }
+    return circle;
+  }
 
   /// Смещение по вертикали для каждой фигуры: [0] — круг, дальше квадраты.
   ///
@@ -351,9 +366,24 @@ class TargetsGame {
   /// «хит» с завышенным временем или потеря жизни ни за что.
   TargetsOutcome? tap({int? elapsedMs}) {
     if (over || !_live) return null;
+    return _respond(current!.isTarget, elapsedMs);
+  }
+
+  /// A road crossing identifies a particular square rather than reporting
+  /// a generic match. A wrong square is a commission even on a target row.
+  TargetsOutcome? crossFieldSquare(int index, {int? elapsedMs}) {
+    final field = current;
+    if (over || !_live || field == null || mode != TargetsMode.field ||
+        params.isGrid || index < 0 || index >= field.squares.length) {
+      return null;
+    }
+    return _respond(field.squares[index] == field.roadMatchColor, elapsedMs);
+  }
+
+  TargetsOutcome _respond(bool hit, int? elapsedMs) {
     _live = false;
     final rt = elapsedMs ?? _now() - _shownAt;
-    if (current!.isTarget) {
+    if (hit) {
       rts.add(rt);
       // Очки: чем быстрее внутри окна, тем больше; уровень входит квадратом.
       score += (level * level) * max(0, params.delayMs - rt) ~/ 100;

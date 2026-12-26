@@ -792,7 +792,7 @@ class PalaceLocusTile extends StatelessWidget {
             ),
             if (phase != 'route') ...[
               const SizedBox(height: 2),
-              _ItemShape(item: item, size: 20),
+              PalaceItemShape(item: item, size: 20),
               if (phase == 'study') ...[
                 const SizedBox(height: 2),
                 Flexible(
@@ -855,7 +855,7 @@ class _ItemTile extends StatelessWidget {
             children: [
               // Подпись ВНУТРИ плитки, а не под ней: под ней она вернула бы
               // беготню между лентой и сценой (жалоба afa77c5a).
-              _ItemShape(item: item, size: showName ? 26 : 34),
+              PalaceItemShape(item: item, size: showName ? 26 : 34),
               if (showName) ...[
                 const SizedBox(height: 2),
                 Flexible(
@@ -877,8 +877,8 @@ class _ItemTile extends StatelessWidget {
 }
 
 /// Фигура предмета: круг, квадрат, ромб, треугольник, капсула, арка.
-class _ItemShape extends StatelessWidget {
-  const _ItemShape({required this.item, required this.size});
+class PalaceItemShape extends StatelessWidget {
+  const PalaceItemShape({super.key, required this.item, required this.size});
 
   final PalaceItem? item;
   final double size;

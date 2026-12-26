@@ -36,6 +36,29 @@ const String roadCoreVersion = 'number-run-core/8';
 /// Шаг интегрирования — как `FIXED_DT` ядра.
 const double roadFixedDt = 1 / 120;
 
+/// Encoded optional visuals for the targets skill. Values are carried by the
+/// same answer rows as text lanes, including their stable identity.
+const String roadUnderpassAnswer = 'bypass:underpass';
+
+String roadColorAnswer(int rgb, int symbol) =>
+    'target:${rgb.toRadixString(16)}:$symbol';
+
+({int rgb, int symbol})? decodeRoadColorAnswer(Object? option) {
+  if (option is! String || !option.startsWith('target:')) return null;
+  final fields = option.split(':');
+  if (fields.length != 3) return null;
+  final rgb = int.tryParse(fields[1], radix: 16);
+  final symbol = int.tryParse(fields[2]);
+  return rgb == null || symbol == null ? null : (rgb: rgb, symbol: symbol);
+}
+
+/// A board column or a fourth colour must keep its own physical gate.
+/// Existing three-lane rows retain their original event and rounding.
+double roadGateX(int index, int count) => 2 * index / (count - 1) - 1;
+
+int roadGateIndex(double x, int count) =>
+    (((x + 1) * (count - 1) / 2).round()).clamp(0, count - 1);
+
 enum RoadStatus { ready, running, paused, failed, won }
 
 /// Число на дороге. `part` — часть ворот «ровно N»: число не меняет сразу, а идёт в сумму ряда.
@@ -136,6 +159,7 @@ class RoadRow {
     required this.id,
     required this.z,
     required int this.correct,
+    this.answerMask,
     this.window,
     this.reward = 1,
     this.penalty = 0,
@@ -184,6 +208,7 @@ class RoadRow {
     this.recall = false,
     this.options = const [],
     this.correct,
+    this.answerMask,
     this.reward = 0,
     this.penalty = 0,
     this.terrain,
@@ -225,6 +250,11 @@ class RoadRow {
 
   /// Верная полоса С НУЛЯ: 0 — левая, 1 — средняя, 2 — правая.
   final int? correct;
+  /// Optional set of legal answer lanes; bit 0 is the left lane.
+  /// Legacy one-answer roads keep using [correct].
+  final int? answerMask;
+  bool acceptsLane(int lane) => lane >= 0 && lane < options.length &&
+      (answerMask == null ? lane == correct : (answerMask! & (1 << lane)) != 0);
   final double reward, penalty;
 
   /// Препятствие: `bridge` / `jump` / `block` / `gap`; пролёт; штраф (или опасность) по полосам.
@@ -250,6 +280,7 @@ class RoadRow {
         id: j['id'] as int,
         z: (j['z'] as num).toDouble(),
         correct: j['correct'] as int,
+        answerMask: j['answerMask'] as int?,
         window: (j['window'] as num?)?.toDouble(),
         reward: (j['reward'] as num? ?? 1).toDouble(),
         penalty: (j['penalty'] as num? ?? 0).toDouble(),
@@ -320,8 +351,11 @@ class RoadRow {
       recall: j['recall'] == true,
       options: kind == 'operation'
           ? (j['options'] as List).cast<String>()
+          : kind == 'answer' && j['answerMask'] != null
+          ? (j['options'] as List).cast<Object?>()
           : [for (final v in j['options'] as List? ?? const []) d(v)],
       correct: j['correct'] as int?,
+      answerMask: j['answerMask'] as int?,
       reward: od(j['reward']) ?? 0,
       penalty: od(j['penalty']) ?? 0,
       terrain: j['terrain'] as String?,
@@ -362,6 +396,7 @@ class RoadRow {
               if (prompt != null) 'prompt': prompt,
               'options': options,
               'correct': correct,
+              if (answerMask != null) 'answerMask': answerMask,
               'reward': reward,
               'penalty': penalty,
             },
@@ -568,10 +603,12 @@ class RoadEvent {
     required double after,
     required double t,
     required double z,
+    int? gateIndex,
   }) : data = {
           'type': 'answer',
           'id': id,
           'lane': lane,
+          'gateIndex': ?gateIndex,
           'value': value,
           'ok': ok,
           'before': before,
@@ -592,6 +629,7 @@ class RoadEvent {
 
   /// Полоса −1/0/1. У взлёта с трамплина это полоса трамплина (в данных — число с точкой).
   int? get lane => (data['lane'] as num?)?.toInt();
+  int? get gateIndex => (data['gateIndex'] as num?)?.toInt();
   Object? get value => data['value'];
   bool? get ok => data['ok'] as bool?;
   double? get before => (data['before'] as num?)?.toDouble();
@@ -1042,13 +1080,16 @@ RoadState roadStep(RoadState s, double dt, RoadCourse course) {
         'z': row.z,
       }));
     } else if (row.kind == 'answer') {
-      final ok = lane + 1 == row.correct;
+      final wide = row.options.length > 3;
+      final index = wide ? roadGateIndex(x, row.options.length) : lane + 1;
+      final ok = row.acceptsLane(index);
       next.sum += ok ? row.reward : -row.penalty;
       if (!ok) next.mistakes += 1;
       next.events.add(RoadEvent.answer(
         id: row.id,
         lane: lane,
-        value: row.options[lane + 1],
+        value: row.options[index],
+        gateIndex: wide ? index : null,
         ok: ok,
         before: before,
         after: next.sum,

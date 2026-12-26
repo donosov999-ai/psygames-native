@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../games/cats/one_map.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
+import '../games/runner/catalogue.dart' show runnerCardsOf;
 import '../games/sudoku/modes.dart';
 import '../games/sudoku/one_map.dart';
 import 'aurora_glass.dart';
@@ -657,7 +658,11 @@ class _HubScreenState extends State<HubScreen> {
     final roster = HubCardRoster(
       widget.state,
       widget.hubRoute,
-    ).resolve(j, pinned: pinned, additional: widget.additionalCards);
+    ).resolve(
+      j,
+      pinned: pinned,
+      additional: [...widget.additionalCards, ...runnerCardsOf(widget.hubRoute)],
+    );
     _adaptiveOrder = roster.adaptiveOrder;
     final cards = [
       for (final card in roster.cards)

@@ -307,7 +307,7 @@ class _SetGameScreenState extends State<SetGameScreen>
   /// РАЗБОР — НАСТОЯЩИЙ СЕТ С НАСТОЯЩЕЙ ДОСКИ, НАРИСОВАННЫЙ ТЕМ ЖЕ ХУДОЖНИКОМ.
   ///
   /// Тройка берётся у того же генератора и находится тем же поиском, что
-  /// проверяет партию (`findAnySet`), а карты рисует `_CardPainter` — цвета
+  /// проверяет партию (`findAnySet`), а карты рисует `SetCardPainter` — цвета
   /// Окабэ–Ито и заливки те же, что на поле. Придуманная тройка могла бы
   /// случайно оказаться не сетом, и разбор научил бы ошибке.
   List<DemoTrial> _demoTrials() {
@@ -328,7 +328,7 @@ class _SetGameScreenState extends State<SetGameScreen>
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: _auroraOr(context, GameColors.of(context).highlight, const Color(0xFF22C55E)), width: 2),
               ),
-              child: CustomPaint(painter: _CardPainter(board[i])),
+              child: CustomPaint(painter: SetCardPainter(board[i])),
             ),
         ]),
       ),
@@ -619,7 +619,7 @@ class _Table extends StatelessWidget {
                           width: picked.contains(i) ? 3 : 1,
                         ),
                       ),
-                      child: CustomPaint(painter: _CardPainter(board[i])),
+                      child: CustomPaint(painter: SetCardPainter(board[i])),
                     ),
                   ),
               ],
@@ -634,8 +634,8 @@ class _Table extends StatelessWidget {
 /// Рисунок карты: столько значков, сколько велит число; форма, цвет и заливка —
 /// три остальных признака. Цвета взяты из набора Окабэ–Ито, как в вебе: без них
 /// сет не собрать, поэтому они обязаны различаться и при дальтонизме.
-class _CardPainter extends CustomPainter {
-  _CardPainter(this.card);
+class SetCardPainter extends CustomPainter {
+  SetCardPainter(this.card);
   final SetCard card;
 
   static const Map<String, Color> _colors = {
@@ -689,7 +689,7 @@ class _CardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CardPainter old) => old.card.id != card.id;
+  bool shouldRepaint(covariant SetCardPainter old) => old.card.id != card.id;
 }
 
 /// «Аврора» — роль `GameColors`, Classic — прежний цвет игры: Classic до ворот Г3/Г4 не меняется

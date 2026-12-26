@@ -59,6 +59,8 @@ const Map<String, IconData> _icons = {
   'moon': Icons.nightlight_round,
 };
 
+IconData sdmtSymbolIcon(String name) => _icons[name] ?? Icons.help_outline;
+
 class _SdmtScreenState extends State<SdmtScreen>
     with WidgetsBindingObserver, AuthoredAttempt<SdmtScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);

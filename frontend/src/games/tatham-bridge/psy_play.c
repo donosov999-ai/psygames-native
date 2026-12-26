@@ -358,18 +358,18 @@ EMSCRIPTEN_KEEPALIVE int psy_click(int x, int y, int right)
  * Loopy и Slant позволяют вести линию протяжкой. Всем им нужны ТРИ события подряд:
  * нажал — ведёт — отпустил. Так устроены и все родные оболочки автора.
  *
- * `вид`: 0 нажал левой · 1 ведёт левой · 2 отпустил левой · 3..5 — то же правой.
- * Значения кнопок идут в enum подряд (`puzzles.h:32`), поэтому шаг считается, а не
- * перечисляется: LEFT_BUTTON+вид даёт ровно нужное событие. Порядок enum'а закреплён
- * проверками ниже — если автор его переставит, сборка встанет здесь, а не в игре.
+ * `вид`: 0..2 — левая, 3..5 — правая, 6..8 — средняя кнопка.
+ * Порядок внутри тройки: нажал, ведёт, отпустил. Pattern стирает
+ * пометки средней кнопкой. Значения существующих событий неизменны.
  */
 EMSCRIPTEN_KEEPALIVE int psy_pointer(int x, int y, int вид)
 {
-    static const int КНОПКА[6] = {
+    static const int КНОПКА[] = {
         LEFT_BUTTON, LEFT_DRAG, LEFT_RELEASE,
         RIGHT_BUTTON, RIGHT_DRAG, RIGHT_RELEASE,
+        MIDDLE_BUTTON, MIDDLE_DRAG, MIDDLE_RELEASE,
     };
-    if (!ПАРТИЯ || вид < 0 || вид > 5) return 0;
+    if (!ПАРТИЯ || вид < 0 || вид >= (int)(sizeof КНОПКА / sizeof КНОПКА[0])) return 0;
     return ход(midend_process_key(ПАРТИЯ, x, y, КНОПКА[вид]));
 }
 

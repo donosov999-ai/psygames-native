@@ -20,6 +20,10 @@ const lspanVolumeTop = 9;
 /// Раундов в партии.
 const lspanRounds = 2;
 
+/// The listening screen settles before the first word, without changing
+/// the measured gap between words.
+const lspanLeadInMs = 1000;
+
 /// Сколько озвученных записями слов нужно, чтобы играть только ими: партия просит до
 /// 8 слов дважды, и запаса «невиданного» должно хватить хотя бы на три партии подряд.
 /// Меньше — мешок берётся целиком, и часть слов звучит системным голосом (веб `МИН_ОЗВУЧЕННЫХ`).

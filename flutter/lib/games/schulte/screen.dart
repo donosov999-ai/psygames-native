@@ -136,8 +136,7 @@ class _SchulteScreenState extends State<SchulteScreen>
     widget.state,
     adapter: const ContinuousAnswerFeedbackAdapter(),
   );
-  static const _levelErrorsAllowed =
-      2; // ровно как в вебе: errsArg <= 2 — уровень взят
+  static const _levelErrorsAllowed = schulteLevelErrorsAllowed;
   static const _ruleRevealDelay = Duration(milliseconds: 1500);
 
   late final LevelLadder _mainLadder;

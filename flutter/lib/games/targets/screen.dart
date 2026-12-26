@@ -36,13 +36,9 @@ import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
-enum TargetsPhase { ready, playing, settling, checkpoint, done }
+export 'model.dart' show targetsFeedbackMs, targetsGapMs, targetsFirstGapMs;
 
-/// Сколько держится отклик на ответ и какая пауза между раундами. Числа из
-/// веб-версии: отклик 300 мс, пауза 200 мс, перед первым раундом 500 мс.
-const int targetsFeedbackMs = 300;
-const int targetsGapMs = 200;
-const int targetsFirstGapMs = 500;
+enum TargetsPhase { ready, playing, settling, checkpoint, done }
 
 /// Партия начинается сама: касания в нативный слой панель симулятора не доставляет.
 ///   flutter run --dart-define=AUTOSTART=true

@@ -249,7 +249,7 @@ GatesRow _gates(int level, Rng rnd, String alphabet) {
   return GatesRow(answer, shown: [seq[at - 1], seq[at]], arches: arches, colors: colors, level: level);
 }
 
-WindowsRow _windows(int level, Rng rnd) {
+WindowsRow makeVisualSearchStation(int level, Rng rnd) {
   final cfg = vsLevelParams(level, 1);
   // Горсть в арке — шестая часть поля упражнения: теснота растёт вместе с ним.
   final k = math.max(3, math.min(9, (cfg.count / 6).round()));
@@ -317,7 +317,7 @@ SearchLevel _build(int level, int seed, int salt, String alphabet) {
       case 'gates':
         row = _gates(searchStationLevel(SearchStation.gates, level), rnd, alphabet);
       case 'windows':
-        row = _windows(searchStationLevel(SearchStation.windows, level), rnd);
+        row = makeVisualSearchStation(searchStationLevel(SearchStation.windows, level), rnd);
       case 'tracker-start':
         row = TokenRow((rnd() * 3).floor(), trackerStart: true);
       case 'tracker':
