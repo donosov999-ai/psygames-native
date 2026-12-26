@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -48,9 +49,13 @@ void main() {
      */
     const screenGivesRule = {'/games/sudoku-fractal-deep': 'sudokuFractalDeepIntroDesc'};
 
+    // 3D-забег показывает правило сам, на стартовой панели: текст — описание забега.
+    final runners = {for (final e in runnerCatalogue) e.route: e.descKey};
+
     final without = <String>[];
     for (final r in routes) {
-      final own = screenGivesRule[r];
+      if (r.endsWith('-3d')) continue; // вход в забеги раздела: правило даёт сам забег
+      final own = screenGivesRule[r] ?? runners[r];
       if (own != null) {
         final text = dict[own];
         if (text is! String || text.trim().isEmpty) without.add('$r: под «$own» пусто');

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/demo_lesson.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
@@ -147,6 +148,9 @@ void main() {
       // Trail menus hand off to their own guest games. Those games are
       // already checked individually below, not as unfinished nested routes.
       if (GameRules.isTrailMenu(e.key)) continue;
+      // 3D-забеги пока без разбора: правило стоит на стартовой панели, учебка — вместе с общим
+      // каркасом (TeamOps 218a08f0).
+      if (runnerRoutes.containsKey(e.key)) continue;
       // Головоломки Тэтхэма считает свой гейт: их разбор держит движок через ffi,
       // а он в `flutter test` не поднимается.
       //

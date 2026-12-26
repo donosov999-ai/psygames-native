@@ -44,6 +44,9 @@ void main() {
         .byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('hub-card-'))
         .evaluate()
         .map((e) => (e.widget.key! as ValueKey<String>).value.substring('hub-card-'.length))
+        // Карточка «3D-забеги» стоит второй в каждом разделе у всех (решение Дениса 26.12.2026,
+        // `runner_profiles_test`) — здесь проверяется порядок обычных игр.
+        .where((route) => !route.endsWith('-3d'))
         .toList();
   }
 
