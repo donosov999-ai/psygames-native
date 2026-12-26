@@ -2250,6 +2250,8 @@ const translations: Translations = {
   schulteHint:      { ru: 'Тапай числа по порядку — какое искать, написано сверху', en: 'Tap the numbers in order — the one to find is shown above' },
   sdmtHint:         { ru: 'Смотри на ключ сверху: под каждым знаком своя цифра', en: 'Use the key above: every symbol has its own digit' },
   vocabSrsHint:     { ru: 'Выбери перевод показанного слова',                   en: 'Pick the translation of the word above' },
+  runnersHubTitle: { ru: '3D-забеги', en: '3D Runners' },
+  runnersHubDesc: { ru: 'Игры этого раздела на 3D-дороге: выбирай ответ и проезжай через арку', en: 'Games from this section on a 3D road: pick the answer and drive through its gate' },
   runnerPilotWords: { ru: 'Словарь SRS · 3D-забег', en: 'Vocab SRS · 3D Runner' },
   runnerPilotWordsDesc: { ru: 'Веди птицу через ворота с английским переводом. Для финиша нужно ответить верно хотя бы дважды.', en: 'Steer the bird through the gate with the English translation. Get at least two answers right to clear the level.' },
   runnerPilotFlight: { ru: 'Орбита · 3D-полёт', en: 'Orbit · 3D Flight' },
