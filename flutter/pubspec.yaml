@@ -273,6 +273,7 @@ flutter:
     # «Угадай слово»: загадки и приёмник по языкам (wordlist-build/build_guess_words.py).
     - assets/guess/
     - assets/l10n/
+    - assets/l10n/beta/
     - assets/puzzles/
     - assets/puzzles/previews/
     - assets/voice/

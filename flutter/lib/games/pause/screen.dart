@@ -489,7 +489,9 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
   }
 
   /// Строка страницы зарядки: свой язык, иначе английский — как фолбэчит сама страница.
-  String pc(String key) => '${(_copy[_locale] as Map?)?[key] ?? (_copy['en'] as Map?)?[key] ?? key}';
+  String pc(String key) => L.module('pause', {
+        key: '${(_copy[_locale] as Map?)?[key] ?? (_copy['en'] as Map?)?[key] ?? key}',
+      })[key]!;
 
   String _text(Object? value) => value == null ? '' : localText(value, _locale);
 
@@ -1739,7 +1741,7 @@ class _Config extends StatelessWidget {
             for (final id in warnings)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('· ${st._text(engine.warnings[id])}', style: theme.textTheme.bodySmall),
+                child: Text('· ${L.module('pause-warnings', {id: st._text(engine.warnings[id])})[id]}', style: theme.textTheme.bodySmall),
               ),
           ],
         ]),

@@ -12,6 +12,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../../../shell/l10n.dart';
+
 /// Подписи серии (`core/i18n.ts`, `ProofSeriesStrings`).
 class ProofSeriesStrings {
   ProofSeriesStrings(Map<String, dynamic> m)
@@ -96,7 +98,7 @@ class ProofSeriesData {
   final List<String> plan;
   final int minSize;
   final int maxSize;
-  final Map<String, ProofSeriesStrings> _strings;
+  final Map<String, Map<String, String>> _strings;
   final Map<String, SensePool> _sense;
 
   bool isSenseLocale(String locale) => locales.contains(locale);
@@ -105,7 +107,8 @@ class ProofSeriesData {
   SensePool? sense(String locale) => _sense[locale];
 
   /// Подписи на языке интерфейса; чужой язык — английские, как у веба.
-  ProofSeriesStrings strings(String locale) => _strings[locale] ?? _strings['en']!;
+  ProofSeriesStrings strings(String locale) =>
+      ProofSeriesStrings(L.module('proofreading-series', _strings[locale] ?? _strings['en']!));
 
   static ProofSeriesData? _cache;
 
@@ -123,9 +126,9 @@ class ProofSeriesData {
 
   static ProofSeriesData parse(String raw) {
     final j = jsonDecode(raw) as Map<String, dynamic>;
-    final strings = <String, ProofSeriesStrings>{
+    final strings = <String, Map<String, String>>{
       for (final e in (j['strings'] as Map<String, dynamic>).entries)
-        e.key: ProofSeriesStrings(e.value as Map<String, dynamic>),
+        e.key: {for (final s in (e.value as Map).entries) '${s.key}': '${s.value}'},
     };
     final sense = <String, SensePool>{};
     for (final e in (j['sense'] as Map<String, dynamic>).entries) {

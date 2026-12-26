@@ -1,3 +1,4 @@
+import '../../shell/l10n.dart';
 import '../languages/json_asset.dart';
 
 /// СЛОВАРЬ МОДУЛЯ «РИТМ И ВЫСОТА» — из ассета, выгруженного геттерами живого
@@ -20,7 +21,8 @@ class RpStrings {
     final locs = j['locales'] as Map;
     final l = (locs[locale] ?? locs['en']) as Map;
     Map<String, String> m(String k) => {for (final e in (l[k] as Map).entries) '${e.key}': '${e.value}'};
-    return RpStrings._(m('strings'), m('modes'), m('levels'), m('directions'));
+    return RpStrings._(L.module('rhythm-pitch', m('strings')), L.module('rhythm-pitch', m('modes')),
+        L.module('rhythm-pitch', m('levels')), L.module('rhythm-pitch', m('directions')));
   }
 
   /// Строка с подстановкой `{ключ}` — как `interpolateRhythmPitch`: незнакомый ключ остаётся как есть.

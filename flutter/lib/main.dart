@@ -50,7 +50,7 @@ Future<void> main() async {
     await recoverSudokuSupportWrites(state);
   } catch (_) {
     // Do not construct gameplay/WebView after failed/partial restore.
-    await L.load(state.language);
+    await L.load(state.uiLanguage);
     runApp(
       MaterialApp(
         home: Scaffold(
@@ -90,7 +90,7 @@ Future<void> main() async {
   await seedDefaultLook(state);
   // Язык берётся у общей памяти, а не задаётся числом в коде: его пишет веб-половина
   // (ключ `language`), и мост возит его через границу — см. SharedState.extraKeys.
-  await L.load(state.language);
+  await L.load(state.uiLanguage);
   // Вид — тем же правилом, что у веба: профиль, ручной выбор, надетый акцент (app_look.dart).
   await AppLook.load(state);
   if(CrystalPalette.read(state).enabled) await GemPaletteEngine.initialize();

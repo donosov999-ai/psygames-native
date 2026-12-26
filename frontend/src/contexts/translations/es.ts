@@ -4197,5 +4197,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "Las regiones que comparten borde llevan colores distintos: junto al primero va el segundo.",
   "softEntryFloodRule": "El color que eliges inunda todo lo que ya tiene la esquina: así crece el campo.",
   "softEntrySameGameRule": "Un grupo de dos o más casillas iguales se retira de un toque.",
+  "languageBetaNote": "(Beta): menús y botones están traducidos; el resto sigue en inglés.",
 };
 export default t;

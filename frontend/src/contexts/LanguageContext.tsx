@@ -3183,6 +3183,7 @@ const translations: Translations = {
   exercisesInProfile: { ru: '{n} тренажёров в этом профиле', en: '{n} exercises in this profile' },
   music: { ru: 'Музыка', en: 'Music' },
   colorblindMode: { ru: 'Без цвета (дальтонизм)', en: 'Colorblind mode' },
+  languageBetaNote: { ru: '(Beta): переведены меню и кнопки, остальное пока на английском.', en: '(Beta): menus and buttons are translated; the rest is still in English.' },
   colorblindWhere: { ru: 'Действует там, где цвет несёт смысл: судоку, SET, Струп, Висконсинский тест, Башня Лондона', en: 'Applies where colour carries meaning: Sudoku, SET, Stroop, Wisconsin test, Tower of London' },
   devChatToggle: { ru: 'Чат с разработчиками', en: 'Developer chat button' },
   transferProgress: { ru: 'Перенос прогресса', en: 'Transfer progress' },

@@ -54,7 +54,7 @@ class ChessBlindText {
       };
       _all = all;
     }
-    return ChessBlindText(all[L.locale] ?? all['en']!);
+    return ChessBlindText(L.module('chess-blind-series', all[L.locale] ?? all['en']!));
   }
 
   /// Строка с подстановкой `{имя}`. Нет ключа — сам ключ: проба экрана ловит его

@@ -90,7 +90,7 @@ String humanDate(Object? key, String lang, CalendarLocales loc) {
 
 /// Модель — та же, что `achievementsModel` веба.
 Map<String, Object?> achievementsModel(AchievementsData data, List<UnlockedRecord> unlocked, CalendarLocales loc) {
-  final lang = L.locale;
+  final lang = L.ui;
   final ru = lang == 'ru';
   final open = {for (final u in unlocked) u.id};
   Object? dateOf(String id) {

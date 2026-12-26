@@ -1251,6 +1251,7 @@
 "ladderUndo":"Desfazer jogada",
 "langToTrain":"Que idioma estudamos",
 "language":"Idioma",
+"languageBetaNote":"(Beta): menus e botões estão traduzidos; o resto ainda está em inglês.",
 "languageTrailLoadError":"Não foi possível abrir a trilha.",
 "languageTrailSaveError":"Não foi possível salvar o progresso. Tente novamente.",
 "languageTrailSortHint":"Escolha a categoria da palavra.",

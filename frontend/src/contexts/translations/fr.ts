@@ -4192,5 +4192,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "Les régions qui partagent une frontière prennent des couleurs différentes : à côté de la première vient la seconde.",
   "softEntryFloodRule": "La couleur choisie inonde tout ce que le coin détient déjà — c’est ainsi que le champ grandit.",
   "softEntrySameGameRule": "Un groupe de deux cases identiques ou plus disparaît d’un seul toucher.",
+  "languageBetaNote": "(Beta) : menus et boutons sont traduits, le reste est encore en anglais.",
 };
 export default t;

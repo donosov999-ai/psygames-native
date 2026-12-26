@@ -22,25 +22,65 @@ class L {
 
   static const locales = ['ru', 'en', 'es', 'de', 'zh', 'hi', 'pt', 'fr', 'it', 'ja', 'ko', 'ar'];
 
+  /// ЯЗЫКИ В БЕТЕ: переведён только интерфейс, остальное показывается по-английски.
+  ///
+  /// 🔴 БЕТА-ЯЗЫК — ЭТО ЯЗЫК ПОДПИСЕЙ, А НЕ ДАННЫХ. Слова, числа, рассказы и голос игры берут по
+  /// [locale]; для беты там английский, и ни одна игра не ищет словарь, которого нет. Чем человек
+  /// выбрал язык на самом деле, говорит [ui]: по нему меню языка, даты и загрузка подписей.
+  /// Язык готов целиком — код переезжает отсюда в [locales], пометка «(Beta)» уходит сама.
+  static const beta = {'tr': 'Türkçe'};
+
   static Map<String, String> _dict = const {};
+  static Map<String, dynamic> _modules = const {};
   // До загрузки словаря — английский: основной язык приложения (правило Дениса 01.10.2026).
   // Было 'ru' — всё, что читало язык до `L.load`, получало русский на любом телефоне.
   static String _locale = 'en';
 
+  static String _ui = 'en';
+
+  /// Язык данных: слова, рассказы, голос. У беты — английский.
   static String get locale => _locale;
+
+  /// Язык подписей: то, что человек выбрал в меню.
+  static String get ui => _ui;
 
   /// Язык, который приложение реально поддерживает. Незнакомый — английский:
   /// так же поступает веб-сторона, и расхождения между половинами не возникает.
   static String resolve(String? code) {
-    if (code == null) return 'en';
-    final short = code.split(RegExp('[-_]')).first.toLowerCase();
+    final short = _short(code);
     return locales.contains(short) ? short : 'en';
   }
+
+  /// То же для подписей: язык в бете остаётся собой, а не превращается в английский.
+  static String resolveUi(String? code) {
+    final short = _short(code);
+    return beta.containsKey(short) ? short : resolve(code);
+  }
+
+  static String _short(String? code) => (code ?? 'en').split(RegExp('[-_]')).first.toLowerCase();
+
+  static Future<Map<String, dynamic>> _json(AssetBundle b, String path) async {
+    final data = await b.load(path);
+    return jsonDecode(utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)))
+        as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, String>> _read(AssetBundle b, String code) async =>
+      (await _json(b, 'assets/l10n/$code.json')).cast<String, String>();
+
+  /// Собственный словарь игры [module] с наложенной бетой: `assets/l10n/beta/<язык>.json`.
+  ///
+  /// Часть игр держит подписи не в общем словаре, а в своём файле на двенадцать языков. Перевод
+  /// беты лежит отдельно: файлы игр пишут выгрузчики, и строку оттуда стёрла бы следующая выгрузка.
+  /// Чего в бете нет, остаётся как пришло — по-английски.
+  static Map<String, String> module(String module, Map<String, String> base) =>
+      {...base, for (final e in ((_modules[module] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
 
   /// Загрузить словарь языка. Зовётся один раз при старте оболочки и ещё раз,
   /// когда веб-половина сменила язык (мост привозит ключ `language`).
   static Future<void> load(String? code, {AssetBundle? bundle}) async {
     final loc = resolve(code);
+    final ui = resolveUi(code);
     final b = bundle ?? rootBundle;
     try {
       // 🔴 БАЙТЫ ДЕКОДИРУЕМ САМИ, А НЕ `loadString`. У `AssetBundle.loadString` порог:
@@ -55,16 +95,20 @@ class L {
       // пересёк 51 200 первым.
       // Цена в приложении — синхронный разбор до ~64 КБ один раз при старте и при
       // смене языка: по оценке самого Flutter 50 КБ — 2–3 мс на Moto G4.
-      final data = await b.load('assets/l10n/$loc.json');
-      final raw = utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-      _dict = (jsonDecode(raw) as Map<String, dynamic>).cast<String, String>();
+      final base = await _read(b, loc);
+      // Бета ложится поверх английского: чего в ней нет, видно по-английски, а не ключом.
+      _dict = ui == loc ? base : {...base, ...await _read(b, ui)};
+      _modules = ui == loc ? const {} : await _json(b, 'assets/l10n/beta/$ui.json');
       _locale = loc;
+      _ui = ui;
     } catch (_) {
       // ⚠️ Молчать нельзя, но и падать из-за словаря — тоже: игра важнее подписи.
       // Пустой словарь означает «показываем ключи», и это видно сразу, в отличие
       // от тихого отката на русский, который выглядит как нормальная работа.
       _dict = const {};
+      _modules = const {};
       _locale = loc;
+      _ui = ui;
     }
   }
 
@@ -88,7 +132,9 @@ class L {
 
   /// Только для проб: задать словарь без обращения к ассетам.
   static void useForTest(String locale, Map<String, String> dict) {
-    _locale = locale;
+    _locale = resolve(locale);
+    _ui = resolveUi(locale);
     _dict = dict;
+    _modules = const {};
   }
 }

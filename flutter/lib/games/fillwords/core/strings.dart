@@ -13,6 +13,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../../../shell/l10n.dart';
+
 /// Подписи режима (`FillwordsStrings` веба).
 class FillwordsStrings {
   const FillwordsStrings({
@@ -52,7 +54,7 @@ class FillwordsStrings {
   final String noDictionary;
 }
 
-Map<String, FillwordsStrings>? _strings;
+Map<String, Map<String, String>>? _strings;
 
 /// Подписи на языке [locale] (`getFillwordsStrings`); незнакомый язык → английский.
 Future<FillwordsStrings> loadFillwordsStrings(String locale, {AssetBundle? bundle}) async {
@@ -61,10 +63,10 @@ Future<FillwordsStrings> loadFillwordsStrings(String locale, {AssetBundle? bundl
     final data = await (bundle ?? rootBundle).load('assets/l10n/fillwords.json');
     final json = jsonDecode(utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)))
         as Map<String, dynamic>;
-    all = {for (final e in json.entries) e.key: FillwordsStrings.fromJson(e.value as Map<String, dynamic>)};
+    all = {for (final e in json.entries) e.key: (e.value as Map).cast<String, String>()};
     _strings = all;
   }
-  return all[locale] ?? all['en']!;
+  return FillwordsStrings.fromJson(L.module('fillwords', all[locale] ?? all['en']!));
 }
 
 /// Языки, на которых есть подписи (`FILLWORDS_UI_LOCALES`), — после [loadFillwordsStrings].

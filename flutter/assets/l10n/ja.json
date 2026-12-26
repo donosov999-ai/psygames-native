@@ -1251,6 +1251,7 @@
 "ladderUndo":"一手戻す",
 "langToTrain":"学習する言語",
 "language":"言語",
+"languageBetaNote":"(Beta)：メニューとボタンは翻訳済み、その他はまだ英語です。",
 "languageTrailLoadError":"ことばの道を開けませんでした。",
 "languageTrailSaveError":"進み具合を保存できませんでした。もう一度お試しください。",
 "languageTrailSortHint":"単語の種類を選んでください。",

@@ -1251,6 +1251,7 @@
 "ladderUndo":"撤销一步",
 "langToTrain":"训练哪种语言",
 "language":"语言",
+"languageBetaNote":"(Beta)：菜单和按钮已翻译，其余内容暂为英文。",
 "languageTrailLoadError":"无法打开词汇之路。",
 "languageTrailSaveError":"无法保存进度，请重试。",
 "languageTrailSortHint":"选择单词所属的类别。",

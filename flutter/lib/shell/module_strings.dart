@@ -49,7 +49,7 @@ class ModuleStrings {
   /// Кэш — по паре «игра и язык»: пробы перебирают двенадцать языков подряд в одном прогоне.
   static Future<ModuleStrings> load(String name, {AssetBundle? bundle, String? locale}) async {
     final loc = L.resolve(locale ?? L.locale);
-    final cacheKey = '$name/$loc';
+    final cacheKey = '$name/$loc/${L.ui}';
     final hit = _cache[cacheKey];
     if (hit != null) return hit;
     try {
@@ -59,7 +59,8 @@ class ModuleStrings {
       final all = jsonDecode(utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)))
           as Map<String, dynamic>;
       final one = (all[loc] ?? all['en']) as Map<String, dynamic>?;
-      return _cache[cacheKey] = ModuleStrings._((one ?? const {}).map((k, v) => MapEntry(k, '$v')));
+      return _cache[cacheKey] = ModuleStrings._(
+          L.module(name, (one ?? const {}).map((k, v) => MapEntry(k, '$v'))));
     } catch (_) {
       // Файла нет — экран покажет ключи, а не упадёт: проба двенадцати языков это поймает.
       // В кэш провал не кладём: иначе один неудачный запуск спрятал бы словарь до перезапуска.

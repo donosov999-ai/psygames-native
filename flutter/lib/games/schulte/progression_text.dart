@@ -19,6 +19,7 @@ class SchulteProgressionText {
   static String get(String key) {
     final locale = _strings[L.locale] as Map<String, dynamic>?;
     final english = _strings['en'] as Map<String, dynamic>?;
-    return (locale?[key] ?? english?[key] ?? key) as String;
+    final own = (locale?[key] ?? english?[key] ?? key) as String;
+    return L.module('schulte_progression', {key: own})[key]!;
   }
 }

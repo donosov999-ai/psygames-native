@@ -68,7 +68,7 @@ class NbStrings {
   /// Для проб: словарь с диска, без rootBundle (ассет, дочитанный в теле пробы, вешает её).
   static NbStrings fromJson(Map<String, dynamic> all, String locale) {
     final one = (all[locale] ?? all['en']) as Map<String, dynamic>?;
-    return NbStrings._((one ?? const {}).map((k, v) => MapEntry(k, '$v')));
+    return NbStrings._(L.module('n_back', (one ?? const {}).map((k, v) => MapEntry(k, '$v'))));
   }
 
   static Future<NbStrings> load({AssetBundle? bundle}) async {

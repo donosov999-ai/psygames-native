@@ -1251,6 +1251,7 @@
 "ladderUndo":"Annulla mossa",
 "langToTrain":"Lingua da allenare",
 "language":"Lingua",
+"languageBetaNote":"(Beta): menu e pulsanti sono tradotti; il resto è ancora in inglese.",
 "languageTrailLoadError":"Impossibile aprire il percorso.",
 "languageTrailSaveError":"Impossibile salvare i progressi. Riprova.",
 "languageTrailSortHint":"Scegli la categoria della parola.",

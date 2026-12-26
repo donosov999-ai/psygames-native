@@ -912,19 +912,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ]),
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final code in _names.languages.isEmpty ? L.locales : _names.languages.keys)
+                  for (final code in _names.menu)
                     ChoiceChip(
                       key: Key('settings-lang-$code'),
                       label: Text(_names.name(code)),
-                      selected: L.locale == code,
+                      selected: L.ui == code,
                       selectedColor: accent,
-                      labelStyle: TextStyle(color: L.locale == code ? Colors.white : text, fontWeight: FontWeight.w600),
+                      labelStyle: TextStyle(color: L.ui == code ? Colors.white : text, fontWeight: FontWeight.w600),
                       backgroundColor: tok('card'),
                       side: BorderSide(color: tok('border')),
                       showCheckmark: false,
                       onSelected: (_) => _setLanguage(code),
                     ),
                 ]),
+                const SizedBox(height: 10),
+                Text(L.t('languageBetaNote'), style: TextStyle(color: tok('textSecondary'), fontSize: 13)),
               ])),
               const SizedBox(height: 4),
               link('/achievements', Icons.emoji_events, const Color(0xFFFBBF24), L.t('achievementsTitle')),

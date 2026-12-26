@@ -281,7 +281,12 @@ class SharedState extends ChangeNotifier {
   /// 2.56.1 (эмулятор en-US, свежая установка) показал: главная по-английски, а каждая
   /// нативная игра и меню паузы — по-русски. Источник у обеих половин теперь один —
   /// язык устройства (`navigator.language` у WebView берётся из него же).
-  String get language => _prefs.getString('language') ?? L.resolve(systemLanguage());
+  ///
+  /// Это язык ДАННЫХ: у языка в бете здесь английский (см. `L.beta`). Подписи — [uiLanguage].
+  String get language => L.resolve(uiLanguage);
+
+  /// Язык подписей — тот, что человек выбрал; без выбора — язык телефона.
+  String get uiLanguage => L.resolveUi(_prefs.getString('language') ?? systemLanguage());
 
   /// Язык устройства. Меняют ТОЛЬКО пробы: ветку «язык не выбран» надо проверять на
   /// любом языке, а не только на том, что выставлен у машины.
@@ -376,7 +381,10 @@ class SharedState extends ChangeNotifier {
   /// ⚠️ Подмена — не хитрость, а единственный способ: событие `storage` в своей же
   /// вкладке не срабатывает, и запись страницы осталась бы незамеченной.
   String bootstrapJs() {
-    final data = jsonEncode(snapshot());
+    // Веб-страницы языка в бете не знают и взяли бы язык телефона — им отдаём язык данных.
+    final snap = snapshot();
+    if (L.beta.containsKey(snap['language'])) snap['language'] = language;
+    final data = jsonEncode(snap);
     // Исключения мимо префикса уезжают в страницу списком, а не переписыванием
     // условия: добавится ключ в [extraKeys] — скрипт подхватит его сам.
     final extras = jsonEncode(extraKeys.toList());

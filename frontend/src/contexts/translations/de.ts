@@ -4197,5 +4197,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "Gebiete mit gemeinsamer Grenze bekommen verschiedene Farben: neben der ersten kommt die zweite.",
   "softEntryFloodRule": "Die gewählte Farbe flutet alles, was die Ecke schon hält — so wächst das Feld.",
   "softEntrySameGameRule": "Eine Gruppe aus zwei oder mehr gleichen Feldern wird mit einem Tippen entfernt.",
+  "languageBetaNote": "(Beta): Menüs und Tasten sind übersetzt, der Rest ist noch auf Englisch.",
 };
 export default t;

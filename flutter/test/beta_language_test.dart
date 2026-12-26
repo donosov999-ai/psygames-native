@@ -1,0 +1,146 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/fillwords/core/strings.dart';
+import 'package:psygames_flutter/games/languages/lang_names.dart';
+import 'package:psygames_flutter/games/navigator/strings.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/module_strings.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// ЯЗЫК В БЕТЕ (решение Дениса 26.12.2026): переведён интерфейс, остальное — по-английски.
+///
+/// Готовые языки сторожит `l10n_keys_are_bundled_test` — там пропусков ноль. Здесь пропуск разрешён,
+/// но только названный: правила уровней, уроки и длинные тексты.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Map<String, String> dict(String code) =>
+      (jsonDecode(File('assets/l10n/$code.json').readAsStringSync()) as Map).cast<String, String>();
+  final en = dict('en');
+  int words(String s) => s.trim().split(RegExp(r'\s+')).length;
+  final allowed = RegExp(r'^(lr_|teach[A-Z])');
+  // Согласия, здоровье и удаление данных обязаны быть переведены при любой длине.
+  final must = RegExp(r'^(cloudPilot|coach|brWimWarn|sudokuSupport|friends|onb|upd)|Error$');
+  final braces = RegExp(r'\{[^}]*\}');
+
+  for (final code in L.beta.keys) {
+    group(code, () {
+      final beta = dict(code);
+
+      test('интерфейс переведён целиком: пропущены только правила, уроки и длинное', () {
+        final missing = [
+          for (final e in en.entries)
+            if (!beta.containsKey(e.key) && !allowed.hasMatch(e.key) && (words(e.value) <= 12 || must.hasMatch(e.key))) e.key,
+        ];
+        expect(missing, isEmpty);
+      });
+
+      test('лишних ключей и пустых строк нет, вставки {…} на месте', () {
+        expect(beta.keys.where((k) => !en.containsKey(k)), isEmpty);
+        expect(beta.entries.where((e) => e.value.trim().isEmpty), isEmpty);
+        Set<String> of(String s) => {for (final m in braces.allMatches(s)) m[0]!};
+        final broken = [
+          for (final e in beta.entries)
+            if (of(e.value).difference(of(en[e.key]!)).isNotEmpty || of(en[e.key]!).difference(of(e.value)).isNotEmpty) e.key,
+        ];
+        expect(broken, isEmpty);
+      });
+
+      test('непереведённое видно по-английски, а данные игр берутся английские', () async {
+        addTearDown(() => L.load('en'));
+        await L.load(code);
+        expect(L.ui, code);
+        expect(L.locale, 'en');
+        expect(L.t('settings'), beta['settings']);
+        final gap = en.keys.firstWhere((k) => !beta.containsKey(k));
+        expect(L.t(gap), en[gap]);
+      });
+
+      test('собственные словари игр: короткое переведено, предупреждения о здоровье — все', () {
+        Map json(String path) => jsonDecode(File(path).readAsStringSync()) as Map;
+        final own = json('assets/l10n/beta/$code.json');
+        final rhythm = json('assets/vocab/rhythm-pitch-i18n.json')['locales']['en'] as Map;
+        final warnings = json('../packages/practice_kit/assets/practices.json')['warnings'] as Map;
+        final sources = <String, Map>{
+          for (final m in [
+            'digit_span', 'dots-connect', 'fillwords', 'mental-rotation-trail', 'mental-rotation', 'n_back',
+            'navigator', 'schulte-series', 'schulte_progression', 'stop-signal',
+          ])
+            m: json('assets/l10n/$m.json')['en'] as Map,
+          'chess-blind-series': json('assets/chess_blind/strings.json')['en'] as Map,
+          'proofreading-series': json('assets/proofreading/series.json')['strings']['en'] as Map,
+          'rhythm-pitch': {for (final part in ['strings', 'modes', 'levels', 'directions']) ...rhythm[part] as Map},
+          'pause-warnings': {for (final e in warnings.entries) e.key: (e.value as Map)['en']},
+        };
+        final pause = json('assets/pause/copy.json')['en'] as Map;
+        expect(own.keys.toSet(), {...sources.keys, 'pause'}, reason: 'имя словаря без источника никто не прочтёт');
+
+        final bad = <String>[];
+        Set<String> of(Object? s) => {for (final m in braces.allMatches('$s')) m[0]!};
+        void compare(String module, Map source, {required bool whole}) {
+          final mine = own[module] as Map;
+          for (final e in mine.entries) {
+            final from = source[e.key];
+            if (from == null || '${e.value}'.trim().isEmpty) bad.add('$module.${e.key}: лишний или пустой');
+            if (from != null && (of(e.value).length != of(from).length || !of(e.value).containsAll(of(from)))) {
+              bad.add('$module.${e.key}: вставки');
+            }
+          }
+          if (!whole) return;
+          for (final e in source.entries) {
+            if (!mine.containsKey(e.key) && (module == 'pause-warnings' || words('${e.value}') <= 12)) {
+              bad.add('$module.${e.key}: нет перевода');
+            }
+          }
+        }
+
+        sources.forEach((m, s) => compare(m, s, whole: true));
+        compare('pause', pause, whole: false); // остальное там — от будильника, экран его не зовёт
+        expect(bad, isEmpty);
+      });
+
+      test('игра со своим словарём говорит на языке беты и возвращается к английскому', () async {
+        addTearDown(() => L.load('en'));
+        await L.load(code);
+        final own = jsonDecode(File('assets/l10n/beta/$code.json').readAsStringSync()) as Map;
+        expect((await NavigatorStrings.load()).t('start'), own['navigator']['start']);
+        expect((await ModuleStrings.load('dots-connect')).t('undo'), own['dots-connect']['undo']);
+        expect((await loadFillwordsStrings(L.locale)).task, own['fillwords']['task']);
+        await L.load('en');
+        expect((await NavigatorStrings.load()).t('start'), 'Start round');
+        expect((await ModuleStrings.load('dots-connect')).t('undo'), 'Undo');
+      });
+
+      test('в меню языка стоит пометка (Beta)', () async {
+        final names = await LangNames.load();
+        expect(names.menu.last, code);
+        expect(names.name(code), '${L.beta[code]} (Beta)');
+        expect(names.menu.where((c) => names.name(c).contains('Beta')), L.beta.keys);
+      });
+
+      test('телефон на этом языке включает его сам; играм и веб-страницам уходит английский', () async {
+        final was = SharedState.systemLanguage;
+        addTearDown(() => SharedState.systemLanguage = was);
+        SharedState.systemLanguage = () => code;
+        SharedPreferences.setMockInitialValues({});
+        final fresh = await SharedState.open();
+        expect(fresh.uiLanguage, code);
+        expect(fresh.language, 'en');
+
+        SharedState.systemLanguage = () => 'ru';
+        await fresh.set('language', code);
+        expect(fresh.uiLanguage, code);
+        expect(fresh.language, 'en');
+        expect(fresh.bootstrapJs(), contains('"language":"en"'));
+        expect(fresh.get('language'), code, reason: 'сам выбор человека не переписан');
+      });
+    });
+  }
+
+  test('бета-язык не числится готовым', () {
+    expect(L.beta.keys.toSet().intersection(L.locales.toSet()), isEmpty);
+  });
+}

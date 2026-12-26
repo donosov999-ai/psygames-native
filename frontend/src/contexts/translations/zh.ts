@@ -4198,5 +4198,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "有共同边界的区域涂不同颜色:第一个旁边是第二个。",
   "softEntryFloodRule": "所选颜色会淹没角落已占有的一切——场地就这样扩大。",
   "softEntrySameGameRule": "两个或更多相同格子组成的一组,点一下即可移除。",
+  "languageBetaNote": "(Beta)：菜单和按钮已翻译，其余内容暂为英文。",
 };
 export default t;
