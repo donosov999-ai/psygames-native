@@ -182,6 +182,10 @@ void main() {
         expect(fresh.bootstrapJs(), contains('"language":"en"'));
         expect(fresh.bootstrapJs(), contains('window.__psyCaptionLang = "$code";'));
         expect(fresh.get('language'), code, reason: 'сам выбор человека не переписан');
+        await fresh.applyFromWeb('{"op":"set","key":"language","value":"en"}');
+        expect(fresh.uiLanguage, code, reason: 'страница повторила свой английский — выбор остался');
+        await fresh.applyFromWeb('{"op":"set","key":"language","value":"de"}');
+        expect(fresh.uiLanguage, 'de', reason: 'другой язык со страницы — настоящий выбор');
       });
     });
   }

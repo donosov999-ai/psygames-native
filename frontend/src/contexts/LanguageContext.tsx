@@ -47,10 +47,15 @@ const OVERLAYS: Partial<Record<Language, Record<string, string>>> = {
  *  Нет перевода — английский. */
 const BETA_CAPTIONS: Record<string, Record<string, string>> = { tr: trT };
 
-function betaCaption(lang: string, key: string): string | undefined {
-  if (lang !== 'en' || typeof window === 'undefined') return undefined;
+/** Язык, на котором человек ЧИТАЕТ: в бете он не равен языку страницы. */
+export function captionLang(lang: string): string {
+  if (lang !== 'en' || typeof window === 'undefined') return lang;
   const caption = (window as { __psyCaptionLang?: string }).__psyCaptionLang;
-  return caption ? BETA_CAPTIONS[caption]?.[key] || undefined : undefined;
+  return caption && BETA_CAPTIONS[caption] ? caption : lang;
+}
+
+function betaCaption(lang: string, key: string): string | undefined {
+  return BETA_CAPTIONS[captionLang(lang)]?.[key] || undefined;
 }
 
 interface Translations {
