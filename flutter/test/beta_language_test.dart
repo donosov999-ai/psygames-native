@@ -21,9 +21,9 @@ void main() {
       (jsonDecode(File('assets/l10n/$code.json').readAsStringSync()) as Map).cast<String, String>();
   final en = dict('en');
   int words(String s) => s.trim().split(RegExp(r'\s+')).length;
-  final allowed = RegExp(r'^(lr_|teach[A-Z])');
+  final allowed = RegExp(r'^(lr_|teach(?!Button$|Pause$|Play$|NewBoard$|StepOf$|Title$|DemoAnswer$)[A-Z])');
   // Согласия, здоровье и удаление данных обязаны быть переведены при любой длине.
-  final must = RegExp(r'^(cloudPilot|coach|brWimWarn|sudokuSupport|friends|onb|upd)|Error$');
+  final must = RegExp(r'^(cloudPilot|coach|brWimWarn|sudokuSupport|friends|onb|upd|eyeDisclaimer|eyeStereoComfort|exitConfirm|msg_)|Error$');
   final braces = RegExp(r'\{[^}]*\}');
 
   for (final code in L.beta.keys) {
@@ -75,6 +75,29 @@ void main() {
           'rhythm-pitch': {for (final part in ['strings', 'modes', 'levels', 'directions']) ...rhythm[part] as Map},
           'pause-warnings': {for (final e in warnings.entries) e.key: (e.value as Map)['en']},
         };
+        for (final m in ['faces-names', 'memory-palace']) {
+          sources[m] = {
+            for (final e in (json('assets/$m.json')['strings']['en'] as Map).entries)
+              if (e.value is String && !{'portrait', 'glassesSuffix'}.contains(e.key)) e.key: e.value,
+          };
+        }
+        final titles = <String, String>{};
+        void collect(Object? node, bool title) {
+          if (node is Map && node['en'] is String) {
+            if (title) titles[node['en'] as String] = node['en'] as String;
+          } else if (node is Map) {
+            node.forEach((k, v) => collect(v, title || k == 'title'));
+          } else if (node is List) {
+            for (final v in node) {
+              collect(v, title);
+            }
+          }
+        }
+
+        final practices = json('../packages/practice_kit/assets/practices.json');
+        collect(practices['catalog'], false);
+        collect(practices['resources'], true);
+        sources['practices'] = titles;
         final pause = json('assets/pause/copy.json')['en'] as Map;
         expect(own.keys.toSet(), {...sources.keys, 'pause'}, reason: 'имя словаря без источника никто не прочтёт');
 
