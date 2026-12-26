@@ -53,7 +53,7 @@ Future<void> saveRunnerStars(SharedState state, String gameId, int stars) async 
 
 final List<RunnerEntry> runnerCatalogue = List.unmodifiable([
   RunnerEntry(vocabularyRunnerRoute, RunnerHub.words, 'runnerPilotWords',
-      (s) => RunnerPilotScreen.vocabulary(state: s)),
+      (s) => VocabularyRunnerEntry(state: s)),
   RunnerEntry(lexicalRunnerRoute, RunnerHub.words, 'runnerLexical', (s) => LexicalRunnerEntry(state: s)),
   RunnerEntry(semanticRunnerRoute, RunnerHub.words, 'runnerSemantic', (s) => SemanticRunnerEntry(state: s)),
   RunnerEntry(phonemeRunnerRoute, RunnerHub.hearing, 'runnerPhoneme', (s) => PhonemeRunnerEntry(state: s)),

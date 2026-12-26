@@ -14,6 +14,16 @@ void advance(PilotRun run, double seconds) {
   }
 }
 
+final vocabularyPilot = GateLesson(
+  id: 1,
+  goal: 2,
+  questions: const [
+    RunnerQuestion('Яблоко', ['Apple', 'Pear', 'Peach'], 0),
+    RunnerQuestion('Книга', ['Glass', 'Book', 'Chair'], 1),
+    RunnerQuestion('Окно', ['Door', 'Floor', 'Window'], 2),
+  ],
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,7 +54,7 @@ void main() {
     (tester) async {
       await L.load('en');
       for (final screen in [
-        RunnerPilotScreen.vocabulary(),
+        RunnerPilotScreen.vocabulary(lesson: vocabularyPilot),
         RunnerPilotScreen.orbit(),
       ]) {
         await tester.pumpWidget(MaterialApp(home: screen));

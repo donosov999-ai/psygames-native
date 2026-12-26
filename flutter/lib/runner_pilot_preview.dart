@@ -79,7 +79,7 @@ List<RunnerPreviewCard> runnerPreviewCards(
     onTap: () => Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => RunnerPilotScreen.vocabulary(state: state),
+        builder: (_) => VocabularyRunnerEntry(state: state),
       ),
     ),
   ),

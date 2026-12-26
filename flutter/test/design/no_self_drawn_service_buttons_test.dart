@@ -34,6 +34,8 @@ void main() {
     for (final f in Directory('lib/games').listSync(recursive: true).whereType<File>()) {
       final path = f.path.replaceAll(r'\', '/');
       if (!path.endsWith('.dart') || allowed.containsKey(path)) continue;
+      // Решение Дениса 26.12.2026: 3D-забеги пока со своей рамкой (TeamOps 218a08f0).
+      if (path.startsWith('lib/games/runner/')) continue;
       final text = f.readAsStringSync();
       for (final m in button.allMatches(text)) {
         final call = _call(text, m.end - 1);

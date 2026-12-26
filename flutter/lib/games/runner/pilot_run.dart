@@ -125,15 +125,31 @@ class GateLesson {
   late final RoadCourse course;
 }
 
-final vocabularyPilot = GateLesson(
-  id: 1,
-  goal: 2,
-  questions: const [
-    RunnerQuestion('Яблоко', ['Apple', 'Pear', 'Peach'], 0),
-    RunnerQuestion('Книга', ['Glass', 'Book', 'Chair'], 1),
-    RunnerQuestion('Окно', ['Door', 'Floor', 'Window'], 2),
-  ],
-);
+/// Три слова на языке игрока; на воротах — английские переводы. Английскому (и бета-языкам,
+/// где данные игр английские) слово даётся по-испански: иначе вопрос совпал бы с ответом.
+GateLesson vocabularyLesson(List<Map<String, String>> vocab, String locale, String seed) {
+  final from = locale == 'en' ? 'es' : locale;
+  final rng = math.Random(seed.hashCode);
+  final pool = [
+    for (final w in vocab)
+      if ((w['en'] ?? '').isNotEmpty && (w[from] ?? '').isNotEmpty && w[from]!.toLowerCase() != w['en']!.toLowerCase()) w,
+  ]..shuffle(rng);
+  final questions = <RunnerQuestion>[];
+  final asked = <String>{};
+  for (final w in pool) {
+    if (questions.length == 3) break;
+    if (!asked.add(w[from]!)) continue;
+    // Другой перевод того же слова — не неверный ответ.
+    final wrong = <String>{
+      for (final o in pool)
+        if (o['cat'] == w['cat'] && o[from] != w[from] && o['en'] != w['en']) o['en']!,
+    }.toList();
+    if (wrong.length < 2) continue;
+    final lane = rng.nextInt(3);
+    questions.add(RunnerQuestion(w[from]!, [wrong[0], wrong[1]]..insert(lane, w['en']!), lane));
+  }
+  return GateLesson(id: 1, goal: 2, questions: questions);
+}
 
 class GateRun with RunnerCueSource implements LanePilotRun {
   GateRun(this.lesson) : road = roadInitial(lesson.course);

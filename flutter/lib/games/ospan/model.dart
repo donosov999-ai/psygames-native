@@ -137,7 +137,7 @@ bool ospanPassed(int recallErrors) => recallErrors == 0;
 int ospanRecallErrors(List<String> expected, String input) {
   final typed = input
       .toUpperCase()
-      .replaceAll(RegExp(r'[^А-ЯЁA-Z]'), '')
+      .replaceAll(RegExp(r'[^\u0410-\u042F\u0401A-Z]'), '')
       .split('');
   var errors = math.max(0, typed.length - expected.length);
   for (var i = 0; i < expected.length; i++) {

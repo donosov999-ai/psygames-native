@@ -29,6 +29,16 @@ class _SoundSpy implements GameSoundBackend {
   Future<void> dispose() async {}
 }
 
+final vocabularyPilot = GateLesson(
+  id: 1,
+  goal: 2,
+  questions: const [
+    RunnerQuestion('Яблоко', ['Apple', 'Pear', 'Peach'], 0),
+    RunnerQuestion('Книга', ['Glass', 'Book', 'Chair'], 1),
+    RunnerQuestion('Окно', ['Door', 'Floor', 'Window'], 2),
+  ],
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const soundKey = 'psygames_sound_enabled';

@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:practice_kit/practice_kit.dart' show Practices;
 
+import '../../shell/game_clock.dart';
+import '../../shell/asset_json.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/l10n.dart';
 import '../../shell/listening_prompt.dart';
@@ -137,7 +139,7 @@ import 'water_runner_hud.dart';
 import 'word_pairs_runner.dart';
 
 /// Зерно забега — 31 бит: миллисекунды целиком (больше 2³²) роняли четыре игры «Пространства».
-int runnerSeed() => DateTime.now().millisecondsSinceEpoch % 0x7fffffff;
+int runnerSeed() => DateTime.now().millisecondsSinceEpoch % 0x7fffffff; // wall-clock: зерно забега
 const runnerPilotEnabled = bool.fromEnvironment('PSYGAMES_RUNNER_PILOT', defaultValue: true);
 const vocabularyRunnerRoute = '/games/vocabulary-runner';
 const spaceRunnerRoute = '/games/space-runner';
@@ -249,9 +251,9 @@ class RunnerPilotScreen extends StatefulWidget {
       waterPalette = const [],
       tubeMode = TubeRunnerMode.water;
 
-  factory RunnerPilotScreen.vocabulary({SharedState? state}) =>
+  factory RunnerPilotScreen.vocabulary({required GateLesson lesson, SharedState? state}) =>
       RunnerPilotScreen.gates(
-        lesson: vocabularyPilot,
+        lesson: lesson,
         theme: vocabularyRoadTheme,
         title: L.t('runnerPilotWords'),
         instructions: L.t('runnerPilotWordsDesc'),
@@ -260,7 +262,7 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.visual({super.key, this.sharedState, String? seed})
     : boardRun = (() => VisualRunner(
-        seed ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
       )),
       gates = null,
       flight = null,
@@ -350,7 +352,7 @@ class RunnerPilotScreen extends StatefulWidget {
     int? seed,
   }) : boardRun = (() => ScholarsRunner(
          corpus,
-         seed ?? DateTime.now().millisecondsSinceEpoch % 100000,
+         seed ?? DateTime.now().millisecondsSinceEpoch % 100000, // wall-clock: зерно забега
        )),
        gates = null,
        flight = null,
@@ -363,7 +365,7 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.pattern({super.key, this.sharedState, String? seed})
     : boardRun = (() => PatternRunner(
-        seed ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
       )),
       gates = null,
       flight = null,
@@ -520,7 +522,7 @@ class RunnerPilotScreen extends StatefulWidget {
     String? seed,
   }) => RunnerPilotScreen.flight(
     level: buildRotationFlight(
-      seed: seed ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      seed: seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
     ),
     title: L.t('runnerRotationFlight'),
     instructions: L.t('runnerRotationFlightDesc'),
@@ -530,7 +532,7 @@ class RunnerPilotScreen extends StatefulWidget {
   factory RunnerPilotScreen.sprint({SharedState? state}) =>
       RunnerPilotScreen.gates(
         lesson: makeSprintRunner(
-          seed: DateTime.now().millisecondsSinceEpoch % 1000000,
+          seed: DateTime.now().millisecondsSinceEpoch % 1000000, // wall-clock: зерно забега
         ),
         theme: sprintRoadTheme,
         title: L.t('runnerPilotSprint'),
@@ -561,7 +563,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   PhonemeRunnerAudio? _phonemeAudio;
   HearingRoadAudio? _hearingAudio;
   RunnerCue? _badge;
-  Timer? _badgeTimer;
+  GameTimer? _badgeTimer;
   List<RunnerCue> _frameCues = const [];
   Duration? _lastFrame;
   bool _ready = false;
@@ -715,7 +717,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   void _showBadge(RunnerCue cue) {
     _badge = cue;
     _badgeTimer?.cancel();
-    _badgeTimer = Timer(const Duration(milliseconds: 870), () {
+    _badgeTimer = gameTimeout(const Duration(milliseconds: 870), () {
       if (mounted) setState(() => _badge = null);
     });
   }
@@ -2396,6 +2398,44 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   }
 }
 
+class VocabularyRunnerEntry extends StatefulWidget {
+  const VocabularyRunnerEntry({super.key, this.state, this.seed});
+  final SharedState? state;
+  final String? seed;
+
+  @override
+  State<VocabularyRunnerEntry> createState() => _VocabularyRunnerEntryState();
+}
+
+class _VocabularyRunnerEntryState extends State<VocabularyRunnerEntry> {
+  late final _lesson = _load();
+
+  Future<GateLesson> _load() async => vocabularyLesson(
+    [
+      for (final e in await loadJsonAsset('assets/vocab/translation-vocab.json') as List)
+        (e as Map).map((key, value) => MapEntry('$key', '$value')),
+    ],
+    L.locale,
+    widget.seed ?? '${runnerSeed()}',
+  );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _lesson,
+    builder: (_, snapshot) => switch (snapshot.data) {
+      final lesson? => RunnerPilotScreen.vocabulary(lesson: lesson, state: widget.state),
+      _ => Scaffold(
+        appBar: AppBar(title: Text(L.t('runnerPilotWords'))),
+        body: Center(
+          child: snapshot.connectionState == ConnectionState.done
+              ? Text(L.t('runnerLexicalUnavailable'))
+              : const CircularProgressIndicator(),
+        ),
+      ),
+    },
+  );
+}
+
 class SemanticRunnerEntry extends StatefulWidget {
   const SemanticRunnerEntry({super.key, this.state, this.seed});
   final SharedState? state;
@@ -2407,7 +2447,7 @@ class SemanticRunnerEntry extends StatefulWidget {
 
 class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
   late final _rounds = SemanticRunner.loadRounds(
-    widget.seed ?? DateTime.now().millisecondsSinceEpoch.toString(),
+    widget.seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
   );
 
   @override
@@ -2597,7 +2637,7 @@ class LexicalRunnerEntry extends StatefulWidget {
 
 class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
   late final _trials = LexicalRunner.loadTrials(
-    widget.seed ?? DateTime.now().millisecondsSinceEpoch.toString(),
+    widget.seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
   );
 
   @override
