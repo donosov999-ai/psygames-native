@@ -703,6 +703,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
               : step.route;
           return roster.gameOf(route) ?? route;
         },
+        enabledGames: () => trail!.enabledGames,
       );
       await adaptive.load();
     }

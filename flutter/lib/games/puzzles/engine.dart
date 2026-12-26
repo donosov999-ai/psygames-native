@@ -98,6 +98,28 @@ class TathamEngine {
   late final int Function(int, Pointer<Utf8>, int)? _restoreGame;
 
   static TathamEngine? _owner;
+
+  bool get ownsBoard => identical(_owner, this);
+
+  /// Run one synchronous operation without displacing the board of a paused
+  /// puzzle route. The bridge has one global C midend, even when Dart holds
+  /// two engine objects. Never open a second board if the first cannot be saved.
+  T withBoardPreserved<T>(T Function() operation) {
+    final previous = _owner;
+    if (previous == null || identical(previous, this)) return operation();
+    final game = previous._ownedGame;
+    final snapshot = previous.saveGame();
+    if (game == null || snapshot == null || snapshot.isEmpty) {
+      throw StateError('The active puzzle cannot be preserved');
+    }
+    try {
+      return operation();
+    } finally {
+      if (!previous.restoreGame(game, snapshot)) {
+        throw StateError('The previous native puzzle could not be restored');
+      }
+    }
+  }
   int? _ownedGame;
   late final int Function() _solve;
   late final Pointer<Utf8> Function()? _solveExplain;

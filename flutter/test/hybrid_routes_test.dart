@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -344,6 +345,7 @@ void main() {
     // означают, что кто-то проверяет устаревший, и проба краснеет на любой
     // следующей игре. Набор пересобирается из карты перехвата при вливании.
     expect(HybridApp.native.keys.toSet(), {
+      ...runnerRoutes.keys,
       if (const bool.fromEnvironment(
         'PSYGAMES_HUB_TRAILS_PREVIEW',
         defaultValue: true,

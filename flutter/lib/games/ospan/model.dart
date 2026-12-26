@@ -131,3 +131,17 @@ const List<String> lettersEn = [
 
 /// Уровень берётся ТОЛЬКО за чистое вспоминание: все буквы по порядку без ошибок.
 bool ospanPassed(int recallErrors) => recallErrors == 0;
+
+/// One error per missing or misplaced letter, and per extra letter. Shared
+/// by the typed game and the road's whole-row confirmation.
+int ospanRecallErrors(List<String> expected, String input) {
+  final typed = input
+      .toUpperCase()
+      .replaceAll(RegExp(r'[^\u0410-\u042F\u0401A-Z]'), '')
+      .split('');
+  var errors = math.max(0, typed.length - expected.length);
+  for (var i = 0; i < expected.length; i++) {
+    if (i >= typed.length || typed[i] != expected[i]) errors++;
+  }
+  return errors;
+}

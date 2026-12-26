@@ -89,6 +89,7 @@ void main() {
               ...originalRoutes.difference({modes.last}),
               if (const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true))
                 '/games/search-trail',
+              '/games/search-hub-3d',
             }),
             reason: profile,
           );

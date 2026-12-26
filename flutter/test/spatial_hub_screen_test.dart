@@ -109,7 +109,7 @@ void main() {
     expect(find.byWidgetPredicate((w) =>
         w is InkWell && w.key is ValueKey<String> &&
         (w.key as ValueKey<String>).value.startsWith('hub-card-')),
-        findsNWidgets(19));
+        findsNWidgets(20)); // 19 и «3D-забеги»
     final expected = <String>[];
     for (final group in spatialModeGroups) {
       final card = find.byKey(Key('hub-card-${group.routes.first}'));

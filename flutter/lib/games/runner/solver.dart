@@ -123,7 +123,7 @@ List<SolverStep>? solveCourse(RoadCourse course) {
           if (route != null) {
             sum = c.sum + route.gain;
           } else if (row.kind == 'answer') {
-            sum = c.sum + (lane + 1 == row.correct ? row.reward : -row.penalty);
+            sum = c.sum + (row.acceptsLane(lane.toInt() + 1) ? row.reward : -row.penalty);
           } else if (row.kind == 'pickups') {
             final hit = row.items.where((i) => i.x == lane);
             sum = c.sum + (hit.isEmpty ? 0 : hit.first.value);

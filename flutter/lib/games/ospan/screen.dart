@@ -297,18 +297,7 @@ class _OspanScreenState extends State<OspanScreen> {
     setState(() => _submitted = true);
     _trail?.clear();
     final attempt = _attempt;
-    final typed = _input.text
-        .toUpperCase()
-        .replaceAll(RegExp(r'[^А-ЯЁA-Z]'), '')
-        .split('');
-    var errors = 0;
-    for (var i = 0; i < _letters.length; i += 1) {
-      if (i >= typed.length || typed[i] != _letters[i]) errors += 1;
-    }
-    errors += math.max(
-      0,
-      typed.length - _letters.length,
-    ); // лишние буквы — тоже промах
+    final errors = ospanRecallErrors(_letters, _input.text);
     final passed = ospanPassed(errors);
     final played = _ladder.level;
     unawaited(

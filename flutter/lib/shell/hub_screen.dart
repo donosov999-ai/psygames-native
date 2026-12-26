@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../games/cats/one_map.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
+import '../games/runner/catalogue.dart' show runnerCardLevel, runnerCardsOf;
 import '../games/sudoku/modes.dart';
 import '../games/sudoku/one_map.dart';
 import 'aurora_glass.dart';
@@ -657,7 +658,11 @@ class _HubScreenState extends State<HubScreen> {
     final roster = HubCardRoster(
       widget.state,
       widget.hubRoute,
-    ).resolve(j, pinned: pinned, additional: widget.additionalCards);
+    ).resolve(
+      j,
+      pinned: pinned,
+      additional: [...widget.additionalCards, ...runnerCardsOf(widget.hubRoute)],
+    );
     _adaptiveOrder = roster.adaptiveOrder;
     final cards = [
       for (final card in roster.cards)
@@ -1228,7 +1233,7 @@ class _HubScreenState extends State<HubScreen> {
               children: [
                 Text(c.name, style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: 12),
-                Text('${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}'),
+                Text(_levelLabel(c)),
                 _subtitle(c, Theme.of(ctx).colorScheme),
                 const SizedBox(height: 16),
                 FilledButton.icon(
@@ -1251,6 +1256,9 @@ class _HubScreenState extends State<HubScreen> {
   /// «у него большие были — уменьшили и вогнали в рамку», «делай без рамки, стилизацию
   /// не просил — по выводу иконок каталога»). Картинка Кодекса во всю верхнюю часть
   /// плитки, под ней название и уровень. Мягкая светлая плитка — цвета из схемы темы.
+  String _levelLabel(HubCard c) =>
+      '${L.t('unitLevelShort')} ${runnerCardLevel(widget.state, c.route) ?? _levels[c.route] ?? 1}';
+
   Widget _gridCard(HubCard c) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1259,7 +1267,7 @@ class _HubScreenState extends State<HubScreen> {
         c.coverAsset ?? HubArt.resolve(_hubArt, c.route, theme.brightness);
     final modes = _modeNames(c);
     final group = _groupMembers.containsKey(c.route);
-    final level = '${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}';
+    final level = _levelLabel(c);
     Widget fallback() => file == null
         ? Icon(hubIcon(c.icon), size: 40)
         : Image.asset('assets/game_icons/$file', fit: BoxFit.contain);

@@ -130,6 +130,10 @@ class HubTrailRoster {
     final path = Uri.parse(route).path;
     return path.startsWith('/games/') &&
         route != trailRoute &&
-        !runnerPaths.contains(path);
+        !isRunner(path);
   }
+
+  /// 3D-забеги (`…-runner`) и их списки (`…-3d`) в обычные тропы не попадают.
+  static bool isRunner(String path) =>
+      path.endsWith('-runner') || path.endsWith('-3d') || runnerPaths.contains(path);
 }

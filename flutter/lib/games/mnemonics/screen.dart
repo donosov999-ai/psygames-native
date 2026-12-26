@@ -47,9 +47,6 @@ import 'model.dart';
 
 enum MnemoPhase { setup, memorize, gap, check, pegs, result }
 
-/// Штраф за ошибку в порядке, секунд (как в вебе).
-const mnemoPenaltySeconds = 15;
-
 /// Тик игровых часов.
 const _tick = Duration(milliseconds: 100);
 

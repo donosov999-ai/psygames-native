@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
+import 'package:psygames_flutter/games/sudoku/roads.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/adaptive_trail_controller.dart';
 import 'package:psygames_flutter/shell/trail/default_settings.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -129,5 +131,85 @@ void main() {
     expect(order.skip(SudokuTrailPlan.fixedThrough).map(game).toSet(), {'/games/cats'});
     // Тропа без своих начальных настроек берёт все игры, как раньше.
     expect(TrailDefaultSettings.of('/games/span').enabledGames, isNull);
+  });
+
+  group('отзыв 26.12.2026: выключенные игры не возвращаются', () {
+    const classic = SudokuTrailPlan.standaloneClassic;
+
+    // Тропа до 24.12: «Пропустить» увело на 542-ю («Судоку для малышей»), там победа.
+    Future<(SharedState, List<SudokuTrailStep>)> farWin({bool choose = true}) async {
+      final old = (await loadSudokuTrailPlan()).steps;
+      expect(old.length, greaterThanOrEqualTo(542));
+      final state = await stateAt(94, old);
+      await SudokuRoadStore(state, SudokuRoad.normal, profile: profile).writeStars('sudoku', {92: 3, 93: 3, 542: 3});
+      if (choose) {
+        await TrailProfileScheduleStore(state, hub: '/games/sudoku').save(
+          profile,
+          TrailProfileScheduleState(selectedGames: [classic]),
+        );
+      }
+      return (state, old);
+    }
+
+    test('включено только обычное судоку — дальше идёт только оно', () async {
+      final (state, old) = await farWin();
+      final route = await saved(state);
+      expect(route.take(93).map((s) => s.identity), old.take(93).map((s) => s.identity));
+      expect(route[541].identity, old[541].identity, reason: 'звёзды взятой ступени остаются на её номере');
+      final own = [for (final s in old) if (s.route == SudokuTrailPlan.sudoku) s.level];
+      final rest = own.where((n) => n > 92).toList();
+      expect(rest, isNotEmpty);
+      expect(
+        route.skip(93).take(rest.length).map((s) => (s.route, s.level)),
+        [for (final n in rest) (SudokuTrailPlan.sudoku, n)],
+        reason: 'с 94-й подряд все оставшиеся свои доски, ни одной «Кошки»',
+      );
+      expect(route.map((s) => s.identity).toSet(), hasLength(route.length));
+    });
+
+    test('повторное открытие ничего не двигает', () async {
+      final (state, _) = await farWin();
+      final first = await saved(state);
+      expect((await saved(state)).map((s) => s.identity), first.map((s) => s.identity));
+    });
+
+    test('включил игру обратно — её ступени снова в тропе', () async {
+      final (state, _) = await farWin();
+      await saved(state);
+      await TrailProfileScheduleStore(state, hub: '/games/sudoku').save(
+        profile,
+        TrailProfileScheduleState(selectedGames: [classic, '/games/cats']),
+      );
+      final route = await saved(state);
+      expect(route.where((s) => s.route == '/games/cats').length, greaterThan(100));
+      expect(route.map((s) => s.identity).toSet(), hasLength(route.length));
+    });
+
+    test('«Пропустить» выбирает только из включённых', () async {
+      final (state, _) = await farWin();
+      final trail = (await openSudokuTrail(state, legacy))!;
+      expect(trail.enabledGames, {classic});
+      final ids = {
+        for (var p = 1; p <= trail.levels.lastStep; p++)
+          SudokuTrailStep.fromJson(trail.levels.transitRow(p)!).taskId:
+              game(SudokuTrailStep.fromJson(trail.levels.transitRow(p)!)),
+      };
+      final queue = AdaptiveTrailController(
+        state: state,
+        profile: profile,
+        hub: 'sudoku-authored',
+        taskIds: ids.keys.toList(),
+        gameOf: (id) => ids[id]!,
+        enabledGames: () => trail.enabledGames,
+      );
+      await queue.load();
+      final stars = {for (final id in ids.keys.take(93)) id: 3};
+      for (var i = 0; i < 5; i++) {
+        final pick = queue.pickNext(stars: stars, nextIndex: 93);
+        final id = ids.keys.elementAt(pick.index);
+        expect(ids[id], classic, reason: 'шаг $i: $id');
+        await queue.recordSkipped(id);
+      }
+    });
   });
 }

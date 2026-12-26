@@ -96,7 +96,7 @@ void main() {
         expect(t.takeException(), isNull);
         expect(find.text('2/3'), findsOneWidget);
         expect(t.widget<AnagramBoard>(actual).picked, isEmpty);
-        expect(voice.calls, [(ArcadeCue.roundOne, .4)]);
+        expect(voice.calls, [(ArcadeCue.roundOne, .8 * voiceGain)]);
         expect(
           t.widget<AnagramsScreen>(game).courseConfig!.targetLanguage,
           language,

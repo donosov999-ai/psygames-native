@@ -662,7 +662,8 @@ export default function FeedbackWidget() {
        * же самое, что не сказать: человек увидит, что шторка мигнула, и не успеет.
        */
       if (hosted) {
-        setAttachShot(false);
+        // Галочку снимка не снимаем: человек пишет второе сообщение о том же экране, а оно уходило
+        // уже без снимка («какого хуя скриншот выключен по умолчанию», 26.12.2026).
         setDialogRefresh((v) => v + 1);
       } else {
         setTimeout(() => { setOpen(false); setShot(null); }, res.audioLost ? 9000 : 3200);

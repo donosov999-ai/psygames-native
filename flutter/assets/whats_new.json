@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.75.18",
+   "date": "2026-12-26",
+   "en": [
+    "New: 3D Runners. 122 familiar exercises on a 3D road: pick the answer and drive through its gate. Look for the 3D Runners card inside the sections.",
+    "Every run is a level with stars. Finish one and go straight to the next, or choose any level by number.",
+    "The announcer’s voice is now about half as loud.",
+    "Turkish is available in beta."
+   ],
+   "ru": [
+    "Новое: 3D-забеги. 122 знакомых упражнения на 3D-дороге: выбирай ответ и проезжай через арку. Карточка «3D-забеги» есть внутри разделов.",
+    "Каждый забег — уровень со звёздами. Прошёл один — сразу следующий, или выбери любой по номеру.",
+    "Голос диктора стал примерно вдвое тише.",
+    "Появился турецкий язык (бета)."
+   ]
+  },
+  {
    "version": "2.75.17",
    "date": "2026-12-26",
    "en": [

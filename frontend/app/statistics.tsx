@@ -146,6 +146,8 @@ function StatisticsScreenBody() {
     const byWeekday: Record<number, number> = {};
     for (const s of thisWeek) { if (s.timestamp) { const wd = new Date(s.timestamp).getDay(); byWeekday[wd] = (byWeekday[wd] || 0) + 1; } }
     const totalGamesLocal = sessions.filter((s) => !!s.game_type).length;
+    // Ни одной партии — рассказывать не о чем: новичку ИИ выдумал «в среднем 3 игры в неделю» (26.12.2026).
+    if (!totalGamesLocal) return;
     getStreak(profileId)
       .then((streak) => getAiInsight(
         'weekly_digest', profileId, isoWeekKey(), language, toneForProfile(profileId),

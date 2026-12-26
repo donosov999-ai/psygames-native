@@ -46,6 +46,12 @@ class SudokuTrailProfile {
       roster?.defaultGames ??
       const {};
 
+  /// Включённое сейчас: выбор игрока, без него — [defaultGames].
+  Set<String> get enabledGames {
+    final own = settings?.selectedGames?.intersection(roster?.routes ?? const {});
+    return own == null || own.isEmpty ? defaultGames : own;
+  }
+
   Future<bool> updateSettings(
     SharedState state,
     TrailProfileScheduleState next,
@@ -105,11 +111,11 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     defaultSudokuRoad,
     profile: profile,
   ).readStars('sudoku');
-  final reached = [
+  final level = [
     for (final road in SudokuRoad.values)
       effectiveRoadLevel(state, profile, road),
-    ...earned.keys,
   ].reduce(max);
+  final reached = [level, ...earned.keys].reduce(max);
   final roster = await HubTrailRoster.forHub(
     state: state,
     hubRoute: '/games/sudoku-hub',
@@ -152,6 +158,11 @@ Future<SudokuTrailProfile?> openSudokuTrail(
   final order = authored.orderForProfile(
     previousOrder: previous,
     reached: reached,
+    // Ступени ниже личного уровня взяты, даже если звёзд за них ещё не писали.
+    completed: {
+      for (var position = 1; position < level; position++) position,
+      ...earned.keys,
+    },
     settings: settings,
     initial: TrailDefaultSettings.of(sudokuTrailCard.route),
   );

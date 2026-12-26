@@ -46,7 +46,7 @@ enum _Phase { setup, playing, settling, result }
 /// Значки вместо тематических спрайтов веба: силуэты РАЗНЫЕ, иначе отличие
 /// «по зверю» превращается в угадывание — та же причина, по которой в SDMT
 /// огонь заменили на месяц.
-const List<IconData> _sprites = [
+const List<IconData> findDifferenceSprites = [
   Icons.pets, Icons.cruelty_free, Icons.flutter_dash, Icons.bug_report,
   Icons.egg, Icons.set_meal, Icons.emoji_nature, Icons.catching_pokemon,
   Icons.spa, Icons.park, Icons.savings, Icons.rocket_launch,
@@ -535,7 +535,7 @@ class _Scene extends StatelessWidget {
                         )
                       : null,
                   child: Icon(
-                    _sprites[shapes[i].sprite % _sprites.length],
+                    findDifferenceSprites[shapes[i].sprite % findDifferenceSprites.length],
                     size: shapes[i].size * 0.8,
                     color: scheme.primary,
                   ),

@@ -156,7 +156,12 @@ jobs:
           channel: stable
           cache: true
 
+      # Диалоги «Багфикса» на Android были пусты (отзыв 65da1ffe, 26.12.2026): переписку включали
+      # только на iPhone. Нужны обе половины — здесь веб-часть, ниже --dart-define. Условие из
+      # feedbackProfile.ts проверено: сервер вырезает ключ из записей (8 отзывов iOS, 0 с ключом).
       - name: Вложить веб-часть внутрь приложения
+        env:
+          EXPO_PUBLIC_PSYGAMES_FEEDBACK_AUTHOR_V1: '1'
         run: bash flutter/tools/embed-web.sh
 
       - name: Проверить, что веб-часть действительно вложена
@@ -277,7 +282,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter test --no-pub test/cloud_build_config_test.dart --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json"
-          flutter build appbundle --release --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json" --dart-define-from-file=config/approved-ui.json
+          flutter build appbundle --release --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json" --dart-define-from-file=config/approved-ui.json --dart-define=PSYGAMES_FEEDBACK_AUTHOR_V1=true
 
       - name: Гейты пакета — подпись, движок, веб-часть
         working-directory: flutter
@@ -319,7 +324,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json" --dart-define-from-file=config/approved-ui.json
+          flutter build apk --release --dart-define-from-file="$RUNNER_TEMP/psygames-cloud.json" --dart-define-from-file=config/approved-ui.json --dart-define=PSYGAMES_FEEDBACK_AUTHOR_V1=true
           APK=build/app/outputs/flutter-apk/app-release.apk
           python3 ../scripts/check_android_16k.py --require-abi arm64-v8a \
             build/app/outputs/bundle/release/app-release.aab "$APK"

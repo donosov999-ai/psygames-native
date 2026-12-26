@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.18] — 2026-12-26
+
+- New: 3D Runners. 122 familiar exercises on a 3D road: pick the answer and drive through its gate. Look for the 3D Runners card inside the sections.
+- Every run is a level with stars. Finish one and go straight to the next, or choose any level by number.
+- The announcer’s voice is now about half as loud.
+- Turkish is available in beta.
+
 ## [2.75.17] — 2026-12-26
 
 - “Show solution” now plays every move through to the finished board in Klotski, Inertia and Flood.

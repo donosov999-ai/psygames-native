@@ -163,6 +163,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         gameOf: (id) => schedule.gameOf(
           schedule.catalog.firstWhere((step) => step.id == id),
         ),
+        enabledGames: () => schedule.enabledGames,
       );
       await _adaptive!.load();
     }

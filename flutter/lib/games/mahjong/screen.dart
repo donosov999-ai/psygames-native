@@ -1145,6 +1145,7 @@ class MahjongBoard extends StatelessWidget {
     this.preview = false,
     this.tileArt,
     this.frame,
+    this.numbered = false,
   });
 
   final List<Tile> tiles;
@@ -1158,6 +1159,10 @@ class MahjongBoard extends StatelessWidget {
   final bool preview;
   final String? tileArt;
   final MahjongExtent? frame;
+  final bool numbered;
+
+  static String face(int symbol) =>
+      _TileView._faces[symbol.abs() % _TileView._faces.length];
 
   @override
   Widget build(BuildContext context) {
@@ -1205,6 +1210,7 @@ class MahjongBoard extends StatelessWidget {
                       width: tileW,
                       height: tileH,
                       tileArt: tileArt,
+                      numbered: numbered,
                       preview: preview,
                       free: isFree(tiles, alive, i),
                       selected: selected == i,
@@ -1239,6 +1245,7 @@ class _TileView extends StatelessWidget {
     required this.onTap,
     required this.tileArt,
     required this.preview,
+    required this.numbered,
   });
 
   final int index;
@@ -1255,6 +1262,7 @@ class _TileView extends StatelessWidget {
   final VoidCallback? onTap;
   final String? tileArt;
   final bool preview;
+  final bool numbered;
 
   // The original web deck, in the same order: a saved symbol id therefore
   // restores the same artwork instead of being remapped to a different face.
@@ -1305,7 +1313,7 @@ class _TileView extends StatelessWidget {
     final left = tile.x * half + tile.layer * offset + dx;
     final top = tile.y * half + (maxLayer - tile.layer) * offset + dy;
     final shade = tileShadeFor(tile.layer, maxLayer, free);
-    final face = faceUp ? _faces[tile.symbol.abs() % _faces.length] : '?';
+    final face = faceUp ? MahjongBoard.face(tile.symbol) : '?';
     return Positioned(
       left: left,
       top: top,
@@ -1317,7 +1325,7 @@ class _TileView extends StatelessWidget {
                 'face': faceUp ? face : L.t('mjTileHidden'),
               })
             : L.f('mjTileA11y', {'face': faceUp ? face : L.t('mjTileHidden')}),
-        value: '${left.round()},${top.round()}',
+        value: numbered ? '${index + 1}' : '${left.round()},${top.round()}',
         child: Material(
           color: const Color(0xFFFFFDF7),
           // A compact preview has very little space between layers. Keep the
@@ -1382,6 +1390,31 @@ class _TileView extends StatelessWidget {
                           .withValues(alpha: shade * 0.70),
                     ),
                   ),
+                  if (numbered)
+                    Positioned(
+                      left: 1,
+                      bottom: 1,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xff283946),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: Text(
+                              '${index + 1}',
+                              style: TextStyle(
+                                fontSize: (actualWidth * .24).clamp(8, 13),
+                                color: Colors.white,
+                                height: 1.15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

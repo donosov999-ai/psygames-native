@@ -55,13 +55,6 @@ const lspanTargetLangKey = 'psygames_listening_span_targetlang';
 /// Запас «невиданного» — общий с веб-половиной (`readSeen('listening_span')`).
 const _seenPool = 'listening_span';
 
-/// Вступление перед первым словом партии: экран «Слушай…» успевает встать, и первое слово
-/// не теряется на переходе (шаг зарядки открывает экран и стартует сам). Паузы МЕЖДУ
-/// словами — мера пробы — им не затронуты. ⚠️ Побочно: в пробах без звукового плагина
-/// первое слово не звучит за окно сторожа зарядки (warmup_step_starts_itself_test) — там
-/// активация плеера just_audio бросает необработанную ошибку (разбор в канале 01.10).
-const lspanLeadInMs = 1000;
-
 class ListeningSpanScreen extends StatefulWidget {
   const ListeningSpanScreen({
     super.key,

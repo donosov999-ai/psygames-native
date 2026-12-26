@@ -925,8 +925,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onSelected: (_) => _setLanguage(code),
                     ),
                 ]),
-                const SizedBox(height: 10),
-                Text(L.t('languageBetaNote'), style: TextStyle(color: tok('textSecondary'), fontSize: 13)),
               ])),
               const SizedBox(height: 4),
               link('/achievements', Icons.emoji_events, const Color(0xFFFBBF24), L.t('achievementsTitle')),

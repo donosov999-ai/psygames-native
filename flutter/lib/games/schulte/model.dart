@@ -18,6 +18,9 @@ enum ContentMode { numbers, letters, mixed }
 
 enum Direction { forward, backward, centerOut }
 
+/// Ranked table parity with the web: at most two wrong cells.
+const schulteLevelErrorsAllowed = 2;
+
 /// Настройки ступени. Оси: объём (сторона), строгость порядка (обратный ход),
 /// сходство (буквы, Горбов), двойная задача (цвет) и непредсказуемость
 /// (правило объявляется после показа, клетки убегают).

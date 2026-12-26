@@ -18,6 +18,9 @@ import 'dart:convert';
 
 typedef Rnd = double Function();
 
+/// A wrong choice leaves the recall cursor in place and adds this penalty.
+const mnemoPenaltySeconds = 15;
+
 /// Строка правила кода: цифра, её согласные и зацепка («у „н“ две ножки»).
 class PegRuleRow {
   const PegRuleRow({required this.digit, required this.letters, required this.why});
