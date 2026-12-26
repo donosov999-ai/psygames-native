@@ -117,8 +117,13 @@ describe('описание сортировки', () => {
   it('переведено на все двенадцать языков и не английским текстом', () => {
     const dir = join(ROOT, 'src/contexts/translations');
     const bad: string[] = [];
-    for (const f of readdirSync(dir) as string[]) {
-      if (!f.endsWith('.ts')) continue;
+    // Язык в бете переводит только интерфейс, длинное описание у него английское по решению 26.12.2026.
+    // Список берём у выгрузчика: готовый язык уходит из него сам и снова попадает под эту проверку.
+    const tool = readFileSync(join(ROOT, '../flutter/tools/embed-l10n.mjs'), 'utf8') as string;
+    const beta = [...tool.match(/const BETA = \[([^\]]*)\]/)![1].matchAll(/'([a-z]+)'/g)].map((m) => `${m[1]}.ts`);
+    const files = (readdirSync(dir) as string[]).filter((f) => f.endsWith('.ts') && !beta.includes(f));
+    expect(files.length).toBeGreaterThanOrEqual(10);
+    for (const f of files) {
       const src = readFileSync(join(dir, f), 'utf8') as string;
       const m = src.match(/"goodsSortIntroDesc":\s*"((?:[^"\\]|\\.)*)"/);
       if (!m) { bad.push(`${f}: ключа нет`); continue; }

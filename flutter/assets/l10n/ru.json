@@ -1251,6 +1251,7 @@
 "ladderUndo":"Отмена хода",
 "langToTrain":"Какой язык учим",
 "language":"Язык",
+"languageBetaNote":"(Beta): переведены меню и кнопки, остальное пока на английском.",
 "languageTrailLoadError":"Не удалось открыть тропу.",
 "languageTrailSaveError":"Не удалось сохранить ход. Попробуйте ещё раз.",
 "languageTrailSortHint":"Выбери категорию слова.",

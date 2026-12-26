@@ -52,7 +52,7 @@ class DsStrings {
   /// Для проб: словарь с диска, без rootBundle (ассет, дочитанный в теле пробы, вешает её).
   static DsStrings fromJson(Map<String, dynamic> all, String locale) {
     final one = (all[locale] ?? all['en']) as Map<String, dynamic>?;
-    return DsStrings._((one ?? const {}).map((k, v) => MapEntry(k, '$v')));
+    return DsStrings._(L.module('digit_span', (one ?? const {}).map((k, v) => MapEntry(k, '$v'))));
   }
 
   static Future<DsStrings> load({AssetBundle? bundle}) async {

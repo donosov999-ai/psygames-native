@@ -233,7 +233,8 @@ void main() {
     final dir = Directory('assets/l10n');
     // Только словари языков (двухбуквенные имена): в той же папке лежат данные игр.
     final files = dir.listSync().whereType<File>().where((f) => RegExp(r'/[a-z]{2}\.json$').hasMatch(f.path)).toList();
-    expect(files.length, 12);
+    // Языки в бете тоже здесь: шаблон у них обязан быть целым так же.
+    expect(files.length, 12 + L.beta.length);
     for (final f in files) {
       final d = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
       final t = d['hcEither'] as String?;

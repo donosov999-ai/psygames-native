@@ -39,17 +39,18 @@ class StopSignalStrings {
   /// английский, как и у общего словаря.
   static Future<StopSignalStrings> load({AssetBundle? bundle, String? locale}) async {
     final loc = L.resolve(locale ?? L.locale);
-    if (_loaded != null && _loadedLocale == loc) return _loaded!;
+    if (_loaded != null && _loadedLocale == '$loc/${L.ui}') return _loaded!;
     final b = bundle ?? rootBundle;
     try {
       final raw = await b.loadString('assets/l10n/stop-signal.json');
       final all = jsonDecode(raw) as Map<String, dynamic>;
       final one = (all[loc] ?? all['en']) as Map<String, dynamic>?;
-      _loaded = StopSignalStrings._((one ?? const {}).map((k, v) => MapEntry(k, '$v')));
+      _loaded = StopSignalStrings._(
+          L.module('stop-signal', (one ?? const {}).map((k, v) => MapEntry(k, '$v'))));
     } catch (_) {
       _loaded = StopSignalStrings._(const {});
     }
-    _loadedLocale = loc;
+    _loadedLocale = '$loc/${L.ui}';
     return _loaded!;
   }
 }

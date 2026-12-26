@@ -435,7 +435,8 @@ String pickPetBubble(
   final pool = [
     for (final l
         in ((lines[L.resolve(language)] ?? lines['en']) as List? ?? const []))
-      '$l',
+      // Язык в бете: перевод лежит по английской реплике.
+      L.module('pet-lines', {'$l': '$l'})['$l']!,
   ];
   if (pool.isEmpty) return '';
   final distinct = pool.where((l) => l != last).toList();

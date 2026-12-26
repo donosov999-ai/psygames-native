@@ -4201,5 +4201,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "सीमा साझा करने वाले क्षेत्र अलग रंग लेते हैं: पहले के बगल में दूसरा।",
   "softEntryFloodRule": "चुना रंग कोने की पकड़ में आया सब कुछ भर देता है — मैदान ऐसे बढ़ता है।",
   "softEntrySameGameRule": "दो या अधिक एक जैसी कोशिकाओं का समूह एक टैप से हट जाता है।",
+  "languageBetaNote": "(Beta): मेनू और बटन अनूदित हैं, बाकी अभी अंग्रेज़ी में है।",
 };
 export default t;

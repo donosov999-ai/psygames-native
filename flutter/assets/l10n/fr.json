@@ -1251,6 +1251,7 @@
 "ladderUndo":"Annuler un coup",
 "langToTrain":"Langue cible",
 "language":"Langue",
+"languageBetaNote":"(Beta) : menus et boutons sont traduits, le reste est encore en anglais.",
 "languageTrailLoadError":"Impossible d’ouvrir le parcours.",
 "languageTrailSaveError":"Impossible d’enregistrer la progression. Réessaie.",
 "languageTrailSortHint":"Choisis la catégorie du mot.",

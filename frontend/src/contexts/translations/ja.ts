@@ -4192,5 +4192,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "境を接する領域は違う色にします。1つ目の隣には2つ目が来ます。",
   "softEntryFloodRule": "選んだ色は、隅が持っているすべてに広がります。こうしてフィールドは育ちます。",
   "softEntrySameGameRule": "同じマスが2つ以上のグループは、1タップで消えます。",
+  "languageBetaNote": "(Beta)：メニューとボタンは翻訳済み、その他はまだ英語です。",
 };
 export default t;

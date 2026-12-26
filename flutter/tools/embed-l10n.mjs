@@ -41,6 +41,9 @@ const OUT = join(FLUTTER, 'assets', 'l10n');
 
 const LOCALES = ['ru', 'en', 'es', 'de', 'zh', 'hi', 'pt', 'fr', 'it', 'ja', 'ko', 'ar'];
 const OVERLAY = LOCALES.filter((l) => l !== 'ru' && l !== 'en');
+// Языки в бете (`L.beta` в lib/shell/l10n.dart): в файл уходит ТОЛЬКО переведённое, английский
+// под него подкладывает приложение. Поэтому пропуск здесь виден числом, а не прячется за копией.
+const BETA = ['tr'];
 
 /** Объект-литерал из TS читаем вычислением, а не регуляркой: в значениях есть
  *  апострофы и кавычки, и regexp на них ломается молча. */
@@ -212,7 +215,7 @@ const base = evalObjectAfter(
   'const translations: Translations = {',
 );
 const overlays = Object.fromEntries(
-  OVERLAY.map((loc) => [
+  [...OVERLAY, ...BETA].map((loc) => [
     loc,
     evalObjectAfter(readFileSync(join(WEB, 'translations', `${loc}.ts`), 'utf8'),
       'const t: Record<string, string> = {'),
@@ -275,6 +278,14 @@ for (const loc of LOCALES) {
   }
   writeFileSync(join(OUT, `${loc}.json`), jsonLines(dict, 1) + '\n');
   report.push(`${loc}: ${Object.keys(dict).length} ключей${fell ? `, ${fell} с откатом на английский` : ''}`);
+}
+for (const loc of BETA) {
+  const strangers = Object.keys(overlays[loc]).filter((k) => !base[k]);
+  if (strangers.length) throw new Error(`${loc}: ключей нет в общем словаре: ${strangers.slice(0, 5).join(', ')}`);
+  const dict = {};
+  for (const k of [...used].sort()) if (overlays[loc][k]) dict[k] = overlays[loc][k];
+  writeFileSync(join(OUT, `${loc}.json`), jsonLines(dict, 1) + '\n');
+  report.push(`${loc} (бета): ${Object.keys(dict).length} из ${used.size}`);
 }
 console.log(`ключей зовут из Dart: ${used.size}`);
 report.forEach((r) => console.log('  ' + r));

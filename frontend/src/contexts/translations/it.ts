@@ -4192,5 +4192,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "Le regioni che condividono un confine prendono colori diversi: accanto al primo viene il secondo.",
   "softEntryFloodRule": "Il colore scelto allaga tutto ciò che l’angolo già possiede: così il campo cresce.",
   "softEntrySameGameRule": "Un gruppo di due o più celle uguali si rimuove con un tocco.",
+  "languageBetaNote": "(Beta): menu e pulsanti sono tradotti; il resto è ancora in inglese.",
 };
 export default t;

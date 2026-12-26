@@ -549,7 +549,7 @@ extension _SettingsRedesign on _SettingsScreenState {
           _SettingsPane.language,
           Icons.language,
           L.t('settingsLanguageAccess'),
-          _names.name(L.locale),
+          _names.name(L.ui),
         ),
       ]),
       _sectionLabel(L.t('settingsDataSupport')),
@@ -1031,16 +1031,23 @@ extension _SettingsRedesign on _SettingsScreenState {
     ]),
     _sectionLabel(L.t('language')),
     _choices(context, [
-      for (final code
-          in _names.languages.isEmpty ? L.locales : _names.languages.keys)
+      for (final code in _names.menu)
         _choice(
           context,
           key: 'settings-lang-$code',
           text: _names.name(code),
-          selected: L.locale == code,
+          selected: L.ui == code,
           onTap: () => _setLanguage(code),
         ),
     ]),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+      child: Text(
+        L.t('languageBetaNote'),
+        key: const Key('settings-lang-beta-note'),
+        style: TextStyle(color: _secondary, fontSize: 13),
+      ),
+    ),
   ];
 
   List<Widget> _dataPane(BuildContext context) => [

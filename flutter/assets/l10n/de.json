@@ -1251,6 +1251,7 @@
 "ladderUndo":"Zug zurücknehmen",
 "langToTrain":"Zielsprache",
 "language":"Sprache",
+"languageBetaNote":"(Beta): Menüs und Tasten sind übersetzt, der Rest ist noch auf Englisch.",
 "languageTrailLoadError":"Der Pfad konnte nicht geöffnet werden.",
 "languageTrailSaveError":"Der Fortschritt konnte nicht gespeichert werden. Versuche es erneut.",
 "languageTrailSortHint":"Wähle die Wortkategorie.",

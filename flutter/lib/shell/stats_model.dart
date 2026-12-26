@@ -149,7 +149,7 @@ String formatTime(double seconds) {
 
 /// Модель — та же, что `statsModel` веба. [textSecondary] — серый цвет веб-темы (светлой или тёмной).
 Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, required String textSecondary}) {
-  final lang = L.locale;
+  final lang = L.ui;
   final r = inp.rules;
   final profile = inp.profile;
   final byId = {for (final g in inp.games) g.id: g};

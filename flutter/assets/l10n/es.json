@@ -1251,6 +1251,7 @@
 "ladderUndo":"Deshacer jugada",
 "langToTrain":"Qué idioma aprendemos",
 "language":"Idioma",
+"languageBetaNote":"(Beta): menús y botones están traducidos; el resto sigue en inglés.",
 "languageTrailLoadError":"No se pudo abrir la ruta.",
 "languageTrailSaveError":"No se pudo guardar el progreso. Inténtalo otra vez.",
 "languageTrailSortHint":"Elige la categoría de la palabra.",

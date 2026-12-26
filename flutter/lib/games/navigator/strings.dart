@@ -46,7 +46,7 @@ class NavigatorStrings {
   /// Словарь для текущего языка приложения. Незнакомый язык — английский, как у общего словаря.
   static Future<NavigatorStrings> load({AssetBundle? bundle, String? locale}) async {
     final loc = L.resolve(locale ?? L.locale);
-    if (_loaded != null && _loadedLocale == loc) return _loaded!;
+    if (_loaded != null && _loadedLocale == '$loc/${L.ui}') return _loaded!;
     final b = bundle ?? rootBundle;
     try {
       // Байты и разбор здесь, как в `L.load`: `loadString` от 50 КБ уходит в изолят, и в пробах висит.
@@ -54,11 +54,12 @@ class NavigatorStrings {
       final all = jsonDecode(utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)))
           as Map<String, dynamic>;
       final one = (all[loc] ?? all['en']) as Map<String, dynamic>?;
-      _loaded = NavigatorStrings._((one ?? const {}).map((k, v) => MapEntry(k, '$v')));
+      _loaded = NavigatorStrings._(
+          L.module('navigator', (one ?? const {}).map((k, v) => MapEntry(k, '$v'))));
     } catch (_) {
       _loaded = NavigatorStrings._(const {});
     }
-    _loadedLocale = loc;
+    _loadedLocale = '$loc/${L.ui}';
     return _loaded!;
   }
 }

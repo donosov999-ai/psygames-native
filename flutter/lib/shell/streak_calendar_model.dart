@@ -143,7 +143,7 @@ Map<String, Object?> calendarModel(
   required String primary,
   required String border,
 }) {
-  final lang = L.locale;
+  final lang = L.ui;
   final days = completedDateKeys(history).toSet();
   final isCurrentMonth = year == today.y && month == today.m;
   final todayKey = dayKey(today);

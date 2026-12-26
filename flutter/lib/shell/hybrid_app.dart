@@ -1473,11 +1473,11 @@ class _HybridAppState extends State<HybridApp> {
     } catch (_) {
       // не наше сообщение — ниже разберёт общая память
     }
-    final was = L.locale;
+    final was = L.ui;
     await widget.state.applyFromWeb(message);
     // Веб сменил тему, профиль или надетый акцент — нативные экраны следом (app_look.dart).
     AppLook.refresh(widget.state);
-    final now = L.resolve(widget.state.language);
+    final now = widget.state.uiLanguage;
     if (now != was) {
       await L.load(now);
       if (mounted) setState(() {});

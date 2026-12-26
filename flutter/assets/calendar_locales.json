@@ -817,6 +817,74 @@
     "{d} نوفمبر",
     "{d} ديسمبر"
    ]
+  },
+  "tr": {
+   "digits": "0123456789",
+   "monthYear": [
+    "Ocak {y}",
+    "Şubat {y}",
+    "Mart {y}",
+    "Nisan {y}",
+    "Mayıs {y}",
+    "Haziran {y}",
+    "Temmuz {y}",
+    "Ağustos {y}",
+    "Eylül {y}",
+    "Ekim {y}",
+    "Kasım {y}",
+    "Aralık {y}"
+   ],
+   "spoken": [
+    "{d} Ocak {y}",
+    "{d} Şubat {y}",
+    "{d} Mart {y}",
+    "{d} Nisan {y}",
+    "{d} Mayıs {y}",
+    "{d} Haziran {y}",
+    "{d} Temmuz {y}",
+    "{d} Ağustos {y}",
+    "{d} Eylül {y}",
+    "{d} Ekim {y}",
+    "{d} Kasım {y}",
+    "{d} Aralık {y}"
+   ],
+   "weekdays": [
+    "P",
+    "S",
+    "Ç",
+    "P",
+    "C",
+    "C",
+    "P"
+   ],
+   "short": [
+    "{d} Oca {y}",
+    "{d} Şub {y}",
+    "{d} Mar {y}",
+    "{d} Nis {y}",
+    "{d} May {y}",
+    "{d} Haz {y}",
+    "{d} Tem {y}",
+    "{d} Ağu {y}",
+    "{d} Eyl {y}",
+    "{d} Eki {y}",
+    "{d} Kas {y}",
+    "{d} Ara {y}"
+   ],
+   "dayMonth": [
+    "{d} Ocak",
+    "{d} Şubat",
+    "{d} Mart",
+    "{d} Nisan",
+    "{d} Mayıs",
+    "{d} Haziran",
+    "{d} Temmuz",
+    "{d} Ağustos",
+    "{d} Eylül",
+    "{d} Ekim",
+    "{d} Kasım",
+    "{d} Aralık"
+   ]
   }
  }
 }

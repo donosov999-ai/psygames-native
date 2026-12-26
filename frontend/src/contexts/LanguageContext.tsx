@@ -10,6 +10,7 @@ import itT from './translations/it';
 import jaT from './translations/ja';
 import koT from './translations/ko';
 import arT from './translations/ar';
+import trT from './translations/tr';
 
 type Language = 'ru' | 'en' | 'es' | 'de' | 'zh' | 'hi' | 'pt' | 'fr' | 'it' | 'ja' | 'ko' | 'ar';
 
@@ -40,6 +41,17 @@ const OVERLAYS: Partial<Record<Language, Record<string, string>>> = {
   // v1.129.0: паритет с сайтом (транскреация с EN-базы; ar готов в translations/, ждёт RTL-заход)
   fr: frT, it: itT, ja: jaT, ko: koT, ar: arT,
 };
+
+/** Языки в бете: подписи есть, данных игр нет. Язык страницы остаётся английским, а язык
+ *  подписей кладёт приложение в `window.__psyCaptionLang` (`shared_state.dart`, bootstrapJs).
+ *  Нет перевода — английский. */
+const BETA_CAPTIONS: Record<string, Record<string, string>> = { tr: trT };
+
+function betaCaption(lang: string, key: string): string | undefined {
+  if (lang !== 'en' || typeof window === 'undefined') return undefined;
+  const caption = (window as { __psyCaptionLang?: string }).__psyCaptionLang;
+  return caption ? BETA_CAPTIONS[caption]?.[key] || undefined : undefined;
+}
 
 interface Translations {
   [key: string]: {
@@ -3183,6 +3195,7 @@ const translations: Translations = {
   exercisesInProfile: { ru: '{n} тренажёров в этом профиле', en: '{n} exercises in this profile' },
   music: { ru: 'Музыка', en: 'Music' },
   colorblindMode: { ru: 'Без цвета (дальтонизм)', en: 'Colorblind mode' },
+  languageBetaNote: { ru: '(Beta): переведены меню и кнопки, остальное пока на английском.', en: '(Beta): menus and buttons are translated; the rest is still in English.' },
   colorblindWhere: { ru: 'Действует там, где цвет несёт смысл: судоку, SET, Струп, Висконсинский тест, Башня Лондона', en: 'Applies where colour carries meaning: Sudoku, SET, Stroop, Wisconsin test, Tower of London' },
   devChatToggle: { ru: 'Чат с разработчиками', en: 'Developer chat button' },
   transferProgress: { ru: 'Перенос прогресса', en: 'Transfer progress' },
@@ -5711,6 +5724,8 @@ const translations: Translations = {
  *  Неизвестный lang безопасно падает на EN. */
 export function translateFor(lang: string, key: string): string {
   const L = lang as Language;
+  const beta = betaCaption(lang, key);
+  if (beta) return beta;
   const translation = translations[key];
   if (translation) {
     return translation[L] ?? OVERLAYS[L]?.[key] ?? translation.en ?? translation.ru ?? key;

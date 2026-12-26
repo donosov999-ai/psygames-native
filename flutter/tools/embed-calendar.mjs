@@ -19,7 +19,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const screen = readFileSync(join(HERE, '..', '..', 'frontend', 'app', 'streak-calendar.tsx'), 'utf8');
 const m = /const LOCALES: Record<string, string> = (\{[\s\S]*?\});/.exec(screen);
 if (!m) throw new Error('нет LOCALES в streak-calendar.tsx');
-const LOCALES = new Function(`return ${m[1]}`)();
+// Бета-языки веб не знает (`L.beta` в lib/shell/l10n.dart), а даты в меню — часть интерфейса.
+const LOCALES = { ...new Function(`return ${m[1]}`)(), tr: 'tr-TR' };
 
 const YEAR = 2026;
 const DAY = 17;

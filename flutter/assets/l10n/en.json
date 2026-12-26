@@ -1251,6 +1251,7 @@
 "ladderUndo":"Undo a move",
 "langToTrain":"Language to train",
 "language":"Language",
+"languageBetaNote":"(Beta): menus and buttons are translated; the rest is still in English.",
 "languageTrailLoadError":"Could not open the trail.",
 "languageTrailSaveError":"Progress could not be saved. Try again.",
 "languageTrailSortHint":"Sort the word into a category.",

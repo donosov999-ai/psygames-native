@@ -151,6 +151,8 @@ void main() {
       for (final f in Directory('assets/l10n').listSync().whereType<File>()) {
         final name = f.uri.pathSegments.last;
         if (!RegExp(r'^[a-z]{2}\.json$').hasMatch(name)) continue;
+        // У языка в бете длинные правила пока английские (L.beta).
+        if (L.beta.containsKey(name.split('.').first)) continue;
         final d = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
         final t = d['puzzlesUnrulyIntroDesc'] as String? ?? '';
         // ⏸ — примета вступления ко всем «Головоломкам», которое лежало тут в десяти переводах.

@@ -59,7 +59,16 @@ import 'practice_haptics.dart';
 
 /// Каталог практик из ассета. Пробы подают свой — из файла, без `rootBundle`.
 Future<Practices> loadPauseCatalog([AssetBundle? bundle]) async =>
-    Practices(jsonDecode(await (bundle ?? rootBundle).loadString(practiceCatalogAsset)) as Json);
+    Practices(_betaTitles(jsonDecode(await (bundle ?? rootBundle).loadString(practiceCatalogAsset)) as Json) as Json);
+
+/// Язык в бете: названия практик и фазы («Вдох», «Выдох») встают на место английских.
+/// Каталог общий для нескольких приложений, поэтому перевод живёт у нас, а не в нём.
+Object? _betaTitles(Object? node) => switch (node) {
+      {'en': final String en} => {...node, 'en': L.module('practices', {en: en})[en]},
+      Map<String, dynamic>() => <String, dynamic>{for (final e in node.entries) e.key: _betaTitles(e.value)},
+      List<dynamic>() => [for (final e in node) _betaTitles(e)],
+      _ => node,
+    };
 
 /// Словарь страницы зарядки: `{язык: {ключ: строка}}`.
 Future<Json> loadPauseCopy([AssetBundle? bundle]) async =>
@@ -489,7 +498,9 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
   }
 
   /// Строка страницы зарядки: свой язык, иначе английский — как фолбэчит сама страница.
-  String pc(String key) => '${(_copy[_locale] as Map?)?[key] ?? (_copy['en'] as Map?)?[key] ?? key}';
+  String pc(String key) => L.module('pause', {
+        key: '${(_copy[_locale] as Map?)?[key] ?? (_copy['en'] as Map?)?[key] ?? key}',
+      })[key]!;
 
   String _text(Object? value) => value == null ? '' : localText(value, _locale);
 
@@ -1739,7 +1750,7 @@ class _Config extends StatelessWidget {
             for (final id in warnings)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('· ${st._text(engine.warnings[id])}', style: theme.textTheme.bodySmall),
+                child: Text('· ${L.module('pause-warnings', {id: st._text(engine.warnings[id])})[id]}', style: theme.textTheme.bodySmall),
               ),
           ],
         ]),

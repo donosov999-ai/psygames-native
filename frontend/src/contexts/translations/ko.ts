@@ -4193,5 +4193,6 @@ const t: Record<string, string> = {
   "softEntryMapRule": "경계를 공유하는 영역은 서로 다른 색으로 칠합니다. 첫째 옆에는 둘째가 옵니다.",
   "softEntryFloodRule": "고른 색은 모서리가 이미 차지한 모든 곳으로 번집니다. 이렇게 판이 커집니다.",
   "softEntrySameGameRule": "같은 칸 둘 이상의 그룹은 한 번의 탭으로 사라집니다.",
+  "languageBetaNote": "(Beta): 메뉴와 버튼은 번역되었고 나머지는 아직 영어입니다.",
 };
 export default t;
