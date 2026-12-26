@@ -3,6 +3,9 @@
 // Приложение берёт отсюда подписи через flutter/tools/embed-l10n.mjs, встроенные страницы — через
 // BETA_CAPTIONS в LanguageContext.tsx. Носителем языка не вычитано.
 const t: Record<string, string> = {
+  "spatialLabTurnLeft": "Sola çevir",
+  "spatialLabTurnRight": "Sağa çevir",
+  "trackerStepwise": "Düğmeyle adım adım ilerlet",
   "brExhale": "Nefes ver",
   "brInhale": "Nefes al",
   "color_purple": "Mor",
