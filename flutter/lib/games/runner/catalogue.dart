@@ -130,6 +130,10 @@ Map<String, Widget Function(SharedState)> get runnerRoutes => {
   },
 };
 
+/// Обложка входа в забеги — своя у каждого хаба. Обложки самих хабов лежат отдельно
+/// (`assets/aurora_hubs/`) и не меняются.
+String runnerTile(RunnerHub hub) => 'assets/runner_pilot/tiles/${hub.id}.webp';
+
 /// Одна игра на хаб: забеги раздела — её уровни (решение Дениса 26.12.2026: без списков).
 List<HubCard> runnerCardsOf(String hubRoute) => [
   if (runnerPilotEnabled)
@@ -141,7 +145,7 @@ List<HubCard> runnerCardsOf(String hubRoute) => [
           nameKey: 'runnersHubTitle',
           descKey: 'runnersHubDesc',
           type: null,
-          coverAsset: 'assets/runner_pilot/cover.webp',
+          coverAsset: runnerTile(hub),
         ),
 ];
 

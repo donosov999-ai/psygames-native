@@ -139,4 +139,19 @@ void main() {
     }
     expect(runnerLevelOf(state, hub), entries.length);
   });
+
+  test('у каждого хаба своя обложка забегов, и она лежит в сборке', () {
+    final seen = <String>{};
+    for (final hub in RunnerHub.values) {
+      final tile = runnerTile(hub);
+      expect(tile, endsWith('/${hub.id}.webp'));
+      final bytes = File(tile).readAsBytesSync();
+      expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WEBP', reason: tile);
+      expect(seen.add('${bytes.length}:${Object.hashAll(bytes)}'), isTrue, reason: '$tile — копия другой');
+      for (final card in runnerCardsOf('/games/${hub.id}')) {
+        expect(card.coverAsset, tile);
+      }
+    }
+    expect(File('pubspec.yaml').readAsStringSync(), contains('- assets/runner_pilot/tiles/'));
+  });
 }
