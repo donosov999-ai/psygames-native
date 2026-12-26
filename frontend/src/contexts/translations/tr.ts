@@ -3,6 +3,17 @@
 // Приложение берёт отсюда подписи через flutter/tools/embed-l10n.mjs, встроенные страницы — через
 // BETA_CAPTIONS в LanguageContext.tsx. Носителем языка не вычитано.
 const t: Record<string, string> = {
+  "brExhale": "Nefes ver",
+  "brInhale": "Nefes al",
+  "color_purple": "Mor",
+  "digitsLabel": "Rakamlar",
+  "fill_open": "içi boş",
+  "fill_solid": "dolu",
+  "fill_striped": "çizgili",
+  "fractalRoot": "Ana tablo",
+  "ospanEqHint": "Bu eşitlik doğru mu?",
+  "shape_square": "kare",
+  "shape_triangle": "üçgen",
   "runnerPilotWords": "Kelime SRS · 3D Koşu",
   "runnerPilotWordsDesc": "Kuşu İngilizce çevirisi olan kapıdan geçir. Seviyeyi geçmek için en az iki cevabı doğru bil.",
   "runnerPilotFlight": "Orbit · 3D Uçuş",
