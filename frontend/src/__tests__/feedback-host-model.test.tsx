@@ -200,7 +200,8 @@ describe('Форма отзыва под оболочкой', () => {
     expect(a.context.route_params).toEqual(expect.objectContaining({ mode: 'levels' }));
     expect(last().thanks.icon).toBe('🙏');
     expect(last().form.text).toBe('');
-    expect(last().form.shot.on).toBe(false);
+    // Второе сообщение о том же экране тоже со снимком (отзыв 26.12.2026).
+    expect(last().form.shot.on).toBe(true);
     await TestRenderer.act(async () => { jest.advanceTimersByTime(3300); });
     await осесть();
     expect(last().open).toBe(true);
