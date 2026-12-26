@@ -1424,7 +1424,7 @@
 "mnemMemorizeWords":"{n} kelimeyi ezberle",
 "mnemonics":"Hafıza Tekniği: Dizi",
 "mnemonicsDesc":"Kelimeler ve sayılar sırayla",
-"mnemonicsGroup":"Hafıza Teknikleri",
+"mnemonicsGroup":"Mnemonikler",
 "mnemonicsGroupDesc":"Yeniyi zaten bildiğine bağla",
 "mnemonicsGroupFootnote":"Ortak yöntem: yeni bilgi tek başına değil, tanıdık bir şeye bağlanarak hatırlanır: bir yere, yüze, kelimeye ya da görüntüye.",
 "mode":"Mod",

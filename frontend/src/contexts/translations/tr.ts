@@ -1370,7 +1370,7 @@ const t: Record<string, string> = {
   "mnemMemorizeWords": "{n} kelimeyi ezberle",
   "mnemonics": "Hafıza Tekniği: Dizi",
   "mnemonicsDesc": "Kelimeler ve sayılar sırayla",
-  "mnemonicsGroup": "Hafıza Teknikleri",
+  "mnemonicsGroup": "Mnemonikler",
   "mnemonicsGroupDesc": "Yeniyi zaten bildiğine bağla",
   "mode": "Mod",
   "modeClassic": "Klasik",
