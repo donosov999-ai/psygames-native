@@ -117,6 +117,11 @@ for (const f of dartFiles(join(FLUTTER, 'lib'))) {
   for (const m of src.matchAll(/const\s+\w*Keys\s*=\s*(?:<String>)?\s*\[([^\]]*)\]/g)) {
     for (const lit of m[1].matchAll(/'([A-Za-z][\w.]*)'/g)) used.add(lit[1]);
   }
+  // Подписи забегов выбираются тернарником и switch, `L.t('…')` их не видит (26.12.2026: 27 служебных
+  // имён на экране). Приставка `runner` + заглавная — только у ключей словаря, берём каждую.
+  if (f.includes('/games/runner/')) {
+    for (const m of withoutComments(src).matchAll(/'(runner[A-Z]\w*)'/g)) used.add(m[1]);
+  }
   for (const m of src.matchAll(/\bHubModeGroup\(\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
   for (const m of src.matchAll(/\bHubGridSection\(\s*\[[^\]]*\],\s*titleKey:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
   for (const m of src.matchAll(/\botherSectionTitle:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);

@@ -54,6 +54,20 @@ void main() {
     }
   });
 
+  test('ни одна подпись внутри забегов не покажется служебным именем', () {
+    final keys = <String>{
+      for (final f in Directory('lib/games/runner').listSync().whereType<File>())
+        if (f.path.endsWith('.dart'))
+          for (final m in RegExp(r"'(runner[A-Z]\w*)'").allMatches(
+            f.readAsStringSync().replaceAll(RegExp(r'//.*'), ''),
+          ))
+            m[1]!,
+    };
+    final words = jsonDecode(File('assets/l10n/ru.json').readAsStringSync()) as Map;
+    expect(keys.length, greaterThan(400));
+    expect(keys.where((k) => !words.containsKey(k)), isEmpty);
+  });
+
   test('ключи звёзд не сталкиваются', () {
     final ids = [for (final e in runnerCatalogue) e.gameId];
     expect(ids.toSet().length, ids.length);

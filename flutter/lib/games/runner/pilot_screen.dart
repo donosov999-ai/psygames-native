@@ -136,6 +136,8 @@ import 'water_runner.dart';
 import 'water_runner_hud.dart';
 import 'word_pairs_runner.dart';
 
+/// Зерно забега — 31 бит: миллисекунды целиком (больше 2³²) роняли четыре игры «Пространства».
+int runnerSeed() => DateTime.now().millisecondsSinceEpoch % 0x7fffffff;
 const runnerPilotEnabled = bool.fromEnvironment('PSYGAMES_RUNNER_PILOT', defaultValue: true);
 const vocabularyRunnerRoute = '/games/vocabulary-runner';
 const spaceRunnerRoute = '/games/space-runner';
@@ -271,7 +273,7 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.digitSpan({super.key, this.sharedState, int? seed})
     : boardRun = (() =>
-          DigitSpanRunner(seed ?? DateTime.now().millisecondsSinceEpoch)),
+          DigitSpanRunner(seed ?? runnerSeed())),
       gates = null,
       flight = null,
       roadTheme = digitRoadTheme,
@@ -298,7 +300,7 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.flanker({super.key, this.sharedState, int? seed})
     : boardRun = (() =>
-          FlankerRunner(seed ?? DateTime.now().millisecondsSinceEpoch)),
+          FlankerRunner(seed ?? runnerSeed())),
       gates = null,
       flight = null,
       roadTheme = flankerRoadTheme,
@@ -316,7 +318,7 @@ class RunnerPilotScreen extends StatefulWidget {
   }) : boardRun = (() => WordPairsRunner(
          content,
          L.locale,
-         seed ?? DateTime.now().millisecondsSinceEpoch,
+         seed ?? runnerSeed(),
        )),
        gates = null,
        flight = null,
@@ -403,7 +405,7 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.schulte({super.key, this.sharedState, int? seed})
     : boardRun = (() =>
-          SchulteRunner(seed ?? DateTime.now().millisecondsSinceEpoch)),
+          SchulteRunner(seed ?? runnerSeed())),
       gates = null,
       flight = null,
       roadTheme = schulteRoadTheme,
@@ -415,7 +417,7 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.stroop({super.key, this.sharedState, int? seed})
     : boardRun = (() => StroopRunner(
-        seed ?? DateTime.now().millisecondsSinceEpoch,
+        seed ?? runnerSeed(),
         label: stroopWord,
       )),
       gates = null,
@@ -2477,7 +2479,7 @@ class FollowupRunnerEntry extends StatefulWidget {
 
 class _FollowupRunnerEntryState extends State<FollowupRunnerEntry> {
   late final _run = widget.kind.load(
-    widget.seed ?? DateTime.now().millisecondsSinceEpoch,
+    widget.seed ?? runnerSeed(),
   );
 
   @override
@@ -2503,7 +2505,7 @@ class _FollowupRunnerEntryState extends State<FollowupRunnerEntry> {
 
 class _CognitiveRunnerEntryState extends State<CognitiveRunnerEntry> {
   late final _run = widget.kind.load(
-    widget.seed ?? DateTime.now().millisecondsSinceEpoch,
+    widget.seed ?? runnerSeed(),
     listeningTarget: widget.state?.get(lspanTargetLangKey),
   );
 
@@ -2737,7 +2739,7 @@ class _PhonemeRunnerEntryState extends State<PhonemeRunnerEntry> {
   late final _load = _loadData();
   Future<({RunnerPhonemeBank bank, VoiceLayer voice})> _loadData() async => (
     bank: await RunnerPhonemeBank.load(
-      widget.seed ?? DateTime.now().millisecondsSinceEpoch,
+      widget.seed ?? runnerSeed(),
     ),
     voice: widget.voice ?? await AudioHost.voice(widget.state),
   );
