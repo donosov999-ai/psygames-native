@@ -84,6 +84,7 @@ void main() {
               if (e.value is String && !{'portrait', 'glassesSuffix'}.contains(e.key)) e.key: e.value,
           };
         }
+        sources['pet-lines'] = {for (final l in (json('assets/pet.json')['simpleLines']['en'] as List)) '$l': '$l'};
         final titles = <String, String>{};
         void collect(Object? node, bool title) {
           if (node is Map && node['en'] is String) {
