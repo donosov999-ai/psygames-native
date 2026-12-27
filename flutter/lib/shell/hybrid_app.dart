@@ -17,6 +17,7 @@ import 'feedback_shot_upload.dart';
 
 import '../games/corsi/screen.dart';
 import '../games/puzzles/gardens.dart';
+import '../games/sudoku/rectangle_modes.dart';
 import '../games/puzzles/screen.dart';
 import '../games/diogen/game.dart';
 import '../games/diogen/logic_game.dart';
@@ -355,7 +356,7 @@ class HybridApp extends StatefulWidget {
     '/games/broken-calculator': (s) => DiogenScreen(state: s, game: DiogenGame.calculator),
     '/games/rolling-maze': (s) => DiogenScreen(state: s, game: DiogenGame.rollingMaze),
     '/games/counting-circles': (s) => DiogenScreen(state: s, game: DiogenGame.circles),
-    '/games/square-gardens': (s) =>
+    squareGardensRoute: (s) =>
         PuzzlesScreen(state: s, mode: 'Rectangles', gardens: gardensBoard),
     '/games/tower-minimax': (s) => DiogenScreen(state: s, game: DiogenGame.minimax),
     '/games/sudoku-creasing': (s) => DiogenScreen(state: s, game: DiogenGame.creasing),
@@ -424,8 +425,9 @@ class HybridApp extends StatefulWidget {
     // со сверкой по живому экрану, партия — под прежним `eye_gym`.
     '/games/eye-gym': (s) => PauseScreen(state: s, flavor: PauseFlavor.eyeGym),
     '/games/mahjong': (s) => MahjongScreen(state: s),
-    '/games/matchstick-math': (_) => const MatchstickMathScreen(),
-    '/games/mobile-balance': (_) => const MobileBalanceScreen(),
+    '/games/matchstick-math': (s) => MatchstickMathScreen(state: s),
+    matchstickRomanRoute: (s) => MatchstickMathScreen(state: s, roman: true),
+    '/games/mobile-balance': (s) => MobileBalanceScreen(state: s),
     numberTripletsRoute: (s) => NumberTripletsScreen(state: s),
     '/games/math-slider': (s) => MathSliderScreen(state: s),
     '/games/object-tracker': (s) => ObjectTrackerScreen(state: s),
@@ -575,15 +577,7 @@ class HybridApp extends StatefulWidget {
                 nameKey: 'diogenStripe', descKey: 'diogenStripeRule', type: null),
           ],
         ),
-        const HubModeGroup(
-          'puzzlesRectangles', ['/games/puzzles?mode=Rectangles', '/games/square-gardens'],
-          nativeHomes: true,
-          extras: [
-            HubCard(route: '/games/square-gardens', icon: 'extension-puzzle',
-                nameKey: 'diogenGardens', descKey: 'diogenGardensRule',
-                levelKey: gardensGameId, type: null),
-          ],
-        ),
+        rectangleModes,
         const HubModeGroup(
           'puzzlesTents', ['/games/puzzles?mode=Tents', '/games/tent-pairs'],
           nativeHomes: true,

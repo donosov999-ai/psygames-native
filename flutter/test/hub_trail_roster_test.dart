@@ -41,8 +41,6 @@ void main() {
       '/games/abc-second',
       '/games/nurikabe',
       '/games/logical-fleet',
-      '/games/mobile-balance',
-      '/games/matchstick-math',
     });
   });
 

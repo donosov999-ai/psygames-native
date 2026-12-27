@@ -14,6 +14,7 @@ import '../samurai/rules.dart';
 import 'junior.dart';
 import 'levels.dart';
 import 'modes.dart';
+import 'rectangle_modes.dart';
 import 'roads.dart';
 import 'trail_plan.dart';
 
@@ -121,6 +122,7 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     hubRoute: '/games/sudoku-hub',
     trailRoute: sudokuTrailCard.route,
     additional: const [classicalSudokuCard],
+    modeGroups: const [rectangleModes],
   );
   String rosterRoute(SudokuTrailStep step) =>
       step.route == SudokuTrailPlan.sudoku

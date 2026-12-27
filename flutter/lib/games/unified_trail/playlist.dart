@@ -23,7 +23,6 @@ List<UnifiedPlaylistEntry> buildUnifiedPlaylist(Map<String, dynamic> bundle) {
     '/games/pause',
     '/games/breathing',
     '/games/eye-gym',
-    '/games/square-gardens',
   };
   final cards = <String, HubCard>{};
   void add(Object? raw) {

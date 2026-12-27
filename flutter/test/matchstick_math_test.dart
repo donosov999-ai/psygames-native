@@ -2,7 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/matchstick_math/model.dart';
 import 'package:psygames_flutter/games/matchstick_math/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -79,20 +86,76 @@ void main() {
   testWidgets('the new game switches to 22 matches and accepts an answer', (
     tester,
   ) async {
+    GamePreset.clear();
+    LevelLadder.newScreen();
+    final effects = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = effects);
     SharedPreferences.setMockInitialValues({});
-    L.useForTest('en', {'matchstickMath': 'Matchstick math'});
-    await tester.pumpWidget(const MaterialApp(home: MatchstickMathScreen()));
+    L.useForTest('en', {
+      'matchstickMath': 'Matchstick math',
+      'matchstickRomanTitle': '22 matches',
+    });
+    final state = await SharedState.open();
+    await tester.pumpWidget(
+      MaterialApp(home: MatchstickMathScreen(state: state)),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('22 matches'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('matchstick-start')));
     await tester.pumpAndSettle();
     final field = find.byType(TextFormField);
     await tester.ensureVisible(field);
     await tester.enterText(field, '2390');
     await tester.pumpAndSettle();
     expect(find.text('Both forms need 22 matches'), findsNothing);
+    expect(
+      ResumeStore(state, 'matchstick_math_roman', 1).peek()?['board'],
+      '2390',
+    );
     await tester.enterText(field, '2003');
+    for (var i = 0; i < 6 && find.byType(LevelResult).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(LevelResult), findsOneWidget);
+    final store = SharedLevelStore(state);
+    expect(await store.readStars('matchstick_math_roman'), {1: 3});
+    expect(await store.readStars('matchstick_math'), isEmpty);
+    expect(ResumeStore(state, 'matchstick_math_roman', 1).peek(), isNull);
+  });
+
+  testWidgets('the roman route plays inside a trail without personal credit', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    GamePreset.set(const {
+      'mode': 'roman',
+      'auto': '1',
+      'lvl': '1',
+      'ladderGame': 'counting',
+    });
+    addTearDown(() {
+      GamePreset.set(const {});
+      LevelLadder.onOutcome = null;
+    });
+    final route = HybridApp.routeOf('$matchstickRomanRoute&auto=1&lvl=1');
+    expect(route, matchstickRomanRoute);
+    await tester.pumpWidget(MaterialApp(home: HybridApp.native[route]!(state)));
     await tester.pumpAndSettle();
-    expect(find.text('MMIII · 22/22'), findsOneWidget);
-    expect(find.text('Both forms need 22 matches'), findsOneWidget);
+    expect(find.byKey(const Key('matchstick-start')), findsNothing);
+    final outcomes = <bool>[];
+    LevelLadder.onOutcome = (won, tutorial) => outcomes.add(won && !tutorial);
+    final field = find.byType(TextFormField);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '2003');
+    await tester.pump();
+    expect(outcomes, [true]);
+    expect(
+      await SharedLevelStore(state).readStars('matchstick_math_roman'),
+      isEmpty,
+    );
+    expect(ResumeStore(state, 'matchstick_math_roman', 1).peek(), isNull);
   });
 }

@@ -1,72 +1,231 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import '../../shell/puzzle_cover_art.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/puzzle_cover_art.dart';
+import '../../shell/setup_scroll.dart';
+import '../../shell/shared_state.dart';
+import '../diogen/ranked_board.dart';
 import 'glyphs.dart';
 import 'model.dart';
 
+const matchstickRomanRoute = '/games/matchstick-math?mode=roman';
+
 class MatchstickMathScreen extends StatefulWidget {
-  const MatchstickMathScreen({super.key});
+  const MatchstickMathScreen({
+    super.key,
+    required this.state,
+    this.roman = false,
+  });
+
+  final SharedState state;
+  final bool roman;
 
   @override
   State<MatchstickMathScreen> createState() => _MatchstickMathScreenState();
 }
 
 class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
-  var _roman = false;
-  var _deal = 0;
-  late var _equation = MatchEquation(MatchEquation.deals.first);
+  late bool _roman = widget.roman;
+  DiogenRankedBoard? _course;
+  bool _ready = false;
+  bool _playing = false;
+  int _level = 1;
+  final _moves = <List<int>>[];
+  late MatchEquation _equation;
   MatchSlot? _selected;
   var _number = '';
+  int _form = 0;
 
   bool get _ru => L.locale == 'ru';
 
-  void _tap(MatchSlot slot) => setState(() {
-    if (_equation.occupied(slot)) {
-      _selected = _selected == slot ? null : slot;
-    } else if (_selected case final from?) {
-      if (_equation.move(from, slot)) _selected = null;
-    }
-  });
+  @override
+  void initState() {
+    super.initState();
+    _open(_roman, auto: GamePreset.autostart || GamePreset.isTransit);
+  }
 
-  void _newEquation({required bool next}) {
-    if (next) _deal = (_deal + 1) % MatchEquation.deals.length;
-    _equation = MatchEquation(MatchEquation.deals[_deal]);
-    _selected = null;
+  Future<void> _open(bool roman, {bool auto = false}) async {
+    _course?.dispose();
+    final course = DiogenRankedBoard(
+      widget.state,
+      roman ? 'matchstick_math_roman' : 'matchstick_math',
+      roman ? 1 : MatchEquation.deals.length,
+    );
+    setState(() {
+      _course = course;
+      _roman = roman;
+      _ready = false;
+    });
+    await course.ladder.load();
+    if (!mounted || !identical(_course, course)) return;
+    setState(() => _ready = true);
+    if (auto) _begin();
+  }
+
+  void _tap(MatchSlot slot) {
+    if (_equation.occupied(slot)) {
+      setState(() => _selected = _selected == slot ? null : slot);
+    } else if (_selected case final from?) {
+      if (!_equation.move(from, slot)) return;
+      setState(() {
+        _moves.add([from.digit, from.segment, slot.digit, slot.segment]);
+        _selected = null;
+      });
+      if (_equation.solved) {
+        unawaited(_finish());
+      } else {
+        _course!.save(_level, _moves);
+        if (_equation.moves == MatchEquation.movesNeeded) {
+          unawaited(_course!.completion.rejectBoard());
+        } else {
+          _course!.completion.editAccepted();
+        }
+      }
+    }
+  }
+
+  void _begin({bool restore = true}) {
+    final course = _course!;
+    course.completion.reset();
+    final level = course.level;
+    final equation = MatchEquation(MatchEquation.deals[level - 1]);
+    final draft = restore ? course.restore(level) : null;
+    final moves = <List<int>>[];
+    var number = '';
+    if (_roman) {
+      if (draft is String &&
+          RegExp(r'^\d{1,4}$').hasMatch(draft) &&
+          !solvesTwentyTwo(int.parse(draft))) {
+        number = draft;
+      }
+    } else if (draft is List && draft.length <= MatchEquation.movesNeeded) {
+      for (final row in draft) {
+        if (row is! List ||
+            row.length != 4 ||
+            row.any((index) => index is! int)) {
+          break;
+        }
+        final m = row.cast<int>();
+        if ([m[0], m[2]].any((i) => i < 0 || i > 2) ||
+            [m[1], m[3]].any((i) => i < 0 || i > 6) ||
+            !equation.move(
+              (digit: m[0], segment: m[1]),
+              (digit: m[2], segment: m[3]),
+            )) {
+          break;
+        }
+        moves.add(m);
+      }
+      if (moves.length != draft.length || equation.solved) {
+        equation.reset();
+        moves.clear();
+      }
+    }
+    if (!restore) course.save(level, null);
+    setState(() {
+      _level = level;
+      _equation = equation;
+      _moves
+        ..clear()
+        ..addAll(moves);
+      _selected = null;
+      _number = number;
+      _form++;
+      _playing = true;
+    });
+  }
+
+  Future<void> _finish() async {
+    final course = _course!;
+    final next = await course.win(context);
+    if (!mounted || !identical(_course, course)) return;
+    if (next) {
+      _begin(restore: false);
+    } else {
+      setState(() {});
+    }
   }
 
   @override
-  Widget build(BuildContext context) => GameShell(
-    title: L.t('matchstickMath'),
-    allowPause: false,
-    field: (context, _) => ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Wrap(
-          spacing: 8,
+  void dispose() {
+    _course?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final course = _course!;
+    if (!_playing) {
+      return GameShell(
+        title: L.t('matchstickMath'),
+        allowPause: false,
+        setupLadder: course.ladder,
+        onSetupLevelChanged: () => setState(() {}),
+        startAction: GameStartAction(
+          key: const Key('matchstick-start'),
+          onTap: _begin,
+        ),
+        field: (_, height) => SetupScroll(
+          height: height,
+          shellOwnsStart: true,
+          onStart: null,
           children: [
-            ChoiceChip(
-              avatar: const PuzzleCover('010', size: 22),
-              label: Text(_ru ? 'Равенства' : 'Equations'),
-              selected: !_roman,
-              onSelected: (_) => setState(() => _roman = false),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  avatar: const PuzzleCover('010', size: 22),
+                  label: Text(_ru ? 'Равенства' : 'Equations'),
+                  selected: !_roman,
+                  onSelected: (_) {
+                    if (_roman) _open(false);
+                  },
+                ),
+                ChoiceChip(
+                  avatar: const PuzzleCover('021', size: 22),
+                  label: Text(L.t('matchstickRomanTitle')),
+                  selected: _roman,
+                  onSelected: (_) {
+                    if (!_roman) _open(true);
+                  },
+                ),
+              ],
             ),
-            ChoiceChip(
-              avatar: const PuzzleCover('021', size: 22),
-              label: Text(_ru ? '22 спички' : '22 matches'),
-              selected: _roman,
-              onSelected: (_) => setState(() => _roman = true),
+            GameSetupLead.ranked(
+              slug: course.ladder.gameId,
+              icon: Icons.bolt,
+              art: PuzzleCoverArt.path(_roman ? '021' : '010'),
+              ladder: course.ladder,
+              onPick: (level) =>
+                  setState(() => course.ladder.selectForSetup(level)),
             ),
+            Text(L.t('matchstickMathDesc'), textAlign: TextAlign.center),
           ],
         ),
-        const SizedBox(height: 12),
-        if (_roman) ..._romanMode(context) else ..._equationMode(context),
-      ],
-    ),
-  );
+      );
+    }
+    final solved = _roman
+        ? solvesTwentyTwo(int.tryParse(_number) ?? 0)
+        : _equation.solved;
+    return GameShell(
+      title: _roman ? L.t('matchstickRomanTitle') : L.t('matchstickMath'),
+      toolbar: solved ? course.completion.guestResult(context) : null,
+      field: (context, _) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_roman) ..._romanMode(context) else ..._equationMode(context),
+        ],
+      ),
+    );
+  }
 
   List<Widget> _equationMode(BuildContext context) {
     final done = _equation.moves == MatchEquation.movesNeeded;
@@ -107,14 +266,9 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         spacing: 8,
         children: [
           OutlinedButton(
-            onPressed: () => setState(() => _newEquation(next: false)),
+            onPressed: _equation.solved ? null : () => _begin(restore: false),
             child: Text(L.t('restart')),
           ),
-          if (_equation.solved)
-            FilledButton(
-              onPressed: () => setState(() => _newEquation(next: true)),
-              child: Text(_ru ? 'Следующая задача' : 'Next puzzle'),
-            ),
         ],
       ),
     ];
@@ -207,13 +361,27 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
       const MatchGlyphs(symbols: romanMatchStrokes),
       const SizedBox(height: 8),
       TextFormField(
-        key: const Key('matchstick-roman-number'),
+        key: ValueKey('matchstick-roman-number-$_form'),
         initialValue: _number,
         keyboardType: TextInputType.number,
         maxLength: 4,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(labelText: _ru ? 'Число' : 'Number'),
-        onChanged: (text) => setState(() => _number = text),
+        readOnly: solved,
+        onChanged: (text) {
+          setState(() => _number = text);
+          if (solvesTwentyTwo(int.tryParse(text) ?? 0)) {
+            FocusScope.of(context).unfocus();
+            unawaited(_finish());
+          } else {
+            _course!.save(_level, text.isEmpty ? null : text);
+            if (text.length == 4) {
+              unawaited(_course!.completion.rejectBoard());
+            } else {
+              _course!.completion.editAccepted();
+            }
+          }
+        },
       ),
       if (notation.isNotEmpty) ...[
         Text('$value · ${arabicMatches(value)}/22'),

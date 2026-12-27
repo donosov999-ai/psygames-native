@@ -19,6 +19,7 @@ import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/games/sudoku/junior.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
+import 'package:psygames_flutter/games/sudoku/rectangle_modes.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -60,7 +61,8 @@ Future<Set<String>> _hubRoutes(SharedState state, String hub) async =>
       },
       modeGroups: switch (hub) {
         '/games/spatial-hub' => spatialModeGroups,
-        '/games/counting-hub' => countingModeGroups,
+        '/games/counting-hub' => countingTrailModeGroups,
+        '/games/sudoku-hub' => const [rectangleModes],
         '/games/sorting-hub' => sortingCourseGroups,
         _ => const <HubModeGroup>[],
       },
@@ -98,6 +100,8 @@ void main() {
             .keys
             .cast<String>();
     final engine = File(_library).existsSync();
+    final libraryBefore = TathamEngine.debugLibraryPath;
+    if (engine) TathamEngine.debugLibraryPath = _library;
     // Боковые режимы Судоку при переходе открывают главную лестницу, а их
     // ступени лежат в их же данных.
     final side = (await tester.runAsync(SideModes.load))!;
@@ -116,6 +120,7 @@ void main() {
       FlutterError.onError = reportError;
       LevelLadder.onLoad = null;
       GamePreset.set(const {});
+      TathamEngine.debugLibraryPath = libraryBefore;
     });
     for (final hub in hubs) {
       final routes = (await tester.runAsync(() => _hubRoutes(state, hub)))!;
@@ -127,7 +132,7 @@ void main() {
         }
         final uri = Uri.parse(route);
         final puzzle = uri.path == '/games/puzzles';
-        if (puzzle && !engine) {
+        if ((puzzle || route == squareGardensRoute) && !engine) {
           unmeasured.add(route);
           continue;
         }
@@ -302,6 +307,7 @@ void main() {
         profile.roster!.games.map((game) => game.id),
         contains(guestOf('/games/sudoku-hub')),
       );
+      expect(profile.roster.routes, contains(squareGardensRoute));
     });
 
     for (final (hub, route) in [

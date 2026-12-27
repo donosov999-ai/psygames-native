@@ -85,7 +85,7 @@ enum HubTrailKind {
       counting => AuthoredTrailComposition(
         hubRoute: '/games/counting-hub',
         trailRoute: route,
-        modeGroups: countingModeGroups,
+        modeGroups: countingTrailModeGroups,
       ),
       chess => AuthoredTrailComposition(
         hubRoute: '/games/chess-hub',

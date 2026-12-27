@@ -1,34 +1,145 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/puzzle_cover_art.dart';
+import '../../shell/setup_scroll.dart';
+import '../../shell/shared_state.dart';
+import '../diogen/ranked_board.dart';
 import 'model.dart';
 
 class MobileBalanceScreen extends StatefulWidget {
-  const MobileBalanceScreen({super.key});
+  const MobileBalanceScreen({super.key, required this.state});
+
+  final SharedState state;
 
   @override
   State<MobileBalanceScreen> createState() => _MobileBalanceScreenState();
 }
 
 class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
-  var _stage = 0;
-  late var _mobile = MobileBalance.levels().first;
+  late final _course = DiogenRankedBoard(
+    widget.state,
+    'mobile_balance',
+    MobileBalance.levels().length,
+  );
+  var _level = 1;
+  bool _ready = false;
+  bool _playing = false;
+  late MobileBalance _mobile;
   int? _selected;
 
-  void _restart({bool next = false}) {
-    final levels = MobileBalance.levels();
-    if (next) _stage = (_stage + 1) % levels.length;
-    _mobile = levels[_stage];
-    _selected = null;
+  @override
+  void initState() {
+    super.initState();
+    final auto = GamePreset.autostart || GamePreset.isTransit;
+    _course.ladder.load().then((_) {
+      if (!mounted) return;
+      setState(() => _ready = true);
+      if (auto) _begin();
+    });
+  }
+
+  void _begin({bool restore = true}) {
+    _course.completion.reset();
+    final level = _course.level;
+    final board = MobileBalance.levels()[level - 1];
+    final saved = restore ? _course.restore(level) : null;
+    if (saved is List) {
+      final candidate = MobileBalance.levels()[level - 1];
+      if (saved.length == candidate.weights.length &&
+          saved.indexed.every((entry) {
+            final (node, value) = entry;
+            final given = candidate.given[node];
+            return given != null
+                ? value == given
+                : value == null ||
+                      (value is int && candidate.setWeight(node, value));
+          }) &&
+          !candidate.solved) {
+        for (var node = 0; node < saved.length; node++) {
+          if (!board.given.containsKey(node)) {
+            board.setWeight(node, candidate.weightAt(node));
+          }
+        }
+      }
+    }
+    if (!restore) _course.save(level, null);
+    setState(() {
+      _level = level;
+      _mobile = board;
+      _playing = true;
+      _selected = null;
+    });
+  }
+
+  Future<void> _place(int node) async {
+    if (_mobile.solved ||
+        _mobile.weightAt(node) == _selected ||
+        !_mobile.setWeight(node, _selected)) {
+      return;
+    }
+    setState(() => _selected = null);
+    if (!_mobile.solved) {
+      _course.completion.editAccepted();
+      _course.save(_level, [
+        for (var i = 0; i < _mobile.weights.length; i++) _mobile.weightAt(i),
+      ]);
+      return;
+    }
+    final advance = await _course.win(context);
+    if (!mounted) return;
+    if (advance) {
+      _begin(restore: false);
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _course.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final ru = L.locale == 'ru';
+    if (!_ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_playing) {
+      return GameShell(
+        title: L.t('mobileBalance'),
+        allowPause: false,
+        setupLadder: _course.ladder,
+        onSetupLevelChanged: () => setState(() {}),
+        startAction: GameStartAction(
+          key: const Key('mobile-balance-start'),
+          onTap: _begin,
+        ),
+        field: (_, height) => SetupScroll(
+          height: height,
+          onStart: null,
+          shellOwnsStart: true,
+          children: [
+            GameSetupLead.ranked(
+              slug: 'mobile_balance',
+              icon: Icons.balance,
+              art: PuzzleCoverArt.path('119'),
+              ladder: _course.ladder,
+              onPick: (level) =>
+                  setState(() => _course.ladder.selectForSetup(level)),
+            ),
+            Text(L.t('mobileBalanceDesc'), textAlign: TextAlign.center),
+          ],
+        ),
+      );
+    }
     return GameShell(
       title: L.t('mobileBalance'),
-      allowPause: false,
+      toolbar: _mobile.solved ? _course.completion.guestResult(context) : null,
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -64,15 +175,11 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
                 ),
             ],
           ),
-          if (_mobile.solved) ...[
-            Text(ru ? 'Все рычаги в равновесии' : 'Every lever balances'),
-            FilledButton(
-              onPressed: () => setState(() => _restart(next: true)),
-              child: Text(ru ? 'Следующая схема' : 'Next puzzle'),
-            ),
-          ] else
+          if (_mobile.solved)
+            Text(ru ? 'Все рычаги в равновесии' : 'Every lever balances')
+          else
             OutlinedButton(
-              onPressed: () => setState(_restart),
+              onPressed: () => _begin(restore: false),
               child: Text(L.t('restart')),
             ),
         ],
@@ -165,11 +272,7 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
         child: InkWell(
           key: ValueKey('mobile-weight-$node'),
           customBorder: const CircleBorder(),
-          onTap: fixed || _mobile.solved
-              ? null
-              : () => setState(() {
-                  if (_mobile.setWeight(node, _selected)) _selected = null;
-                }),
+          onTap: fixed || _mobile.solved ? null : () => _place(node),
           child: SizedBox(
             width: 44,
             height: 44,

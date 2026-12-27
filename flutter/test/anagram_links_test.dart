@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/links/model.dart';
 import 'package:psygames_flutter/games/anagrams/links/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -103,6 +106,84 @@ void main() {
       await t.pumpAndSettle();
       expect(state.get('psygames_anagrams_links_ru_level___shared__'), '2');
       expect(state.get('psygames_anagrams_links_level___shared__'), '2');
+    },
+  );
+
+  testWidgets(
+    'a guest win leaves the personal draft intact and uses the common haptics',
+    (t) async {
+      SharedPreferences.setMockInitialValues({'language': 'en'});
+      await L.load('en');
+      final state = await SharedState.open();
+      final outcomes = <bool>[];
+      final calls = <String>[];
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate')
+          calls.add('${call.arguments}');
+        return null;
+      });
+      addTearDown(() {
+        GamePreset.clear();
+        LevelLadder.onOutcome = null;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      Future<void> open() async {
+        await t.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: WordLinksScreen(state: state),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      Future<void> touch(String key) async {
+        final item = find.byKey(ValueKey(key));
+        await t.ensureVisible(item);
+        await t.tap(item);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> riceIsInDraft() async {
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('links-slot-2')),
+            matching: find.text('RICE'),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      GamePreset.clear();
+      await open();
+      await touch('game-start');
+      await touch('links-word-RICE');
+      await riceIsInDraft();
+      expect(calls, contains('HapticFeedbackType.selectionClick'));
+
+      GamePreset.set(const {'ladderGame': 'words-trail', 'lvl': '1'});
+      LevelLadder.onOutcome = (passed, lesson) =>
+          outcomes.add(passed && !lesson);
+      await open();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('links-slot-2')),
+          matching: find.text('RICE'),
+        ),
+        findsNothing,
+      );
+      await touch('links-word-RICE');
+      await touch('links-word-ICER');
+      await touch('links-check');
+      expect(outcomes, [true]);
+      expect(calls, contains('HapticFeedbackType.mediumImpact'));
+      expect(state.get('psygames_anagrams_links_level___shared__'), isNull);
+
+      GamePreset.clear();
+      await open();
+      await touch('game-start');
+      await riceIsInDraft();
     },
   );
 }

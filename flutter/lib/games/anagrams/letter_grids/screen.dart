@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../shell/app_haptics.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
@@ -24,6 +26,8 @@ class LetterGridScreen extends StatefulWidget {
 }
 
 class _LetterGridState extends State<LetterGridScreen> {
+  late final _haptics = AppHaptics(widget.state);
+  late final bool _personal;
   late final _language = wordPuzzleLocale(widget.state.language);
   bool get linked => widget.mode == LetterGridMode.linked;
   String get gameId => wordPuzzleProgressId(
@@ -61,6 +65,8 @@ class _LetterGridState extends State<LetterGridScreen> {
   @override
   void initState() {
     super.initState();
+    // Capture the launch scope before awaiting ladder or preferences.
+    _personal = !GamePreset.isTransit && !GamePreset.isWarmup;
     _load();
   }
 
@@ -69,7 +75,7 @@ class _LetterGridState extends State<LetterGridScreen> {
     if (!mounted) return;
     setState(() {
       _restore();
-      started = GamePreset.autostart;
+      started = GamePreset.autostart || GamePreset.isTransit;
       ready = true;
     });
   }
@@ -80,7 +86,7 @@ class _LetterGridState extends State<LetterGridScreen> {
     wrong = false;
     letters.clear();
     final alphabet = puzzle.words.join().split('').toSet();
-    final raw = widget.state.get(draft);
+    final raw = _personal ? widget.state.get(draft) : null;
     if (raw != null && raw.isNotEmpty) {
       try {
         final values = jsonDecode(raw) as Map;
@@ -101,7 +107,7 @@ class _LetterGridState extends State<LetterGridScreen> {
 
   Future<void> _letter(String? value) async {
     final cell = selected;
-    if (cell == null || busy || won != null) return;
+    if (cell == null || busy || won != null || letters[cell] == value) return;
     setState(() {
       wrong = false;
       if (value == null) {
@@ -110,6 +116,8 @@ class _LetterGridState extends State<LetterGridScreen> {
         letters[cell] = value;
       }
     });
+    unawaited(_haptics.hit());
+    if (!_personal) return;
     await widget.state.set(
       draft,
       jsonEncode({
@@ -123,12 +131,14 @@ class _LetterGridState extends State<LetterGridScreen> {
     if (busy || won != null) return;
     if (!puzzle.accepts(letters, widget.mode)) {
       setState(() => wrong = true);
+      unawaited(_haptics.miss());
       return;
     }
     setState(() => busy = true);
     try {
       final counted = await ladder.win(stars: 3);
-      await widget.state.set(draft, '');
+      unawaited(_haptics.win());
+      if (_personal) await widget.state.set(draft, '');
       if (mounted) setState(() => won = counted);
     } finally {
       if (mounted) setState(() => busy = false);
@@ -136,6 +146,7 @@ class _LetterGridState extends State<LetterGridScreen> {
   }
 
   void _next() {
+    if (GamePreset.isTransit || GamePreset.isWarmup) return;
     if (level == boards.length) {
       GameShell.leaveFrom(context);
       return;
@@ -226,6 +237,7 @@ class _LetterGridState extends State<LetterGridScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final alphabet = puzzle.words.join().split('').toSet().toList()..sort();
+    final guestWin = LevelResult.authoredBoardWin(context, ladder);
     return GameShell(
       title: linked ? L.t('linkedWordGridTitle') : L.t('honeycombWordTitle'),
       allowPause: started,
@@ -279,15 +291,19 @@ class _LetterGridState extends State<LetterGridScreen> {
         ),
       ),
       toolbar: won != null
-          ? LevelResult.rankedRound(
-              layout: GameOutcomeLayout.inline,
-              passed: true,
-              countedWin: won!,
-              playedLevel: level,
-              ladder: ladder,
-              next: _next,
-              nextLabel: level == boards.length ? L.t('done') : null,
-            )
+          ? GamePreset.isTransit
+                ? guestWin == null
+                      ? null
+                      : LevelResult.pendingBoard(authoredWin: guestWin)
+                : LevelResult.rankedRound(
+                    layout: GameOutcomeLayout.inline,
+                    passed: true,
+                    countedWin: won!,
+                    playedLevel: level,
+                    ladder: ladder,
+                    next: _next,
+                    nextLabel: level == boards.length ? L.t('done') : null,
+                  )
           : started
           ? Padding(
               padding: const EdgeInsets.all(12),

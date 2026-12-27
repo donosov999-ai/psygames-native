@@ -166,10 +166,7 @@ class HubTrailRoster {
   // These standalone native games have no guest task adapter yet. They stay
   // in the hub catalog, but must not become unplayable slots in a trail.
   static const _standaloneWithoutGuest = {
-    '/games/square-gardens',
     '/games/logical-fleet',
-    '/games/mobile-balance',
-    '/games/matchstick-math',
   };
   static bool _eligible(String route, String trailRoute) {
     final path = Uri.parse(route).path;

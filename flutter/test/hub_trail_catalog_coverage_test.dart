@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/languages/trail/words_steps.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
+import 'package:psygames_flutter/games/sudoku/rectangle_modes.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -38,6 +39,7 @@ String _game(String address) {
         '/games/counter',
         '/games/card-layout',
         '/games/pentomino',
+        '/games/matchstick-math',
       }.contains(uri.path)) {
     return '${uri.path}?mode=${Uri.encodeComponent(mode)}';
   }
@@ -152,7 +154,8 @@ void main() {
           },
           modeGroups: switch (hub) {
             '/games/spatial-hub' => spatialModeGroups,
-            '/games/counting-hub' => countingModeGroups,
+            '/games/counting-hub' => countingTrailModeGroups,
+            '/games/sudoku-hub' => const [rectangleModes],
             '/games/sorting-hub' => sortingCourseGroups,
             _ => const [],
           },

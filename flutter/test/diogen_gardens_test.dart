@@ -38,6 +38,40 @@ void main() {
     await LevelRules.load();
   });
 
+  test('the authored garden has one exact cover by squares', () {
+    final side = gardensBoard.size;
+    final clues = gardensBoard.clues;
+    final candidates = List.generate(side * side, (_) => <int>[]);
+    for (var edge = 1; edge <= side; edge++) {
+      for (var y = 0; y + edge <= side; y++) {
+        for (var x = 0; x + edge <= side; x++) {
+          final cells = [
+            for (var i = y; i < y + edge; i++)
+              for (var j = x; j < x + edge; j++) i * side + j,
+          ];
+          final labels = cells.where(clues.containsKey).toList();
+          if (labels.length != 1 || clues[labels.single] != cells.length)
+            continue;
+          final mask = cells.fold<int>(0, (bits, cell) => bits | 1 << cell);
+          for (final cell in cells) {
+            candidates[cell].add(mask);
+          }
+        }
+      }
+    }
+    int covers(int used) {
+      for (var cell = 0; cell < candidates.length; cell++) {
+        if (used & (1 << cell) != 0) continue;
+        return candidates[cell]
+            .where((square) => square & used == 0)
+            .fold<int>(0, (count, square) => count + covers(used | square));
+      }
+      return 1;
+    }
+
+    expect(covers(0), 1);
+  });
+
   testWidgets(
     'Square Gardens reuses Rectangles, rejects its non-square solution, and resumes',
     (t) async {
@@ -115,7 +149,9 @@ void main() {
             Offset((i % 5 + 1.25) * step, (i ~/ 5 + 1.25) * step) *
                 viewport.scale;
         final singleton = corners.$1 == corners.$2;
-        final pad = singleton ? Offset(step, step) * viewport.scale * .40 : Offset.zero;
+        final pad = singleton
+            ? Offset(step, step) * viewport.scale * .40
+            : Offset.zero;
         final from = at(corners.$1) - pad, to = at(corners.$2) + pad;
         final g = await t.startGesture(from);
         await g.moveTo((from + to) / 2);

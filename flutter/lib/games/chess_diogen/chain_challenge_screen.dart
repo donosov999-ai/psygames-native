@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -39,6 +41,7 @@ class ChainChallengeScreen extends StatefulWidget {
 }
 
 class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
+  late final _haptics = AppHaptics(widget.state);
   late final String _profile = widget.state.activeProfile;
   late ChainChallengeRound _round;
   late ResumeStore _resume;
@@ -157,12 +160,12 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
                 ),
               );
         if (!mounted || move == null || !_canEdit) return;
+        if (!_round.play(move)) return;
         setState(() {
-          if (_round.play(move)) {
-            _selected = null;
-            _save();
-          }
+          _selected = null;
+          _save();
         });
+        unawaited(_round.won ? _haptics.win() : _haptics.hit());
         return;
       }
     }
@@ -171,6 +174,9 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
           ? square
           : null;
     });
+    if (from != null && from != square && _selected == null) {
+      unawaited(_haptics.miss());
+    }
   }
 
   @override

@@ -1,4 +1,5 @@
 import '../../shell/hub_screen.dart';
+import '../matchstick_math/screen.dart' show matchstickRomanRoute;
 import '../sum_mixed/route.dart';
 
 const numberRunFreeRoute = '/games/number-run?runMode=free';
@@ -57,6 +58,26 @@ const countingModeGroups = [
     '/games/math-slider', // 02
     '/games/math-sprint', // 04
   ], nativeHomes: true),
+];
+
+// Both boards open through the matchstick setup; the trail selects a mode
+// directly and never presents the personal mode picker to a guest.
+const countingTrailModeGroups = [
+  ...countingModeGroups,
+  HubModeGroup(
+    'matchstickMath',
+    ['/games/matchstick-math', matchstickRomanRoute],
+    extras: [
+      HubCard(
+        route: matchstickRomanRoute,
+        icon: 'flash',
+        nameKey: 'matchstickRomanTitle',
+        descKey: 'matchstickMathDesc',
+        levelKey: 'matchstick_math_roman',
+        type: null,
+      ),
+    ],
+  ),
 ];
 
 final countingSections = [

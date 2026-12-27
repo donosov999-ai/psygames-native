@@ -97,6 +97,7 @@ const translations: Translations = {
   layoutHandRoyalFlush: { ru: "Роял-флеш", en: "Royal flush" },
   logicalFleet: { ru: "Логический морской бой", en: "Logical Battleships" },
   matchstickMath: { ru: "Арифметика со спичками", en: "Matchstick math" },
+  matchstickRomanTitle: { ru: "22 спички", en: "22 matches", es: "22 cerillas", de: "22 Streichhölzer", zh: "22 根火柴", hi: "22 तीलियाँ", pt: "22 fósforos", fr: "22 allumettes", it: "22 fiammiferi", ja: "22 本のマッチ棒", ko: "성냥개비 22개", ar: "٢٢ عود ثقاب" },
   mobileBalance: { ru: "Равновесие", en: "Balance Mobile" },
   numberTriplets: { ru: "Тройки чисел", en: "Number triplets" },
   oddWordTitle: { ru: "Лишнее слово", en: "Odd Word Out" },

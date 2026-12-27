@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../../shell/app_haptics.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/l10n.dart';
@@ -20,6 +22,8 @@ class WordLinksScreen extends StatefulWidget {
 }
 
 class _WordLinksScreenState extends State<WordLinksScreen> {
+  late final _haptics = AppHaptics(widget.state);
+  late final bool _personal;
   late final _language = wordPuzzleLocale(widget.state.language);
   late final LevelLadder ladder = LevelLadder(
     gameId: wordPuzzleProgressId('anagrams_links', _language),
@@ -40,13 +44,14 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
   @override
   void initState() {
     super.initState();
+    _personal = !GamePreset.isTransit && !GamePreset.isWarmup;
     _load();
   }
 
   Future<void> _load() async {
     await ladder.load();
     currentLevel = ladder.level;
-    started = GamePreset.autostart;
+    started = GamePreset.autostart || GamePreset.isTransit;
     _restore();
     if (mounted) setState(() => ready = true);
   }
@@ -57,7 +62,7 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
         i < puzzle.clueCount ? puzzle.words[i] : null,
     ];
     try {
-      final raw = widget.state.get(draftKey);
+      final raw = _personal ? widget.state.get(draftKey) : null;
       if (raw == null) return;
       final data = (jsonDecode(raw) as List).cast<String?>();
       final nonempty = data.whereType<String>().toList();
@@ -76,14 +81,17 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
   Future<void> _choose(String word) async {
     if (busy || completed != null) return;
     final at = placed.indexOf(word);
+    final empty = placed.indexOf(null);
+    if (at >= 0 ? at < puzzle.clueCount : empty < 0) return;
     setState(() {
       if (at >= puzzle.clueCount) {
         placed[at] = null;
-      } else if (at < 0) {
-        final empty = placed.indexOf(null);
-        if (empty >= 0) placed[empty] = word;
+      } else {
+        placed[empty] = word;
       }
     });
+    unawaited(_haptics.hit());
+    if (!_personal) return;
     await widget.state.set(draftKey, jsonEncode(placed));
   }
 
@@ -93,7 +101,8 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
     final played = currentLevel;
     final savedDraftKey = draftKey;
     final won = await ladder.win(stars: 3, mode: 'links');
-    await widget.state.set(savedDraftKey, '');
+    unawaited(_haptics.win());
+    if (_personal) await widget.state.set(savedDraftKey, '');
     if (mounted) {
       setState(() {
         counted = won;
@@ -104,6 +113,7 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
   }
 
   void _next() {
+    if (GamePreset.isTransit || GamePreset.isWarmup) return;
     if (completed == puzzles.length) {
       GameShell.leaveFrom(context);
       return;
@@ -120,6 +130,7 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
     if (!ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final guestWin = LevelResult.authoredBoardWin(context, ladder);
     return GameShell(
       title: L.t('anagramLinksTitle'),
       allowPause: started,
@@ -181,16 +192,20 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
         ),
       ),
       toolbar: completed != null
-          ? LevelResult.rankedRound(
-              layout: GameOutcomeLayout.inline,
-              passed: true,
-              countedWin: counted,
-              playedLevel: completed!,
-              ladder: ladder,
-              score: '',
-              nextLabel: completed == puzzles.length ? L.t('done') : null,
-              next: _next,
-            )
+          ? GamePreset.isTransit
+                ? guestWin == null
+                      ? null
+                      : LevelResult.pendingBoard(authoredWin: guestWin)
+                : LevelResult.rankedRound(
+                    layout: GameOutcomeLayout.inline,
+                    passed: true,
+                    countedWin: counted,
+                    playedLevel: completed!,
+                    ladder: ladder,
+                    score: '',
+                    nextLabel: completed == puzzles.length ? L.t('done') : null,
+                    next: _next,
+                  )
           : started
           ? Padding(
               padding: const EdgeInsets.all(12),

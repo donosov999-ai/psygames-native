@@ -233,6 +233,7 @@ const t: Record<string, string> = {
   "logicalFleetDesc": "İpuçlarını kullanarak gemileri yerleştirin.",
   "mobileBalanceDesc": "Ağırlıkları dağıtarak her kolu dengeleyin.",
   "matchstickMathDesc": "Kibritleri taşıyarak sayı şekilleri oluşturun.",
+  "matchstickRomanTitle": "22 kibrit çöpü",
   "numberTripletsDesc": "Satır ve sütun ipuçlarına göre birbirine değmeyen üçlüler yerleştirin.",
   "numberTripletsRules": "1–2–3 yerleştirmek için iki uca dokunun. Üçlüler köşeden bile birbirine değemez. Üstteki ve soldaki ipuçları dolu kareleri sayar; alttaki ve sağdaki ipuçları rakamların toplamını verir.",
   "numberTripletsLesson": "Üst sıranın sol ve sağ uçlarını seçin. 1–2–3 üç kareyi doldurur ve toplamı 6 eder.",
