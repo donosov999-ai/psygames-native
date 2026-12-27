@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'prime_combinations.dart';
 
@@ -22,7 +23,8 @@ class PrimeCombinationsScreen extends StatefulWidget {
       _PrimeCombinationsScreenState();
 }
 
-class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> with DiogenModalCourse<PrimeCombinationsScreen> {
+class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen>
+    with DiogenModalCourse<PrimeCombinationsScreen> {
   @override
   String get courseId => 'prime_combinations';
 
@@ -46,17 +48,19 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> with 
   void _update(String next) {
     editCourseBoard(() {
       _entries[_active] = next;
-      _result = null;
+      final numbers = _entries.map(int.tryParse).toList();
+      _result =
+          numbers.every(
+            (number) =>
+                number != null && number.abs() <= PrimeCombinations.inputLimit,
+          )
+          ? PrimeCombinations.generate(numbers.cast<int>())
+          : null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final parsed = _entries.map(int.tryParse).toList();
-    final ready = parsed.every(
-      (number) =>
-          number != null && number.abs() <= PrimeCombinations.inputLimit,
-    );
     final result = _result;
     final solved = result?.length == PrimeCombinations.maximum;
     final current = _entries[_active];
@@ -69,9 +73,13 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> with 
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -95,53 +103,32 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> with 
             ],
           ),
           const SizedBox(height: 8),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Wrap(
-              spacing: 5,
-              runSpacing: 4,
-              children: [
-                for (final digit in '0123456789'.split(''))
-                  OutlinedButton(
-                    key: ValueKey('prime-combinations-digit-$digit'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.all(7),
-                    ),
-                    onPressed: digits == 3
-                        ? null
-                        : () => _update('$current$digit'),
-                    child: Text(digit),
-                  ),
-                OutlinedButton(
-                  onPressed: () => _update(
-                    current.startsWith('-')
-                        ? current.substring(1)
-                        : '-$current',
-                  ),
-                  child: const Text('±'),
-                ),
-                IconButton(
-                  tooltip: L.t(
-                    'diogenUiCounterGrowthGridScreenDeleteLastSymbol',
-                  ),
-                  onPressed: current.isEmpty
-                      ? null
-                      : () => _update(current.substring(0, current.length - 1)),
-                  icon: const Icon(Icons.backspace_outlined),
-                ),
-              ],
-            ),
+          SudokuKeys(
+            values: sudokuDecimalDigits,
+            digitKey: sudokuDigitKeys('prime-combinations'),
+            enabled: !solved,
+            onDigit: (d) {
+              if (digits < 3) _update('$current$d');
+            },
+            onErase: () {
+              if (current.isNotEmpty) {
+                _update(current.substring(0, current.length - 1));
+              }
+            },
+            onPaint: (_) {},
           ),
-          const SizedBox(height: 8),
-          FilledButton(
-            key: const Key('prime-combinations-check'),
-            onPressed: ready
-                ? () => editCourseBoard(() {
-                    _result = PrimeCombinations.generate(parsed.cast<int>());
-                  })
-                : null,
-            child: Text(L.t('check')),
+          Center(
+            child: OutlinedButton(
+              key: const Key('prime-combinations-sign'),
+              onPressed: solved
+                  ? null
+                  : () => _update(
+                      current.startsWith('-')
+                          ? current.substring(1)
+                          : '-$current',
+                    ),
+              child: const Text('±'),
+            ),
           ),
           if (result != null) ...[
             const SizedBox(height: 8),

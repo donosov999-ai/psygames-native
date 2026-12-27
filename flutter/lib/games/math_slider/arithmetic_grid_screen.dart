@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'arithmetic_grid.dart';
 
@@ -21,7 +22,8 @@ class ArithmeticGridScreen extends StatefulWidget {
   State<ArithmeticGridScreen> createState() => _ArithmeticGridScreenState();
 }
 
-class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> with DiogenModalCourse<ArithmeticGridScreen> {
+class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
+    with DiogenModalCourse<ArithmeticGridScreen> {
   @override
   String get courseId => 'arithmetic_grid';
 
@@ -107,9 +109,13 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> with Diogen
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -176,32 +182,13 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> with Diogen
           ),
           const SizedBox(height: 8),
           if (!solved)
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              children: [
-                for (var value = 1; value <= 9; value++)
-                  OutlinedButton(
-                    key: ValueKey('arithmetic-grid-digit-$value'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.all(6),
-                    ),
-                    onPressed: selected == null
-                        ? null
-                        : () => editCourseBoard(() => _board.put(selected, value)),
-                    child: Text('$value'),
-                  ),
-                IconButton(
-                  tooltip: L.t(
-                    'diogenUiMathSliderArithmeticGridScreenEraseDigit',
-                  ),
-                  onPressed: selected == null
-                      ? null
-                      : () => editCourseBoard(() => _board.put(selected, null)),
-                  icon: const Icon(Icons.backspace_outlined),
-                ),
-              ],
+            SudokuKeys(
+              n: 9,
+              digitKey: sudokuDigitKeys('arithmetic-grid'),
+              enabled: selected != null,
+              onDigit: (d) => editCourseBoard(() => _board.put(selected!, d)),
+              onErase: () => editCourseBoard(() => _board.put(selected!, null)),
+              onPaint: (_) {},
             ),
           if (solved)
             Text(

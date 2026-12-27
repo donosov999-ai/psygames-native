@@ -115,11 +115,8 @@ void main() {
       for (final (cell, kind) in answer(level).indexed) {
         if (kind != 0) await pickAndPlace(t, cell, kind);
       }
-      final check = find.byKey(const Key('diogen-check')).hitTestable();
-      await t.tap(check.first);
-      await t.tap(check.first);
       await t.pumpAndSettle();
-      expect(check, findsNothing);
+      expect(find.byKey(const Key('diogen-check')), findsNothing);
       expect(results, [true]);
       expect(await store.readStars(DiogenGame.coloredMines.gameId), {1: 1});
       expect(resume.peek(), before);
@@ -152,8 +149,8 @@ void main() {
       for (final (cell, kind) in answer(1).indexed) {
         if (kind != 0 && cell != 9) await pickAndPlace(t, cell, kind);
       }
-      await t.tap(find.byKey(const Key('diogen-check')).hitTestable().first);
       await t.pumpAndSettle();
+      expect(find.byKey(const Key('diogen-check')), findsNothing);
       expect(
         await SharedLevelStore(state).readStars(DiogenGame.coloredMines.gameId),
         {1: 3},

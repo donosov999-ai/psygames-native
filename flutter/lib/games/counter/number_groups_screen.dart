@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'number_groups.dart';
 
@@ -29,9 +30,12 @@ class NumberGroupsScreen extends StatefulWidget {
   State<NumberGroupsScreen> createState() => _NumberGroupsScreenState();
 }
 
-class _NumberGroupsScreenState extends State<NumberGroupsScreen> with DiogenModalCourse<NumberGroupsScreen> {
+class _NumberGroupsScreenState extends State<NumberGroupsScreen>
+    with DiogenModalCourse<NumberGroupsScreen> {
   @override
-  String get courseId => widget.layout == GroupLayout.hexagons ? 'number_groups_hex' : 'number_groups_polygons';
+  String get courseId => widget.layout == GroupLayout.hexagons
+      ? 'number_groups_hex'
+      : 'number_groups_polygons';
 
   @override
   int get courseLevelCount => NumberGroups.stages(widget.layout).length;
@@ -67,9 +71,13 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen> with DiogenModa
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -170,30 +178,13 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen> with DiogenModa
             },
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 5,
-            runSpacing: 4,
-            children: [
-              for (var digit = 1; digit <= 9; digit++)
-                OutlinedButton(
-                  key: ValueKey('groups-digit-$digit'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.all(7),
-                  ),
-                  onPressed: _selected == null
-                      ? null
-                      : () => editCourseBoard(() => _values[_selected!] = digit),
-                  child: Text('$digit'),
-                ),
-              IconButton(
-                tooltip: L.t('diogenUiCounterNumberGroupsScreenClearDigit'),
-                onPressed: _selected == null || _values[_selected!] == null
-                    ? null
-                    : () => editCourseBoard(() => _values[_selected!] = null),
-                icon: const Icon(Icons.backspace_outlined),
-              ),
-            ],
+          SudokuKeys(
+            n: 9,
+            enabled: _selected != null && !solved,
+            digitKey: sudokuDigitKeys('groups'),
+            onDigit: (d) => editCourseBoard(() => _values[_selected!] = d),
+            onErase: () => editCourseBoard(() => _values[_selected!] = null),
+            onPaint: (_) {},
           ),
           const SizedBox(height: 8),
           Semantics(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'number_star.dart';
 
@@ -20,7 +21,8 @@ class NumberStarScreen extends StatefulWidget {
   State<NumberStarScreen> createState() => _NumberStarScreenState();
 }
 
-class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCourse<NumberStarScreen> {
+class _NumberStarScreenState extends State<NumberStarScreen>
+    with DiogenModalCourse<NumberStarScreen> {
   @override
   String get courseId => 'number_star';
 
@@ -39,12 +41,77 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
   var _index = 0;
   late var _board = NumberStar.board(_index);
   int? _selected;
+  int? _pending;
+  int? _wrongCell;
   int? _inspectedLine;
 
   void _reset() {
     _board = NumberStar.board(_index);
     _selected = null;
+    _pending = null;
+    _wrongCell = null;
     _inspectedLine = null;
+  }
+
+  bool _canPut(int cell, int number) =>
+      number >= 1 &&
+      number <= NumberStar.cellCount &&
+      (!_board.isUsed(number) || _board.valueAt(cell) == number);
+
+  bool _wouldSolve(int cell, int number) {
+    if (!_canPut(cell, number)) return false;
+    return NumberStar.lines.indexed.every((line) {
+      var sum = 0;
+      for (final i in line.$2) {
+        final value = i == cell ? number : _board.valueAt(i);
+        if (value == null) return false;
+        sum += value;
+      }
+      return sum == _board.targets[line.$1];
+    });
+  }
+
+  void _commitNumber(int cell, int? number) {
+    if (number != null && !_canPut(cell, number)) {
+      setState(() {
+        _pending = null;
+        _wrongCell = cell;
+      });
+      return;
+    }
+    editCourseBoard(() {
+      _pending = null;
+      _wrongCell = null;
+      _board.put(cell, number);
+    });
+  }
+
+  void _selectNumberCell(int cell) {
+    if (_selected case final previous?) {
+      if (_pending case final draft?) _commitNumber(previous, draft);
+    }
+    if (!_board.solved && !_board.given.containsKey(cell)) {
+      setState(() => _selected = cell);
+    }
+  }
+
+  void _typeDigit(int digit) {
+    final cell = _selected;
+    if (cell == null) return;
+    if (_pending case final prefix?) {
+      _commitNumber(cell, prefix * 10 + digit);
+      return;
+    }
+    if (digit == 1 &&
+        !_wouldSolve(cell, 1) &&
+        [10, 11, 12].any((number) => _canPut(cell, number))) {
+      setState(() {
+        _pending = 1;
+        _wrongCell = null;
+      });
+    } else {
+      _commitNumber(cell, digit);
+    }
   }
 
   static const _position = [
@@ -86,7 +153,9 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
                 height: height,
                 child: Builder(
                   builder: (context) {
-                    final value = _board.valueAt(index);
+                    final value = _selected == index && _pending != null
+                        ? _pending
+                        : _board.valueAt(index);
                     final fixed = _board.given.containsKey(index);
                     final highlighted =
                         inspected != null &&
@@ -101,7 +170,9 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
                         selected: selected,
                         readOnly: fixed,
                         child: Material(
-                          color: selected
+                          color: _wrongCell == index
+                              ? colors.errorContainer
+                              : selected
                               ? colors.primaryContainer
                               : highlighted
                               ? colors.tertiaryContainer
@@ -112,7 +183,7 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
                             key: ValueKey('number-star-cell-$index'),
                             onTap: solved || fixed
                                 ? null
-                                : () => setState(() => _selected = index),
+                                : () => _selectNumberCell(index),
                             child: CustomPaint(
                               foregroundPainter: _TriangleBorder(
                                 _Triangle(down),
@@ -173,6 +244,8 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
                             ? colors.tertiaryContainer
                             : _board.lineCorrect(index)
                             ? colors.primaryContainer
+                            : _board.lineTotal(index) != null
+                            ? colors.errorContainer
                             : null,
                       ),
                       onPressed: () => setState(() {
@@ -209,9 +282,13 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(12),
@@ -239,35 +316,19 @@ class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCou
               textAlign: TextAlign.center,
             ),
           if (!solved)
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (var value = 1; value <= NumberStar.cellCount; value++)
-                  OutlinedButton(
-                    key: ValueKey('number-star-digit-$value'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.all(4),
-                    ),
-                    onPressed: selected == null || _board.isUsed(value)
-                        ? null
-                        : () => editCourseBoard(() {
-                            _board.put(selected, value);
-                            _selected = null;
-                          }),
-                    child: Text('$value'),
-                  ),
-                IconButton(
-                  tooltip: L.t('diogenUiCounterNumberStarScreenEraseNumber'),
-                  onPressed:
-                      selected != null && _board.valueAt(selected) != null
-                      ? () => setState(() => _board.put(selected, null))
-                      : null,
-                  icon: const Icon(Icons.backspace_outlined),
-                ),
-              ],
+            SudokuKeys(
+              values: sudokuDecimalDigits,
+              digitKey: sudokuDigitKeys('number-star'),
+              enabled: selected != null,
+              onDigit: _typeDigit,
+              onErase: () {
+                if (_pending != null) {
+                  setState(() => _pending = null);
+                } else if (selected != null) {
+                  _commitNumber(selected, null);
+                }
+              },
+              onPaint: (_) {},
             ),
           if (solved)
             Semantics(

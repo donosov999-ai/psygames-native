@@ -427,6 +427,17 @@ void main() {
     testWidgets('учебка (шапочка → урок): $route', (t) async {
       expect(buildable, isTrue, reason: '$route: нет нативного экрана');
       final state = await boot(t);
+      if (route == '/games/breathing') {
+        // The lesson still opens and renders normally. The widget runner has
+        // no native audio engine to dispose during just_audio initialization.
+        const audio = MethodChannel('com.ryanheise.just_audio.methods');
+        final messenger = t.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(audio, (call) async {
+          if (call.method == 'disposeAllPlayers') return <String, Object>{};
+          throw MissingPluginException('Unexpected audio call: ${call.method}');
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
+      }
       // Адрес игры не выставляем: с ним всплывает первое знакомство и закрывает шапку.
       // Без адреса каркас берёт режим, объявленный игрой (полный экран у раннера).
       GameScreenMode.debugReset();

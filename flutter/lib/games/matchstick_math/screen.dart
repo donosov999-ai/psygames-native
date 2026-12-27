@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -14,6 +13,7 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/shared_level_store.dart';
 import '../diogen/ranked_board.dart';
+import '../sudoku/keypad.dart';
 import 'glyphs.dart';
 import 'model.dart';
 
@@ -43,7 +43,6 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
   late MatchEquation _equation;
   MatchSlot? _selected;
   var _number = '';
-  int _form = 0;
 
   String get _rule =>
       _roman ? L.t('matchstickRomanRule') : L.t('matchstickEquationRule');
@@ -143,7 +142,6 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         ..addAll(moves);
       _selected = null;
       _number = number;
-      _form++;
       _playing = true;
     });
   }
@@ -419,6 +417,21 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     );
   }
 
+  void _editRoman(String text) {
+    if (solvesTwentyTwo(int.tryParse(_number) ?? 0) || text == _number) return;
+    setState(() => _number = text);
+    if (solvesTwentyTwo(int.tryParse(text) ?? 0)) {
+      unawaited(_finish());
+    } else {
+      _course!.save(_level, text.isEmpty ? null : text);
+      if (text.length == 4) {
+        unawaited(_course!.completion.rejectBoard());
+      } else {
+        _course!.completion.editAccepted();
+      }
+    }
+  }
+
   List<Widget> _romanMode(BuildContext context) {
     final value = int.tryParse(_number) ?? 0;
     final notation = _number.length == 4 ? romanNumber(value) : '';
@@ -430,28 +443,12 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     return [
       Text(_rule),
       const SizedBox(height: 12),
-      TextFormField(
-        key: ValueKey('matchstick-roman-number-$_form'),
-        initialValue: _number,
-        keyboardType: TextInputType.number,
-        maxLength: 4,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(labelText: L.t('matchstickNumber')),
-        readOnly: solved,
-        onChanged: (text) {
-          setState(() => _number = text);
-          if (solvesTwentyTwo(int.tryParse(text) ?? 0)) {
-            FocusScope.of(context).unfocus();
-            unawaited(_finish());
-          } else {
-            _course!.save(_level, text.isEmpty ? null : text);
-            if (text.length == 4) {
-              unawaited(_course!.completion.rejectBoard());
-            } else {
-              _course!.completion.editAccepted();
-            }
-          }
-        },
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          "${L.t('matchstickNumber')}: ${_number.isEmpty ? '—' : _number}",
+          key: const Key('matchstick-roman-number'),
+        ),
       ),
       _notation(
         context,
@@ -474,6 +471,21 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         notation.isEmpty ? null : romanMatches(notation),
         romanMatchStrokes,
       ),
+      if (!solved)
+        SudokuKeys(
+          values: sudokuDecimalDigits,
+          onDigit: (digit) {
+            if (_number.length < 4 && (_number.isNotEmpty || digit != 0)) {
+              _editRoman('$_number$digit');
+            }
+          },
+          onErase: () {
+            if (_number.isNotEmpty) {
+              _editRoman(_number.substring(0, _number.length - 1));
+            }
+          },
+          onPaint: (_) {},
+        ),
       if (solved) Text(L.t('matchstickRomanSolved')),
       ExpansionTile(
         tilePadding: EdgeInsets.zero,

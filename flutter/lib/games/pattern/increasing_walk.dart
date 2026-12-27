@@ -37,8 +37,11 @@ class IncreasingWalk {
     return true;
   }
 
-  void setDigit(int cell, int digit) {
-    if (cell < 0 || cell >= digits.length || digit < 0 || digit > 9) return;
+  void setDigit(int cell, int? digit) {
+    if (cell < 0 ||
+        cell >= digits.length ||
+        (digit != null && (digit < 0 || digit > 9)))
+      return;
     digits[cell] = digit;
     _path.clear();
   }

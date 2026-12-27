@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'increasing_walk.dart';
 
@@ -21,7 +22,8 @@ class IncreasingWalkScreen extends StatefulWidget {
   State<IncreasingWalkScreen> createState() => _IncreasingWalkScreenState();
 }
 
-class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> with DiogenModalCourse<IncreasingWalkScreen> {
+class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
+    with DiogenModalCourse<IncreasingWalkScreen> {
   @override
   String get courseId => 'increasing_walk';
 
@@ -55,9 +57,13 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> with Diogen
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -84,23 +90,14 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> with Diogen
           ),
           const SizedBox(height: 8),
           if (_editing) ...[
-            Wrap(
-              spacing: 5,
-              runSpacing: 4,
-              children: [
-                for (var digit = 0; digit <= 9; digit++)
-                  OutlinedButton(
-                    key: ValueKey('walk-digit-$digit'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.all(7),
-                    ),
-                    onPressed: () => editCourseBoard(() {
-                      _round.setDigit(_selected, digit);
-                    }),
-                    child: Text('$digit'),
-                  ),
-              ],
+            SudokuKeys(
+              values: sudokuDecimalDigits,
+              digitKey: sudokuDigitKeys('walk'),
+              onDigit: (d) =>
+                  editCourseBoard(() => _round.setDigit(_selected, d)),
+              onErase: () =>
+                  editCourseBoard(() => _round.setDigit(_selected, null)),
+              onPaint: (_) {},
             ),
             FilledButton(
               key: const Key('walk-start'),
@@ -112,9 +109,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> with Diogen
               ),
             ),
           ] else ...[
-            Text(
-              '${L.t('pairsCount')} ${numbers.length}/${_round.goal}',
-            ),
+            Text('${L.t('pairsCount')} ${numbers.length}/${_round.goal}'),
             Text(
               [
                 ...numbers.map((value) => value.toString().padLeft(2, '0')),

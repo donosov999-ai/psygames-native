@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import 'boards.dart' show SegmentDigit;
 import 'modal_course.dart';
 import 'robot_calculator.dart' show sevenSegments;
@@ -10,8 +11,7 @@ import 'segment_multiplication.dart';
 class SegmentMultiplicationScreen extends StatefulWidget {
   const SegmentMultiplicationScreen({super.key});
 
-  static String get title =>
-      L.t('lr_math_sprint_mult_title');
+  static String get title => L.t('lr_math_sprint_mult_title');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -46,6 +46,9 @@ class _SegmentMultiplicationScreenState
   int get courseLevelCount => SegmentMultiplication.puzzles.length;
 
   @override
+  bool get courseBoardSolved => _checked == true;
+
+  @override
   void resetCourseBoard(int index) {
     _stage = index;
     _digits = _blank();
@@ -56,10 +59,11 @@ class _SegmentMultiplicationScreenState
   void _edit(int? digit) {
     if (!courseReady || _checked == true) return;
     final (row, col) = _active;
-    if (_digits[row][col] != digit) courseEditAccepted();
-    setState(() {
+    editCourseBoard(() {
       _digits[row][col] = digit;
-      _checked = null;
+      _checked = _digits.every((row) => row.every((digit) => digit != null))
+          ? _board.solves(_digits)
+          : null;
       if (digit == null) return;
       if (col + 1 < _digits[row].length) {
         _active = (row, col + 1);
@@ -79,9 +83,13 @@ class _SegmentMultiplicationScreenState
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -135,41 +143,13 @@ class _SegmentMultiplicationScreenState
               ),
             ),
           ),
-          Wrap(
-            spacing: 5,
-            runSpacing: 4,
-            children: [
-              for (var digit = 0; digit <= 9; digit++)
-                OutlinedButton(
-                  key: ValueKey('segment-times-digit-$digit'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.all(7),
-                  ),
-                  onPressed: () => _edit(digit),
-                  child: Text('$digit'),
-                ),
-              IconButton(
-                tooltip: L.t(
-                  'diogenUiCounterNumberGroupsScreenClearDigit',
-                ),
-                onPressed: () => _edit(null),
-                icon: const Icon(Icons.backspace_outlined),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          FilledButton(
-            key: const Key('segment-times-check'),
-            onPressed:
-                courseReady && _checked != true &&
-                    _digits.every((row) => row.every((digit) => digit != null))
-                ? () async {
-                    setState(() => _checked = board.solves(_digits));
-                    if (_checked == true) await confirmCourseWin();
-                  }
-                : null,
-            child: Text(L.t('check')),
+          SudokuKeys(
+            values: sudokuDecimalDigits,
+            digitKey: sudokuDigitKeys('segment-times'),
+            enabled: courseReady && check != true,
+            onDigit: _edit,
+            onErase: () => _edit(null),
+            onPaint: (_) {},
           ),
           if (check != null)
             Semantics(

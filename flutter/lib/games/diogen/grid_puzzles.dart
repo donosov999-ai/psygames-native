@@ -104,6 +104,16 @@ class MinePuzzle {
   final int n;
   final Map<int, MineClue> clues;
 
+  bool conflictsAt(int cell, List<int> cells) {
+    if (cells[cell] != 1 && cells[cell] != 2) return false;
+    return clues.entries.any((entry) {
+      final around = adjacent(entry.key, n, diagonal: true);
+      return around.contains(cell) &&
+          (around.where((i) => cells[i] == 1).length > entry.value.a ||
+              around.where((i) => cells[i] == 2).length > entry.value.b);
+    });
+  }
+
   bool won(List<int> cells) {
     if (cells.length != n * n ||
         cells.any((v) => v < 0 || v > 2) ||

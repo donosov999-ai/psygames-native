@@ -662,13 +662,11 @@ Future<void> play(
     case DiogenGame.calculator:
       final inputs = firstPart ? [0] : [1, 2];
       for (final i in inputs) {
-        await t.enterText(
-          find.byKey(Key('diogen-number-$i')),
-          ['80', '15', '1200'][i],
-        );
-        await t.pump();
+        await tap(t, 'diogen-calculator-row-$i');
+        for (final digit in ['80', '15', '1200'][i].split('')) {
+          await tap(t, 'digit$digit');
+        }
       }
-      FocusManager.instance.primaryFocus?.unfocus();
       await t.pump(const Duration(milliseconds: 400));
     case DiogenGame.rollingMaze:
       for (final i in firstPart ? mazeAnswer.take(1) : mazeAnswer.skip(1)) {
@@ -703,12 +701,7 @@ Future<void> play(
         await tap(t, 'digit${model.solution[r][c]}');
       }
   }
-  if (!firstPart &&
-      [
-        DiogenGame.coloredMines,
-        DiogenGame.calculator,
-        DiogenGame.rollingMaze,
-      ].contains(game)) {
+  if (!firstPart && game == DiogenGame.rollingMaze) {
     await tap(t, 'diogen-check');
   }
 }

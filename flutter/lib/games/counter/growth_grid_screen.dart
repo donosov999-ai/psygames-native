@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'growth_grid.dart';
 
@@ -20,7 +21,8 @@ class GrowthGridScreen extends StatefulWidget {
   State<GrowthGridScreen> createState() => _GrowthGridScreenState();
 }
 
-class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCourse<GrowthGridScreen> {
+class _GrowthGridScreenState extends State<GrowthGridScreen>
+    with DiogenModalCourse<GrowthGridScreen> {
   @override
   String get courseId => 'growth_grid';
 
@@ -28,7 +30,10 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCou
   int get courseLevelCount => GrowthGrid.stages.length;
 
   @override
-  bool get courseBoardSolved => GrowthGrid.stages[_stage].solves([for (final (i, draft) in _drafts.indexed) GrowthGrid.stages[_stage].givens[i] ?? int.tryParse(draft)]);
+  bool get courseBoardSolved => GrowthGrid.stages[_stage].solves([
+    for (final (i, draft) in _drafts.indexed)
+      GrowthGrid.stages[_stage].givens[i] ?? int.tryParse(draft),
+  ]);
 
   @override
   void resetCourseBoard(int index) {
@@ -37,14 +42,16 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCou
 
   var _stage = 0;
   var _selected = 1;
+  int? _typingCell;
   final _drafts = List.filled(16, '');
 
   void _selectStage(int index) {
-      _stage = index;
-      _drafts.fillRange(0, _drafts.length, '');
-      _selected = _drafts.asMap().keys.firstWhere(
-        (cell) => !GrowthGrid.stages[index].givens.containsKey(cell),
-      );
+    _stage = index;
+    _typingCell = null;
+    _drafts.fillRange(0, _drafts.length, '');
+    _selected = _drafts.asMap().keys.firstWhere(
+      (cell) => !GrowthGrid.stages[index].givens.containsKey(cell),
+    );
   }
 
   @override
@@ -63,9 +70,13 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCou
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -99,38 +110,30 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCou
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 5,
-            runSpacing: 4,
-            children: [
-              for (final digit in '0123456789'.split(''))
-                OutlinedButton(
-                  key: ValueKey('growth-digit-$digit'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.all(7),
-                  ),
-                  onPressed:
-                      active.length == 4 || (active.isEmpty && digit == '0')
-                      ? null
-                      : () => editCourseBoard(
-                          () => _drafts[_selected] = '$active$digit',
-                        ),
-                  child: Text(digit),
-                ),
-              IconButton(
-                tooltip: L.t('diogenUiCounterGrowthGridScreenDeleteLastSymbol'),
-                onPressed: active.isEmpty
-                    ? null
-                    : () => editCourseBoard(() {
-                        _drafts[_selected] = active.substring(
-                          0,
-                          active.length - 1,
-                        );
-                      }),
-                icon: const Icon(Icons.backspace_outlined),
-              ),
-            ],
+          SudokuKeys(
+            values: sudokuDecimalDigits,
+            digitKey: sudokuDigitKeys('growth'),
+            enabled: !solved,
+            onDigit: (d) {
+              final prefix = _typingCell == _selected ? active : '';
+              if (prefix.length < 4 && (prefix.isNotEmpty || d != 0)) {
+                editCourseBoard(() {
+                  final next = '$prefix$d';
+                  _drafts[_selected] = next;
+                  _typingCell = next.length == 4 ? null : _selected;
+                });
+              }
+            },
+            onErase: () {
+              if (active.isNotEmpty) {
+                editCourseBoard(() {
+                  _drafts[_selected] = _typingCell == _selected
+                      ? active.substring(0, active.length - 1)
+                      : '';
+                });
+              }
+            },
+            onPaint: (_) {},
           ),
           if (complete)
             Semantics(
@@ -174,7 +177,10 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCou
           child: OutlinedButton(
             key: ValueKey('growth-cell-$index'),
             onPressed: given == null
-                ? () => setState(() => _selected = index)
+                ? () => setState(() {
+                    _selected = index;
+                    _typingCell = null;
+                  })
                 : null,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.all(3),

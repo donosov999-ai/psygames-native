@@ -13,6 +13,15 @@ import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> typeRoman(WidgetTester tester, String digits) async {
+  for (final digit in digits.split('')) {
+    final key = find.byKey(Key('digit$digit'));
+    await tester.ensureVisible(key);
+    await tester.tap(key);
+    await tester.pump();
+  }
+}
+
 void main() {
   test(
     'each match equation has exactly one target within three relocations',
@@ -106,16 +115,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('matchstick-start')));
     await tester.pumpAndSettle();
-    final field = find.byType(TextFormField);
-    await tester.ensureVisible(field);
-    await tester.enterText(field, '2390');
+    expect(find.byType(TextFormField), findsNothing);
+    await typeRoman(tester, '2390');
     await tester.pumpAndSettle();
     expect(find.text('Both forms need 22 matches'), findsNothing);
     expect(
       ResumeStore(state, 'matchstick_math_roman', 1).peek()?['board'],
       '2390',
     );
-    await tester.enterText(field, '2003');
+    final erase = find.byKey(const Key('erase'));
+    await tester.ensureVisible(erase);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(erase);
+      await tester.pump();
+    }
+    await typeRoman(tester, '2003');
     for (var i = 0; i < 6 && find.byType(LevelResult).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -178,9 +192,7 @@ void main() {
     expect(find.byKey(const Key('matchstick-start')), findsNothing);
     final outcomes = <bool>[];
     LevelLadder.onOutcome = (won, tutorial) => outcomes.add(won && !tutorial);
-    final field = find.byType(TextFormField);
-    await tester.ensureVisible(field);
-    await tester.enterText(field, '2003');
+    await typeRoman(tester, '2003');
     await tester.pump();
     expect(outcomes, [true]);
     expect(

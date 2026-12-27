@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/app_haptics.dart';
@@ -95,7 +94,6 @@ class _DiogenScreenState extends State<DiogenScreen>
     store: _store,
     maxLevel: _count,
   );
-  late final _inputs = List.generate(3, (_) => TextEditingController());
   int _level = 1, _selected = -1, _mark = 1, _robotFrame = 0, _mazeFrame = 0;
   bool _ready = false, _won = false, _writingWin = false;
   bool _pairing = false, _pencil = false, _running = false;
@@ -151,9 +149,6 @@ class _DiogenScreenState extends State<DiogenScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _robotTimer?.cancel();
-    for (final input in _inputs) {
-      input.dispose();
-    }
     super.dispose();
   }
 
@@ -185,16 +180,13 @@ class _DiogenScreenState extends State<DiogenScreen>
     _marks = List.filled(_pencilSize == 0 ? 0 : _values.length, 0);
     _undos.clear();
     _logicNumberDraft = null;
-    _selected = -1;
+    _selected = game == DiogenGame.calculator ? 0 : -1;
     _mark = 1;
     _robotFrame = _mazeFrame = 0;
     _mazePath = null;
     _won = _writingWin = _pencil = _running = false;
     _pairing = game == DiogenGame.stripMagnets;
     _feedback = null;
-    for (final input in _inputs) {
-      input.clear();
-    }
   }
 
   List<int>? _ints(Object? value) =>
@@ -261,11 +253,6 @@ class _DiogenScreenState extends State<DiogenScreen>
     _values = values;
     _mates = mates;
     _marks = marks;
-    if (game == DiogenGame.calculator) {
-      for (final (i, controller) in _inputs.indexed) {
-        controller.text = _values[i] == 0 ? '' : '${_values[i]}';
-      }
-    }
     if (game == DiogenGame.robot) {
       final frame = data?['frame'];
       _robotFrame = frame is int
@@ -379,7 +366,9 @@ class _DiogenScreenState extends State<DiogenScreen>
       widget.logicGame != null ||
       _numbers != null ||
       game == DiogenGame.tentPairs ||
-      game == DiogenGame.stripMagnets;
+      game == DiogenGame.stripMagnets ||
+      game == DiogenGame.coloredMines ||
+      game == DiogenGame.calculator;
 
   void _confirmSolvedBoard({bool complete = false}) {
     if (_solved) {
@@ -516,7 +505,11 @@ class _DiogenScreenState extends State<DiogenScreen>
         );
       case DiogenGame.coloredMines:
         if (_mineDeal.clues.containsKey(i)) return;
-        _edit(() => _values[i] = _values[i] == _mark ? 0 : _mark);
+        _edit(
+          () => _values[i] = _values[i] == _mark ? 0 : _mark,
+          mistake: () => _mineDeal.conflictsAt(i, _values),
+        );
+        _confirmSolvedBoard();
       case DiogenGame.stripMagnets:
         if (!_pairing) {
           if (i == _magnet.givenNeutral) return;
@@ -1047,6 +1040,31 @@ class _DiogenScreenState extends State<DiogenScreen>
   Widget _robotBoard() =>
       DiogenRobotField(puzzle: _robot, commands: _values, frame: _robotFrame);
 
+  int _calculatorPlaces(int i) =>
+      calculators[_level - 1].rows[i].where((mask) => mask != 0).length;
+
+  void _calculatorInput(int? digit) {
+    if (_selected < 0 || _won || _writingWin) return;
+    final line = _selected;
+    final current = _values[line];
+    final places = _calculatorPlaces(line);
+    if (digit != null &&
+        ((digit == 0 && current == 0) ||
+            (current != 0 && '$current'.length >= places)))
+      return;
+    final next = digit == null
+        ? ('$current'.length >= places ? 0 : current ~/ 10)
+        : current * 10 + digit;
+    if (next == current) return;
+    _edit(() => _values[line] = next);
+    _confirmSolvedBoard(
+      complete: _values.indexed.every(
+        (entry) =>
+            entry.$2 > 0 && '${entry.$2}'.length == _calculatorPlaces(entry.$1),
+      ),
+    );
+  }
+
   Widget _calculatorBoard() => Center(
     child: SingleChildScrollView(
       child: Padding(
@@ -1070,22 +1088,28 @@ class _DiogenScreenState extends State<DiogenScreen>
                     Flexible(
                       child: SizedBox(
                         width: 102,
-                        child: TextField(
-                          key: Key('diogen-number-$i'),
-                          controller: _inputs[i],
-                          keyboardType: TextInputType.number,
-                          maxLength: 4,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          readOnly: _won || _writingWin,
-                          decoration: const InputDecoration(counterText: ''),
-                          onChanged: (s) {
-                            final value = int.tryParse(s) ?? 0;
-                            if (_values[i] != value) unawaited(_haptics.hit());
-                            _values[i] = value;
-                            _saveMove();
-                          },
+                        child: Semantics(
+                          selected: _selected == i,
+                          label: "${L.t('matchstickNumber')} ${i + 1}",
+                          child: OutlinedButton(
+                            key: ValueKey('diogen-calculator-row-$i'),
+                            onPressed: _won || _writingWin
+                                ? null
+                                : () => _select(i),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              backgroundColor: _selected == i
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer
+                                  : null,
+                            ),
+                            child: Text(
+                              _values[i] == 0 ? '—' : '${_values[i]}',
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1106,14 +1130,23 @@ class _DiogenScreenState extends State<DiogenScreen>
     onTap: _select,
   );
 
-  Widget _checkButton() => FilledButton(
+  Widget _runMazeButton() => FilledButton(
     key: const Key('diogen-check'),
     onPressed: _writingWin ? null : _check,
-    child: Text(L.t('check')),
+    child: Text(L.t('diogenRun')),
   );
 
   Widget _controls() {
     if (_logic case final puzzle?) return _logicControls(puzzle);
+    if (game == DiogenGame.calculator) {
+      return SudokuKeys(
+        values: sudokuDecimalDigits,
+        enabled: _selected >= 0 && !_won && !_writingWin,
+        onDigit: _calculatorInput,
+        onErase: () => _calculatorInput(null),
+        onPaint: (_) {},
+      );
+    }
     if (_numbers case final game?) {
       return SudokuKeys(
         n: game.n,
@@ -1191,7 +1224,7 @@ class _DiogenScreenState extends State<DiogenScreen>
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           ...controls,
-          if (!_automaticWin && game != DiogenGame.robot) _checkButton(),
+          if (game == DiogenGame.rollingMaze) _runMazeButton(),
         ],
       ),
     );

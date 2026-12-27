@@ -127,7 +127,13 @@ void main() {
       for (final (cell, value) in solutions.first.indexed) {
         if (!board.given.containsKey(cell)) {
           await tapKey('number-star-cell-$cell');
-          await tapKey('number-star-digit-$value');
+          for (final digit in '$value'.split('')) {
+            await tapKey('number-star-digit-$digit');
+          }
+          if (value == 1 &&
+              find.byKey(const Key('number-star-solved')).evaluate().isEmpty) {
+            await tapKey('number-star-cell-$cell');
+          }
         }
       }
       expect(find.byKey(const Key('number-star-solved')), findsOneWidget);

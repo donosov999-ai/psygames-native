@@ -53,7 +53,7 @@ final class AuthoredAnagramBank {
     final validNativeWord = RegExp('^[$nativeLetters]+\$', unicode: true);
     bool validWord(String word) {
       if (locale == 'en') return RegExp(r'^[A-Z]+$').hasMatch(word);
-      if (locale == 'ru') return RegExp(r'^[А-ЯЁ]+$').hasMatch(word);
+      if (locale == 'ru') return RegExp(r'^[\u0410-\u042F\u0401]+$').hasMatch(word);
       return validNativeWord.hasMatch(word) &&
           RegExp(r'\p{L}', unicode: true).hasMatch(word);
     }
