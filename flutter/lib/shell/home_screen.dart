@@ -16,6 +16,7 @@ import 'collection_model.dart' show hexOf;
 import 'feedback_fab.dart' show FabRules;
 import 'game_colors.dart';
 import 'home_inputs.dart';
+import 'hub_art.dart';
 import 'home_model.dart';
 import 'l10n.dart';
 import 'ion_icon.dart';
@@ -1711,7 +1712,7 @@ class _HeroCard extends StatelessWidget {
                   if (asset != null)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.asset('$asset', width: 30, height: 30, fit: BoxFit.cover),
+                      child: HubArt.atNight(context, Image.asset('$asset', width: 30, height: 30, fit: BoxFit.cover)),
                     )
                   else if (image != null)
                     ClipRRect(
@@ -2044,7 +2045,7 @@ class _AuroraMiniTile extends StatelessWidget {
                   child: asset != null
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: Image.asset('$asset', width: 42, height: 42, fit: BoxFit.cover),
+                          child: HubArt.atNight(context, Image.asset('$asset', width: 42, height: 42, fit: BoxFit.cover)),
                         )
                       : practiceIcon != null
                       ? Image.asset('assets/aurora_game_chrome/home_icons_approved/$practiceIcon.png', width: 42, height: 42, fit: BoxFit.contain)

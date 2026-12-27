@@ -14,4 +14,6 @@
   reusable render-node pool. No upstream source, graphics, or audio copied.
 - Bird, spacecraft, asteroids, targets and star field are original procedural
   geometry. The app uses its already bundled Flutter Scene renderer.
-- cover.webp — кадр собственной сцены «Словарь SRS · 3D-забег» с iPhone-симулятора, 26.12.2026.
+- `tiles/*.webp` — 13 обложек карточек «3D-забеги», по одной на хаб, имя файла = `RunnerHub.id`.
+  Нарисованы для PsyGames 26.12.2026 (светлая «Аврора»), переданы архивом `runner-hub-tiles-13.zip`.
+  «Языки» ждут первого забега в этом хабе.
