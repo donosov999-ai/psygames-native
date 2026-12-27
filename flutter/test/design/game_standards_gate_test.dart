@@ -28,8 +28,9 @@ const _hookups = <String>{};
 const _digitKeys = 'lib/games/sudoku/keypad.dart';
 
 /// Свой ряд цифр или системная клавиатура вместо общей `SudokuKeys`.
+/// Имя `…-value-…` не ловим: так подписаны и клавиши самой `SudokuKeys`, и значки-пиктограммы.
 final _ownDigits = RegExp(
-  r"Key\(\s*'[\w-]*(?:digit|number|num|value)s?-?\$(?!_)|TextInputType\.number",
+  r"Key\(\s*'[\w-]*(?:digit|number|num)s?-?\$(?!_)|TextInputType\.number",
 );
 
 typedef _Rule = ({String why, bool Function(String code) broken});
