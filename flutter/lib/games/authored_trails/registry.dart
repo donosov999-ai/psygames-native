@@ -69,7 +69,10 @@ enum HubTrailKind {
     type: null, levelKey: host,
   ) : null;
 
-  Widget screen(SharedState state) => AuthoredHubTrail(
+  Widget screen(SharedState state) => build(state);
+
+  AuthoredHubTrail build(SharedState state, {AuthoredTrailWorkout? workout}) => AuthoredHubTrail(
+    workout: workout,
     state: state, host: host, title: switch (this) {
       counting => L.t('authoredCountingTrail'),
       search => L.t('authoredSearchTrail'),

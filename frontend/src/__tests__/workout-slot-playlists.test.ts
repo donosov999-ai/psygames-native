@@ -1,4 +1,4 @@
-import { stepToParams, type PlaylistMeta, type PlaylistStep } from '@/src/services/warmup';
+import { slotWorkoutWithTrails, stepToParams, type PlaylistMeta, type PlaylistStep } from '@/src/services/warmup';
 import {
   changeWorkoutOverride, collectWorkoutInventory, manualWorkoutPlaylist, readWorkoutOverrides, workoutStepId,
 } from '@/src/services/workoutSlotPlaylists';
@@ -42,4 +42,31 @@ test('invalid or stale saved selections do not generate invalid or empty routes'
   expect(changeWorkoutOverride({}, 'morning', [], inventory)).toBeNull();
   expect(changeWorkoutOverride({}, 'morning', ['not-a-game'], inventory)).toBeNull();
   expect(manualWorkoutPlaylist(automatic, ['deleted'], inventory)).toBeNull();
+});
+
+test('automatic workouts respect slot, calm rules, fixed baselines and prescribed levels', () => {
+  const mahjong: PlaylistStep = { game_id: 'mahjong', game_route: '/games/mahjong', est_duration_sec: 90 };
+  const breath: PlaylistStep = { game_id: 'breathing', game_route: '/games/breathing', est_duration_sec: 90 };
+  const training: PlaylistMeta = {
+    ...automatic, track: 'training', вид: 'слот', steps: [net, mahjong, breath, baseline, pinned],
+  };
+  for (const slot of ['morning', 'day'] as const) {
+    const meta = slotWorkoutWithTrails({ ...training, slot });
+    expect(meta.steps.map(step => step.workoutTrail)).toEqual(['level', 'level', undefined, undefined, undefined]);
+    expect(stepToParams(meta.steps[0], slot, meta.track)).toMatchObject({ workoutTrail: '1', auto: '1' });
+  }
+  const evening = slotWorkoutWithTrails({ ...training, slot: 'evening' });
+  expect(evening.steps.map(step => step.workoutTrail)).toEqual(['level', 'selection', undefined, undefined, undefined]);
+  expect(stepToParams(evening.steps[1], evening.slot, evening.track)).toMatchObject({ workoutTrail: 'selection', calm: '1' });
+
+  const night = slotWorkoutWithTrails({ ...training, slot: 'night', track: 'rest' });
+  expect(night.steps.map(step => step.workoutTrail)).toEqual(['selection', 'selection', undefined, undefined, undefined]);
+  const params = stepToParams(night.steps[0], night.slot, night.track);
+  expect(params).toMatchObject({ workoutTrail: 'selection', calm: '1', wu: '1' });
+  expect(params.progress).toBeUndefined();
+
+  const measure: PlaylistMeta = { ...training, track: 'measure-peak' };
+  const manual: PlaylistMeta = { ...training, вид: 'набор' };
+  expect(slotWorkoutWithTrails(measure)).toBe(measure);
+  expect(slotWorkoutWithTrails(manual)).toBe(manual);
 });

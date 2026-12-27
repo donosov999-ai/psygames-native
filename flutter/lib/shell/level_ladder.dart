@@ -206,19 +206,20 @@ class LevelLadder {
   @visibleForTesting
   static void Function(LevelLadder ladder)? onLoad;
 
-  Future<void> load() async {
+  /// A host ladder can load its own progress while a workout preset is active.
+  Future<void> load({bool useGamePreset = true}) async {
     onLoad?.call(this);
     _lastUnlock = null;
     _lastGuestWin = null;
     _lastSavedWin = null;
     _active = this;
     _loadedOn = _screen;
-    _launchParams = GamePreset.params;
-    _sessionLaunch = SessionLaunch.capture();
+    _launchParams = useGamePreset ? GamePreset.params : const {};
+    _sessionLaunch = useGamePreset ? SessionLaunch.capture() : null;
     // Лестницу грузит экран на входе — началась новая партия, и отметка разбора,
     // оставшаяся от ДРУГОЙ игры, её не касается. Подробно — у [win].
     LessonUsed.reset();
-    _training = GamePreset.progressive;
+    _training = useGamePreset && GamePreset.progressive;
     _trainingWinRecorded = false;
     _trainingLaunch = _training ? GamePreset.params : null;
     // First training round starts at L1; only its own ladder can raise it.
@@ -240,7 +241,7 @@ class LevelLadder {
     if (picked != null && picked >= _level) _picks.remove(_levelId);
     // An explicit replay from a mode home changes only this attempt.
     final replay = int.tryParse(_launchParams['menuReplayLevel'] ?? '');
-    if (replay != null && !GamePreset.isWarmup && lvl == null) {
+    if (replay != null && _launchParams['wu'] != '1' && lvl == null) {
       selectForSetup(replay);
     }
   }

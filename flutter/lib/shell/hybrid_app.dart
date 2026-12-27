@@ -148,6 +148,7 @@ import '../games/sum_mixed/screen.dart';
 import '../games/find_differences/screen.dart';
 import '../games/counting_hub/screen.dart';
 import '../games/authored_trails/registry.dart';
+import 'workout_trail_guest.dart';
 import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
 import '../games/span_hub/trail_screen.dart';
@@ -1789,7 +1790,11 @@ class _HybridAppState extends State<HybridApp> {
     Leaderboard.bind(widget.state);
     // Синапс (852e4b4a) пишет реплики по партиям в общую память — ту же, что у веба.
     SynapseFeed.state = widget.state;
+    LevelTransition.workoutGuestStarted = (attempt) {
+      if (_openedWarmupOwner?.attemptId == attempt) _workoutTrailReport = null;
+    };
     SessionReport.sink = (json) async {
+      if (_captureWorkoutTrailReport(json)) return;
       await _c.runJavaScript(
         'window.__psySaveSession && window.__psySaveSession($json);',
       );
@@ -1947,6 +1952,7 @@ class _HybridAppState extends State<HybridApp> {
 
   @override
   void dispose() {
+    LevelTransition.workoutGuestStarted = null;
     SessionReport.sink = null;
     PetHost.unbind(this);
     TabChromeHost.unbind(this);
@@ -2111,7 +2117,8 @@ class _HybridAppState extends State<HybridApp> {
       for (final r in HybridApp.native.keys) r.split('?').first,
       ...HybridApp.shell.keys,
     }.toList()..sort();
-    return 'window.__psyHostNativeRoutes=${jsonEncode(routes)};'
+    return 'window.__psyWorkoutTrailLevels=$workoutTrailLevels;'
+        'window.__psyHostNativeRoutes=${jsonEncode(routes)};'
         'window.__psyNativeFeedbackShot=${Platform.isIOS};'
         'window.__psyMusicNativeRoute=${jsonEncode(_nativeOver == null || _openedRoute == null ? null : {'token': _nativeOver, 'route': _openedRoute})};'
         // Страница перезагрузилась под открытым нативным экраном — метка возвращается (5f9d4ea0).
@@ -2162,6 +2169,48 @@ class _HybridAppState extends State<HybridApp> {
       /* Keep the original step open so the user can retry. */
     }
     return false;
+  }
+
+  Map<String, Object?>? _workoutTrailReport;
+
+  bool _captureWorkoutTrailReport(String raw) {
+    final report = jsonDecode(raw) as Map<String, Object?>;
+    final details = report['details'];
+    if (details is! Map || details['workout_trail_guest'] is! String) {
+      return false;
+    }
+    final owner = _openedWarmupOwner;
+    if (owner != null &&
+        details['workout_trail_guest'] == owner.attemptId &&
+        details['workout_trail_run'] == GamePreset.str('ladderRun')) {
+      _workoutTrailReport = report;
+    }
+    return true;
+  }
+
+  Future<void> _finishWorkoutTrail(
+    Route<dynamic> page,
+    WarmupOwner owner,
+    TransitOutcome outcome,
+  ) async {
+    if (!_ownsWarmupPage(page, owner)) return;
+    final report = _workoutTrailReport;
+    _workoutTrailReport = null;
+    final completed = outcome == TransitOutcome.passed ||
+        outcome == TransitOutcome.passedAndPaused ||
+        outcome == TransitOutcome.failed;
+    if (completed && report != null) {
+      final details = Map<String, Object?>.from(report['details'] as Map)
+        ..remove('workout_trail_guest')
+        ..remove('workout_trail_run')
+        ..['workout_trail_played'] = true
+        ..['warmup_owner'] = owner.toJson();
+      await _c.runJavaScript(
+        'window.__psySaveSession?.(${jsonEncode({...report, 'details': details})});',
+      );
+      return;
+    }
+    await _skipNativeStep(page, owner);
   }
 
   /// One issued attempt, not an index/time debounce shared between different runs.
@@ -2285,7 +2334,9 @@ class _HybridAppState extends State<HybridApp> {
     }
     _stepDoneOwner = owner;
     // Игра успевает показать свой итог — как у веб-зарядки (2 с, вечером 3,5).
-    await _waitWarmupResult(done.evening, done.walletCredit);
+    if (m['trailResultShown'] != true) {
+      await _waitWarmupResult(done.evening, done.walletCredit);
+    }
     if (!mounted || !_ownsWarmupPage(page, owner)) return;
     if (next == null || m['viaWeb'] == true) {
       // iOS may suspend background WebView timers. Make the bridge visible
@@ -2364,11 +2415,13 @@ class _HybridAppState extends State<HybridApp> {
     }
     _stepDoneOwner = owner;
     // Игра успевает показать свой итог — как между шагами (2 с, вечером 3,5).
-    await _waitWarmupResult(
-      m['evening'] == true,
-      m['walletCredit'],
-      last: true,
-    );
+    if (m['trailResultShown'] != true) {
+      await _waitWarmupResult(
+        m['evening'] == true,
+        m['walletCredit'],
+        last: true,
+      );
+    }
     if (!_ownsWarmupPage(page, owner)) return;
     _closeNativeBecausePageMoved();
     await _c.runJavaScript(
@@ -2433,6 +2486,7 @@ class _HybridAppState extends State<HybridApp> {
     }
     _openedRoute = route;
     _openedWarmupOwner = WarmupOwner.fromQuery(query);
+    _workoutTrailReport = null;
     final over = _markNativeOver(route);
     // Настройки шага живут ровно столько, сколько открыт экран, — как
     // `useLocalSearchParams` в вебе. См. [GamePreset].
@@ -2534,7 +2588,25 @@ class _HybridAppState extends State<HybridApp> {
               validateSkip: (info) => _ownsWarmupPage(page, info?.owner),
               child: RestartScope(
                 beforeRestart: () => _retryNativeStep(page, step),
-                builder: (_) => build(widget.state),
+                builder: (_) {
+                  final owner = _openedWarmupOwner;
+                  final trailMode = GamePreset.str('workoutTrail');
+                  if (workoutTrailLevels && hubTrailsPreview &&
+                      owner != null && trailMode.isNotEmpty) {
+                    final address = Uri.parse(route);
+                    final mode = query['mode'];
+                    return WorkoutTrailGuest(
+                      state: widget.state,
+                      route: mode == null ? route : address.replace(
+                        queryParameters: {...address.queryParameters, 'mode': mode},
+                      ).toString(),
+                      selectionOnly: trailMode == 'selection',
+                      fallback: () => build(widget.state),
+                      finish: (outcome) => _finishWorkoutTrail(page, owner, outcome),
+                    );
+                  }
+                  return build(widget.state);
+                },
               ),
             ),
     );
