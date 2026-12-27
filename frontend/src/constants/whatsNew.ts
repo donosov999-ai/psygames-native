@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.19',
+    date: '2026-12-27',
+    en: [
+      '74 new puzzles and modes: number, word, Sudoku, domino, map, chess and spatial challenges. Each one comes with a rules guide.',
+      'About 1,300 new word levels in 13 languages, and new levels in eight trails. Everything you have completed stays completed.',
+      'Ages 4–6 now have their own short workouts: odd one out, colours and shapes, picture pairs and 4×4 animal Sudoku.',
+      'Brighter covers in the dark theme, and new tiles for 3D Runners.',
+    ],
+    ru: [
+      '74 новые головоломки и режима: числа, слова, судоку, домино, карты, шахматы и пространство. К каждой есть разбор правил.',
+      'Около 1 300 новых словесных уровней на 13 языках и новые уровни в восьми тропах. Всё пройденное сохраняется.',
+      'Для детей 4–6 лет появились свои короткие зарядки: найди другую, цвета и формы, пары и судоку 4×4 со зверями.',
+      'Обложки в тёмной теме стали ярче, у 3D-забегов новые плитки.',
+    ],
+  },
+  {
     version: '2.75.18',
     date: '2026-12-26',
     en: [
