@@ -1,0 +1,201 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
+
+/// 🔴 НОВАЯ ИГРА ИЛИ РЕЖИМ БЕЗ СТАНДАРТНЫХ ФУНКЦИЙ НЕ ПРОХОДИТ.
+///
+/// 📍 ПОВОД, 27.12.2026. Пакет из 64 новых экранов пришёл с зелёным отчётом, а в нём не было
+/// вибрации, у 29 экранов — общей победы и уровней, и новые игры были вычеркнуты из троп прямо
+/// в коде. Денис: «надо, чтобы гейты это проверяли сразу, а то влил бы и сидели с кривыми играми».
+///
+/// Соседние гейты смотрят папку игры или карточку каталога, поэтому режим внутри старой игры
+/// мимо них проходил. Здесь единица — КАЖДЫЙ экран с `GameShell`.
+///
+/// Это проверка подключения, а не работы: что победа и отклик настоящие, доказывает проба игры.
+///
+/// Старые экраны, где чего-то нет, записаны в `game_standards_baseline.json`. Список только
+/// уменьшается: новую игру туда не дописывать, а исправленную — убрать.
+/// Полный список стандартов: `GAME_STANDARDS.md` в корне репозитория.
+const _baseline = 'test/design/game_standards_baseline.json';
+
+/// Общие подключения: экран, который берёт функцию через такой файл, её получил.
+/// Добавляет координатор, когда подключение вынесено из экранов.
+const _hookups = <String>{};
+
+typedef _Rule = ({String why, bool Function(String code) broken});
+
+bool Function(String) _lacks(String pattern) =>
+    (code) => !RegExp(pattern).hasMatch(code);
+bool Function(String) _has(String pattern) =>
+    (code) => RegExp(pattern).hasMatch(code);
+
+final _rules = <String, _Rule>{
+  'уровни': (
+    why: 'нет LevelLadder: победа не сохраняется, звёзд и карты уровней нет, тропа игру не примет',
+    broken: _lacks(r'LevelLadder\('),
+  ),
+  'победа': (
+    why: 'нет общего итога LevelResult: без него нет анимации победы и перехода дальше',
+    broken: _lacks('LevelResult'),
+  ),
+  'вибрация': (
+    why: 'нет отклика на ход: AppHaptics (hit/miss/win) или AnswerFeedback',
+    broken: _lacks('AppHaptics|AnswerFeedback'),
+  ),
+  'пауза': (
+    why: 'стандартная пауза выключена (allowPause: false)',
+    // Экран настроек паузу выключает законно; плохо, когда паузы нет ни в одном состоянии.
+    broken: (code) =>
+        RegExp(r'allowPause:\s*false').allMatches(code).length >=
+        RegExp(r'GameShell\(').allMatches(code).length,
+  ),
+  'карта уровней': (
+    why: 'карта уровней выключена (levelMap: false)',
+    broken: _has(r'levelMap:\s*false'),
+  ),
+  'языки': (
+    why: "текст выбирается в коде по языку (L.locale == 'ru'): остальные языки увидят английский",
+    broken: _has(r"L\.locale\s*==\s*'ru'"),
+  ),
+};
+
+String _code(File file) => file
+    .readAsStringSync()
+    .split('\n')
+    .where((line) => !line.trimLeft().startsWith('//'))
+    .join('\n');
+
+/// Экран игры и всё, что он берёт из файлов своей игры, кроме других экранов.
+String _withParts(String path, Map<String, String> sources) {
+  final seen = <String>{};
+  final text = StringBuffer();
+  void add(String current, {required bool root}) {
+    final code = sources[current];
+    if (code == null || !seen.add(current)) return;
+    if (!root && _isScreen(code)) return;
+    text.writeln(code);
+    for (final match in RegExp(
+      r"(?:import|export|part)\s+'([^':]+\.dart)'",
+    ).allMatches(code)) {
+      final next = Uri.parse(current).resolve(match[1]!).path;
+      if (next.startsWith('lib/games/') || _hookups.contains(next)) {
+        add(next, root: false);
+      }
+    }
+  }
+
+  add(path, root: true);
+  return text.toString();
+}
+
+bool _isScreen(String code) =>
+    code.contains('GameShell(') && code.contains('extends State<');
+
+void main() {
+  final sources = {
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
+      if (file.path.endsWith('.dart'))
+        file.path.replaceAll(r'\', '/'): _code(file),
+  };
+  final screens = [
+    for (final MapEntry(key: path, value: code) in sources.entries)
+      if (path.startsWith('lib/games/') && _isScreen(code)) path,
+  ]..sort();
+  final saved = File(_baseline).existsSync()
+      ? (jsonDecode(File(_baseline).readAsStringSync()) as Map).map(
+          (key, value) =>
+              MapEntry(key as String, (value as List).cast<String>().toSet()),
+        )
+      : <String, Set<String>>{};
+
+  // Весь список сразу: чинить по одной игре за прогон — это десятки прогонов.
+  final broken = {
+    for (final MapEntry(key: name, value: rule) in _rules.entries)
+      name: {
+        for (final path in screens)
+          if (rule.broken(_withParts(path, sources))) path,
+      },
+  };
+  // Дорожку уровней рисует каркас (LevelSetupTrail, HubTrailSetup, HubModeHome). Своё окно или
+  // ряд плиток с номерами игра не заводит: 26.12.2026 так вышли раннеры, и Денис увидел кривую
+  // тропу. Смотрим все файлы игр, а не только экраны с GameShell: раннеры шли мимо него.
+  const ownLevels = 'своя тропа уровней';
+  broken[ownLevels] = {
+    for (final MapEntry(key: path, value: code) in sources.entries)
+      if (path.startsWith('lib/games/') &&
+          RegExp(r"Key\('[a-z0-9-]*(?:level|stage|board|puzzle|round)s?-\$").hasMatch(code))
+        path,
+  };
+  final playlist = ((jsonDecode(
+            File('assets/hub_playlists.json').readAsStringSync(),
+          ) as Map)['games'] as Map)
+      .keys
+      .cast<String>()
+      .toSet();
+  const trails = 'в тропах';
+  broken[trails] = {
+    for (final route in HybridApp.native.keys)
+      if (route.startsWith('/games/') &&
+          !route.contains('-hub') &&
+          !route.contains('-trail') &&
+          !playlist.contains(route))
+        route,
+  };
+
+  if (Platform.environment['WRITE_BASELINE'] == '1') {
+    File(_baseline).writeAsStringSync(
+      '${const JsonEncoder.withIndent('  ').convert({
+        for (final MapEntry(:key, :value) in broken.entries) key: value.toList()..sort(),
+      })}\n',
+    );
+    return;
+  }
+
+  test('экраны найдены', () => expect(screens.length, greaterThan(90)));
+
+  for (final MapEntry(key: name, value: now) in broken.entries) {
+    final why = name == trails
+        ? 'игра или режим открывается, но в плейлисте хабов её нет — тропы и плейлисты её не видят '
+              '(lib/shell/trail/README.md)'
+        : name == ownLevels
+        ? 'выбор уровня нарисован в игре: взять дорожку каркаса (LevelSetupTrail / HubModeHome)'
+        : _rules[name]!.why;
+    test('🔴 новая игра · $name', () {
+      expect(now.difference(saved[name] ?? const {}).toList()..sort(), isEmpty, reason: why);
+    });
+    test('список старых долгов · $name — без исправленного', () {
+      expect(
+        (saved[name] ?? const {}).difference(now),
+        isEmpty,
+        reason: 'исправлено — убрать из $_baseline',
+      );
+    });
+  }
+
+  test('🔴 генераторы троп и плейлистов не вычёркивают игры поимённо', () {
+    // Служебные адреса, которые были в этих файлах до гейта. Новый — только по решению Дениса.
+    const known = {
+      'lib/shell/trail/hub_roster.dart': {
+        '/games/number-run', '/games/search-runner',
+      },
+      'lib/games/unified_trail/playlist.dart': {
+        '/games/relaxation-hub', '/games/relaxation-trail', '/games/pause',
+        '/games/breathing', '/games/eye-gym',
+      },
+    };
+    for (final MapEntry(key: path, value: allowed) in known.entries) {
+      final code = sources[path]!;
+      final routes = {
+        for (final match in RegExp("'(/games/[a-z][^']*)'").allMatches(code)) match[1]!,
+      };
+      expect(routes.difference(allowed), isEmpty, reason: '$path: игра вычеркнута из генератора');
+      final imports = [
+        for (final match in RegExp(r"import '([^']+)'").allMatches(code))
+          if (Uri.parse(path).resolve(match[1]!).path.startsWith('lib/games/')) match[1]!,
+      ];
+      expect(imports, isEmpty, reason: '$path: генератор не должен знать отдельные игры');
+    }
+  });
+}
