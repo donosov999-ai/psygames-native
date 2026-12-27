@@ -18,6 +18,7 @@ import '../scholars_mate/screen.dart'
     show scholarsSquareIndex, scholarsSquareName;
 import 'chain_challenge.dart';
 import 'course_progress.dart';
+import '../diogen/modal_routes.dart';
 
 String chainChallengeTitle() =>
     L.t('diogenUiChessDiogenChainChallengeScreenAttackChainMaximum');
@@ -26,9 +27,7 @@ Future<void> openChainChallenge(BuildContext context, SharedState state) async {
   final release = holdGame();
   final parent = LevelLadder.current;
   try {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => ChainChallengeScreen(state: state)),
-    );
+    await openDiogenMode(context, 'chess_diogen_044_challenge');
   } finally {
     parent?.activateForCurrentScreen();
     release();

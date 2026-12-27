@@ -6,6 +6,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'optic_glasses.dart';
+import '../diogen/modal_routes.dart';
 
 class OpticGlassesScreen extends StatefulWidget {
   const OpticGlassesScreen({super.key});
@@ -14,9 +15,7 @@ class OpticGlassesScreen extends StatefulWidget {
       L.t('diogenUiMathSliderOpticGlassesScreenOpticalGlasses');
 
   static void open(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const OpticGlassesScreen()));
+    openDiogenMode(context, 'optic_glasses');
   }
 
   @override

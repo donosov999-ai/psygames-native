@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'growth_grid.dart';
+import '../diogen/modal_routes.dart';
 
 class GrowthGridScreen extends StatefulWidget {
   const GrowthGridScreen({super.key});
@@ -12,9 +13,7 @@ class GrowthGridScreen extends StatefulWidget {
   static String get title => L.t('diogenUiCounterGrowthGridScreenGrowth');
 
   static void open(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const GrowthGridScreen()));
+    openDiogenMode(context, 'growth_grid');
   }
 
   @override

@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'exact_arithmetic.dart';
 import 'expression_challenges.dart';
+import '../diogen/modal_routes.dart';
 
 class ExpressionChallengesScreen extends StatefulWidget {
   const ExpressionChallengesScreen({super.key, required this.challenge});
@@ -21,11 +22,7 @@ class ExpressionChallengesScreen extends StatefulWidget {
   };
 
   static void open(BuildContext context, ExpressionChallenge challenge) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ExpressionChallengesScreen(challenge: challenge),
-      ),
-    );
+    openDiogenMode(context, challenge == ExpressionChallenge.pi ? 'approximate_pi' : 'arithmetic_target');
   }
 
   @override

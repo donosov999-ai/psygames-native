@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'number_star.dart';
+import '../diogen/modal_routes.dart';
 
 class NumberStarScreen extends StatefulWidget {
   const NumberStarScreen({super.key});
@@ -12,9 +13,7 @@ class NumberStarScreen extends StatefulWidget {
   static String get title => L.t('diogenUiCounterNumberStarScreenNumberStar');
 
   static void open(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const NumberStarScreen()));
+    openDiogenMode(context, 'number_star');
   }
 
   @override

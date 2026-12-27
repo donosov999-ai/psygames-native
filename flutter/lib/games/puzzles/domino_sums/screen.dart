@@ -11,6 +11,7 @@ import 'abc.dart';
 import 'equations.dart';
 import 'loop.dart';
 import 'model.dart';
+import '../../diogen/modal_routes.dart';
 
 enum DominoPlacementMode { sums, abc, loop, equations }
 
@@ -56,11 +57,7 @@ class DominoSumsScreen extends StatefulWidget {
                   title: Text(_titleFor(mode)),
                   onTap: () {
                     Navigator.of(sheet).pop();
-                    Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => DominoSumsScreen(mode: mode),
-                      ),
-                    );
+                    openDiogenMode(context, 'domino_${mode.name}');
                   },
                 ),
             ],

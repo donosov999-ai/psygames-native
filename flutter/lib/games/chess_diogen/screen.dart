@@ -15,6 +15,7 @@ import '../diogen/board_completion.dart';
 import '../diogen/modal_entry.dart';
 import 'board.dart';
 import 'course_progress.dart';
+import '../diogen/modal_routes.dart';
 
 String chessDiogenTitle(ChessDiogen mode) => switch (mode) {
   ChessDiogen.knight => L.t('diogenUiChessDiogenKnightRoute'),
@@ -43,11 +44,12 @@ Future<void> openChessDiogen(
   final release = holdGame();
   final parent = LevelLadder.current;
   try {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ChessDiogenScreen(state: state, mode: mode),
-      ),
-    );
+    await openDiogenMode(context, switch (mode) {
+      ChessDiogen.knight => 'chess_diogen_018',
+      ChessDiogen.queens => 'chess_diogen_071',
+      ChessDiogen.chain => 'chess_diogen_044',
+      ChessDiogen.arrows => 'chess_diogen_111',
+    });
   } finally {
     parent?.activateForCurrentScreen();
     release();

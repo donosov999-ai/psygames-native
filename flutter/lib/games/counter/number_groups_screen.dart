@@ -7,6 +7,7 @@ import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'number_groups.dart';
+import '../diogen/modal_routes.dart';
 
 class NumberGroupsScreen extends StatefulWidget {
   const NumberGroupsScreen({super.key, required this.layout});
@@ -21,9 +22,7 @@ class NumberGroupsScreen extends StatefulWidget {
   };
 
   static void open(BuildContext context, GroupLayout layout) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => NumberGroupsScreen(layout: layout)),
-    );
+    openDiogenMode(context, layout == GroupLayout.hexagons ? 'number_groups_hex' : 'number_groups_polygons');
   }
 
   @override

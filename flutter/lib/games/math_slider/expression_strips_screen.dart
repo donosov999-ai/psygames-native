@@ -6,6 +6,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'expression_strips.dart';
+import '../diogen/modal_routes.dart';
 
 class ExpressionStripsScreen extends StatefulWidget {
   const ExpressionStripsScreen({super.key});
@@ -14,9 +15,7 @@ class ExpressionStripsScreen extends StatefulWidget {
       L.t('diogenUiMathSliderExpressionStripsScreenArithmeticStrips');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ExpressionStripsScreen()),
-    );
+    openDiogenMode(context, 'expression_strips');
   }
 
   @override

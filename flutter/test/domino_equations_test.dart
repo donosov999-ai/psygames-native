@@ -139,6 +139,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Domino equations'));
     await tester.pumpAndSettle();
+    // Кнопка ведёт на общий вход режима, партию начинает «Начать».
+    await tester.tap(find.byKey(const Key('game-start-face')).hitTestable());
+    await tester.pumpAndSettle();
 
     Finder keyed(String id) => find.byKey(ValueKey('domino-equations-$id'));
 

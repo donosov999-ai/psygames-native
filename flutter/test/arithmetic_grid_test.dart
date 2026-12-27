@@ -84,6 +84,9 @@ void main() {
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
+    // Кнопка ведёт на общий вход режима, партию начинает «Начать».
+    await tester.tap(find.byKey(const Key('game-start-face')).hitTestable());
+    await tester.pumpAndSettle();
     expect(find.byType(ArithmeticGridScreen), findsOneWidget);
 
     Future<void> tapKey(String key) async {

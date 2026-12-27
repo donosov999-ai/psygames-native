@@ -4,6 +4,7 @@ import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import 'model.dart';
+import '../../diogen/modal_routes.dart';
 
 class DominoBalanceScreen extends StatefulWidget {
   const DominoBalanceScreen({super.key});
@@ -11,9 +12,7 @@ class DominoBalanceScreen extends StatefulWidget {
   static String get title => L.t('diogenUiPuzzlesDominoBalanceDominoBalance');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const DominoBalanceScreen()),
-    );
+    openDiogenMode(context, 'domino_balance');
   }
 
   @override

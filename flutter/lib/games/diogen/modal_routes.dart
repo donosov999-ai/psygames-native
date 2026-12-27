@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../shell/shared_state.dart';
 import '../counter/growth_grid_screen.dart';
@@ -95,3 +95,14 @@ final diogenModalRoutes = <String, Widget Function(SharedState)>{
       child: _buildMode(mode.id, state),
     ),
 };
+
+/// Кнопка внутри игры открывает режим тем же путём, что адрес: общий вход с дорожкой уровней,
+/// урок и правила. Собирать экран режима в обход этого входа нельзя.
+Future<void> openDiogenMode(BuildContext context, String id) async {
+  final state = await SharedState.open();
+  if (!context.mounted) return;
+  final mode = diogenModalModes.singleWhere((mode) => mode.id == id);
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => diogenModalRoutes[mode.route]!(state)),
+  );
+}

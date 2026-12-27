@@ -7,6 +7,7 @@ import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import 'hex_mine_loop_screen.dart';
 import 'model.dart';
+import '../../diogen/modal_routes.dart';
 
 class MineVariantScreen extends StatefulWidget {
   const MineVariantScreen({super.key, required this.magic});
@@ -29,11 +30,7 @@ class MineVariantScreen extends StatefulWidget {
                 title: Text(title(magic)),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => MineVariantScreen(magic: magic),
-                    ),
-                  );
+                  openDiogenMode(context, magic ? 'magic_mines' : 'number_neighbors');
                 },
               ),
             ListTile(
@@ -41,9 +38,7 @@ class MineVariantScreen extends StatefulWidget {
               title: Text(HexMineLoopScreen.title),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                Navigator.of(context).push<void>(
-                  MaterialPageRoute(builder: (_) => const HexMineLoopScreen()),
-                );
+                openDiogenMode(context, 'hex_mine_loop');
               },
             ),
           ],

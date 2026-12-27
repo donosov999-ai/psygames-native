@@ -6,6 +6,7 @@ import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import 'model.dart';
+import '../../diogen/modal_routes.dart';
 
 class MapBoundariesScreen extends StatefulWidget {
   const MapBoundariesScreen({super.key, this.inland = false});
@@ -41,9 +42,7 @@ class MapBoundariesScreen extends StatefulWidget {
   }
 
   static void open(BuildContext context, {bool inland = false}) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => MapBoundariesScreen(inland: inland)),
-    );
+    openDiogenMode(context, inland ? 'inland_map' : 'map_boundaries');
   }
 
   @override

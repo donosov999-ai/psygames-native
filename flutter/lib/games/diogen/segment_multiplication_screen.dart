@@ -7,6 +7,7 @@ import 'boards.dart' show SegmentDigit;
 import 'modal_course.dart';
 import 'robot_calculator.dart' show sevenSegments;
 import 'segment_multiplication.dart';
+import 'modal_routes.dart';
 
 class SegmentMultiplicationScreen extends StatefulWidget {
   const SegmentMultiplicationScreen({super.key});
@@ -14,9 +15,7 @@ class SegmentMultiplicationScreen extends StatefulWidget {
   static String get title => L.t('lr_math_sprint_mult_title');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const SegmentMultiplicationScreen()),
-    );
+    openDiogenMode(context, 'segment_multiplication');
   }
 
   @override

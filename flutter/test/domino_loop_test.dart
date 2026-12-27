@@ -146,6 +146,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Optimum dominoes'));
     await tester.pumpAndSettle();
+    // Кнопка ведёт на общий вход режима, партию начинает «Начать».
+    await tester.tap(find.byKey(const Key('game-start-face')).hitTestable());
+    await tester.pumpAndSettle();
 
     Finder keyed(String id) => find.byKey(ValueKey('domino-loop-$id'));
 
@@ -165,11 +168,18 @@ void main() {
     final store = SharedLevelStore(await SharedState.open());
     expect(await store.readStars('domino_loop'), {1: 3});
     await tap(find.byKey(const Key('level-result-next')));
-    final chooser = find.byKey(const Key('game-level-map'));
     expect(keyed('tile-6-6'), findsOneWidget);
     expect(find.text('Sum: 0  ·  Target: 6666555713388'), findsOneWidget);
-    await tap(chooser);
+    // Уровень выбирают на входе: пройденный остаётся со звёздами и открыт для повтора.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other modes').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Optimum dominoes'));
+    await tester.pumpAndSettle();
     await tap(find.byKey(const Key('level-node-1')));
+    await tester.tap(find.byKey(const Key('game-start-face')).hitTestable());
+    await tester.pumpAndSettle();
     expect(await store.readStars('domino_loop'), {1: 3});
     expect(keyed('tile-6-6'), findsNothing);
   });

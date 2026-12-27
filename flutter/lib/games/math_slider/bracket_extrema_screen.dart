@@ -4,6 +4,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'bracket_extrema.dart';
+import '../diogen/modal_routes.dart';
 
 class BracketExtremaScreen extends StatefulWidget {
   const BracketExtremaScreen({super.key});
@@ -12,9 +13,7 @@ class BracketExtremaScreen extends StatefulWidget {
       L.t('diogenUiMathSliderBracketExtremaScreenMinimumAndMaximum');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const BracketExtremaScreen()),
-    );
+    openDiogenMode(context, 'bracket_extrema');
   }
 
   @override

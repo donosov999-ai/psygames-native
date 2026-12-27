@@ -6,6 +6,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'shooting_gallery.dart';
+import '../diogen/modal_routes.dart';
 
 class ShootingGalleryScreen extends StatefulWidget {
   const ShootingGalleryScreen({super.key});
@@ -14,9 +15,7 @@ class ShootingGalleryScreen extends StatefulWidget {
       L.t('diogenUiCounterShootingGalleryScreenShootingGallery');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ShootingGalleryScreen()),
-    );
+    openDiogenMode(context, 'shooting_gallery');
   }
 
   @override

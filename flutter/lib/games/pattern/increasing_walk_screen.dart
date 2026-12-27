@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'increasing_walk.dart';
+import '../diogen/modal_routes.dart';
 
 class IncreasingWalkScreen extends StatefulWidget {
   const IncreasingWalkScreen({super.key});
@@ -13,9 +14,7 @@ class IncreasingWalkScreen extends StatefulWidget {
       L.t('diogenUiPatternIncreasingWalkScreenIncreasingSequence');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const IncreasingWalkScreen()),
-    );
+    openDiogenMode(context, 'increasing_walk');
   }
 
   @override

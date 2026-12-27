@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'arithmetic_grid.dart';
+import '../diogen/modal_routes.dart';
 
 class ArithmeticGridScreen extends StatefulWidget {
   const ArithmeticGridScreen({super.key});
@@ -13,9 +14,7 @@ class ArithmeticGridScreen extends StatefulWidget {
       L.t('diogenUiMathSliderArithmeticGridScreenArithmeticGrid');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ArithmeticGridScreen()),
-    );
+    openDiogenMode(context, 'arithmetic_grid');
   }
 
   @override

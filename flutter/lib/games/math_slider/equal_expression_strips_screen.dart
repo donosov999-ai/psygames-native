@@ -4,6 +4,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'equal_expression_strips.dart';
+import '../diogen/modal_routes.dart';
 
 String _symbol(String token) =>
     token.replaceAll('-', '−').replaceAll('*', '×').replaceAll('/', '÷');
@@ -15,9 +16,7 @@ class EqualExpressionStripsScreen extends StatefulWidget {
       L.t('diogenUiMathSliderEqualExpressionStripsScreenEqualResults');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const EqualExpressionStripsScreen()),
-    );
+    openDiogenMode(context, 'equal_expression_strips');
   }
 
   @override

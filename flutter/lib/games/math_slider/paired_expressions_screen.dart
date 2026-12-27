@@ -4,6 +4,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'paired_expressions.dart';
+import '../diogen/modal_routes.dart';
 
 class PairedExpressionsScreen extends StatefulWidget {
   const PairedExpressionsScreen({super.key});
@@ -12,9 +13,7 @@ class PairedExpressionsScreen extends StatefulWidget {
       L.t('diogenUiMathSliderPairedExpressionsScreenNumberFromAndE');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const PairedExpressionsScreen()),
-    );
+    openDiogenMode(context, 'paired_expressions');
   }
 
   @override

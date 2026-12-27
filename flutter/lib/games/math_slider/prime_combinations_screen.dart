@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'prime_combinations.dart';
+import '../diogen/modal_routes.dart';
 
 class PrimeCombinationsScreen extends StatefulWidget {
   const PrimeCombinationsScreen({super.key});
@@ -13,9 +14,7 @@ class PrimeCombinationsScreen extends StatefulWidget {
       L.t('diogenUiMathSliderPrimeCombinationsScreenPrimeCombinations');
 
   static void open(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const PrimeCombinationsScreen()),
-    );
+    openDiogenMode(context, 'prime_combinations');
   }
 
   @override
