@@ -57,6 +57,13 @@
     "lib/games/rhythm_pitch/screen.dart",
     "lib/games/runner/catalogue.dart"
   ],
+  "свой ввод чисел": [
+    "lib/games/deep/screen.dart",
+    "lib/games/puzzles/screen.dart",
+    "lib/games/samurai/screen.dart",
+    "lib/games/story_recall/screen.dart"
+  ],
+  "кнопка «Проверить» у чисел": [],
   "в тропах": [
     "/games/anagrams-runner",
     "/games/anagrams?course=foreign",
