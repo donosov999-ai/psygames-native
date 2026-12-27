@@ -39,6 +39,7 @@ import 'restart_scope.dart';
 import 'shared_state.dart';
 import 'trail/credit_service.dart';
 import 'trail/progress.dart';
+import 'trail_board_morph.dart';
 import 'trail_result_control.dart';
 import 'warmup_step_bridge.dart';
 
@@ -180,6 +181,8 @@ class LevelTransition {
     Widget Function(SharedState)? buildGuest,
     TrailGuestCredit? credit,
     VoidCallback? skipAction,
+    TrailBoardMorph? boardMorph,
+    String? morphSuccessor,
   }) async {
     // A requested retry owns a fresh guest route and outcome token. It never
     // lets the previous attempt's delayed close pop the new round.
@@ -196,6 +199,8 @@ class LevelTransition {
         spokenAttempt: spokenAttempt,
         retry: retry,
         skipAction: skipAction,
+        boardMorph: boardMorph,
+        morphSuccessor: morphSuccessor,
       );
       if (outcome != null) return outcome;
       retry = true;
@@ -214,6 +219,8 @@ class LevelTransition {
     required Object spokenAttempt,
     required bool retry,
     VoidCallback? skipAction,
+    TrailBoardMorph? boardMorph,
+    String? morphSuccessor,
   }) async {
     final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
@@ -264,7 +271,14 @@ class LevelTransition {
     var skipped = false;
     var returnedByShell = false;
     Timer? closeTimer;
-    late final MaterialPageRoute<void> route;
+    late final PageRoute<void> route;
+    final path = Uri.parse(step.game).path;
+    final surface = GlobalKey<TrailBoardSurfaceState>();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final morph = reduceMotion ? null : boardMorph;
+    final arriving = morph?.awaits(path) == true;
+    if (morph != null && !arriving) morph.cancel();
+    var morphing = false;
     void handBack() {
       if (!route.isActive) return;
       closeTimer?.cancel();
@@ -277,8 +291,16 @@ class LevelTransition {
     }
 
     final fixedTrail = scoredJourney && step.taskId != null;
-    route = MaterialPageRoute<void>(builder: (_) {
+    Widget buildRoute(BuildContext context) {
       Widget guest = RestartScope(builder: (_) => build(state));
+      if (morph != null) {
+        guest = TrailBoardSurface(
+          key: surface,
+          path: path,
+          morph: morph,
+          child: guest,
+        );
+      }
       if (fixedTrail) {
         void skipCurrent() {
           if (!route.isActive || returnedByShell ||
@@ -339,7 +361,14 @@ class LevelTransition {
           source: source,
         );
       }, child: guest);
-    });
+    }
+    route = morph == null
+        ? MaterialPageRoute<void>(builder: buildRoute)
+        : PageRouteBuilder<void>(
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (context, _, _) => buildRoute(context),
+          );
     String? guestGameId;
     int? guestStars;
     final previous = LevelLadder.onOutcome;
@@ -353,7 +382,15 @@ class LevelTransition {
       final result = LevelLadder.reportingOutcome;
       guestGameId = result?.gameId ?? LevelLadder.current?.gameId;
       guestStars = result?.stars;
-      closeTimer = Timer(closeDelay, handBack);
+      final overlay = navigator.overlay;
+      if (p && !l && route.isCurrent && morph != null &&
+          morphSuccessor != null && overlay != null) {
+        morphing = morph.begin(
+          overlay, surface.currentState, morphSuccessor,
+          Theme.of(context).scaffoldBackgroundColor,
+        );
+      }
+      closeTimer = Timer(morphing ? Duration.zero : closeDelay, handBack);
     }
     LevelLadder.onOutcome = onOutcome;
     try {
@@ -368,6 +405,7 @@ class LevelTransition {
       }
       await pushed;
     } finally {
+      if ((arriving && !morphing) || !returnedByShell) morph?.cancel();
       closeTimer?.cancel();
       if (identical(LevelLadder.onOutcome, onOutcome)) {
         LevelLadder.onOutcome = previous;
@@ -419,8 +457,10 @@ class LevelTransition {
           playedLevel,
           trail: playedLevel < (host.lastLevel ?? host.maxLevel),
         );
-        final arrived = await presentLevelAdvance(context, host);
-        if (!arrived) return TransitOutcome.passedAndPaused;
+        if (!morphing) {
+          final arrived = await presentLevelAdvance(context, host);
+          if (!arrived) return TransitOutcome.passedAndPaused;
+        }
       }
     } else if (outcome == TransitOutcome.failed) {
       // A scored trail is a fixed sequence, not a personal adaptive ladder.

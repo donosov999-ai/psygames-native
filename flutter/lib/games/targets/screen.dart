@@ -45,13 +45,17 @@ enum TargetsPhase { ready, playing, settling, checkpoint, done }
 const bool targetsAutostart = bool.fromEnvironment('AUTOSTART');
 
 class TargetsScreen extends StatefulWidget {
-  const TargetsScreen({super.key, required this.state, this.mode = TargetsMode.field, this.clock, this.rnd});
+  const TargetsScreen({super.key, required this.state, this.mode = TargetsMode.field, this.clock, this.rnd, this.showFirstStimulusImmediately = false});
 
   final SharedState state;
 
   /// «Поле» — совпадение внутри раунда, «Джокер» — с кругом прошлого раунда.
   final TargetsMode mode;
   final int Function()? clock;
+
+  /// The incoming trail board can paint its first round while the game clock
+  /// is still held by the handoff animation.
+  final bool showFirstStimulusImmediately;
 
   /// Розыгрыши партии. Не задан — настоящие.
   ///
@@ -248,7 +252,11 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
       _phase = TargetsPhase.playing;
       _flash = null;
     });
-    _waitForRound(targetsFirstGapMs);
+    if (widget.showFirstStimulusImmediately) {
+      _showRound();
+    } else {
+      _waitForRound(targetsFirstGapMs);
+    }
   }
 
   void _waitForRound(int delay) {
