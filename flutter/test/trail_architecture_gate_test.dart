@@ -14,10 +14,16 @@ void main() {
   };
   const readme = 'lib/shell/trail/README.md';
 
+  // Зарядка читает только выбор игр в тропе. Уровни ей отдаёт сама тропа, поэтому плейлист
+  // здесь не нужен, пока файл не строит расписание сам.
+  const settingsReaders = {'lib/shell/workout_trail_guest.dart'};
+
   test('каждая тропа берёт недостающие игры из плейлиста хаба', () {
     final builders = {
       for (final MapEntry(key: path, value: code) in sources.entries)
         if (!path.startsWith('lib/shell/trail/') &&
+            !(settingsReaders.contains(path) &&
+                !code.contains('TrailProfileScheduleController(')) &&
             (code.contains('HubTrailRoster.forHub(') ||
                 code.contains('TrailProfileScheduleController(')))
           path,
