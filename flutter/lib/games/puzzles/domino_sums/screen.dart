@@ -4,6 +4,7 @@ import '../../../shell/puzzle_cover_art.dart';
 
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
+import '../../diogen/modal_course.dart';
 import '../domino_balance/screen.dart';
 import '../domino_layout.dart' show DominoLayout;
 import 'abc.dart';
@@ -18,17 +19,15 @@ class DominoSumsScreen extends StatefulWidget {
 
   final DominoPlacementMode mode;
 
-  static String get title =>
-      L.locale == 'ru' ? 'Домино с суммами' : 'Domino sums';
+  static String get title => L.t('diogenUiPuzzlesDominoSumsDominoSums');
 
-  static String get abcTitle =>
-      L.locale == 'ru' ? 'ABC-домино' : 'ABC dominoes';
+  static String get abcTitle => L.t('diogenUiPuzzlesDominoSumsABCDominoes');
 
   static String get loopTitle =>
-      L.locale == 'ru' ? 'Оптимальное домино' : 'Optimum dominoes';
+      L.t('diogenUiPuzzlesDominoSumsOptimumDominoes');
 
   static String get equationsTitle =>
-      L.locale == 'ru' ? 'Уравнения из домино' : 'Domino equations';
+      L.t('diogenUiPuzzlesDominoSumsDominoEquations');
 
   static void choose(BuildContext context) {
     showModalBottomSheet<void>(
@@ -82,11 +81,18 @@ class DominoSumsScreen extends StatefulWidget {
   State<DominoSumsScreen> createState() => _DominoSumsScreenState();
 }
 
-class _DominoSumsScreenState extends State<DominoSumsScreen> {
+class _DominoSumsScreenState extends State<DominoSumsScreen>
+    with DiogenModalCourse<DominoSumsScreen> {
   var _level = 0;
   late final _boards = _newBoards();
   DominoLayout get _board => _boards[_level];
   String get _prefix => 'domino-${widget.mode.name}';
+  @override
+  String get courseId => 'domino_${widget.mode.name}';
+  @override
+  int get courseLevelCount => _boards.length;
+  @override
+  bool get courseBoardSolved => _board.solved;
 
   List<DominoLayout> _newBoards() => switch (widget.mode) {
     DominoPlacementMode.sums => DominoSums.levels(),
@@ -102,10 +108,9 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
   var _column = 0;
   var _slotRejected = false;
 
-  void _restart({bool next = false}) {
-    if (next) {
-      _level = (_level + 1) % _boards.length;
-    }
+  @override
+  void resetCourseBoard(int index) {
+    _level = index;
     _boards[_level] = _newBoards()[_level];
     _tile = null;
     _first = null;
@@ -153,7 +158,6 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ru = L.locale == 'ru';
     final colors = Theme.of(context).colorScheme;
     final abc = _board is DominoAbc ? _board as DominoAbc : null;
     final loop = _board is DominoLoop ? _board as DominoLoop : null;
@@ -163,60 +167,40 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
     final solved = _board.solved;
     return GameShell(
       title: DominoSumsScreen._titleFor(widget.mode),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
             abc != null
-                ? ru
-                      ? 'Разложи все костяшки. В каждой строке и столбце нужны числа от 1 до 5 по одному разу. Подсказка у края показывает первое занятое поле с этой стороны.'
-                      : 'Place every domino. Each row and column needs the digits 1 to 5 once. A clue gives the first occupied square from that edge.'
+                ? L.t('diogenUiPuzzlesDominoSumsPlaceEveryDominoEachRow')
                 : loop != null
-                ? ru
-                      ? 'Собери из всех костяшек одну петлю. Половинки соседних костяшек должны совпадать. Петля не касается себя даже углами, кроме соседних клеток на повороте. Складывай числа, которые читаются слева направо до пробела.'
-                      : 'Make one loop using every domino. Adjacent domino ends must match. The loop cannot touch itself, even diagonally, except across a turn. Add the numbers read left to right, splitting at gaps.'
+                ? L.t('diogenUiPuzzlesDominoSumsMakeOneLoopUsingEvery')
                 : equations != null
-                ? ru
-                      ? 'Заполни размеченные пары клеток. На выделенные места подходят только костяшки с 7 или 8. Все равенства должны сойтись, числа не могут начинаться с нуля.'
-                      : 'Fill the marked pairs. Only dominoes with a 7 or 8 go in the highlighted slots. Every equation must hold, and numbers cannot start with zero.'
-                : ru
-                ? 'Размести все костяшки. Число в подсказке равно сумме точек двух белых клеток, которые касаются её стороной.'
-                : 'Place all dominoes. Each clue sums the pips of the two white squares touching it by a side.',
+                ? L.t('diogenUiPuzzlesDominoSumsFillTheMarkedPairsOnly')
+                : L.t('diogenUiPuzzlesDominoSumsPlaceAllDominoesEachClue'),
           ),
           const SizedBox(height: 8),
           Text(
             equations != null
-                ? ru
-                      ? 'Выбери костяшку и нажми на клетку для её первой половинки. Номера строк и буквы столбцов показывают их уравнения.'
-                      : 'Pick a domino and tap the square for its first half. Tap a row number or column letter to read its equation.'
-                : ru
-                ? 'Выбери костяшку, затем две соседние клетки. Нажми на уложенную костяшку, чтобы вернуть её.'
-                : 'Pick a domino, then two adjacent cells. Tap a placed domino to return it.',
+                ? L.t('diogenUiPuzzlesDominoSumsPickADominoAndTap')
+                : L.t('diogenUiPuzzlesDominoSumsPickADominoThenTwo'),
           ),
           const SizedBox(height: 12),
           if (loop != null) ...[
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final (index, board) in _boards.indexed)
-                  ChoiceChip(
-                    key: ValueKey('domino-loop-board-$index'),
-                    label: Text('${board.width}×${board.height}'),
-                    selected: _level == index,
-                    onSelected: (_) => setState(() {
-                      _level = index;
-                      _tile = null;
-                      _first = null;
-                      _reverse = false;
-                    }),
-                  ),
-              ],
-            ),
             Text(
-              '${ru ? 'Сумма' : 'Sum'}: ${loop.score}  ·  '
-              '${ru ? 'Цель' : 'Target'}: ${loop.target}',
+              '${L.t('navigatorJumpSumsScore')}: ${loop.score}  ·  '
+              '${L.t('runnerCounterTarget')}: ${loop.target}',
               key: const Key('domino-loop-score'),
             ),
           ],
@@ -303,15 +287,13 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
             _equationLine(equations, _column, colors, vertical: true),
             if (_slotRejected)
               Text(
-                ru
-                    ? 'Эта костяшка не подходит к паре клеток.'
-                    : 'This domino does not fit that pair.',
+                L.t('diogenUiPuzzlesDominoSumsThisDominoDoesNotFit'),
                 style: TextStyle(color: colors.error),
               ),
             if (solved)
-              Text(ru ? 'Все равенства верны' : 'All equations are correct'),
+              Text(L.t('diogenUiMathSliderArithmeticGridScreenAllEquationsAreCorrect')),
           ],
-          if (equations != null) _tileControls(ru),
+          if (equations != null) _tileControls(),
           Wrap(
             spacing: 8,
             children: [
@@ -340,36 +322,27 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
                 ),
             ],
           ),
-          if (equations == null) _tileControls(ru),
+          if (equations == null) _tileControls(),
           if (loop != null && loop.stockPlaced && !solved)
             Text(
               loop.validLoop
-                  ? (ru
-                        ? 'Петля собрана. Попробуй набрать больше.'
-                        : 'The loop is valid. Try for a higher sum.')
-                  : (ru
-                        ? 'Проверь замыкание петли и пары половинок.'
-                        : 'Check the loop and matching ends.'),
+                  ? (L.t('diogenUiPuzzlesDominoSumsTheLoopIsValidTry'))
+                  : (L.t('diogenUiPuzzlesDominoSumsCheckTheLoopAndMatching')),
             ),
           if (solved && equations == null) ...[
             if (abc != null)
-              Text(ru ? 'Все линии верны' : 'All lines are correct')
+              Text(L.t('diogenUiPuzzlesDominoSumsAllLinesAreCorrect'))
             else if (loop != null)
-              Text(ru ? 'Цель достигнута' : 'Target reached')
-            else ...[
-              Text(ru ? 'Все суммы верны' : 'All sums are correct'),
-              FilledButton(
-                onPressed: () => setState(() => _restart(next: true)),
-                child: Text(ru ? 'Следующая доска' : 'Next board'),
-              ),
-            ],
+              Text(L.t('diogenUiPuzzlesDominoSumsTargetReached'))
+            else
+              Text(L.t('diogenUiPuzzlesDominoSumsAllSumsAreCorrect')),
           ],
         ],
       ),
     );
   }
 
-  Widget _tileControls(bool ru) => Wrap(
+  Widget _tileControls() => Wrap(
     spacing: 8,
     children: [
       OutlinedButton(
@@ -379,15 +352,11 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
             : () => setState(() => _reverse = !_reverse),
         child: Text(
           _tile == null
-              ? (ru ? 'Поменять концы' : 'Swap ends')
+              ? (L.t('diogenUiPuzzlesDominoBalanceSwapEnds'))
               : _reverse
               ? '${_tile!.second} → ${_tile!.first}'
               : '${_tile!.first} → ${_tile!.second}',
         ),
-      ),
-      OutlinedButton(
-        onPressed: () => setState(_restart),
-        child: Text(L.t('restart')),
       ),
     ],
   );
@@ -499,8 +468,8 @@ class _DominoSumsScreenState extends State<DominoSumsScreen> {
       color: bg,
       child: InkWell(
         key: ValueKey('$_prefix-cell-$cell'),
-        onTap: !board.locked(cell) && !solved
-            ? () => setState(() => _tap(cell))
+        onTap: courseReady && !board.locked(cell) && !solved
+            ? () => editCourseBoard(() => _tap(cell))
             : null,
         child: Container(
           height: height,

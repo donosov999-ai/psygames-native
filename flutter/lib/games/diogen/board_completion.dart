@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/app_haptics.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_state.dart';
@@ -22,6 +23,8 @@ final class DiogenBoardCompletion {
   bool _completed = false;
   bool _disposed = false;
   int _attempt = 0;
+  int? _inlinePlayed;
+  int _inlineStars = 0;
 
   bool get checking => _answer.busy;
 
@@ -34,6 +37,8 @@ final class DiogenBoardCompletion {
   void reset() {
     _attempt++;
     _completed = false;
+    _inlinePlayed = null;
+    _inlineStars = 0;
     _answer.clear();
     ladder.startIndependentAttempt();
   }
@@ -44,9 +49,58 @@ final class DiogenBoardCompletion {
     unawaited(_haptics.hit());
   }
 
+  /// Display a previously saved completion without awarding progress again.
+  void restoreInlineWin(int level, int stars) {
+    _completed = true;
+    _inlinePlayed = level;
+    _inlineStars = stars.clamp(1, 3);
+  }
+
   Future<void> rejectBoard() async {
     if (_completed || _disposed || checking) return;
     await _answer.show(null, null, right: false);
+  }
+
+  /// Checked and instantly solved boards can present the shared result
+  /// in the game shell toolbar without putting a Next button on the field.
+  Future<void> saveInlineWin({required int stars}) async {
+    if (_disposed || _completed) return;
+    _completed = true;
+    final attempt = _attempt;
+    final level = ladder.level;
+    unawaited(_haptics.win());
+    final counted = await ladder.win(stars: stars);
+    if (_disposed || attempt != _attempt) return;
+    if (!counted && !GamePreset.isTransit && !GamePreset.isWarmup) return;
+    _inlinePlayed = level;
+    _inlineStars = stars;
+  }
+
+  Widget? inlineResult(
+    BuildContext context, {
+    required VoidCallback playNext,
+    Key? titleKey,
+    bool hosted = true,
+  }) {
+    final level = _inlinePlayed;
+    if (level == null) return null;
+    if (hosted && (GamePreset.isTransit || GamePreset.isWarmup)) {
+      return guestResult(context);
+    }
+    final finalLevel = ladder.lastLevel ?? ladder.maxLevel;
+    return LevelResult.adapt(
+      LevelOutcomeAdapter(
+        passed: true,
+        playedLevel: level,
+        earnedStars: _inlineStars,
+        titleKey: titleKey,
+        auto: level < finalLevel,
+        layout: GameOutcomeLayout.inline,
+        advanceLadder: ladder,
+        playNext: playNext,
+        nextLabel: level >= finalLevel ? L.t('retry') : null,
+      ),
+    );
   }
 
   /// Report exactly once, then let the shell or the active trail own the

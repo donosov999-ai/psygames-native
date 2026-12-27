@@ -92,7 +92,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       L.useForTest('en', {
-        'spatialPuzzleCheck': 'Check',
+        'check': 'Check',
         'spatialCutCheckFailed': 'Try another cut',
       });
       final state = await SharedState.open();

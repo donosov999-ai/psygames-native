@@ -4669,7 +4669,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "选择一个区域，穿过一扇颜色门。×门用于擦除，铅笔模式会留下备注。相邻区域必须使用不同颜色。",
   "runnerDominoPair": "多米诺 · 3D跑酷",
   "runnerDominoPairDesc": "选择一个格子，穿过箭头门，将它与相邻格子配对。切换到“边界”模式可排除某个配对。每组数字对都只能用一次。",
-  "runnerDominoPairTool": "配对",
+  "layoutHandPair": "配对",
   "runnerDominoExclude": "边界",
   "runnerPegJump": "孔明棋 · 3D跑酷",
   "runnerPegJumpDesc": "选择一颗棋子，穿过跳跃方向的门。跳过一颗棋子落进空洞，直到只剩一颗。",

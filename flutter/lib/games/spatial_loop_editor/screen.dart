@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -914,12 +915,19 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
   bool _wrong = false;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   LoopEditorBoard get _board => _boards[_index!];
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -929,7 +937,7 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
 
   void _restart(int i) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = i;
       _view = 0;
@@ -948,12 +956,13 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
         _wrong = !_won;
       });
       if (_won) {
-        await _ladder.win(stars: 3);
+        await _completion.saveInlineWin(stars: 3);
         if (mounted) setState(() => _settled = true);
       }
     } else if (canContinueLoop(widget.mode, _board, _path, cell)) {
       setState(() {
         _path.add(cell);
+        _completion.editAccepted();
         _wrong = false;
       });
     }
@@ -983,6 +992,12 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
               _ladder,
               n,
               (level) => _restart(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _restart(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -1052,17 +1067,6 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
                     if (_path.length >= 4 && !_won && !_wrong)
                       Text(L.t('spatialSnakeClose')),
                     if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                    if (_settled)
-                      TextButton(
-                        onPressed: () => _restart(
-                          index == _boards.length - 1 ? index : index + 1,
-                        ),
-                        child: Text(
-                          L.t(
-                            index == _boards.length - 1 ? 'retry' : 'nextLabel',
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -1085,6 +1089,7 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _restart(index),

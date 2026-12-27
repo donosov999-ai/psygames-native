@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/map_boundaries/model.dart';
 import 'package:psygames_flutter/games/puzzles/map_boundaries/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const inlandWitness = ['AAABB', 'ACCBB', 'ACFDD', 'ECCDD', 'EEDDD'];
 const coastalWitness = ['AAABB', 'ACCBB', 'ACCDD', 'ECCDD', 'EECDD'];
@@ -83,7 +87,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(414, 896);
     addTearDown(tester.view.reset);
-    L.useForTest('en', {});
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => L.load('en'));
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -116,14 +121,20 @@ void main() {
       isNull,
     );
     for (var country = 0; country < model.capitals.length; country++) {
+      final toLabel = [
+        for (final (cell, label) in cellsOf(inlandWitness).indexed)
+          if (label == country && !model.capitals.contains(cell)) cell,
+      ];
+      if (toLabel.isEmpty) continue;
       await tapKey('country-$country');
-      for (final (cell, label) in cellsOf(inlandWitness).indexed) {
-        if (label == country && !model.capitals.contains(cell)) {
-          await tapKey('cell-$cell');
-        }
+      for (final cell in toLabel) {
+        await tapKey('cell-$cell');
       }
     }
-    expect(find.text('Borders restored'), findsOneWidget);
+    final store = SharedLevelStore(await SharedState.open());
+    expect(await store.readStars('inland_map'), {1: 3});
+    await tester.pumpAndSettle();
+    expect(find.byType(LevelResult), findsOneWidget);
   });
 
   test('capital cannot be relabeled', () {

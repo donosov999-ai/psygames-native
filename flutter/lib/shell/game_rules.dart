@@ -85,6 +85,49 @@ class GameRules {
     '/games/sudoku?mode=unequal': 'sudokuRuleUnequal',
     '/games/sudoku?mode=junior': 'sudokuAnimalsRule',
     '/games/sudoku?mode=free': 'sudokuDesc',
+    '/games/spatial-slide-pipe': 'spatialSlidePipeRules',
+    '/games/spatial-hex-arrows': 'spatialHexArrowsRules',
+    '/games/spatial-keypad-swap': 'spatialKeypadSwapRules',
+    '/games/flip-switch-panel': 'flipSwitchPanelRules',
+    '/games/cube-marked-route': 'cubeMarkedRouteRules',
+    '/games/cube-face-route': 'cubeFaceRouteRules',
+    '/games/navigator-stone-route': 'navigatorStoneRouteRules',
+    '/games/navigator-column-maze': 'navigatorColumnMazeRules',
+    '/games/navigator-dice-route': 'navigatorDiceRouteRules',
+    '/games/navigator-hex-cycle': 'navigatorHexCycleRules',
+    '/games/navigator-hex-rally': 'navigatorHexRallyRules',
+    '/games/navigator-jump-sums': 'navigatorJumpSumsRules',
+    '/games/spatial-triangle-cuts': 'spatialArithmeticCutsRules',
+    '/games/spatial-digit-reassembly': 'spatialDigitReassemblyRules',
+    '/games/spatial-hex-reassembly': 'spatialHexReassemblyRules',
+    '/games/spatial-similar-cuts': 'spatialSimilarCutsRules',
+    '/games/spatial-fewest-cuts': 'spatialFewestCutsRules',
+    '/games/spatial-ten-pieces': 'spatialTenCutsRules',
+    '/games/spatial-polygon-corners': 'spatialCornerCutsRules',
+    '/games/spatial-symmetric-line': 'spatialSymmetricRules',
+    '/games/spatial-section-snake': 'spatialSectionSnakeRules',
+    '/games/spatial-cube-number-loop': 'spatialCubeNumberLoopRules',
+    '/games/spatial-robot-loop': 'spatialRobotLoopRules',
+    '/games/spatial-city-wall': 'spatialCityWallRules',
+    '/games/spatial-marked-hex-loop': 'spatialMarkedHexLoopRules',
+    '/games/spatial-honeycomb-loops': 'spatialHoneycombLoopsRules',
+    '/games/spatial-arrow-loop': 'spatialArrowLoopRules',
+    '/games/spatial-cuboid-snakes': 'spatialCuboidSnakesRules',
+    '/games/spatial-prime-snakes': 'spatialPrimeSnakesRules',
+    '/games/spatial-hidden-snake': 'spatialHiddenSnakeRules',
+    '/games/spatial-striped-snake': 'spatialStripedSnakeRules',
+    '/games/spatial-counted-loop': 'spatialCountedLoopRules',
+    '/games/spatial-unique-route': 'spatialUniqueRules',
+    '/games/spatial-polyhedron-fly': 'spatialPolyhedronFlyRules',
+    '/games/spatial-pyramid': 'spatialPyramidRules',
+    '/games/spatial-weather-vanes': 'spatialWeatherVanesRules',
+    '/games/spatial-pinball': 'spatialPinballRules',
+    '/games/spatial-five-rings': 'spatialFiveRingsRules',
+    '/games/spatial-clock-sectors': 'spatialClockSectorsRules',
+    '/games/spatial-four-winds': 'spatialFourWindsRules',
+    '/games/spatial-distances': 'spatialPointDistancesRules',
+    '/games/spatial-triangle-labels': 'spatialPointTrianglesRules',
+    '/games/spatial-four-lamps': 'spatialFourLampsRules',
   };
 
   /// Прочитать реестр один раз на запуск.
@@ -194,6 +237,9 @@ class GameRules {
     if (_nativeTrailRoutes.contains(path)) return _nativeTrailRuleKeys[0];
     if (path == '/games/relaxation-trail') return _nativeTrailRuleKeys[1];
     if (path == '/games/sudoku-classic') return 'sudokuDesc';
+    final mode = Uri.tryParse(route)?.queryParameters['mode'];
+    final nativeKey = _modeRuleKeys[mode == null ? path : '$path?mode=$mode'];
+    if (nativeKey != null && L.has(nativeKey)) return nativeKey;
     final alias = route.contains('?') ? null : _defaultModeRoute[route];
     final direct = _byRoute[route] ?? _byRoute[route.split('?').first] ?? (alias == null ? null : _byRoute[alias]);
     if (direct != null) return direct;

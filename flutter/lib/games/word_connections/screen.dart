@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/app_haptics.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -9,6 +11,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../word_puzzles/locale.dart';
 import 'model.dart';
 
@@ -36,9 +39,8 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
   bool? won;
   int level = 1;
 
-  List<WordConnectionsPuzzle> get puzzles => _language == 'ru'
-      ? russianWordConnectionsPuzzles
-      : wordConnectionsPuzzles;
+  late List<WordConnectionsPuzzle> puzzles;
+  bool loadFailed = false;
   WordConnectionsPuzzle get puzzle => puzzles[level - 1];
   String get draftKey =>
       'psygames_word_connections_draft_${widget.state.activeProfile}_${puzzle.id}';
@@ -50,7 +52,14 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
   }
 
   Future<void> _load() async {
-    await ladder.load();
+    try {
+      puzzles = await loadWordConnections(_language);
+      if (!mounted) return;
+      await ladder.load();
+    } catch (_) {
+      if (mounted) setState(() => loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       playing = GamePreset.autostart;
@@ -105,6 +114,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
       key.removeWhere((_, letter) => letter == value);
       key[index] = value;
     });
+    unawaited(AppHaptics(widget.state).hit());
     await widget.state.set(
       draftKey,
       jsonEncode(key.map((i, c) => MapEntry('$i', c))),
@@ -114,10 +124,12 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
   Future<void> _check() async {
     if (saving || won != null) return;
     if (!puzzle.accepts(key)) {
+      unawaited(AppHaptics(widget.state).miss());
       setState(() => incorrect = true);
       return;
     }
     setState(() => saving = true);
+    unawaited(AppHaptics(widget.state).win());
     try {
       final counted = await ladder.win(stars: 3);
       await widget.state.set(draftKey, '');
@@ -139,14 +151,87 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     });
   }
 
+  void _lesson() {
+    // An independent example; opening the lesson cannot fill a saved key.
+    final sample = puzzles.first;
+    final pair = sample.roots.first;
+    final plural = sample.plural(pair);
+    final ending = sample.code(plural).last;
+    SpatialLessonFrame step(String explanation, {required bool apply}) => (
+      explanation: explanation,
+      field: (context, side) {
+        final colors = Theme.of(context).colorScheme;
+        return Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$pair → $plural',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                for (final root in sample.roots.take(apply ? 2 : 1))
+                  Wrap(
+                    spacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(sample.code(root).join(' ')),
+                      const Text('→'),
+                      for (final digit in sample.code(sample.plural(root)))
+                        Chip(
+                          backgroundColor: digit == ending
+                              ? colors.primaryContainer
+                              : colors.surfaceContainerHighest,
+                          label: Text(
+                            digit == ending && apply
+                                ? '$digit · ${sample.suffix}'
+                                : '$digit',
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    NativeSpatialLesson([
+      step(
+        L.f('teachWordConnectionsEnding', {'word': pair, 'plural': plural}),
+        apply: false,
+      ),
+      step(
+        L.f('teachWordConnectionsSharedKey', {
+          'digit': '$ending',
+          'letter': sample.suffix,
+        }),
+        apply: true,
+      ),
+    ]).open(
+      context,
+      title: L.t('wordConnectionsTitle'),
+      rule: L.t('wordConnectionsRules'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!ready) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        body: Center(
+          child: loadFailed
+              ? Text(L.t('diogenLoadError'))
+              : const CircularProgressIndicator(),
+        ),
+      );
     }
     final options = puzzle.alphabet.split('')..sort();
     return GameShell(
       title: L.t('wordConnectionsTitle'),
+      onLesson: _lesson,
       allowPause: playing,
       startAction: playing
           ? null

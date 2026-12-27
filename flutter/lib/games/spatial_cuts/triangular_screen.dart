@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import 'triangular_cuts.dart';
@@ -44,12 +45,19 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
   bool _won = false;
   bool _wrong = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   TriangleCutBoard get _board => _boards[_index!];
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -59,7 +67,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _direction = 0;
@@ -82,6 +90,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
         next.add(selected);
       }
       _cuts = next;
+      _completion.editAccepted();
       _preview = null;
       _wrong = false;
     });
@@ -94,7 +103,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
       _wrong = !_won;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -123,6 +132,12 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -219,18 +234,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
                       FilledButton(
                         key: const ValueKey('tri-cut-check'),
                         onPressed: _check,
-                        child: Text(L.t('spatialPuzzleCheck')),
-                      ),
-                    if (_settled)
-                      TextButton(
-                        onPressed: () => _start(
-                          index == _boards.length - 1 ? index : index + 1,
-                        ),
-                        child: Text(
-                          L.t(
-                            index == _boards.length - 1 ? 'retry' : 'nextLabel',
-                          ),
-                        ),
+                        child: Text(L.t('check')),
                       ),
                   ],
                 ),
@@ -255,6 +259,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

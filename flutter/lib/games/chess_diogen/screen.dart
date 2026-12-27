@@ -6,43 +6,31 @@ import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import 'board.dart';
-
-String _text(String ru, String en) => L.locale == 'ru' ? ru : en;
+import 'course_progress.dart';
 
 String chessDiogenTitle(ChessDiogen mode) => switch (mode) {
-  ChessDiogen.knight => _text('Маршрут коня', 'Knight route'),
-  ChessDiogen.chain => _text('Цепь угроз · урок', 'Attack chain · lesson'),
-  ChessDiogen.queens => _text('Ферзи по подсказкам', 'Queen clues'),
-  ChessDiogen.arrows => _text('Числа со стрелками', 'Arrow numbers'),
+  ChessDiogen.knight => L.t('diogenUiChessDiogenKnightRoute'),
+  ChessDiogen.chain => L.t('diogenUiChessDiogenAttackChainLesson'),
+  ChessDiogen.queens => L.t('diogenUiChessDiogenQueenClues'),
+  ChessDiogen.arrows => L.t('diogenUiChessDiogenArrowNumbers'),
 };
 
 String _rule(ChessDiogen mode, DiogenBoard board) => switch (mode) {
-  ChessDiogen.knight => _text(
-    'Начните с клетки с конём. Посетите ${board.goal} клеток. Не пересекайте маршрут, не повторяйте клетки и не занимайте клетки с крестом.',
-    'Start on the knight square. Visit ${board.goal} cells without crossing the route, revisiting squares, or landing on crosses.',
-  ),
-  ChessDiogen.chain => _text(
-    'В уроке четыре фигуры. Расставьте ладью, слона, коня и пешку. Каждая фигура должна угрожать ровно одной другой, а все угрозы — образовать один цикл. Пешка бьёт по диагонали вверх. Отмеченные фигуры закреплены, на кресты ставить нельзя. Кресты не перекрывают угрозы.',
-    'This lesson uses four pieces. Place a rook, bishop, knight and pawn. Each piece must attack exactly one other piece and all attacks must form one cycle. The pawn attacks diagonally upward. Marked pieces are fixed. Crosses block placement but do not block attacks.',
-  ),
-  ChessDiogen.queens => _text(
-    'Поставьте ферзей на пустые клетки. Число показывает, сколько ферзей видят клетку. Ферзь за другим ферзём не виден.',
-    'Place queens on empty cells. Each number counts the queens that see it. A queen blocks the view behind it.',
-  ),
+  ChessDiogen.knight => L.f('diogenUiChessDiogenStartOnTheKnightSquare', {
+    'v0': '${board.goal}',
+  }),
+  ChessDiogen.chain => L.t('diogenUiChessDiogenThisLessonUsesFourPieces'),
+  ChessDiogen.queens => L.t('diogenUiChessDiogenPlaceQueensOnEmptyCells'),
   ChessDiogen.arrows =>
     board.legacyArrows
-        ? _text(
-            'Прежнее поле. Каждая стрелка должна видеть хотя бы одно число. Другая стрелка или чёрная клетка останавливает луч.',
-            'Previous board. Each arrow must see a number. Another arrow or a black cell stops the ray.',
-          )
-        : _text(
-            'Стрелки с края смотрят внутрь поля. Стрелки внутреннего кольца смотрят в центральный квадрат или наружу. Заданные стрелки закреплены. Каждая стрелка видит хотя бы одно число. Число считает попавшие в него лучи. Чёрная клетка или другая стрелка останавливает луч.',
-            'Edge arrows point into the board. Inner-ring arrows point into the central square or outward. Given arrows are fixed. Every arrow must see a number. Each number counts the rays reaching it. A black cell or another arrow stops the ray.',
-          ),
+        ? L.t('diogenUiChessDiogenPreviousBoardEachArrowMust')
+        : L.t('diogenUiChessDiogenEdgeArrowsPointIntoThe'),
 };
 
 Future<void> openChessDiogen(
@@ -51,6 +39,7 @@ Future<void> openChessDiogen(
   ChessDiogen mode,
 ) async {
   final release = holdGame();
+  final parent = LevelLadder.current;
   try {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -58,6 +47,7 @@ Future<void> openChessDiogen(
       ),
     );
   } finally {
+    parent?.activateForCurrentScreen();
     release();
   }
 }
@@ -113,15 +103,32 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
   var _invalid = false;
   var _saving = false;
   var _saveFailed = false;
+  DiogenBoardCompletion? _completion;
 
   @override
   void initState() {
     super.initState();
-    var level = 1;
-    while (level < _levels.length && _won(level)) {
-      level++;
-    }
-    _loadLevel(level);
+    unawaited(_openLadder());
+  }
+
+  Future<void> _openLadder() async {
+    final ladder = await loadChessDiogenLadder(
+      widget.state,
+      gameId: 'chess_diogen_${widget.mode.id}',
+      count: _levels.length,
+      alreadyWon: (level) => _won(level),
+    );
+    if (!mounted) return;
+    setState(() {
+      _completion = DiogenBoardCompletion(widget.state, ladder);
+      _loadLevel(ladder.level);
+    });
+  }
+
+  @override
+  void dispose() {
+    _completion?.dispose();
+    super.dispose();
   }
 
   void _loadLevel(int level, {bool legacy = false}) {
@@ -173,6 +180,23 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
     setState(() => _loadLevel(level, legacy: legacy));
   }
 
+  Future<void> _playLevel(int level) async {
+    if (_saving || _profile != widget.state.activeProfile) return;
+    final completion = _completion!;
+    completion.reset();
+    await completion.ladder.pick(level);
+    if (!mounted) return;
+    _changeLevel(level);
+  }
+
+  void _next() {
+    if (_level == _levels.length) {
+      _restart();
+    } else {
+      unawaited(_playLevel(_level + 1));
+    }
+  }
+
   bool _validValue(int cell, int value) => switch (widget.mode) {
     ChessDiogen.knight => false,
     ChessDiogen.chain =>
@@ -205,12 +229,19 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
     final won = _solved;
     final winKey = _winKey(_level, legacy: _legacy);
     final store = _store;
+    final completion = _completion;
+    final currentGeometry = !_legacy;
     _saving = true;
     _saveFailed = false;
     _pending = _pending.then((_) async {
       try {
         await store.save(draft);
-        if (won) await widget.state.set(winKey, '1');
+        if (won) {
+          if (currentGeometry && completion != null) {
+            await completion.saveInlineWin(stars: 3);
+          }
+          await widget.state.set(winKey, '1');
+        }
         if (mounted) setState(() => _saving = false);
       } catch (_) {
         if (mounted) {
@@ -264,6 +295,8 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
     unawaited(
       !valid
           ? _haptics.miss()
+          : _solved && !_legacy
+          ? Future<void>.value()
           : _solved
           ? _haptics.win()
           : _haptics.hit(),
@@ -272,6 +305,8 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
 
   void _restart() {
     if (_saving || _profile != widget.state.activeProfile) return;
+    _completion?.reset();
+    if (!_legacy) _completion?.ladder.restoreAttemptLevel(_level);
     setState(() {
       _moves.clear();
       _cells
@@ -331,15 +366,45 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_completion == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final title = chessDiogenTitle(widget.mode);
     final size = _board.size;
-    final hasNext =
-        _level < _levels.length && (!_legacy || _hasLegacy(_level + 1));
-    final selectedLevel = _legacy ? _level + _levels.length : _level;
+    final result = _saving || _saveFailed || !_solved
+        ? null
+        : _legacy
+        ? LevelResult.adapt(
+            ReportOutcomeAdapter(
+              layout: GameOutcomeLayout.inline,
+              title: L.t('done'),
+              titleKey: const Key('chess-diogen-win'),
+              goalMet: true,
+            ),
+          )
+        : _completion!.inlineResult(
+            context,
+            playNext: _next,
+            titleKey: const Key('chess-diogen-win'),
+            hosted: false,
+          );
+    final legacyLevels = [
+      for (var level = 1; level <= _levels.length; level++)
+        if (_hasLegacy(level)) level,
+    ];
     return GameShell(
       title: title,
-      levelMap: false,
+      levelMap: !_legacy,
+      playLevel: !_legacy ? _playLevel : null,
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: _restart,
+        ),
+      ],
       allowFavorite: false,
+      toolbar: result,
       onBack: () => Navigator.of(context).pop(),
       field: (context, height) {
         final colors = Theme.of(context).colorScheme;
@@ -349,37 +414,33 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButton<int>(
-                  key: const Key('chess-diogen-levels'),
-                  value: selectedLevel,
-                  onChanged: _saving
-                      ? null
-                      : (level) {
-                          if (level == null || level == selectedLevel) return;
-                          if (level > _levels.length) {
-                            _changeLevel(level - _levels.length, legacy: true);
-                          } else {
-                            _changeLevel(level);
-                          }
-                        },
-                  items: [
-                    for (var level = 1; level <= _levels.length; level++)
-                      DropdownMenuItem(
-                        value: level,
-                        child: Text(
-                          "${_text('Уровень', 'Level')} $level/${_levels.length}${_won(level) ? ' ✓' : ''}",
-                        ),
-                      ),
-                    for (var level = 1; level <= _levels.length; level++)
-                      if (_hasLegacy(level))
+                if (legacyLevels.isNotEmpty)
+                  DropdownButton<int>(
+                    key: const Key('chess-diogen-legacy-boards'),
+                    value: _legacy ? _level : null,
+                    hint: Text(L.t('diogenUiChessDiogenPreviousBoard')),
+                    onChanged: _saving
+                        ? null
+                        : (level) {
+                            if (level == null) return;
+                            if (level == 0) {
+                              _changeLevel(_completion!.ladder.level);
+                            } else {
+                              _changeLevel(level, legacy: true);
+                            }
+                          },
+                    items: [
+                      if (_legacy)
+                        DropdownMenuItem(value: 0, child: Text(title)),
+                      for (final level in legacyLevels)
                         DropdownMenuItem(
-                          value: level + _levels.length,
+                          value: level,
                           child: Text(
-                            "${_text('Прежнее поле', 'Previous board')} $level${_won(level, legacy: true) ? ' ✓' : ''}",
+                            "${L.t('diogenUiChessDiogenPreviousBoard')} $level${_won(level, legacy: true) ? ' ✓' : ''}",
                           ),
                         ),
-                  ],
-                ),
+                    ],
+                  ),
                 Text(_rule(widget.mode, _board), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 ConstrainedBox(
@@ -449,7 +510,7 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
                           key: Key('chess-diogen-piece-$i'),
                           label: Text(
                             i == chainPieces.length
-                                ? _text('Стереть', 'Erase')
+                                ? L.t('a11yErase')
                                 : chainPieces[i],
                           ),
                           selected: _selected == i,
@@ -461,38 +522,15 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
                   ),
                 if (_invalid)
                   Text(
-                    _text('Ход недоступен', 'Move unavailable'),
+                    L.t('diogenUiChessDiogenMoveUnavailable'),
                     style: TextStyle(color: colors.error),
                   ),
                 if (_saveFailed)
                   TextButton(
                     onPressed: () => setState(_save),
-                    child: Text(_text('Повторить сохранение', 'Retry saving')),
+                    child: Text(L.t('diogenUiChessDiogenChainChallengeScreenRetrySaving')),
                   ),
-                if (_solved && !_saving && !_saveFailed) ...[
-                  LevelResult.adapt(
-                    ReportOutcomeAdapter(
-                      layout: GameOutcomeLayout.inline,
-                      title: L.t('done'),
-                      titleKey: const Key('chess-diogen-win'),
-                      goalMet: true,
-                      action: GameResultAction(
-                        label: hasNext
-                            ? _text('Следующий уровень', 'Next level')
-                            : L.t('restart'),
-                        icon: hasNext ? Icons.arrow_forward : Icons.refresh,
-                        onTap: hasNext
-                            ? () => _changeLevel(_level + 1, legacy: _legacy)
-                            : _restart,
-                      ),
-                    ),
-                  ),
-                  if (hasNext)
-                    TextButton(
-                      onPressed: _restart,
-                      child: Text(L.t('restart')),
-                    ),
-                ] else
+                if (!_solved)
                   Wrap(
                     children: [
                       if (widget.mode == ChessDiogen.knight &&
@@ -505,12 +543,8 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
                                   _invalid = false;
                                   _save();
                                 }),
-                          child: Text(_text('Отменить ход', 'Undo move')),
+                          child: Text(L.t('diogenUiChessDiogenChainChallengeScreenUndoMove')),
                         ),
-                      TextButton(
-                        onPressed: _saving ? null : _restart,
-                        child: Text(L.t('restart')),
-                      ),
                     ],
                   ),
               ],

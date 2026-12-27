@@ -346,7 +346,7 @@ Future<void> _mount(WidgetTester tester, String route) async {
   L.useForTest('en', {
     'spatialCutAreas': 'Areas',
     'spatialUniqueStart': 'Start',
-    'spatialUniqueFinish': 'Finish',
+    'rbGoal': 'Finish',
     'spatialUniqueBlock': 'Blocks',
   });
   final state = await SharedState.open();

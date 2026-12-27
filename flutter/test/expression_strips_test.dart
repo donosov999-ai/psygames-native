@@ -24,7 +24,7 @@ void main() {
   testWidgets('personal Math Slider home opens and returns from strips', (
     tester,
   ) async {
-    L.useForTest('en', {});
+    await tester.runAsync(() => L.load('en'));
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(home: MathSliderScreen(state: state)));

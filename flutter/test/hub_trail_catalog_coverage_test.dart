@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/attention_trail/inventory.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
@@ -41,6 +42,7 @@ String _game(String address) {
         '/games/card-layout',
         '/games/pentomino',
         '/games/matchstick-math',
+        '/games/semantic-sort',
       }.contains(uri.path)) {
     return '${uri.path}?mode=${Uri.encodeComponent(mode)}';
   }
@@ -148,6 +150,7 @@ void main() {
           additional: switch (hub) {
             '/games/sudoku-hub' => const [classicalSudokuCard],
             '/games/spatial-hub' => spatialDiogenGames,
+            '/games/words-hub' => [wordConnectionsCard(state.language)],
             _ => const [],
           },
           suiteIds: switch (hub) {
@@ -159,20 +162,21 @@ void main() {
             '/games/spatial-hub' => spatialModeGroups,
             '/games/counting-hub' => countingTrailModeGroups,
             '/games/sudoku-hub' => const [rectangleModes],
+            '/games/words-hub' => [
+              anagramHubGroup(state.activeProfile, language: state.language),
+              semanticSortHubGroup(state.language),
+            ],
             '/games/sorting-hub' => sortingCourseGroups,
             _ => const [],
           },
         );
         final routes = roster.routes.map(_game).toSet();
-        // Runtime trails merge the published plan with launchable playlist
-        // steps. The authored Words course is the one owner that expands its
-        // own tables; its actual additionalWordGames are already in published.
-        final generated = hub == '/games/words-hub'
-            ? const <PlaylistStep>[]
-            : await HubPlaylist.stepsFor(roster, [
-                for (final route in published)
-                  (game: route, route: route, level: null),
-              ]);
+        // Published lesson sequences keep their levels and IDs; the runtime
+        // generator adds the other launchable entries from the hub.
+        final generated = await HubPlaylist.stepsFor(roster, [
+          for (final route in published)
+            (game: route, route: route, level: null),
+        ]);
         final covered = {
           ...published,
           for (final step in generated) _game(step.game),

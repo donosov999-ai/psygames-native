@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/chess_diogen/board.dart';
 import 'package:psygames_flutter/games/chess_diogen/screen.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -304,18 +307,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final picker = find.byKey(const Key('chess-diogen-levels'));
+      final picker = find.byKey(const Key('chess-diogen-legacy-boards'));
       final win = find.byKey(const Key('chess-diogen-win'));
-      expect(tester.widget<DropdownButton<int>>(picker).value, 1);
+      expect(tester.widget<DropdownButton<int>>(picker).value, isNull);
+      expect(LevelLadder.current?.level, 1);
       expect(win, findsNothing);
       expect(find.text('Level 1/24 ✓'), findsNothing);
 
-      tester.widget<DropdownButton<int>>(picker).onChanged!(25);
+      tester.widget<DropdownButton<int>>(picker).onChanged!(1);
       await tester.pumpAndSettle();
-      expect(find.text('Previous board 1 ✓'), findsOneWidget);
+      expect(find.text("${L.t('diogenUiChessDiogenPreviousBoard')} 1 ✓"), findsOneWidget);
       expect(win, findsOneWidget);
 
-      tester.widget<DropdownButton<int>>(picker).onChanged!(26);
+      tester.widget<DropdownButton<int>>(picker).onChanged!(2);
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -345,9 +349,10 @@ void main() {
         });
         final state = await SharedState.open();
         final profile = state.activeProfile;
-        const chooserKey = Key('chess-diogen-levels');
         const winKey = Key('chess-diogen-win');
-        final chooser = find.byKey(chooserKey);
+        final chooser = find.byKey(const Key('game-level-map'));
+        final store = SharedLevelStore(state);
+        final id = 'chess_diogen_${mode.id}';
 
         Future<void> open() async {
           await tester.pumpWidget(
@@ -411,7 +416,23 @@ void main() {
           );
         }
 
-        int? selected() => tester.widget<DropdownButton<int>>(chooser).value;
+        int? selected() => LevelLadder.current?.level;
+
+        Future<void> pick(int level, {double scroll = 300}) async {
+          await tap(chooser);
+          final map = find.byKey(const Key('level-map'));
+          expect(map, findsOneWidget);
+          final node = find.byKey(Key('level-node-$level'));
+          await tester.scrollUntilVisible(
+            node,
+            scroll,
+            scrollable: find.descendant(
+              of: map,
+              matching: find.byType(Scrollable),
+            ).first,
+          );
+          await tap(node);
+        }
 
         if (mode == ChessDiogen.knight) {
           // Accept the exact schema and ID that were shipped with the prototype.
@@ -433,36 +454,38 @@ void main() {
             ),
             findsOneWidget,
           );
-          await tap(find.text('Undo move'));
+          await tap(find.text(L.t('diogenUiChessDiogenChainChallengeScreenUndoMove')));
         } else {
           await open();
         }
         expect(selected(), 1);
         await solve(1);
-        await tap(find.text('Next level'));
+        expect(await store.readStars(id), {1: 3});
+        final next = find.byKey(const Key('level-result-next'));
+        for (var i = 0; i < 10 && next.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tap(next);
         expect(selected(), 2);
         expect(find.byKey(winKey), findsNothing);
         await solve(2);
         await open();
         expect(selected(), 3);
 
-        // The dropdown can jump to the last level without locking earlier ones.
-        tester.widget<DropdownButton<int>>(chooser).onChanged!(24);
-        await tester.pumpAndSettle();
+        // Model a returning player with all levels already unlocked.
+        await store.writeInt('$id.best', 24);
+        await open();
+        await pick(24);
         expect(selected(), 24);
         await solve(24);
-        expect(find.text('Next level'), findsNothing);
+        expect(find.textContaining(L.t('nextLabel')), findsNothing);
+        expect(await store.readStars(id), {1: 3, 2: 3, 24: 3});
 
-        await tap(chooser);
-        final first = find.text('Level 1/24 ✓');
-        await tester.scrollUntilVisible(
-          first,
-          -300,
-          scrollable: find.byType(Scrollable).last,
-        );
-        await tap(first);
+        // The map belongs to the regular board, not the victory overlay.
+        await open();
+        await pick(1, scroll: -300);
         expect(selected(), 1);
-        expect(find.byKey(winKey), findsOneWidget);
+        expect(await store.readInt('$id.best'), 24);
         expect(state.get('psygames_knights_queens_queens_level_nzt48'), '8');
       },
     );

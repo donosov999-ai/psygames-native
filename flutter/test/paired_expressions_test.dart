@@ -79,7 +79,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.reset);
-      L.useForTest('en', {});
+      await tester.runAsync(() => L.load('en'));
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       await tester.pumpWidget(

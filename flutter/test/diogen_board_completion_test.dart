@@ -176,7 +176,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: PrimeSnakesScreen(state: state)),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
 
       Future<void> touch(Finder finder) async {
         await tester.ensureVisible(finder);
@@ -188,7 +190,7 @@ void main() {
           find.byKey(ValueKey('spatial-prime-snake-$index'));
       final check = find.widgetWithText(
         FilledButton,
-        L.t('spatialPuzzleCheck'),
+        L.t('check'),
       );
       await touch(cell(0));
       expect(haptics, ['HapticFeedbackType.selectionClick']);

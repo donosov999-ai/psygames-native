@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'number_star.dart';
 
 class NumberStarScreen extends StatefulWidget {
   const NumberStarScreen({super.key});
 
-  static String get title =>
-      L.locale == 'ru' ? 'Числовая звезда' : 'Number star';
+  static String get title => L.t('diogenUiCounterNumberStarScreenNumberStar');
 
   static void open(BuildContext context) {
     Navigator.of(
@@ -20,13 +20,26 @@ class NumberStarScreen extends StatefulWidget {
   State<NumberStarScreen> createState() => _NumberStarScreenState();
 }
 
-class _NumberStarScreenState extends State<NumberStarScreen> {
+class _NumberStarScreenState extends State<NumberStarScreen> with DiogenModalCourse<NumberStarScreen> {
+  @override
+  String get courseId => 'number_star';
+
+  @override
+  int get courseLevelCount => NumberStar.boardCount;
+
+  @override
+  bool get courseBoardSolved => _board.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _index = index;
+    _reset();
+  }
+
   var _index = 0;
   late var _board = NumberStar.board(_index);
   int? _selected;
   int? _inspectedLine;
-
-  String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
   void _reset() {
     _board = NumberStar.board(_index);
@@ -82,10 +95,9 @@ class _NumberStarScreenState extends State<NumberStarScreen> {
                     return ClipPath(
                       clipper: _Triangle(down),
                       child: Semantics(
-                        label: _label(
-                          'Клетка ${index + 1}',
-                          'Cell ${index + 1}',
-                        ),
+                        label: L.f('diogenUiCounterNumberStarScreenCell', {
+                          'v0': '${index + 1}',
+                        }),
                         selected: selected,
                         readOnly: fixed,
                         child: Material(
@@ -144,12 +156,14 @@ class _NumberStarScreenState extends State<NumberStarScreen> {
                 height: 44,
                 child: Semantics(
                   selected: inspected == index,
-                  label: _label(
-                    'Линия ${index + 1}, сумма ${_board.targets[index]}',
-                    'Line ${index + 1}, total ${_board.targets[index]}',
-                  ),
+                  label: L.f('diogenUiCounterNumberStarScreenLineTotal', {
+                    'v0': '${index + 1}',
+                    'v1': '${_board.targets[index]}',
+                  }),
                   child: Tooltip(
-                    message: _label('Показать линию', 'Highlight line'),
+                    message: L.t(
+                      'diogenUiCounterNumberStarScreenHighlightLine',
+                    ),
                     child: TextButton(
                       key: ValueKey('number-star-line-$index'),
                       style: TextButton.styleFrom(
@@ -192,22 +206,22 @@ class _NumberStarScreenState extends State<NumberStarScreen> {
     final textTheme = Theme.of(context).textTheme;
     return GameShell(
       title: NumberStarScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
           Text(
-            '${_label('Задача', 'Puzzle')} ${_index + 1}/${NumberStar.boardCount}',
+            '${L.t('hud_puzzle')} ${_index + 1}/${NumberStar.boardCount}',
             style: textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
-          Text(
-            _label(
-              'Заполни звезду числами от 1 до 12, каждое используй один раз. Нажми на сумму у стрелки, чтобы увидеть её клетки.',
-              'Fill the star with numbers 1 to 12, using each once. Tap a total beside an arrow to see its cells.',
-            ),
-          ),
+          Text(L.t('diogenUiCounterNumberStarScreenFillTheStarWithNumbers')),
           const SizedBox(height: 8),
           Center(
             child: ConstrainedBox(
@@ -239,14 +253,14 @@ class _NumberStarScreenState extends State<NumberStarScreen> {
                     ),
                     onPressed: selected == null || _board.isUsed(value)
                         ? null
-                        : () => setState(() {
+                        : () => editCourseBoard(() {
                             _board.put(selected, value);
                             _selected = null;
                           }),
                     child: Text('$value'),
                   ),
                 IconButton(
-                  tooltip: _label('Убрать число', 'Erase number'),
+                  tooltip: L.t('diogenUiCounterNumberStarScreenEraseNumber'),
                   onPressed:
                       selected != null && _board.valueAt(selected) != null
                       ? () => setState(() => _board.put(selected, null))
@@ -259,30 +273,13 @@ class _NumberStarScreenState extends State<NumberStarScreen> {
             Semantics(
               liveRegion: true,
               child: Text(
-                _label('Все суммы верны', 'All totals are correct'),
+                L.t('diogenUiCounterNumberStarScreenAllTotalsAreCorrect'),
                 key: const Key('number-star-solved'),
                 style: textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
             ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => setState(_reset),
-                child: Text(L.t('restart')),
-              ),
-              if (solved)
-                FilledButton(
-                  onPressed: () => setState(() {
-                    _index = (_index + 1) % NumberStar.boardCount;
-                    _reset();
-                  }),
-                  child: Text(_label('Следующая задача', 'Next puzzle')),
-                ),
-            ],
-          ),
         ],
       ),
     );

@@ -8,19 +8,25 @@ import 'support/diogen_words_answers.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the generated catalog indexes the native word game in RU and EN', () async {
-    final catalog = await Catalog.load();
-    const route = '/games/word-connections';
-    for (final query in ['Связи', 'Word Connections']) {
-      expect(
-        catalog.find(query, null).where((entry) => entry.route == route),
-        hasLength(1),
-        reason: query,
-      );
-    }
-  });
+  test(
+    'the generated catalog indexes the native word game in RU and EN',
+    () async {
+      final catalog = await Catalog.load();
+      const route = '/games/word-connections';
+      for (final query in ['Связи', 'Word Connections']) {
+        expect(
+          catalog.find(query, null).where((entry) => entry.route == route),
+          hasLength(1),
+          reason: query,
+        );
+      }
+    },
+  );
 
-  test('each odd word round has exactly one exception', () {
+  test('each odd word round has exactly one exception', () async {
+    final oddWordGlyphs = await loadOddWordGlyphs();
+    final oddWordBoards = await loadOddWordBoards('en', oddWordGlyphs);
+    final russianOddWordBoards = await loadOddWordBoards('ru', oddWordGlyphs);
     expect(oddWordBoards, hasLength(10));
     expect(russianOddWordBoards, hasLength(10));
     for (final board in [...oddWordBoards, ...russianOddWordBoards]) {
@@ -41,16 +47,17 @@ void main() {
 
   test(
     'glyph reflection is independent of spelling order in both alphabets',
-    () {
+    () async {
+      final glyphs = await loadOddWordGlyphs();
       for (final (palindrome, symmetric) in [
         ('TOOT', 'CODE'),
         ('ТОТ', 'СОН'),
       ]) {
         expect(palindrome.split('').reversed.join(), palindrome);
-        expect(hasHorizontalGlyphSymmetry(palindrome), isFalse);
+        expect(hasHorizontalGlyphSymmetry(palindrome, glyphs), isFalse);
         expect(symmetric.split('').reversed.join(), isNot(symmetric));
-        expect(hasHorizontalGlyphSymmetry(symmetric), isTrue);
-        final board = OddWordRound([palindrome, symmetric]);
+        expect(hasHorizontalGlyphSymmetry(symmetric, glyphs), isTrue);
+        final board = OddWordRound([palindrome, symmetric], glyphs);
         expect(board.accepts(palindrome), isTrue);
         expect(board.accepts(symmetric), isFalse);
         expect(board.accepts('???'), isFalse);
@@ -58,7 +65,9 @@ void main() {
     },
   );
 
-  test('the shown clues make every shared code unique', () {
+  test('the shown clues make every shared code unique', () async {
+    final wordConnectionsPuzzles = await loadWordConnections('en');
+    final russianWordConnectionsPuzzles = await loadWordConnections('ru');
     expect(wordConnectionsPuzzles, hasLength(10));
     expect(russianWordConnectionsPuzzles, hasLength(10));
     for (final board in [

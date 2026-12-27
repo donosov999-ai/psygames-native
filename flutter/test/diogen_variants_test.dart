@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/diogen/bank.dart';
 import 'package:psygames_flutter/games/diogen/game.dart';
 import 'package:psygames_flutter/games/diogen/grid_puzzles.dart';
@@ -253,28 +254,37 @@ void main() {
   );
 
   test(
-    'only Diogen boards with verified guest adapters enter the trails',
+    'Diogen boards are in the unified trail and in their respective hubs',
     () async {
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       final routes = DiogenGame.values.map((game) => game.route).toSet();
-      final enabled = {DiogenGame.robot.route, DiogenGame.rollingMaze.route};
       expect(
         buildUnifiedPlaylist(await HubCardRoster.loadCatalog())
             .map((entry) => entry.route)
             .toSet()
             .intersection(routes),
-        enabled,
+        routes,
       );
       for (final hub in ['sudoku', 'counting', 'spatial']) {
         final roster = await HubTrailRoster.forHub(
           state: state,
           hubRoute: '/games/$hub-hub',
           trailRoute: '/games/$hub-trail',
+          additional: hub == 'sudoku' ? const [classicalSudokuCard] : const [],
         );
         expect(
           roster.routes.intersection(routes),
-          hub == 'spatial' ? enabled : isEmpty,
+          switch (hub) {
+            'spatial' => {DiogenGame.robot.route, DiogenGame.rollingMaze.route},
+            'counting' => {DiogenGame.coloredMines.route, DiogenGame.calculator.route},
+            _ => {
+              DiogenGame.circles.route,
+              for (final game in DiogenGame.values)
+                if (game.parent != null && game != DiogenGame.coloredMines)
+                  game.route,
+            },
+          },
         );
       }
     },
@@ -524,7 +534,7 @@ void main() {
         }
         await until(t, find.byType(DiogenScreen));
         await t.pump(const Duration(milliseconds: 500));
-        if (game.trailReady) {
+        if (find.byKey(const Key('game-start')).evaluate().isNotEmpty) {
           await tap(t, 'game-start');
           await t.pump(const Duration(milliseconds: 350));
         }

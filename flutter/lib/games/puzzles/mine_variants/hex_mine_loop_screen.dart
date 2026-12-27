@@ -4,27 +4,45 @@ import 'package:flutter/material.dart';
 
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
+import '../../diogen/modal_course.dart';
 import 'hex_mine_loop.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class HexMineLoopScreen extends StatefulWidget {
   const HexMineLoopScreen({super.key});
 
-  static String get title => _label('Поиск мин', 'Mine search');
+  static String get title =>
+      L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMineSearch');
 
   @override
   State<HexMineLoopScreen> createState() => _HexMineLoopScreenState();
 }
 
-class _HexMineLoopScreenState extends State<HexMineLoopScreen> {
+class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalCourse<HexMineLoopScreen> {
+  @override
+  String get courseId => 'hex_mine_loop';
+
+  @override
+  int get courseLevelCount => HexMineLoop.boards.length;
+
+  @override
+  bool get courseBoardSolved => _checked == true;
+
+  @override
+  void resetCourseBoard(int index) {
+    _board = index;
+    _drawLoop = false;
+    _mines.clear();
+    _loop.clear();
+    _checked = null;
+  }
+
   var _board = 0;
   var _drawLoop = false;
   final _mines = <HexCell>{};
   final _loop = <HexEdge>{};
   bool? _checked;
 
-  void _edit(VoidCallback change) => setState(() {
+  void _edit(VoidCallback change) => editCourseBoard(() {
     change();
     _checked = null;
   });
@@ -36,35 +54,19 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> {
     final check = _checked;
     return GameShell(
       title: HexMineLoopScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (var i = 0; i < HexMineLoop.boards.length; i++)
-                ChoiceChip(
-                  key: ValueKey('hex-mines-stage-$i'),
-                  label: Text('${_label('Поле', 'Board')} ${i + 1}'),
-                  selected: _board == i,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    _edit(() {
-                      _board = i;
-                      _drawLoop = false;
-                      _mines.clear();
-                      _loop.clear();
-                    });
-                  },
-                ),
-            ],
-          ),
           Text(
-            _label(
-              'Каждая подсказка считает и соседние мины, и рёбра линии вокруг своей соты. Построй один замкнутый контур. Внутри него и снаружи должно быть поровну мин.',
-              'Each clue counts both adjacent mines and loop edges around its hex. Draw one closed loop with equal numbers of mines inside and outside.',
+            L.t(
+              'diogenUiPuzzlesMineVariantsHexMineLoopScreenEachClueCountsBothAdjacent',
             ),
           ),
           const SizedBox(height: 8),
@@ -72,13 +74,17 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> {
             spacing: 8,
             children: [
               ChoiceChip(
-                label: Text(_label('Мины', 'Mines')),
+                label: Text(
+                  L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines'),
+                ),
                 selected: !_drawLoop,
                 onSelected: (_) => setState(() => _drawLoop = false),
               ),
               ChoiceChip(
                 key: const Key('hex-mines-edge-mode'),
-                label: Text(_label('Рёбра', 'Edges')),
+                label: Text(
+                  L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges'),
+                ),
                 selected: _drawLoop,
                 onSelected: (_) => setState(() => _drawLoop = true),
               ),
@@ -133,9 +139,9 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> {
                               : () => _edit(() {
                                   if (!_mines.remove(cell)) _mines.add(cell);
                                 }),
-                          label: _label(
-                            'Сота ${cell.$1}, ${cell.$2}',
-                            'Cell ${cell.$1}, ${cell.$2}',
+                          label: L.f(
+                            'diogenUiPuzzlesMineVariantsHexMineLoopScreenCell',
+                            {'v0': '${cell.$1}', 'v1': '${cell.$2}'},
                           ),
                           selected: _mines.contains(cell),
                           child: board.clues.containsKey(cell)
@@ -162,9 +168,9 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> {
                             () => _edit(() {
                               if (!_loop.remove(edge)) _loop.add(edge);
                             }),
-                            label: _label(
-                              'Ребро ${edge.$1} — ${edge.$2}',
-                              'Edge ${edge.$1} — ${edge.$2}',
+                            label: L.f(
+                              'diogenUiPuzzlesMineVariantsHexMineLoopScreenEdge',
+                              {'v0': '${edge.$1}', 'v1': '${edge.$2}'},
                             ),
                             selected: _loop.contains(edge),
                           ),
@@ -175,25 +181,28 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> {
             },
           ),
           Text(
-            '${_label('Мины', 'Mines')} ${_mines.length}   ·   ${_label('Рёбра', 'Edges')} ${_loop.length}',
+            '${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines')} ${_mines.length}   ·   ${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges')} ${_loop.length}',
           ),
           const SizedBox(height: 8),
           FilledButton(
             key: const Key('hex-mines-check'),
             onPressed: _mines.isEmpty || _loop.isEmpty
                 ? null
-                : () => setState(() => _checked = board.solves(_mines, _loop)),
-            child: Text(_label('Проверить', 'Check')),
+                : () => editCourseBoard(() => _checked = board.solves(_mines, _loop)),
+            child: Text(
+              L.t('check'),
+            ),
           ),
           if (check != null)
             Semantics(
               liveRegion: true,
               child: Text(
                 check
-                    ? _label('Контур и мины найдены', 'Loop and mines found')
-                    : _label(
-                        'Проверь подсказки и баланс мин',
-                        'Check the clues and mine balance',
+                    ? L.t(
+                        'diogenUiPuzzlesMineVariantsHexMineLoopScreenLoopAndMinesFound',
+                      )
+                    : L.t(
+                        'diogenUiPuzzlesMineVariantsHexMineLoopScreenCheckTheCluesAndMine',
                       ),
                 key: ValueKey(check ? 'hex-mines-solved' : 'hex-mines-improve'),
               ),

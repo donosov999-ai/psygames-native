@@ -80,7 +80,7 @@ void main() {
   testWidgets(
     'Math Slider links to both objectives without changing its route',
     (tester) async {
-      L.useForTest('en', {});
+      await tester.runAsync(() => L.load('en'));
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       await tester.pumpWidget(
@@ -102,13 +102,13 @@ void main() {
       await tapKey('extrema-group-1');
       await tapKey('extrema-group-0');
       expect(find.byKey(const Key('extrema-solved')), findsOneWidget);
-      expect(find.text('Next puzzle'), findsNothing);
+      expect(find.byKey(const Key('level-result-next')), findsNothing);
       await tapKey('extrema-maximum');
       await tapKey('extrema-group-1');
       await tapKey('extrema-group-0');
       await tapKey('extrema-group-0');
       expect(find.byKey(const Key('extrema-solved')), findsOneWidget);
-      await tester.tap(find.text('Next puzzle'));
+      await tester.tap(find.byKey(const Key('level-result-next')));
       await tester.pumpAndSettle();
       expect(find.text('Puzzle 2/3'), findsOneWidget);
       await tester.binding.handlePopRoute();

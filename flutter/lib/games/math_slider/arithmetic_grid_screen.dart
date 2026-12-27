@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'arithmetic_grid.dart';
 
 class ArithmeticGridScreen extends StatefulWidget {
   const ArithmeticGridScreen({super.key});
 
   static String get title =>
-      L.locale == 'ru' ? 'Арифметическая сетка' : 'Arithmetic grid';
+      L.t('diogenUiMathSliderArithmeticGridScreenArithmeticGrid');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -20,12 +21,25 @@ class ArithmeticGridScreen extends StatefulWidget {
   State<ArithmeticGridScreen> createState() => _ArithmeticGridScreenState();
 }
 
-class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> {
+class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> with DiogenModalCourse<ArithmeticGridScreen> {
+  @override
+  String get courseId => 'arithmetic_grid';
+
+  @override
+  int get courseLevelCount => ArithmeticGrid.boardCount;
+
+  @override
+  bool get courseBoardSolved => _board.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _index = index;
+    _reset();
+  }
+
   var _index = 0;
   late var _board = ArithmeticGrid.board(_index);
   int? _selected;
-
-  String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
   void _reset() {
     _board = ArithmeticGrid.board(_index);
@@ -50,10 +64,10 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> {
           (selected ~/ size == row || selected % size == column);
 
       return Semantics(
-        label: _label(
-          'Строка ${row + 1}, столбец ${column + 1}',
-          'Row ${row + 1}, column ${column + 1}',
-        ),
+        label: L.f('diogenUiMathSliderArithmeticGridScreenRowColumn', {
+          'v0': '${row + 1}',
+          'v1': '${column + 1}',
+        }),
         selected: current,
         readOnly: fixed,
         child: Material(
@@ -90,21 +104,23 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> {
 
     return GameShell(
       title: ArithmeticGridScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            '${_label('Задача', 'Puzzle')} ${_index + 1}/${ArithmeticGrid.boardCount}',
+            '${L.t('hud_puzzle')} ${_index + 1}/${ArithmeticGrid.boardCount}',
             style: textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
           Text(
-            _label(
-              'Заполни клетки цифрами от 1 до 9. В каждой строке и в каждом столбце должно получиться равенство. Умножение и деление выполняются раньше сложения и вычитания.',
-              'Fill the cells with digits 1–9. Every row and column must be a true equation. Multiply and divide before adding or subtracting.',
-            ),
+            L.t('diogenUiMathSliderArithmeticGridScreenFillTheCellsWithDigits'),
           ),
           const SizedBox(height: 12),
           Center(
@@ -155,8 +171,8 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            '${_label('Строки', 'Rows')} ${_board.score(vertical: false)}/$size'
-            '   ·   ${_label('Столбцы', 'Columns')} ${_board.score(vertical: true)}/$size',
+            '${L.t('label_rows')} ${_board.score(vertical: false)}/$size'
+            '   ·   ${L.t('label_columns')} ${_board.score(vertical: true)}/$size',
           ),
           const SizedBox(height: 8),
           if (!solved)
@@ -173,42 +189,29 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen> {
                     ),
                     onPressed: selected == null
                         ? null
-                        : () => setState(() => _board.put(selected, value)),
+                        : () => editCourseBoard(() => _board.put(selected, value)),
                     child: Text('$value'),
                   ),
                 IconButton(
-                  tooltip: _label('Стереть цифру', 'Erase digit'),
+                  tooltip: L.t(
+                    'diogenUiMathSliderArithmeticGridScreenEraseDigit',
+                  ),
                   onPressed: selected == null
                       ? null
-                      : () => setState(() => _board.put(selected, null)),
+                      : () => editCourseBoard(() => _board.put(selected, null)),
                   icon: const Icon(Icons.backspace_outlined),
                 ),
               ],
             ),
           if (solved)
             Text(
-              _label('Все равенства верны', 'All equations are correct'),
+              L.t(
+                'diogenUiMathSliderArithmeticGridScreenAllEquationsAreCorrect',
+              ),
               key: const Key('arithmetic-grid-solved'),
               style: textTheme.titleMedium,
             ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => setState(_reset),
-                child: Text(L.t('restart')),
-              ),
-              if (solved)
-                FilledButton(
-                  onPressed: () => setState(() {
-                    _index = (_index + 1) % ArithmeticGrid.boardCount;
-                    _reset();
-                  }),
-                  child: Text(_label('Следующая задача', 'Next puzzle')),
-                ),
-            ],
-          ),
         ],
       ),
     );

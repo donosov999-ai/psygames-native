@@ -208,8 +208,8 @@ void main() {
         await press(find.byKey(const Key('pinball-shoot')));
       } else {
         await press(find.text('6.606'));
-        await press(find.text(L.t('spatialFlyNo')));
-        await press(find.text(L.t('spatialPuzzleCheck')));
+        await press(find.text(L.t('no')));
+        await press(find.text(L.t('check')));
       }
       expect(awards, [3]);
       expect(await store.readStars(id), {1: 1});
@@ -345,7 +345,7 @@ void main() {
       await tester.tap(find.text('${which + 1}').last);
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text(L.t('spatialPuzzleCheck')));
+    await tester.tap(find.text(L.t('check')));
     await tester.pumpAndSettle();
     expect(find.text(L.t('spatialLampSolved')), findsOneWidget);
     expect(

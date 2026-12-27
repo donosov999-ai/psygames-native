@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -218,12 +219,19 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
   _Tool _tool = _Tool.start;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   UniqueRouteBoard get _board => uniqueRouteBoards[_index!];
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -233,7 +241,7 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
 
   void _start(int level) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = level;
       _blocked.clear();
@@ -264,6 +272,7 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
           _endCell = cell;
           _tool = _Tool.block;
       }
+      _completion.editAccepted();
     });
   }
 
@@ -276,13 +285,13 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
       _won = result.count == 1 && _blocked.length == _board.minimum;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
   String _toolName(_Tool tool) => switch (tool) {
     _Tool.start => L.t('spatialUniqueStart'),
-    _Tool.end => L.t('spatialUniqueFinish'),
+    _Tool.end => L.t('rbGoal'),
     _Tool.block => L.t('spatialUniqueBlock'),
   };
 
@@ -307,6 +316,12 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -380,22 +395,7 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
                       onPressed: _startCell == null || _endCell == null
                           ? null
                           : _check,
-                      child: Text(L.t('spatialPuzzleCheck')),
-                    ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        index == uniqueRouteBoards.length - 1
-                            ? index
-                            : index + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          index == uniqueRouteBoards.length - 1
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
+                      child: Text(L.t('check')),
                     ),
                 ],
               ),
@@ -408,6 +408,7 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
           : AuxBar(
               children: [
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

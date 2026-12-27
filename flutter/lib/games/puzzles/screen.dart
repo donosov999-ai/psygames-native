@@ -33,6 +33,7 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../chess_diogen/board.dart';
 import '../chess_diogen/screen.dart';
+import '../diogen/entry_lessons.dart' show diogenGardenLesson;
 import '../sudoku/trail_credit.dart';
 import '../sudoku/trail_sources.dart';
 import 'domino_sums/screen.dart';
@@ -1329,7 +1330,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
        * живой и не делала ничего.
        * Поэтому спрашиваем не флаг, а результат: шаги считаются один раз на раздачу.
        */
-      onLesson: _lessonSteps.isEmpty || _softPrepActive ? null : _openLesson,
+      onLesson: widget.gardens != null
+          ? () => diogenGardenLesson().open(
+              context,
+              title: _title,
+              rule: L.t('diogenGardensRule'),
+            )
+          : _lessonSteps.isEmpty || _softPrepActive ? null : _openLesson,
       // Правило игры — из словаря: полная справка, если владелец режима её завёл (`справка`),
       // иначе описание карточки. Нет ключа — нет и кнопки: пустое окно справки хуже её отсутствия.
       onRules: _modeOrNull == null || _rulesKey == null
@@ -1525,7 +1532,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             !_softPrepActive)
           AuxAction(
             icon: Icons.map_outlined,
-            label: L.locale == 'ru' ? 'Другие режимы' : 'Other modes',
+            label: L.t('diogenUiPuzzlesOtherModes'),
             onPressed: () => MapBoundariesScreen.choose(context),
           ),
         if (_mode.engineName == 'Dominosa' &&
@@ -1535,7 +1542,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             !_softPrepActive)
           AuxAction(
             icon: Icons.balance,
-            label: L.locale == 'ru' ? 'Другие режимы' : 'Other modes',
+            label: L.t('diogenUiPuzzlesOtherModes'),
             onPressed: () => DominoSumsScreen.choose(context),
           ),
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _won ? null : _undo),
@@ -1556,7 +1563,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             !_softPrepActive)
           AuxAction(
             icon: Icons.grid_view,
-            label: L.locale == 'ru' ? 'Другие режимы' : 'Other modes',
+            label: L.t('diogenUiPuzzlesOtherModes'),
             onPressed: () => MineVariantScreen.choose(context),
           ),
         // Второе действие — у 30 режимов из 42 (флажок, крестик, пометки…). Подпись —

@@ -1,5 +1,3 @@
-import '../../games/diogen/game.dart';
-import '../../games/diogen/logic_game.dart';
 import '../hub_screen.dart';
 import '../profiles.dart';
 import '../shared_state.dart';
@@ -52,7 +50,25 @@ class HubTrailRoster {
         cards.putIfAbsent(route, () => byRoute[route]!);
       }
     }
+    // Child modes are in the same bundled catalogue used by the hub. Follow
+    // ownership only for parents in this roster; do not expose hidden hubs.
+    final nested = (catalog['nestedGameOwners'] as Map?) ?? const {};
+    final slots = (catalog['extra'] as Map?) ?? const {};
     final groups = <String, TrailSettingsGame>{};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final MapEntry(key: child, value: parent) in nested.entries) {
+        if (child is! String || parent is! String || cards.containsKey(child)) continue;
+        final owner = cards[parent];
+        final raw = slots[child];
+        if (owner == null || raw is! Map<String, dynamic>) continue;
+        final mode = HubCard.fromJson(raw);
+        cards[child] = mode;
+        groups[child] = groups[parent] ?? (id: parent, label: owner.name);
+        grew = true;
+      }
+    }
     if (suiteIds.isNotEmpty) {
       final suites = await GameSuites.load();
       for (final suite in suites.where(
@@ -163,18 +179,10 @@ class HubTrailRoster {
   // Hub-specific rosters exclude runner engines. A trail with real guest
   // adapters, such as the unified trail, explicitly includes them.
   static const runnerPaths = {'/games/number-run', '/games/search-runner'};
-  // These standalone native games have no guest task adapter yet. They stay
-  // in the hub catalog, but must not become unplayable slots in a trail.
-  static const _standaloneWithoutGuest = {
-    '/games/logical-fleet',
-  };
   static bool _eligible(String route, String trailRoute) {
     final path = Uri.parse(route).path;
     return path.startsWith('/games/') &&
         route != trailRoute &&
-        !_standaloneWithoutGuest.contains(path) &&
-        !DiogenGame.values.any((game) => game.route == path && !game.trailReady) &&
-        !diogenLogicGames.any((game) => game.route == path) &&
         !isRunner(path);
   }
 

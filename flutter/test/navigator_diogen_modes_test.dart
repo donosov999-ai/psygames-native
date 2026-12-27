@@ -343,9 +343,7 @@ void main() {
           '$next',
         );
         await tester.tap(
-          find.text(
-            scenario.level == 20 ? 'Попробовать ещё' : 'Следующий уровень',
-          ),
+          find.byKey(const Key('level-result-next')),
         );
         await tester.pumpAndSettle();
         expect(find.textContaining('$next/20'), findsOneWidget);

@@ -4663,7 +4663,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "Seleziona una regione e passa sotto uno degli archi di colore. L'arco × cancella; la modalità matita lascia una nota. Le regioni confinanti devono avere colori diversi.",
   "runnerDominoPair": "Dominosa · Corsa 3D",
   "runnerDominoPairDesc": "Seleziona una casella e passa sotto un arco a freccia per abbinarla alla vicina. Passa a Bordo per escludere una coppia. Usa ogni coppia di numeri esattamente una volta.",
-  "runnerDominoPairTool": "Coppia",
+  "layoutHandPair": "Coppia",
   "runnerDominoExclude": "Bordo",
   "runnerPegJump": "Pioli · Corsa 3D",
   "runnerPegJumpDesc": "Seleziona un piolo e passa sotto un arco di direzione. Salta un piolo verso una buca vuota finché ne resta uno solo.",

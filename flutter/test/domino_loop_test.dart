@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/loop.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const trainingLoop = [
   (0, 1, 2, 1),
@@ -125,7 +128,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(414, 896);
     addTearDown(tester.view.reset);
-    L.useForTest('en', {});
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => L.load('en'));
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -158,11 +162,15 @@ void main() {
       await tap(keyed('cell-$a'));
       await tap(keyed('cell-$b'));
     }
-    expect(find.text('Target reached'), findsOneWidget);
-    await tap(keyed('board-1'));
+    final store = SharedLevelStore(await SharedState.open());
+    expect(await store.readStars('domino_loop'), {1: 3});
+    await tap(find.byKey(const Key('level-result-next')));
+    final chooser = find.byKey(const Key('game-level-map'));
     expect(keyed('tile-6-6'), findsOneWidget);
     expect(find.text('Sum: 0  ·  Target: 6666555713388'), findsOneWidget);
-    await tap(keyed('board-0'));
-    expect(find.text('Target reached'), findsOneWidget);
+    await tap(chooser);
+    await tap(find.byKey(const Key('level-node-1')));
+    expect(await store.readStars('domino_loop'), {1: 3});
+    expect(keyed('tile-6-6'), findsNothing);
   });
 }

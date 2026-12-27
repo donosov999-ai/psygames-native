@@ -595,6 +595,7 @@ class _PinballScreenState extends State<PinballScreen> {
           : AuxBar(
               children: [
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

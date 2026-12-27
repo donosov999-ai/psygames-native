@@ -1,7 +1,5 @@
 import '../../shell/hub_screen.dart' show HubCard, HubCardRoster;
 import '../../shell/standalone_game_homes.dart';
-import '../diogen/game.dart';
-import '../diogen/logic_game.dart';
 
 /// A published legacy entry selects the current level of one game address.
 /// It is not a curated list of all levels, and must keep its old task ID.
@@ -27,9 +25,7 @@ List<UnifiedPlaylistEntry> buildUnifiedPlaylist(Map<String, dynamic> bundle) {
   final cards = <String, HubCard>{};
   void add(Object? raw) {
     final card = HubCard.fromJson(raw as Map<String, dynamic>);
-    if (card.route.startsWith('/games/') && !excluded.contains(card.route) &&
-        !DiogenGame.values.any((game) => game.route == card.route && !game.trailReady) &&
-        !diogenLogicGames.any((game) => game.route == card.route)) {
+    if (card.route.startsWith('/games/') && !excluded.contains(card.route)) {
       cards[card.route] = card;
     }
   }

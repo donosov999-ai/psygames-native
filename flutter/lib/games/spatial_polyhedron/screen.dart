@@ -334,7 +334,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                     spacing: 5,
                     children: [
                       ChoiceChip(
-                        label: Text(L.t('spatialFlyYes')),
+                        label: Text(L.t('yes')),
                         selected: _attained == true,
                         onSelected: _won
                             ? null
@@ -345,7 +345,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                               },
                       ),
                       ChoiceChip(
-                        label: Text(L.t('spatialFlyNo')),
+                        label: Text(L.t('no')),
                         selected: _attained == false,
                         onSelected: _won
                             ? null
@@ -367,7 +367,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                       onPressed: _length == null || _attained == null
                           ? null
                           : () => _check(board),
-                      child: Text(L.t('spatialPuzzleCheck')),
+                      child: Text(L.t('check')),
                     )
                   else if (_settled)
                     Text(
@@ -385,6 +385,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
           : AuxBar(
               children: [
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

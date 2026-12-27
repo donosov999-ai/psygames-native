@@ -4668,7 +4668,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "Escolha uma região e passe por um dos arcos de cor. O arco × apaga; o modo lápis deixa uma anotação. Regiões vizinhas precisam ter cores diferentes.",
   "runnerDominoPair": "Dominó · Corrida 3D",
   "runnerDominoPairDesc": "Escolha uma casa e passe por um arco com seta para uni-la à vizinha. Use Borda para descartar um par. Use cada par de números exatamente uma vez.",
-  "runnerDominoPairTool": "Par",
+  "layoutHandPair": "Par",
   "runnerDominoExclude": "Borda",
   "runnerPegJump": "Paulitos · Corrida 3D",
   "runnerPegJumpDesc": "Escolha um paulito e passe pelo arco da direção do salto. Pule um paulito para um buraco vazio até restar apenas um.",

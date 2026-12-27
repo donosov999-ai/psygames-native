@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'exact_arithmetic.dart';
 import 'expression_challenges.dart';
 
@@ -11,10 +12,11 @@ class ExpressionChallengesScreen extends StatefulWidget {
   final ExpressionChallenge challenge;
 
   static String title(ExpressionChallenge kind) => switch (kind) {
-    ExpressionChallenge.pi => _label('Число π', 'Number π'),
-    ExpressionChallenge.consecutivePrimes => _label(
-      'Простое число 2005',
-      '2005 from primes',
+    ExpressionChallenge.pi => L.t(
+      'diogenUiMathSliderExpressionChallengesScreenNumber',
+    ),
+    ExpressionChallenge.consecutivePrimes => L.t(
+      'diogenUiMathSliderExpressionChallengesScreen2005FromPrimes',
     ),
   };
 
@@ -31,18 +33,31 @@ class ExpressionChallengesScreen extends StatefulWidget {
       _ExpressionChallengesScreenState();
 }
 
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
-
 String _pretty(String text) =>
     text.replaceAll('-', '−').replaceAll('*', '×').replaceAll('/', '÷');
 
 class _ExpressionChallengesScreenState
-    extends State<ExpressionChallengesScreen> {
+    extends State<ExpressionChallengesScreen> with DiogenModalCourse<ExpressionChallengesScreen> {
+  @override
+  String get courseId => widget.challenge == ExpressionChallenge.pi ? 'approximate_pi' : 'arithmetic_target';
+
+  @override
+  int get courseLevelCount => 1;
+
+  @override
+  bool get courseBoardSolved => _result?.outcome == ChallengeOutcome.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _expression = '';
+    _result = null;
+  }
+
   var _expression = '';
   ExpressionCheck? _result;
 
   void _edit(String value) {
-    setState(() {
+    editCourseBoard(() {
       _expression = value;
       _result = null;
     });
@@ -69,25 +84,30 @@ class _ExpressionChallengesScreenState
 
     return GameShell(
       title: ExpressionChallengesScreen.title(widget.challenge),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
             isPi
-                ? _label(
-                    'Приблизься к π. Используй цифры 0–9 и знаки +, −, ×, ÷ по одному разу. Скобок может быть сколько угодно.',
-                    'Approximate π. Use every digit from 0 to 9 and every operator +, −, ×, ÷ once. Add any parentheses.',
+                ? L.t(
+                    'diogenUiMathSliderExpressionChallengesScreenApproximateUseEveryDigitFrom',
                   )
-                : _label(
-                    'Получи 2005 из последовательных простых чисел по возрастанию. Разница между крайними числами должна быть как можно меньше. Доступны числа до 999 999.',
-                    'Make 2005 using consecutive primes in increasing order. Make the spread between the first and last as small as possible. Primes up to 999,999 are available.',
+                : L.t(
+                    'diogenUiMathSliderExpressionChallengesScreenMake2005UsingConsecutivePrimes',
                   ),
           ),
           const SizedBox(height: 12),
           Text(
-            isPi ? 'π ≈ 3.141592653589793' : _label('Цель 2005', 'Target 2005'),
+            isPi
+                ? 'π ≈ 3.141592653589793'
+                : L.t('diogenUiMathSliderExpressionChallengesScreenTarget2005'),
             style: theme.textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
@@ -110,7 +130,7 @@ class _ExpressionChallengesScreenState
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                '${_label('Остались', 'Unused')}: ${_unusedTokens()}',
+                '${L.t('diogenUiMathSliderExpressionChallengesScreenUnused')}: ${_unusedTokens()}',
                 key: const Key('challenge-unused'),
               ),
             ),
@@ -137,9 +157,8 @@ class _ExpressionChallengesScreenState
             children: [
               for (final token in ['+', '-', '*', '/', '(', ')']) key(token),
               IconButton(
-                tooltip: _label(
-                  'Удалить последний символ',
-                  'Delete last symbol',
+                tooltip: L.t(
+                  'diogenUiCounterGrowthGridScreenDeleteLastSymbol',
                 ),
                 onPressed: _expression.isEmpty
                     ? null
@@ -158,13 +177,15 @@ class _ExpressionChallengesScreenState
                 key: const Key('challenge-check'),
                 onPressed: _expression.isEmpty
                     ? null
-                    : () => setState(() {
+                    : () => editCourseBoard(() {
                         _result = ExpressionChallenges.check(
                           widget.challenge,
                           _expression,
                         );
                       }),
-                child: Text(_label('Проверить', 'Check')),
+                child: Text(
+                  L.t('check'),
+                ),
               ),
               TextButton(
                 onPressed: _expression.isEmpty ? null : () => _edit(''),
@@ -181,13 +202,18 @@ class _ExpressionChallengesScreenState
                 style: theme.textTheme.titleMedium,
               ),
             ),
-          if (value != null) Text('${_label('Результат', 'Value')}: $value'),
+          if (value != null)
+            Text(
+              '${L.t('diogenUiMathSliderExpressionChallengesScreenValue')}: $value',
+            ),
           if (isPi && value != null)
             Text(
-              '${_label('Отклонение от π', 'Error from π')}: ${_formatError(value)}',
+              '${L.t('diogenUiMathSliderExpressionChallengesScreenErrorFrom')}: ${_formatError(value)}',
             ),
           if (result?.spread case final spread?)
-            Text('${_label('Разница крайних чисел', 'Prime spread')}: $spread'),
+            Text(
+              '${L.t('diogenUiMathSliderExpressionChallengesScreenPrimeSpread')}: $spread',
+            ),
         ],
       ),
     );
@@ -209,31 +235,30 @@ class _ExpressionChallengesScreenState
   String _feedback(ChallengeOutcome outcome, bool isPi) => switch (outcome) {
     ChallengeOutcome.invalid =>
       isPi
-          ? _label(
-              'Проверь запись и используй каждую цифру и знак ровно один раз.',
-              'Check the expression and use each digit and operator exactly once.',
+          ? L.t(
+              'diogenUiMathSliderExpressionChallengesScreenCheckTheExpressionAndUse',
             )
-          : _label(
-              'Проверь запись. Простые числа должны идти по возрастанию без пропусков.',
-              'Check the expression. Primes must increase without gaps.',
+          : L.t(
+              'diogenUiMathSliderExpressionChallengesScreenCheckTheExpressionPrimesMust',
             ),
-    ChallengeOutcome.wrongValue => _label(
-      'Нужно получить 2005.',
-      'Aim for 2005.',
+    ChallengeOutcome.wrongValue => L.t(
+      'diogenUiMathSliderExpressionChallengesScreenAimFor2005',
     ),
     ChallengeOutcome.improve =>
       isPi
-          ? _label(
-              'Попробуй приблизиться ещё точнее.',
-              'Try a closer approximation.',
+          ? L.t(
+              'diogenUiMathSliderExpressionChallengesScreenTryACloserApproximation',
             )
-          : _label(
-              'Получилось 2005. Уменьши разницу крайних чисел.',
-              'You made 2005. Reduce the spread.',
+          : L.t(
+              'diogenUiMathSliderExpressionChallengesScreenYouMade2005ReduceThe',
             ),
     ChallengeOutcome.solved =>
       isPi
-          ? _label('Достигнут ориентир точности', 'Accuracy benchmark reached')
-          : _label('Найдена минимальная разница', 'Minimum spread reached'),
+          ? L.t(
+              'diogenUiMathSliderExpressionChallengesScreenAccuracyBenchmarkReached',
+            )
+          : L.t(
+              'diogenUiMathSliderExpressionChallengesScreenMinimumSpreadReached',
+            ),
   };
 }

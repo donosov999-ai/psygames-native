@@ -225,7 +225,7 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
                       FilledButton(
                         key: const ValueKey('spatial-clock-check'),
                         onPressed: _check,
-                        child: Text(L.t('spatialPuzzleCheck')),
+                        child: Text(L.t('check')),
                       ),
                   ],
                 ),

@@ -4,6 +4,7 @@ import '../../../shell/puzzle_cover_art.dart';
 
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
+import '../../diogen/modal_course.dart';
 import 'model.dart';
 
 class MapBoundariesScreen extends StatefulWidget {
@@ -12,10 +13,10 @@ class MapBoundariesScreen extends StatefulWidget {
   final bool inland;
 
   static String get title =>
-      L.locale == 'ru' ? 'Границы и столицы' : 'Borders and capitals';
+      L.t('diogenUiPuzzlesMapBoundariesBordersAndCapitals');
 
   static String get inlandTitle =>
-      L.locale == 'ru' ? 'Карта стран' : 'Country map';
+      L.t('diogenUiPuzzlesMapBoundariesCountryMap');
 
   static void choose(BuildContext context) {
     showModalBottomSheet<void>(
@@ -49,8 +50,24 @@ class MapBoundariesScreen extends StatefulWidget {
   State<MapBoundariesScreen> createState() => _MapBoundariesScreenState();
 }
 
-class _MapBoundariesScreenState extends State<MapBoundariesScreen> {
-  late var _levels = _newLevels();
+class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenModalCourse<MapBoundariesScreen> {
+  @override
+  String get courseId => widget.inland ? 'inland_map' : 'map_boundaries';
+
+  @override
+  int get courseLevelCount => _levels.length;
+
+  @override
+  bool get courseBoardSolved => _map.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _level = index;
+    _levels[_level] = _newLevels()[_level];
+    _country = 0;
+  }
+
+  late final _levels = _newLevels();
 
   List<BoundaryMap> _newLevels() => widget.inland
       ? [BoundaryMap.inlandMap()]
@@ -61,54 +78,28 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> {
 
   String _letter(int country) => String.fromCharCode(65 + country);
 
-  void _next() {
-    if (_level + 1 < _levels.length) {
-      _level++;
-    } else {
-      _levels = _newLevels();
-      _level = 0;
-    }
-    _country = 0;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final russian = L.locale == 'ru';
     return GameShell(
       title: widget.inland
           ? MapBoundariesScreen.inlandTitle
           : MapBoundariesScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
             widget.inland
-                ? russian
-                      ? 'Раздели карту на шесть стран. Клетки каждой страны должны быть соединены со своей столицей по сторонам. Страна может находиться внутри карты. Число у края считает клетки страны, которая начинается с этого края.'
-                      : 'Divide the map into six countries. Each country must connect its cells to its capital along shared sides. A country may be inland. A clue counts cells of the neighboring country in that line.'
-                : russian
-                ? 'Назначь каждой клетке страну. Соедини клетки каждой страны со столицей и побережьем. Число на краю показывает, сколько клеток её страны есть в этой строке или столбце.'
-                : 'Assign every cell to a country. Each country must connect its capital to the coast. An edge clue counts cells of the neighboring country in that row or column.',
+                ? L.t('diogenUiPuzzlesMapBoundariesDivideTheMapIntoSix')
+                : L.t('diogenUiPuzzlesMapBoundariesAssignEveryCellToA'),
           ),
           const SizedBox(height: 8),
-          if (!widget.inland)
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final (index, map) in _levels.indexed)
-                  ChoiceChip(
-                    key: ValueKey('map-boundaries-level-$index'),
-                    label: Text('${map.side}×${map.side}'),
-                    selected: _level == index,
-                    onSelected: (_) => setState(() {
-                      _level = index;
-                      _country = 0;
-                    }),
-                  ),
-              ],
-            ),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Center(
@@ -142,17 +133,8 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> {
               ),
             ],
           ),
-          if (_map.solved) ...[
-            Text(russian ? 'Границы восстановлены' : 'Borders restored'),
-            FilledButton(
-              onPressed: () => setState(_next),
-              child: Text(
-                _level + 1 < _levels.length
-                    ? (russian ? 'Следующая карта' : 'Next map')
-                    : (russian ? 'Играть снова' : 'Play again'),
-              ),
-            ),
-          ],
+          if (_map.solved)
+            Text(L.t('diogenUiPuzzlesMapBoundariesBordersRestored')),
         ],
       ),
     );
@@ -195,7 +177,7 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> {
                 key: ValueKey('map-boundaries-cell-$i'),
                 onTap: solved || _map.capitals.contains(i)
                     ? null
-                    : () => setState(() => _map.label(i, _country)),
+                    : () => editCourseBoard(() => _map.label(i, _country)),
                 child: SizedBox(
                   height: 48,
                   child: Center(

@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import 'boards.dart' show SegmentDigit;
+import 'modal_course.dart';
 import 'robot_calculator.dart' show sevenSegments;
 import 'segment_multiplication.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class SegmentMultiplicationScreen extends StatefulWidget {
   const SegmentMultiplicationScreen({super.key});
 
-  static String get title => _label('Умножение', 'Multiplication');
+  static String get title =>
+      L.t('lr_math_sprint_mult_title');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -25,7 +25,8 @@ class SegmentMultiplicationScreen extends StatefulWidget {
 }
 
 class _SegmentMultiplicationScreenState
-    extends State<SegmentMultiplicationScreen> {
+    extends State<SegmentMultiplicationScreen>
+    with DiogenModalCourse<SegmentMultiplicationScreen> {
   var _stage = 0;
   var _active = (0, 0);
   bool? _checked;
@@ -38,8 +39,24 @@ class _SegmentMultiplicationScreenState
 
   late var _digits = _blank();
 
+  @override
+  String get courseId => 'segment_multiplication';
+
+  @override
+  int get courseLevelCount => SegmentMultiplication.puzzles.length;
+
+  @override
+  void resetCourseBoard(int index) {
+    _stage = index;
+    _digits = _blank();
+    _active = (0, 0);
+    _checked = null;
+  }
+
   void _edit(int? digit) {
+    if (!courseReady || _checked == true) return;
     final (row, col) = _active;
+    if (_digits[row][col] != digit) courseEditAccepted();
     setState(() {
       _digits[row][col] = digit;
       _checked = null;
@@ -59,38 +76,19 @@ class _SegmentMultiplicationScreenState
     final theme = Theme.of(context);
     return GameShell(
       title: SegmentMultiplicationScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (index, stage)
-                  in SegmentMultiplication.puzzles.indexed)
-                ChoiceChip(
-                  key: ValueKey('segment-times-stage-$index'),
-                  label: Text(
-                    '${stage.clues[0].length}×${stage.clues[1].length}',
-                  ),
-                  selected: index == _stage,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _stage = index;
-                      _digits = _blank();
-                      _active = (0, 0);
-                      _checked = null;
-                    });
-                  },
-                ),
-            ],
-          ),
           Text(
-            _label(
-              'Восстанови цифры в умножении столбиком. Видимые сегменты должны остаться. Проверь каждое частичное произведение и общий результат.',
-              'Restore the digits in the long multiplication. Keep every visible segment and match each partial product and the final result.',
+            L.t(
+              'diogenUiDiogenSegmentMultiplicationScreenRestoreTheDigitsInThe',
             ),
           ),
           const SizedBox(height: 8),
@@ -152,7 +150,9 @@ class _SegmentMultiplicationScreenState
                   child: Text('$digit'),
                 ),
               IconButton(
-                tooltip: _label('Стереть цифру', 'Clear digit'),
+                tooltip: L.t(
+                  'diogenUiCounterNumberGroupsScreenClearDigit',
+                ),
                 onPressed: () => _edit(null),
                 icon: const Icon(Icons.backspace_outlined),
               ),
@@ -162,23 +162,25 @@ class _SegmentMultiplicationScreenState
           FilledButton(
             key: const Key('segment-times-check'),
             onPressed:
-                _digits.every((row) => row.every((digit) => digit != null))
-                ? () => setState(() => _checked = board.solves(_digits))
+                courseReady && _checked != true &&
+                    _digits.every((row) => row.every((digit) => digit != null))
+                ? () async {
+                    setState(() => _checked = board.solves(_digits));
+                    if (_checked == true) await confirmCourseWin();
+                  }
                 : null,
-            child: Text(_label('Проверить', 'Check')),
+            child: Text(L.t('check')),
           ),
           if (check != null)
             Semantics(
               liveRegion: true,
               child: Text(
                 check
-                    ? _label(
-                        'Умножение восстановлено',
-                        'Multiplication restored',
+                    ? L.t(
+                        'diogenUiDiogenSegmentMultiplicationScreenMultiplicationRestored',
                       )
-                    : _label(
-                        'Проверь сегменты и произведения',
-                        'Check the segments and products',
+                    : L.t(
+                        'diogenUiDiogenSegmentMultiplicationScreenCheckTheSegmentsAndProducts',
                       ),
                 key: ValueKey(
                   check ? 'segment-times-solved' : 'segment-times-improve',
@@ -199,10 +201,10 @@ class _SegmentMultiplicationScreenState
     final colors = theme.colorScheme;
     return Semantics(
       selected: active,
-      label: _label(
-        'Строка ${row + 1}, цифра ${col + 1}',
-        'Row ${row + 1}, digit ${col + 1}',
-      ),
+      label: L.f('diogenUiDiogenSegmentMultiplicationScreenRowDigit', {
+        'v0': '${row + 1}',
+        'v1': '${col + 1}',
+      }),
       child: Material(
         color: active ? colors.primaryContainer : colors.surface,
         shape: RoundedRectangleBorder(

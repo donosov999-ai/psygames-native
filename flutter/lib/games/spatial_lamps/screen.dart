@@ -210,7 +210,7 @@ class FourLampsField extends StatelessWidget {
                     onPressed: assignment.values.toSet().length == 4
                         ? check
                         : null,
-                    child: Text(L.t('spatialPuzzleCheck')),
+                    child: Text(L.t('check')),
                   ),
                 ],
             ],

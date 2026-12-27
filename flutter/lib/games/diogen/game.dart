@@ -81,14 +81,14 @@ enum DiogenGame {
     this.nameKey,
     this.ruleKey, [
     this.parent,
-    this.trailReady = false,
+    this.hasNativeLesson = false,
   ]);
 
   final String slug;
   final String nameKey;
   final String ruleKey;
   final String? parent;
-  final bool trailReady;
+  final bool hasNativeLesson;
   String get route => '/games/$slug';
   String get gameId => slug.replaceAll('-', '_');
 }

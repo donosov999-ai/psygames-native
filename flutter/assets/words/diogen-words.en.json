@@ -1,0 +1,235 @@
+{
+  "oddWords": [
+    {
+      "words": [
+        "CODE",
+        "DEED",
+        "TOOT",
+        "DICE"
+      ],
+      "showAxis": true
+    },
+    {
+      "words": [
+        "BEE",
+        "BED",
+        "BIT",
+        "ICE"
+      ],
+      "showAxis": true
+    },
+    {
+      "words": [
+        "ECHO",
+        "COOK",
+        "TOOT",
+        "BOOK"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "BIDE",
+        "DICE",
+        "HELL",
+        "HIDE"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "HOOD",
+        "HOOK",
+        "KICK",
+        "ROCK",
+        "HICK"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "CHICK",
+        "CHECK",
+        "CLICK",
+        "CHOICE",
+        "COOKIE"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "BOX",
+        "FOX",
+        "COB",
+        "BOB",
+        "DID"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "DECODE",
+        "DIODE",
+        "CHOICE",
+        "DECK",
+        "LEVEL"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "BEE",
+        "CODE",
+        "CIVIC",
+        "DICE",
+        "HOOD",
+        "KICK"
+      ],
+      "showAxis": false
+    },
+    {
+      "words": [
+        "COOKIE",
+        "CHOKE",
+        "BOOK",
+        "CHECK",
+        "CLOCK",
+        "DEED"
+      ],
+      "showAxis": false
+    }
+  ],
+  "connections": [
+    {
+      "id": "connections-v1-pets",
+      "roots": [
+        "CAT",
+        "DOG"
+      ],
+      "alphabet": "OSATGCD",
+      "suffix": "S",
+      "clues": {
+        "1": "O",
+        "2": "S",
+        "3": "A"
+      }
+    },
+    {
+      "id": "connections-v1-objects",
+      "roots": [
+        "BOOK",
+        "CUP"
+      ],
+      "alphabet": "UKSPOBC",
+      "suffix": "S",
+      "clues": {
+        "1": "U",
+        "2": "K"
+      }
+    },
+    {
+      "id": "connections-v1-fruits",
+      "roots": [
+        "PEAR",
+        "PLUM"
+      ],
+      "alphabet": "RLSEAPUM",
+      "suffix": "S",
+      "clues": {
+        "1": "R",
+        "2": "L"
+      }
+    },
+    {
+      "id": "connections-v1-en-04",
+      "roots": [
+        "BELL",
+        "DRUM"
+      ],
+      "alphabet": "EDRLMBUS",
+      "suffix": "S",
+      "clues": {
+        "1": "E",
+        "2": "D"
+      }
+    },
+    {
+      "id": "connections-v1-en-05",
+      "roots": [
+        "KITE",
+        "LAMP"
+      ],
+      "alphabet": "TPMIESKAL",
+      "suffix": "S",
+      "clues": {
+        "1": "T"
+      }
+    },
+    {
+      "id": "connections-v1-en-06",
+      "roots": [
+        "BAT",
+        "FROG",
+        "DUCK"
+      ],
+      "alphabet": "UCROTFBKADGS",
+      "suffix": "S",
+      "clues": {
+        "1": "U"
+      }
+    },
+    {
+      "id": "connections-v1-en-07",
+      "roots": [
+        "BOAT",
+        "TRAIN",
+        "PLANE"
+      ],
+      "alphabet": "EPBNILSOATR",
+      "suffix": "S",
+      "clues": {
+        "1": "E"
+      }
+    },
+    {
+      "id": "connections-v1-en-08",
+      "roots": [
+        "STAR",
+        "PLANET",
+        "MOON"
+      ],
+      "alphabet": "TEOSNARPML",
+      "suffix": "S",
+      "clues": {
+        "1": "T"
+      }
+    },
+    {
+      "id": "connections-v1-en-09",
+      "roots": [
+        "CRAB",
+        "LOBSTER",
+        "SHRIMP"
+      ],
+      "alphabet": "MSORLTIPCEAHB",
+      "suffix": "S",
+      "clues": {
+        "1": "M"
+      }
+    },
+    {
+      "id": "connections-v1-en-10",
+      "roots": [
+        "CLOUD",
+        "RAINBOW",
+        "MOUNTAIN",
+        "RIVER"
+      ],
+      "alphabet": "ILWSURMETVDNBCOA",
+      "suffix": "S",
+      "clues": {
+        "1": "I"
+      }
+    }
+  ]
+}

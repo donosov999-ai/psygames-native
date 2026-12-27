@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/puzzle_cover_art.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/shared_level_store.dart';
 import '../diogen/ranked_board.dart';
 import 'model.dart';
 
@@ -23,8 +25,11 @@ class MobileBalanceScreen extends StatefulWidget {
 class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
   late final _course = DiogenRankedBoard(
     widget.state,
-    'mobile_balance',
-    MobileBalance.levels().length,
+    LevelLadder(
+      gameId: 'mobile_balance',
+      store: SharedLevelStore(widget.state),
+      maxLevel: MobileBalance.levels().length,
+    ),
   );
   var _level = 1;
   bool _ready = false;

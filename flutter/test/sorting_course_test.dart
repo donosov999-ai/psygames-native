@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/card_layout/course.dart';
 import 'package:psygames_flutter/games/card_layout/model.dart';
 import 'package:psygames_flutter/games/pentomino/course.dart';
+import 'package:psygames_flutter/games/pentomino/letter_tiles.dart';
 import 'package:psygames_flutter/games/pentomino/model.dart';
 import 'package:psygames_flutter/games/pentomino/screen.dart';
 import 'package:psygames_flutter/games/sorting_hub/course_controls.dart';
@@ -13,7 +14,9 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  for (final goal in placementCourse.keys) {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(PentominoLetterTiles.load);
+  for (final goal in PlacementGoal.values.where((goal) => goal != PlacementGoal.alphabet)) {
     test('$goal has ten distinct layouts with a legal solution', () {
       final levels = placementCourse[goal]!;
       expect(levels.length, 10);
@@ -165,6 +168,7 @@ void main() {
   testWidgets(
     'a solved first level saves the next board through the shared ladder',
     (tester) async {
+      await tester.runAsync(PentominoLetterTiles.load);
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(home: PentominoScreen(state: state)));

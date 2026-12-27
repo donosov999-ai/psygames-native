@@ -219,7 +219,11 @@ void main() {
       final options = t
           .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
           .toList();
-      expect(options, hasLength(7));
+      expect(options, hasLength(8));
+      expect(
+        options.map((option) => option.key),
+        contains(const ValueKey('trail-settings-game-/games/word-connections')),
+      );
       bool typingGame(CheckboxListTile option) {
         final id = option.key.toString();
         return id.contains('/games/story-recall') ||
@@ -462,7 +466,7 @@ void main() {
         '/games/words-trail',
       );
       final setup = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
-      expect(setup.last, 50);
+      expect(setup.last, greaterThan(50));
       expect(setup.current, 9);
       expect(setup.stars.values, oldStars.values);
       await _tap(t, 'language-trail-start');

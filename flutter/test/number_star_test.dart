@@ -103,7 +103,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.reset);
-      L.useForTest('en', {});
+      await tester.runAsync(() => L.load('en'));
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(home: CounterScreen(state: state)));
@@ -131,7 +131,7 @@ void main() {
         }
       }
       expect(find.byKey(const Key('number-star-solved')), findsOneWidget);
-      await tester.tap(find.text('Next puzzle'));
+      await tester.tap(find.byKey(const Key('level-result-next')));
       await tester.pumpAndSettle();
       expect(find.text('Puzzle 2/3'), findsOneWidget);
 

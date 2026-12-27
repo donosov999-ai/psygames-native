@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:psygames_flutter/games/anagrams/letter_grids/model.dart';
-import 'package:psygames_flutter/games/anagrams/links/model.dart';
+import 'package:psygames_flutter/games/anagrams/authored_bank.dart';
 import 'package:psygames_flutter/games/semantic_sort/odd_word_glyphs.dart';
 import 'package:psygames_flutter/games/word_connections/model.dart';
 import 'package:psygames_flutter/games/word_puzzles/locale.dart';
@@ -141,8 +141,7 @@ void main() {
         String gameId;
         switch (id) {
           case '052':
-            final puzzle =
-                (russian ? russianWordLinkPuzzles : wordLinkPuzzles).first;
+            final puzzle = (await AuthoredAnagramBank.load(language)).links.first;
             final choices = puzzle.words.skip(puzzle.clueCount);
             await capture('650-rules-$language-$id-game');
             for (final word in choices) {
@@ -151,26 +150,22 @@ void main() {
             await tap(t, 'links-check');
             gameId = 'anagrams_links';
           case '039':
-            final board =
-                (russian ? russianOddWordBoards : oddWordBoards).first;
+            final glyphs = await loadOddWordGlyphs();
+            final board = (await loadOddWordBoards(language, glyphs)).first;
             gameId = 'semantic_sort_odd_word_visual';
             final progressKey =
                 'psygames_${wordPuzzleProgressId(gameId, language)}_level___shared__';
             final before = state.get(progressKey);
             await tap(
               t,
-              'odd-word-${board.words.firstWhere(hasHorizontalGlyphSymmetry)}',
+              'odd-word-${board.words.firstWhere((word) => hasHorizontalGlyphSymmetry(word, glyphs))}',
             );
             expect(find.text(L.t('oddWordRetry')), findsOneWidget);
             expect(state.get(progressKey), before);
             await capture('650-rules-$language-$id-game');
             await tap(t, 'odd-word-${board.words.singleWhere(board.accepts)}');
           case '028':
-            final puzzle =
-                (russian
-                        ? russianWordConnectionsPuzzles
-                        : wordConnectionsPuzzles)
-                    .first;
+            final puzzle = (await loadWordConnections(language)).first;
             await capture('650-rules-$language-$id-game');
             for (var i = 1; i <= puzzle.alphabet.length; i++) {
               if (puzzle.clues.containsKey(i)) continue;
@@ -184,11 +179,8 @@ void main() {
             final mode = id == '110'
                 ? LetterGridMode.linked
                 : LetterGridMode.honeycomb;
-            final puzzle =
-                (mode == LetterGridMode.linked
-                        ? (russian ? russianLinkedBoards : linkedBoards)
-                        : (russian ? russianHoneycombBoards : honeycombBoards))
-                    .first;
+            final bank = await AuthoredAnagramBank.load(language);
+            final puzzle = (mode == LetterGridMode.linked ? bank.linked : bank.honeycomb).first;
             final placement = solutions(
               puzzle,
               mode,

@@ -191,6 +191,7 @@ void main() {
     );
     final pipes = find.byKey(const ValueKey('hub-card-/games/spatial-lab?mode=net'));
     await t.ensureVisible(pipes);
+    await t.pumpAndSettle();
     await t.tap(pipes);
     await t.pumpAndSettle();
     expect(
@@ -276,6 +277,7 @@ void main() {
     await t.pumpAndSettle();
     final group = find.byKey(const Key('hub-card-/games/spatial-lab?mode=twiddle'));
     await t.ensureVisible(group);
+    await t.pumpAndSettle();
     await t.tap(group);
     await t.pumpAndSettle();
     final tabBar = find.byType(NativeTabBar);
@@ -298,6 +300,7 @@ void main() {
     await boot(t, '/games/spatial-hub', spatial: true, width: 320, scale: 1.5);
     final group = find.byKey(const Key('hub-card-/games/puzzles?mode=Slide'));
     await t.ensureVisible(group);
+    await t.pumpAndSettle();
     await t.tap(group);
     await t.pumpAndSettle();
     expect(find.byKey(const Key('hub-mode-synapse')), findsOneWidget);

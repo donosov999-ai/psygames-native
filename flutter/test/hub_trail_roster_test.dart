@@ -3,14 +3,17 @@ import 'package:psygames_flutter/games/attention_trail/inventory.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/search_trail/plan.dart' as search_plan;
 import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/hub_roster.dart';
+import 'package:psygames_flutter/shell/trail/hub_playlist.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('native hubs exclude runners and standalone games without a trail adapter', () async {
+  test('native hubs exclude only runners and non-game entries', () async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
     });
@@ -32,13 +35,6 @@ void main() {
       '/games/number-run',
       '/games/search-runner',
       '/warmup-night',
-      '/games/counting-circles',
-      '/games/broken-calculator',
-      // These standalone launches do not provide a Sudoku trail guest.
-      '/games/honeycomb-differences',
-      '/games/abc-second',
-      '/games/nurikabe',
-      '/games/logical-fleet',
     });
   });
 
@@ -112,14 +108,25 @@ void main() {
           '/games/monster-traits?mode=missing': monsters,
         },
       );
-      expect(roster.routes, hasLength(15));
-      expect(roster.games, hasLength(14));
+      expect(roster.routes, hasLength(16));
+      expect(roster.games, hasLength(15));
       expect(roster.defaultGames, contains('/games/schulte'));
       expect(roster.defaultGames, isNot(contains('/games/search-runner')));
       expect(roster.gameOf('/games/monster-traits?mode=missing'), monsters.id);
-      final uncovered = roster.uncoveredBy(search_plan.sources.keys);
+      final resolve = LevelTransition.resolve;
+      addTearDown(() => LevelTransition.resolve = resolve);
+      LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+      final generated = await HubPlaylist.stepsFor(roster, [
+        for (final route in search_plan.sources.keys)
+          (game: route, route: route, level: null),
+      ]);
+      final all = {
+        ...search_plan.sources.keys,
+        for (final step in generated) step.route,
+      };
+      final uncovered = roster.uncoveredBy(all);
       expect(uncovered, isEmpty);
-      expect(roster.routes, search_plan.sources.keys.toSet());
+      expect(roster.routes, all);
     },
   );
 

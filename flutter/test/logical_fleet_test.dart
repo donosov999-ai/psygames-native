@@ -195,10 +195,12 @@ void main() {
 
   testWidgets('marks persist independently for two modes', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    L.useForTest('en', {'logicalFleet': 'Logical Battleships'});
+    await tester.runAsync(() => L.load('en'));
     final state = await SharedState.open();
     Widget game() => MaterialApp(home: LogicalFleetScreen(state: state));
     await tester.pumpWidget(game());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     final target = find.byKey(const ValueKey('fleet-0-0'));
     await tester.tap(target);
@@ -215,6 +217,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await tester.pumpWidget(game());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: target, matching: find.text('A')),

@@ -13,6 +13,7 @@ import '../../../shell/trail_step_preview.dart';
 import '../../../shell/voice.dart';
 import '../../../shell/voice_system.dart';
 import '../../anagrams/board.dart';
+import '../../anagrams/hub_group.dart';
 import '../../vocab_srs/model.dart';
 import '../../vocab_srs/shared_deck_store.dart';
 import '../bilingual.dart';
@@ -507,6 +508,8 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     final second = _second(course);
     final host =
         'words_hub_trail_${base}_$target${_bilingual ? '_$second' : ''}';
+    final anagrams = anagramHubGroup(widget.state.activeProfile, language: base);
+    final semantic = semanticSortHubGroup(base);
     return AuthoredHubTrail(
       key: ValueKey(host),
       state: widget.state,
@@ -514,10 +517,18 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       title: _title,
       startKey: const Key('language-trail-start'),
       setupOptions: _languageOptions(course),
-      composition: const AuthoredTrailComposition(
+      composition: AuthoredTrailComposition(
         hubRoute: '/games/words-hub',
         trailRoute: '/games/words-trail',
-        nonDefaultGames: {'/games/phonemic-fluency', '/games/story-recall'},
+        additionalCards: [wordConnectionsCard(base)],
+        modeGroups: [anagrams, semantic],
+        displayGroups: {
+          for (final route in anagrams.routes)
+            route: (id: '/games/anagrams', label: L.t('anagrams')),
+          for (final route in semantic.routes)
+            route: (id: '/games/semantic-sort', label: L.t('semanticSort')),
+        },
+        nonDefaultGames: const {'/games/phonemic-fluency', '/games/story-recall'},
       ),
       hasResume: (id) => languageCourseHasAttempt(
         widget.state,

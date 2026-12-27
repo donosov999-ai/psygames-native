@@ -62,6 +62,8 @@ void main() {
             MaterialApp(theme: ThemeData.dark(), home: builder(state)),
           );
           await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('game-start')));
+          await tester.pumpAndSettle();
           Finder tile(int cell) => find.byKey(ValueKey('cube-route-$cell'));
           await tester.tap(tile(route.first));
           await tester.pumpAndSettle();
@@ -78,7 +80,7 @@ void main() {
             '$next',
           );
           await tester.tap(
-            find.text(level == last ? 'Try again' : 'Next level'),
+            find.byKey(const Key('level-result-next')),
           );
           await tester.pumpAndSettle();
           expect(find.textContaining('$next/18'), findsOneWidget);

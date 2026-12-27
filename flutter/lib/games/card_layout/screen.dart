@@ -6,6 +6,8 @@ import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
@@ -85,8 +87,11 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
     if (mode == CardLayoutMode.snake) return;
     final course = SortingRankedCourse(
       _state!,
-      gameId: cardLayoutLevelKey(mode),
-      count: _levels.length,
+      ladder: LevelLadder(
+        gameId: cardLayoutLevelKey(mode),
+        store: SharedLevelStore(_state!),
+        maxLevel: _levels.length,
+      ),
       cover: switch (mode) {
         CardLayoutMode.patience => '084',
         CardLayoutMode.neighbors => '109',

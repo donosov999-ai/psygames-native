@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -394,6 +395,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
   int? _index;
   int? _selected;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   TileBoard get _board => _boards[_index!];
   bool get _won => tileVariantSolved(widget.variant, _board, _tiles);
 
@@ -403,6 +405,12 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     await _ladder.load();
     if (mounted) _start(_ladder.level - 1);
@@ -410,7 +418,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
 
   void _start(int level) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = level;
       _tiles = _board.initial;
@@ -431,10 +439,11 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
       if (swap) {
         _history.add(_tiles);
         _tiles = tileSwap(_tiles, from, cell);
+        _completion.editAccepted();
       }
     });
     if (!_won) return;
-    await _ladder.win(
+    await _completion.saveInlineWin(
       stars: _history.length == _board.minimum
           ? 3
           : _history.length <= _board.minimum + 2
@@ -468,6 +477,12 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
               (level) => _start(level - 1),
             )
           : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
+            )
+          : null,
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
@@ -499,7 +514,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
                   const SizedBox(height: 6),
                   Text(
                     '${L.t('level')} ${_index! + 1}/${_boards.length} · '
-                    '${L.t('navigatorHexMoves')} ${_history.length}/${board.minimum}',
+                    '${L.t('trafficJamMoves')} ${_history.length}/${board.minimum}',
                   ),
                   if (_pipe)
                     Text(
@@ -514,17 +529,6 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
                     selected: _selected,
                     onTap: won ? null : _pick,
                   ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        _index == _boards.length - 1 ? _index! : _index! + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          _index == _boards.length - 1 ? 'retry' : 'nextLabel',
-                        ),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -545,6 +549,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: won && !_settled ? null : () => _start(_index!),

@@ -8,12 +8,15 @@ import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
 import 'course.dart';
 import 'alphabet_screen.dart';
 import 'model.dart';
+import 'letter_tiles.dart';
 
 String _name(PlacementGoal goal) => switch (goal) {
   PlacementGoal.maximal => L.t('pentomino'),
@@ -75,6 +78,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
   }
 
   Future<void> _open() async {
+    if (PentominoLetterTiles.data == null) await PentominoLetterTiles.load();
     final state = widget.state ?? await SharedState.open();
     if (!mounted) return;
     _state = state;
@@ -109,8 +113,11 @@ class _PentominoScreenState extends State<PentominoScreen> {
     if (goal == PlacementGoal.alphabet) return;
     final course = SortingRankedCourse(
       _state!,
-      gameId: pentominoLevelKey(goal),
-      count: _levels.length,
+      ladder: LevelLadder(
+        gameId: pentominoLevelKey(goal),
+        store: SharedLevelStore(_state!),
+        maxLevel: _levels.length,
+      ),
       cover: _idFor(goal),
     );
     _course = course;

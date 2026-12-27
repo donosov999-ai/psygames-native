@@ -4664,7 +4664,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "지역을 고르고 색 아치 중 하나를 통과해. × 아치는 지우고, 연필 모드는 메모를 남겨. 인접한 지역은 서로 다른 색이어야 해.",
   "runnerDominoPair": "도미노 · 3D 러너",
   "runnerDominoPairDesc": "칸을 고르고 화살표 아치를 통과해 옆 칸과 짝을 지어. 가장자리 모드로 짝이 아닌 곳을 표시해. 각 숫자 쌍을 정확히 한 번씩 써.",
-  "runnerDominoPairTool": "짝",
+  "layoutHandPair": "짝",
   "runnerDominoExclude": "가장자리",
   "runnerPegJump": "페그 · 3D 러너",
   "runnerPegJumpDesc": "페그를 고르고 방향 아치를 통과해. 페그 하나를 뛰어넘어 빈 구멍에 착지해서 한 개만 남겨.",

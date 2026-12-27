@@ -113,6 +113,8 @@ void main() {
       expect(build, isNotNull);
       await tester.pumpWidget(MaterialApp(home: build!(state)));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
       for (final cell in entry.taps) {
         await tester.tap(find.byKey(ValueKey('switch-panel-$cell')));
         await tester.pumpAndSettle();
@@ -121,7 +123,7 @@ void main() {
       final next = entry.level == last ? last : entry.level + 1;
       expect(state.get('psygames_flip_switch_panel_level___shared__'), '$next');
       await tester.tap(
-        find.text(entry.level == last ? 'Try again' : 'Next level'),
+        find.byKey(const Key('level-result-next')),
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('$next/24 ·'), findsOneWidget);

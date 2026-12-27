@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'letter_tiles.dart';
+
 typedef Cell = Point<int>;
 typedef Piece = List<Cell>;
 
@@ -117,7 +119,7 @@ const _ring = [
 
 const _tee = [Cell(0, 0), Cell(1, 0), Cell(2, 0), Cell(1, 1), Cell(1, 2)];
 
-const placementLessons = {
+const _placementLessons = {
   PlacementGoal.maximal: PlacementPuzzle(
     5,
     3,
@@ -140,14 +142,6 @@ const placementLessons = {
     rowTargets: [5, 1, 1, 1, 2],
     columnTargets: [1, 1, 1, 1, 5, 1],
     endpoints: [Cell(0, 0), Cell(5, 4)],
-  ),
-  PlacementGoal.letters: PlacementPuzzle(
-    5,
-    3,
-    [_cross],
-    PlacementGoal.letters,
-    target: 5,
-    letters: ['AABAA', 'ACЖEA', 'AAФBA'],
   ),
   PlacementGoal.packing: PlacementPuzzle(
     6,
@@ -208,6 +202,13 @@ const placementLessons = {
 };
 
 const _directions = [Cell(0, 1), Cell(1, 0), Cell(0, -1), Cell(-1, 0)];
+Map<PlacementGoal, PlacementPuzzle> get placementLessons => {
+  ..._placementLessons,
+  if (PentominoLetterTiles.data case final tiles?)
+    PlacementGoal.letters: PlacementPuzzle(
+      5, 3, const [_cross], PlacementGoal.letters, target: 5, letters: tiles.opening,
+    ),
+};
 const _neighbors = [
   ..._directions,
   Cell(1, 1),
@@ -376,13 +377,12 @@ class PlacementBoard {
   /// Shared glyphs can score once in each alphabet, provided each credit
   /// is backed by a different covered cell.
   static int coveredLetterScore(Iterable<String> letters) {
-    const latin = 'ABCEHKMOPTXY';
-    const cyrillic = 'АВСЕНКМОРТХУ';
+    final aliases = PentominoLetterTiles.data!.sharedGlyphs;
+    final common = aliases.values.toSet();
     final counts = <String, int>{};
     for (final letter in letters) {
-      final index = cyrillic.indexOf(letter);
-      final glyph = index < 0 ? letter : latin[index];
-      final maximum = latin.contains(glyph) ? 2 : 1;
+      final glyph = aliases[letter] ?? letter;
+      final maximum = common.contains(glyph) ? 2 : 1;
       counts[glyph] = min(maximum, (counts[glyph] ?? 0) + 1);
     }
     return counts.values.fold(0, (sum, count) => sum + count);

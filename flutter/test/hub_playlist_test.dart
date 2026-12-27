@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/attention_trail/inventory.dart';
+import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
@@ -55,7 +56,12 @@ Future<Set<String>> _hubRoutes(SharedState state, String hub) async =>
       state: state,
       hubRoute: hub,
       trailRoute: '',
-      additional: hub == '/games/spatial-hub' ? spatialDiogenGames : const [],
+      additional: switch (hub) {
+        '/games/spatial-hub' => spatialDiogenGames,
+        '/games/sudoku-hub' => const [classicalSudokuCard],
+        '/games/words-hub' => [wordConnectionsCard(state.language)],
+        _ => const [],
+      },
       suiteIds: switch (hub) {
         '/games/attention-conflict' => attentionHubModeSuites,
         '/games/span' => const {'suite_positions'},
@@ -65,6 +71,10 @@ Future<Set<String>> _hubRoutes(SharedState state, String hub) async =>
         '/games/spatial-hub' => spatialModeGroups,
         '/games/counting-hub' => countingTrailModeGroups,
         '/games/sudoku-hub' => const [rectangleModes],
+        '/games/words-hub' => [
+          anagramHubGroup(state.activeProfile, language: state.language),
+          semanticSortHubGroup(state.language),
+        ],
         '/games/sorting-hub' => sortingCourseGroups,
         _ => const <HubModeGroup>[],
       },

@@ -979,7 +979,8 @@ class _HubScreenState extends State<HubScreen> {
   int? _searchRank(HubCard card) {
     final entry = _entry(card);
     return entry == null
-        ? gameSearchRank(route: card.route, name: card.name, query: _query)
+        ? gameSearchRank(route: card.route, name: card.name, query: _query,
+            aliases: _catalog?.aliases[card.route] ?? const [])
         : _catalog!.searchRank(entry, _query);
   }
 

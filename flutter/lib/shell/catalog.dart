@@ -116,7 +116,7 @@ String skillTitle(String key) => L.t(key);
 
 class Catalog {
   Catalog({required this.categories, required this.games, required this.entries,
-    this.names = const {}, this.hubMembership = const {}});
+    this.names = const {}, this.hubMembership = const {}, this.aliases = const {}});
 
   final List<CatalogCategory> categories;
 
@@ -132,6 +132,7 @@ class Catalog {
 
   /// Названия на других языках по ключу — см. [matches].
   final Map<String, List<String>> names;
+  final Map<String, List<String>> aliases;
 
   /// Навыки, у которых есть хоть одна игра, — в порядке подписи.
   List<String> get skills {
@@ -165,6 +166,7 @@ class Catalog {
     name: e.name,
     query: query,
     translations: names[e.nameKey] ?? const [],
+    aliases: aliases[e.route] ?? const [],
   );
 
   List<CatalogEntry> find(String query, CatalogFilter? filter) {
@@ -272,7 +274,9 @@ class Catalog {
         // Нет словаря — ищем по имени на экране и по адресу.
       }
     }
+    final aliasData = await _json('assets/game-search-aliases.json');
     return Catalog(categories: base.categories, games: base.games, entries: base.entries,
-      names: names, hubMembership: base.hubMembership);
+      names: names, hubMembership: base.hubMembership,
+      aliases: aliasData.map((route, words) => MapEntry(route, (words as List).cast<String>())));
   }
 }

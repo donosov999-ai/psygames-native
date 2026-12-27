@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'shooting_gallery.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class ShootingGalleryScreen extends StatefulWidget {
   const ShootingGalleryScreen({super.key});
 
-  static String get title => _label('Стрельбище', 'Shooting gallery');
+  static String get title =>
+      L.t('diogenUiCounterShootingGalleryScreenShootingGallery');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -23,7 +23,22 @@ class ShootingGalleryScreen extends StatefulWidget {
   State<ShootingGalleryScreen> createState() => _ShootingGalleryScreenState();
 }
 
-class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> {
+class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> with DiogenModalCourse<ShootingGalleryScreen> {
+  @override
+  String get courseId => 'shooting_gallery';
+
+  @override
+  int get courseLevelCount => ShootingGallery.stages.length;
+
+  @override
+  bool get courseBoardSolved => ShootingGallery.stages[_stage].solves(_shots);
+
+  @override
+  void resetCourseBoard(int index) {
+    _stage = index;
+    _shots.clear();
+  }
+
   var _stage = 0;
   final _shots = <int>{};
 
@@ -36,43 +51,27 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> {
     final solved = complete && board.solves(_shots);
     return GameShell(
       title: ShootingGalleryScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (index, item) in ShootingGallery.stages.indexed)
-                ChoiceChip(
-                  key: ValueKey('gallery-stage-${item.size}'),
-                  label: Text('${item.size}×${item.size}'),
-                  selected: index == _stage,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _stage = index;
-                      _shots.clear();
-                    });
-                  },
-                ),
-            ],
-          ),
           Text(
-            _label(
-              'Выбери ровно по одной клетке в каждой строке и колонке, чтобы сумма была как можно ближе к цели.',
-              'Select exactly one cell per row and column. Get as close to the target as possible.',
-            ),
+            L.t('diogenUiCounterShootingGalleryScreenSelectExactlyOneCellPer'),
           ),
           const SizedBox(height: 10),
           Text(
-            '${_label('Цель', 'Target')} ${board.target}   ·   ${_label('Сумма', 'Total')} $total',
+            '${L.t('runnerCounterTarget')} ${board.target}   ·   ${L.t('runnerCounterSum')} $total',
             style: theme.textTheme.titleMedium,
             key: const Key('gallery-total'),
           ),
           Text(
-            '${_label('Выбрано', 'Selected')} ${_shots.length}/${board.size}',
+            '${L.t('label_selected')} ${_shots.length}/${board.size}',
           ),
           const SizedBox(height: 10),
           LayoutBuilder(
@@ -105,13 +104,11 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> {
                 liveRegion: true,
                 child: Text(
                   solved
-                      ? _label(
-                          'Лучшее приближение найдено',
-                          'Best possible total found',
+                      ? L.t(
+                          'diogenUiCounterShootingGalleryScreenBestPossibleTotalFound',
                         )
-                      : _label(
-                          'Попробуй уменьшить разницу',
-                          'Try to get closer',
+                      : L.t(
+                          'diogenUiCounterShootingGalleryScreenTryToGetCloser',
                         ),
                   key: ValueKey(solved ? 'gallery-solved' : 'gallery-improve'),
                   style: theme.textTheme.titleMedium,
@@ -153,7 +150,7 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> {
           ),
         ),
         onPressed: enabled
-            ? () => setState(() {
+            ? () => editCourseBoard(() {
                 if (!_shots.remove(index)) _shots.add(index);
               })
             : null,

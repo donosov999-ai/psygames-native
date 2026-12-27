@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -605,12 +606,19 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
   int? _index;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   bool _wrong = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -620,7 +628,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _selected.clear();
@@ -644,7 +652,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
       _wrong = !match;
     });
     if (!match) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -673,6 +681,12 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -715,6 +729,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
                         ? null
                         : (cell) => setState(() {
                             _toggle(cell);
+                            _completion.editAccepted();
                             _history.add(cell);
                             _wrong = false;
                           }),
@@ -726,18 +741,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
                     FilledButton(
                       key: const ValueKey('hex-loop-check'),
                       onPressed: _check,
-                      child: Text(L.t('spatialPuzzleCheck')),
-                    ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        index == _boards.length - 1 ? index : index + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          index == _boards.length - 1 ? 'retry' : 'nextLabel',
-                        ),
-                      ),
+                      child: Text(L.t('check')),
                     ),
                 ],
               ),
@@ -760,6 +764,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

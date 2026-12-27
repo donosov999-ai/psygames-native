@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'optic_glasses.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class OpticGlassesScreen extends StatefulWidget {
   const OpticGlassesScreen({super.key});
 
-  static String get title => _label('Оптические очки', 'Optical glasses');
+  static String get title =>
+      L.t('diogenUiMathSliderOpticGlassesScreenOpticalGlasses');
 
   static void open(BuildContext context) {
     Navigator.of(
@@ -23,7 +23,25 @@ class OpticGlassesScreen extends StatefulWidget {
   State<OpticGlassesScreen> createState() => _OpticGlassesScreenState();
 }
 
-class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
+class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModalCourse<OpticGlassesScreen> {
+  @override
+  String get courseId => 'optic_glasses';
+
+  @override
+  int get courseLevelCount => OpticGlasses.boards.length;
+
+  @override
+  bool get courseBoardSolved => _board.solves(_labels, _pairs);
+
+  @override
+  void resetCourseBoard(int index) {
+    _stage = index;
+    _labels = _initialLabels;
+    _pairs = {..._board.fixedPairs};
+    _links = false;
+    _selected = _activeRay = null;
+  }
+
   var _stage = 0;
   var _links = false;
   int? _selected;
@@ -39,7 +57,7 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
   ];
 
   void _select(int cell) {
-    setState(() {
+    editCourseBoard(() {
       if (!_links) {
         _selected = _board.fixedLabels.containsKey(cell) ? null : cell;
         return;
@@ -77,43 +95,28 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
     return GameShell(
       title: OpticGlassesScreen.title,
       onBack: () => Navigator.of(context).pop(),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (stage, level) in OpticGlasses.boards.indexed)
-                ChoiceChip(
-                  key: ValueKey('optics-stage-$stage'),
-                  label: Text('±${level.power}'),
-                  selected: stage == _stage,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _stage = stage;
-                      _labels = _initialLabels;
-                      _pairs = {..._board.fixedPairs};
-                      _selected = null;
-                      _activeRay = null;
-                    });
-                  },
-                ),
-            ],
-          ),
           Text(
-            _label(
-              'Соедини соседние линзы: знак и цифру либо две тёмные линзы. Каждые очки от −${board.power} до +${board.power}, кроме нуля, встречаются один раз. Прочитай подсказанные линии в направлении стрелки, пропуская тёмные линзы.',
-              'Join adjacent lenses: a sign with a digit or two dark lenses. Use each prescription from −${board.power} to +${board.power} except zero once. Read the marked expressions in arrow direction, skipping dark lenses.',
-            ),
+            L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {
+              'v0': '${board.power}',
+            }),
           ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             children: [
               ChoiceChip(
-                label: Text(_label('Наклейки', 'Stickers')),
+                label: Text(
+                  L.t('diogenUiMathSliderOpticGlassesScreenStickers'),
+                ),
                 selected: !_links,
                 onSelected: (_) => setState(() {
                   _links = false;
@@ -122,7 +125,7 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
               ),
               ChoiceChip(
                 key: const Key('optics-connect'),
-                label: Text(_label('Соединить', 'Connect')),
+                label: Text(L.t('diogenUiMathSliderOpticGlassesScreenConnect')),
                 selected: _links,
                 onSelected: (_) => setState(() {
                   _links = true;
@@ -198,28 +201,25 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
                     ),
                     onPressed: _selected == null
                         ? null
-                        : () => setState(() => _labels[_selected!] = token),
+                        : () => editCourseBoard(() => _labels[_selected!] = token),
                     child: Text(
                       token == OpticGlasses.dark
-                          ? _label('Тёмная', 'Dark')
+                          ? L.t('theme_dark')
                           : token.replaceAll('-', '−'),
                     ),
                   ),
                 IconButton(
-                  tooltip: _label('Стереть наклейку', 'Clear sticker'),
+                  tooltip: L.t(
+                    'diogenUiMathSliderOpticGlassesScreenClearSticker',
+                  ),
                   onPressed: _selected == null || _labels[_selected!] == null
                       ? null
-                      : () => setState(() => _labels[_selected!] = null),
+                      : () => editCourseBoard(() => _labels[_selected!] = null),
                   icon: const Icon(Icons.backspace_outlined),
                 ),
               ],
             ),
-          Text(
-            _label(
-              'Выбери подсказку, чтобы увидеть её направление.',
-              'Select a clue to see its direction.',
-            ),
-          ),
+          Text(L.t('diogenUiMathSliderOpticGlassesScreenSelectAClueToSee')),
           Wrap(
             spacing: 5,
             children: [
@@ -235,14 +235,14 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
           ),
           if (ray != null)
             Text(
-              '${_label('Выражение', 'Expression')} ${ray.cells.map((cell) => _labels[cell] ?? '·').where((v) => v != OpticGlasses.dark).join()}'
+              '${L.t('diogenUiMathSliderOpticGlassesScreenExpression')} ${ray.cells.map((cell) => _labels[cell] ?? '·').where((v) => v != OpticGlasses.dark).join()}'
               '${rayValue == null ? '' : ' = $rayValue'}',
             ),
           if (solved)
             Semantics(
               liveRegion: true,
               child: Text(
-                _label('Все очки собраны', 'All glasses matched'),
+                L.t('diogenUiMathSliderOpticGlassesScreenAllGlassesMatched'),
                 key: const Key('optics-solved'),
                 style: theme.textTheme.titleMedium,
               ),
@@ -271,7 +271,7 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> {
     return Semantics(
       button: true,
       selected: selected,
-      label: dark ? _label('Тёмная линза', 'Dark lens') : null,
+      label: dark ? L.t('diogenUiMathSliderOpticGlassesScreenDarkLens') : null,
       child: Material(
         shape: CircleBorder(
           side: BorderSide(

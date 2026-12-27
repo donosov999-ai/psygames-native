@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../shell/app_haptics.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -20,14 +23,15 @@ class OddWordScreen extends StatefulWidget {
 }
 
 class _OddWordState extends State<OddWordScreen> {
+  late final _haptics = AppHaptics(widget.state);
   late final _language = wordPuzzleLocale(widget.state.language);
   late final ladder = LevelLadder(
     gameId: wordPuzzleProgressId('semantic_sort_odd_word_visual', _language),
     store: SharedLevelStore(widget.state),
     maxLevel: boards.length,
   );
-  List<OddWordRound> get boards =>
-      _language == 'ru' ? russianOddWordBoards : oddWordBoards;
+  late List<OddWordRound> boards;
+  bool loadFailed = false;
   int? level;
   bool started = false;
   bool busy = false;
@@ -52,7 +56,14 @@ class _OddWordState extends State<OddWordScreen> {
   }
 
   Future<void> _load() async {
-    await ladder.load();
+    try {
+      boards = await loadOddWordBoards(_language, await loadOddWordGlyphs());
+      if (!mounted) return;
+      await ladder.load();
+    } catch (_) {
+      if (mounted) setState(() => loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _restore();
@@ -63,11 +74,13 @@ class _OddWordState extends State<OddWordScreen> {
   Future<void> _pick(String word) async {
     if (busy || counted != null) return;
     if (!boards[level! - 1].accepts(word)) {
+      unawaited(_haptics.miss());
       setState(() => rejected = word);
       await widget.state.set(draft, word);
       return;
     }
     setState(() => busy = true);
+    unawaited(_haptics.win());
     try {
       final savedDraft = draft;
       final win = await ladder.win(stars: rejected == null ? 3 : 2);
@@ -93,7 +106,13 @@ class _OddWordState extends State<OddWordScreen> {
   Widget build(BuildContext context) {
     final played = level;
     if (played == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        body: Center(
+          child: loadFailed
+              ? Text(L.t('diogenLoadError'))
+              : const CircularProgressIndicator(),
+        ),
+      );
     }
     final round = boards[played - 1];
     return GameShell(
@@ -125,7 +144,11 @@ class _OddWordState extends State<OddWordScreen> {
                       onPressed: counted == null && !busy
                           ? () => _pick(word)
                           : null,
-                      child: _GlyphWord(word: word, showAxis: round.showAxis),
+                      child: _GlyphWord(
+                        word: word,
+                        showAxis: round.showAxis,
+                        glyphs: round.glyphs,
+                      ),
                     ),
                   ),
                 if (rejected != null && counted == null)
@@ -152,10 +175,15 @@ class _OddWordState extends State<OddWordScreen> {
 
 /// Draws the puzzle's literal letter shapes at integer cell positions.
 class _GlyphWord extends StatelessWidget {
-  const _GlyphWord({required this.word, required this.showAxis});
+  const _GlyphWord({
+    required this.word,
+    required this.showAxis,
+    required this.glyphs,
+  });
 
   final String word;
   final bool showAxis;
+  final OddWordGlyphs glyphs;
 
   @override
   Widget build(BuildContext context) {
@@ -165,18 +193,19 @@ class _GlyphWord extends StatelessWidget {
       label: word,
       child: CustomPaint(
         size: Size((word.length * 6 - 1) * 3.0, 21),
-        painter: _GlyphWordPainter(word, color, showAxis),
+        painter: _GlyphWordPainter(word, color, showAxis, glyphs),
       ),
     );
   }
 }
 
 class _GlyphWordPainter extends CustomPainter {
-  const _GlyphWordPainter(this.word, this.color, this.showAxis);
+  const _GlyphWordPainter(this.word, this.color, this.showAxis, this.glyphs);
 
   final String word;
   final Color color;
   final bool showAxis;
+  final OddWordGlyphs glyphs;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -195,7 +224,7 @@ class _GlyphWordPainter extends CustomPainter {
       }
     }
     for (final (index, letter) in word.split('').indexed) {
-      final rows = oddWordGlyphs[letter]!;
+      final rows = glyphs[letter]!;
       for (var y = 0; y < rows.length; y++) {
         for (var x = 0; x < 5; x++) {
           if (rows[y] & (1 << (4 - x)) == 0) continue;
@@ -212,5 +241,6 @@ class _GlyphWordPainter extends CustomPainter {
   bool shouldRepaint(covariant _GlyphWordPainter oldDelegate) =>
       word != oldDelegate.word ||
       color != oldDelegate.color ||
-      showAxis != oldDelegate.showAxis;
+      showAxis != oldDelegate.showAxis ||
+      glyphs != oldDelegate.glyphs;
 }

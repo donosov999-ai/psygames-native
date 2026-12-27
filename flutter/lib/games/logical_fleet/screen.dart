@@ -6,8 +6,14 @@ import 'package:flutter/material.dart';
 import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
+import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import 'deals.dart';
 import 'model.dart';
 import 'observer_board.dart';
@@ -34,14 +40,90 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   Future<void> _pending = Future.value();
   var _saveFailed = false;
   final _completed = <int>{};
+  late final _hosted = GamePreset.isTransit || GamePreset.isWarmup;
+  late final _levelStore = SharedLevelStore(widget.state);
+  late final _ladder = LevelLadder(
+    gameId: 'logical_fleet',
+    store: _levelStore,
+    maxLevel: fleetDeals(FleetMode.classic).length,
+  );
+  late final _classicCompletion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completions = {FleetMode.classic: _classicCompletion};
+  DiogenBoardCompletion get _completion => _completions[_mode]!;
+  bool _ready = false;
 
-  String _key(FleetMode mode) =>
-      'psygames_logical_fleet_v1_${_profile}_${mode.id}';
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadClassic());
+  }
+
+  Future<void> _loadClassic() async {
+    await _ladder.load();
+    if (!mounted) return;
+    if (_hosted) {
+      _loadLevel(GamePreset.num('lvl', _ladder.level));
+    } else {
+      // Keep the old profile-specific board and migrate only recorded classic
+      // wins, without touching saves belonging to the other nine modes.
+      final saved = _round;
+      final wins = await _levelStore.readStars(_ladder.gameId);
+      if (!mounted) return;
+      final migrated = {
+        ...wins,
+        for (final completed in _completed)
+          if (!wins.containsKey(completed + 1)) completed + 1: 1,
+      };
+      if (migrated.length != wins.length) {
+        await _levelStore.writeStars(_ladder.gameId, migrated);
+      }
+      if (!mounted) return;
+      final unlocked = _completed
+          .fold(_level + 1, (n, i) => i + 2 > n ? i + 2 : n)
+          .clamp(1, _ladder.maxLevel);
+      if (unlocked > _ladder.best) await _ladder.setLevel(unlocked);
+      if (!mounted) return;
+      if (saved.solved && _ladder.level > _level + 1) {
+        _loadLevel(_ladder.level);
+      } else {
+        _ladder.restoreAttemptLevel(_level + 1);
+      }
+    }
+    if (mounted) setState(() => _ready = true);
+  }
+
+  void _loadLevel(int level) {
+    final deals = fleetDeals(_mode);
+    _level = level.clamp(1, deals.length) - 1;
+    _round = FleetRound(deals[_level]);
+    _heading = null;
+    _ink = 1;
+    _clearPhoto();
+    _completion.reset();
+  }
+
+  void _startClassic(int level) {
+    setState(() => _loadLevel(level));
+    _store();
+  }
+
+  @override
+  void dispose() {
+    for (final completion in _completions.values) {
+      completion.dispose();
+    }
+    super.dispose();
+  }
+
+  String _key(FleetMode mode, {bool legacy = false}) =>
+      'psygames_logical_fleet_v1_${legacy ? _profile : SharedState.progressProfile(_profile)}_${mode.id}';
 
   FleetRound _read(FleetMode mode) {
     final deals = fleetDeals(mode);
     _level = 0;
-    final raw = widget.state.get(_key(mode));
+    final raw =
+        widget.state.get(_key(mode)) ??
+        widget.state.get(_key(mode, legacy: true));
     _completed.clear();
     if (raw != null) {
       try {
@@ -119,6 +201,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   }
 
   void _store() {
+    if (_hosted) return;
     final key = _key(_mode);
     final state = widget.state;
     final value = jsonEncode({
@@ -162,8 +245,8 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     unawaited(_pending);
   }
 
-  void _choose(FleetMode mode) {
-    if (mode == _mode) return;
+  Future<void> _choose(FleetMode mode) async {
+    if (mode == _mode || !_ready) return;
     // Preserve the current mode's in-memory board even if a disk write is queued.
     _modeBoards[_mode] = (
       round: _round,
@@ -184,75 +267,78 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         ..clear()
         ..addAll(cached.completed);
     }
+    setState(() => _ready = false);
+    final completion = _completions[mode] ??= DiogenBoardCompletion(
+      widget.state,
+      LevelLadder(
+        gameId: 'logical_fleet_${mode.id}',
+        store: _levelStore,
+        maxLevel: fleetDeals(mode).length,
+      ),
+    );
+    final ladder = completion.ladder;
+    await ladder.load(useGamePreset: false);
+    if (!mounted) return;
+    final stars = await _levelStore.readStars(ladder.gameId);
+    final migrated = {
+      ...stars,
+      for (final level in _completed)
+        if (!stars.containsKey(level + 1)) level + 1: 1,
+    };
+    if (migrated.length != stars.length) {
+      await _levelStore.writeStars(ladder.gameId, migrated);
+    }
+    final unlocked = _completed
+        .fold(_level + 1, (n, i) => i + 2 > n ? i + 2 : n)
+        .clamp(1, ladder.maxLevel);
+    if (unlocked > ladder.best) await ladder.setLevel(unlocked);
+    if (!mounted) return;
+    completion.reset();
+    if (_round.solved) {
+      completion.restoreInlineWin(_level + 1, migrated[_level + 1] ?? 1);
+    } else {
+      ladder.restoreAttemptLevel(_level + 1);
+    }
+    setState(() => _ready = true);
   }
 
   final _modeBoards =
       <FleetMode, ({FleetRound round, int level, Set<int> completed})>{};
 
-  bool get _ru => L.locale == 'ru';
-
   String _title(FleetMode mode) => switch (mode) {
-    FleetMode.classic => _ru ? 'Классика' : 'Classic',
-    FleetMode.doubleFleet => _ru ? 'Два флота' : 'Two fleets',
-    FleetMode.colored => _ru ? 'Цветные корабли' : 'Colored ships',
-    FleetMode.japanese => _ru ? 'Водные группы' : 'Water runs',
-    FleetMode.boarding => _ru ? 'Абордаж' : 'Boarding',
-    FleetMode.distance => _ru ? 'Расстояния' : 'Distances',
-    FleetMode.aiming => _ru ? 'Корабли с целями' : 'Aiming ships',
-    FleetMode.reconstruction => _ru ? 'Снимки флота' : 'Fleet photos',
-    FleetMode.chess => _ru ? 'Шахматный флот' : 'Chess fleet',
-    FleetMode.observers => _ru ? 'Наблюдатели' : 'Observers',
+    FleetMode.classic => L.t('classicLabel'),
+    FleetMode.doubleFleet => L.t('diogenUiLogicalFleetTwoFleets'),
+    FleetMode.colored => L.t('diogenUiLogicalFleetColoredShips'),
+    FleetMode.japanese => L.t('diogenUiLogicalFleetWaterRuns'),
+    FleetMode.boarding => L.t('diogenUiLogicalFleetBoarding'),
+    FleetMode.distance => L.t('spatialPointDistances'),
+    FleetMode.aiming => L.t('diogenUiLogicalFleetAimingShips'),
+    FleetMode.reconstruction => L.t('diogenUiLogicalFleetFleetPhotos'),
+    FleetMode.chess => L.t('diogenUiLogicalFleetChessFleet'),
+    FleetMode.observers => L.t('diogenUiLogicalFleetObservers'),
   };
 
   String _rules(FleetMode mode) => switch (mode) {
-    FleetMode.classic =>
-      _ru
-          ? 'Число у края показывает, сколько частей кораблей в линии. Корабли идут по прямой и не соприкасаются даже углами.'
-          : 'Edge clues count ship segments in each line. Ships are straight and never touch, even diagonally.',
-    FleetMode.doubleFleet =>
-      _ru
-          ? 'Каждая подсказка отдельно считает части флотов A и B. Корабли двух флотов тоже не соприкасаются.'
-          : 'Each clue counts fleets A and B separately. Ships never touch, even across fleets.',
-    FleetMode.colored =>
-      _ru
-          ? 'Трёхпалубные корабли можно ставить по диагонали. Не соприкасаются только корабли одного флота. Подсказки считают части каждого флота отдельно.'
-          : 'Length-three ships may be diagonal. Ships of the same fleet cannot touch. Edge clues count fleets separately.',
-    FleetMode.japanese =>
-      _ru
-          ? 'У края указаны длины групп воды по порядку. Между группами есть хотя бы одна часть корабля. Корабли не соприкасаются.'
-          : 'Edge clues give lengths of water runs in order, separated by ships. Ships cannot touch.',
-    FleetMode.boarding =>
-      _ru
-          ? 'Корабли своего флота не соприкасаются. Каждый пират B касается стороной одного торговца A той же длины в одной клетке. × отмечает торговца при абордаже.'
-          : 'Ships of the same fleet cannot touch. Each pirate B boards exactly one trader A of its length along one trader cell marked ×.',
-    FleetMode.distance =>
-      _ru
-          ? 'У каждой цифры ровно одна часть корабля на указанном расстоянии по строке или столбцу. На цифрах кораблей нет.'
-          : 'Each clue has exactly one ship segment at its distance along the row or column. Clue cells are water.',
-    FleetMode.aiming =>
-      _ru
-          ? 'Расставь корабли и поставь стрелку на носу каждого. Цель — ближайший корабль по стрелке. Каждый корабль должен быть целью ровно одного другого корабля.'
-          : 'Place the ships and set an arrow on each bow. Aim at the nearest ship in that direction. Every ship must be targeted by exactly one other ship.',
-    FleetMode.observers =>
-      _ru
-          ? 'Поставь весь флот на узлы сетки так, чтобы наблюдатели видели как можно меньше точек. Корабль закрывает точки за ним. Общих узлов быть не должно. Нажми на букву, чтобы увидеть обзор одного наблюдателя.'
-          : 'Place the fleet on grid points to hide as many points as possible from the observers. Ships block points behind them and cannot share a point. Tap a letter to inspect its view.',
-    FleetMode.chess =>
-      _ru
-          ? 'Корабли не касаются даже углами. Фигуры бьют все пустые клетки, но ни корабли, ни другие фигуры. Точка показывает клетку под боем.'
-          : 'Ships cannot touch, even diagonally. Chess pieces attack every empty square and no ship or other piece. A dot marks an attacked square.',
-    FleetMode.reconstruction =>
-      _ru
-          ? 'Выбери снимок и нажми на левую верхнюю клетку его места. Снимок A уже ориентирован. Остальные можно вращать. Помести все снимки и проверь флот по числам у края.'
-          : 'Pick a photo and tap its top-left cell. Photo A is already oriented. Rotate the others as needed. Place all photos and check the fleet against the edge clues.',
+    FleetMode.classic => L.t('diogenUiLogicalFleetEdgeCluesCountShipSegments'),
+    FleetMode.doubleFleet => L.t('diogenUiLogicalFleetEachClueCountsFleetsA'),
+    FleetMode.colored => L.t('diogenUiLogicalFleetLengthThreeShipsMayBe'),
+    FleetMode.japanese => L.t('diogenUiLogicalFleetEdgeCluesGiveLengthsOf'),
+    FleetMode.boarding => L.t('diogenUiLogicalFleetShipsOfTheSameFleet'),
+    FleetMode.distance => L.t('diogenUiLogicalFleetEachClueHasExactlyOne'),
+    FleetMode.aiming => L.t('diogenUiLogicalFleetPlaceTheShipsAndSet'),
+    FleetMode.observers => L.t('diogenUiLogicalFleetPlaceTheFleetOnGrid'),
+    FleetMode.chess => L.t(
+      'diogenUiLogicalFleetShipsCannotTouchEvenDiagonally',
+    ),
+    FleetMode.reconstruction => L.t('diogenUiLogicalFleetPickAPhotoAndTap'),
   };
 
   String _pieceName(FleetChessPiece piece) => switch (piece) {
-    FleetChessPiece.king => _ru ? 'Король' : 'King',
-    FleetChessPiece.queen => _ru ? 'Ферзь' : 'Queen',
-    FleetChessPiece.rook => _ru ? 'Ладья' : 'Rook',
-    FleetChessPiece.bishop => _ru ? 'Слон' : 'Bishop',
-    FleetChessPiece.knight => _ru ? 'Конь' : 'Knight',
+    FleetChessPiece.king => L.t('diogenUiLogicalFleetKing'),
+    FleetChessPiece.queen => L.t('diogenUiLogicalFleetQueen'),
+    FleetChessPiece.rook => L.t('diogenUiLogicalFleetRook'),
+    FleetChessPiece.bishop => L.t('diogenUiLogicalFleetBishop'),
+    FleetChessPiece.knight => L.t('cosName_avatar_knight'),
   };
 
   Widget _chessPalette() => Wrap(
@@ -271,14 +357,20 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     ],
   );
 
-  void _restart({bool next = false}) {
-    final deals = fleetDeals(_mode);
-    if (next) _level = (_level + 1) % deals.length;
-    _round = FleetRound(deals[_level]);
-    if (_mode == FleetMode.chess) _ink = 1;
-    _heading = null;
-    _clearPhoto();
-    _store();
+  void _restart() {
+    _completion.ladder.restoreAttemptLevel(_level + 1);
+    _startClassic(_level + 1);
+  }
+
+  Future<void> _playLevel(int level) async {
+    final completion = _completion;
+    await completion.ladder.pick(level);
+    if (mounted && _completion == completion) _startClassic(level);
+  }
+
+  void _playNext() {
+    final next = (_level + 2).clamp(1, _completion.ladder.maxLevel);
+    unawaited(_playLevel(next));
   }
 
   void _paint(FleetCell cell) {
@@ -291,7 +383,71 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
       }
       if (_round.solved) _completed.add(_level);
     });
+    _roundChanged();
+  }
+
+  void _roundChanged() {
     _store();
+    _completion.editAccepted();
+    if (!_round.solved) return;
+    if (_mode == FleetMode.classic) {
+      unawaited(_classicWin(_round));
+    } else {
+      final completion = _completion;
+      unawaited(
+        completion.saveInlineWin(stars: 3).then((_) {
+          if (mounted && _ready && _completion == completion) setState(() {});
+        }),
+      );
+    }
+  }
+
+  Future<void> _classicWin(FleetRound played) async {
+    final next = await _classicCompletion.win(context);
+    if (!mounted || !next || _mode != FleetMode.classic || _round != played) {
+      return;
+    }
+    _startClassic(_ladder.level);
+  }
+
+  NativeSpatialLesson _classicLesson() {
+    final puzzle = FleetPuzzle(
+      mode: FleetMode.classic,
+      side: 4,
+      authored: [FleetShip.line(1, 0, 0, 2), FleetShip.line(1, 3, 3, 1)],
+    );
+    SpatialLessonFrame frame(String explanation, List<FleetCell> water) {
+      final example = FleetRound(puzzle)
+        ..mark((row: 0, column: 0), 1)
+        ..mark((row: 0, column: 1), 1);
+      for (final cell in water) {
+        example.mark(cell, example.water);
+      }
+      return (
+        explanation: explanation,
+        field: (context, side) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: side,
+            child: _grid(
+              context,
+              round: example,
+              done: true,
+              attacked: const {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    return NativeSpatialLesson([
+      frame(L.t('diogenFleetLessonRow'), const []),
+      frame(L.t('diogenFleetLessonWater'), const [
+        (row: 1, column: 0),
+        (row: 1, column: 1),
+        (row: 1, column: 2),
+      ]),
+    ]);
   }
 
   void _clearPhoto() {
@@ -316,7 +472,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
       }
       if (_round.solved) _completed.add(_level);
     });
-    _store();
+    if (_photoRejected) {
+      unawaited(_completion.rejectBoard());
+    } else {
+      _roundChanged();
+    }
   }
 
   Widget _photoPicker() {
@@ -358,23 +518,15 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                           _turns = (_turns + 1) % 4;
                           _photoRejected = false;
                         }),
-                  label: Text(_ru ? 'Повернуть' : 'Rotate'),
+                  label: Text(L.t('diogenUiLogicalFleetRotate')),
                 ),
               ),
             ],
           ),
           if (_photoRejected)
-            Text(
-              _ru
-                  ? 'Снимок здесь не помещается или закрывает подсказку.'
-                  : 'The photo does not fit here or conflicts with a clue.',
-            ),
+            Text(L.t('diogenUiLogicalFleetThePhotoDoesNotFit')),
         ] else if (_round.photoPlacements.isNotEmpty && !_round.solved)
-          Text(
-            _ru
-                ? 'Нажми на уложенный снимок, чтобы снять его.'
-                : 'Tap a placed photo to lift it.',
-          ),
+          Text(L.t('diogenUiLogicalFleetTapAPlacedPhotoTo')),
       ],
     );
   }
@@ -406,7 +558,22 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _ready,
+    rule: _rules(FleetMode.classic),
+    prepare: _startClassic,
+    game: _game(context),
+    nativeLesson: _classicLesson,
+  );
+
+  GameShell _game(BuildContext context) {
+    if (!_ready) {
+      return GameShell(
+        title: L.t('logicalFleet'),
+        field: (_, _) => const Center(child: CircularProgressIndicator()),
+      );
+    }
     final round = _round;
     final puzzle = round.puzzle;
     final deals = fleetDeals(_mode);
@@ -420,29 +587,41 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         : puzzle.attacked(positions);
     return GameShell(
       title: L.t('logicalFleet'),
-      allowPause: false,
+      levelMap: !_hosted,
+      playLevel: _hosted ? null : _playLevel,
+      toolbar: _mode == FleetMode.classic && done && _hosted
+          ? _classicCompletion.guestResult(context)
+          : _completion.inlineResult(context, playNext: _playNext),
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: _restart,
+        ),
+      ],
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          DropdownButton<FleetMode>(
-            isExpanded: true,
-            value: _mode,
-            items: [
-              for (final mode in FleetMode.values)
-                DropdownMenuItem(
-                  value: mode,
-                  child: PuzzleCoverLabel(mode.id, _title(mode)),
-                ),
-            ],
-            onChanged: (mode) {
-              if (mode != null) setState(() => _choose(mode));
-            },
-          ),
+          if (!_hosted)
+            DropdownButton<FleetMode>(
+              isExpanded: true,
+              value: _mode,
+              items: [
+                for (final mode in FleetMode.values)
+                  DropdownMenuItem(
+                    value: mode,
+                    child: PuzzleCoverLabel(mode.id, _title(mode)),
+                  ),
+              ],
+              onChanged: (mode) {
+                if (mode != null) unawaited(_choose(mode));
+              },
+            ),
           Text(_rules(_mode)),
           if (chessGoal != null)
             Text(
-              '${chessGoal == FleetChessGoal.minimum ? (_ru ? 'Минимум' : 'Minimum') : (_ru ? 'Максимум' : 'Maximum')}'
-              ' · ${_ru ? 'Фигуры' : 'Pieces'}: '
+              '${chessGoal == FleetChessGoal.minimum ? (L.t('diogenUiLogicalFleetMinimum')) : (L.t('diogenUiLogicalFleetMaximum'))}'
+              ' · ${L.t('diogenUiLogicalFleetPieces')}: '
               '${positions.values.where((ink) => FleetChessPiece.fromInk(ink) != null).length}/${chessGoal.pieces}',
               key: const Key('fleet-chess-goal'),
             ),
@@ -455,12 +634,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
           if (round.observerFleet case final fleet?)
             ObserverFleetBoard(
               fleet: fleet,
-              russian: _ru,
               onChanged: () {
                 setState(() {
                   if (round.solved) _completed.add(_level);
                 });
-                _store();
+                _roundChanged();
               },
             )
           else
@@ -469,7 +647,12 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
-                  child: _grid(context, done: done, attacked: attacked),
+                  child: _grid(
+                    context,
+                    round: round,
+                    done: done,
+                    attacked: attacked,
+                  ),
                 ),
               ),
             ),
@@ -484,8 +667,8 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                   ChoiceChip(
                     label: Text(
                       chessGoal != null
-                          ? (_ru ? 'Корабль' : 'Ship')
-                          : '${_ru ? 'Флот' : 'Fleet'} ${String.fromCharCode(64 + color)}',
+                          ? (L.t('diogenUiLogicalFleetShip'))
+                          : '${L.t('subFleet')} ${String.fromCharCode(64 + color)}',
                     ),
                     selected: _heading == null && _ink == color,
                     onSelected: (_) => setState(() {
@@ -495,7 +678,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                   ),
                 if (chessGoal == null)
                   ChoiceChip(
-                    label: Text(_ru ? 'Вода' : 'Water'),
+                    label: Text(L.t('diogenUiLogicalFleetWater')),
                     selected: _heading == null && _ink == round.water,
                     onSelected: (_) => setState(() {
                       _ink = round.water;
@@ -503,7 +686,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                     }),
                   ),
                 ChoiceChip(
-                  label: Text(_ru ? 'Стереть' : 'Erase'),
+                  label: Text(L.t('a11yErase')),
                   selected: _heading == null && _ink == 0,
                   onSelected: (_) => setState(() {
                     _ink = 0;
@@ -527,27 +710,14 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               ],
             ),
           if (_saveFailed)
-            Text(_ru ? 'Партия не сохранилась' : 'Could not save the puzzle'),
-          if (done)
+            Text(L.t('diogenUiLogicalFleetCouldNotSaveThePuzzle')),
+          if (done && _mode != FleetMode.classic)
             Text(
-              _ru
-                  ? 'Флот найден · ${_completed.length}/${deals.length}'
-                  : 'Fleet found · ${_completed.length}/${deals.length}',
+              L.f('diogenUiLogicalFleetFleetFound', {
+                'v0': '${_completed.length}',
+                'v1': '${deals.length}',
+              }),
             ),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: () => setState(_restart),
-                child: Text(L.t('restart')),
-              ),
-              if (done && deals.length > 1)
-                FilledButton(
-                  onPressed: () => setState(() => _restart(next: true)),
-                  child: Text(_ru ? 'Следующая доска' : 'Next board'),
-                ),
-            ],
-          ),
         ],
       ),
     );
@@ -555,10 +725,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
 
   Widget _grid(
     BuildContext context, {
+    required FleetRound round,
     required bool done,
     required Set<FleetCell> attacked,
   }) {
-    final puzzle = _round.puzzle;
+    final puzzle = round.puzzle;
     final colors = Theme.of(context).colorScheme;
     final hasEdge =
         puzzle.mode != FleetMode.distance && puzzle.chessGoal == null;
@@ -602,6 +773,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                 _cell(
                   (row: row, column: col),
                   colors,
+                  round,
                   done: done,
                   attacked: attacked,
                 ),
@@ -613,17 +785,18 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
 
   Widget _cell(
     FleetCell cell,
-    ColorScheme colors, {
+    ColorScheme colors,
+    FleetRound round, {
     required bool done,
     required Set<FleetCell> attacked,
   }) {
-    final puzzle = _round.puzzle;
-    final value = _round.cells[_round.index(cell)];
+    final puzzle = round.puzzle;
+    final value = round.cells[round.index(cell)];
     final locked = puzzle.locked(cell);
     final distance = puzzle.distances[cell];
-    final water = value == _round.water;
-    final arrow = _round.headingAt(cell);
-    final photo = _round.photoAt(cell);
+    final water = value == round.water;
+    final arrow = round.headingAt(cell);
+    final photo = round.photoAt(cell);
     final chess = puzzle.chessGoal != null;
     final piece = chess ? FleetChessPiece.fromInk(value) : null;
     final underAttack = attacked.contains(cell);

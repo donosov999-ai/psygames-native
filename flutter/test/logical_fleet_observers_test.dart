@@ -111,13 +111,15 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(414, 896);
       addTearDown(tester.view.reset);
-      L.useForTest('en', {});
+      await tester.runAsync(() => L.load('en'));
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       Future<void> enter() async {
         await tester.pumpWidget(
           MaterialApp(home: LogicalFleetScreen(state: state)),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('game-start')));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(DropdownButton<FleetMode>));
         await tester.pumpAndSettle();
@@ -144,7 +146,7 @@ void main() {
       await tester.pumpAndSettle();
       await enter();
       expect(find.text('Fleet found · 1/2'), findsOneWidget);
-      final next = find.text('Next board');
+      final next = find.byKey(const Key('level-result-next'));
       await tester.ensureVisible(next);
       await tester.tap(next);
       await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/games/card_layout/model.dart';
 import 'package:psygames_flutter/games/card_layout/course.dart';
 import 'package:psygames_flutter/games/card_layout/screen.dart';
@@ -190,7 +191,11 @@ void main() {
   });
 
   testWidgets('a real card can be placed and undone', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MaterialApp(home: CardLayoutScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sorting-ranked-start')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout-deck-0')));
     await tester.pump();
     final cell = find.byKey(const ValueKey('layout-cell-1'));

@@ -110,6 +110,8 @@ void main() {
         MaterialApp(home: HybridApp.native[entry.route]!(state)),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
       for (final cell in bestPath(entry.board).skip(entry.fixedStart ? 1 : 0)) {
         await tester.tap(find.byKey(ValueKey('cardinal-route-$cell')));
         await tester.pumpAndSettle();
@@ -127,6 +129,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native[diceRoute]!(state)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     final board = diceBoards.first;
     final rolls = diceTriples().firstWhere(

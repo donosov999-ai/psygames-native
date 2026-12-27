@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'equal_expression_strips.dart';
 
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 String _symbol(String token) =>
     token.replaceAll('-', '−').replaceAll('*', '×').replaceAll('/', '÷');
 
 class EqualExpressionStripsScreen extends StatefulWidget {
   const EqualExpressionStripsScreen({super.key});
 
-  static String get title => _label('Равные результаты', 'Equal results');
+  static String get title =>
+      L.t('diogenUiMathSliderEqualExpressionStripsScreenEqualResults');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -25,7 +26,25 @@ class EqualExpressionStripsScreen extends StatefulWidget {
 }
 
 class _EqualExpressionStripsScreenState
-    extends State<EqualExpressionStripsScreen> {
+    extends State<EqualExpressionStripsScreen> with DiogenModalCourse<EqualExpressionStripsScreen> {
+  @override
+  String get courseId => 'equal_expression_strips';
+
+  @override
+  int get courseLevelCount => EqualExpressionStrips.boards.length;
+
+  @override
+  bool get courseBoardSolved => _bands.length == EqualExpressionStrips.boards[_stage].maximum && EqualExpressionStrips.boards[_stage].commonResult(_bands, _replacements) != null;
+
+  @override
+  void resetCourseBoard(int index) {
+    _stage = index;
+    _replacements.clear();
+    _bands.clear();
+    _start = null;
+    _operator = '+';
+  }
+
   var _stage = 0;
   String? _operator = '+';
   int? _start;
@@ -33,7 +52,7 @@ class _EqualExpressionStripsScreenState
   final _bands = <List<int>>[];
 
   void _tap(EqualExpressionStrips board, int cell) {
-    setState(() {
+    editCourseBoard(() {
       if (_operator case final sign?) {
         if (sign.isEmpty) {
           _replacements.remove(cell);
@@ -63,35 +82,19 @@ class _EqualExpressionStripsScreenState
     final theme = Theme.of(context);
     return GameShell(
       title: EqualExpressionStripsScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (stage, level) in EqualExpressionStrips.boards.indexed)
-                ChoiceChip(
-                  key: ValueKey('equal-strips-stage-$stage'),
-                  label: Text('${level.size}×${level.size}'),
-                  selected: stage == _stage,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _stage = stage;
-                      _replacements.clear();
-                      _bands.clear();
-                      _start = null;
-                    });
-                  },
-                ),
-            ],
-          ),
           Text(
-            _label(
-              'Замени некоторые цифры знаками. Затем выбери края непересекающихся полос. Каждая полоса должна дать тот же ответ и содержать своё выражение.',
-              'Replace some digits with operators, then select both ends of non-overlapping strips. Each strip must contain a different expression with the same result.',
+            L.t(
+              'diogenUiMathSliderEqualExpressionStripsScreenReplaceSomeDigitsWithOperators',
             ),
           ),
           const SizedBox(height: 10),
@@ -109,7 +112,9 @@ class _EqualExpressionStripsScreenState
                   }),
                 ),
               ChoiceChip(
-                label: Text(_label('Цифра', 'Digit')),
+                label: Text(
+                  L.t('diogenUiMathSliderEqualExpressionStripsScreenDigit'),
+                ),
                 selected: _operator == '',
                 onSelected: (_) => setState(() {
                   _operator = '';
@@ -118,7 +123,9 @@ class _EqualExpressionStripsScreenState
               ),
               ChoiceChip(
                 key: const Key('equal-strips-select'),
-                label: Text(_label('Полоса', 'Strip')),
+                label: Text(
+                  L.t('diogenUiMathSliderEqualExpressionStripsScreenStrip'),
+                ),
                 selected: _operator == null,
                 onSelected: (_) => setState(() {
                   _operator = null;
@@ -152,12 +159,13 @@ class _EqualExpressionStripsScreenState
             liveRegion: true,
             child: Text(
               solved
-                  ? _label('Максимум полос собран', 'Maximum strips found')
+                  ? L.t(
+                      'diogenUiMathSliderEqualExpressionStripsScreenMaximumStripsFound',
+                    )
                   : result != null || _bands.isEmpty
-                  ? '${_label('Полосы', 'Strips')} ${_bands.length}/${board.maximum}'
-                  : _label(
-                      'Проверь выражения и общий ответ.',
-                      'Check the expressions and their common result.',
+                  ? '${L.t('diogenUiMathSliderEqualExpressionStripsScreenStrips')} ${_bands.length}/${board.maximum}'
+                  : L.t(
+                      'diogenUiMathSliderEqualExpressionStripsScreenCheckTheExpressionsAndTheir',
                     ),
               key: ValueKey(
                 solved ? 'equal-strips-solved' : 'equal-strips-status',
@@ -166,7 +174,9 @@ class _EqualExpressionStripsScreenState
             ),
           ),
           if (result != null)
-            Text('${_label('Общий результат', 'Common result')}: $result'),
+            Text(
+              '${L.t('diogenUiMathSliderEqualExpressionStripsScreenCommonResult')}: $result',
+            ),
           for (final (index, strip) in _bands.indexed)
             ListTile(
               dense: true,
@@ -175,7 +185,9 @@ class _EqualExpressionStripsScreenState
                 '${index + 1}. ${_symbol(board.expression(strip, _replacements))}',
               ),
               trailing: IconButton(
-                tooltip: _label('Удалить полосу', 'Remove strip'),
+                tooltip: L.t(
+                  'diogenUiMathSliderEqualExpressionStripsScreenRemoveStrip',
+                ),
                 onPressed: () => setState(() => _bands.removeAt(index)),
                 icon: const Icon(Icons.close),
               ),

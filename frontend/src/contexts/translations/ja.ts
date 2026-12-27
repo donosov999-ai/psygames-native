@@ -4663,7 +4663,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "地域を選び、色のゲートのどれかをくぐろう。×のゲートは色を消し、鉛筆モードではメモを残せる。隣り合う地域は違う色にしよう。",
   "runnerDominoPair": "ドミノ · 3Dランナー",
   "runnerDominoPairDesc": "マスを選び、矢印ゲートをくぐって隣のマスとペアにしよう。「境界」に切り替えると、ペアにならない組み合わせを除外できる。各数字のペアはちょうど1回ずつ使おう。",
-  "runnerDominoPairTool": "ペア",
+  "layoutHandPair": "ペア",
   "runnerDominoExclude": "境界",
   "runnerPegJump": "ペグ · 3Dランナー",
   "runnerPegJumpDesc": "ペグを選び、方向ゲートをくぐろう。ペグを1つ飛び越えて空いた穴に入り、ペグが1つだけ残るまで続けよう。",

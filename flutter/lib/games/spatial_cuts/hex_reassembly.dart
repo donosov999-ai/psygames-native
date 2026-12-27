@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -359,11 +360,18 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
   bool _wrong = false;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -373,7 +381,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _parts = [hexCutSource(hexReassemblyBoards[index])];
@@ -410,6 +418,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
         _wrong = true;
       } else {
         _parts.replaceRange(_selected, _selected + 1, split);
+        _completion.editAccepted();
       }
       _stroke.clear();
       _selected = 0;
@@ -451,7 +460,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
       _wrong = !_won;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -474,6 +483,12 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
             _ladder,
             n,
             (level) => _start(level - 1),
+          )
+        : null,
+    toolbar: _settled
+        ? _completion.inlineResult(
+            context,
+            playNext: () => _start(_ladder.level - 1),
           )
         : null,
     field: (context, height) {
@@ -559,26 +574,13 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
                     ),
                     FilledButton(
                       onPressed: _check,
-                      child: Text(L.t('spatialPuzzleCheck')),
+                      child: Text(L.t('check')),
                     ),
                   ],
                   if (_wrong)
                     Text(
                       L.t('spatialPuzzleIncorrect'),
                       style: TextStyle(color: theme.error),
-                    ),
-                  if (_settled)
-                    FilledButton(
-                      onPressed: () => _start(
-                        math.min(_index! + 1, hexReassemblyBoards.length - 1),
-                      ),
-                      child: Text(
-                        L.t(
-                          _index! + 1 == hexReassemblyBoards.length
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
                     ),
                 ],
               ),
@@ -592,6 +594,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
         : AuxBar(
             children: [
               AuxAction(
+                inPause: true,
                 icon: Icons.refresh,
                 label: L.t('restart'),
                 onPressed: _won && !_settled ? null : () => _start(_index!),

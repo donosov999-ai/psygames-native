@@ -351,7 +351,7 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
                 if (!_won)
                   FilledButton(
                     onPressed: () => _check(board),
-                    child: Text(L.t('spatialPuzzleCheck')),
+                    child: Text(L.t('check')),
                   ),
               ],
             ),

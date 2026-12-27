@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/native_lesson.dart';
 
 const symmetricLineRoute = '/games/spatial-symmetric-line';
@@ -220,11 +221,18 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
   final _path = <int>[];
   int? _index;
   bool _wrong = false, _won = false, _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -234,7 +242,7 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
 
   void _start(int i) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = i;
       _path.clear();
@@ -252,6 +260,7 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
     setState(() {
       if (!closing) {
         _path.add(point);
+        _completion.editAccepted();
         _wrong = false;
       } else {
         _won = symmetricLineSolved(board, [..._path, point]);
@@ -259,7 +268,7 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
       }
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -284,6 +293,12 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -324,19 +339,6 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
                     '${L.t('level')} ${index + 1}/${symmetryBoards.length} · ${_path.isEmpty ? 0 : _path.length - 1 + (_won ? 1 : 0)}/10',
                   ),
                   if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        index == symmetryBoards.length - 1 ? index : index + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          index == symmetryBoards.length - 1
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -358,6 +360,7 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

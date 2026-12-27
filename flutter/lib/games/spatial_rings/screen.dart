@@ -361,8 +361,19 @@ class FiveRingsField extends StatelessWidget {
                   onPressed: available.contains(point) && onStop != null
                       ? () => onStop!(point)
                       : null,
-                  child: Text(
-                    stops.contains(point) ? '${stops.indexOf(point) + 1}' : '·',
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      stops.contains(point) ? '${stops.indexOf(point) + 1}' : '·',
+                      style: TextStyle(
+                        color: available.contains(point) && onStop != null
+                            ? theme.onPrimaryContainer
+                            : stops.contains(point)
+                            ? theme.onPrimary
+                            : theme.onSurface,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),

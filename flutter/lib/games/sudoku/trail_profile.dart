@@ -139,7 +139,11 @@ Future<SudokuTrailProfile?> openSudokuTrail(
             game: route == SudokuTrailPlan.sudoku
                 ? classicalSudokuCard.route
                 : route,
-            route: route,
+            // Additional standalone levels are guest boards, not indices
+            // into the legacy, mixed Sudoku trail's sparse source map.
+            route: route == SudokuTrailPlan.sudoku
+                ? classicalSudokuCard.route
+                : route,
             level: level,
           ),
     ]))
@@ -159,6 +163,7 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     },
     settings: settings,
     initial: TrailDefaultSettings.of(sudokuTrailCard.route),
+    groupOf: (route) => roster.gameOf(route) ?? route,
   );
   final levels = legacy.withTrailOrder(order);
   final encoded = jsonEncode(order.map((step) => step.toJson()).toList());

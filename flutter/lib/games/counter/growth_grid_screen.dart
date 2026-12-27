@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'growth_grid.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class GrowthGridScreen extends StatefulWidget {
   const GrowthGridScreen({super.key});
 
-  static String get title => _label('Рост', 'Growth');
+  static String get title => L.t('diogenUiCounterGrowthGridScreenGrowth');
 
   static void open(BuildContext context) {
     Navigator.of(
@@ -21,19 +20,31 @@ class GrowthGridScreen extends StatefulWidget {
   State<GrowthGridScreen> createState() => _GrowthGridScreenState();
 }
 
-class _GrowthGridScreenState extends State<GrowthGridScreen> {
+class _GrowthGridScreenState extends State<GrowthGridScreen> with DiogenModalCourse<GrowthGridScreen> {
+  @override
+  String get courseId => 'growth_grid';
+
+  @override
+  int get courseLevelCount => GrowthGrid.stages.length;
+
+  @override
+  bool get courseBoardSolved => GrowthGrid.stages[_stage].solves([for (final (i, draft) in _drafts.indexed) GrowthGrid.stages[_stage].givens[i] ?? int.tryParse(draft)]);
+
+  @override
+  void resetCourseBoard(int index) {
+    _selectStage(index);
+  }
+
   var _stage = 0;
   var _selected = 1;
   final _drafts = List.filled(16, '');
 
   void _selectStage(int index) {
-    setState(() {
       _stage = index;
       _drafts.fillRange(0, _drafts.length, '');
       _selected = _drafts.asMap().keys.firstWhere(
         (cell) => !GrowthGrid.stages[index].givens.containsKey(cell),
       );
-    });
   }
 
   @override
@@ -49,31 +60,17 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> {
     final active = _drafts[_selected];
     return GameShell(
       title: GrowthGridScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 7,
-            children: [
-              for (var index = 0; index < GrowthGrid.stages.length; index++)
-                ChoiceChip(
-                  key: ValueKey('growth-stage-$index'),
-                  label: Text('${_label('Поле', 'Board')} ${index + 1}'),
-                  selected: index == _stage,
-                  onSelected: (selected) {
-                    if (selected) _selectStage(index);
-                  },
-                ),
-            ],
-          ),
-          Text(
-            _label(
-              'В каждой строке и колонке нужны числа длиной 1, 2, 3 и 4 цифры. Используй 0–9 по одному разу в каждой линии. Цифры в числе возрастают, ноль записывается последним. Собери все указанные суммы.',
-              'Each row and column must have one number of each length from 1–4 digits and use 0–9 once. Digits within each number increase, with zero always last. Match all displayed sums.',
-            ),
-          ),
+          Text(L.t('diogenUiCounterGrowthGridScreenEachRowAndColumnMust')),
           const SizedBox(height: 12),
           Directionality(
             textDirection: TextDirection.ltr,
@@ -116,19 +113,16 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> {
                   onPressed:
                       active.length == 4 || (active.isEmpty && digit == '0')
                       ? null
-                      : () => setState(
+                      : () => editCourseBoard(
                           () => _drafts[_selected] = '$active$digit',
                         ),
                   child: Text(digit),
                 ),
               IconButton(
-                tooltip: _label(
-                  'Удалить последний символ',
-                  'Delete last symbol',
-                ),
+                tooltip: L.t('diogenUiCounterGrowthGridScreenDeleteLastSymbol'),
                 onPressed: active.isEmpty
                     ? null
-                    : () => setState(() {
+                    : () => editCourseBoard(() {
                         _drafts[_selected] = active.substring(
                           0,
                           active.length - 1,
@@ -143,10 +137,9 @@ class _GrowthGridScreenState extends State<GrowthGridScreen> {
               liveRegion: true,
               child: Text(
                 solved
-                    ? _label('Все линии сошлись', 'All lines match')
-                    : _label(
-                        'Проверь цифры и суммы линий',
-                        'Check the digits and line totals',
+                    ? L.t('diogenUiCounterGrowthGridScreenAllLinesMatch')
+                    : L.t(
+                        'diogenUiCounterGrowthGridScreenCheckTheDigitsAndLine',
                       ),
                 key: ValueKey(solved ? 'growth-solved' : 'growth-improve'),
                 style: theme.textTheme.titleMedium,

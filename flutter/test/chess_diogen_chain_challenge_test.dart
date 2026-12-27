@@ -7,6 +7,9 @@ import 'package:psygames_flutter/games/chess_diogen/chain_challenge_screen.dart'
 import 'package:psygames_flutter/games/scholars_mate/screen.dart'
     show scholarsPieces, scholarsSquareIndex;
 import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -180,6 +183,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => L.load('en'));
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -200,7 +204,10 @@ void main() {
         'psygames_chess_diogen_044_01_won_${SharedState.progressProfile(profile)}';
     await state.set(lessonKey, '1');
 
-    final picker = find.byKey(const Key('chain-challenge-levels'));
+    final progress = SharedLevelStore(state);
+    await progress.writeInt('chess_diogen_044_challenge.level', 1);
+    await progress.writeInt('chess_diogen_044_challenge.best', 3);
+    final picker = find.byKey(const Key('game-level-map'));
     final score = find.byKey(const Key('chain-challenge-score'));
     final win = find.byKey(const Key('chain-challenge-win'));
 
@@ -233,14 +240,14 @@ void main() {
 
     await open();
     await tap(picker);
-    await tap(find.text('Challenge 3/3'));
+    await tap(find.byKey(const Key('level-node-3')));
     await move(_shortChoice);
     expect(tester.widget<Text>(score).data, 'Chain: 4 of 5');
     expect(win, findsNothing);
     await tap(find.text('Undo move'));
     await move(_bestChoice[0]);
     await open();
-    expect(tester.widget<DropdownButton<int>>(picker).value, 2);
+    expect(LevelLadder.current?.level, 3);
     final resume = ResumeStore(
       state,
       chainChallenges.last.id,
@@ -255,6 +262,7 @@ void main() {
     final challengeKey =
         'psygames_${chainChallenges.last.id}_won_${SharedState.progressProfile(profile)}';
     expect(state.get(challengeKey), '1');
+    expect(await progress.readStars('chess_diogen_044_challenge'), {3: 3});
     expect(lesson.peek(), oldDraft);
     expect(state.get(lessonKey), '1');
   });

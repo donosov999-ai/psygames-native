@@ -4,6 +4,7 @@ import '../../../shell/puzzle_cover_art.dart';
 
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
+import '../../diogen/modal_course.dart';
 import 'hex_mine_loop_screen.dart';
 import 'model.dart';
 
@@ -12,9 +13,8 @@ class MineVariantScreen extends StatefulWidget {
 
   final bool magic;
 
-  static String title(bool magic) => L.locale == 'ru'
-      ? (magic ? 'Магический сапёр' : 'Соседи')
-      : (magic ? 'Magic mines' : 'Number neighbors');
+  static String title(bool magic) =>
+      magic ? L.t('diogenUiMagicMines') : L.t('diogenUiNumberNeighbors');
 
   static void choose(BuildContext context) {
     showModalBottomSheet<void>(
@@ -56,14 +56,29 @@ class MineVariantScreen extends StatefulWidget {
   State<MineVariantScreen> createState() => _MineVariantScreenState();
 }
 
-class _MineVariantScreenState extends State<MineVariantScreen> {
+class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalCourse<MineVariantScreen> {
+  @override
+  String get courseId => widget.magic ? 'magic_mines' : 'number_neighbors';
+
+  @override
+  int get courseLevelCount => 1;
+
+  @override
+  bool get courseBoardSolved => widget.magic ? _magic.solved : _neighbors.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _magic.cells.fillRange(0, _magic.cells.length, -1);
+    _neighbors.cells.fillRange(0, _neighbors.cells.length, -1);
+    _selected = 0;
+  }
+
   final _magic = MagicMines();
   final _neighbors = NumberNeighbors();
   var _selected = 0;
 
   @override
   Widget build(BuildContext context) {
-    final ru = L.locale == 'ru';
     final magic = widget.magic;
     final side = magic ? MagicMines.side : NumberNeighbors.side;
     final cells = magic ? _magic.cells : _neighbors.cells;
@@ -71,15 +86,16 @@ class _MineVariantScreenState extends State<MineVariantScreen> {
     final labels = magic ? MagicMines.symbols : List.generate(9, (i) => '$i');
     final colors = Theme.of(context).colorScheme;
     final rules = magic
-        ? (ru
-              ? 'Помести по одной фигуре каждого вида в каждую строку и столбец. Числа показывают количество соседних фигур, включая диагонали.'
-              : 'Place one of each symbol in every row and column. Each clue counts adjacent symbols, including diagonals.')
-        : (ru
-              ? 'Заполни как можно больше клеток. Каждое число равно числу занятых соседей, включая диагонали. В строках и столбцах числа не повторяются.'
-              : 'Fill as many cells as possible. Each number counts its occupied neighbors, including diagonals. No number repeats in a row or column.');
+        ? (L.t('diogenUiPuzzlesMineVariantsPlaceOneOfEachSymbol'))
+        : (L.t('diogenUiPuzzlesMineVariantsFillAsManyCellsAs'));
     return GameShell(
       title: MineVariantScreen.title(magic),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -109,7 +125,7 @@ class _MineVariantScreenState extends State<MineVariantScreen> {
                     child: InkWell(
                       onTap: won || clue != null
                           ? null
-                          : () => setState(() {
+                          : () => editCourseBoard(() {
                               if (magic) {
                                 _magic.place(cell, _selected);
                               } else {
@@ -142,18 +158,13 @@ class _MineVariantScreenState extends State<MineVariantScreen> {
                   onSelected: (_) => setState(() => _selected = i),
                 ),
               ChoiceChip(
-                label: Text(ru ? 'Стереть' : 'Erase'),
+                label: Text(L.t('a11yErase')),
                 selected: _selected == -1,
                 onSelected: (_) => setState(() => _selected = -1),
               ),
             ],
           ),
-          if (won) Text(ru ? 'Задача решена' : 'Puzzle solved'),
-          OutlinedButton(
-            onPressed: () =>
-                setState(() => cells.fillRange(0, cells.length, -1)),
-            child: Text(L.t('restart')),
-          ),
+          if (won) Text(L.t('pentoSolved')),
         ],
       ),
     );

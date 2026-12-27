@@ -4,6 +4,32 @@ import 'mode_switch.dart';
 import 'mode_thumbs.dart';
 import 'word_lang.dart';
 
+HubCard wordConnectionsCard(String language) => HubCard(
+  route: '/games/word-connections',
+  icon: 'text',
+  nameKey: 'wordConnectionsTitle',
+  descKey: 'wordConnectionsRules',
+  type: null,
+  levelKey: wordPuzzleProgressId('word_connections', language),
+);
+
+HubModeGroup semanticSortHubGroup(String language) => HubModeGroup(
+  'semanticSort',
+  ['/games/semantic-sort', '/games/semantic-sort?mode=odd-word'],
+  nativeHomes: true,
+  modeLabels: {'/games/semantic-sort': 'classicLabel'},
+  extras: [
+    HubCard(
+      route: '/games/semantic-sort?mode=odd-word',
+      icon: 'text',
+      nameKey: 'oddWordTitle',
+      descKey: 'oddWordRules',
+      type: null,
+      levelKey: wordPuzzleProgressId('semantic_sort_odd_word_visual', language),
+    ),
+  ],
+);
+
 String _hubRoute(AnagramMode mode) =>
     mode == AnagramMode.classic ? '/games/anagrams' : anagramModeRoute(mode);
 

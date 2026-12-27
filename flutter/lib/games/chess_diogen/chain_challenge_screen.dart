@@ -7,26 +7,28 @@ import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/level_ladder.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
+import '../diogen/board_completion.dart';
 import '../scholars_mate/screen.dart'
     show scholarsSquareIndex, scholarsSquareName;
 import 'chain_challenge.dart';
-
-String _text(String ru, String en) => L.locale == 'ru' ? ru : en;
+import 'course_progress.dart';
 
 String chainChallengeTitle() =>
-    _text('Цепь угроз · максимум', 'Attack chain · maximum');
+    L.t('diogenUiChessDiogenChainChallengeScreenAttackChainMaximum');
 
 Future<void> openChainChallenge(BuildContext context, SharedState state) async {
   final release = holdGame();
+  final parent = LevelLadder.current;
   try {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => ChainChallengeScreen(state: state)),
     );
   } finally {
+    parent?.activateForCurrentScreen();
     release();
   }
 }
@@ -49,6 +51,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
   int? _selected;
   var _saving = false;
   var _saveFailed = false;
+  DiogenBoardCompletion? _completion;
 
   String _winKey(int level) =>
       '${SharedState.prefix}${chainChallenges[level].id}_won_${SharedState.progressProfile(_profile)}';
@@ -61,18 +64,36 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_openLadder());
+  }
+
+  Future<void> _openLadder() async {
+    final ladder = await loadChessDiogenLadder(
+      widget.state,
+      gameId: 'chess_diogen_044_challenge',
+      count: chainChallenges.length,
+      alreadyWon: (level) => _won(level - 1),
+    );
+    if (!mounted) return;
     final active = int.tryParse(widget.state.get(_activeKey) ?? '');
+    var level = ladder.level;
     if (active != null &&
         active >= 0 &&
         active < chainChallenges.length &&
         !_won(active)) {
-      _level = active;
-    } else {
-      while (_level + 1 < chainChallenges.length && _won(_level)) {
-        _level++;
-      }
+      level = active + 1;
+      ladder.restoreAttemptLevel(level);
     }
-    _load(_level);
+    setState(() {
+      _completion = DiogenBoardCompletion(widget.state, ladder);
+      _load(level - 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    _completion?.dispose();
+    super.dispose();
   }
 
   void _load(int level) {
@@ -101,7 +122,10 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     _saveFailed = false;
     try {
       await resume.save({'moves': moves});
-      if (won) await widget.state.set(winKey, '1');
+      if (won) {
+        await _completion!.saveInlineWin(stars: 3);
+        await widget.state.set(winKey, '1');
+      }
       await widget.state.set(_activeKey, active);
       if (mounted) setState(() => _saving = false);
     } catch (_) {
@@ -113,9 +137,20 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     }
   }
 
-  void _selectLevel(int level) {
+  Future<void> _playLevel(int level) async {
     if (!_canEdit) return;
-    setState(() => _load(level));
+    final completion = _completion!;
+    completion.reset();
+    await completion.ladder.pick(level);
+    if (mounted) setState(() => _load(level - 1));
+  }
+
+  void _next() {
+    if (_level + 1 == chainChallenges.length) {
+      _reset();
+    } else {
+      unawaited(_playLevel(_level + 2));
+    }
   }
 
   void _reset({bool undo = false}) {
@@ -124,6 +159,8 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
       if (undo) {
         _round.undo();
       } else {
+        _completion!.reset();
+        _completion!.ladder.restoreAttemptLevel(_level + 1);
         _round.reset();
       }
       _selected = null;
@@ -145,7 +182,9 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
             : await showDialog<String>(
                 context: context,
                 builder: (context) => SimpleDialog(
-                  title: Text(_text('Превращение пешки', 'Promote pawn')),
+                  title: Text(
+                    L.t('diogenUiChessDiogenChainChallengeScreenPromotePawn'),
+                  ),
                   children: [
                     for (final option in choices)
                       SimpleDialogOption(
@@ -165,7 +204,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
           _selected = null;
           _save();
         });
-        unawaited(_round.won ? _haptics.win() : _haptics.hit());
+        if (!_round.won) unawaited(_haptics.hit());
         return;
       }
     }
@@ -181,11 +220,12 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_completion == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final round = _round;
     final cycle = round.cycle;
     final max = round.field.maximum;
-    final next = _level + 1;
-    final hasNext = next < chainChallenges.length;
     final selected = _selected;
     final targets = selected == null
         ? const <int>{}
@@ -206,7 +246,22 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     return GameShell(
       title: chainChallengeTitle(),
       allowFavorite: false,
-      levelMap: false,
+      toolbar: round.won && !_saving && !_saveFailed
+          ? _completion!.inlineResult(
+              context,
+              playNext: _next,
+              titleKey: const Key('chain-challenge-win'),
+              hosted: false,
+            )
+          : null,
+      playLevel: _playLevel,
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: _reset,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, height) => Center(
         child: SingleChildScrollView(
@@ -215,46 +270,23 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
             builder: (context, constraints) => Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButton<int>(
-                  key: const Key('chain-challenge-levels'),
-                  value: _level,
-                  onChanged: _canEdit
-                      ? (level) {
-                          if (level != null && level != _level) {
-                            _selectLevel(level);
-                          }
-                        }
-                      : null,
-                  items: [
-                    for (var i = 0; i < chainChallenges.length; i++)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(
-                          _text(
-                            "Испытание ${i + 1}/${chainChallenges.length}${_won(i) ? ' ✓' : ''}",
-                            "Challenge ${i + 1}/${chainChallenges.length}${_won(i) ? ' ✓' : ''}",
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
                 Text(
-                  _text(
-                    'Ходи за обе стороны по шахматным правилам. Каждая фигура должна угрожать ровно одной другой, независимо от цвета цели. Пройди всю цепь и вернись в начало. Цель — $max фигур.',
-                    'Play both sides using legal chess moves. Each piece must attack exactly one other piece, regardless of its colour. Follow the chain back to its start through every piece. Aim for $max pieces.',
+                  L.f(
+                    'diogenUiChessDiogenChainChallengeScreenPlayBothSidesUsingLegal',
+                    {'v0': '${max}'},
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   round.whiteToMove
-                      ? _text(
-                          'Ход белых · осталось ${round.remaining}',
-                          'White to move · ${round.remaining} left',
+                      ? L.f(
+                          'diogenUiChessDiogenChainChallengeScreenWhiteToMoveLeft',
+                          {'v0': '${round.remaining}'},
                         )
-                      : _text(
-                          'Ход чёрных · осталось ${round.remaining}',
-                          'Black to move · ${round.remaining} left',
+                      : L.f(
+                          'diogenUiChessDiogenChainChallengeScreenBlackToMoveLeft',
+                          {'v0': '${round.remaining}'},
                         ),
                   key: const Key('chain-challenge-turn'),
                 ),
@@ -270,49 +302,37 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
                 ),
                 if (cycle.isNotEmpty)
                   Text(
-                    _text(
-                      'Цепь: ${cycle.length} из $max',
-                      'Chain: ${cycle.length} of $max',
-                    ),
+                    L.f('diogenUiChessDiogenChainChallengeScreenChainOf', {
+                      'v0': '${cycle.length}',
+                      'v1': '${max}',
+                    }),
                     key: const Key('chain-challenge-score'),
                   )
                 else if (round.remaining == 0)
                   Text(
-                    _text('Замкнутой цепи нет.', 'There is no closed chain.'),
+                    L.t(
+                      'diogenUiChessDiogenChainChallengeScreenThereIsNoClosedChain',
+                    ),
                   ),
                 if (_saveFailed)
                   TextButton(
                     onPressed: () => setState(_save),
-                    child: Text(_text('Повторить сохранение', 'Retry saving')),
-                  ),
-                if (round.won && !_saving && !_saveFailed)
-                  LevelResult.adapt(
-                    ReportOutcomeAdapter(
-                      layout: GameOutcomeLayout.inline,
-                      title: _text('Максимум достигнут', 'Maximum reached'),
-                      titleKey: const Key('chain-challenge-win'),
-                      goalMet: true,
-                      action: GameResultAction(
-                        label: hasNext
-                            ? _text('Следующее испытание', 'Next challenge')
-                            : L.t('restart'),
-                        icon: hasNext ? Icons.arrow_forward : Icons.refresh,
-                        onTap: hasNext ? () => _selectLevel(next) : _reset,
-                      ),
+                    child: Text(
+                      L.t('diogenUiChessDiogenChainChallengeScreenRetrySaving'),
                     ),
                   ),
-                if (!round.won || hasNext)
+                if (!round.won)
                   Wrap(
                     children: [
                       if (round.moves.isNotEmpty && !round.won)
                         TextButton(
                           onPressed: _canEdit ? () => _reset(undo: true) : null,
-                          child: Text(_text('Отменить ход', 'Undo move')),
+                          child: Text(
+                            L.t(
+                              'diogenUiChessDiogenChainChallengeScreenUndoMove',
+                            ),
+                          ),
                         ),
-                      TextButton(
-                        onPressed: _canEdit ? _reset : null,
-                        child: Text(L.t('restart')),
-                      ),
                     ],
                   ),
               ],

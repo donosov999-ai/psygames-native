@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -587,7 +588,7 @@ NativeSpatialLesson _hexRouteLesson(HexRouteMode mode) {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (rally) Text('${L.t('navigatorHexSpeed')} ${step.speed}'),
+            if (rally) Text('${L.t('petSkillSpeed')} ${step.speed}'),
             _hexRouteField(context, board, unit, step, {}, rally),
           ],
         ),
@@ -627,12 +628,19 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
   final _steps = <HexStep>[];
   int? _index;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   HexRoutePuzzle get _puzzle => HexRoutePuzzle(widget.mode, _boards[_index!]);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -642,7 +650,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _steps.clear();
@@ -654,8 +662,9 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
   Future<void> _play(HexStep step) async {
     if (_steps.isNotEmpty && _puzzle.won(_steps.last)) return;
     setState(() => _steps.add(step));
+    _completion.editAccepted();
     if (!_puzzle.won(step)) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -684,6 +693,12 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -729,7 +744,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${_rally ? L.t('navigatorHexMoves') : L.t('navigatorHexCells')} '
+                    '${_rally ? L.t('trafficJamMoves') : L.t('navigatorHexCells')} '
                     '$score/${board.target} · ${L.t('level')} ${_index! + 1}/${_boards.length}',
                   ),
                   if (step != null && !won)
@@ -739,7 +754,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
                           : options.isEmpty
                           ? L.t('navigatorJumpSumsDeadEnd')
                           : _rally
-                          ? '${L.t('navigatorHexSpeed')} ${step.speed} · ${step.gates}/${board.gates.length}'
+                          ? '${L.t('petSkillSpeed')} ${step.speed} · ${step.gates}/${board.gates.length}'
                           : '${L.t('navigatorJumpSumsNext')} ${step.moves % 3 + 1}',
                     ),
                   const SizedBox(height: 6),
@@ -752,17 +767,6 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
                     _rally,
                     onPlay: _play,
                   ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        _index! == _boards.length - 1 ? _index! : _index! + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          _index! == _boards.length - 1 ? 'retry' : 'nextLabel',
-                        ),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -780,6 +784,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
                       : () => setState(() => _steps.removeLast()),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: won && !_settled ? null : () => _start(_index!),

@@ -58,7 +58,6 @@ import '../games/anagrams/links/screen.dart';
 import '../games/anagrams/letter_grids/model.dart';
 import '../games/anagrams/letter_grids/screen.dart';
 import '../games/word_connections/screen.dart';
-import '../games/word_puzzles/locale.dart';
 import '../games/semantic_sort/odd_word.dart';
 import '../games/anagrams/course/model.dart' show AnagramCourseKind;
 import '../games/anagrams/course/screen.dart';
@@ -907,34 +906,10 @@ class HybridApp extends StatefulWidget {
         accent: Color(0xFF8B5CF6),
       ),
       isNative: native.containsKey,
-      additionalCards: [
-        HubCard(
-          route: '/games/word-connections',
-          icon: 'text',
-          nameKey: 'wordConnectionsTitle',
-          descKey: 'wordConnectionsRules',
-          type: null,
-          levelKey: wordPuzzleProgressId('word_connections', s.language),
-        ),
-      ],
+      additionalCards: [wordConnectionsCard(s.language)],
       modeGroups: [
         anagramHubGroup(s.activeProfile, language: s.language),
-        HubModeGroup(
-          'semanticSort',
-          ['/games/semantic-sort', '/games/semantic-sort?mode=odd-word'],
-          nativeHomes: true,
-          modeLabels: {'/games/semantic-sort': 'classicLabel'},
-          extras: [
-            HubCard(
-              route: '/games/semantic-sort?mode=odd-word',
-              icon: 'text',
-              nameKey: 'oddWordTitle',
-              descKey: 'oddWordRules',
-              type: null,
-              levelKey: wordPuzzleProgressId('semantic_sort_odd_word_visual', s.language),
-            ),
-          ],
-        ),
+        semanticSortHubGroup(s.language),
       ],
     ),
     '/games/languages-hub': (s) => HubScreen(

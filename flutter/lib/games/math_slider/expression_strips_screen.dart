@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'expression_strips.dart';
 
 class ExpressionStripsScreen extends StatefulWidget {
   const ExpressionStripsScreen({super.key});
 
   static String get title =>
-      L.locale == 'ru' ? 'Числовые выражения' : 'Arithmetic strips';
+      L.t('diogenUiMathSliderExpressionStripsScreenArithmeticStrips');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -22,7 +23,21 @@ class ExpressionStripsScreen extends StatefulWidget {
   State<ExpressionStripsScreen> createState() => _ExpressionStripsScreenState();
 }
 
-class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> {
+class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with DiogenModalCourse<ExpressionStripsScreen> {
+  @override
+  String get courseId => 'expression_strips';
+
+  @override
+  int get courseLevelCount => 2;
+
+  @override
+  bool get courseBoardSolved => _deal.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _switchStage(index == 1);
+  }
+
   final _random = Random();
   late var _deal = ExpressionStrips(_random);
   var _challenge = false;
@@ -36,11 +51,15 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final russian = L.locale == 'ru';
     final colors = Theme.of(context).colorScheme;
     return GameShell(
       title: ExpressionStripsScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -49,13 +68,17 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> {
             spacing: 8,
             children: [
               ChoiceChip(
-                label: Text(russian ? 'Тренировка' : 'Practice'),
+                label: Text(
+                  L.t('pgStudyPractice'),
+                ),
                 selected: !_challenge,
                 onSelected: (_) => setState(() => _switchStage(false)),
               ),
               ChoiceChip(
                 key: const Key('strips-maximum'),
-                label: Text(russian ? 'На максимум' : 'Maximum'),
+                label: Text(
+                  L.t('diogenUiMathSliderExpressionStripsScreenMaximum'),
+                ),
                 selected: _challenge,
                 onSelected: (_) => setState(() => _switchStage(true)),
               ),
@@ -63,12 +86,12 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> {
           ),
           Text(
             _challenge
-                ? (russian
-                      ? 'Сдвигай столбцы вверх или вниз. Сделай верными как можно больше строк.'
-                      : 'Shift columns up or down to make as many rows correct as possible.')
-                : russian
-                ? 'Сдвигай столбцы вверх или вниз. Добейся верного равенства в каждой строке.'
-                : 'Shift columns up or down to make every row a true equation.',
+                ? (L.t(
+                    'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown',
+                  ))
+                : L.t(
+                    'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown2',
+                  ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -82,15 +105,15 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> {
               children: List.generate(ExpressionStrips.columns, (column) {
                 Widget button(int step) {
                   final up = step > 0;
-                  final direction = russian
-                      ? (up ? 'Вверх' : 'Вниз')
-                      : (up ? 'Up' : 'Down');
+                  final direction = up
+                      ? L.t('a11yUp')
+                      : L.t('a11yDown');
                   return IconButton(
                     padding: EdgeInsets.zero,
                     tooltip: '$direction · ${column + 1}',
                     onPressed: _deal.solved || !_deal.canShift(column)
                         ? null
-                        : () => setState(() => _deal.shift(column, step)),
+                        : () => editCourseBoard(() => _deal.shift(column, step)),
                     icon: Icon(
                       up ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                     ),
@@ -124,20 +147,13 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> {
           if (_deal.solved)
             Text(
               _challenge
-                  ? (russian ? 'Максимум достигнут' : 'Maximum reached')
-                  : (russian
-                        ? 'Все равенства верны'
-                        : 'All equations are correct'),
+                  ? (L.t(
+                      'diogenUiChessDiogenChainChallengeScreenMaximumReached',
+                    ))
+                  : (L.t(
+                      'diogenUiMathSliderArithmeticGridScreenAllEquationsAreCorrect',
+                    )),
             ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => setState(() => _switchStage(_challenge)),
-            child: Text(
-              _challenge
-                  ? L.t('restart')
-                  : (russian ? 'Новая задача' : 'New puzzle'),
-            ),
-          ),
         ],
       ),
     );

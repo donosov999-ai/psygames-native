@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
+import '../../diogen/modal_course.dart';
 import 'model.dart';
 
 class DominoBalanceScreen extends StatefulWidget {
   const DominoBalanceScreen({super.key});
 
-  static String get title =>
-      L.locale == 'ru' ? 'Уравновешивание домино' : 'Domino balance';
+  static String get title => L.t('diogenUiPuzzlesDominoBalanceDominoBalance');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -20,7 +20,24 @@ class DominoBalanceScreen extends StatefulWidget {
   State<DominoBalanceScreen> createState() => _DominoBalanceScreenState();
 }
 
-class _DominoBalanceScreenState extends State<DominoBalanceScreen> {
+class _DominoBalanceScreenState extends State<DominoBalanceScreen> with DiogenModalCourse<DominoBalanceScreen> {
+  @override
+  String get courseId => 'domino_balance';
+
+  @override
+  int get courseLevelCount => 2;
+
+  @override
+  bool get courseBoardSolved => _board.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _transpose = index != 0;
+    _board = DominoBalance(transpose: _transpose);
+    _selected = null;
+    _vertical = _reverse = _outside = false;
+  }
+
   var _board = DominoBalance();
   var _transpose = false;
   int? _selected;
@@ -42,7 +59,7 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> {
       });
       return;
     }
-    setState(() {
+    editCourseBoard(() {
       _outside = !_board.relocate(
         _selected!,
         cell,
@@ -55,7 +72,6 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ru = L.locale == 'ru';
     final totals = _board.lineTotals;
     final owners = _board.owners;
     final values = _board.visible;
@@ -63,29 +79,24 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> {
     const side = DominoBalance.side;
     return GameShell(
       title: DominoBalanceScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            ru
-                ? 'Перенеси одну костяшку, чтобы суммы видимых точек совпали во всех строках и столбцах. Костяшки могут накладываться.'
-                : 'Move one domino so all rows and columns show the same number of pips. Dominoes may overlap.',
-          ),
+          Text(L.t('diogenUiPuzzlesDominoBalanceMoveOneDominoSoAll')),
           Text(
             _selected == null
-                ? (ru ? 'Выбери костяшку' : 'Select a domino')
-                : (ru
-                      ? 'Выбери левую или верхнюю клетку'
-                      : 'Select the left or top cell'),
+                ? (L.t('diogenUiPuzzlesDominoBalanceSelectADomino'))
+                : (L.t('diogenUiPuzzlesDominoBalanceSelectTheLeftOrTop')),
           ),
           if (_outside)
-            Text(
-              ru
-                  ? 'Костяшка выходит за поле'
-                  : 'The domino extends past the board',
-            ),
+            Text(L.t('diogenUiPuzzlesDominoBalanceTheDominoExtendsPastThe')),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Center(
@@ -168,36 +179,20 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> {
                     : () => setState(() => _vertical = !_vertical),
                 child: Text(
                   _vertical
-                      ? (ru ? 'Вертикально' : 'Vertical')
-                      : (ru ? 'Горизонтально' : 'Horizontal'),
+                      ? (L.t('diogenUiPuzzlesDominoBalanceVertical'))
+                      : (L.t('diogenUiPuzzlesDominoBalanceHorizontal')),
                 ),
               ),
               OutlinedButton(
                 onPressed: _selected == null
                     ? null
                     : () => setState(() => _reverse = !_reverse),
-                child: Text(ru ? 'Поменять концы' : 'Swap ends'),
-              ),
-              OutlinedButton(
-                onPressed: () => setState(() {
-                  _selected = null;
-                  _outside = false;
-                  _board.reset();
-                }),
-                child: Text(L.t('restart')),
+                child: Text(L.t('diogenUiPuzzlesDominoBalanceSwapEnds')),
               ),
             ],
           ),
-          if (_board.solved) ...[
-            Text(ru ? 'Все суммы равны' : 'All totals are equal'),
-            FilledButton(
-              onPressed: () => setState(() {
-                _transpose = !_transpose;
-                _board = DominoBalance(transpose: _transpose);
-              }),
-              child: Text(ru ? 'Следующая доска' : 'Next board'),
-            ),
-          ],
+          if (_board.solved)
+            Text(L.t('diogenUiPuzzlesDominoBalanceAllTotalsAreEqual')),
         ],
       ),
     );

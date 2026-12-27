@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -238,11 +239,18 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
   bool _won = false;
   bool _wrong = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -252,7 +260,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _marked.clear();
@@ -266,7 +274,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
       _wrong = !_won;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -289,6 +297,12 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
             _ladder,
             n,
             (level) => _start(level - 1),
+          )
+        : null,
+    toolbar: _settled
+        ? _completion.inlineResult(
+            context,
+            playNext: () => _start(_ladder.level - 1),
           )
         : null,
     field: (context, height) {
@@ -330,6 +344,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
                             if (square < 0) return;
                             setState(() {
                               if (!_marked.add(square)) _marked.remove(square);
+                              _completion.editAccepted();
                               _wrong = false;
                             });
                           },
@@ -346,20 +361,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
                   if (!_won)
                     FilledButton(
                       onPressed: () => _check(board),
-                      child: Text(L.t('spatialPuzzleCheck')),
-                    )
-                  else if (_settled)
-                    FilledButton(
-                      onPressed: () => _start(
-                        math.min(cuboidSnakeBoards.length - 1, index + 1),
-                      ),
-                      child: Text(
-                        L.t(
-                          index + 1 == cuboidSnakeBoards.length
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
+                      child: Text(L.t('check')),
                     ),
                 ],
               ),
@@ -373,6 +375,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
         : AuxBar(
             children: [
               AuxAction(
+                inPause: true,
                 icon: Icons.refresh,
                 label: L.t('restart'),
                 onPressed: _won && !_settled ? null : () => _start(_index!),

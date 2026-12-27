@@ -75,7 +75,7 @@ void main() {
   testWidgets('Math Slider settings lead to a playable grid and next round', (
     tester,
   ) async {
-    L.useForTest('en', {});
+    await tester.runAsync(() => L.load('en'));
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(home: MathSliderScreen(state: state)));
@@ -101,7 +101,7 @@ void main() {
       }
     }
     expect(find.byKey(const Key('arithmetic-grid-solved')), findsOneWidget);
-    await tester.tap(find.text('Next puzzle'));
+    await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pumpAndSettle();
     expect(find.text('Puzzle 2/2'), findsOneWidget);
     await tester.binding.handlePopRoute();

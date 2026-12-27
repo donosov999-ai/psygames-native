@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/puzzle_cover_art.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/shared_level_store.dart';
 import '../diogen/ranked_board.dart';
 import 'glyphs.dart';
 import 'model.dart';
@@ -56,8 +58,11 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     _course?.dispose();
     final course = DiogenRankedBoard(
       widget.state,
-      roman ? 'matchstick_math_roman' : 'matchstick_math',
-      roman ? 1 : MatchEquation.deals.length,
+      LevelLadder(
+        gameId: roman ? 'matchstick_math_roman' : 'matchstick_math',
+        store: SharedLevelStore(widget.state),
+        maxLevel: roman ? 1 : MatchEquation.deals.length,
+      ),
     );
     setState(() {
       _course = course;

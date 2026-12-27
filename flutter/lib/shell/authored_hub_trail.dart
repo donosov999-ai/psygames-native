@@ -79,6 +79,7 @@ class AuthoredTrailComposition {
     required this.trailRoute,
     this.sourceRoute,
     this.displayGroups = const {},
+    this.additionalCards = const [],
     this.modeGroups = const [],
     this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
@@ -90,6 +91,7 @@ class AuthoredTrailComposition {
   final String trailRoute;
   final String Function(AuthoredTrailStep)? sourceRoute;
   final Map<String, TrailSettingsGame> displayGroups;
+  final List<HubCard> additionalCards;
   final List<HubModeGroup> modeGroups;
   final String? preferredFirst;
   final int? defaultLevelsPerGame;
@@ -386,6 +388,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               hubRoute: composition.hubRoute,
               trailRoute: composition.trailRoute,
               displayGroups: composition.displayGroups,
+              additional: composition.additionalCards,
               modeGroups: composition.modeGroups,
             );
       steps = [

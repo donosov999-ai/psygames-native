@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/l10n.dart';
+
 import 'model.dart';
 
 class ObserverFleetBoard extends StatefulWidget {
@@ -7,12 +9,10 @@ class ObserverFleetBoard extends StatefulWidget {
     super.key,
     required this.fleet,
     required this.onChanged,
-    required this.russian,
   });
 
   final ObserverFleet fleet;
   final VoidCallback onChanged;
-  final bool russian;
 
   @override
   State<ObserverFleetBoard> createState() => _ObserverFleetBoardState();
@@ -33,8 +33,6 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
     _focus = null;
     _rejected = false;
   }
-
-  String _label(String ru, String en) => widget.russian ? ru : en;
 
   void _tap(FleetCell point, List<int> sizes) {
     final fleet = widget.fleet;
@@ -76,8 +74,8 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${_label('Видно', 'Visible')}: $score'
-          '  ·  ${_label('Цель', 'Goal')}: ≤${puzzle.observerTarget}',
+          '${L.t('diogenUiLogicalFleetObserverBoardVisible')}: $score'
+          '  ·  ${L.t('goalLabel')}: ≤${puzzle.observerTarget}',
           key: const Key('fleet-observers-score'),
           style: Theme.of(context).textTheme.titleMedium,
         ),
@@ -122,10 +120,10 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
               ChoiceChip(
                 key: ValueKey('observer-length-$size'),
                 label: Text('$size × ${fleet.remaining(size)}'),
-                tooltip: _label(
-                  'Длина $size, осталось ${fleet.remaining(size)}',
-                  'Length $size, ${fleet.remaining(size)} left',
-                ),
+                tooltip: L.f('diogenUiLogicalFleetObserverBoardLengthLeft', {
+                  'v0': '${size}',
+                  'v1': '${fleet.remaining(size)}',
+                }),
                 selected: selected == size,
                 onSelected: fleet.remaining(size) == 0
                     ? null
@@ -154,10 +152,7 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
           ),
         if (_rejected)
           Text(
-            _label(
-              'Корабль сюда не помещается или таких кораблей больше нет.',
-              'This ship does not fit here, or none of this length remain.',
-            ),
+            L.t('diogenUiLogicalFleetObserverBoardThisShipDoesNotFit'),
             style: TextStyle(color: colors.error),
           ),
       ],
@@ -227,11 +222,17 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
                   ),
                   semanticsLabel: label == null
                       ? ship == null
-                            ? _label('Пустой узел', 'Empty point')
+                            ? L.t('diogenUiLogicalFleetObserverBoardEmptyPoint')
                             : visible
-                            ? _label('Видимый узел', 'Visible point')
-                            : _label('Скрытый узел', 'Hidden point')
-                      : _label('Наблюдатель $label', 'Observer $label'),
+                            ? L.t(
+                                'diogenUiLogicalFleetObserverBoardVisiblePoint',
+                              )
+                            : L.t(
+                                'diogenUiLogicalFleetObserverBoardHiddenPoint',
+                              )
+                      : L.f('diogenUiLogicalFleetObserverBoardObserver', {
+                          'v0': '${label}',
+                        }),
                 ),
               ),
             ),

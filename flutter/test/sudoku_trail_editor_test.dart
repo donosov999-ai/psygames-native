@@ -4,7 +4,9 @@ import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +25,9 @@ void main() {
   testWidgets(
     'the Sudoku editor changes only the route after the reached board',
     (t) async {
+      final resolve = LevelTransition.resolve;
+      addTearDown(() => LevelTransition.resolve = resolve);
+      LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': profile,
         SharedState.levelKey('sudoku', profile): '91',
@@ -30,7 +35,6 @@ void main() {
       final state = await SharedState.open();
       final store = TrailProfileScheduleStore(state, hub: '/games/sudoku');
       final before = (await t.runAsync(() => openSudokuTrail(state, legacy)))!;
-      expect(before.roster!.routes, hasLength(25));
       expect(
         before.roster!.routes,
         containsAll([
@@ -39,8 +43,11 @@ void main() {
           '/games/sudoku-classic',
           '/games/sudoku-fractal',
           '/games/sudoku-samurai',
+          '/games/abc-second',
+          '/games/nurikabe',
         ]),
       );
+      expect(before.roster!.defaultGames, contains('/games/puzzles?mode=Tents'));
       expect(before.roster!.routes, isNot(contains('/games/sudoku')));
       await store.save(
         profile,

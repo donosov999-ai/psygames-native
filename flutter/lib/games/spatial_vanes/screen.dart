@@ -362,7 +362,7 @@ class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
                       FilledButton(
                         key: const ValueKey('spatial-fan-check'),
                         onPressed: _check,
-                        child: Text(L.t('spatialPuzzleCheck')),
+                        child: Text(L.t('check')),
                       ),
                   ],
                 ),

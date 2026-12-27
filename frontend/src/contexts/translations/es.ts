@@ -4668,7 +4668,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "Elige una región y cruza uno de los arcos de color. El arco × borra; el modo lápiz deja una nota. Las regiones vecinas deben tener colores distintos.",
   "runnerDominoPair": "Dominosa · Carrera 3D",
   "runnerDominoPairDesc": "Elige una casilla y cruza un arco de flecha para unirla con su vecina. Cambia a Borde para descartar una pareja. Usa cada pareja de números exactamente una vez.",
-  "runnerDominoPairTool": "Pareja",
+  "layoutHandPair": "Pareja",
   "runnerDominoExclude": "Borde",
   "runnerPegJump": "Clavijas · Carrera 3D",
   "runnerPegJumpDesc": "Elige una clavija y cruza un arco de dirección. Salta sobre una clavija hacia un hoyo vacío hasta que quede solo una.",

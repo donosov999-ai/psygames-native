@@ -7,6 +7,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/lesson.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -192,6 +193,7 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
   int? _from;
   bool _ready = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   SwitchPanelLevel get _spec => switchPanelLevels[_level];
   bool get _won => _bits == (1 << (_spec.size * _spec.size)) - 1;
@@ -200,6 +202,12 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -211,7 +219,7 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
 
   void _start(int level) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _level = level;
       _bits = _spec.start;
@@ -230,10 +238,13 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
       if (move != 0) {
         _history.add(_bits);
         _bits ^= move;
+        _completion.editAccepted();
       }
     });
     if (!_won) return;
-    await _ladder.win(stars: switchPanelStars(_spec, _history.length));
+    await _completion.saveInlineWin(
+      stars: switchPanelStars(_spec, _history.length),
+    );
     if (mounted) setState(() => _settled = true);
   }
 
@@ -257,6 +268,12 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -295,21 +312,6 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
                   Text(
                     '${L.t('level')} ${_level + 1}/${switchPanelLevels.length} · ${_history.length}/${_spec.minimum}',
                   ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        _level + 1 < switchPanelLevels.length
-                            ? _level + 1
-                            : _level,
-                      ),
-                      child: Text(
-                        L.t(
-                          _level + 1 < switchPanelLevels.length
-                              ? 'nextLabel'
-                              : 'retry',
-                        ),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -330,6 +332,7 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(_level),

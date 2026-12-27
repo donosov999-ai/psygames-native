@@ -167,7 +167,7 @@ class LogicBoardView extends StatelessWidget {
     final tileSize = Size(unit, layout.hex ? unit * 1.15 : unit);
     final textValue = badge != null && number.isNotEmpty
         ? '$badge, $number'
-        : badge ?? (number.isEmpty ? L.t('diogenEmpty') : number);
+        : badge ?? (number.isEmpty ? L.t('puzzleSecondEmpty') : number);
     final cell = Semantics(
       key: Key('diogen-logic-cell-$i'),
       button: true,

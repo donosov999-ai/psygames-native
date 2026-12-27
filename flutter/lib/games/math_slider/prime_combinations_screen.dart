@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'prime_combinations.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class PrimeCombinationsScreen extends StatefulWidget {
   const PrimeCombinationsScreen({super.key});
 
-  static String get title => _label('Простые числа', 'Prime combinations');
+  static String get title =>
+      L.t('diogenUiMathSliderPrimeCombinationsScreenPrimeCombinations');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -22,13 +22,29 @@ class PrimeCombinationsScreen extends StatefulWidget {
       _PrimeCombinationsScreenState();
 }
 
-class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> {
+class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> with DiogenModalCourse<PrimeCombinationsScreen> {
+  @override
+  String get courseId => 'prime_combinations';
+
+  @override
+  int get courseLevelCount => 1;
+
+  @override
+  bool get courseBoardSolved => _result?.length == PrimeCombinations.maximum;
+
+  @override
+  void resetCourseBoard(int index) {
+    _entries.fillRange(0, _entries.length, '');
+    _active = 0;
+    _result = null;
+  }
+
   final _entries = List.filled(4, '');
   var _active = 0;
   List<int>? _result;
 
   void _update(String next) {
-    setState(() {
+    editCourseBoard(() {
       _entries[_active] = next;
       _result = null;
     });
@@ -50,14 +66,18 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> {
     return GameShell(
       title: PrimeCombinationsScreen.title,
       onBack: () => Navigator.of(context).pop(),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            _label(
-              'Введи четыре целых числа от −999 до 999. Формула берёт три разных места и считает A + B − C. Подбери числа так, чтобы получить как можно больше разных простых результатов.',
-              'Enter four integers from −999 to 999. The expression A + B − C takes numbers from three different slots. Find as many distinct prime results as possible.',
+            L.t(
+              'diogenUiMathSliderPrimeCombinationsScreenEnterFourIntegersFrom999',
             ),
           ),
           const SizedBox(height: 10),
@@ -102,9 +122,8 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> {
                   child: const Text('±'),
                 ),
                 IconButton(
-                  tooltip: _label(
-                    'Удалить последний символ',
-                    'Delete last symbol',
+                  tooltip: L.t(
+                    'diogenUiCounterGrowthGridScreenDeleteLastSymbol',
                   ),
                   onPressed: current.isEmpty
                       ? null
@@ -118,11 +137,11 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> {
           FilledButton(
             key: const Key('prime-combinations-check'),
             onPressed: ready
-                ? () => setState(() {
+                ? () => editCourseBoard(() {
                     _result = PrimeCombinations.generate(parsed.cast<int>());
                   })
                 : null,
-            child: Text(_label('Проверить', 'Check')),
+            child: Text(L.t('check')),
           ),
           if (result != null) ...[
             const SizedBox(height: 8),
@@ -130,11 +149,10 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen> {
               liveRegion: true,
               child: Text(
                 solved
-                    ? _label(
-                        'Найдены все 12 простых чисел',
-                        'All 12 primes found',
+                    ? L.t(
+                        'diogenUiMathSliderPrimeCombinationsScreenAll12PrimesFound',
                       )
-                    : '${_label('Простых чисел', 'Primes found')} ${result.length}/12',
+                    : '${L.t('diogenUiMathSliderPrimeCombinationsScreenPrimesFound')} ${result.length}/12',
                 key: ValueKey(
                   solved
                       ? 'prime-combinations-solved'

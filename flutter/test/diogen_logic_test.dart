@@ -74,7 +74,7 @@ void main() {
         expect(cards[game.route]?['nameKey'], game.nameKey);
         expect(cards[game.route]?['descKey'], game.ruleKey);
         expect(owners[game.route], game.parent);
-        expect(playlist, isNot(contains(game.route)));
+        expect(playlist, contains(game.route));
         expect(data[game.nameKey], isNotEmpty);
         expect(data[game.ruleKey], isNotEmpty);
       }

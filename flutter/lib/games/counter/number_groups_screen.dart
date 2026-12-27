@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'number_groups.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class NumberGroupsScreen extends StatefulWidget {
   const NumberGroupsScreen({super.key, required this.layout});
@@ -14,8 +13,10 @@ class NumberGroupsScreen extends StatefulWidget {
   final GroupLayout layout;
 
   static String title(GroupLayout layout) => switch (layout) {
-    GroupLayout.hexagons => _label('Числа вокруг', 'Numbers around'),
-    GroupLayout.polygons => _label('Пазлограмма', 'Puzzlegram'),
+    GroupLayout.hexagons => L.t(
+      'diogenUiCounterNumberGroupsScreenNumbersAround',
+    ),
+    GroupLayout.polygons => L.t('diogenUiCounterNumberGroupsScreenPuzzlegram'),
   };
 
   static void open(BuildContext context, GroupLayout layout) {
@@ -28,7 +29,23 @@ class NumberGroupsScreen extends StatefulWidget {
   State<NumberGroupsScreen> createState() => _NumberGroupsScreenState();
 }
 
-class _NumberGroupsScreenState extends State<NumberGroupsScreen> {
+class _NumberGroupsScreenState extends State<NumberGroupsScreen> with DiogenModalCourse<NumberGroupsScreen> {
+  @override
+  String get courseId => widget.layout == GroupLayout.hexagons ? 'number_groups_hex' : 'number_groups_polygons';
+
+  @override
+  int get courseLevelCount => NumberGroups.stages(widget.layout).length;
+
+  @override
+  bool get courseBoardSolved => _board.solves(_values);
+
+  @override
+  void resetCourseBoard(int index) {
+    _stage = index;
+    _values = _initialValues;
+    _selected = null;
+  }
+
   var _stage = 0;
   late var _values = _initialValues;
   int? _selected;
@@ -47,43 +64,21 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen> {
     final solved = board.solves(_values);
     return GameShell(
       title: NumberGroupsScreen.title(widget.layout),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (
-                var stage = 0;
-                stage < NumberGroups.stages(widget.layout).length;
-                stage++
-              )
-                ChoiceChip(
-                  key: ValueKey('groups-stage-$stage'),
-                  label: Text('${_label('Поле', 'Board')} ${stage + 1}'),
-                  selected: stage == _stage,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _stage = stage;
-                      _values = _initialValues;
-                      _selected = null;
-                    });
-                  },
-                ),
-            ],
-          ),
           Text(
             hex
-                ? _label(
-                    'Заполни белые соты цифрами 1–9. Шесть соседей каждой серой соты должны быть разными и давать указанную сумму.',
-                    'Fill the white cells with digits from 1 to 9. The six neighbors of each gray cell must be distinct and add up to its clue.',
-                  )
-                : _label(
-                    'Впиши цифры 1–9 в вершины. В каждом многоугольнике цифры должны быть разными и давать сумму в центре.',
-                    'Fill the vertices with digits from 1 to 9. Within each polygon the digits must be distinct and add up to the central clue.',
+                ? L.t('diogenUiCounterNumberGroupsScreenFillTheWhiteCellsWith')
+                : L.t(
+                    'diogenUiCounterNumberGroupsScreenFillTheVerticesWithDigits',
                   ),
           ),
           const SizedBox(height: 12),
@@ -147,9 +142,9 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen> {
                           math.min(42, step * 0.80),
                           Center(
                             child: Semantics(
-                              label: _label(
-                                'Сумма ${board.groups[index].target}',
-                                'Sum ${board.groups[index].target}',
+                              label: L.f(
+                                'diogenUiCounterNumberGroupsScreenSum',
+                                {'v0': '${board.groups[index].target}'},
                               ),
                               child: Text(
                                 '${board.groups[index].target}',
@@ -188,14 +183,14 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen> {
                   ),
                   onPressed: _selected == null
                       ? null
-                      : () => setState(() => _values[_selected!] = digit),
+                      : () => editCourseBoard(() => _values[_selected!] = digit),
                   child: Text('$digit'),
                 ),
               IconButton(
-                tooltip: _label('Стереть цифру', 'Clear digit'),
+                tooltip: L.t('diogenUiCounterNumberGroupsScreenClearDigit'),
                 onPressed: _selected == null || _values[_selected!] == null
                     ? null
-                    : () => setState(() => _values[_selected!] = null),
+                    : () => editCourseBoard(() => _values[_selected!] = null),
                 icon: const Icon(Icons.backspace_outlined),
               ),
             ],
@@ -205,8 +200,8 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen> {
             liveRegion: true,
             child: Text(
               solved
-                  ? _label('Все суммы сошлись', 'All sums match')
-                  : '${_label('Верные суммы', 'Matching sums')} ${matches.where((match) => match).length}/${matches.length}',
+                  ? L.t('diogenUiCounterNumberGroupsScreenAllSumsMatch')
+                  : '${L.t('diogenUiCounterNumberGroupsScreenMatchingSums')} ${matches.where((match) => match).length}/${matches.length}',
               key: ValueKey(solved ? 'groups-solved' : 'groups-matches'),
             ),
           ),

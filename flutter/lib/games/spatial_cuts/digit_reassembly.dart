@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import 'grid_cuts.dart';
@@ -1173,11 +1174,18 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
   bool _wrong = false;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -1187,7 +1195,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     final board = digitReassemblyBoards[index];
     setState(() {
       _index = index;
@@ -1204,7 +1212,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
       _wrong = !_won;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -1227,6 +1235,12 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
             _ladder,
             n,
             (level) => _start(level - 1),
+          )
+        : null,
+    toolbar: _settled
+        ? _completion.inlineResult(
+            context,
+            playNext: () => _start(_ladder.level - 1),
           )
         : null,
     field: (context, height) {
@@ -1290,6 +1304,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
                                     ? 0
                                     : _color;
                                 _wrong = false;
+                                _completion.editAccepted();
                               }),
                       ),
                     ),
@@ -1329,20 +1344,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
                   if (!_won)
                     FilledButton(
                       onPressed: () => _check(board),
-                      child: Text(L.t('spatialPuzzleCheck')),
-                    )
-                  else if (_settled)
-                    FilledButton(
-                      onPressed: () => _start(
-                        math.min(index + 1, digitReassemblyBoards.length - 1),
-                      ),
-                      child: Text(
-                        L.t(
-                          index + 1 == digitReassemblyBoards.length
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
+                      child: Text(L.t('check')),
                     ),
                 ],
               ),
@@ -1356,6 +1358,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
         : AuxBar(
             children: [
               AuxAction(
+                inPause: true,
                 icon: Icons.refresh,
                 label: L.t('restart'),
                 onPressed: _won && !_settled ? null : () => _start(_index!),

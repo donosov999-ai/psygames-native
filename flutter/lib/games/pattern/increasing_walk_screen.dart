@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'increasing_walk.dart';
-
-String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
 
 class IncreasingWalkScreen extends StatefulWidget {
   const IncreasingWalkScreen({super.key});
 
   static String get title =>
-      _label('Возрастающая последовательность', 'Increasing sequence');
+      L.t('diogenUiPatternIncreasingWalkScreenIncreasingSequence');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -22,7 +21,24 @@ class IncreasingWalkScreen extends StatefulWidget {
   State<IncreasingWalkScreen> createState() => _IncreasingWalkScreenState();
 }
 
-class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
+class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> with DiogenModalCourse<IncreasingWalkScreen> {
+  @override
+  String get courseId => 'increasing_walk';
+
+  @override
+  int get courseLevelCount => 2;
+
+  @override
+  bool get courseBoardSolved => _round.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _round = index == 0 ? IncreasingWalk(2, 11) : IncreasingWalk(3, 32);
+    _editing = true;
+    _selected = 0;
+    _rejected = false;
+  }
+
   var _round = IncreasingWalk(2, 11);
   var _editing = true;
   var _selected = 0;
@@ -36,36 +52,16 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
     return GameShell(
       title: IncreasingWalkScreen.title,
       onBack: () => Navigator.of(context).pop(),
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (size, goal) in [(2, 11), (3, 32)])
-                ChoiceChip(
-                  key: ValueKey('walk-size-$size'),
-                  label: Text('$size×$size'),
-                  selected: _round.size == size,
-                  onSelected: (selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _round = IncreasingWalk(size, goal);
-                      _editing = true;
-                      _selected = 0;
-                      _rejected = false;
-                    });
-                  },
-                ),
-            ],
-          ),
-          Text(
-            _label(
-              'Впиши цифры 0–9. Затем набирай пары по пути: можно остаться в той же клетке или перейти через общую сторону. Каждое следующее двузначное число должно быть больше предыдущего.',
-              'Fill the grid with digits from 0 to 9. Walk from cell to cell by staying or crossing a shared side. Every successive pair must be greater than the previous one.',
-            ),
-          ),
+          Text(L.t('diogenUiPatternIncreasingWalkScreenFillTheGridWithDigits')),
           const SizedBox(height: 10),
           Center(
             child: ConstrainedBox(
@@ -99,7 +95,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
                       minimumSize: const Size(44, 44),
                       padding: const EdgeInsets.all(7),
                     ),
-                    onPressed: () => setState(() {
+                    onPressed: () => editCourseBoard(() {
                       _round.setDigit(_selected, digit);
                     }),
                     child: Text('$digit'),
@@ -111,10 +107,14 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
               onPressed: _round.ready
                   ? () => setState(() => _editing = false)
                   : null,
-              child: Text(_label('Начать путь', 'Start the walk')),
+              child: Text(
+                L.t('diogenUiPatternIncreasingWalkScreenStartTheWalk'),
+              ),
             ),
           ] else ...[
-            Text('${_label('Пар', 'Pairs')} ${numbers.length}/${_round.goal}'),
+            Text(
+              '${L.t('pairsCount')} ${numbers.length}/${_round.goal}',
+            ),
             Text(
               [
                 ...numbers.map((value) => value.toString().padLeft(2, '0')),
@@ -132,7 +132,9 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
                           _round.undo();
                           _rejected = false;
                         }),
-                  child: Text(_label('Отменить ход', 'Undo step')),
+                  child: Text(
+                    L.t('diogenUiPatternIncreasingWalkScreenUndoStep'),
+                  ),
                 ),
                 TextButton(
                   onPressed: () => setState(() {
@@ -140,7 +142,9 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
                     _rejected = false;
                     _editing = true;
                   }),
-                  child: Text(_label('Править цифры', 'Edit digits')),
+                  child: Text(
+                    L.t('diogenUiPatternIncreasingWalkScreenEditDigits'),
+                  ),
                 ),
               ],
             ),
@@ -149,13 +153,11 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
                 liveRegion: true,
                 child: Text(
                   _round.solved
-                      ? _label(
-                          'Максимальная длина достигнута',
-                          'Maximum length reached',
+                      ? L.t(
+                          'diogenUiPatternIncreasingWalkScreenMaximumLengthReached',
                         )
-                      : _label(
-                          'Нужна соседняя клетка и строго возрастающая пара.',
-                          'Use a neighbor and keep the pairs strictly increasing.',
+                      : L.t(
+                          'diogenUiPatternIncreasingWalkScreenUseANeighborAndKeep',
                         ),
                   key: ValueKey(
                     _round.solved ? 'walk-solved' : 'walk-rejected',
@@ -193,7 +195,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen> {
             borderRadius: BorderRadius.circular(10),
           ),
         ),
-        onPressed: () => setState(() {
+        onPressed: () => editCourseBoard(() {
           if (_editing) {
             _selected = cell;
           } else {

@@ -10,7 +10,6 @@ import '../../shell/level_ladder.dart';
 import '../../shell/puzzle_cover_art.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/setup_scroll.dart';
-import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 
@@ -41,17 +40,11 @@ void selectSortingCourseMode(SharedState? state, String family, Enum mode) {
 final class SortingRankedCourse {
   SortingRankedCourse(
     SharedState state, {
-    required String gameId,
-    required int count,
+    required this.ladder,
     required String cover,
   }) : _cover = PuzzleCoverArt.path(cover),
        _personal = !GamePreset.isTransit && !GamePreset.isWarmup,
-       _resume = ResumeStore(state, gameId, 1),
-       ladder = LevelLadder(
-         gameId: gameId,
-         store: SharedLevelStore(state),
-         maxLevel: count,
-       ) {
+       _resume = ResumeStore(state, ladder.gameId, 1) {
     completion = DiogenBoardCompletion(state, ladder);
   }
 

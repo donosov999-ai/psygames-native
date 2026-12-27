@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -181,6 +182,26 @@ void main() {
               findsOneWidget,
             );
             expect(t.takeException(), isNull);
+            if (slug == 'navigator-jump-sums' || slug == 'spatial-five-rings') {
+              final tiles = t.widgetList<OutlinedButton>(find.descendant(
+                of: find.byKey(const Key('spatial-lesson-native-field')),
+                matching: find.byType(OutlinedButton),
+              ));
+              var digits = 0;
+              for (final tile in tiles) {
+                final ink = t.widget<Text>(find.descendant(
+                  of: find.byWidget(tile), matching: find.byType(Text),
+                ));
+                if (!RegExp(r'\d').hasMatch(ink.data ?? '')) continue;
+                final bg = tile.style!.backgroundColor!.resolve({WidgetState.disabled})!;
+                final a = bg.computeLuminance();
+                final b = ink.style!.color!.computeLuminance();
+                expect((math.max(a, b) + .05) / (math.min(a, b) + .05),
+                    greaterThanOrEqualTo(4.5), reason: '${tile.key}: ${ink.data}');
+                digits++;
+              }
+              expect(digits, greaterThan(0));
+            }
             await screenshot('step-${i + 1}');
           }
           final navigator = t.state<NavigatorState>(

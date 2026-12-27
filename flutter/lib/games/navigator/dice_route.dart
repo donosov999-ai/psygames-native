@@ -7,6 +7,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -264,6 +265,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
   int? _index;
   int _shown = 0;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   DiceBoard get _board => diceBoards[_index!];
   bool get _won =>
@@ -275,6 +277,12 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     await _ladder.load();
     if (mounted) _start(_ladder.level - 1);
@@ -282,7 +290,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
 
   void _start(int level) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = level;
       _rolls = [1, 1, 1];
@@ -296,10 +304,13 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
     if (_won) return;
     setState(() {
       _preview ??= runDiceRoute(_board, _rolls);
-      if (_shown < _preview!.turns.length) _shown++;
+      if (_shown < _preview!.turns.length) {
+        _shown++;
+        _completion.editAccepted();
+      }
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -330,6 +341,12 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -376,7 +393,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
               _diceField(context, board, current),
               const SizedBox(height: 6),
               Text(
-                '${L.t('navigatorHexMoves')} '
+                '${L.t('trafficJamMoves')} '
                 '${shown.fold(0, (sum, turn) => sum + turn.cost)}/${board.target} · '
                 '${L.t('level')} ${_index! + 1}/${diceBoards.length}',
               ),
@@ -391,17 +408,6 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
                     _preview == null ? L.t('start') : L.t('navigatorDiceTurn'),
                   ),
                 ),
-              if (_settled)
-                TextButton(
-                  onPressed: () => _start(
-                    _index == diceBoards.length - 1 ? _index! : _index! + 1,
-                  ),
-                  child: Text(
-                    L.t(
-                      _index == diceBoards.length - 1 ? 'retry' : 'nextLabel',
-                    ),
-                  ),
-                ),
             ],
           ),
         );
@@ -410,6 +416,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
           ? AuxBar(
               children: [
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: won && !_settled ? null : () => _start(_index!),

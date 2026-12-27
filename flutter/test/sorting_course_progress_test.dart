@@ -4,6 +4,7 @@ import 'package:psygames_flutter/games/card_layout/course.dart';
 import 'package:psygames_flutter/games/card_layout/model.dart';
 import 'package:psygames_flutter/games/card_layout/screen.dart';
 import 'package:psygames_flutter/games/pentomino/course.dart';
+import 'package:psygames_flutter/games/pentomino/letter_tiles.dart';
 import 'package:psygames_flutter/games/pentomino/model.dart';
 import 'package:psygames_flutter/games/pentomino/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -35,7 +36,10 @@ void pickMode<T>(WidgetTester t, T value) => t
     .onChanged!(value);
 
 void main() {
-  setUpAll(() => L.load('ru'));
+  setUpAll(() async {
+    await PentominoLetterTiles.load();
+    await L.load('ru');
+  });
 
   late SharedState state;
   setUp(() async {

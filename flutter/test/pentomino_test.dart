@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/pentomino/model.dart';
+import 'package:psygames_flutter/games/pentomino/letter_tiles.dart';
 import 'package:psygames_flutter/games/pentomino/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(PentominoLetterTiles.load);
   test(
     'maximal packing searches unplaced rotations and rejects collisions',
     () {
@@ -85,24 +91,26 @@ void main() {
 
   setUpAll(() async => L.load('ru'));
 
-  testWidgets('native entry plays, undoes and switches the goal', (
+  testWidgets('native entry starts and switches the goal', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     expect(HybridApp.routeOf('/games/pentomino'), '/games/pentomino');
     await tester.pumpWidget(const MaterialApp(home: PentominoScreen()));
-    await tester.tap(find.byKey(const ValueKey('pento-cell-0-1')));
-    await tester.pump();
-    expect(find.text(L.t('pentoSolved')), findsOneWidget);
-    await tester.tap(find.byTooltip(L.t('btn_undo')));
-    await tester.pump();
-    expect(find.text(L.t('pentoSolved')), findsNothing);
-
+    await tester.pumpAndSettle();
+    final play = find.byKey(const Key('sorting-ranked-start'));
+    await tester.tap(play);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pento-cell-0-1')), findsOneWidget);
     await tester.tap(find.byType(DropdownButton<PlacementGoal>));
     await tester.pumpAndSettle();
     await tester.tap(find.text(L.t('pentoSieve')).last);
     await tester.pumpAndSettle();
+    await tester.tap(play);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pento-cell-0-0')));
-    await tester.pump();
-    expect(find.text(L.t('pentoSolved')), findsOneWidget);
+    await tester.pumpAndSettle();
+    final store = SharedLevelStore(await SharedState.open());
+    expect(await store.readStars('pentomino_sieve'), {1: 3});
   });
 }

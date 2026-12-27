@@ -5,20 +5,14 @@ import 'package:flutter/widgets.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/resume_store.dart';
-import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'board_completion.dart';
 
 /// One persisted ladder and one private attempt per board family. A hosted
 /// board must never read, overwrite, or clear a personal board.
 final class DiogenRankedBoard {
-  DiogenRankedBoard(SharedState state, String id, int count)
-    : ladder = LevelLadder(
-        gameId: id,
-        store: SharedLevelStore(state),
-        maxLevel: count,
-      ),
-      _resume = ResumeStore(state, id, 1),
+  DiogenRankedBoard(SharedState state, this.ladder)
+    : _resume = ResumeStore(state, ladder.gameId, 1),
       personal = !GamePreset.isWarmup && !GamePreset.isTransit {
     completion = DiogenBoardCompletion(state, ladder);
   }

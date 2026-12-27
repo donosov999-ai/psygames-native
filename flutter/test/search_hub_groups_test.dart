@@ -35,7 +35,8 @@ void main() {
       for (final profile in (json['layouts'] as Map).values)
         ...(profile[hub] as List? ?? const []).cast<String>(),
     };
-    expect(originalRoutes, hasLength(16));
+    expect(originalRoutes, hasLength(17));
+    expect(originalRoutes, contains('/games/logical-fleet'));
   });
 
   Future<SharedState> makeState(String profile) async {
@@ -59,7 +60,7 @@ void main() {
   }
 
   testWidgets(
-    'all 16 entries remain reachable: 14 solo cards and two Monster choices',
+    'all 17 entries remain reachable: 15 solo cards and two Monster choices',
     (t) async {
       t.view.physicalSize = const Size(390, 844);
       t.view.devicePixelRatio = 1;

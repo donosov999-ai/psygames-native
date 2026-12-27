@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -179,12 +180,19 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
   int? _pivot;
   late String _arrows;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   bool get _won => hexArrowsAligned(_arrows);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -194,7 +202,7 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
 
   void _start(int level) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = level;
       _arrows = hexArrowBoards[level].start;
@@ -217,9 +225,10 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
     setState(() {
       _history.add(_arrows);
       _arrows = next;
+      _completion.editAccepted();
     });
     if (!_won) return;
-    await _ladder.win(
+    await _completion.saveInlineWin(
       stars: _history.length == hexArrowBoards[_index!].minimum ? 3 : 2,
     );
     if (mounted) setState(() => _settled = true);
@@ -247,6 +256,12 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -306,21 +321,8 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
                   ),
                   Text(
                     '${L.t('level')} ${index + 1}/${hexArrowBoards.length} · '
-                    '${L.t('navigatorHexMoves')} ${_history.length}/${board.minimum}',
+                    '${L.t('trafficJamMoves')} ${_history.length}/${board.minimum}',
                   ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        index == hexArrowBoards.length - 1 ? index : index + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          index == hexArrowBoards.length - 1
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -339,6 +341,7 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
                       : () => setState(() => _arrows = _history.removeLast()),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: won && !_settled ? null : () => _start(index),

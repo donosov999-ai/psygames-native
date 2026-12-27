@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import 'grid_cuts.dart';
@@ -252,6 +253,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
   int? _selected;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   bool _wrong = false;
   GridCutBoard get _board => _boards[_index!];
 
@@ -261,6 +263,12 @@ class _GridCutScreenState extends State<GridCutScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     await _ladder.load();
     if (mounted) _start(_ladder.level - 1);
@@ -268,7 +276,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _history.clear();
@@ -289,6 +297,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
         _history.add(_cuts);
         _cuts = {..._cuts};
         if (!_cuts.remove(cut)) _cuts.add(cut);
+        _completion.editAccepted();
       }
       _selected = selected == cell ? null : cell;
       _wrong = false;
@@ -303,7 +312,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
       _selected = null;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -328,6 +337,12 @@ class _GridCutScreenState extends State<GridCutScreen> {
               _ladder,
               n,
               (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
             )
           : null,
       field: (context, height) {
@@ -376,18 +391,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
                     FilledButton(
                       key: const ValueKey('spatial-cut-check'),
                       onPressed: _check,
-                      child: Text(L.t('spatialPuzzleCheck')),
-                    ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        index == _boards.length - 1 ? index : index + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          index == _boards.length - 1 ? 'retry' : 'nextLabel',
-                        ),
-                      ),
+                      child: Text(L.t('check')),
                     ),
                 ],
               ),
@@ -411,6 +415,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
                         }),
                 ),
                 AuxAction(
+                  inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
                   onPressed: _won && !_settled ? null : () => _start(index),

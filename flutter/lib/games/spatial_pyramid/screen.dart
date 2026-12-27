@@ -410,7 +410,7 @@ class _PyramidScreenState extends State<PyramidScreen> {
                       FilledButton(
                         key: const ValueKey('pyramid-check'),
                         onPressed: _check,
-                        child: Text(L.t('spatialPuzzleCheck')),
+                        child: Text(L.t('check')),
                       ),
                   ],
                 ),

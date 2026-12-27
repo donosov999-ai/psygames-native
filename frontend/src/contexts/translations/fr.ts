@@ -4663,7 +4663,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "Sélectionne une zone et franchis l’une des arches de couleur. L’arche × efface ; le mode crayon laisse une note. Deux zones voisines doivent avoir des couleurs différentes.",
   "runnerDominoPair": "Dominosa · Course 3D",
   "runnerDominoPairDesc": "Sélectionne une case et franchis une arche fléchée pour la relier à sa voisine. Passe en mode Bordure pour exclure une paire. Utilise chaque paire de chiffres exactement une fois.",
-  "runnerDominoPairTool": "Paire",
+  "layoutHandPair": "Paire",
   "runnerDominoExclude": "Bordure",
   "runnerPegJump": "Chevilles · Course 3D",
   "runnerPegJumpDesc": "Sélectionne une cheville et franchis une arche de direction. Saute par-dessus une cheville vers un trou vide jusqu’à n’en laisser qu’une.",

@@ -1,4 +1,5 @@
 import 'model.dart';
+import 'letter_tiles.dart';
 
 typedef PlacementMove = ({Cell cell, int turns, bool mirror});
 PlacementMove _move(int x, int y, [int turns = 0, bool mirror = false]) =>
@@ -10,7 +11,8 @@ class PlacementLevel {
   final List<PlacementMove> solution;
 }
 
-final placementCourse = {
+Map<PlacementGoal, List<PlacementLevel>>? _loadedCourse;
+Map<PlacementGoal, List<PlacementLevel>> get placementCourse => _loadedCourse ??= {
   for (final entry in placementLessons.entries)
     entry.key: List<PlacementLevel>.unmodifiable([
       PlacementLevel(entry.value, _opening[entry.key]!),
@@ -98,8 +100,9 @@ PlacementLevel _level(PlacementGoal goal, int stage) {
       ];
       final height = band == 0 ? 4 : 7;
       final width = 5 + band;
-      final grid = List.generate(height, (_) => List.filled(width, 'А'));
-      const alphabet = 'BCDEFGHJKLФЦЧШЖЯ';
+      final tiles = PentominoLetterTiles.data!;
+      final grid = List.generate(height, (_) => List.filled(width, tiles.fill));
+      final alphabet = tiles.sequence;
       for (final (i, move) in moves.indexed) {
         for (final (j, offset) in orient(
           pieces[i],

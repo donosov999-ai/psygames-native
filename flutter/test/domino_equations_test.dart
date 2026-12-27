@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/equations.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const equationWitness = [
   (0, 8, 7, 4),
@@ -120,7 +121,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(414, 896);
     addTearDown(tester.view.reset);
-    L.useForTest('en', {});
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => L.load('en'));
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

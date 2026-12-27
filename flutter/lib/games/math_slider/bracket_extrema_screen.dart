@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
 import 'bracket_extrema.dart';
 
 class BracketExtremaScreen extends StatefulWidget {
   const BracketExtremaScreen({super.key});
 
   static String get title =>
-      L.locale == 'ru' ? 'Минимум и максимум' : 'Minimum and maximum';
+      L.t('diogenUiMathSliderBracketExtremaScreenMinimumAndMaximum');
 
   static void open(BuildContext context) {
     Navigator.of(context).push<void>(
@@ -20,7 +21,24 @@ class BracketExtremaScreen extends StatefulWidget {
   State<BracketExtremaScreen> createState() => _BracketExtremaScreenState();
 }
 
-class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
+class _BracketExtremaScreenState extends State<BracketExtremaScreen> with DiogenModalCourse<BracketExtremaScreen> {
+  @override
+  String get courseId => 'bracket_extrema';
+
+  @override
+  int get courseLevelCount => BracketPuzzle.boards.length;
+
+  @override
+  bool get courseBoardSolved => _rounds.values.every((round) => round.solved);
+
+  @override
+  void resetCourseBoard(int index) {
+    _index = index;
+    _goal = BracketGoal.minimum;
+    _invalid = false;
+    _rounds = _newBoard();
+  }
+
   var _index = 0;
   var _goal = BracketGoal.minimum;
   var _invalid = false;
@@ -31,25 +49,27 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
       goal: BracketRound(BracketPuzzle.boards[_index], goal),
   };
 
-  String _label(String ru, String en) => L.locale == 'ru' ? ru : en;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final round = _rounds[_goal]!;
     final result = round.result;
-    final complete = _rounds.values.every((round) => round.solved);
 
     return GameShell(
       title: BracketExtremaScreen.title,
-      allowPause: false,
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            '${_label('Задача', 'Puzzle')} ${_index + 1}/${BracketPuzzle.boards.length}',
+            '${L.t('hud_puzzle')} ${_index + 1}/${BracketPuzzle.boards.length}',
             style: textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -61,8 +81,8 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
                   key: ValueKey('extrema-${goal.name}'),
                   label: Text(
                     goal == BracketGoal.minimum
-                        ? _label('Минимум', 'Minimum')
-                        : _label('Максимум', 'Maximum'),
+                        ? L.t('diogenUiLogicalFleetMinimum')
+                        : L.t('diogenUiLogicalFleetMaximum'),
                   ),
                   avatar: _rounds[goal]!.solved ? const Icon(Icons.done) : null,
                   selected: _goal == goal,
@@ -75,13 +95,11 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
           ),
           Text(
             _goal == BracketGoal.minimum
-                ? _label(
-                    'Ставь скобки так, чтобы модуль ответа был наименьшим.',
-                    'Group with brackets to make the absolute result as small as possible.',
+                ? L.t(
+                    'diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake',
                   )
-                : _label(
-                    'Ставь скобки так, чтобы модуль ответа был наибольшим.',
-                    'Group with brackets to make the absolute result as large as possible.',
+                : L.t(
+                    'diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake2',
                   ),
           ),
           const SizedBox(height: 20),
@@ -103,9 +121,8 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
           const SizedBox(height: 16),
           if (result == null) ...[
             Text(
-              _label(
-                'Что вычислить сначала?',
-                'What should be evaluated next?',
+              L.t(
+                'diogenUiMathSliderBracketExtremaScreenWhatShouldBeEvaluatedNext',
               ),
             ),
             const SizedBox(height: 4),
@@ -116,7 +133,7 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
                 for (var index = 0; index < round.moves; index++)
                   OutlinedButton(
                     key: ValueKey('extrema-group-$index'),
-                    onPressed: () => setState(() {
+                    onPressed: () => editCourseBoard(() {
                       _invalid =
                           round.group(index) == BracketMove.divisionByZero;
                     }),
@@ -130,14 +147,12 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
           ],
           if (_invalid)
             Text(
-              _label(
-                'На ноль делить нельзя.',
-                'Division by zero is undefined.',
+              L.t(
+                'diogenUiMathSliderBracketExtremaScreenDivisionByZeroIsUndefined',
               ),
               style: TextStyle(color: colors.error),
-              semanticsLabel: _label(
-                'На ноль делить нельзя.',
-                'Division by zero is undefined.',
+              semanticsLabel: L.t(
+                'diogenUiMathSliderBracketExtremaScreenDivisionByZeroIsUndefined',
               ),
             ),
           if (result != null)
@@ -153,10 +168,11 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
                   ),
                   Text(
                     round.solved
-                        ? _label('Цель достигнута', 'Goal reached')
-                        : _label(
-                            'Есть более подходящая расстановка скобок.',
-                            'Another grouping gives a better result.',
+                        ? L.t(
+                            'diogenUiMathSliderBracketExtremaScreenGoalReached',
+                          )
+                        : L.t(
+                            'diogenUiMathSliderBracketExtremaScreenAnotherGroupingGivesABetter',
                           ),
                     key: ValueKey(
                       round.solved ? 'extrema-solved' : 'extrema-retry',
@@ -176,27 +192,10 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> {
                         _invalid = false;
                       })
                     : null,
-                child: Text(_label('Отменить ход', 'Undo move')),
-              ),
-              TextButton(
-                onPressed: round.canUndo
-                    ? () => setState(() {
-                        round.reset();
-                        _invalid = false;
-                      })
-                    : null,
-                child: Text(L.t('restart')),
-              ),
-              if (complete)
-                FilledButton(
-                  onPressed: () => setState(() {
-                    _index = (_index + 1) % BracketPuzzle.boards.length;
-                    _goal = BracketGoal.minimum;
-                    _invalid = false;
-                    _rounds = _newBoard();
-                  }),
-                  child: Text(_label('Следующая задача', 'Next puzzle')),
+                child: Text(
+                  L.t('diogenUiChessDiogenChainChallengeScreenUndoMove'),
                 ),
+              ),
             ],
           ),
         ],

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/pentomino/course.dart';
 import 'package:psygames_flutter/games/pentomino/model.dart';
+import 'package:psygames_flutter/games/pentomino/letter_tiles.dart';
 
 Iterable<Set<Cell>> orientations(Piece piece) sync* {
   final seen = <String>{};
@@ -91,6 +92,8 @@ int maximumPentisRows(PlacementPuzzle puzzle) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(PentominoLetterTiles.load);
   test(
     '009: no terminal packing exists with fewer pieces on any of ten boards',
     () {

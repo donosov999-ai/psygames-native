@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/abc.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const abcSolution = [
   (0, 8, 5, 4),
@@ -108,7 +109,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(414, 896);
       addTearDown(tester.view.reset);
-      L.useForTest('en', {});
+      await tester.runAsync(() => L.load('en'));
+      SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

@@ -6,6 +6,8 @@ import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
@@ -45,8 +47,11 @@ class _AlphabetExerciseState extends State<AlphabetExercise> {
 
   late final _course = SortingRankedCourse(
     widget.state,
-    gameId: pentominoLevelKey(PlacementGoal.alphabet),
-    count: alphabetCourse.length,
+    ladder: LevelLadder(
+      gameId: pentominoLevelKey(PlacementGoal.alphabet),
+      store: SharedLevelStore(widget.state),
+      maxLevel: alphabetCourse.length,
+    ),
     cover: '100',
   );
 

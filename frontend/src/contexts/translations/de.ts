@@ -4668,7 +4668,7 @@ const t: Record<string, string> = {
   "runnerMapColourDesc": "Wähl eine Region und fahr durch eines der Farbtore. Das ×-Tor löscht, der Stift-Modus hinterlässt eine Notiz. Benachbarte Regionen brauchen verschiedene Farben.",
   "runnerDominoPair": "Domino · 3D-Lauf",
   "runnerDominoPairDesc": "Wähl ein Feld und fahr durch ein Pfeil-Tor, um es mit dem Nachbarn zu verbinden. Wechsel zu Kante, um ein Paar auszuschließen. Verwende jedes Zahlenpaar genau einmal.",
-  "runnerDominoPairTool": "Paar",
+  "layoutHandPair": "Paar",
   "runnerDominoExclude": "Kante",
   "runnerPegJump": "Solitär-Stifte · 3D-Lauf",
   "runnerPegJumpDesc": "Wähl einen Stift und fahr durch ein Richtungs-Tor. Spring über einen Stift in ein leeres Loch, bis nur noch einer übrig ist.",

@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -222,11 +223,18 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
   bool _wrong = false;
   bool _won = false;
   bool _settled = false;
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -236,7 +244,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _digits = List.filled(arrowLoopBoards[index].arrows.length, -1);
@@ -250,6 +258,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
       if (_digitMode) {
         final rayLength = arrowRay(board, cell).length;
         _digits[cell] = (_digits[cell] + 1) % (rayLength + 1);
+        _completion.editAccepted();
       } else if (_path.isNotEmpty && _path.last == cell) {
         _path.removeLast();
       } else if (canExtendArrowLoop(board, _path, cell)) {
@@ -265,7 +274,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
       _wrong = !_won;
     });
     if (!_won) return;
-    await _ladder.win(stars: 3);
+    await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
@@ -288,6 +297,12 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
             _ladder,
             n,
             (level) => _start(level - 1),
+          )
+        : null,
+    toolbar: _settled
+        ? _completion.inlineResult(
+            context,
+            playNext: () => _start(_ladder.level - 1),
           )
         : null,
     field: (context, height) {
@@ -345,19 +360,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
                 if (!_won)
                   FilledButton(
                     onPressed: () => _check(board),
-                    child: Text(L.t('spatialPuzzleCheck')),
-                  )
-                else if (_settled)
-                  FilledButton(
-                    onPressed: () =>
-                        _start(math.min(arrowLoopBoards.length - 1, index + 1)),
-                    child: Text(
-                      L.t(
-                        index + 1 == arrowLoopBoards.length
-                            ? 'retry'
-                            : 'nextLabel',
-                      ),
-                    ),
+                    child: Text(L.t('check')),
                   ),
               ],
             ),
@@ -370,6 +373,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
         : AuxBar(
             children: [
               AuxAction(
+                inPause: true,
                 icon: Icons.refresh,
                 label: L.t('restart'),
                 onPressed: _won && !_settled ? null : () => _start(_index!),
