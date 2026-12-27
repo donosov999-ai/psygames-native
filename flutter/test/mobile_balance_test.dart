@@ -52,8 +52,9 @@ void main() {
               left != null &&
               right != null &&
               (total != left + right ||
-                  left * lever.leftArm != right * lever.rightArm))
+                  left * lever.leftArm != right * lever.rightArm)) {
             return;
+          }
         }
         if (slot == board.weights.length) {
           solutions.add(List.generate(slot, (i) => assignment[i]!));

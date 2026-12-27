@@ -36,7 +36,7 @@ void main() {
       final store = TrailProfileScheduleStore(state, hub: '/games/sudoku');
       final before = (await t.runAsync(() => openSudokuTrail(state, legacy)))!;
       expect(
-        before.roster!.routes,
+        before.roster.routes,
         containsAll([
           free,
           junior,
@@ -47,8 +47,8 @@ void main() {
           '/games/nurikabe',
         ]),
       );
-      expect(before.roster!.defaultGames, contains('/games/puzzles?mode=Tents'));
-      expect(before.roster!.routes, isNot(contains('/games/sudoku')));
+      expect(before.roster.defaultGames, contains('/games/puzzles?mode=Tents'));
+      expect(before.roster.routes, isNot(contains('/games/sudoku')));
       await store.save(
         profile,
         TrailProfileScheduleState(selectedGames: [free, junior]),

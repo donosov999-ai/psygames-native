@@ -121,7 +121,7 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
                 key: ValueKey('observer-length-$size'),
                 label: Text('$size × ${fleet.remaining(size)}'),
                 tooltip: L.f('diogenUiLogicalFleetObserverBoardLengthLeft', {
-                  'v0': '${size}',
+                  'v0': '$size',
                   'v1': '${fleet.remaining(size)}',
                 }),
                 selected: selected == size,
@@ -231,7 +231,7 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
                                 'diogenUiLogicalFleetObserverBoardHiddenPoint',
                               )
                       : L.f('diogenUiLogicalFleetObserverBoardObserver', {
-                          'v0': '${label}',
+                          'v0': label,
                         }),
                 ),
               ),

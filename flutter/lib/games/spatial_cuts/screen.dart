@@ -90,8 +90,9 @@ class GridCutField extends StatelessWidget {
                 ),
                 itemCount: board.width * board.height,
                 itemBuilder: (_, cell) {
-                  if (!board.cells.contains(cell))
+                  if (!board.cells.contains(cell)) {
                     return const SizedBox.shrink();
+                  }
                   BorderSide edge(int other, bool outer) {
                     final cut = !outer && cuts.contains(cutEdge(cell, other));
                     return BorderSide(

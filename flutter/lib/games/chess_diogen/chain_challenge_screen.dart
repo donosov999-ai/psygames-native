@@ -276,7 +276,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
                 Text(
                   L.f(
                     'diogenUiChessDiogenChainChallengeScreenPlayBothSidesUsingLegal',
-                    {'v0': '${max}'},
+                    {'v0': '$max'},
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -307,7 +307,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
                   Text(
                     L.f('diogenUiChessDiogenChainChallengeScreenChainOf', {
                       'v0': '${cycle.length}',
-                      'v1': '${max}',
+                      'v1': '$max',
                     }),
                     key: const Key('chain-challenge-score'),
                   )

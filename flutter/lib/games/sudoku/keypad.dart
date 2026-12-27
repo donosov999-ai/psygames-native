@@ -20,8 +20,9 @@ Key Function(int) sudokuDigitKeys(String scope) =>
 /// (жёлтым у ODV999). В Classic стиля нет (`null`) — кнопки как были.
 ButtonStyle? _auroraKeyStyle(BuildContext context) {
   if (Theme.of(context).extension<UiTemplateTheme>()?.template !=
-      UiTemplate.aurora)
+      UiTemplate.aurora) {
     return null;
+  }
   final gc = GameColors.of(context);
   return FilledButton.styleFrom(
     padding: EdgeInsets.zero,

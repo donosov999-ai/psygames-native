@@ -50,8 +50,9 @@ void main() {
               for (var j = x; j < x + edge; j++) i * side + j,
           ];
           final labels = cells.where(clues.containsKey).toList();
-          if (labels.length != 1 || clues[labels.single] != cells.length)
+          if (labels.length != 1 || clues[labels.single] != cells.length) {
             continue;
+          }
           final mask = cells.fold<int>(0, (bits, cell) => bits | 1 << cell);
           for (final cell in cells) {
             candidates[cell].add(mask);

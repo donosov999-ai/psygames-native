@@ -40,8 +40,9 @@ class IncreasingWalk {
   void setDigit(int cell, int? digit) {
     if (cell < 0 ||
         cell >= digits.length ||
-        (digit != null && (digit < 0 || digit > 9)))
+        (digit != null && (digit < 0 || digit > 9))) {
       return;
+    }
     digits[cell] = digit;
     _path.clear();
   }

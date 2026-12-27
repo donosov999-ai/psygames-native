@@ -383,7 +383,7 @@ class PinballField extends StatelessWidget {
                 ),
                 Text(
                   [
-                    if (levelCaption != null) levelCaption!,
+                    ?levelCaption,
                     '${L.t('spatialPinballMirrors')} ${mirrors.length}/3',
                     '${run?.score ?? '—'}/${board.target}',
                   ].join(' · '),
@@ -567,8 +567,9 @@ class _PinballScreenState extends State<PinballScreen> {
           : null,
       toolbar: index == null ? null : _completion.guestResult(context),
       field: (_, height) {
-        if (index == null)
+        if (index == null) {
           return const Center(child: CircularProgressIndicator());
+        }
         return PinballField(
           board: _board,
           mirrors: _mirrors,

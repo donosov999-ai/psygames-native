@@ -317,7 +317,7 @@ void main() {
       ))!;
       expect(profile.canConfigure, isTrue, reason: 'настройки отключились');
       expect(
-        profile.roster!.games.map((game) => game.id),
+        profile.roster.games.map((game) => game.id),
         contains(guestOf('/games/sudoku-hub')),
       );
       expect(profile.roster.routes, contains(squareGardensRoute));
@@ -486,7 +486,7 @@ void main() {
         await first.updateSettings(
           state,
           TrailProfileScheduleState(
-            selectedGames: first.roster!.games.map((game) => game.id).toSet(),
+            selectedGames: first.roster.games.map((game) => game.id).toSet(),
           ),
         );
         final all = (await openSudokuTrail(state, legacy))!;

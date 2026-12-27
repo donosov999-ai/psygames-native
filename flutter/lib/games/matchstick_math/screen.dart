@@ -198,8 +198,9 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
               );
             }
             final sample = MatchEquation(const [6, 4, 4]);
-            if (shown > 0)
+            if (shown > 0) {
               sample.move((digit: 0, segment: 6), (digit: 0, segment: 1));
+            }
             return Center(
               child: Directionality(
                 textDirection: TextDirection.ltr,

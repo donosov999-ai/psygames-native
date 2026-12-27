@@ -1050,8 +1050,9 @@ class _DiogenScreenState extends State<DiogenScreen>
     final places = _calculatorPlaces(line);
     if (digit != null &&
         ((digit == 0 && current == 0) ||
-            (current != 0 && '$current'.length >= places)))
+            (current != 0 && '$current'.length >= places))) {
       return;
+    }
     final next = digit == null
         ? ('$current'.length >= places ? 0 : current ~/ 10)
         : current * 10 + digit;
