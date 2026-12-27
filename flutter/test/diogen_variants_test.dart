@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/diogen/modal_catalog.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/diogen/bank.dart';
 import 'package:psygames_flutter/games/diogen/game.dart';
@@ -515,8 +516,12 @@ void main() {
         'url': '${server.origin}$hub',
       });
 
+      // Игра без родителя, но со своими режимами: карточка сначала спрашивает режим,
+      // а после выхода развилка возвращает в тот же список.
+      final ownModes = parent == null &&
+          diogenModalModes.any((mode) => mode.parent == game.route);
       Future<void> open({bool returning = false}) async {
-        if (!returning || parent == null) {
+        if (!returning || (parent == null && !ownModes)) {
           final card = find.byKey(ValueKey('hub-card-${parent ?? game.route}'));
           await until(t, card);
           await t.ensureVisible(card);
@@ -530,6 +535,10 @@ void main() {
           await t.pump(const Duration(milliseconds: 200));
           await t.tap(mode.hitTestable());
           await t.pump(const Duration(milliseconds: 200));
+          await tap(t, 'hub-mode-play');
+        }
+        if (ownModes) {
+          await until(t, find.byKey(ValueKey('hub-mode-${game.route}')));
           await tap(t, 'hub-mode-play');
         }
         await until(t, find.byType(DiogenScreen));

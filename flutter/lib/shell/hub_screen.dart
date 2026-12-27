@@ -1069,7 +1069,13 @@ class _HubScreenState extends State<HubScreen> {
       final nativeHomes = {
         for (final mode in group)
           if (_nativeModeRoutes.contains(mode.route) ||
-              diogenModeByRoute.containsKey(mode.route))
+              diogenModeByRoute.containsKey(mode.route) ||
+              // Игра, у которой появились режимы, сохраняет свой вход с дорожкой уровней.
+              (widget.modeHomes &&
+                  mode.route == c.route &&
+                  !_standaloneHome(c.route) &&
+                  group.any((other) =>
+                      diogenModeByRoute[other.route]?.parent == c.route)))
             mode.route,
       };
       final q = _query.trim().toLowerCase();

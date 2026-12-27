@@ -339,6 +339,10 @@ void main() {
       expect(card.hitTestable(), findsOneWidget);
       await t.tap(card.hitTestable());
       await t.pumpAndSettle();
+      // У игры есть второй режим, поэтому карточка сначала спрашивает, во что играть.
+      expect(find.byKey(Key('hub-mode-$route')), findsOneWidget);
+      await t.tap(find.byKey(Key('hub-mode-settings-$route')).hitTestable());
+      await t.pumpAndSettle();
       await t.runAsync(() async {
         for (var i = 0; i < 20 && choice == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 12));

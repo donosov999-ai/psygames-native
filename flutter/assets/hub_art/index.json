@@ -725,6 +725,130 @@
     "/games/hex-kakuro": {
       "light": "assets/hub_art/light/logic-135.webp",
       "dark": "assets/hub_art/dark/logic-135.webp"
+    },
+    "/games/counter?mode=growth-grid": {
+      "light": "assets/hub_art/light/counter.webp",
+      "dark": "assets/hub_art/dark/counter.webp"
+    },
+    "/games/counter?mode=number-groups-hex": {
+      "light": "assets/hub_art/light/counter.webp",
+      "dark": "assets/hub_art/dark/counter.webp"
+    },
+    "/games/counter?mode=number-groups-polygons": {
+      "light": "assets/hub_art/light/counter.webp",
+      "dark": "assets/hub_art/dark/counter.webp"
+    },
+    "/games/counter?mode=number-star": {
+      "light": "assets/hub_art/light/counter.webp",
+      "dark": "assets/hub_art/dark/counter.webp"
+    },
+    "/games/counter?mode=shooting-gallery": {
+      "light": "assets/hub_art/light/counter.webp",
+      "dark": "assets/hub_art/dark/counter.webp"
+    },
+    "/games/broken-calculator?mode=segment-multiplication": {
+      "light": "assets/hub_art/light/logic-136.webp",
+      "dark": "assets/hub_art/dark/logic-136.webp"
+    },
+    "/games/math-slider?mode=arithmetic-grid": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=bracket-extrema": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=equal-expression-strips": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=approximate-pi": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=arithmetic-target": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=expression-strips": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=optic-glasses": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=paired-expressions": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/math-slider?mode=prime-combinations": {
+      "light": "assets/hub_art/light/number-line.webp",
+      "dark": "assets/hub_art/dark/number-line.webp"
+    },
+    "/games/pattern?mode=increasing-walk": {
+      "light": "assets/hub_art/light/patterns.webp",
+      "dark": "assets/hub_art/dark/patterns.webp"
+    },
+    "/games/puzzles?mode=Dominosa&variant=domino-balance": {
+      "light": "assets/hub_art/light/dominosa.webp",
+      "dark": "assets/hub_art/dark/dominosa.webp"
+    },
+    "/games/puzzles?mode=Dominosa&variant=domino-sums": {
+      "light": "assets/hub_art/light/dominosa.webp",
+      "dark": "assets/hub_art/dark/dominosa.webp"
+    },
+    "/games/puzzles?mode=Dominosa&variant=domino-abc": {
+      "light": "assets/hub_art/light/dominosa.webp",
+      "dark": "assets/hub_art/dark/dominosa.webp"
+    },
+    "/games/puzzles?mode=Dominosa&variant=domino-loop": {
+      "light": "assets/hub_art/light/dominosa.webp",
+      "dark": "assets/hub_art/dark/dominosa.webp"
+    },
+    "/games/puzzles?mode=Dominosa&variant=domino-equations": {
+      "light": "assets/hub_art/light/dominosa.webp",
+      "dark": "assets/hub_art/dark/dominosa.webp"
+    },
+    "/games/puzzles?mode=Map&variant=map-boundaries": {
+      "light": "assets/hub_art/light/map.webp",
+      "dark": "assets/hub_art/dark/map.webp"
+    },
+    "/games/puzzles?mode=Map&variant=inland-map": {
+      "light": "assets/hub_art/light/map.webp",
+      "dark": "assets/hub_art/dark/map.webp"
+    },
+    "/games/puzzles?mode=Mines&variant=magic-mines": {
+      "light": "assets/hub_art/light/mines.webp",
+      "dark": "assets/hub_art/dark/mines.webp"
+    },
+    "/games/puzzles?mode=Mines&variant=number-neighbors": {
+      "light": "assets/hub_art/light/mines.webp",
+      "dark": "assets/hub_art/dark/mines.webp"
+    },
+    "/games/puzzles?mode=Mines&variant=hex-mine-loop": {
+      "light": "assets/hub_art/light/mines.webp",
+      "dark": "assets/hub_art/dark/mines.webp"
+    },
+    "/games/knights-queens?mode=chess-diogen-018": {
+      "light": "assets/hub_art/light/knights-queens.webp",
+      "dark": "assets/hub_art/dark/knights-queens.webp"
+    },
+    "/games/knights-queens?mode=chess-diogen-071": {
+      "light": "assets/hub_art/light/knights-queens.webp",
+      "dark": "assets/hub_art/dark/knights-queens.webp"
+    },
+    "/games/find-move?mode=chess-diogen-044": {
+      "light": "assets/hub_art/light/find-move.webp",
+      "dark": "assets/hub_art/dark/find-move.webp"
+    },
+    "/games/find-move?mode=chess-diogen-044-challenge": {
+      "light": "assets/hub_art/light/find-move.webp",
+      "dark": "assets/hub_art/dark/find-move.webp"
+    },
+    "/games/puzzles?mode=Signpost&variant=chess-diogen-111": {
+      "light": "assets/hub_art/light/signpost.webp",
+      "dark": "assets/hub_art/dark/signpost.webp"
     }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/diogen/modal_catalog.dart';
 import 'package:psygames_flutter/games/diogen/logic_game.dart';
 import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
@@ -347,6 +348,7 @@ void main() {
     // следующей игре. Набор пересобирается из карты перехвата при вливании.
     final expected = <String>{
       for (final game in diogenLogicGames) game.route,
+      for (final mode in diogenModalModes) mode.route,
       '/games/anagrams?mode=honeycomb',
       '/games/anagrams?mode=linked-grid',
       '/games/anagrams?mode=links',
