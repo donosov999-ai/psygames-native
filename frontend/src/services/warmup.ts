@@ -35,6 +35,7 @@ export interface PlaylistStep {
   mode?: string;          // override default mode (game-specific)
   settings?: Record<string, string | number>;  // arbitrary preset для игры (напр. {targetLang:'en', pairCount:10, modality:'single'}) — передаётся в URL-params, игра применяет через useGamePreset
   est_duration_sec: number;
+  workoutTrail?: 'level' | 'selection';
   is_fixed_baseline?: boolean; // marker for ЧТ peak / ВС baseline trials
 }
 
@@ -183,6 +184,7 @@ const МЕРНЫЕ: ReadonlySet<string> = new Set(['assessment', 'financial-batt
 
 export function stepToParams(step: PlaylistStep, slot?: WarmupSlot, track?: PlaylistMeta['track']): Record<string, string> {
   const p: Record<string, string> = quietWarmups ? { wu: '1', quiet: '1' } : { wu: '1' };
+  if (step.workoutTrail) p.workoutTrail = step.workoutTrail === 'level' ? '1' : 'selection';
   const quietSettings = quietWarmups
     ? resolveQuietSteps([step], заводскиеЗарядки.политика, профильДляУровня)
         .find(s => s.game_id === step.game_id)?.settings ?? step.settings
@@ -344,6 +346,21 @@ type AllowFn = (gameId: string) => boolean;
  */
 const keepAllowed = (steps: PlaylistStep[], allow?: AllowFn, profileId = профильДляУровня): PlaylistStep[] =>
   resolveQuietSteps(steps, заводскиеЗарядки.политика, profileId, id => !isSandboxGame(id) && (!allow || allow(id)));
+
+const workoutPractices = new Set(['breathing', 'eye_gym', 'pause']);
+const calmChangesGameRules = new Set(['find_differences', 'mahjong', 'rhythm_pitch']);
+
+/** Use the edited slot's order. Assessment and recovery practices keep their prescribed rules. */
+export function slotWorkoutWithTrails(meta: PlaylistMeta): PlaylistMeta {
+  if (meta.вид !== 'слот' || !meta.slot) return meta;
+  const { slot, track } = meta;
+  if (track !== 'training' && !(slot === 'night' && track === 'rest')) return meta;
+  return { ...meta, steps: meta.steps.map(step => {
+    if (step.is_fixed_baseline || step.settings?.level !== undefined || workoutPractices.has(step.game_id)) return step;
+    const selectionOnly = slot === 'night' || (slot === 'evening' && calmChangesGameRules.has(step.game_id));
+    return { ...step, workoutTrail: selectionOnly ? 'selection' : 'level' };
+  }) };
+}
 
 /** Covers externally built series and saved repeats as well as normal slot builders. */
 export function prepareWarmup(meta: PlaylistMeta, profileId?: string): PlaylistMeta {

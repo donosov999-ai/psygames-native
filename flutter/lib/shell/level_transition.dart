@@ -162,6 +162,10 @@ class LevelTransition {
   /// чем кончилась партия, а не вылететь на ступень посреди анимации.
   static Duration closeDelay = const Duration(milliseconds: 1600);
 
+  /// The hybrid shell buffers the report until this guest returns. A retry
+  /// starts a fresh report window even though the enclosing workout owner stays.
+  static void Function(String attempt)? workoutGuestStarted;
+
   static GuestTrailWin? guestWinOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_GuestTrailWinScope>()?.report;
 
@@ -222,8 +226,10 @@ class LevelTransition {
     final playedLevel = host.level;
     // Guest ladders intentionally suppress their own victory effects. Only a
     // scored journey step can celebrate an unlock belonging to the host.
+    final workoutJourney = GamePreset.isWarmup &&
+        hostPreset['workoutTrail'] == '1' && step.taskId != null;
     final scoredJourney = step.blocks && !step.boss &&
-        !GamePreset.isWarmup && !GamePreset.isTransit;
+        (!GamePreset.isWarmup || workoutJourney) && !GamePreset.isTransit;
     // Босс хозяину уровень не засчитывает, но это такая же партия с итогом.
     final voice = (scoredJourney || step.boss) && step.announce &&
             !GamePreset.isWarmup && !GamePreset.isTransit
@@ -231,6 +237,8 @@ class LevelTransition {
         : null;
     final q = step.game.indexOf('?');
     final run = '${++_run}';
+    final workoutAttempt = workoutJourney ? hostPreset['wuAttempt'] : null;
+    if (workoutAttempt != null) workoutGuestStarted?.call(workoutAttempt);
     GamePreset.set({
       // Хвост адреса — как у `_openNative`: экран режима читает его оттуда же.
       if (q >= 0) ...Uri.splitQueryString(step.game.substring(q + 1)),
@@ -242,6 +250,9 @@ class LevelTransition {
       'ladderLevel': '${host.level}',
       'ladderRun': run,
       'trailTask': ?step.taskId,
+      'workoutAttempt': ?workoutAttempt,
+      if (workoutJourney && hostPreset['quiet'] == '1') 'workoutQuiet': '1',
+      if (workoutJourney && hostPreset['calm'] == '1') 'calm': '1',
     });
     GameRules.currentRoute = step.game;
 
@@ -374,7 +385,7 @@ class LevelTransition {
             : passed!
                 ? TransitOutcome.passed
                 : TransitOutcome.failed;
-    bool canPresent() => scoredJourney && returnedByShell &&
+    bool canPresent() => scoredJourney && !workoutJourney && returnedByShell &&
         state.activeProfile == profile && hostPage?.isCurrent != false;
     if (step.boss && context.mounted && returnedByShell &&
         hostPage?.isCurrent != false) {
@@ -384,7 +395,7 @@ class LevelTransition {
         voice?.lose(guestGameId, route: spokenAttempt);
       }
     }
-    if (!step.blocks || outcome == TransitOutcome.passed) {
+    if ((!workoutJourney && !step.blocks) || outcome == TransitOutcome.passed) {
       final proof = state.activeProfile == profile ? confirmed : null;
       if (proof != null && outcome == TransitOutcome.passed) {
         try {
@@ -421,7 +432,7 @@ class LevelTransition {
         advance: !fixedTrail,
       );
       if (context.mounted && canPresent()) voice?.lose(guestGameId, route: spokenAttempt);
-      if (retryRequested && context.mounted && canPresent()) return null;
+      if (retryRequested && context.mounted && (workoutJourney || canPresent())) return null;
     }
     return outcome;
   }
