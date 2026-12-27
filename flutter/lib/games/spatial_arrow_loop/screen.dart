@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const arrowLoopRoute = '/games/spatial-arrow-loop';
 const arrowLoopKey = 'spatial_arrow_loop';
@@ -177,9 +178,25 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => GameShell(
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialArrowLoopRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) => GameShell(
     title: L.t('spatialArrowLoop'),
-    levelMap: false,
+    levelMap: SpatialCourse.personal,
+    playLevel: SpatialCourse.personal
+        ? (n) => SpatialCourse.play(
+            context,
+            _ladder,
+            n,
+            (level) => _start(level - 1),
+          )
+        : null,
     field: (context, height) {
       final index = _index;
       if (index == null) {

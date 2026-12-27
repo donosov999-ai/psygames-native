@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const uniqueRoute = '/games/spatial-unique-route';
 const uniqueRouteLevelKey = 'spatial_unique_route';
@@ -204,11 +205,27 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialUniqueRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
       title: L.t('spatialUniqueRoute'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());

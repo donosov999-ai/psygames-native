@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 import '../diogen/board_completion.dart';
 
 const pyramidRoute = '/games/spatial-pyramid';
@@ -336,9 +337,26 @@ class _PyramidScreenState extends State<PyramidScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialPyramidRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       title: L.t('spatialPyramid'),
       toolbar: _won ? _completion.guestResult(context) : null,
       field: (context, height) {

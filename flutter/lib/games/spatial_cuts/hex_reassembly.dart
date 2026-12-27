@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const hexReassemblyRoute = '/games/spatial-hex-reassembly';
 const hexReassemblyKey = 'spatial_hex_reassembly';
@@ -399,9 +400,25 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => GameShell(
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialHexReassemblyRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) => GameShell(
     title: L.t('spatialHexReassembly'),
-    levelMap: false,
+    levelMap: SpatialCourse.personal,
+    playLevel: SpatialCourse.personal
+        ? (n) => SpatialCourse.play(
+            context,
+            _ladder,
+            n,
+            (level) => _start(level - 1),
+          )
+        : null,
     field: (context, height) {
       if (_index == null) {
         return const Center(child: CircularProgressIndicator());

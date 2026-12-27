@@ -7,6 +7,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/lesson.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const switchPanelRoute = '/games/flip-switch-panel';
 const switchPanelLevelKey = 'flip_switch_panel';
@@ -125,10 +126,26 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _ready,
+    rule: L.t('flipSwitchPanelRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     return GameShell(
       title: L.t('flipSwitchPanel'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (!_ready) return const Center(child: CircularProgressIndicator());
         final theme = Theme.of(context).colorScheme;

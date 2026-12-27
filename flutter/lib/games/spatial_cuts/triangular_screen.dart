@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 import 'triangular_cuts.dart';
 
 const arithmeticCutsRoute = '/games/spatial-triangle-cuts';
@@ -97,13 +98,31 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: _arithmetic
+        ? L.t('spatialArithmeticCutsRules')
+        : L.t('spatialSimilarCutsRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
       title: _arithmetic
           ? L.t('spatialArithmeticCuts')
           : L.t('spatialSimilarCuts'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());

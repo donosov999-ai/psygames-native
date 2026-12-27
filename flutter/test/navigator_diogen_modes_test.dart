@@ -331,6 +331,8 @@ void main() {
         final builder = HybridApp.native[scenario.route]!;
         await tester.pumpWidget(MaterialApp(home: builder(state)));
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('game-start')));
+        await tester.pumpAndSettle();
         for (final cell in scenario.path) {
           await tester.tap(find.byKey(ValueKey('${scenario.tile}-$cell')));
           await tester.pumpAndSettle();

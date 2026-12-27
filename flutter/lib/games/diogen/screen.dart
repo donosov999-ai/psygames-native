@@ -14,6 +14,7 @@ import '../../shell/level_result.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 import '../sudoku/keypad.dart';
 import '../sudoku/marks.dart';
 import '../sudoku/mode_board.dart';
@@ -70,6 +71,7 @@ class _DiogenScreenState extends State<DiogenScreen>
         _ => 0,
       };
   late final _profile = widget.state.activeProfile;
+  late final bool _hosted;
   late final _store = SharedLevelStore(widget.state, profile: _profile);
   late final _resume = ResumeStore(widget.state, _gameId, 1, profile: _profile);
   late final _ladder = LevelLadder(
@@ -111,6 +113,7 @@ class _DiogenScreenState extends State<DiogenScreen>
   @override
   void initState() {
     super.initState();
+    _hosted = GamePreset.isTransit || GamePreset.isWarmup;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_open());
   }
@@ -245,6 +248,15 @@ class _DiogenScreenState extends State<DiogenScreen>
   Future<void> _open() async {
     try {
       await _ladder.load();
+      if (!mounted) return;
+      if (_hosted) {
+        final level = GamePreset.num('lvl', _ladder.level).clamp(1, _count);
+        setState(() {
+          _deal(level);
+          _ready = true;
+        });
+        return;
+      }
       final snapshot = _resume.peek();
       final stars = await _store.readStars(_gameId);
       if (!mounted) return;
@@ -281,6 +293,7 @@ class _DiogenScreenState extends State<DiogenScreen>
   }
 
   Future<void> _save({bool checked = false}) {
+    if (_hosted) return Future.value();
     final data = <String, Object?>{
       'level': _level,
       'values': [..._values],
@@ -368,6 +381,18 @@ class _DiogenScreenState extends State<DiogenScreen>
     }
     setState(() => _writingWin = true);
     try {
+      if (_hosted) {
+        // A trail/preset reports to its owner even though the personal ladder
+        // correctly returns false and must not acquire stars for this board.
+        await _ladder.win(stars: 3);
+        if (mounted) {
+          setState(() {
+            _won = true;
+            _feedback = null;
+          });
+        }
+        return;
+      }
       await _save(checked: true);
       final earned = (await _store.readStars(_gameId))[_level];
       if (earned == null) {
@@ -392,10 +417,15 @@ class _DiogenScreenState extends State<DiogenScreen>
 
   Future<void> _start(int level) async {
     if (_writingWin) return;
-    await _ladder.pick(level);
+    if (!_hosted) await _ladder.pick(level);
     if (!mounted) return;
-    setState(() => _deal(level));
+    setState(() => _deal(_hosted ? _level : level));
     _saveMove();
+  }
+
+  Widget? _hostResult(BuildContext context) {
+    final guestWin = LevelResult.authoredBoardWin(context, _ladder);
+    return guestWin == null ? null : LevelResult.pendingBoard(authoredWin: guestWin);
   }
 
   void _showRules() {
@@ -569,11 +599,23 @@ class _DiogenScreenState extends State<DiogenScreen>
   }
 
   @override
-  Widget build(BuildContext context) => GameShell(
+  Widget build(BuildContext context) {
+    final shell = _game(context);
+    if (game?.trailReady != true) return shell;
+    return SpatialCourse(
+      ladder: _ladder,
+      ready: _ready,
+      rule: L.t(_ruleKey),
+      prepare: (level) => unawaited(_start(level)),
+      game: shell,
+    );
+  }
+
+  GameShell _game(BuildContext context) => GameShell(
     title: L.t(_nameKey),
     onRules: _showRules,
-    levelMap: _ready && _count > 1,
-    playLevel: _ready ? _start : null,
+    levelMap: !_hosted && _ready && _count > 1,
+    playLevel: !_hosted && _ready ? _start : null,
     pauseActions: [
       PauseAction(
         label: L.t('restart'),
@@ -608,7 +650,7 @@ class _DiogenScreenState extends State<DiogenScreen>
     toolbar: !_ready
         ? null
         : _won
-        ? LevelResult.adapt(
+        ? _hosted ? _hostResult(context) : LevelResult.adapt(
             LevelOutcomeAdapter(
               passed: true,
               playedLevel: _level,

@@ -13,6 +13,7 @@ import 'package:psygames_flutter/games/one_line/board.dart';
 import 'package:psygames_flutter/games/one_line/model.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/traffic_jam/model.dart';
@@ -127,6 +128,7 @@ void main() {
         state: state,
         hubRoute: '/games/spatial-hub',
         trailRoute: '/games/spatial-trail',
+        additional: spatialDiogenGames,
         modeGroups: spatialModeGroups,
       ));
       expect(games.map((game) => game.key).toSet(), {
@@ -139,6 +141,10 @@ void main() {
           ValueKey('trail-settings-game-/games/spatial-lab?mode=netslide'),
           ValueKey('trail-settings-game-/games/spatial-lab?mode=sixteen'),
           ValueKey('trail-settings-game-/games/spatial-prime-snakes'),
+          ValueKey('trail-settings-game-/games/spatial-four-lamps'),
+          ValueKey('trail-settings-game-/games/spatial-pinball'),
+          ValueKey('trail-settings-game-/games/program-robot'),
+          ValueKey('trail-settings-game-/games/rolling-maze'),
         ]),
       );
       await t.enterText(cadence, '2');

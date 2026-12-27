@@ -70,12 +70,12 @@ void main() {
   }
 
   testWidgets(
-    'Counting trail has its own card; all seven grouped modes still launch',
+    'Counting trail has its own card; all nine grouped modes launch',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
-      expect(countingModeGroups, hasLength(3));
-      expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(7));
+      expect(countingModeGroups, hasLength(4));
+      expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(9));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
           var chosen = launch();
@@ -105,6 +105,7 @@ void main() {
           for (final nested in [
             '/games/quick-count',
             '/games/math-sprint',
+            '/games/matchstick-math?mode=roman',
             '/games/puzzles?mode=Mosaic',
             '/games/puzzles?mode=Rectangles',
             '/games/puzzles?mode=Range',

@@ -23,9 +23,15 @@ enum DiogenGame {
     'diogenStripMagnetsRule',
     '/games/puzzles?mode=Magnets',
   ),
-  robot('program-robot', 'diogenRobot', 'diogenRobotRule'),
+  robot('program-robot', 'diogenRobot', 'diogenRobotRule', null, true),
   calculator('broken-calculator', 'diogenCalculator', 'diogenCalculatorRule'),
-  rollingMaze('rolling-maze', 'diogenRollingMaze', 'diogenRollingMazeRule'),
+  rollingMaze(
+    'rolling-maze',
+    'diogenRollingMaze',
+    'diogenRollingMazeRule',
+    null,
+    true,
+  ),
   circles('counting-circles', 'diogenCircles', 'diogenCirclesRule'),
   minimax(
     'tower-minimax',
@@ -70,12 +76,19 @@ enum DiogenGame {
     '/games/sudoku-classic',
   );
 
-  const DiogenGame(this.slug, this.nameKey, this.ruleKey, [this.parent]);
+  const DiogenGame(
+    this.slug,
+    this.nameKey,
+    this.ruleKey, [
+    this.parent,
+    this.trailReady = false,
+  ]);
 
   final String slug;
   final String nameKey;
   final String ruleKey;
   final String? parent;
+  final bool trailReady;
   String get route => '/games/$slug';
   String get gameId => slug.replaceAll('-', '_');
 }

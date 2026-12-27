@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 import 'geometry.dart';
 import 'types.dart';
 
@@ -131,12 +132,28 @@ class _JumpSumsScreenState extends State<JumpSumsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('navigatorJumpSumsRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final ready = _index != null;
     final won = ready && _score == _board.target;
     return GameShell(
       title: L.t('navigatorJumpSums'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;

@@ -10,9 +10,11 @@ import 'package:psygames_flutter/games/unified_trail/playlist.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/catalog.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
@@ -251,15 +253,18 @@ void main() {
   );
 
   test(
-    'new personal boards leave both shipped trail membership and runners alone',
+    'only Diogen boards with verified guest adapters enter the trails',
     () async {
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
       final routes = DiogenGame.values.map((game) => game.route).toSet();
+      final enabled = {DiogenGame.robot.route, DiogenGame.rollingMaze.route};
       expect(
         buildUnifiedPlaylist(await HubCardRoster.loadCatalog())
-            .where((entry) => routes.contains(entry.route)),
-        isEmpty,
+            .map((entry) => entry.route)
+            .toSet()
+            .intersection(routes),
+        enabled,
       );
       for (final hub in ['sudoku', 'counting', 'spatial']) {
         final roster = await HubTrailRoster.forHub(
@@ -267,10 +272,54 @@ void main() {
           hubRoute: '/games/$hub-hub',
           trailRoute: '/games/$hub-trail',
         );
-        expect(roster.routes.intersection(routes), isEmpty);
+        expect(
+          roster.routes.intersection(routes),
+          hub == 'spatial' ? enabled : isEmpty,
+        );
       }
     },
   );
+
+  for (final game in [DiogenGame.robot, DiogenGame.rollingMaze]) {
+    testWidgets('${game.slug}: guest win leaves personal draft and stars alone', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      final resume = ResumeStore(state, game.gameId, 1);
+      await resume.save({'level': 1, 'checked': true, 'preserve': true});
+      final draft = resume.peek();
+      final levels = SharedLevelStore(state);
+      await levels.writeStars(game.gameId, {1: 1});
+      final outcomes = <(bool, bool, int?)>[];
+      GamePreset.set({
+        'auto': '1',
+        'lvl': '1',
+        'ladderGame': 'spatial_trail',
+        'ladderRun': game.slug,
+      });
+      LevelLadder.newScreen();
+      LevelLadder.onOutcome = (won, lesson) {
+        outcomes.add((won, lesson, LevelLadder.reportingOutcome?.stars));
+      };
+      addTearDown(() {
+        LevelLadder.onOutcome = null;
+        GamePreset.clear();
+        LevelLadder.newScreen();
+      });
+      await tester.pumpWidget(
+        MaterialApp(home: DiogenScreen(state: state, game: game)),
+      );
+      await tester.pumpAndSettle();
+      await play(tester, game, firstPart: true);
+      await play(tester, game, firstPart: false);
+      await tester.pumpAndSettle();
+      expect(outcomes, [(true, false, 3)]);
+      expect(resume.peek(), draft);
+      expect(await levels.readStars(game.gameId), {1: 1});
+      expect(find.byKey(const Key('diogen-next')), findsNothing);
+    });
+  }
 
   test('minimax uses only interior extrema and undirected lines enforce their rules', () {
     expect(towersExtremaOk([4, 5, 1, 3, 2], 2, 1), isTrue);
@@ -475,11 +524,21 @@ void main() {
         }
         await until(t, find.byType(DiogenScreen));
         await t.pump(const Duration(milliseconds: 500));
+        if (game.trailReady) {
+          await tap(t, 'game-start');
+          await t.pump(const Duration(milliseconds: 350));
+        }
       }
 
       await open();
       final shell = find.byTooltip(L.t('btn_rules')).hitTestable();
-      if (shell.evaluate().isNotEmpty) {
+      final help = find.byKey(const Key('game-help-menu')).hitTestable();
+      if (help.evaluate().isNotEmpty) {
+        await t.tap(help.first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 450));
+        await tap(t, 'game-rules');
+      } else if (shell.evaluate().isNotEmpty) {
         await t.tap(shell.first);
       } else {
         final header = find.byIcon(Icons.school_outlined).hitTestable();

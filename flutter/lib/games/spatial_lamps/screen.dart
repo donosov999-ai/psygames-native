@@ -7,6 +7,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
+import '../spatial_hub/course.dart';
 
 const fourLampsRoute = '/games/spatial-four-lamps';
 const fourLampsLevelKey = 'spatial_four_lamps';
@@ -73,12 +74,18 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
   LampPuzzle _puzzle = LampPuzzle(const [2, 0, 3, 1]);
   bool _won = false;
   bool _wrong = false;
+  bool _ready = false;
   int _minutes = 0;
 
   @override
   void initState() {
     super.initState();
-    _ladder.load();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await _ladder.load();
+    if (mounted) setState(() => _ready = true);
   }
 
   void _restart() {
@@ -119,7 +126,15 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _ready,
+    rule: L.t('spatialFourLampsRules'),
+    prepare: (_) => _restart(),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final readings = _puzzle.observed;
     return GameShell(
       title: L.t('spatialFourLamps'),

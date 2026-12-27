@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const keypadRoute = '/games/spatial-keypad-swap';
 const slidePipeRoute = '/games/spatial-slide-pipe';
@@ -310,12 +311,28 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: _pipe ? L.t('spatialSlidePipeRules') : L.t('spatialKeypadSwapRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final ready = _index != null;
     final won = ready && _won;
     return GameShell(
       title: _pipe ? L.t('spatialSlidePipe') : L.t('spatialKeypadSwap'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;

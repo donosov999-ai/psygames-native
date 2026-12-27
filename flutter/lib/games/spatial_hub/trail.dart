@@ -24,6 +24,7 @@ import '../puzzles/fixed_task.dart';
 import '../puzzles/ladder.dart';
 import '../puzzles/screen.dart';
 import 'groups.dart';
+import 'screen.dart' show spatialDiogenGames;
 import 'trail_progress.dart';
 
 class _SpatialTask {
@@ -238,6 +239,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
       state: widget.state,
       hubRoute: '/games/spatial-hub',
       trailRoute: '/games/spatial-trail',
+      additional: spatialDiogenGames,
       modeGroups: spatialModeGroups,
     );
     final added = await HubPlaylist.stepsFor(roster, [

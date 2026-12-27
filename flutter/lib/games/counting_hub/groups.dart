@@ -58,15 +58,10 @@ const countingModeGroups = [
     '/games/math-slider', // 02
     '/games/math-sprint', // 04
   ], nativeHomes: true),
-];
-
-// Both boards open through the matchstick setup; the trail selects a mode
-// directly and never presents the personal mode picker to a guest.
-const countingTrailModeGroups = [
-  ...countingModeGroups,
   HubModeGroup(
     'matchstickMath',
     ['/games/matchstick-math', matchstickRomanRoute],
+    nativeHomes: true,
     extras: [
       HubCard(
         route: matchstickRomanRoute,
@@ -79,6 +74,9 @@ const countingTrailModeGroups = [
     ],
   ),
 ];
+
+// The same modes are discoverable in the hub and the trail roster.
+const countingTrailModeGroups = countingModeGroups;
 
 final countingSections = [
   HubGridSection([for (final group in countingModeGroups) group.routes.first]),

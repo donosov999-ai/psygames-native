@@ -31,6 +31,7 @@ import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/games/search_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
 import 'package:psygames_flutter/shell/app_look.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
@@ -108,6 +109,10 @@ List<({String route, String? nameKey, bool grouped})> catalogueRoutes() {
     for (final card in group.extras) {
       destinations[card.route] = card.nameKey;
     }
+  }
+  final spatial = grouped.putIfAbsent('/games/spatial-hub', () => {});
+  for (final card in spatialDiogenGames) {
+    spatial.putIfAbsent(card.route, () => card.nameKey);
   }
   final inHubs = {
     for (final modes in grouped.values) ...modes.keys,

@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const sectionSnakeRoute = '/games/spatial-section-snake';
 const sectionSnakeKey = 'spatial_section_snake';
@@ -758,14 +759,30 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: widget.mode.description,
+    prepare: (level) => _restart(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     final hasSections = widget.mode == LoopEditorMode.sections;
     final isCube = widget.mode == LoopEditorMode.cube;
     final isRobot = widget.mode == LoopEditorMode.robots;
     return GameShell(
       title: widget.mode.title,
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _restart(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());
@@ -783,151 +800,153 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
               ),
             );
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      widget.mode.description,
-                      textAlign: TextAlign.center,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        widget.mode.description,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  ),
-                  if (isCube || isRobot)
-                    Wrap(
-                      spacing: 4,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        for (
-                          var i = 0;
-                          i < (isCube ? board.depth : board.snapshots.length);
-                          i++
-                        )
-                          ChoiceChip(
-                            key: ValueKey('loop-editor-view-$i'),
-                            label: Text(
-                              isCube
-                                  ? '${L.t('spatialCubeLayer')} ${i + 1}'
-                                  : '${i * 5}',
+                    if (isCube || isRobot)
+                      Wrap(
+                        spacing: 4,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          for (
+                            var i = 0;
+                            i < (isCube ? board.depth : board.snapshots.length);
+                            i++
+                          )
+                            ChoiceChip(
+                              key: ValueKey('loop-editor-view-$i'),
+                              label: Text(
+                                isCube
+                                    ? '${L.t('spatialCubeLayer')} ${i + 1}'
+                                    : '${i * 5}',
+                              ),
+                              selected: _view == i,
+                              onSelected: (_) => setState(() => _view = i),
                             ),
-                            selected: _view == i,
-                            onSelected: (_) => setState(() => _view = i),
-                          ),
-                      ],
-                    ),
-                  const SizedBox(height: 5),
-                  if (hasSections)
+                        ],
+                      ),
+                    const SizedBox(height: 5),
+                    if (hasSections)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final size in board.columns)
+                            SizedBox(
+                              width: unit,
+                              child: Text('$size', textAlign: TextAlign.center),
+                            ),
+                          SizedBox(width: unit * .65),
+                        ],
+                      ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final size in board.columns)
-                          SizedBox(
-                            width: unit,
-                            child: Text('$size', textAlign: TextAlign.center),
-                          ),
-                        SizedBox(width: unit * .65),
-                      ],
-                    ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: unit * board.width,
-                        height: unit * board.height,
-                        child: GridView.builder(
-                          padding: EdgeInsets.zero,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: board.width,
-                                mainAxisSpacing: 2,
-                                crossAxisSpacing: 2,
-                              ),
-                          itemCount: board.width * board.height,
-                          itemBuilder: (context, tile) {
-                            final cell =
-                                tile +
-                                (isCube
-                                    ? _view * board.width * board.height
-                                    : 0);
-                            final order = _path.indexOf(cell);
-                            final robot = isRobot
-                                ? board.snapshots[_view].indexOf(cell)
-                                : -1;
-                            final label = isCube
-                                ? '${board.values[cell]}'
-                                : robot >= 0
-                                ? 'ABCDE'[robot]
-                                : board.guards.contains(cell)
-                                ? '○'
-                                : order >= 0
-                                ? '${order + 1}'
-                                : '';
-                            final active =
-                                !_won &&
-                                (cell == _path.firstOrNull ||
-                                    canContinueLoop(
-                                      widget.mode,
-                                      board,
-                                      _path,
-                                      cell,
-                                    ));
-                            return OutlinedButton(
-                              key: ValueKey('loop-editor-cell-$cell'),
-                              style: OutlinedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                backgroundColor: order >= 0
-                                    ? theme.primaryContainer
-                                    : theme.surface,
-                                disabledBackgroundColor: order >= 0
-                                    ? theme.secondaryContainer
-                                    : theme.surfaceContainerHighest,
-                                disabledForegroundColor: theme.onSurface,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.all(
-                                    Radius.circular(6),
+                        SizedBox(
+                          width: unit * board.width,
+                          height: unit * board.height,
+                          child: GridView.builder(
+                            padding: EdgeInsets.zero,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: board.width,
+                                  mainAxisSpacing: 2,
+                                  crossAxisSpacing: 2,
+                                ),
+                            itemCount: board.width * board.height,
+                            itemBuilder: (context, tile) {
+                              final cell =
+                                  tile +
+                                  (isCube
+                                      ? _view * board.width * board.height
+                                      : 0);
+                              final order = _path.indexOf(cell);
+                              final robot = isRobot
+                                  ? board.snapshots[_view].indexOf(cell)
+                                  : -1;
+                              final label = isCube
+                                  ? '${board.values[cell]}'
+                                  : robot >= 0
+                                  ? 'ABCDE'[robot]
+                                  : board.guards.contains(cell)
+                                  ? '○'
+                                  : order >= 0
+                                  ? '${order + 1}'
+                                  : '';
+                              final active =
+                                  !_won &&
+                                  (cell == _path.firstOrNull ||
+                                      canContinueLoop(
+                                        widget.mode,
+                                        board,
+                                        _path,
+                                        cell,
+                                      ));
+                              return OutlinedButton(
+                                key: ValueKey('loop-editor-cell-$cell'),
+                                style: OutlinedButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  backgroundColor: order >= 0
+                                      ? theme.primaryContainer
+                                      : theme.surface,
+                                  disabledBackgroundColor: order >= 0
+                                      ? theme.secondaryContainer
+                                      : theme.surfaceContainerHighest,
+                                  disabledForegroundColor: theme.onSurface,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(6),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              onPressed: active ? () => _tap(cell) : null,
-                              child: Text(label),
-                            );
-                          },
+                                onPressed: active ? () => _tap(cell) : null,
+                                child: Text(label),
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                      if (hasSections)
-                        Column(
-                          children: [
-                            for (final size in board.rows)
-                              SizedBox(
-                                width: unit * .65,
-                                height: unit,
-                                child: Center(child: Text('$size')),
-                              ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${_boards.length} · '
-                    '${_path.length}${board.target > 0 ? '/${board.target}' : ''}',
-                  ),
-                  if (_path.length >= 4 && !_won && !_wrong)
-                    Text(L.t('spatialSnakeClose')),
-                  if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _restart(
-                        index == _boards.length - 1 ? index : index + 1,
-                      ),
-                      child: Text(
-                        L.t(
-                          index == _boards.length - 1 ? 'retry' : 'nextLabel',
-                        ),
-                      ),
+                        if (hasSections)
+                          Column(
+                            children: [
+                              for (final size in board.rows)
+                                SizedBox(
+                                  width: unit * .65,
+                                  height: unit,
+                                  child: Center(child: Text('$size')),
+                                ),
+                            ],
+                          ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 5),
+                    Text(
+                      '${L.t('level')} ${index + 1}/${_boards.length} · '
+                      '${_path.length}${board.target > 0 ? '/${board.target}' : ''}',
+                    ),
+                    if (_path.length >= 4 && !_won && !_wrong)
+                      Text(L.t('spatialSnakeClose')),
+                    if (_wrong) Text(L.t('spatialCutCheckFailed')),
+                    if (_settled)
+                      TextButton(
+                        onPressed: () => _restart(
+                          index == _boards.length - 1 ? index : index + 1,
+                        ),
+                        child: Text(
+                          L.t(
+                            index == _boards.length - 1 ? 'retry' : 'nextLabel',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             );
           },

@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const honeycombLoopsRoute = '/games/spatial-honeycomb-loops';
 const markedHexLoopRoute = '/games/spatial-marked-hex-loop';
@@ -564,13 +565,31 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: _marked
+        ? L.t('spatialMarkedHexLoopRules')
+        : L.t('spatialHoneycombLoopsRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
       title: _marked
           ? L.t('spatialMarkedHexLoop')
           : L.t('spatialHoneycombLoops'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());

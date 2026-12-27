@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/words_steps.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
 import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/rectangle_modes.dart';
@@ -144,9 +145,11 @@ void main() {
           state: state,
           hubRoute: hub,
           trailRoute: trail,
-          additional: hub == '/games/sudoku-hub'
-              ? const [classicalSudokuCard]
-              : const [],
+          additional: switch (hub) {
+            '/games/sudoku-hub' => const [classicalSudokuCard],
+            '/games/spatial-hub' => spatialDiogenGames,
+            _ => const [],
+          },
           suiteIds: switch (hub) {
             '/games/attention-conflict' => attentionHubModeSuites,
             '/games/span' => const {'suite_positions'},

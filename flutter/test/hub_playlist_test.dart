@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
 import 'package:psygames_flutter/games/spatial_lab/board.dart';
 import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
@@ -54,6 +55,7 @@ Future<Set<String>> _hubRoutes(SharedState state, String hub) async =>
       state: state,
       hubRoute: hub,
       trailRoute: '',
+      additional: hub == '/games/spatial-hub' ? spatialDiogenGames : const [],
       suiteIds: switch (hub) {
         '/games/attention-conflict' => attentionHubModeSuites,
         '/games/span' => const {'suite_positions'},

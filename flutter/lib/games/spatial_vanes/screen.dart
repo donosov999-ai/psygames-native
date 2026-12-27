@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 import '../diogen/board_completion.dart';
 
 const weatherVanesRoute = '/games/spatial-weather-vanes';
@@ -171,9 +172,26 @@ class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialWeatherVanesRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       title: L.t('spatialWeatherVanes'),
       toolbar: _won ? _completion.guestResult(context) : null,
       field: (context, height) {
@@ -195,74 +213,76 @@ class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
               ),
             );
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      L.t('spatialWeatherVanesRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: columns * unit,
-                    height: rows * unit,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        mainAxisSpacing: 2,
-                        crossAxisSpacing: 2,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        L.t('spatialWeatherVanesRules'),
+                        textAlign: TextAlign.center,
                       ),
-                      itemCount: columns * rows,
-                      itemBuilder: (context, tile) {
-                        final x = tile % columns - 1, y = tile ~/ columns - 1;
-                        final fan = fans[(x, y)];
-                        if (fan != null) {
-                          return OutlinedButton(
-                            key: ValueKey('spatial-fan-$fan'),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: theme.primaryContainer,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(4),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: columns * unit,
+                      height: rows * unit,
+                      child: GridView.builder(
+                        padding: EdgeInsets.zero,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 2,
+                        ),
+                        itemCount: columns * rows,
+                        itemBuilder: (context, tile) {
+                          final x = tile % columns - 1, y = tile ~/ columns - 1;
+                          final fan = fans[(x, y)];
+                          if (fan != null) {
+                            return OutlinedButton(
+                              key: ValueKey('spatial-fan-$fan'),
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                backgroundColor: theme.primaryContainer,
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(4),
+                                  ),
                                 ),
                               ),
-                            ),
-                            onPressed: _won
-                                ? null
-                                : () => _cycle(board, fan, (x, y)),
-                            child: Text(_glyphs[_directions[fan]]),
+                              onPressed: _won
+                                  ? null
+                                  : () => _cycle(board, fan, (x, y)),
+                              child: Text(_glyphs[_directions[fan]]),
+                            );
+                          }
+                          if (!_inside(board, x, y)) {
+                            return const SizedBox.shrink();
+                          }
+                          final cell = y * board.width + x;
+                          final clue = board.clues[cell];
+                          return ColoredBox(
+                            color: actual != null && actual[cell] != clue
+                                ? theme.errorContainer
+                                : theme.surfaceContainerHighest,
+                            child: Center(child: Text(clue)),
                           );
-                        }
-                        if (!_inside(board, x, y)) {
-                          return const SizedBox.shrink();
-                        }
-                        final cell = y * board.width + x;
-                        final clue = board.clues[cell];
-                        return ColoredBox(
-                          color: actual != null && actual[cell] != clue
-                              ? theme.errorContainer
-                              : theme.surfaceContainerHighest,
-                          child: Center(child: Text(clue)),
-                        );
-                      },
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text('${L.t('level')} ${index + 1}/${vaneBoards.length}'),
-                  if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                  if (!_won)
-                    FilledButton(
-                      key: const ValueKey('spatial-fan-check'),
-                      onPressed: _check,
-                      child: Text(L.t('spatialPuzzleCheck')),
-                    ),
-                ],
+                    const SizedBox(height: 6),
+                    Text('${L.t('level')} ${index + 1}/${vaneBoards.length}'),
+                    if (_wrong) Text(L.t('spatialCutCheckFailed')),
+                    if (!_won)
+                      FilledButton(
+                        key: const ValueKey('spatial-fan-check'),
+                        onPressed: _check,
+                        child: Text(L.t('spatialPuzzleCheck')),
+                      ),
+                  ],
+                ),
               ),
             );
           },

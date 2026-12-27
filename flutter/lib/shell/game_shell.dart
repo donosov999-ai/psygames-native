@@ -177,6 +177,10 @@ class GameShell extends StatelessWidget {
    */
   final VoidCallback? onLesson;
 
+  VoidCallback? _lessonOf(BuildContext context) =>
+      onLesson ??
+      context.dependOnInheritedWidgetOfExactType<GameLessonScope>()?.open;
+
   /// Пункты меню паузы: те же служебные действия плюс выход.
   final List<PauseAction> pauseActions;
 
@@ -389,7 +393,7 @@ class GameShell extends StatelessWidget {
           title: title,
           onBack: () => _leave(context),
           onRules: intermission ? null : onRules ?? _rulesByRoute(context),
-          onLesson: intermission ? null : onLesson,
+          onLesson: intermission ? null : _lessonOf(context),
           onLevelMap: _levelMapEntry(context),
           onFeedback: intermission ? null : GameExit.feedback,
           onFullscreen: _fullscreenToggle(context),
@@ -430,7 +434,7 @@ class GameShell extends StatelessWidget {
                * может уточнить своё — тогда берётся его.
                */
               onRules: intermission ? null : onRules ?? _rulesByRoute(context),
-              onLesson: intermission ? null : onLesson,
+              onLesson: intermission ? null : _lessonOf(context),
               onLevelMap: _levelMapEntry(context),
               onPause: allowPause && !intermission && warmupSkip == null ? () => _pause(context) : null,
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
@@ -993,7 +997,7 @@ class GameShell extends StatelessWidget {
       // Полный экран: шапки с шапочкой нет — урок и возврат к каркасу живут в паузе
       // (решение Дениса 06.12.2026). Правила пауза показывает и так.
       if (_fullscreen(context)) ...[
-        if (onLesson case final lesson? when !intermission)
+        if (_lessonOf(context) case final lesson? when !intermission)
           PauseAction(
             key: const Key('game-lesson'),
             label: L.t('teachButton'),
@@ -1663,7 +1667,10 @@ class _Header extends StatelessWidget {
   // На узком окне кнопки шапки компактнее: с отзывом их бывает до шести плюс питомец,
   // и на 320 px ряд обычных 48-px кнопок не помещается.
   @override
-  Widget build(BuildContext context) => IconButtonTheme(
+  Widget build(BuildContext context) {
+    final groupedHelp = onLesson != null && onRules != null &&
+        context.getInheritedWidgetOfExactType<GameLessonScope>() != null;
+    return IconButtonTheme(
       data: IconButtonThemeData(
           style: IconButton.styleFrom(
               visualDensity: MediaQuery.sizeOf(context).width < 380 ? VisualDensity.compact : null)),
@@ -1696,16 +1703,23 @@ class _Header extends StatelessWidget {
                 icon: const Icon(Icons.new_releases_outlined),
                 tooltip: levelRuleTitle,
               ),
-            if (onLesson != null)
+            if (groupedHelp)
+              _AuroraHelpMenu(
+                onLesson: onLesson!,
+                onRules: onRules!,
+                onLevelMap: onLevelMap,
+                aurora: false,
+              ),
+            if (!groupedHelp && onLesson != null)
               IconButton(
                 key: const Key('game-lesson'),
                 onPressed: onLesson,
                 icon: const Icon(Icons.school_outlined, size: 32),
                 tooltip: L.t('teachButton'),
               ),
-            if (onRules != null)
+            if (!groupedHelp && onRules != null)
               IconButton(onPressed: onRules, icon: const Icon(Icons.help_outline, size: 30), tooltip: L.t('btn_rules')),
-            if (onLevelMap != null)
+            if (!groupedHelp && onLevelMap != null)
               IconButton(
                 key: const Key('game-level-map'),
                 onPressed: onLevelMap,
@@ -1726,7 +1740,7 @@ class _Header extends StatelessWidget {
           ],
         ),
       ));
-
+  }
 }
 
 class _GameHeaderPet extends StatelessWidget {
@@ -1923,11 +1937,27 @@ class _AuroraHeader extends StatelessWidget {
   }
 }
 
+/// Supplies a lesson from a course wrapper without replacing the game shell.
+class GameLessonScope extends InheritedWidget {
+  const GameLessonScope({super.key, required this.open, required super.child});
+
+  final VoidCallback open;
+
+  @override
+  bool updateShouldNotify(GameLessonScope oldWidget) => open != oldWidget.open;
+}
+
 /// One academic-cap button for learning, rules and (when available) the map.
 class _AuroraHelpMenu extends StatelessWidget {
-  const _AuroraHelpMenu({required this.onLesson, required this.onRules, this.onLevelMap});
+  const _AuroraHelpMenu({
+    required this.onLesson,
+    required this.onRules,
+    this.onLevelMap,
+    this.aurora = true,
+  });
   final VoidCallback onLesson;
   final VoidCallback onRules;
+  final bool aurora;
 
   /// «Карта уровней» — третий пункт: у игры с лестницей вход на карту есть и до старта (задача 15686620).
   final VoidCallback? onLevelMap;
@@ -1940,7 +1970,7 @@ class _AuroraHelpMenu extends StatelessWidget {
           key: Key(key),
           value: go,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Container(
+          child: aurora ? Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: AuroraGlass.panel(dark, radius: 14, glow: false),
@@ -1949,17 +1979,17 @@ class _AuroraHelpMenu extends StatelessWidget {
               const SizedBox(width: 12),
               Flexible(child: Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text))),
             ]),
-          ),
+          ) : ListTile(leading: Icon(icon), title: Text(label)),
         );
     return PopupMenuButton<VoidCallback>(
       key: const Key('game-help-menu'),
       tooltip: onLevelMap == null
           ? '${L.t('teachButton')} · ${L.t('btn_rules')}'
           : '${L.t('teachButton')} · ${L.t('btn_rules')} · ${L.t('levelMap')}',
-      color: p.glass,
+      color: aurora ? p.glass : null,
       elevation: 8,
-      shadowColor: p.gold.withValues(alpha: 0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: p.gold, width: 1.5)),
+      shadowColor: aurora ? p.gold.withValues(alpha: 0.5) : null,
+      shape: aurora ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: p.gold, width: 1.5)) : null,
       position: PopupMenuPosition.under,
       onSelected: (go) => go(),
       itemBuilder: (_) => [
@@ -1967,7 +1997,8 @@ class _AuroraHelpMenu extends StatelessWidget {
         item('game-rules', Icons.help_outline, L.t('btn_rules'), onRules),
         if (onLevelMap != null) item('game-level-map', Icons.map_outlined, L.t('levelMap'), onLevelMap!),
       ],
-      child: SizedBox.square(
+      icon: aurora ? null : const Icon(Icons.school_outlined),
+      child: !aurora ? null : SizedBox.square(
         dimension: 48,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(Icons.school_outlined, size: 33, color: p.text),

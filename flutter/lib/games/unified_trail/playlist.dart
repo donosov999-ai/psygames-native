@@ -28,7 +28,7 @@ List<UnifiedPlaylistEntry> buildUnifiedPlaylist(Map<String, dynamic> bundle) {
   void add(Object? raw) {
     final card = HubCard.fromJson(raw as Map<String, dynamic>);
     if (card.route.startsWith('/games/') && !excluded.contains(card.route) &&
-        !DiogenGame.values.any((game) => game.route == card.route) &&
+        !DiogenGame.values.any((game) => game.route == card.route && !game.trailReady) &&
         !diogenLogicGames.any((game) => game.route == card.route)) {
       cards[card.route] = card;
     }

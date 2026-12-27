@@ -19,6 +19,8 @@ void main() {
         home: DiogenScreen(state: state, game: DiogenGame.robot),
       ),
     );
+    await until(t, find.byKey(const Key('game-start')));
+    await tap(t, 'game-start');
     await until(t, find.byKey(const Key('diogen-command-1')));
     await tap(t, 'diogen-command-1');
     final robot = find.text('●');

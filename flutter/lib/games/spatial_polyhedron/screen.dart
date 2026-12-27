@@ -9,6 +9,8 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
+import '../diogen/board_completion.dart';
 
 const polyhedronFlyRoute = '/games/spatial-polyhedron-fly';
 const polyhedronFlyKey = 'spatial_polyhedron_fly';
@@ -154,6 +156,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: flyBoards.length,
   );
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   int? _index;
   double _angle = 75;
   double? _length;
@@ -170,12 +173,12 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_ladder.level - 1);
+    if (mounted) _start(_completion.playingLevel - 1);
   }
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _angle = 75;
@@ -190,17 +193,56 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
       _won = flyAnswer(board, _length, _attained);
       _wrong = !_won;
     });
-    if (!_won) return;
-    await _ladder.win(stars: 3);
-    if (mounted) setState(() => _settled = true);
+    if (!_won) {
+      await _completion.rejectBoard();
+      return;
+    }
+    final next = await _completion.win(context);
+    if (!mounted) return;
+    if (next) {
+      _start(_completion.playingLevel - 1);
+    } else {
+      setState(() => _settled = true);
+    }
+  }
+
+  void _edit(VoidCallback edit) {
+    setState(() {
+      _wrong = false;
+      edit();
+    });
+    _completion.editAccepted();
   }
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialPolyhedronFlyRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
       title: L.t('spatialPolyhedronFly'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: index == null ? null : _completion.guestResult(context),
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());
@@ -279,7 +321,11 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                           selected: _length == value,
                           onSelected: _won
                               ? null
-                              : (_) => setState(() => _length = value),
+                              : (_) {
+                                  if (_length != value) {
+                                    _edit(() => _length = value);
+                                  }
+                                },
                         ),
                     ],
                   ),
@@ -292,14 +338,22 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                         selected: _attained == true,
                         onSelected: _won
                             ? null
-                            : (_) => setState(() => _attained = true),
+                            : (_) {
+                                if (_attained != true) {
+                                  _edit(() => _attained = true);
+                                }
+                              },
                       ),
                       ChoiceChip(
                         label: Text(L.t('spatialFlyNo')),
                         selected: _attained == false,
                         onSelected: _won
                             ? null
-                            : (_) => setState(() => _attained = false),
+                            : (_) {
+                                if (_attained != false) {
+                                  _edit(() => _attained = false);
+                                }
+                              },
                       ),
                     ],
                   ),
@@ -315,21 +369,11 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                           : () => _check(board),
                       child: Text(L.t('spatialPuzzleCheck')),
                     )
-                  else if (_settled) ...[
+                  else if (_settled)
                     Text(
                       L.t('spatialFlyLimitExplanation'),
                       textAlign: TextAlign.center,
                     ),
-                    FilledButton(
-                      onPressed: () =>
-                          _start(math.min(index + 1, flyBoards.length - 1)),
-                      child: Text(
-                        L.t(
-                          index + 1 == flyBoards.length ? 'retry' : 'nextLabel',
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

@@ -245,7 +245,7 @@ void main() {
     },
   );
 
-  test('🔴 каждый нативный ключ с хвостом достижим: развилка, набор, каталог или переключатель экрана', () async {
+  testWidgets('🔴 каждый нативный ключ с хвостом достижим: развилка, набор, каталог или переключатель экрана', (tester) async {
     final assets = [
       for (final f in [
         'assets/hubs.json',
@@ -262,9 +262,13 @@ void main() {
     // The Sudoku mini-hubs add their starter routes to existing catalogue
     // cards at runtime. Count an extra only when its parent is in the assets.
     final state = await stateOf('nzt48');
+    await tester.pumpWidget(
+      MaterialApp(home: HybridApp.native['/games/counting-hub']!(state)),
+    );
     final hubs = [
       for (final route in ['/games/sudoku-hub', '/games/words-hub'])
         HybridApp.native[route]!(state) as HubScreen,
+      tester.widget<HubScreen>(find.byType(HubScreen)),
     ];
     bool listedInAssets(String route) => {
       route,

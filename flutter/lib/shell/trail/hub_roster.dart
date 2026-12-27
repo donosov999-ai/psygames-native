@@ -173,7 +173,7 @@ class HubTrailRoster {
     return path.startsWith('/games/') &&
         route != trailRoute &&
         !_standaloneWithoutGuest.contains(path) &&
-        !DiogenGame.values.any((game) => game.route == path) &&
+        !DiogenGame.values.any((game) => game.route == path && !game.trailReady) &&
         !diogenLogicGames.any((game) => game.route == path) &&
         !isRunner(path);
   }

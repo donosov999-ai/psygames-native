@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const stoneRoute = '/games/navigator-stone-route';
 const columnMazeRoute = '/games/navigator-column-maze';
@@ -198,13 +199,31 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: _maze
+        ? L.t('navigatorColumnMazeRules')
+        : L.t('navigatorStoneRouteRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final ready = _index != null;
     final won = ready && _won;
     final board = ready ? _board : null;
     return GameShell(
       title: _maze ? L.t('navigatorColumnMaze') : L.t('navigatorStoneRoute'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (board == null) {
           return const Center(child: CircularProgressIndicator());

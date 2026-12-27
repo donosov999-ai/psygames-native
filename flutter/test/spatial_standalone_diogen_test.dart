@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_clock/screen.dart';
 import 'package:psygames_flutter/games/spatial_lamps/screen.dart';
+import 'package:psygames_flutter/games/spatial_pinball/screen.dart';
 import 'package:psygames_flutter/games/spatial_points/screen.dart';
+import 'package:psygames_flutter/games/spatial_polyhedron/screen.dart';
 import 'package:psygames_flutter/games/spatial_winds/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -157,12 +162,68 @@ void main() {
     L.useForTest('en', {'spatialLampHeat': 'Heat'});
   }
 
+  for (final (route, id) in [
+    (pinballRoute, pinballLevelKey),
+    (polyhedronFlyRoute, polyhedronFlyKey),
+  ]) {
+    testWidgets('$route awards the host once on its selected board', (
+      tester,
+    ) async {
+      narrow(tester);
+      final state = await SharedState.open();
+      final store = SharedLevelStore(state);
+      await store.writeStars(id, {1: 1});
+      final awards = <int?>[];
+      GamePreset.set({
+        'lvl': '2',
+        'ladderGame': 'spatial_trail',
+        'ladderRun': id,
+      });
+      LevelLadder.newScreen();
+      LevelLadder.onOutcome = (passed, lesson) {
+        if (passed && !lesson) awards.add(LevelLadder.reportingOutcome?.stars);
+      };
+      addTearDown(() {
+        LevelLadder.onOutcome = null;
+        GamePreset.clear();
+        LevelLadder.newScreen();
+      });
+      await tester.pumpWidget(
+        MaterialApp(home: HybridApp.native[route]!(state)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('game-start')), findsNothing);
+      Future<void> press(Finder button) async {
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      if (route == pinballRoute) {
+        for (final (cell, count) in [(4, 1), (5, 2), (9, 1)]) {
+          for (var i = 0; i < count; i++) {
+            await press(find.byKey(ValueKey('pinball-mirror-$cell')));
+          }
+        }
+        await press(find.byKey(const Key('pinball-shoot')));
+      } else {
+        await press(find.text('6.606'));
+        await press(find.text(L.t('spatialFlyNo')));
+        await press(find.text(L.t('spatialPuzzleCheck')));
+      }
+      expect(awards, [3]);
+      expect(await store.readStars(id), {1: 1});
+    });
+  }
+
   testWidgets('057 selects all points and advances at 312 px', (tester) async {
     narrow(tester);
     final state = await SharedState.open();
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native[distancesRoute]!(state)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     for (final cell in solveDistances(distanceBoards.first)!) {
       await tester.tap(find.byKey(ValueKey('spatial-point-$cell')));
@@ -180,6 +241,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native[trianglesRoute]!(state)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     for (final entry in solveTriangles(board).single.entries) {
       if (board.givens.containsKey(entry.key)) continue;
@@ -203,6 +266,8 @@ void main() {
       MaterialApp(home: HybridApp.native[fourWindsRoute]!(state)),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pumpAndSettle();
     int? selected;
     for (final ray in solveWinds(board).single) {
       if (selected != ray.clue) {
@@ -224,6 +289,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native[clockSectorsRoute]!(state)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     final check = find.byKey(const ValueKey('spatial-clock-check'));
     await tester.ensureVisible(check);
@@ -256,6 +323,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native[fourLampsRoute]!(state)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     for (final control in [
       'switch-0',

@@ -9,6 +9,8 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
+import '../diogen/board_completion.dart';
 
 const pinballRoute = '/games/spatial-pinball';
 const pinballLevelKey = 'spatial_pinball';
@@ -247,6 +249,7 @@ class _PinballScreenState extends State<PinballScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: pinballBoards.length,
   );
+  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
   final _mirrors = <int, int>{};
   int _startColumn = 0;
   int? _index;
@@ -263,12 +266,12 @@ class _PinballScreenState extends State<PinballScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_ladder.level - 1);
+    if (mounted) _start(_completion.playingLevel - 1);
   }
 
   void _start(int index) {
     LessonUsed.reset();
-    _ladder.startIndependentAttempt();
+    _completion.reset();
     setState(() {
       _index = index;
       _startColumn = 0;
@@ -280,6 +283,7 @@ class _PinballScreenState extends State<PinballScreen> {
   }
 
   void _mirror(int cell) {
+    if (!_mirrors.containsKey(cell) && _mirrors.length == 3) return;
     setState(() {
       _run = null;
       switch (_mirrors[cell]) {
@@ -291,6 +295,7 @@ class _PinballScreenState extends State<PinballScreen> {
           if (_mirrors.length < 3) _mirrors[cell] = 1;
       }
     });
+    _completion.editAccepted();
   }
 
   Future<void> _shoot() async {
@@ -299,17 +304,48 @@ class _PinballScreenState extends State<PinballScreen> {
       _run = result;
       _won = result.score == _board.target;
     });
-    if (!_won) return;
-    await _ladder.win(stars: 3);
-    if (mounted) setState(() => _settled = true);
+    if (!_won) {
+      await _completion.rejectBoard();
+      return;
+    }
+    final next = await _completion.win(context);
+    if (!mounted) return;
+    if (next) {
+      _start(_completion.playingLevel - 1);
+    } else {
+      setState(() => _settled = true);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialPinballRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
       title: L.t('spatialPinball'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: index == null ? null : _completion.guestResult(context),
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());
@@ -327,127 +363,120 @@ class _PinballScreenState extends State<PinballScreen> {
               ),
             );
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      L.t('spatialPinballRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: unit * board.width,
-                    height: unit * board.height,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: board.width,
-                        mainAxisSpacing: 2,
-                        crossAxisSpacing: 2,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        L.t('spatialPinballRules'),
+                        textAlign: TextAlign.center,
                       ),
-                      itemCount: board.points.length,
-                      itemBuilder: (context, cell) {
-                        final points = board.points[cell];
-                        final fixed = board.fixed[cell];
-                        final mirror = fixed ?? _mirrors[cell];
-                        return OutlinedButton(
-                          key: ValueKey('pinball-mirror-$cell'),
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: path.contains(cell)
-                                ? theme.primaryContainer
-                                : theme.surface,
-                            disabledBackgroundColor: path.contains(cell)
-                                ? theme.secondaryContainer
-                                : theme.surfaceContainerHighest,
-                            disabledForegroundColor: fixed == null
-                                ? theme.onSurface
-                                : theme.primary,
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(5),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: unit * board.width,
+                      height: unit * board.height,
+                      child: GridView.builder(
+                        padding: EdgeInsets.zero,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: board.width,
+                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 2,
+                        ),
+                        itemCount: board.points.length,
+                        itemBuilder: (context, cell) {
+                          final points = board.points[cell];
+                          final fixed = board.fixed[cell];
+                          final mirror = fixed ?? _mirrors[cell];
+                          return OutlinedButton(
+                            key: ValueKey('pinball-mirror-$cell'),
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              backgroundColor: path.contains(cell)
+                                  ? theme.primaryContainer
+                                  : theme.surface,
+                              disabledBackgroundColor: path.contains(cell)
+                                  ? theme.secondaryContainer
+                                  : theme.surfaceContainerHighest,
+                              disabledForegroundColor: fixed == null
+                                  ? theme.onSurface
+                                  : theme.primary,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(5),
+                                ),
+                              ),
+                            ),
+                            onPressed: _won || points != 0 || fixed != null
+                                ? null
+                                : () => _mirror(cell),
+                            child: Text(
+                              mirror == 1
+                                  ? '/'
+                                  : mirror == 2
+                                  ? '\\'
+                                  : points > 0
+                                  ? '$points'
+                                  : '·',
+                              style: TextStyle(
+                                color: _mirrors.containsKey(cell)
+                                    ? theme.tertiary
+                                    : null,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var c = 0; c < board.width; c++)
+                          SizedBox(
+                            width: unit,
+                            height: unit * .6,
+                            child: TextButton(
+                              key: ValueKey('pinball-start-$c'),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                              ),
+                              onPressed: _won
+                                  ? null
+                                  : () {
+                                      if (_startColumn == c) return;
+                                      setState(() {
+                                        _startColumn = c;
+                                        _run = null;
+                                      });
+                                      _completion.editAccepted();
+                                    },
+                              child: Icon(
+                                c == _startColumn
+                                    ? Icons.arrow_upward
+                                    : Icons.radio_button_unchecked,
+                                size: 15,
                               ),
                             ),
                           ),
-                          onPressed: _won || points != 0 || fixed != null
-                              ? null
-                              : () => _mirror(cell),
-                          child: Text(
-                            mirror == 1
-                                ? '/'
-                                : mirror == 2
-                                ? '\\'
-                                : points > 0
-                                ? '$points'
-                                : '·',
-                            style: TextStyle(
-                              color: _mirrors.containsKey(cell)
-                                  ? theme.tertiary
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
+                      ],
                     ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var c = 0; c < board.width; c++)
-                        SizedBox(
-                          width: unit,
-                          height: unit * .6,
-                          child: TextButton(
-                            key: ValueKey('pinball-start-$c'),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                            ),
-                            onPressed: _won
-                                ? null
-                                : () => setState(() {
-                                    _startColumn = c;
-                                    _run = null;
-                                  }),
-                            child: Icon(
-                              c == _startColumn
-                                  ? Icons.arrow_upward
-                                  : Icons.radio_button_unchecked,
-                              size: 15,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${pinballBoards.length} · '
-                    '${L.t('spatialPinballMirrors')} ${_mirrors.length}/3 · ${_run?.score ?? '—'}/${board.target}',
-                  ),
-                  if (_run != null && _run?.score == null)
-                    Text(L.t('navigatorDiceLoop')),
-                  if (!_won)
-                    FilledButton(
-                      key: const ValueKey('pinball-shoot'),
-                      onPressed: _mirrors.length == 3 ? _shoot : null,
-                      child: Text(L.t('spatialPinballShoot')),
+                    Text(
+                      '${L.t('level')} ${index + 1}/${pinballBoards.length} · '
+                      '${L.t('spatialPinballMirrors')} ${_mirrors.length}/3 · ${_run?.score ?? '—'}/${board.target}',
                     ),
-                  if (_settled)
-                    TextButton(
-                      onPressed: () => _start(
-                        index == pinballBoards.length - 1 ? index : index + 1,
+                    if (_run != null && _run?.score == null)
+                      Text(L.t('navigatorDiceLoop')),
+                    if (!_won)
+                      FilledButton(
+                        key: const ValueKey('pinball-shoot'),
+                        onPressed: _mirrors.length == 3 ? _shoot : null,
+                        child: Text(L.t('spatialPinballShoot')),
                       ),
-                      child: Text(
-                        L.t(
-                          index == pinballBoards.length - 1
-                              ? 'retry'
-                              : 'nextLabel',
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             );
           },

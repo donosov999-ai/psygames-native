@@ -33,8 +33,6 @@ void main() {
       '/games/search-runner',
       '/warmup-night',
       '/games/counting-circles',
-      '/games/program-robot',
-      '/games/rolling-maze',
       '/games/broken-calculator',
       // These standalone launches do not provide a Sudoku trail guest.
       '/games/honeycomb-differences',

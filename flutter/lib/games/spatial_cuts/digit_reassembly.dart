@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 import 'grid_cuts.dart';
 
 const digitReassemblyRoute = '/games/spatial-digit-reassembly';
@@ -1115,9 +1116,25 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => GameShell(
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t('spatialDigitReassemblyRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) => GameShell(
     title: L.t('spatialDigitReassembly'),
-    levelMap: false,
+    levelMap: SpatialCourse.personal,
+    playLevel: SpatialCourse.personal
+        ? (n) => SpatialCourse.play(
+            context,
+            _ladder,
+            n,
+            (level) => _start(level - 1),
+          )
+        : null,
     field: (context, height) {
       final index = _index;
       if (index == null) {

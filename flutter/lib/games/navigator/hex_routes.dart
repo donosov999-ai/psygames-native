@@ -9,6 +9,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/course.dart';
 
 const hexCycleRoute = '/games/navigator-hex-cycle';
 const hexRallyRoute = '/games/navigator-hex-rally';
@@ -506,13 +507,31 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: _rally
+        ? L.t('navigatorHexRallyRules')
+        : L.t('navigatorHexCycleRules'),
+    prepare: (level) => _start(level - 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
     final ready = _index != null;
     final step = _steps.lastOrNull;
     final won = step != null && _puzzle.won(step);
     return GameShell(
       title: _rally ? L.t('navigatorHexRally') : L.t('navigatorHexCycle'),
-      levelMap: false,
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final puzzle = _puzzle;
