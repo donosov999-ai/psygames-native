@@ -153,6 +153,22 @@ void main() {
           RegExp(r"L\.t\('check'\)").hasMatch(code))
         path,
   };
+  // Режим открывают по адресу, а не кнопкой из чужих настроек. Без адреса у него нет входа с
+  // дорожкой уровней, урока, поиска и тропы, и гейты адресов его не видят: 27.12.2026 так пришли
+  // 21 экран с головоломками.
+  const hidden = 'режим без адреса';
+  broken[hidden] = {
+    for (final path in screens)
+      if (RegExp(r'class (\w+) extends StatefulWidget').allMatches(sources[path]!).any(
+        (match) => sources.entries.any(
+          (e) =>
+              e.key.startsWith('lib/games/') &&
+              RegExp('(?:MaterialPageRoute|PageRouteBuilder)[^;]{0,160}?\\b${match[1]}\\(')
+                  .hasMatch(e.value),
+        ),
+      ))
+        path,
+  };
   final playlist = ((jsonDecode(
             File('assets/hub_playlists.json').readAsStringSync(),
           ) as Map)['games'] as Map)
@@ -184,6 +200,8 @@ void main() {
     final why = name == trails
         ? 'игра или режим открывается, но в плейлисте хабов её нет — тропы и плейлисты её не видят '
               '(lib/shell/trail/README.md)'
+        : name == hidden
+        ? 'экран открыт кнопкой из другой игры: дать адрес (?mode=), общий вход и урок'
         : name == ownDigits
         ? 'цифры вводятся своими кнопками или системной клавиатурой: взять SudokuKeys ($_digitKeys)'
         : name == checkButton
