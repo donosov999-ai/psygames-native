@@ -135,6 +135,7 @@ export function measuredStepSec(step: Pick<PlaylistStep, 'game_id' | 'mode' | 'd
  * секунд значило бы усугублять ровно тот дефект, который здесь чинится.
  */
 export function estimateStepSec(step: PlaylistStep): number {
+  if (step.preschoolLevel !== undefined) return step.est_duration_sec;
   const measured = measuredStepSec(step);
   return measured != null ? measured + STEP_OVERHEAD_SEC : step.est_duration_sec;
 }

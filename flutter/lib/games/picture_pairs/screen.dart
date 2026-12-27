@@ -153,7 +153,10 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   bool _kidsMode = false;
   int _kidsStep = 0;
   int? _kidsPick;
-  int get _kidsPlayedStep => _kidsPick ?? _kidsStep;
+  late final _preschoolKids = _sessionLaunch.isWarmup &&
+      _sessionLaunch.params['preschoolWarmup'] == '1' &&
+      _sessionLaunch.params['pairsMode'] == 'kids';
+  int get _kidsPlayedStep => _preschoolKids ? 0 : _kidsPick ?? _kidsStep;
   final Map<int, int> _kidsBestStars = {};
   int? _kidsStars;
   bool _kidsUp = false;
@@ -237,7 +240,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   }
 
   Future<void> _boot() async {
-    final initialMode = GamePreset.isWarmup ? '' : GamePreset.str('pairsMode');
+    final initialMode = GamePreset.isWarmup && !_preschoolKids
+        ? ''
+        : GamePreset.str('pairsMode');
     if (_personal) {
       try {
         await ensurePairsProgressionCurrent(
@@ -334,7 +339,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     // «Корси» и соседних экранов. Без этого разбор, открытый в свободной партии, молча
     // делал незачётной следующую партию уровня.
     LessonUsed.reset();
-    if (GamePreset.isPreset) {
+    if (GamePreset.isPreset && !_preschoolKids) {
       // Шаг зарядки — свободная партия по шагу (веб: режим single). Число пар — желание шага,
       // но не больше освоенного + 1 (`capPresetByLevel`); показ — из шага, по умолчанию 3 с.
       final level = _ladder.level;

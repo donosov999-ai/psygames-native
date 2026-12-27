@@ -119,6 +119,17 @@ void main() {
       .evaluate()
       .isNotEmpty;
 
+  testWidgets('preschool workout starts the first Kids field despite older progress', (tester) async {
+    GamePreset.set({
+      'wu': '1', 'preschoolWarmup': '1', 'level': '1', 'pairsMode': 'kids',
+    });
+    await boot(tester, profile: 'preschool', kidsStep: 5);
+    expect(cardCount(), pairsKidsSteps.first.pairs * 2);
+    expect(hud('time'), isFalse);
+    expect(state.get(kidsKey), '5');
+    await leave(tester);
+  });
+
   Future<void> open(WidgetTester tester, int i) async {
     await tester.ensureVisible(find.byKey(Key('карта$i')));
     await tester.tap(find.byKey(Key('карта$i')));

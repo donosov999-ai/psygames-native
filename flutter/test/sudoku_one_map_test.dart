@@ -207,6 +207,16 @@ void main() {
     return (r, c, v);
   }
 
+  testWidgets('preschool workout opens the first 4×4 junior board over a later save', (t) async {
+    final s = await state({kidsStep: '11', kidsStars: '{"10":3}'});
+    await open(t, s, '/games/sudoku?mode=junior&wu=1&preschoolWarmup=1&level=1');
+    await wait(t, find.byType(SudokuBoardView));
+    expect(view(t).board.n, 4);
+    expect(view(t).board.level, 1);
+    expect(s.get(kidsStep), '11');
+    expect(s.get(kidsStars), '{"10":3}');
+  });
+
   for (final (route, saved, n) in [
     ('/games/sudoku?mode=junior', {kidsStep: '2'}, 4),
     ('/games/sudoku-classic', {classicEasy: '3'}, 6),

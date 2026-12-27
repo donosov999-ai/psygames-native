@@ -1,4 +1,5 @@
-import { slotWorkoutWithTrails, stepToParams, type PlaylistMeta, type PlaylistStep } from '@/src/services/warmup';
+import { ключИмениШага } from '@/src/services/stepName';
+import { resolveSlotPlaylist, slotWorkoutWithTrails, stepToParams, type PlaylistMeta, type PlaylistStep } from '@/src/services/warmup';
 import {
   changeWorkoutOverride, collectWorkoutInventory, manualWorkoutPlaylist, readWorkoutOverrides, workoutStepId,
 } from '@/src/services/workoutSlotPlaylists';
@@ -69,4 +70,35 @@ test('automatic workouts respect slot, calm rules, fixed baselines and prescribe
   const manual: PlaylistMeta = { ...training, вид: 'набор' };
   expect(slotWorkoutWithTrails(measure)).toBe(measure);
   expect(slotWorkoutWithTrails(manual)).toBe(manual);
+});
+
+test('preschool has a gentle day-by-day set for every slot, with junior Sudoku', () => {
+  const adult = { ...net, game_id: 'cpt', game_route: '/games/cpt' };
+  const child = { id: 'preschool' } as const;
+  const routes = new Set(['/games/kids-find', '/games/kids-sort', '/games/picture-pairs', '/games/sudoku']);
+  for (const weekday of [0, 1, 2, 3, 4, 5, 6] as const) {
+    for (const slot of ['morning', 'day', 'evening', 'night'] as const) {
+      const meta = resolveSlotPlaylist(child, slot, weekday, 15, undefined, {
+        grid: { [weekday]: { [slot]: { 15: [adult] } } },
+      });
+      expect(meta.steps).toHaveLength(slot === 'morning' || slot === 'day' ? 2 : 1);
+      expect(meta.slotLength).toBe(5);
+      expect(meta.track).toBe(slot === 'night' ? 'rest' : 'training');
+      for (const step of meta.steps) {
+        expect(routes.has(step.game_route)).toBe(true);
+        const params = stepToParams(step, slot, meta.track);
+        expect(params).toMatchObject({ wu: '1', preschoolWarmup: '1', level: '1' });
+        expect(params.progress).toBeUndefined();
+        if (step.game_id === 'sudoku') expect(params.mode).toBe('junior');
+        if (step.game_id === 'picture_pairs') expect(params.pairsMode).toBe('kids');
+      }
+      expect(slotWorkoutWithTrails({ ...meta, вид: 'слот' }).steps).toEqual(meta.steps);
+    }
+  }
+  const agenda = resolveSlotPlaylist(child, 'day', 1, 5);
+  expect(agenda.steps.map(step => step.game_id)).toEqual(['kids_sort', 'sudoku']);
+  expect(agenda.steps.map(ключИмениШага)).toEqual(['kidsSort', 'sudokuJuniorTitle']);
+  const inventory = collectWorkoutInventory(agenda, (day, duration) =>
+    resolveSlotPlaylist(child, 'day', day, duration), () => true);
+  expect([...inventory.values()].map(step => step.game_id)).toEqual(['kids_sort', 'sudoku', 'kids_find']);
 });
