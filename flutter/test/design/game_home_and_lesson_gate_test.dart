@@ -181,6 +181,18 @@ bool _wrappedHome(String route) =>
     StandaloneGameHomes.all.contains(route) ||
     StandaloneGameHomes.isTathamCard(route);
 
+/// Старые разборы, где часть ходов доска показывает молча. Новых сюда не дописывать.
+final _silentLessons = {
+  ...(jsonDecode(File('test/design/silent_lessons_baseline.json').readAsStringSync()) as List)
+      .cast<String>(),
+};
+
+/// Объяснение — хотя бы два слова, не считая счётчика «Шаг 1 из 3».
+bool lessonSpeaks(String text) => RegExp(r'\p{L}{3,}', unicode: true)
+        .allMatches(text.replaceAll(RegExp(r'Шаг \d+ из \d+'), ''))
+        .length >=
+    2;
+
 void main() {
   final routes = catalogueRoutes();
   final lib = File('build/tatham/${TathamEngine.libraryName}').absolute;
@@ -494,6 +506,26 @@ void main() {
           else if (step.techniqueKey case final key? when !L.has(key)) key,
       ];
       expect(raw, isEmpty, reason: '$route: в уроке служебные ключи вместо текста');
+      // 🔴 УРОК ОБЪЯСНЯЕТ СЛОВАМИ (решение Дениса 27.12.2026): у 45 игр «Пространства» подписи шагов
+      // были «↑ · →» и «1 + 1 = 2», и гейт был зелёным. Подпись из одних знаков нельзя никому.
+      // Шаг совсем без подписи — ход, который показывает сама доска: так сделаны старые разборы
+      // из списка. Новой игре нужны слова в каждом шаге; список только уменьшается.
+      final said = [
+        for (final step in lesson.steps)
+          (step.text ?? (step.techniqueKey == null ? '' : L.t(step.techniqueKey!))).trim(),
+      ];
+      expect(
+        [for (final text in said) if (text.isNotEmpty && !lessonSpeaks(text)) text],
+        isEmpty,
+        reason: '$route: в подписи шага нет объяснения словами',
+      );
+      expect(
+        said.any((text) => text.isEmpty),
+        _silentLessons.contains(route),
+        reason: _silentLessons.contains(route)
+            ? '$route: все шаги теперь со словами — убери игру из silent_lessons_baseline.json'
+            : '$route: в уроке есть шаги без объяснения',
+      );
       GameRules.currentRoute = null;
       await t.pumpWidget(const SizedBox.shrink());
       // HttpClient картинок держит простаивающее соединение 15 с
