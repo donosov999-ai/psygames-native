@@ -24,6 +24,14 @@ const _baseline = 'test/design/game_standards_baseline.json';
 /// Добавляет координатор, когда подключение вынесено из экранов.
 const _hookups = <String>{};
 
+/// Общая клавиатура цифр: рисовать цифровые кнопки можно только здесь.
+const _digitKeys = 'lib/games/sudoku/keypad.dart';
+
+/// Свой ряд цифр или системная клавиатура вместо общей `SudokuKeys`.
+final _ownDigits = RegExp(
+  r"Key\(\s*'[\w-]*(?:digit|number|num|value)s?-?\$(?!_)|TextInputType\.number",
+);
+
 typedef _Rule = ({String why, bool Function(String code) broken});
 
 bool Function(String) _lacks(String pattern) =>
@@ -128,6 +136,22 @@ void main() {
           RegExp(r"Key\('[a-z0-9-]*(?:level|stage|board|puzzle|round)s?-\$").hasMatch(code))
         path,
   };
+  // Числа вводят одинаково во всех играх: два ряда под полем, «стереть» последней, без «Проверить».
+  // 27.12.2026 пакет головоломок пришёл с девятью своими рядами цифр, списком готовых чисел и
+  // кнопкой «Проверить», и ни один гейт этого не увидел. Смотрим файлы, а не только экраны.
+  const ownDigits = 'свой ввод чисел';
+  const checkButton = 'кнопка «Проверить» у чисел';
+  broken[ownDigits] = {
+    for (final MapEntry(key: path, value: code) in sources.entries)
+      if (path.startsWith('lib/games/') && path != _digitKeys && _ownDigits.hasMatch(code)) path,
+  };
+  broken[checkButton] = {
+    for (final MapEntry(key: path, value: code) in sources.entries)
+      if (path.startsWith('lib/games/') &&
+          (_ownDigits.hasMatch(code) || code.contains('SudokuKeys(')) &&
+          RegExp(r"L\.t\('check'\)").hasMatch(code))
+        path,
+  };
   final playlist = ((jsonDecode(
             File('assets/hub_playlists.json').readAsStringSync(),
           ) as Map)['games'] as Map)
@@ -159,6 +183,10 @@ void main() {
     final why = name == trails
         ? 'игра или режим открывается, но в плейлисте хабов её нет — тропы и плейлисты её не видят '
               '(lib/shell/trail/README.md)'
+        : name == ownDigits
+        ? 'цифры вводятся своими кнопками или системной клавиатурой: взять SudokuKeys ($_digitKeys)'
+        : name == checkButton
+        ? 'ход проверяется сразу, верный последний ход сам даёт победу: кнопка «Проверить» не нужна'
         : name == ownLevels
         ? 'выбор уровня нарисован в игре: взять дорожку каркаса (LevelSetupTrail / HubModeHome)'
         : _rules[name]!.why;
