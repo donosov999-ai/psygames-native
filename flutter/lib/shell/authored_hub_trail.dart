@@ -342,7 +342,9 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         // only the editor is unavailable until its roster is complete.
         debugPrint('Trail settings cover a different roster: ${widget.host}');
       }
-      final activeGames = playable.defaultGames;
+      // For equal mastery, the first published task wins the tie. The
+      // catalogue's card order belongs only to the settings editor.
+      final activeGames = {for (final step in steps) playable.gameOf(step)};
       final defaultGames = activeGames.difference(composition.nonDefaultGames);
       if (widget.adaptive) {
         _adaptive = AdaptiveTrailController(

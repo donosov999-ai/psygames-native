@@ -364,23 +364,31 @@ class LogicBoardView extends StatelessWidget {
         clipper: const _Hexagon(),
         child: ColoredBox(
           color: scheme.surfaceContainerHighest,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (final (clue, arrow) in clues)
-                Text(
-                  '$arrow ${clue.label}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    color: clue.cells.contains(selected)
-                        ? scheme.primary
-                        : scheme.onSurface,
-                    fontSize: unit * (clues.length > 2 ? .24 : .29),
-                    height: 1.12,
-                    fontWeight: FontWeight.w700,
-                  ),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: unit * .08),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (clue, arrow) in clues)
+                      Text(
+                        '$arrow ${clue.label}',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color: clue.cells.contains(selected)
+                              ? scheme.primary
+                              : scheme.onSurface,
+                          fontSize: unit * (clues.length > 2 ? .24 : .29),
+                          height: 1.12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),

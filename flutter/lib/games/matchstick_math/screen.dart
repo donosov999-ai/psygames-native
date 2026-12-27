@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
+import '../../shell/lesson_player.dart';
 import '../../shell/puzzle_cover_art.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
@@ -41,7 +43,8 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
   var _number = '';
   int _form = 0;
 
-  bool get _ru => L.locale == 'ru';
+  String get _rule =>
+      _roman ? L.t('matchstickRomanRule') : L.t('matchstickEquationRule');
 
   @override
   void initState() {
@@ -151,6 +154,74 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     }
   }
 
+  void _lesson() {
+    final roman = _roman;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LessonPlayerScreen(
+          title: roman ? L.t('matchstickRomanTitle') : L.t('matchstickMath'),
+          rule: _rule,
+          steps: roman
+              ? [LessonStep(text: L.t('matchstickRomanLesson'))]
+              : [
+                  LessonStep(text: L.t('matchstickEquationLesson')),
+                  LessonStep(text: L.t('matchstickEquationAfter')),
+                ],
+          board: (context, _, shown) {
+            if (roman) {
+              const example = 12;
+              final numeral = romanNumber(example);
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MatchGlyphs(
+                      symbols: {
+                        '1': arabicMatchStrokes(1),
+                        '2': arabicMatchStrokes(2),
+                      },
+                    ),
+                    Text('$example · ${arabicMatches(example)}'),
+                    MatchGlyphs(
+                      symbols: {
+                        'X': romanMatchStrokes['X']!,
+                        'I': romanMatchStrokes['I']!,
+                      },
+                    ),
+                    Text('$numeral · ${romanMatches(numeral)}'),
+                  ],
+                ),
+              );
+            }
+            final sample = MatchEquation(const [6, 4, 4]);
+            if (shown > 0)
+              sample.move((digit: 0, segment: 6), (digit: 0, segment: 1));
+            return Center(
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
+                  children: [
+                    _digit(
+                      context,
+                      0,
+                      example: sample,
+                      focus: (digit: 0, segment: shown == 0 ? 6 : 1),
+                    ),
+                    const Text(' + '),
+                    _digit(context, 1, example: sample),
+                    const Text(' = '),
+                    _digit(context, 2, example: sample),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _course?.dispose();
@@ -167,6 +238,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
       return GameShell(
         title: L.t('matchstickMath'),
         allowPause: false,
+        onLesson: _lesson,
         setupLadder: course.ladder,
         onSetupLevelChanged: () => setState(() {}),
         startAction: GameStartAction(
@@ -183,7 +255,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
               children: [
                 ChoiceChip(
                   avatar: const PuzzleCover('010', size: 22),
-                  label: Text(_ru ? 'Равенства' : 'Equations'),
+                  label: Text(L.t('matchstickEquations')),
                   selected: !_roman,
                   onSelected: (_) {
                     if (_roman) _open(false);
@@ -207,7 +279,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
               onPick: (level) =>
                   setState(() => course.ladder.selectForSetup(level)),
             ),
-            Text(L.t('matchstickMathDesc'), textAlign: TextAlign.center),
+            Text(_rule, textAlign: TextAlign.center),
           ],
         ),
       );
@@ -217,6 +289,14 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         : _equation.solved;
     return GameShell(
       title: _roman ? L.t('matchstickRomanTitle') : L.t('matchstickMath'),
+      onLesson: _lesson,
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: () => _begin(restore: false),
+        ),
+      ],
       toolbar: solved ? course.completion.guestResult(context) : null,
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -230,11 +310,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
   List<Widget> _equationMode(BuildContext context) {
     final done = _equation.moves == MatchEquation.movesNeeded;
     return [
-      Text(
-        _ru
-            ? 'Переложи ровно три спички между цифрами, чтобы равенство стало верным. Нажми на спичку, затем на свободное место.'
-            : 'Move exactly three matches between digits to make the equation true. Tap a match, then an empty position.',
-      ),
+      Text(_rule),
       const SizedBox(height: 12),
       Text('${_equation.moves}/${MatchEquation.movesNeeded}'),
       Directionality(
@@ -255,26 +331,16 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         ),
       ),
       if (done)
-        Text(
-          _equation.solved
-              ? (_ru ? 'Равенство верно' : 'Equation solved')
-              : (_ru
-                    ? 'Равенство пока неверно. Попробуй ещё раз.'
-                    : 'The equation is still false. Try again.'),
-        ),
-      Wrap(
-        spacing: 8,
-        children: [
-          OutlinedButton(
-            onPressed: _equation.solved ? null : () => _begin(restore: false),
-            child: Text(L.t('restart')),
-          ),
-        ],
-      ),
+        Text(_equation.solved ? L.t('a11yCorrect') : L.t('diogenTryAgain')),
     ];
   }
 
-  Widget _digit(BuildContext context, int digit) {
+  Widget _digit(
+    BuildContext context,
+    int digit, {
+    MatchEquation? example,
+    MatchSlot? focus,
+  }) {
     final colors = Theme.of(context).colorScheme;
     // Segment order follows digitSegments: top, upper right, lower right,
     // bottom, lower left, upper left, center.
@@ -298,20 +364,26 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
                   builder: (_) {
                     final slot = (digit: digit, segment: segment);
                     final area = segments[segment];
-                    final filled = _equation.occupied(slot);
+                    final filled = (example ?? _equation).occupied(slot);
                     return Positioned(
                       left: area.left * bounds.maxWidth,
                       top: area.top * bounds.maxHeight,
                       width: area.width * bounds.maxWidth,
                       height: area.height * bounds.maxHeight,
                       child: Semantics(
-                        button: true,
-                        label: _ru
-                            ? 'Цифра ${digit + 1}, место ${segment + 1}: ${filled ? 'спичка' : 'пусто'}'
-                            : 'Digit ${digit + 1}, position ${segment + 1}: ${filled ? 'match' : 'empty'}',
+                        button: example == null,
+                        label: L.f('matchstickSlot', {
+                          'digit': '${digit + 1}',
+                          'position': '${segment + 1}',
+                          'value': filled
+                              ? L.t('matchstickPiece')
+                              : L.t('a11yEmpty'),
+                        }),
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: _equation.moves == MatchEquation.movesNeeded
+                          onTap:
+                              example != null ||
+                                  _equation.moves == MatchEquation.movesNeeded
                               ? null
                               : () => _tap(slot),
                           child: FractionallySizedBox(
@@ -319,7 +391,9 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
                             heightFactor: area.width > area.height ? .33 : .95,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: slot == _selected
+                                color:
+                                    slot ==
+                                        (example == null ? _selected : focus)
                                     ? colors.tertiary
                                     : filled
                                     ? colors.primary
@@ -345,11 +419,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     final notation = _number.length == 4 ? romanNumber(value) : '';
     final solved = _number.length == 4 && solvesTwentyTwo(value);
     return [
-      Text(
-        _ru
-            ? 'Найди четырёхзначное число, которое записывается ровно 22 спичками и арабскими цифрами, и римскими.'
-            : 'Find the four-digit number that needs exactly 22 matches in both Arabic and Roman notation.',
-      ),
+      Text(_rule),
       const SizedBox(height: 8),
       MatchGlyphs(
         symbols: {
@@ -366,7 +436,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         keyboardType: TextInputType.number,
         maxLength: 4,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(labelText: _ru ? 'Число' : 'Number'),
+        decoration: InputDecoration(labelText: L.t('matchstickNumber')),
         readOnly: solved,
         onChanged: (text) {
           setState(() => _number = text);
@@ -387,11 +457,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         Text('$value · ${arabicMatches(value)}/22'),
         Text('$notation · ${romanMatches(notation)}/22'),
       ],
-      if (solved) ...[
-        Text(
-          _ru ? 'Обе записи требуют 22 спички' : 'Both forms need 22 matches',
-        ),
-      ],
+      if (solved) Text(L.t('matchstickRomanSolved')),
     ];
   }
 }

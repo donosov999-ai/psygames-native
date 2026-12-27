@@ -1,16 +1,56 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/diogen/logic_game.dart';
 import 'package:psygames_flutter/games/diogen/logic_model.dart';
 import 'package:psygames_flutter/games/diogen/logic_pieces.dart';
 import 'package:psygames_flutter/games/diogen/logic_shapes.dart';
+import 'package:psygames_flutter/games/diogen/logic_view.dart';
 import 'package:psygames_flutter/games/unified_trail/playlist.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('hex edge clues fit compact boards with large text', (
+    tester,
+  ) async {
+    final boards = diogenLogicGames
+        .map((game) => game.puzzle)
+        .where(
+          (puzzle) =>
+              puzzle.layout.hex &&
+              puzzle.clues.any((clue) => clue.kind == LogicClueKind.edge),
+        );
+    expect(boards, isNotEmpty);
+    for (final board in boards) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 250,
+                  height: 205,
+                  child: LogicBoardView(
+                    puzzle: board,
+                    values: board.givens,
+                    selected: -1,
+                    marks: const [],
+                    onTap: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   test('all twenty positions have a native catalog entry, rules and stable saved ID', () async {
     final catalog = await HubCardRoster.loadCatalog();

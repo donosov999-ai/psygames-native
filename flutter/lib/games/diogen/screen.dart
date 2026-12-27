@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
@@ -85,7 +86,7 @@ class _DiogenScreenState extends State<DiogenScreen>
   List<List<Voxel>>? _mazePath;
   String? _feedback;
   Future<void> _writes = Future.value();
-  Timer? _robotTimer;
+  GameTimer? _robotTimer;
 
   int get _count => switch (game) {
     DiogenGame.robot => robotBoards.length,
@@ -561,9 +562,9 @@ class _DiogenScreenState extends State<DiogenScreen>
       });
     }
     setState(() => _running = true);
-    _robotTimer = Timer.periodic(
+    _robotTimer = gameInterval(
       const Duration(milliseconds: 220),
-      (_) => _stepRobot(),
+      _stepRobot,
     );
   }
 

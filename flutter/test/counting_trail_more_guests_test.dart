@@ -16,7 +16,9 @@ import 'package:psygames_flutter/games/sum_mixed/route.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_trail_setup.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/seeded_random.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
@@ -139,8 +141,14 @@ void main() {
   });
 
   testWidgets(
-    'Counting selects all eight real routes and defaults to one level',
+    'Counting lists old and new playable routes and defaults to one level',
     (t) async {
+      final previousResolver = LevelTransition.resolve;
+      // The real app injects this resolver. Without it the harness drops
+      // every playlist-generated guest and cannot validate settings coverage.
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
+      addTearDown(() => LevelTransition.resolve = previousResolver);
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': _profile,
       });
@@ -167,7 +175,22 @@ void main() {
       final games = (list.childrenDelegate as SliverChildListDelegate).children
           .whereType<CheckboxListTile>()
           .toList();
-      expect(games, hasLength(8));
+      final ids = games
+          .map(
+            (game) => (game.key! as ValueKey<String>).value.substring(
+              'trail-settings-game-'.length,
+            ),
+          )
+          .toSet();
+      expect(
+        ids,
+        containsAll({
+          ...counting.sources.keys,
+          '/games/mobile-balance',
+          '/games/matchstick-math',
+          '/games/matchstick-math?mode=roman',
+        }),
+      );
       expect(games.every((game) => game.value == true), isTrue);
       expect(
         games.map((game) => game.key.toString()).join(),

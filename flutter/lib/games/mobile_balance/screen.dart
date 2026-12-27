@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
+import '../../shell/lesson_player.dart';
 import '../../shell/puzzle_cover_art.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
@@ -97,6 +99,32 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
     }
   }
 
+  String get _rule =>
+      '${L.t('mobileBalancePlaceRule')} ${L.t('mobileBalanceTorqueRule')}';
+
+  void _lesson() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LessonPlayerScreen(
+          title: L.t('mobileBalance'),
+          rule: _rule,
+          steps: [
+            LessonStep(text: L.t('mobileBalanceLessonEmpty')),
+            LessonStep(text: L.t('mobileBalanceLessonFull')),
+          ],
+          board: (_, side, shown) => _diagram(
+            MobileBalance(
+              const [4, 6, 10],
+              const {0: (left: 1, right: 2, leftArm: 3, rightArm: 2)},
+              shown == 0 ? const {0: 10, 1: 4} : const {0: 10, 1: 4, 2: 6},
+            ),
+            interactive: false,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _course.dispose();
@@ -105,7 +133,6 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ru = L.locale == 'ru';
     if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -113,6 +140,7 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
       return GameShell(
         title: L.t('mobileBalance'),
         allowPause: false,
+        onLesson: _lesson,
         setupLadder: _course.ladder,
         onSetupLevelChanged: () => setState(() {}),
         startAction: GameStartAction(
@@ -132,33 +160,33 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
               onPick: (level) =>
                   setState(() => _course.ladder.selectForSetup(level)),
             ),
-            Text(L.t('mobileBalanceDesc'), textAlign: TextAlign.center),
+            Text(_rule, textAlign: TextAlign.center),
           ],
         ),
       );
     }
     return GameShell(
       title: L.t('mobileBalance'),
+      onLesson: _lesson,
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: () => _begin(restore: false),
+        ),
+      ],
       toolbar: _mobile.solved ? _course.completion.guestResult(context) : null,
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            ru
-                ? 'Выбери груз и поставь его в пустой круг. Вес в верхнем круге равен сумме двух нижних.'
-                : 'Choose a weight and place it in an empty circle. The upper weight equals the sum of the two below it.',
-          ),
+          Text(L.t('mobileBalancePlaceRule')),
           const SizedBox(height: 8),
-          Text(
-            ru
-                ? 'На каждом рычаге умножь вес на длину плеча. Произведения слева и справа должны совпасть. Нажатие на свой груз возвращает его.'
-                : 'Multiply each weight by its arm length. The two products must match. Tap a placed weight to return it.',
-          ),
+          Text(L.t('mobileBalanceTorqueRule')),
           const SizedBox(height: 16),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: _diagram(context, ru),
+              child: _diagram(_mobile),
             ),
           ),
           Wrap(
@@ -175,19 +203,16 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
                 ),
             ],
           ),
-          if (_mobile.solved)
-            Text(ru ? 'Все рычаги в равновесии' : 'Every lever balances')
-          else
-            OutlinedButton(
-              onPressed: () => _begin(restore: false),
-              child: Text(L.t('restart')),
-            ),
+          if (_mobile.solved) Text(L.t('mobileBalanceSolved')),
         ],
       ),
     );
   }
 
-  Widget _diagram(BuildContext context, bool ru) => LayoutBuilder(
+  Widget _diagram(
+    MobileBalance board, {
+    bool interactive = true,
+  }) => LayoutBuilder(
     builder: (context, bounds) {
       final width = bounds.maxWidth;
       const step = 74.0;
@@ -195,12 +220,12 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
       // Allocate horizontal space by subtree size so deep branches don't
       // squeeze their terminal taps against the board edge.
       int leaves(int node) {
-        final lever = _mobile.levers[node];
+        final lever = board.levers[node];
         return lever == null ? 1 : leaves(lever.left) + leaves(lever.right);
       }
 
       void allocate(int node, double lo, double hi, int row) {
-        final lever = _mobile.levers[node];
+        final lever = board.levers[node];
         if (lever == null) {
           positions[node] = Offset((lo + hi) / 2, 22 + row * step);
           return;
@@ -228,10 +253,10 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
           children: [
             Positioned.fill(
               child: CustomPaint(
-                painter: _LeverLines(positions, _mobile, colors),
+                painter: _LeverLines(positions, board, colors),
               ),
             ),
-            for (final entry in _mobile.levers.entries)
+            for (final entry in board.levers.entries)
               for (final (child, arm) in [
                 (entry.value.left, entry.value.leftArm),
                 (entry.value.right, entry.value.rightArm),
@@ -248,7 +273,12 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
               Positioned(
                 left: entry.value.dx - 22,
                 top: entry.value.dy - 22,
-                child: _weight(entry.key, colors, ru),
+                child: _weight(
+                  board,
+                  entry.key,
+                  colors,
+                  interactive: interactive,
+                ),
               ),
           ],
         ),
@@ -256,12 +286,17 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
     },
   );
 
-  Widget _weight(int node, ColorScheme colors, bool ru) {
-    final fixed = _mobile.given.containsKey(node);
-    final value = _mobile.weightAt(node);
+  Widget _weight(
+    MobileBalance board,
+    int node,
+    ColorScheme colors, {
+    required bool interactive,
+  }) {
+    final fixed = board.given.containsKey(node);
+    final value = board.weightAt(node);
     return Semantics(
-      button: !fixed,
-      label: ru ? 'Груз ${node + 1}' : 'Weight ${node + 1}',
+      button: interactive && !fixed,
+      label: L.f('mobileBalanceWeight', {'n': '${node + 1}'}),
       child: Material(
         color: fixed
             ? colors.tertiaryContainer
@@ -270,9 +305,13 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
             : colors.surfaceContainerHighest,
         shape: CircleBorder(side: BorderSide(color: colors.outline)),
         child: InkWell(
-          key: ValueKey('mobile-weight-$node'),
+          key: ValueKey(
+            interactive ? 'mobile-weight-$node' : 'mobile-demo-$node',
+          ),
           customBorder: const CircleBorder(),
-          onTap: fixed || _mobile.solved ? null : () => _place(node),
+          onTap: !interactive || fixed || board.solved
+              ? null
+              : () => _place(node),
           child: SizedBox(
             width: 44,
             height: 44,

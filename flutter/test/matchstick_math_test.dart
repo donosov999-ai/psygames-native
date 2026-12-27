@@ -5,6 +5,7 @@ import 'package:psygames_flutter/games/matchstick_math/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson_player.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
@@ -123,6 +124,36 @@ void main() {
     expect(await store.readStars('matchstick_math_roman'), {1: 3});
     expect(await store.readStars('matchstick_math'), isEmpty);
     expect(ResumeStore(state, 'matchstick_math_roman', 1).peek(), isNull);
+  });
+
+  testWidgets('the roman mode opens its German lesson on a separate example', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    await L.load('de');
+    GamePreset.set(const {'auto': '1', 'mode': 'roman'});
+    addTearDown(GamePreset.clear);
+    await tester.pumpWidget(
+      MaterialApp(home: MatchstickMathScreen(state: state, roman: true)),
+    );
+    await tester.pumpAndSettle();
+    final cap = find.byKey(const Key('game-help-menu')).hitTestable();
+    if (cap.evaluate().isNotEmpty) {
+      await tester.tap(cap.first);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('game-lesson')).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(LessonPlayerScreen), findsOneWidget);
+    expect(find.textContaining('vierstellige Zahl'), findsOneWidget);
+    expect(find.text('XII · 8'), findsOneWidget);
+    expect(find.text('12 · 7'), findsOneWidget);
+    expect(
+      await SharedLevelStore(state).readStars('matchstick_math_roman'),
+      isEmpty,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('the roman route plays inside a trail without personal credit', (
