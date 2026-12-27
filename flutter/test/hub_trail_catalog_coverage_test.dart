@@ -10,11 +10,15 @@ import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/words_steps.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/hub_playlist.dart';
 import 'package:psygames_flutter/shell/trail/hub_roster.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,6 +36,8 @@ String _game(String address) {
         '/games/spatial-lab',
         '/games/monster-traits',
         '/games/counter',
+        '/games/card-layout',
+        '/games/pentomino',
       }.contains(uri.path)) {
     return '${uri.path}?mode=${Uri.encodeComponent(mode)}';
   }
@@ -58,6 +64,10 @@ void main() {
       });
       final state = await SharedState.open();
       await L.load('ru');
+      final resolver = LevelTransition.resolve;
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
+      addTearDown(() => LevelTransition.resolve = resolver);
       final wordCourse = (await LanguageTrailCourse.load()).stages
           .map((stage) => '/games/${stage.mode.id}')
           .toSet();
@@ -143,11 +153,25 @@ void main() {
           modeGroups: switch (hub) {
             '/games/spatial-hub' => spatialModeGroups,
             '/games/counting-hub' => countingModeGroups,
+            '/games/sorting-hub' => sortingCourseGroups,
             _ => const [],
           },
         );
         final routes = roster.routes.map(_game).toSet();
-        final missing = routes.difference(published).toList()..sort();
+        // Runtime trails merge the published plan with launchable playlist
+        // steps. The authored Words course is the one owner that expands its
+        // own tables; its actual additionalWordGames are already in published.
+        final generated = hub == '/games/words-hub'
+            ? const <PlaylistStep>[]
+            : await HubPlaylist.stepsFor(roster, [
+                for (final route in published)
+                  (game: route, route: route, level: null),
+              ]);
+        final covered = {
+          ...published,
+          for (final step in generated) _game(step.game),
+        };
+        final missing = routes.difference(covered).toList()..sort();
         expect(missing, isEmpty, reason: hub);
         // Optional readback for integration planning, without treating an
         // authored catalogue row as proof of a guest screen or a real result.
@@ -156,7 +180,7 @@ void main() {
           print(
             jsonEncode({
               'hub': hub,
-              'covered': routes.intersection(published).length,
+              'covered': routes.intersection(covered).length,
               'total': routes.length,
               'missing': missing,
             }),

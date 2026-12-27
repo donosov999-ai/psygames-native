@@ -29,7 +29,7 @@ void main() {
       final decoded = <String>{};
       for (final route in routes) {
         for (final theme in Brightness.values) {
-          final asset = HubArt.resolve(art, route, theme);
+          final asset = HubArt.themed(art, route, theme);
           expect(asset, isNotNull, reason: '$route ${theme.name}');
           expect(asset, startsWith('assets/hub_art/${theme.name}/'));
           if (!decoded.add(asset!)) continue;

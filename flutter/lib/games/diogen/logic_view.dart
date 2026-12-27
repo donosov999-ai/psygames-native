@@ -1,0 +1,410 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../shell/l10n.dart';
+import 'logic_model.dart';
+import 'logic_pieces.dart';
+
+String logicSymbol(LogicSymbols symbols, int value) {
+  if (value == unentered) return '';
+  return switch (symbols) {
+    LogicSymbols.letters => value == 0 ? '×' : String.fromCharCode(64 + value),
+    LogicSymbols.gaps => value == 0 ? '×' : '$value',
+    LogicSymbols.land => value == 0 ? '■' : '·',
+    LogicSymbols.clouds => value == 1 ? '■' : '·',
+    LogicSymbols.ribbons || LogicSymbols.pieces => '',
+    LogicSymbols.digits => '$value',
+  };
+}
+
+class LogicBoardView extends StatelessWidget {
+  const LogicBoardView({
+    super.key,
+    required this.puzzle,
+    required this.values,
+    required this.selected,
+    required this.marks,
+    required this.onTap,
+  });
+
+  final LogicPuzzle puzzle;
+  final List<int> values, marks;
+  final int selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pieces = puzzle is MagicPiecesPuzzle
+        ? puzzle as MagicPiecesPuzzle
+        : null;
+    final layout = pieces?.boardLayout ?? puzzle.layout;
+    final regions = pieces?.slots ?? puzzle.regions;
+    final centers = layout.cells.map((p) => _point(p, layout.hex)).toList();
+    final xMin = centers.map((p) => p.dx).reduce(math.min);
+    final xMax = centers.map((p) => p.dx).reduce(math.max);
+    final yMin = centers.map((p) => p.dy).reduce(math.min);
+    final yMax = centers.map((p) => p.dy).reduce(math.max);
+    final edges = puzzle.clues.where((c) => c.kind == LogicClueKind.edge);
+    final hexClues = layout.hex
+        ? _hexClues(layout, edges)
+        : const <LogicPoint, List<(LogicClue, String)>>{};
+    final margin = hexClues.isNotEmpty ? 1.57 : (edges.isNotEmpty ? 1.23 : .62);
+    final width = xMax - xMin + 2 * margin;
+    final height = yMax - yMin + 2 * margin;
+    final regionFor = {
+      for (final (j, region) in regions.indexed)
+        for (final i in region) i: j,
+    };
+    final badges = {
+      for (final c in puzzle.clues)
+        if (c.kind == LogicClueKind.center) c.cells.first: c.label,
+      ...puzzle.cellLabels,
+    };
+    return LayoutBuilder(
+      builder: (context, size) {
+        final unit = math.min(size.maxWidth / width, size.maxHeight / height);
+        Offset local(Offset point) =>
+            (point + Offset(margin - xMin, margin - yMin)) * unit;
+        return Center(
+          child: SizedBox(
+            width: width * unit,
+            height: height * unit,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = 0; i < layout.cells.length; i++)
+                  _tile(
+                    i: i,
+                    layout: layout,
+                    center: local(centers[i]),
+                    unit: unit,
+                    scheme: scheme,
+                    regions: regionFor,
+                    badge: badges[i],
+                    pieces: pieces,
+                  ),
+                for (final clue in puzzle.clues)
+                  if (clue.kind == LogicClueKind.gap ||
+                      (!layout.hex && clue.kind == LogicClueKind.edge))
+                    _clue(clue, centers, local, unit, scheme),
+                for (final entry in hexClues.entries)
+                  _hexClueTile(
+                    entry.value,
+                    local(_point(entry.key, true)),
+                    unit,
+                    scheme,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Positioned _tile({
+    required int i,
+    required LogicLayout layout,
+    required Offset center,
+    required double unit,
+    required ColorScheme scheme,
+    required Map<int, int> regions,
+    required String? badge,
+    required MagicPiecesPuzzle? pieces,
+  }) {
+    final index = pieces == null ? i : i ~/ MagicPiecesPuzzle.shape.length;
+    final value = values[index];
+    final printed = pieces?.digitAt(values, i);
+    final number = pieces == null
+        ? logicSymbol(puzzle.symbols, value)
+        : printed?.toString() ?? '';
+    final fixed = puzzle.givens[index] != unentered;
+    final shaded =
+        (puzzle.symbols == LogicSymbols.land && value == 0) ||
+        (puzzle.symbols == LogicSymbols.clouds && value == 1);
+    final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
+    final region = ribbon ? value : regions[i];
+    final active = index == selected;
+    final conflict =
+        pieces != null && value != unentered && puzzle.conflicts(index, values);
+    final color = active
+        ? scheme.primaryContainer
+        : conflict
+        ? scheme.errorContainer
+        : shaded
+        ? scheme.inverseSurface
+        : region != null
+        ? [
+            scheme.surfaceContainerLow,
+            scheme.secondaryContainer,
+            scheme.tertiaryContainer,
+          ][region % 3]
+        : fixed
+        ? scheme.surfaceContainerHighest
+        : scheme.surface;
+    final ink = shaded && !active ? scheme.onInverseSurface : scheme.onSurface;
+    final p = layout.cells[i];
+    const offsets = [(x: 0, y: -1), (x: 1, y: 0), (x: 0, y: 1), (x: -1, y: 0)];
+    final lines = [
+      for (final d in offsets)
+        _edge(
+          layout.index[(x: p.x + d.x, y: p.y + d.y)],
+          region,
+          regions,
+          ribbon,
+          scheme,
+        ),
+    ];
+    final markText = marks.isEmpty || value != unentered
+        ? ''
+        : [
+            for (final (j, digit) in puzzle.domain.indexed)
+              if ((marks[index] & (1 << j)) != 0)
+                logicSymbol(puzzle.symbols, digit),
+          ].join(' ');
+    final tileSize = Size(unit, layout.hex ? unit * 1.15 : unit);
+    final textValue = badge != null && number.isNotEmpty
+        ? '$badge, $number'
+        : badge ?? (number.isEmpty ? L.t('diogenEmpty') : number);
+    final cell = Semantics(
+      key: Key('diogen-logic-cell-$i'),
+      button: true,
+      selected: active,
+      label: L.f('diogenCell', {
+        'row': '${p.y - layout.cells.map((p) => p.y).reduce(math.min) + 1}',
+        'col': '${p.x - layout.cells.map((p) => p.x).reduce(math.min) + 1}',
+        'value': textValue,
+      }),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(index),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            border: layout.hex
+                ? null
+                : Border(
+                    top: lines[0],
+                    right: lines[1],
+                    bottom: lines[2],
+                    left: lines[3],
+                  ),
+          ),
+          child: Stack(
+            children: [
+              if (badge != null)
+                Positioned(
+                  left: unit * .08,
+                  top: unit * .045,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      badge,
+                      style: TextStyle(
+                        fontSize: math.max(8, unit * .23),
+                        fontWeight: FontWeight.bold,
+                        color: shaded && !active ? ink : scheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              Center(
+                child: Padding(
+                  padding: EdgeInsets.only(top: badge == null ? 0 : unit * .21),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      (shaded && !active)
+                          ? ''
+                          : (number.isEmpty ? markText : number),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: unit * (markText.isNotEmpty ? .21 : .48),
+                        color: ink,
+                        fontWeight: fixed ? FontWeight.w700 : FontWeight.w500,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Positioned(
+      left: center.dx - tileSize.width / 2,
+      top: center.dy - tileSize.height / 2,
+      width: tileSize.width,
+      height: tileSize.height,
+      child: layout.hex
+          ? ClipPath(
+              clipper: const _Hexagon(),
+              child: ColoredBox(
+                color: scheme.outline,
+                child: Padding(
+                  padding: const EdgeInsets.all(.65),
+                  child: ClipPath(clipper: const _Hexagon(), child: cell),
+                ),
+              ),
+            )
+          : cell,
+    );
+  }
+
+  BorderSide _edge(
+    int? neighbor,
+    int? region,
+    Map<int, int> regions,
+    bool ribbon,
+    ColorScheme scheme,
+  ) {
+    final peer = neighbor == null
+        ? null
+        : ribbon
+        ? values[neighbor]
+        : regions[neighbor];
+    final same = region != null && region == peer;
+    final outline = neighbor == null || (region != null && !same);
+    return BorderSide(
+      width: outline ? 1.15 : .40,
+      color: outline ? scheme.outline : scheme.outlineVariant,
+    );
+  }
+
+  Widget _clue(
+    LogicClue clue,
+    List<Offset> centers,
+    Offset Function(Offset) place,
+    double unit,
+    ColorScheme scheme,
+  ) {
+    final gap = clue.kind == LogicClueKind.gap;
+    final cells = clue.cells;
+    final anchor = centers[clue.end ? cells.last : cells.first];
+    final direction = clue.direction;
+    final vector = direction == null
+        ? Offset.zero
+        : _point(direction, false) * (clue.end ? .75 : -.75);
+    final point = place(
+      gap ? (centers[cells.first] + centers[cells.last]) / 2 : anchor + vector,
+    );
+    final radius = unit * (gap ? .28 : .39);
+    final focused = cells.contains(selected);
+    return Positioned(
+      left: point.dx - radius,
+      top: point.dy - radius,
+      width: radius * 2,
+      height: radius * 2,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: gap || focused
+                ? (focused
+                      ? scheme.tertiaryContainer
+                      : scheme.surfaceContainerHighest)
+                : null,
+          ),
+          child: Center(
+            child: Text(
+              clue.label,
+              style: TextStyle(
+                fontSize: math.max(8, unit * (gap ? .24 : .33)),
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Map<LogicPoint, List<(LogicClue, String)>> _hexClues(
+    LogicLayout layout,
+    Iterable<LogicClue> clues,
+  ) {
+    final cells = <LogicPoint, List<(LogicClue, String)>>{};
+    for (final clue in clues) {
+      final anchor =
+          layout.cells[clue.end ? clue.cells.last : clue.cells.first];
+      final vector = clue.direction!;
+      final sign = clue.end ? -1 : 1;
+      final dx = vector.x * sign, dy = vector.y * sign;
+      final arrow = switch ((dx, dy)) {
+        (1, 0) => '→',
+        (-1, 0) => '←',
+        (0, 1) => '↘',
+        (0, -1) => '↖',
+        (-1, 1) => '↙',
+        (1, -1) => '↗',
+        _ => '',
+      };
+      final tile = (x: anchor.x - dx, y: anchor.y - dy);
+      (cells[tile] ??= []).add((clue, arrow));
+    }
+    return cells;
+  }
+
+  Widget _hexClueTile(
+    List<(LogicClue, String)> clues,
+    Offset center,
+    double unit,
+    ColorScheme scheme,
+  ) => Positioned(
+    left: center.dx - unit / 2,
+    top: center.dy - unit * .575,
+    width: unit,
+    height: unit * 1.15,
+    child: IgnorePointer(
+      child: ClipPath(
+        clipper: const _Hexagon(),
+        child: ColoredBox(
+          color: scheme.surfaceContainerHighest,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (clue, arrow) in clues)
+                Text(
+                  '$arrow ${clue.label}',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    color: clue.cells.contains(selected)
+                        ? scheme.primary
+                        : scheme.onSurface,
+                    fontSize: unit * (clues.length > 2 ? .24 : .29),
+                    height: 1.12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  static Offset _point(LogicPoint p, bool hex) => hex
+      ? Offset(p.x + p.y / 2, p.y * .8660254)
+      : Offset(p.x.toDouble(), p.y.toDouble());
+}
+
+class _Hexagon extends CustomClipper<Path> {
+  const _Hexagon();
+
+  @override
+  Path getClip(Size s) => Path()
+    ..moveTo(s.width / 2, 0)
+    ..lineTo(s.width, s.height / 4)
+    ..lineTo(s.width, s.height * .75)
+    ..lineTo(s.width / 2, s.height)
+    ..lineTo(0, s.height * .75)
+    ..lineTo(0, s.height / 4)
+    ..close();
+
+  @override
+  bool shouldReclip(_Hexagon oldClipper) => false;
+}

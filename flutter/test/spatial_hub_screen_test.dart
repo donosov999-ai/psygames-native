@@ -84,7 +84,19 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
-    expect(opened, spatialHubCards.map((c) => c.route).toList(),
+    for (final game in spatialDiogenGames) {
+      expect(HybridApp.native.containsKey(HybridApp.routeOf(game.route)), isTrue);
+      final card = find.byKey(Key('hub-card-${game.route}'));
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      if (spatialModeGroups.any((group) => group.routes.first == game.route)) {
+        await tester.tap(find.byKey(const Key('hub-mode-play')));
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(opened, [...spatialHubCards.map((c) => c.route), ...spatialDiogenGames.map((c) => c.route)],
         reason: 'маршрут уходит как написан — с запросом режима');
   });
 
@@ -94,8 +106,9 @@ void main() {
     expect(find.text('ур. 7'), findsOneWidget, reason: 'уровень «Ротации» из ключа веб-стороны');
     expect(find.text('ур. 1'), findsWidgets);
     final pipes = find.byKey(const Key('hub-card-/games/spatial-lab?mode=net'));
-    await tester.ensureVisible(pipes);
-    await tester.tap(pipes);
+    await Scrollable.ensureVisible(tester.element(pipes), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(pipes.hitTestable());
     await tester.pumpAndSettle();
     final network = find.byKey(const Key('hub-mode-/games/spatial-lab?mode=net'));
     expect(find.descendant(of: network, matching: find.text('ур. 3')), findsOneWidget);
@@ -103,13 +116,13 @@ void main() {
         matching: find.text('ур. 1')), findsOneWidget);
   });
 
-  testWidgets('all 13 grouped modes still open their original routes', (tester) async {
+  testWidgets('all grouped modes still open their original routes', (tester) async {
     final opened = await boot(tester);
     final before = state.snapshot();
     expect(find.byWidgetPredicate((w) =>
         w is InkWell && w.key is ValueKey<String> &&
         (w.key as ValueKey<String>).value.startsWith('hub-card-')),
-        findsNWidgets(20)); // 19 и «3D-забеги»
+        findsNWidgets(22 + spatialDiogenGames.length));
     final expected = <String>[];
     for (final group in spatialModeGroups) {
       final card = find.byKey(Key('hub-card-${group.routes.first}'));
@@ -121,7 +134,8 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         final mode = find.byKey(Key('hub-mode-$route'));
-        await tester.ensureVisible(mode);
+        await Scrollable.ensureVisible(tester.element(mode), alignment: .5);
+        await tester.pumpAndSettle();
         final gear = find.byKey(Key('hub-mode-settings-$route'));
         expect(gear, findsOneWidget);
         if (!group.nativeHomeRoutes.contains(route)) {
@@ -133,7 +147,7 @@ void main() {
           await tester.pageBack();
           await tester.pumpAndSettle();
         }
-        await tester.tap(mode);
+        await tester.tap(mode.hitTestable());
         await tester.pumpAndSettle();
         expect(opened, expected, reason: 'selection alone must not open the game');
         await tester.tap(find.byKey(const Key('hub-mode-play')));
@@ -142,7 +156,7 @@ void main() {
         expect(opened, expected);
       }
     }
-    expect(opened.toSet().length, 13);
+    expect(opened.toSet().length, spatialModeGroups.expand((group) => group.routes).length);
     expect(state.snapshot(), before, reason: 'choosing modes must not rewrite saves');
   });
 
@@ -167,8 +181,9 @@ void main() {
     const shift = '/games/spatial-lab?mode=netslide';
     const checked = '/games/puzzles?mode=Net';
     final pipes = find.byKey(const Key('hub-card-$net'));
-    await tester.ensureVisible(pipes);
-    await tester.tap(pipes);
+    await Scrollable.ensureVisible(tester.element(pipes), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(pipes.hitTestable());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hub-mode-$checked')));
     await tester.pumpAndSettle();

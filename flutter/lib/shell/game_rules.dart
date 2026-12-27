@@ -75,6 +75,11 @@ class GameRules {
   /// 25.12.2026: «Угадай слово» показывало правила другой игры, «Судоку для малышей» — «Звери вместо цифр».
   static const _modeRuleKeys = <String, String>{
     '/games/anagrams?mode=guess': 'anagramGuessIntroDesc',
+    '/games/anagrams?mode=links': 'anagramLinksRules',
+    '/games/anagrams?mode=linked-grid': 'linkedWordGridRules',
+    '/games/anagrams?mode=honeycomb': 'honeycombWordRules',
+    '/games/semantic-sort?mode=odd-word': 'oddWordRules',
+    '/games/word-connections': 'wordConnectionsRules',
     '/games/sudoku?mode=killer': 'sudokuKillerRule',
     '/games/sudoku?mode=towers': 'sudokuRuleTowers',
     '/games/sudoku?mode=unequal': 'sudokuRuleUnequal',

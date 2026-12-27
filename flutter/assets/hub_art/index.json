@@ -549,6 +549,178 @@
     "/games/card-solitaire": {
       "light": "assets/hub_art/light/card-solitaire.webp",
       "dark": "assets/hub_art/dark/card-solitaire.webp"
+    },
+    "/games/strip-magnets": {
+      "light": "assets/hub_art/light/logic-106.webp",
+      "dark": "assets/hub_art/dark/logic-106.webp"
+    },
+    "/games/mobile-balance": {
+      "light": "assets/hub_art/light/logic-119.webp",
+      "dark": "assets/hub_art/dark/logic-119.webp"
+    },
+    "/games/broken-calculator": {
+      "light": "assets/hub_art/light/logic-136.webp",
+      "dark": "assets/hub_art/dark/logic-136.webp"
+    },
+    "/games/rolling-maze": {
+      "light": "assets/hub_art/light/logic-140.webp",
+      "dark": "assets/hub_art/dark/logic-140.webp"
+    },
+    "/games/tent-pairs": {
+      "light": "assets/hub_art/light/logic-022.webp",
+      "dark": "assets/hub_art/dark/logic-022.webp"
+    },
+    "/games/colored-mines": {
+      "light": "assets/hub_art/light/logic-063.webp",
+      "dark": "assets/hub_art/dark/logic-063.webp"
+    },
+    "/games/tower-product": {
+      "light": "assets/hub_art/light/logic-077.webp",
+      "dark": "assets/hub_art/dark/logic-077.webp"
+    },
+    "/games/program-robot": {
+      "light": "assets/hub_art/light/logic-061.webp",
+      "dark": "assets/hub_art/dark/logic-061.webp"
+    },
+    "/games/counting-circles": {
+      "light": "assets/hub_art/light/logic-642-circles.webp",
+      "dark": "assets/hub_art/dark/logic-642-circles.webp"
+    },
+    "/games/tower-minimax": {
+      "light": "assets/hub_art/light/logic-047.webp",
+      "dark": "assets/hub_art/dark/logic-047.webp"
+    },
+    "/games/square-gardens": {
+      "light": "assets/hub_art/light/logic-086.webp",
+      "dark": "assets/hub_art/dark/logic-086.webp"
+    },
+    "/games/sudoku-flame-path": {
+      "light": "assets/hub_art/light/logic-wsc-01.webp",
+      "dark": "assets/hub_art/dark/logic-wsc-01.webp"
+    },
+    "/games/sudoku-pinocchio": {
+      "light": "assets/hub_art/light/logic-wsc-02.webp",
+      "dark": "assets/hub_art/dark/logic-wsc-02.webp"
+    },
+    "/games/sudoku-creasing": {
+      "light": "assets/hub_art/light/logic-wsc-03.webp",
+      "dark": "assets/hub_art/dark/logic-wsc-03.webp"
+    },
+    "/games/sudoku-alternating-stripes": {
+      "light": "assets/hub_art/light/logic-wsc-04.webp",
+      "dark": "assets/hub_art/dark/logic-wsc-04.webp"
+    },
+    "/games/sudoku-clone": {
+      "light": "assets/hub_art/light/logic-wsc-05-clone.webp",
+      "dark": "assets/hub_art/dark/logic-wsc-05-clone.webp"
+    },
+    "/games/sudoku-anti-clone": {
+      "light": "assets/hub_art/light/logic-wsc-05-anti.webp",
+      "dark": "assets/hub_art/dark/logic-wsc-05-anti.webp"
+    },
+    "/games/word-connections": {
+      "light": "assets/hub_art/light/logic-028.webp",
+      "dark": "assets/hub_art/dark/logic-028.webp"
+    },
+    "/games/matchstick-math": {
+      "light": "assets/hub_art/light/logic-010.webp",
+      "dark": "assets/hub_art/dark/logic-010.webp"
+    },
+    "/games/number-triplets": {
+      "light": "assets/hub_art/light/logic-088.webp",
+      "dark": "assets/hub_art/dark/logic-088.webp"
+    },
+    "/games/logical-fleet": {
+      "light": "assets/hub_art/light/logic-002.webp",
+      "dark": "assets/hub_art/dark/logic-002.webp"
+    },
+    "/games/pentomino": {
+      "light": "assets/hub_art/light/logic-009.webp",
+      "dark": "assets/hub_art/dark/logic-009.webp"
+    },
+    "/games/card-layout": {
+      "light": "assets/hub_art/light/logic-084.webp",
+      "dark": "assets/hub_art/dark/logic-084.webp"
+    },
+    "/games/honeycomb-differences": {
+      "light": "assets/hub_art/light/logic-001.webp",
+      "dark": "assets/hub_art/dark/logic-001.webp"
+    },
+    "/games/product-search": {
+      "light": "assets/hub_art/light/logic-003.webp",
+      "dark": "assets/hub_art/dark/logic-003.webp"
+    },
+    "/games/abc-second": {
+      "light": "assets/hub_art/light/logic-004.webp",
+      "dark": "assets/hub_art/dark/logic-004.webp"
+    },
+    "/games/cross-sums": {
+      "light": "assets/hub_art/light/logic-012.webp",
+      "dark": "assets/hub_art/dark/logic-012.webp"
+    },
+    "/games/number-location": {
+      "light": "assets/hub_art/light/logic-015.webp",
+      "dark": "assets/hub_art/dark/logic-015.webp"
+    },
+    "/games/nurikabe": {
+      "light": "assets/hub_art/light/logic-016.webp",
+      "dark": "assets/hub_art/dark/logic-016.webp"
+    },
+    "/games/abc-diagonal": {
+      "light": "assets/hub_art/light/logic-027.webp",
+      "dark": "assets/hub_art/dark/logic-027.webp"
+    },
+    "/games/magic-edge-sums": {
+      "light": "assets/hub_art/light/logic-029.webp",
+      "dark": "assets/hub_art/dark/logic-029.webp"
+    },
+    "/games/square-differences": {
+      "light": "assets/hub_art/light/logic-046.webp",
+      "dark": "assets/hub_art/dark/logic-046.webp"
+    },
+    "/games/exact-differences": {
+      "light": "assets/hub_art/light/logic-050.webp",
+      "dark": "assets/hub_art/dark/logic-050.webp"
+    },
+    "/games/figure-differences": {
+      "light": "assets/hub_art/light/logic-058.webp",
+      "dark": "assets/hub_art/dark/logic-058.webp"
+    },
+    "/games/jigsaw-latin": {
+      "light": "assets/hub_art/light/logic-060.webp",
+      "dark": "assets/hub_art/dark/logic-060.webp"
+    },
+    "/games/street-map": {
+      "light": "assets/hub_art/light/logic-081.webp",
+      "dark": "assets/hub_art/dark/logic-081.webp"
+    },
+    "/games/abc-hexagon": {
+      "light": "assets/hub_art/light/logic-083.webp",
+      "dark": "assets/hub_art/dark/logic-083.webp"
+    },
+    "/games/letter-kakuro": {
+      "light": "assets/hub_art/light/logic-093.webp",
+      "dark": "assets/hub_art/dark/logic-093.webp"
+    },
+    "/games/grid-ribbons": {
+      "light": "assets/hub_art/light/logic-096.webp",
+      "dark": "assets/hub_art/dark/logic-096.webp"
+    },
+    "/games/rain-clouds": {
+      "light": "assets/hub_art/light/logic-105.webp",
+      "dark": "assets/hub_art/dark/logic-105.webp"
+    },
+    "/games/easy-sums": {
+      "light": "assets/hub_art/light/logic-113.webp",
+      "dark": "assets/hub_art/dark/logic-113.webp"
+    },
+    "/games/magic-pieces": {
+      "light": "assets/hub_art/light/logic-124.webp",
+      "dark": "assets/hub_art/dark/logic-124.webp"
+    },
+    "/games/hex-kakuro": {
+      "light": "assets/hub_art/light/logic-135.webp",
+      "dark": "assets/hub_art/dark/logic-135.webp"
     }
   }
 }

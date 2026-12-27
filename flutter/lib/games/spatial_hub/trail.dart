@@ -138,10 +138,8 @@ String _playlistAddress(PlaylistStep step) {
 }
 
 /// Одно и то же задание всегда даёт одну раскладку: `hashCode` этого не обещает.
-int _stableSeed(String id) => id.codeUnits.fold<int>(
-  7,
-  (hash, unit) => (hash * 31 + unit) & 0x7fffffff,
-);
+int _stableSeed(String id) =>
+    id.codeUnits.fold<int>(7, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
 
 _SpatialTask _parsePuzzleTask(Map<String, dynamic> row) {
   final route = row['route'] as String;
@@ -206,6 +204,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
   late final _entries = _loadEntries();
   TrailProfileScheduleController<_SpatialTask>? _schedule;
   AdaptiveTrailController? _adaptive;
+  bool _settingsCoverageComplete = false;
   late String? _group = widget.initialKind?.name;
   bool _opening = false;
   bool _editing = false;
@@ -258,17 +257,22 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
     ];
     String rosterRoute(_SpatialTask task) =>
         addedRoutes[task.id] ?? _game(task);
-    final playable = tasks.map(rosterRoute).toSet();
-    if (roster.uncoveredBy(playable).isEmpty &&
-        roster.routes.containsAll(playable)) {
+    final playable = roster.forPlayable(
+      tasks,
+      idOf: (task) => task.id,
+      routeOf: rosterRoute,
+      labelOf: (task) => task.title,
+    );
+    _settingsCoverageComplete = playable.complete;
+    if (tasks.isNotEmpty) {
       _schedule = TrailProfileScheduleController(
         store: TrailProfileScheduleStore(widget.state, hub: _host),
         profile: profile,
         catalog: tasks,
         idOf: (task) => task.id,
-        gameOf: (task) => roster.gameOf(rosterRoute(task))!,
-        games: roster.games,
-        defaultGames: roster.defaultGames,
+        gameOf: playable.gameOf,
+        games: playable.games,
+        defaultGames: playable.defaultGames,
         preferredFirst: '/games/mental-rotation',
         legacyReached: () => tasks
             .take(_lastReached(tasks, profile) + 1)
@@ -281,9 +285,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         profile: profile,
         hub: _host,
         taskIds: route.map((task) => task.id).toList(),
-        gameOf: (id) => roster.gameOf(
-          rosterRoute(_schedule!.catalog.firstWhere((task) => task.id == id)),
-        )!,
+        gameOf: playable.gameOfId,
         enabledGames: () => _schedule!.enabledGames,
       );
       await _adaptive!.load();
@@ -507,7 +509,9 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             index + 1: ?saved.stars[task.id],
         },
         busy: _opening || _editing,
-        onTrailSettings: schedule == null ? null : _editSchedule,
+        onTrailSettings: schedule == null || !_settingsCoverageComplete
+            ? null
+            : _editSchedule,
         skipAction: _adaptive == null || next < 0
             ? null
             : () => _skipCurrent(tasks, next),

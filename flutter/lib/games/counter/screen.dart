@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/puzzle_cover_art.dart';
+
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
@@ -26,6 +28,11 @@ import '../sum_mixed/target_display.dart';
 import '../../shell/swipe_select.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
+import 'growth_grid_screen.dart';
+import 'number_groups.dart';
+import 'number_groups_screen.dart';
+import 'number_star_screen.dart';
+import 'shooting_gallery_screen.dart';
 
 /// «Собери сумму» на общем каркасе: сетка чисел, сверху цель.
 ///
@@ -392,6 +399,28 @@ class _CounterScreenState extends State<CounterScreen>
         preview: previewCounterField(cfg, _ladder.level),
         rules: L.t('counterHint'),
         summary: '${cfg.gridSize}×${cfg.gridSize} · ${L.t('hud_trials')}: ${cfg.rounds} · ${countingRoundTime(cfg.roundLimitMs)}',
+        settings: [
+          OutlinedButton(
+            onPressed: () => NumberStarScreen.open(context),
+            child: PuzzleCoverLabel('037', NumberStarScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => ShootingGalleryScreen.open(context),
+            child: PuzzleCoverLabel('091', ShootingGalleryScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => GrowthGridScreen.open(context),
+            child: PuzzleCoverLabel('125', GrowthGridScreen.title),
+          ),
+          for (final layout in GroupLayout.values)
+            OutlinedButton(
+              onPressed: () => NumberGroupsScreen.open(context, layout),
+              child: PuzzleCoverLabel(
+                layout == GroupLayout.hexagons ? '064' : '082',
+                NumberGroupsScreen.title(layout),
+              ),
+            ),
+        ],
         onPick: (level) => setState(() => _ladder.selectForSetup(level)),
         onStart: () => setState(_reset),
         onLesson: () => openDemoLesson(context, title: L.t('suiteSum'), trials: _demoTrials()),

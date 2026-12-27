@@ -6,6 +6,16 @@ import '../../shell/standalone_game_homes.dart';
 import '../../shell/l10n.dart';
 import '../../shell/shared_state.dart';
 import 'groups.dart';
+import '../spatial_pyramid/screen.dart';
+import '../spatial_polyhedron/screen.dart';
+import '../spatial_clock/screen.dart';
+import '../spatial_cuts/screen.dart';
+import '../spatial_lamps/screen.dart';
+import '../spatial_points/screen.dart';
+import '../spatial_rings/screen.dart';
+import '../spatial_pinball/screen.dart';
+import '../spatial_vanes/screen.dart';
+import '../spatial_winds/screen.dart';
 import '../authored_trails/existing_cards.dart';
 
 /// Развилка «Пространство» использует общий [shared.HubScreen]: состав, сетка,
@@ -20,22 +30,114 @@ class SpatialHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => shared.HubScreen(
-        state: state,
-        hubRoute: '/games/spatial-hub',
-        icon: Icons.view_in_ar,
-        pinnedTrail: spatialTrailCard,
-        gradient: [
-          Theme.of(context).colorScheme.primary,
-          Theme.of(context).colorScheme.tertiary,
-        ],
-        isNative: HybridApp.native.containsKey,
-        onCardTap: onOpen,
-        modeGroups: spatialModeGroups,
-        modeHomes: true,
-        // The legacy callback only conveys a route, not a setup selection.
-        standaloneHomes: onOpen == null ? StandaloneGameHomes.spatial : const {},
-      );
+    state: state,
+    hubRoute: '/games/spatial-hub',
+    icon: Icons.view_in_ar,
+    pinnedTrail: spatialTrailCard,
+    gradient: [
+      Theme.of(context).colorScheme.primary,
+      Theme.of(context).colorScheme.tertiary,
+    ],
+    isNative: HybridApp.native.containsKey,
+    onCardTap: onOpen,
+    modeGroups: spatialModeGroups,
+    additionalCards: spatialDiogenGames,
+    modeHomes: true,
+    // The legacy callback only conveys a route, not a setup selection.
+    standaloneHomes: onOpen == null ? StandaloneGameHomes.spatial : const {},
+  );
 }
+
+const spatialDiogenGames = <shared.HubCard>[
+  shared.HubCard(
+    route: polyhedronFlyRoute,
+    icon: 'cube',
+    nameKey: 'spatialPolyhedronFly',
+    descKey: 'spatialPolyhedronFlyRules',
+    type: null,
+    levelKey: polyhedronFlyKey,
+  ),
+  shared.HubCard(
+    route: pyramidRoute,
+    icon: 'triangle',
+    nameKey: 'spatialPyramid',
+    descKey: 'spatialPyramidRules',
+    type: null,
+    levelKey: pyramidLevelKey,
+  ),
+  shared.HubCard(
+    route: weatherVanesRoute,
+    icon: 'flag',
+    nameKey: 'spatialWeatherVanes',
+    descKey: 'spatialWeatherVanesRules',
+    type: null,
+    levelKey: weatherVanesKey,
+  ),
+  shared.HubCard(
+    route: pinballRoute,
+    icon: 'radio-button-on',
+    nameKey: 'spatialPinball',
+    descKey: 'spatialPinballRules',
+    type: null,
+    levelKey: pinballLevelKey,
+  ),
+  shared.HubCard(
+    route: fiveRingsRoute,
+    icon: 'git-network',
+    nameKey: 'spatialFiveRings',
+    descKey: 'spatialFiveRingsRules',
+    type: null,
+    levelKey: fiveRingsKey,
+  ),
+  shared.HubCard(
+    route: fewestCutsRoute,
+    icon: 'cut',
+    nameKey: 'spatialCutFamily',
+    descKey: 'spatialFewestCutsRules',
+    type: null,
+    levelKey: fewestCutsLevelKey,
+  ),
+  shared.HubCard(
+    route: clockSectorsRoute,
+    icon: 'watch',
+    nameKey: 'spatialClockSectors',
+    descKey: 'spatialClockSectorsRules',
+    type: null,
+    levelKey: clockSectorsLevelKey,
+  ),
+  shared.HubCard(
+    route: fourWindsRoute,
+    icon: 'git-network',
+    nameKey: 'spatialFourWinds',
+    descKey: 'spatialFourWindsRules',
+    type: null,
+    levelKey: fourWindsLevelKey,
+  ),
+  shared.HubCard(
+    route: distancesRoute,
+    icon: 'git-network',
+    nameKey: 'spatialPointDistances',
+    descKey: 'spatialPointDistancesRules',
+    type: null,
+    levelKey: distancesLevelKey,
+  ),
+  shared.HubCard(
+    route: trianglesRoute,
+    icon: 'triangle',
+    nameKey: 'spatialPointTriangles',
+    descKey: 'spatialPointTrianglesRules',
+    type: null,
+    levelKey: trianglesLevelKey,
+  ),
+  shared.HubCard(
+    route: fourLampsRoute,
+    icon: 'bulb',
+    nameKey: 'spatialFourLamps',
+    descKey: 'spatialFourLampsRules',
+    type: null,
+    levelKey: fourLampsLevelKey,
+  ),
+];
 
 /// Исходная карточка развилки для проверки совместимости маршрутов.
 class HubCard {

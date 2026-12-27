@@ -37,6 +37,7 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/kids-find', nameKey: 'kidsFind', descKey: 'kidsFindDesc' },
   // MindLab «Подлодки» (submarinos/sea.py) — раздел «Поиск», задача c8a2783f.
   { route: '/games/submarines', nameKey: 'submarines', descKey: 'submarinesDesc' },
+  { route: '/games/logical-fleet', nameKey: 'logicalFleet', descKey: 'logicalFleetDesc' },
   // Второй режим «Найди признак» — «Кого не хватает» (раздел «Поиск», задача 664b414a).
   { route: '/games/monster-traits?mode=missing', nameKey: 'monsterMissing', descKey: 'monsterMissingDesc' },
   { route: '/games/roll-and-bank', nameKey: 'rollAndBank', descKey: 'rollAndBankDesc' },
@@ -51,12 +52,21 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/solitaire-chess', nameKey: 'solitaireChess', descKey: 'solitaireChessDesc' },
   // «Шахматы», новая игра 3 из 7 (задача 39ad8924): «Восемь ферзей» и «Обход конём» одним экраном.
   { route: '/games/knights-queens', nameKey: 'knightsQueens', descKey: 'knightsQueensDesc' },
+  { route: '/games/mobile-balance', nameKey: 'mobileBalance', descKey: 'mobileBalanceDesc' },
+  { route: '/games/matchstick-math', nameKey: 'matchstickMath', descKey: 'matchstickMathDesc' },
+  { route: '/games/number-triplets', nameKey: 'numberTriplets', descKey: 'numberTripletsDesc' },
   // «Судоку для малышей» (раздел «Судоку», #160; задача d87a4605): 4×4 и 6×6 со зверями — только натив.
   { route: '/games/sudoku?mode=junior', nameKey: 'sudokuJuniorTitle', descKey: 'sudokuSkinAnimals' },
   // «Косынка» (раздел «Сортировка», 19.12.2026): карточный пасьянс, экран только нативный.
+  { route: '/games/card-layout', nameKey: 'cardLayout', descKey: 'cardLayoutDesc' },
+  { route: '/games/pentomino', nameKey: 'pentomino', descKey: 'pentominoDesc' },
   { route: '/games/card-solitaire', nameKey: 'cardSolitaire', descKey: 'cardSolitaireDesc' },
   // «Расстановка» (раздел «Сортировка», 24.12.2026): экран только нативный.
   { route: '/games/cake-place', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
+  { route: '/games/counting-circles', nameKey: 'diogenCircles', descKey: 'diogenCirclesRule' },
+  { route: '/games/broken-calculator', nameKey: 'diogenCalculator', descKey: 'diogenCalculatorRule' },
+  { route: '/games/program-robot', nameKey: 'diogenRobot', descKey: 'diogenRobotRule' },
+  { route: '/games/rolling-maze', nameKey: 'diogenRollingMaze', descKey: 'diogenRollingMazeRule' },
 ];
 
 export const NATIVE_ONLY_ROUTES: readonly string[] = NATIVE_ONLY_GAMES.map((g) => g.route);

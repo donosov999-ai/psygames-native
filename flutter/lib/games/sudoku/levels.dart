@@ -425,34 +425,52 @@ List<List<int>>? solveGrid(
   String variant = 'none',
   BoardGeometry? geometry,
 }) {
-  final grid = [for (final row in puzzle) [...row]];
-  return _fill(grid, n, br, bc, variant, geometry) ? grid : null;
+  return solveGrids(puzzle, n, br, bc, variant: variant, geometry: geometry)
+      .firstOrNull;
 }
 
-bool _fill(List<List<int>> grid, int n, int br, int bc, String variant, BoardGeometry? geometry) {
+/// The same MRV search also enumerates solutions for uniqueness checks.
+Iterable<List<List<int>>> solveGrids(
+  List<List<int>> puzzle,
+  int n,
+  int br,
+  int bc, {
+  String variant = 'none',
+  BoardGeometry? geometry,
+}) sync* {
+  yield* _fill(
+    [for (final row in puzzle) [...row]], n, br, bc, variant, geometry,
+  );
+}
+
+Iterable<List<List<int>>> _fill(List<List<int>> grid, int n, int br, int bc,
+    String variant, BoardGeometry? geometry) sync* {
   var bestR = -1, bestC = -1, bestCount = n + 1;
   List<int>? bestCands;
   for (var r = 0; r < n; r++) {
     for (var c = 0; c < n; c++) {
       if (grid[r][c] != 0) continue;
-      final cands = <int>[];
-      for (var v = 1; v <= n; v++) {
-        if (isValid(grid, r, c, v, n, br, bc, variant: variant, geometry: geometry)) cands.add(v);
-      }
-      if (cands.length < bestCount) {
-        bestCount = cands.length;
+      final candidates = <int>[
+        for (var v = 1; v <= n; v++)
+          if (isValid(grid, r, c, v, n, br, bc, variant: variant, geometry: geometry))
+            v,
+      ];
+      if (candidates.length < bestCount) {
+        bestCount = candidates.length;
         bestR = r;
         bestC = c;
-        bestCands = cands;
-        if (bestCount == 0) return false;
+        bestCands = candidates;
+        if (bestCount == 0) return;
       }
     }
   }
-  if (bestR < 0) return true;   // пустых нет — решено
+  if (bestR < 0) {
+    yield [for (final row in grid) [...row]];
+    return;
+  }
   for (final v in bestCands!) {
     grid[bestR][bestC] = v;
-    if (_fill(grid, n, br, bc, variant, geometry)) return true;
+    yield* _fill(grid, n, br, bc, variant, geometry);
     grid[bestR][bestC] = 0;
   }
-  return false;
 }

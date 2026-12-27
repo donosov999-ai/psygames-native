@@ -37,10 +37,12 @@ class ModeBoard extends StatelessWidget {
     required this.height,
     this.onTap,
     this.help,
+    this.showZeroClues = false,
   });
 
   /// Помощники (`helpers.dart`); `null` — вид обычный.
   final SudokuBoardHelp? help;
+  final bool showZeroClues;
 
   final SideBoard board;
   final SideMode mode;
@@ -120,7 +122,7 @@ class ModeBoard extends StatelessWidget {
       height: cell,
       child: Center(
         child: Text(
-          value == null || value == 0 ? '' : '$value',
+          value == null || (value == 0 && !showZeroClues) ? '' : '$value',
           key: Key('clue_${row}_$col'),
           style: TextStyle(
             fontSize: cell * 0.42,

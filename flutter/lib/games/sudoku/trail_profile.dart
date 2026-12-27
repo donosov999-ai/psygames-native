@@ -35,20 +35,20 @@ class SudokuTrailProfile {
   String get profile => _profile;
   final String? _previous;
   final String _order;
-  final HubTrailRoster? roster;
+  final PlayableTrailRoster<SudokuTrailStep> roster;
   final TrailProfileScheduleState? settings;
 
-  bool get canConfigure => roster != null;
+  bool get canConfigure => roster.complete;
 
   /// Включённое до первого выбора игрока — и для шестерёнки, и для сборщика.
   Set<String> get defaultGames =>
-      TrailDefaultSettings.of(sudokuTrailCard.route).enabledGames ??
-      roster?.defaultGames ??
-      const {};
+      (TrailDefaultSettings.of(sudokuTrailCard.route).enabledGames ??
+              roster.defaultGames)
+          .intersection(roster.defaultGames);
 
   /// Включённое сейчас: выбор игрока, без него — [defaultGames].
   Set<String> get enabledGames {
-    final own = settings?.selectedGames?.intersection(roster?.routes ?? const {});
+    final own = settings?.selectedGames?.intersection(roster.defaultGames);
     return own == null || own.isEmpty ? defaultGames : own;
   }
 
@@ -56,7 +56,7 @@ class SudokuTrailProfile {
     SharedState state,
     TrailProfileScheduleState next,
   ) async {
-    if (roster == null || !await remember(state)) return false;
+    if (!canConfigure || !await remember(state)) return false;
     final store = TrailProfileScheduleStore(state, hub: sudokuTrailCard.route);
     return store.save(_profile, next);
   }
@@ -122,12 +122,10 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     trailRoute: sudokuTrailCard.route,
     additional: const [classicalSudokuCard],
   );
-  Set<String> coveredBy(SudokuTrailPlan plan) => {
-    for (final step in plan.steps)
+  String rosterRoute(SudokuTrailStep step) =>
       step.route == SudokuTrailPlan.sudoku
-          ? classicalSudokuCard.route
-          : step.route,
-  };
+      ? classicalSudokuCard.route
+      : step.route;
   authored = authored.withPlaylist([
     // Уровень, который раздел уже рассмотрел и оставил вне тропы, сам не возвращается:
     // у «Палаток» и ещё семи головоломок здесь свои шесть полей вместо ступеней игры.
@@ -145,16 +143,10 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     ]))
       SudokuTrailStep(step.route, step.level),
   ]);
-  final covered = coveredBy(authored);
-  final complete =
-      roster.routes.length == covered.length &&
-      roster.uncoveredBy(covered).isEmpty;
-  final settings = complete
-      ? TrailProfileScheduleStore(
-          state,
-          hub: sudokuTrailCard.route,
-        ).read(profile)
-      : null;
+  final settings = TrailProfileScheduleStore(
+    state,
+    hub: sudokuTrailCard.route,
+  ).read(profile);
   final order = authored.orderForProfile(
     previousOrder: previous,
     reached: reached,
@@ -174,7 +166,12 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     profile,
     saved,
     encoded,
-    complete ? roster : null,
+    roster.forPlayable(
+      [...authored.steps, ...order],
+      idOf: (step) => step.taskId,
+      routeOf: rosterRoute,
+      labelOf: (step) => roster.labelOf(rosterRoute(step)) ?? rosterRoute(step),
+    ),
     settings,
   );
 }

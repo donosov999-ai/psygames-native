@@ -8,6 +8,9 @@ import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
 import 'package:psygames_flutter/games/number_run/readout.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
+import 'package:psygames_flutter/games/puzzles/engine.dart';
+import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap, HubModeResume;
@@ -84,11 +87,14 @@ void main() {
                   w.key is ValueKey<String> &&
                   (w.key as ValueKey<String>).value.startsWith('hub-card-'),
             ),
-            findsNWidgets(const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true) ? 8 : 7), // и «3D-забеги»
+            findsNWidgets(const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true) ? 12 : 11),
           );
           for (final other in [
             '/games/counter',
             '/games/number-run',
+            '/games/mobile-balance',
+            '/games/matchstick-math',
+            '/games/number-triplets',
             '/games/math-slider',
             '/games/pattern',
             '/games/puzzles?mode=Mines',
@@ -404,15 +410,33 @@ void main() {
       await load(t);
       final card = find.byKey(Key('hub-card-$route'));
       expect(card, findsOneWidget, reason: route);
-      if (modes[i] == 'Pattern' || modes[i] == 'Mosaic') {
-        final storedLevel = modes[i] == 'Pattern' ? 5 : 3;
-        expect(find.descendant(of: card, matching: find.text('ур. $storedLevel')), findsOneWidget);
+      if (modes[i] == 'Mosaic') {
+        expect(
+          find.descendant(of: card, matching: find.text('ур. 3')),
+          findsOneWidget,
+        );
       }
       await t.ensureVisible(card);
       await t.pumpAndSettle();
       await t.tap(card);
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('hub-mode-home-start')));
+      if (modes[i] == 'Pattern') {
+        // Group tiles show the number of modes. The selected mode, not the
+        // group tile, displays its level on the current unified map.
+        final map = (await t.runAsync(() => loadPuzzleOneMap('Pattern')))!;
+        final displayedLevel = map.isEmpty
+            ? 5
+            : PuzzleMapStore(state, PuzzleModes.all['Pattern']!, map)
+                .positionOf(size: false, level: 5);
+        final mode = find.byKey(Key('hub-mode-$route'));
+        expect(
+          find.descendant(of: mode, matching: find.text('ур. $displayedLevel')),
+          findsOneWidget,
+        );
+      }
+      final groupedStart = find.byKey(const Key('hub-mode-play'));
+      await t.tap(groupedStart.evaluate().isNotEmpty
+          ? groupedStart : find.byKey(const Key('hub-mode-home-start')));
       await t.pumpAndSettle();
       expect((await picked)?.route, route);
       final direct = HybridApp.native[HybridApp.routeOf(route)]!(state) as PuzzlesScreen;

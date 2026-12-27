@@ -3,6 +3,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/puzzle_cover_art.dart';
+
+import '../chess_diogen/board.dart';
+import '../chess_diogen/screen.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
 import '../chess_common/trail_tape.dart';
@@ -459,6 +463,18 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!GamePreset.autostart && !GamePreset.isTransit)
+            OutlinedButton(
+              key: const Key('chess-diogen-knight'),
+              onPressed: () => openChessDiogen(context, widget.state, ChessDiogen.knight),
+              child: PuzzleCoverLabel('018', chessDiogenTitle(ChessDiogen.knight)),
+            ),
+          if (!GamePreset.autostart && !GamePreset.isTransit)
+            OutlinedButton(
+              key: const Key('chess-diogen-queens'),
+              onPressed: () => openChessDiogen(context, widget.state, ChessDiogen.queens),
+              child: PuzzleCoverLabel('071', chessDiogenTitle(ChessDiogen.queens)),
+            ),
           if (home)
             GameSetupLead.ranked(
               slug: 'knights-queens', icon: Icons.grid_on, ladder: _ladder,

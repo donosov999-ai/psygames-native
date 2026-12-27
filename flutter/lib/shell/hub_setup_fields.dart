@@ -10,6 +10,8 @@ import '../games/cake_place/model.dart';
 import '../games/cake_sort/board.dart';
 import '../games/cake_sort/level_bank.dart';
 import '../games/card_solitaire/klondike.dart';
+import '../games/card_layout/screen.dart' show CardLayoutPreview;
+import '../games/pentomino/screen.dart' show PentominoPreview;
 import '../games/card_solitaire/screen.dart' show KlondikeBoard, KlondikeSeeds;
 import '../games/dots_connect/board.dart';
 import '../games/dots_connect/level_bank.dart';
@@ -87,6 +89,10 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
           ),
         ),
       );
+    case '/games/card-layout':
+      return (lastLevel: 1, board: (_) => const CardLayoutPreview());
+    case '/games/pentomino':
+      return (lastLevel: 1, board: (_) => const PentominoPreview());
     case '/games/card-solitaire':
       final seeds = await KlondikeSeeds.load();
       return (

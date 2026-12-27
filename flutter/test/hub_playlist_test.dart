@@ -4,12 +4,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/attention_trail/inventory.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_lab/board.dart';
+import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart';
@@ -59,6 +61,7 @@ Future<Set<String>> _hubRoutes(SharedState state, String hub) async =>
       modeGroups: switch (hub) {
         '/games/spatial-hub' => spatialModeGroups,
         '/games/counting-hub' => countingModeGroups,
+        '/games/sorting-hub' => sortingCourseGroups,
         _ => const <HubModeGroup>[],
       },
     )).routes;
@@ -188,14 +191,12 @@ void main() {
         })}\n',
       );
     }
-    final saved =
-        ((jsonDecode(file.readAsStringSync()) as Map)['games'] as Map)
-            .cast<String, int?>();
-    expect(
-      saved.keys.toSet(),
-      {...measured.keys, ...unmeasured},
-      reason: 'WRITE=1 flutter test test/hub_playlist_test.dart',
-    );
+    final saved = ((jsonDecode(file.readAsStringSync()) as Map)['games'] as Map)
+        .cast<String, int?>();
+    expect(saved.keys.toSet(), {
+      ...measured.keys,
+      ...unmeasured,
+    }, reason: 'WRITE=1 flutter test test/hub_playlist_test.dart');
     expect(
       {for (final route in measured.keys) route: saved[route]},
       measured,
@@ -211,20 +212,26 @@ void main() {
         ? '/games/hanoi'
         : '/games/one-line';
 
-    void addToHub(WidgetTester tester, String hub) {
+    void addToHub(WidgetTester tester, String hub, {bool unplayable = false}) {
       final data =
           jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map;
       final hubs = data['hubs'] as Map;
       final card = hubs.values
           .expand((cards) => cards as List)
           .firstWhere((card) => (card as Map)['route'] == guestOf(hub));
-      (hubs[hub] as List).add(card);
+      (hubs[hub] as List).add(
+        unplayable
+            ? {...(card as Map), 'route': '/games/catalogue-draft-no-ladder'}
+            : card,
+      );
       final patched = utf8.encode(jsonEncode(data));
       tester.binding.defaultBinaryMessenger.setMockMessageHandler(
         'flutter/assets',
         (message) async {
           final key = utf8.decode(message!.buffer.asUint8List());
-          final file = File(key == 'assets/hubs.json' ? '' : 'build/unit_test_assets/$key');
+          final file = File(
+            key == 'assets/hubs.json' ? '' : 'build/unit_test_assets/$key',
+          );
           return ByteData.sublistView(
             key == 'assets/hubs.json'
                 ? Uint8List.fromList(patched)
@@ -268,7 +275,11 @@ void main() {
           await tester.pump();
         }
         final setup = tester.widget<HubTrailSetup>(find.byType(HubTrailSetup));
-        expect(setup.onTrailSettings, isNotNull, reason: 'настройки отключились');
+        expect(
+          setup.onTrailSettings,
+          isNotNull,
+          reason: 'настройки отключились',
+        );
         final guests = [
           for (var n = 1; n <= setup.last; n++)
             if (Uri.parse(setup.previewAt!(n)!.route).path == guestOf(hub)) n,
@@ -292,13 +303,80 @@ void main() {
         contains(guestOf('/games/sudoku-hub')),
       );
     });
+
+    for (final (hub, route) in [
+      ('/games/span', '/games/span-trail'),
+      ('/games/attention-conflict', '/games/attention-trail'),
+      ('/games/spatial-hub', '/games/spatial-trail'),
+    ]) {
+      testWidgets('$hub: one missing guest cannot disable the live trail', (
+        t,
+      ) async {
+        final resolver = LevelTransition.resolve;
+        LevelTransition.resolve = (url) =>
+            HybridApp.native[HybridApp.routeOf(url)];
+        addTearDown(() => LevelTransition.resolve = resolver);
+        addToHub(t, hub, unplayable: true);
+        final state = (await t.runAsync(_state))!;
+        await t.pumpWidget(MaterialApp(home: HybridApp.native[route]!(state)));
+        for (
+          var i = 0;
+          i < 100 && find.byType(HubTrailSetup).evaluate().isEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 15)),
+          );
+          await t.pump();
+        }
+        final setup = t.widget<HubTrailSetup>(find.byType(HubTrailSetup));
+        expect(
+          setup.onTrailSettings,
+          isNull,
+          reason: 'editor coverage is incomplete',
+        );
+        expect(
+          setup.skipAction,
+          isNotNull,
+          reason: 'the live trail still supports skipping',
+        );
+        expect(
+          setup.previewAt!(1)?.route,
+          isNot('/games/catalogue-draft-no-ladder'),
+        );
+      });
+    }
+
+    testWidgets(
+      'Sudoku retains its live roster when one catalogue draft is absent',
+      (t) async {
+        final resolver = LevelTransition.resolve;
+        LevelTransition.resolve = (url) =>
+            HybridApp.native[HybridApp.routeOf(url)];
+        addTearDown(() => LevelTransition.resolve = resolver);
+        addToHub(t, '/games/sudoku-hub', unplayable: true);
+        final state = (await t.runAsync(_state))!;
+        final profile = (await t.runAsync(
+          () async => openSudokuTrail(state, await SudokuLevels.load()),
+        ))!;
+        expect(profile.canConfigure, isFalse);
+        expect(profile.roster.routes, contains(classicalSudokuCard.route));
+        expect(
+          profile.roster.routes,
+          isNot(contains('/games/catalogue-draft-no-ladder')),
+        );
+        expect(profile.enabledGames, contains(classicalSudokuCard.route));
+        expect(profile.levels.lastStep, greaterThan(90));
+      },
+    );
   });
 
   // Жалоба Дениса 25.12.2026: «всё ещё вручную это всё». Новая игра приходила сама, а новый
   // уровень игры, которая в тропе уже есть, — нет.
   group('у игры прибавился уровень — тропа берёт его сама', () {
-    final saved = (jsonDecode(File(HubPlaylist.asset).readAsStringSync())
-        as Map)['games'] as Map;
+    final saved =
+        (jsonDecode(File(HubPlaylist.asset).readAsStringSync()) as Map)['games']
+            as Map;
     final grown = {
       for (final MapEntry(:key, :value) in saved.entries)
         // Запас в три уровня: у «Карты» подобранных заданий на два больше, чем ступеней.
@@ -327,7 +405,9 @@ void main() {
     }
 
     // Игры, включённые в «Словах» только по выбору игрока, в карту по умолчанию не входят.
-    const optional = {'/games/words-hub': {'/games/story-recall'}};
+    const optional = {
+      '/games/words-hub': {'/games/story-recall'},
+    };
 
     for (final MapEntry(key: hub, value: trail) in trailOfHub.entries) {
       testWidgets(hub, (tester) async {
@@ -350,7 +430,11 @@ void main() {
           await tester.pump();
         }
         final setup = tester.widget<HubTrailSetup>(find.byType(HubTrailSetup));
-        expect(setup.onTrailSettings, isNotNull, reason: 'настройки отключились');
+        expect(
+          setup.onTrailSettings,
+          isNotNull,
+          reason: 'настройки отключились',
+        );
         final ids = [
           for (var n = 1; n <= setup.last; n++) setup.previewAt!(n)!.taskId,
         ];
@@ -398,8 +482,7 @@ void main() {
         if (last == null) continue;
         expect(
           order.where(
-            (row) =>
-                (row as Map)['game'] == route && row['gameLevel'] == last,
+            (row) => (row as Map)['game'] == route && row['gameLevel'] == last,
           ),
           hasLength(1),
           reason: '$route: уровень $last не дошёл до тропы',
@@ -426,9 +509,9 @@ void main() {
       added: 58,
       seed: (List<String> ids) => {
         'psygames_span_grid_trail_level___shared__': '${ids.length + 1}',
-        'psygames_span_grid_trail_stars___shared__': jsonEncode(
-          {for (var n = 1; n <= ids.length; n++) '$n': 3},
-        ),
+        'psygames_span_grid_trail_stars___shared__': jsonEncode({
+          for (var n = 1; n <= ids.length; n++) '$n': 3,
+        }),
       },
     ),
   ]) {
@@ -462,10 +545,15 @@ void main() {
         for (var n = 1; n <= setup.last; n++) setup.previewAt!(n)!.taskId,
       ];
       final fresh = idsOf(await open());
-      expect(
-        fresh.where((id) => id.startsWith('playlist/')),
-        hasLength(added),
-      );
+      final isNew = fresh
+          .where((id) => id.startsWith('playlist/'))
+          .where(
+            (id) =>
+                hub != '/games/spatial-hub' ||
+                id.startsWith('playlist/v1/games/spatial-lab?'),
+          )
+          .toList();
+      expect(isNew, hasLength(added));
 
       // Прошлая версия знала только подобранные задания; пройдены первые сорок.
       final list = jsonDecode(
@@ -476,8 +564,9 @@ void main() {
         ).readAsStringSync(),
       );
       final old = [
-        for (final row
-            in ((list is Map ? list['steps'] : list) as List).take(40))
+        for (final row in ((list is Map ? list['steps'] : list) as List).take(
+          40,
+        ))
           (row as Map)['id'] as String,
       ];
       SharedPreferences.setMockInitialValues({
@@ -493,7 +582,6 @@ void main() {
 
       // Настоящий вход в первый и в последний из новых уровней: открылся он сам,
       // а не первая ступень и не чужой режим.
-      final isNew = fresh.where((id) => id.startsWith('playlist/')).toList();
       for (final id in [isNew.first, isNew.last]) {
         final before = fresh.take(fresh.indexOf(id)).toList();
         SharedPreferences.setMockInitialValues({
@@ -584,18 +672,29 @@ void main() {
         '${mode.name}:${mode == LabMode.twiddle && twiddleLevels[level - 1].liveColour}:'
         '${task.initial.cells.map((c) => '${c.id}.${c.turns}.${c.mask}').join('|')}',
       );
-      expect(fresh || !isNew, isTrue, reason: '${step.taskId}: поле уже встречалось');
+      expect(
+        fresh || !isNew,
+        isTrue,
+        reason: '${step.taskId}: поле уже встречалось',
+      );
     }
     expect(added, 160);
   });
 
   test('недостающий уровень приходит в каждый играемый режим игры', () {
-    LevelTransition.resolve = (_) => (_) => const SizedBox();
+    LevelTransition.resolve = (_) =>
+        (_) => const SizedBox();
     HubCard card(String route) => HubCard(
-      route: route, icon: 'apps', nameKey: route, descKey: '', type: null,
+      route: route,
+      icon: 'apps',
+      nameKey: route,
+      descKey: '',
+      type: null,
     );
     final roster = HubTrailRoster([
-      card('/games/a'), card('/games/open'), card('/games/new'),
+      card('/games/a'),
+      card('/games/open'),
+      card('/games/new'),
     ], trailRoute: '');
     final playlist = HubPlaylist.decode(
       jsonEncode({
@@ -653,7 +752,11 @@ void main() {
           ),
         ),
       );
-      for (var i = 0; i < 100 && find.byType(HubTrailSetup).evaluate().isEmpty; i++) {
+      for (
+        var i = 0;
+        i < 100 && find.byType(HubTrailSetup).evaluate().isEmpty;
+        i++
+      ) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
@@ -665,7 +768,8 @@ void main() {
     testWidgets('игра и режим без заданий получают шаги, настройки работают', (
       tester,
     ) async {
-      LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
       final state = (await tester.runAsync(_state))!;
       const added = {'/games/find-move', '/games/puzzles?mode=Pegs'};
       final setup = await open(tester, state, added);
@@ -675,7 +779,10 @@ void main() {
       final playlist = (await tester.runAsync(HubPlaylist.load))!;
       for (final route in added) {
         expect(
-          ids.whereType<String>().where((id) => id.startsWith('playlist/v1$route/')).length,
+          ids
+              .whereType<String>()
+              .where((id) => id.startsWith('playlist/v1$route/'))
+              .length,
           playlist.levelsOf(route).length,
           reason: route,
         );
@@ -685,9 +792,11 @@ void main() {
     });
 
     testWidgets('пройденное и текущее место не двигаются', (tester) async {
-      LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
       final state = (await tester.runAsync(_state))!;
-      final routes = (await tester.runAsync(() => _hubRoutes(state, hub)))!.toList();
+      final routes = (await tester.runAsync(() => _hubRoutes(state, hub)))!
+          .toList();
       // Игрок прошёл две первые ступени прежней тропы.
       await tester.runAsync(
         () => state.set(
@@ -700,13 +809,19 @@ void main() {
       expect(setup.current, 3);
     });
 
-    test('новый уровень прибавляет шаг, новая игра видна без записи в файле', () {
-      HubPlaylist of(int last) => HubPlaylist.decode(
-        jsonEncode({'version': 1, 'games': {'/games/a': last}}),
-      );
-      expect(of(5).levelsOf('/games/a'), [1, 2, 3, 4, 5]);
-      expect(of(6).levelsOf('/games/a').last, 6);
-      expect(of(5).levelsOf('/games/new'), hasLength(HubPlaylist.openLevels));
-    });
+    test(
+      'новый уровень прибавляет шаг, новая игра видна без записи в файле',
+      () {
+        HubPlaylist of(int last) => HubPlaylist.decode(
+          jsonEncode({
+            'version': 1,
+            'games': {'/games/a': last},
+          }),
+        );
+        expect(of(5).levelsOf('/games/a'), [1, 2, 3, 4, 5]);
+        expect(of(6).levelsOf('/games/a').last, 6);
+        expect(of(5).levelsOf('/games/new'), hasLength(HubPlaylist.openLevels));
+      },
+    );
   });
 }

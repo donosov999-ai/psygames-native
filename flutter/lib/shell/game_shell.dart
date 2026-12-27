@@ -26,6 +26,7 @@ import 'level_access.dart';
 import 'level_map.dart';
 import 'restart_scope.dart';
 import 'game_preset.dart';
+import 'puzzle_cover_art.dart';
 import 'warmup_owner.dart';
 import 'warmup_progress.dart';
 import 'warmup_step_bridge.dart';
@@ -1083,11 +1084,14 @@ class _PauseScreen extends StatelessWidget {
     final f = frame;
     if (f != null) return Theme(data: f, child: Builder(builder: _aurora));
     final scheme = Theme.of(context).colorScheme;
-    Widget button(String label, IconData icon, VoidCallback onTap, {bool primary = false, Key? key}) {
+    Widget button(String label, IconData icon, VoidCallback onTap, {bool primary = false, Key? key, String? coverId}) {
       final child = Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 22, color: primary ? scheme.onPrimary : scheme.onSurface),
+          if (coverId != null)
+            PuzzleCover(coverId)
+          else
+            Icon(icon, size: 22, color: primary ? scheme.onPrimary : scheme.onSurface),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -1183,7 +1187,7 @@ class _PauseScreen extends StatelessWidget {
                         button(a.label, a.icon, () {
                           Navigator.of(context).pop();
                           a.onPressed();
-                        }, key: a.key),
+                        }, key: a.key, coverId: a.coverId),
                       // Шаг назад: туда, откуда пришли, — в развилку раздела.
                       button(L.t('pauseExitGame'), Icons.exit_to_app, () {
                         Navigator.of(context).pop();
@@ -1258,7 +1262,7 @@ extension on _PauseScreen {
           ]),
         );
 
-    Widget row(String title, IconData icon, VoidCallback onTap, {Key? key}) => Padding(
+    Widget row(String title, IconData icon, VoidCallback onTap, {Key? key, String? coverId}) => Padding(
           padding: const EdgeInsets.only(top: gap),
           child: pressable(
             key: key,
@@ -1268,7 +1272,10 @@ extension on _PauseScreen {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
-                Icon(icon, size: 28, color: p.text),
+                if (coverId != null)
+                  PuzzleCover(coverId, size: 34)
+                else
+                  Icon(icon, size: 28, color: p.text),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(title,
@@ -1306,7 +1313,8 @@ extension on _PauseScreen {
                   ]),
                 )
             else
-              for (final a in group) row(a.label, a.icon, () => leaveWith(a.onPressed), key: a.key),
+              for (final a in group)
+                row(a.label, a.icon, () => leaveWith(a.onPressed), key: a.key, coverId: a.coverId),
         ];
 
     return Scaffold(
@@ -1614,12 +1622,13 @@ class _AuroraPauseRulesState extends State<_AuroraPauseRules> {
 }
 
 class PauseAction {
-  const PauseAction({required this.label, required this.icon, required this.onPressed, this.group, this.key});
+  const PauseAction({required this.label, required this.icon, required this.onPressed, this.group, this.key, this.coverId});
   final String label;
 
   /// Ключ строки в паузе — для проб (например, `game-lesson` в полном экране).
   final Key? key;
   final IconData icon;
+  final String? coverId;
   final VoidCallback onPressed;
 
   /// Смысловая группа в паузе «Авроры»: `levels` — панель «Уровни · Сложность» (уровни, генератор,

@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/navigator/types.dart';
 import 'package:psygames_flutter/games/one_line/board.dart';
 import 'package:psygames_flutter/games/one_line/model.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
+import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/traffic_jam/model.dart';
@@ -20,6 +21,7 @@ import 'package:psygames_flutter/games/traffic_jam/screen.dart';
 import 'package:psygames_flutter/games/trail_making/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/hub_trail_setup.dart';
+import 'package:psygames_flutter/shell/trail/hub_roster.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
@@ -121,13 +123,22 @@ void main() {
       final games = (list.childrenDelegate as SliverChildListDelegate).children
           .whereType<CheckboxListTile>()
           .toList();
-      expect(games, hasLength(27));
+      final roster = await t.runAsync(() => HubTrailRoster.forHub(
+        state: state,
+        hubRoute: '/games/spatial-hub',
+        trailRoute: '/games/spatial-trail',
+        modeGroups: spatialModeGroups,
+      ));
+      expect(games.map((game) => game.key).toSet(), {
+        for (final game in roster!.games) ValueKey('trail-settings-game-${game.id}'),
+      });
       expect(games.every((game) => game.value == true), isTrue);
       expect(
         games.map((game) => game.key),
         containsAll(const [
           ValueKey('trail-settings-game-/games/spatial-lab?mode=netslide'),
           ValueKey('trail-settings-game-/games/spatial-lab?mode=sixteen'),
+          ValueKey('trail-settings-game-/games/spatial-prime-snakes'),
         ]),
       );
       await t.enterText(cadence, '2');

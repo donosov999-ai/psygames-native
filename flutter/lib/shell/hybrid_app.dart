@@ -16,6 +16,11 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'feedback_shot_upload.dart';
 
 import '../games/corsi/screen.dart';
+import '../games/puzzles/gardens.dart';
+import '../games/puzzles/screen.dart';
+import '../games/diogen/game.dart';
+import '../games/diogen/logic_game.dart';
+import '../games/diogen/screen.dart';
 import '../games/n_back/screen.dart';
 import '../games/find_move/screen.dart';
 import '../games/knights_queens/screen.dart';
@@ -45,8 +50,15 @@ import '../games/dots_connect/screen.dart';
 import '../games/memory_matrix/screen.dart';
 import '../games/stroop/screen.dart';
 import '../games/submarines/screen.dart';
+import '../games/logical_fleet/screen.dart';
 import '../games/one_line/screen.dart';
 import '../games/anagrams/screen.dart';
+import '../games/anagrams/links/screen.dart';
+import '../games/anagrams/letter_grids/model.dart';
+import '../games/anagrams/letter_grids/screen.dart';
+import '../games/word_connections/screen.dart';
+import '../games/word_puzzles/locale.dart';
+import '../games/semantic_sort/odd_word.dart';
 import '../games/anagrams/course/model.dart' show AnagramCourseKind;
 import '../games/anagrams/course/screen.dart';
 import '../games/anagrams/hub_group.dart';
@@ -62,6 +74,8 @@ import '../games/cake_sort/board.dart' show CakeSkin;
 import '../games/cake_place/screen.dart';
 import '../games/cake_sort/screen.dart';
 import '../games/hanoi/screen.dart';
+import '../games/card_layout/screen.dart';
+import '../games/pentomino/screen.dart';
 import '../games/tower_london/screen.dart';
 import '../games/animal_queue/screen.dart';
 import '../games/kids_find/screen.dart';
@@ -77,21 +91,55 @@ import '../games/roll_and_bank/screen.dart';
 import '../games/hidden_character/screen.dart';
 import '../games/sort_tubes/screen.dart';
 import '../games/mental_rotation/screen.dart';
+import '../games/navigator/cardinal_routes.dart';
+import '../games/navigator/dice_route.dart';
+import '../games/navigator/hex_routes.dart';
+import '../games/navigator/jump_sums.dart';
 import '../games/navigator/screen.dart';
 import '../games/trail_making/screen.dart';
 import '../games/samurai/screen.dart';
+import '../games/cube_route/screen.dart';
+import '../games/flip/switch_panel.dart';
 import '../games/spatial_hub/screen.dart' hide HubCard;
 import '../games/spatial_hub/trail.dart';
+import '../games/spatial_lab/hex_arrows.dart';
 import '../games/spatial_lab/screen.dart';
+import '../games/spatial_lab/tile_variants.dart';
+import '../games/spatial_clock/screen.dart';
+import '../games/spatial_cuts/grid_cuts.dart';
+import '../games/spatial_cuts/screen.dart';
+import '../games/spatial_cuts/hex_reassembly.dart';
+import '../games/spatial_cuts/digit_reassembly.dart';
+import '../games/spatial_cuts/triangular_cuts.dart';
+import '../games/spatial_cuts/triangular_screen.dart';
+import '../games/spatial_lamps/screen.dart';
+import '../games/spatial_points/screen.dart';
+import '../games/spatial_rings/screen.dart';
+import '../games/spatial_pinball/screen.dart';
+import '../games/spatial_vanes/screen.dart';
+import '../games/spatial_pyramid/screen.dart';
+import '../games/spatial_polyhedron/screen.dart';
+import '../games/spatial_prime_snakes/screen.dart';
+import '../games/spatial_arrow_loop/screen.dart';
+import '../games/spatial_cuboid_snakes/screen.dart';
+import '../games/spatial_winds/screen.dart';
+import '../games/spatial_snakes/screen.dart';
+import '../games/spatial_hex_loops/screen.dart';
+import '../games/spatial_loop_editor/screen.dart';
+import '../games/spatial_symmetry/screen.dart';
+import '../games/spatial_unique_route/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
 import '../games/sudoku/towers_rule_example.dart';
 import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
 import '../games/mahjong/screen.dart';
+import '../games/matchstick_math/screen.dart';
+import '../games/mobile_balance/screen.dart';
 import '../games/math_slider/screen.dart';
 import '../games/math_sprint/screen.dart';
 import '../games/number_bonds/screen.dart';
+import '../games/number_triplets/screen.dart';
 import '../games/ospan/screen.dart';
 import '../games/sdmt/screen.dart';
 import '../games/counter/screen.dart';
@@ -202,6 +250,28 @@ const sudokuHubDetailKeys = <String>[
 
 /// ГИБРИД: снаружи Flutter, внутри — НЫНЕШНЕЕ ПРИЛОЖЕНИЕ ЦЕЛИКОМ.
 ///
+HubCard _diogenLogicCard(DiogenLogicGame game) => HubCard(
+  route: game.route,
+  icon: game.icon,
+  nameKey: game.nameKey,
+  descKey: game.ruleKey,
+  levelKey: game.gameId,
+  type: null,
+);
+
+Iterable<DiogenLogicGame> _diogenModes(String parent) =>
+    diogenLogicGames.where((game) => game.parent == parent);
+
+HubModeGroup _diogenLogicFamily(String title, String parent, {bool setup = false}) {
+  final children = _diogenModes(parent).toList();
+  return HubModeGroup(
+    title,
+    [parent, ...children.map((game) => game.route)],
+    extras: children.map(_diogenLogicCard).toList(),
+    nativeHomeRoutes: setup ? {parent} : const {},
+  );
+}
+
 /// 🔴 ПОЧЕМУ НЕ СВОЙ СПИСОК ИГР. Первый вариант пилота рисовал собственное меню
 /// из перенесённых игр. Для замеров этого хватало, но продукту не годится: у
 /// человека пропали бы главная, каталог, питомец, зарядки, статистика — всё, что
@@ -275,6 +345,25 @@ class HybridApp extends StatefulWidget {
 
   /// Игра перенесена → строится нативно. Ключ — путь маршрута веб-сборки.
   static Map<String, Widget Function(SharedState)> get native => {
+    for (final game in diogenLogicGames)
+      game.route: (s) => DiogenScreen.logic(state: s, game: game),
+    '/games/tent-pairs': (s) => DiogenScreen(state: s, game: DiogenGame.tentPairs),
+    '/games/colored-mines': (s) => DiogenScreen(state: s, game: DiogenGame.coloredMines),
+    '/games/tower-product': (s) => DiogenScreen(state: s, game: DiogenGame.towerProduct),
+    '/games/strip-magnets': (s) => DiogenScreen(state: s, game: DiogenGame.stripMagnets),
+    '/games/program-robot': (s) => DiogenScreen(state: s, game: DiogenGame.robot),
+    '/games/broken-calculator': (s) => DiogenScreen(state: s, game: DiogenGame.calculator),
+    '/games/rolling-maze': (s) => DiogenScreen(state: s, game: DiogenGame.rollingMaze),
+    '/games/counting-circles': (s) => DiogenScreen(state: s, game: DiogenGame.circles),
+    '/games/square-gardens': (s) =>
+        PuzzlesScreen(state: s, mode: 'Rectangles', gardens: gardensBoard),
+    '/games/tower-minimax': (s) => DiogenScreen(state: s, game: DiogenGame.minimax),
+    '/games/sudoku-creasing': (s) => DiogenScreen(state: s, game: DiogenGame.creasing),
+    '/games/sudoku-alternating-stripes': (s) => DiogenScreen(state: s, game: DiogenGame.stripe),
+    '/games/sudoku-flame-path': (s) => DiogenScreen(state: s, game: DiogenGame.flame),
+    '/games/sudoku-pinocchio': (s) => DiogenScreen(state: s, game: DiogenGame.pinocchio),
+    '/games/sudoku-clone': (s) => DiogenScreen(state: s, game: DiogenGame.clone),
+    '/games/sudoku-anti-clone': (s) => DiogenScreen(state: s, game: DiogenGame.antiClone),
     if (hubTrailsPreview)
       for (final trail in HubTrailKind.values) trail.route: trail.screen,
     spatialTrailCard.route: (s) => SpatialRotationTrail(
@@ -301,6 +390,13 @@ class HybridApp extends StatefulWidget {
     '/games/anagrams?course=foreign': (s) =>
         AnagramCourseScreen(state: s, kind: AnagramCourseKind.foreign),
     '/games/anagrams': (s) => AnagramsScreen(state: s),
+    '/games/semantic-sort?mode=odd-word': (s) => OddWordScreen(state: s),
+    '/games/word-connections': (s) => WordConnectionsScreen(state: s),
+    '/games/anagrams?mode=linked-grid': (s) =>
+        LetterGridScreen(state: s, mode: LetterGridMode.linked),
+    '/games/anagrams?mode=honeycomb': (s) =>
+        LetterGridScreen(state: s, mode: LetterGridMode.honeycomb),
+    '/games/anagrams?mode=links': (s) => WordLinksScreen(state: s),
     '/games/anagrams?mode=classic': (s) => AnagramsScreen(state: s),
     '/games/anagrams?mode=all': (s) => AllWordsScreen(state: s),
     '/games/anagrams?mode=cross': (s) => CrosswordScreen(state: s),
@@ -328,6 +424,9 @@ class HybridApp extends StatefulWidget {
     // со сверкой по живому экрану, партия — под прежним `eye_gym`.
     '/games/eye-gym': (s) => PauseScreen(state: s, flavor: PauseFlavor.eyeGym),
     '/games/mahjong': (s) => MahjongScreen(state: s),
+    '/games/matchstick-math': (_) => const MatchstickMathScreen(),
+    '/games/mobile-balance': (_) => const MobileBalanceScreen(),
+    numberTripletsRoute: (s) => NumberTripletsScreen(state: s),
     '/games/math-slider': (s) => MathSliderScreen(state: s),
     '/games/object-tracker': (s) => ObjectTrackerScreen(state: s),
     '/games/quick-count': (s) => QuickCountScreen(state: s),
@@ -437,17 +536,86 @@ class HybridApp extends StatefulWidget {
       state: s,
       hubRoute: '/games/sudoku-hub',
       pinnedTrail: sudokuTrailCard,
-      additionalCards: const [classicalSudokuCard],
+      additionalCards: [
+        classicalSudokuCard,
+        for (final game in diogenLogicGames)
+          if (game.parent == null) _diogenLogicCard(game),
+      ],
       absorbedRoutes: const {'/games/puzzles?mode=Solo'},
       icon: Icons.apps,
       gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
       isNative: native.containsKey,
       standaloneHomes: StandaloneGameHomes.sudoku,
       modeHomes: true,
-      modeGroups: const [
+      modeGroups: [
         HubModeGroup(
+          'sudokuClassicStandalone',
+          [
+            '/games/sudoku-classic', '/games/sudoku-creasing', '/games/sudoku-alternating-stripes',
+            '/games/sudoku-flame-path',
+            '/games/sudoku-pinocchio',
+            '/games/sudoku-clone',
+            '/games/sudoku-anti-clone',
+            ..._diogenModes('/games/sudoku-classic').map((game) => game.route),
+          ],
+          nativeHomeRoutes: const {'/games/sudoku-classic'},
+          extras: [
+            ..._diogenModes('/games/sudoku-classic').map(_diogenLogicCard),
+            const HubCard(route: '/games/sudoku-flame-path', icon: 'grid',
+                nameKey: 'diogenFlame', descKey: 'diogenFlameRule', type: null),
+            const HubCard(route: '/games/sudoku-pinocchio', icon: 'grid',
+                nameKey: 'diogenPinocchio', descKey: 'diogenPinocchioRule', type: null),
+            const HubCard(route: '/games/sudoku-clone', icon: 'grid',
+                nameKey: 'diogenClone', descKey: 'diogenCloneRule', type: null),
+            const HubCard(route: '/games/sudoku-anti-clone', icon: 'grid',
+                nameKey: 'diogenAntiClone', descKey: 'diogenAntiCloneRule', type: null),
+            const HubCard(route: '/games/sudoku-creasing', icon: 'grid',
+                nameKey: 'diogenCreasing', descKey: 'diogenCreasingRule', type: null),
+            const HubCard(route: '/games/sudoku-alternating-stripes', icon: 'grid',
+                nameKey: 'diogenStripe', descKey: 'diogenStripeRule', type: null),
+          ],
+        ),
+        const HubModeGroup(
+          'puzzlesRectangles', ['/games/puzzles?mode=Rectangles', '/games/square-gardens'],
+          nativeHomes: true,
+          extras: [
+            HubCard(route: '/games/square-gardens', icon: 'extension-puzzle',
+                nameKey: 'diogenGardens', descKey: 'diogenGardensRule',
+                levelKey: gardensGameId, type: null),
+          ],
+        ),
+        const HubModeGroup(
+          'puzzlesTents', ['/games/puzzles?mode=Tents', '/games/tent-pairs'],
+          nativeHomes: true,
+          extras: [
+            HubCard(route: '/games/tent-pairs', icon: 'extension-puzzle',
+                nameKey: 'diogenTentPairs', descKey: 'diogenTentPairsRule', type: null),
+          ],
+        ),
+        const HubModeGroup(
+          'puzzlesMagnets', ['/games/puzzles?mode=Magnets', '/games/strip-magnets'],
+          nativeHomes: true,
+          extras: [
+            HubCard(route: '/games/strip-magnets', icon: 'extension-puzzle',
+                nameKey: 'diogenStripMagnets', descKey: 'diogenStripMagnetsRule',
+                type: null),
+          ],
+        ),
+        const HubModeGroup(
           'sudokuTowersTitle',
-          ['/games/sudoku?mode=towers', '/games/puzzles?mode=Towers'],
+          [
+            '/games/sudoku?mode=towers',
+            '/games/puzzles?mode=Towers',
+            '/games/tower-product',
+            '/games/tower-minimax',
+          ],
+          extras: [
+            HubCard(route: '/games/tower-minimax', icon: 'business',
+                nameKey: 'diogenMinimax', descKey: 'diogenMinimaxRule', type: null),
+            HubCard(route: '/games/tower-product', icon: 'business',
+                nameKey: 'diogenTowerProduct', descKey: 'diogenTowerProductRule',
+                type: null),
+          ],
           nativeHomeRoutes: {'/games/sudoku?mode=towers'},
           modeDetails: {
             '/games/sudoku?mode=towers': 'sudokuHubDiffTowersNative',
@@ -460,13 +628,25 @@ class HybridApp extends StatefulWidget {
         ),
         HubModeGroup(
           'sudokuUnequalTitle',
-          ['/games/sudoku?mode=unequal', '/games/puzzles?mode=Unequal'],
-          nativeHomeRoutes: {'/games/sudoku?mode=unequal'},
-          modeDetails: {
+          [
+            '/games/sudoku?mode=unequal',
+            '/games/puzzles?mode=Unequal',
+            ..._diogenModes('/games/sudoku?mode=unequal').map((game) => game.route),
+          ],
+          extras: _diogenModes('/games/sudoku?mode=unequal').map(_diogenLogicCard).toList(),
+          nativeHomeRoutes: const {'/games/sudoku?mode=unequal'},
+          modeDetails: const {
             '/games/sudoku?mode=unequal': 'sudokuHubDiffUnequalNative',
             '/games/puzzles?mode=Unequal': 'sudokuHubDiffUnequalTatham',
           },
         ),
+        _diogenLogicFamily('sudokuModeKiller', '/games/sudoku?mode=killer', setup: true),
+        _diogenLogicFamily('puzzlesKeen', '/games/puzzles?mode=Keen', setup: true),
+        _diogenLogicFamily('puzzlesRange', '/games/puzzles?mode=Range', setup: true),
+        _diogenLogicFamily('puzzlesFilling', '/games/puzzles?mode=Filling', setup: true),
+        _diogenLogicFamily('puzzlesPattern', '/games/puzzles?mode=Pattern', setup: true),
+        _diogenLogicFamily('diogenHoneycomb', '/games/honeycomb-differences'),
+        _diogenLogicFamily('diogenAbcSecond', '/games/abc-second'),
       ],
     ),
     '/games/sudoku-samurai': (s) =>
@@ -477,11 +657,67 @@ class HybridApp extends StatefulWidget {
         DeepScreen(state: s, showLevelSetup: true),
     '/games/go-no-go': (s) => GoNoGoScreen(state: s),
     '/games/mental-rotation': (s) => MentalRotationScreen(state: s),
+    stoneRoute: (s) =>
+        CardinalRouteScreen(state: s, mode: CardinalRouteMode.stones),
+    columnMazeRoute: (s) =>
+        CardinalRouteScreen(state: s, mode: CardinalRouteMode.maze),
+    diceRoute: (s) => DiceRouteScreen(state: s),
+    hexCycleRoute: (s) => HexRouteScreen(state: s, mode: HexRouteMode.cycle),
+    hexRallyRoute: (s) => HexRouteScreen(state: s, mode: HexRouteMode.rally),
+    jumpSumsRoute: (s) => JumpSumsScreen(state: s),
     '/games/navigator': (s) => NavigatorScreen(state: s),
     '/games/trail-making': (s) => TrailMakingScreen(state: s),
     '/games/spatial-span': (s) => SpatialSpanScreen(state: s),
+    markedCubeRoute: (s) => CubeRouteScreen(state: s, mode: CubeRouteMode.dots),
+    numberedCubeRoute: (s) =>
+        CubeRouteScreen(state: s, mode: CubeRouteMode.faces),
+    switchPanelRoute: (s) => SwitchPanelScreen(state: s),
     // Все четыре упражнения лаборатории перенесены, поэтому перехват честен: адрес с
     // `?mode=` попадает в ту же строку карты, и ни один режим не остаётся в вебе.
+    symmetricLineRoute: (s) => SymmetricLineScreen(state: s),
+    sectionSnakeRoute: (s) =>
+        LoopEditorScreen(state: s, mode: LoopEditorMode.sections),
+    cityWallRoute: (s) => LoopEditorScreen(state: s, mode: LoopEditorMode.city),
+    robotLoopRoute: (s) =>
+        LoopEditorScreen(state: s, mode: LoopEditorMode.robots),
+    cubeNumberLoopRoute: (s) =>
+        LoopEditorScreen(state: s, mode: LoopEditorMode.cube),
+    honeycombLoopsRoute: (s) => HexLoopScreen(state: s, mode: HexLoopMode.many),
+    markedHexLoopRoute: (s) =>
+        HexLoopScreen(state: s, mode: HexLoopMode.clockwise),
+    hiddenSnakeRoute: (s) => SnakeScreen(state: s, mode: SnakeMode.hidden),
+    stripedSnakeRoute: (s) => SnakeScreen(state: s, mode: SnakeMode.striped),
+    uniqueRoute: (s) => UniqueRouteScreen(state: s),
+    countedLoopRoute: (s) => SnakeScreen(state: s, mode: SnakeMode.loop),
+    digitReassemblyRoute: (s) => DigitReassemblyScreen(state: s),
+    hexReassemblyRoute: (s) => HexReassemblyScreen(state: s),
+    cuboidSnakesRoute: (s) => CuboidSnakesScreen(state: s),
+    arrowLoopRoute: (s) => ArrowLoopScreen(state: s),
+    primeSnakesRoute: (s) => PrimeSnakesScreen(state: s),
+    polyhedronFlyRoute: (s) => PolyhedronFlyScreen(state: s),
+    pyramidRoute: (s) => PyramidScreen(state: s),
+    pinballRoute: (s) => PinballScreen(state: s),
+    weatherVanesRoute: (s) => WeatherVanesScreen(state: s),
+    fiveRingsRoute: (s) => FiveRingsScreen(state: s),
+    fourWindsRoute: (s) => FourWindsScreen(state: s),
+    arithmeticCutsRoute: (s) =>
+        TriangleCutScreen(state: s, mode: TriangleCutMode.areas),
+    similarCutsRoute: (s) =>
+        TriangleCutScreen(state: s, mode: TriangleCutMode.similar),
+    fewestCutsRoute: (s) => GridCutScreen(state: s, mode: GridCutMode.fewest),
+    tenCutsRoute: (s) => GridCutScreen(state: s, mode: GridCutMode.ten),
+    cornerCutsRoute: (s) => GridCutScreen(state: s, mode: GridCutMode.corners),
+    clockSectorsRoute: (s) => ClockSectorsScreen(state: s),
+    fourLampsRoute: (s) => FourLampsScreen(state: s),
+    distancesRoute: (s) =>
+        PointPuzzleScreen(state: s, mode: PointPuzzleMode.distances),
+    trianglesRoute: (s) =>
+        PointPuzzleScreen(state: s, mode: PointPuzzleMode.triangles),
+    hexArrowsRoute: (s) => HexArrowsScreen(state: s),
+    keypadRoute: (s) =>
+        TileVariantScreen(state: s, variant: TileVariant.keypad),
+    slidePipeRoute: (s) =>
+        TileVariantScreen(state: s, variant: TileVariant.pipe),
     '/games/spatial-lab': (s) => SpatialLabScreen(state: s),
     '/games/spatial-hub': (s) => SpatialHubScreen(state: s),
     '/games/goods-sort': (s) => GoodsSortScreen(state: s),
@@ -518,6 +754,8 @@ class HybridApp extends StatefulWidget {
     // «Расстановка» (24.12.2026): тарелки ставят на стол, экран только нативный.
     '/games/cake-place': (s) => CakePlaceScreen(state: s),
     '/games/hanoi': (s) => HanoiScreen(state: s),
+    '/games/card-layout': (s) => CardLayoutScreen(state: s),
+    '/games/pentomino': (s) => PentominoScreen(state: s),
     '/games/tower-london': (s) => TowerLondonScreen(state: s),
     // MindLab (решение Дениса 30.09.2026): только нативные, веб-двойника у них нет.
     '/games/animal-queue': (s) => AnimalQueueScreen(state: s),
@@ -532,6 +770,7 @@ class HybridApp extends StatefulWidget {
     '/games/kids-find': (s) => KidsFindScreen(state: s),
     // MindLab «Подлодки» (submarinos/sea.py) — раздел «Поиск», задача c8a2783f: только нативная.
     '/games/submarines': (s) => SubmarinesScreen(state: s),
+    '/games/logical-fleet': (s) => LogicalFleetScreen(state: s),
     // Второй режим «Найди признак» — «Кого не хватает» (MindLab Missing, задача 664b414a).
     '/games/monster-traits?mode=missing': (s) => MonsterMissingScreen(state: s),
     '/games/roll-and-bank': (s) => RollAndBankScreen(state: s),
@@ -673,7 +912,35 @@ class HybridApp extends StatefulWidget {
         accent: Color(0xFF8B5CF6),
       ),
       isNative: native.containsKey,
-      modeGroups: [anagramHubGroup(s.activeProfile)],
+      additionalCards: [
+        HubCard(
+          route: '/games/word-connections',
+          icon: 'text',
+          nameKey: 'wordConnectionsTitle',
+          descKey: 'wordConnectionsRules',
+          type: null,
+          levelKey: wordPuzzleProgressId('word_connections', s.language),
+        ),
+      ],
+      modeGroups: [
+        anagramHubGroup(s.activeProfile, language: s.language),
+        HubModeGroup(
+          'semanticSort',
+          ['/games/semantic-sort', '/games/semantic-sort?mode=odd-word'],
+          nativeHomes: true,
+          modeLabels: {'/games/semantic-sort': 'classicLabel'},
+          extras: [
+            HubCard(
+              route: '/games/semantic-sort?mode=odd-word',
+              icon: 'text',
+              nameKey: 'oddWordTitle',
+              descKey: 'oddWordRules',
+              type: null,
+              levelKey: wordPuzzleProgressId('semantic_sort_odd_word_visual', s.language),
+            ),
+          ],
+        ),
+      ],
     ),
     '/games/languages-hub': (s) => HubScreen(
       state: s,

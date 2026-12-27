@@ -10,33 +10,41 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'every native hub defaults to all real game cards except runners',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'psygames_active_profile': 'nzt48',
-      });
-      final state = await SharedState.open();
-      final catalog = await HubCardRoster.loadCatalog();
-      final hubs = (catalog['hubs'] as Map).keys.cast<String>();
-      expect(hubs, hasLength(13));
-      final excluded = <String>{};
-      for (final hub in hubs) {
-        final displayed = HubCardRoster(state, hub).resolve(catalog).cards;
-        final roster = HubTrailRoster(displayed, trailRoute: '/unused');
-        final displayRoutes = displayed.map((card) => card.route).toSet();
-        final missing = displayRoutes.difference(roster.routes);
-        excluded.addAll(missing);
-        expect(roster.defaultGames, roster.routes, reason: hub);
-        expect(roster.routes, isNotEmpty, reason: hub);
-      }
-      expect(excluded, {
-        '/games/number-run',
-        '/games/search-runner',
-        '/warmup-night',
-      });
-    },
-  );
+  test('native hubs exclude runners and standalone games without a trail adapter', () async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+    });
+    final state = await SharedState.open();
+    final catalog = await HubCardRoster.loadCatalog();
+    final hubs = (catalog['hubs'] as Map).keys.cast<String>();
+    expect(hubs, hasLength(13));
+    final excluded = <String>{};
+    for (final hub in hubs) {
+      final displayed = HubCardRoster(state, hub).resolve(catalog).cards;
+      final roster = HubTrailRoster(displayed, trailRoute: '/unused');
+      final displayRoutes = displayed.map((card) => card.route).toSet();
+      final missing = displayRoutes.difference(roster.routes);
+      excluded.addAll(missing);
+      expect(roster.defaultGames, roster.routes, reason: hub);
+      expect(roster.routes, isNotEmpty, reason: hub);
+    }
+    expect(excluded, {
+      '/games/number-run',
+      '/games/search-runner',
+      '/warmup-night',
+      '/games/counting-circles',
+      '/games/program-robot',
+      '/games/rolling-maze',
+      '/games/broken-calculator',
+      // These standalone launches do not provide a Sudoku trail guest.
+      '/games/honeycomb-differences',
+      '/games/abc-second',
+      '/games/nurikabe',
+      '/games/logical-fleet',
+      '/games/mobile-balance',
+      '/games/matchstick-math',
+    });
+  });
 
   test(
     'combined Languages selects real child games, not the two hub tiles',

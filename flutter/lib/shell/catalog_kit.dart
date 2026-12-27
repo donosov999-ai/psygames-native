@@ -7,6 +7,7 @@ import 'aurora_hub_tile.dart';
 import 'catalog.dart';
 import 'design_template.dart';
 import 'game_tile.dart';
+import 'hub_art.dart';
 import 'hub_screen.dart';
 import 'ionicons.g.dart';
 import 'l10n.dart';
@@ -20,11 +21,17 @@ import 'web_theme.dart';
 /// иконкой, числом в развилке и звёздами, что и вкладка. Две копии этих правил разошлись бы
 /// при первой правке — как на вебе их держит один `CategorySections`.
 class CatalogKit {
-  CatalogKit({required this.catalog, this.icons = const {}, this.hubs = const {}});
+  CatalogKit({
+    required this.catalog,
+    this.icons = const {},
+    this.hubs = const {},
+    this.art = const {},
+  });
 
   final Catalog catalog;
   final Map<String, dynamic> icons;
   final Map<String, dynamic> hubs;
+  final Map<String, dynamic> art;
 
   static Future<Map<String, dynamic>> _json(String path) async {
     final b = await rootBundle.load(path);
@@ -45,7 +52,13 @@ class CatalogKit {
     } catch (_) {
       // Нет состава — число на развилке не показываем.
     }
-    return CatalogKit(catalog: c, icons: icons, hubs: hubs);
+    var art = const <String, dynamic>{};
+    try {
+      art = await HubArt.load();
+    } catch (_) {
+      // The catalogue remains readable when decorative art is unavailable.
+    }
+    return CatalogKit(catalog: c, icons: icons, hubs: hubs, art: art);
   }
 
   /// Видимое профилю: список веба, если посчитан для ТЕКУЩЕГО профиля; иначе — всё, что не
@@ -86,6 +99,17 @@ class CatalogKit {
   String? iconFile(CatalogEntry e) =>
       ((icons['byNameKey'] as Map?)?[e.nameKey] ?? (icons['byRoute'] as Map?)?[e.route]) as String?;
 
+  String? themedArt(CatalogEntry entry, Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    if (entry.hub) {
+      return AuroraHubTile.assetFor(entry.route, dark: dark) ??
+          HubArt.resolve(art, entry.route, brightness);
+    }
+    // Preserve the light catalogue's compact game icons. Use the dark
+    // artwork in its matching theme rather than projecting a light raster.
+    return dark ? HubArt.themed(art, entry.route, brightness) : null;
+  }
+
   Set<String> members(String route) => {
     ...?catalog.hubMembership[route],
     for (final layout in (hubs['layouts'] as Map? ?? const {}).values)
@@ -116,18 +140,17 @@ class CatalogKit {
       Builder(builder: (context) {
         final theme = Theme.of(context);
         final aurora = theme.extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
-        final asset = g.hub && aurora
-            ? AuroraHubTile.assetFor(g.route, dark: theme.brightness == Brightness.dark)
-            : null;
+        final asset = themedArt(g, theme.brightness);
         if (aurora) {
           return AuroraHubTile(asset: asset, title: title ?? g.name, hubCount: g.hub ? hubCount[g.route] : null, onTap: onTap,
             iconFile: iconFile(g), glyph: hubIcon(g.icon), starsCompleted: g.id == null ? 0 : starsCompleted(state, g.id!),
             showStars: g.id != null, description: g.desc, skill: g.skillKey == null ? '' : L.t(g.skillKey!));
         }
-        return _classicTile(state, g, hubCount: hubCount, onTap: onTap, title: title);
+        return _classicTile(state, g, hubCount: hubCount, onTap: onTap, title: title,
+            darkArtwork: theme.brightness == Brightness.dark ? asset : null);
       });
 
-  Widget _classicTile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap, String? title}) =>
+  Widget _classicTile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap, String? title, String? darkArtwork}) =>
       GameTile(
         title: title ?? g.name,
         description: g.desc,
@@ -135,6 +158,7 @@ class CatalogKit {
         gradient: g.gradient.length >= 2 ? g.gradient : const [Color(0xFF667EEA), Color(0xFF764BA2)],
         look: g.look ?? TileLook.fallback,
         iconFile: iconFile(g),
+        iconArtwork: darkArtwork,
         glyph: hubIcon(g.icon),
         thumbFile: g.thumb,
         thumbOpacity: g.thumbOpacity,

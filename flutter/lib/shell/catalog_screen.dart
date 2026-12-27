@@ -970,9 +970,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       : profile.includes(entry.route, entry.id)),
             )
             .toList()
-          ..sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-          );
+          ..sort((a, b) {
+            final rank = c.searchRank(a, _query)!.compareTo(c.searchRank(b, _query)!);
+            return rank == 0 ? a.name.toLowerCase().compareTo(b.name.toLowerCase()) : rank;
+          });
     var found = sorted;
     if (_query.trim().isEmpty && _filter?.value == CatalogFilter.hubsValue) {
       final scores = PlayingAffinity.from(widget.state).hubs(c);

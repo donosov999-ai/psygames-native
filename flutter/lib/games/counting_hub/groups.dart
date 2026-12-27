@@ -62,3 +62,18 @@ const countingModeGroups = [
 final countingSections = [
   HubGridSection([for (final group in countingModeGroups) group.routes.first]),
 ];
+
+const coloredMinesGroup = HubModeGroup(
+  'puzzlesMines',
+  ['/games/puzzles?mode=Mines', '/games/colored-mines'],
+  nativeHomes: true,
+  extras: [
+    HubCard(
+      route: '/games/colored-mines',
+      icon: 'warning',
+      nameKey: 'diogenColoredMines',
+      descKey: 'diogenColoredMinesRule',
+      type: null,
+    ),
+  ],
+);

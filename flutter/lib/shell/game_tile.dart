@@ -81,6 +81,7 @@ class GameTile extends StatelessWidget {
     required this.look,
     required this.onTap,
     this.iconFile,
+    this.iconArtwork,
     this.glyph = Icons.extension_outlined,
     this.thumbFile,
     this.thumbOpacity = 0.22,
@@ -97,6 +98,7 @@ class GameTile extends StatelessWidget {
 
   /// Картинка игры (`assets/game_icons/`); нет — глиф [glyph] в круге.
   final String? iconFile;
+  final String? iconArtwork;
   final IconData glyph;
 
   /// Превью фоном (`assets/game_thumbs/`) и его прозрачность (`gameThumbOpacity`).
@@ -172,11 +174,11 @@ class GameTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (iconFile != null)
+                      if (iconArtwork != null || iconFile != null)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: Image.asset(
-                            'assets/game_icons/$iconFile',
+                            iconArtwork ?? 'assets/game_icons/$iconFile',
                             width: 52,
                             height: 52,
                             fit: BoxFit.cover,

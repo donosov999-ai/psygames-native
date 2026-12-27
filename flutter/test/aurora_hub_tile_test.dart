@@ -80,6 +80,47 @@ void main() {
     expect(find.byType(GameTile), findsOneWidget);
   });
 
+  testWidgets('обычная игра использует готовую тёмную обложку только в тёмной теме', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    const route = '/games/number-triplets';
+    const dark = 'assets/hub_art/dark/logic-088.webp';
+    const lightIcon = 'logic-088.webp';
+    const entry = CatalogEntry(route: route, nameKey: 'numberTriplets', descKey: '', icon: 'grid');
+    final actualArt = jsonDecode(
+      File('assets/hub_art/index.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final art in [actualArt, const <String, dynamic>{'byRoute': {route: {'light': 'assets/hub_art/light/logic-088.webp'}}}]) {
+      final kit = CatalogKit(
+        catalog: Catalog.fromJson(const {'games': [], 'categories': []}, const {}),
+        art: art,
+        icons: const {'byRoute': {route: lightIcon}},
+      );
+      for (final template in [UiTemplate.aurora, UiTemplate.classic]) {
+        for (final brightness in Brightness.values) {
+          await tester.pumpWidget(MaterialApp(
+            themeAnimationDuration: Duration.zero,
+            theme: applyUiTemplate(classicShellTheme(brightness), template),
+            home: Scaffold(body: SizedBox(
+              width: 170,
+              height: 180,
+              child: kit.tile(state, entry, hubCount: const {}, onTap: () {}),
+            )),
+          ));
+          await tester.pumpAndSettle();
+          final image = tester.widget<Image>(find.byType(Image));
+          expect(image.color, isNull, reason: 'no automatic dimming');
+          expect(
+            (image.image as AssetImage).assetName,
+            brightness == Brightness.dark && identical(art, actualArt)
+                ? dark
+                : 'assets/game_icons/$lightIcon',
+          );
+        }
+      }
+    }
+  });
+
   for (final dark in [true, false]) {
     testWidgets('главная «Авроры»: карточка зарядки — картинка темы, текст модели, кнопка ведёт по href (${dark ? 'тёмная' : 'светлая'})', (tester) async {
       var taps = 0;

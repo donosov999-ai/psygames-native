@@ -15,6 +15,7 @@ import 'catalog_options.dart';
 import 'chrome_art.dart';
 import 'game_preset.dart';
 import 'hub_art.dart';
+import 'game_search_aliases.dart';
 import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
 import 'native_tabs.dart';
@@ -265,6 +266,7 @@ const Map<String, IconData> hubIcons = {
   'chatbubbles': Icons.forum_outlined,
   'checkmark-done': Icons.done_all,
   'chevron-forward': Icons.chevron_right,
+  'cloud': Icons.cloud_outlined,
   'color-fill': Icons.format_color_fill,
   'color-palette': Icons.palette_outlined,
   'contrast': Icons.contrast,
@@ -295,6 +297,7 @@ const Map<String, IconData> hubIcons = {
   'git-network-outline': Icons.hub_outlined,
   'grid': Icons.grid_view_outlined,
   'grid-outline': Icons.grid_view_outlined,
+  'reorder-four': Icons.reorder,
   'hand-left': Icons.back_hand_outlined,
   'happy': Icons.sentiment_satisfied_alt_outlined,
   'headset': Icons.headset_outlined,
@@ -973,6 +976,13 @@ class _HubScreenState extends State<HubScreen> {
     return s;
   }
 
+  int? _searchRank(HubCard card) {
+    final entry = _entry(card);
+    return entry == null
+        ? gameSearchRank(route: card.route, name: card.name, query: _query)
+        : _catalog!.searchRank(entry, _query);
+  }
+
   bool _shows(HubCard c) {
     if (!_inCatalogProfile(c)) return false;
     final e = _entry(c);
@@ -983,9 +993,8 @@ class _HubScreenState extends State<HubScreen> {
       final catalogMatch = _catalog!.matches(e, _query, null);
       if (catalogMatch || group == null) return catalogMatch;
     }
-    final query = _query.trim().toLowerCase();
-    return c.name.toLowerCase().contains(query) ||
-        (group?.name.toLowerCase().contains(query) ?? false);
+    return _searchRank(c) != null || (group != null &&
+        normalizeGameSearch(group.name).contains(normalizeGameSearch(_query)));
   }
 
   HubModeOption _modeOption(HubCard card) {
@@ -1040,13 +1049,11 @@ class _HubScreenState extends State<HubScreen> {
               ? (group.any((mode) => mode.route == c.route)
                     ? c.route
                     : group.first.route)
-              : group
-                    .firstWhere(
-                      (mode) => mode.name.toLowerCase().contains(q),
-                      orElse: () =>
-                          group.firstWhere(_shows, orElse: () => group.first),
-                    )
-                    .route);
+              : (group.fold<HubCard?>(null, (best, candidate) {
+                    final rank = _searchRank(candidate);
+                    return rank != null && (best == null || rank < _searchRank(best)!)
+                        ? candidate : best;
+                  }) ?? group.firstWhere(_shows, orElse: () => group.first)).route);
       final selected = await Navigator.of(context).push<HubModeChoice>(
         MaterialPageRoute(
           builder: (_) => HubModePicker(

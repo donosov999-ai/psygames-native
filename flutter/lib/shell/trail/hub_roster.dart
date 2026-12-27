@@ -1,3 +1,5 @@
+import '../../games/diogen/game.dart';
+import '../../games/diogen/logic_game.dart';
 import '../hub_screen.dart';
 import '../profiles.dart';
 import '../shared_state.dart';
@@ -123,17 +125,83 @@ class HubTrailRoster {
   Set<String> uncoveredBy(Iterable<String> playable) =>
       routes.difference(playable.toSet());
 
+  /// A catalogue change can make the editor incomplete before its game gets
+  /// a playable task. Never disable an existing schedule, Skip, or its saved
+  /// prefix over that mismatch. Do not remove tasks to force coverage to match.
+  PlayableTrailRoster<T> forPlayable<T>(
+    Iterable<T> tasks, {
+    required String Function(T) idOf,
+    required String Function(T) routeOf,
+    required String Function(T) labelOf,
+  }) {
+    final addressed = {for (final task in tasks) idOf(task): routeOf(task)};
+    final playable = addressed.values.toSet();
+    final ids = {
+      for (final entry in addressed.entries)
+        entry.key: gameOf(entry.value) ?? entry.value,
+    };
+    final active = ids.values.toSet();
+    final shown = <String, TrailSettingsGame>{
+      for (final game in games)
+        if (active.contains(game.id)) game.id: game,
+    };
+    for (final task in tasks) {
+      final id = ids[idOf(task)]!;
+      shown.putIfAbsent(id, () => (id: id, label: labelOf(task)));
+    }
+    return PlayableTrailRoster._(
+      idOf,
+      games: List.unmodifiable(shown.values),
+      byTask: Map.unmodifiable(ids),
+      complete: coveredExactlyBy(playable),
+    );
+  }
+
+  bool coveredExactlyBy(Set<String> playable) =>
+      routes.length == playable.length && routes.containsAll(playable);
+
   // Hub-specific rosters exclude runner engines. A trail with real guest
   // adapters, such as the unified trail, explicitly includes them.
   static const runnerPaths = {'/games/number-run', '/games/search-runner'};
+  // These standalone native games have no guest task adapter yet. They stay
+  // in the hub catalog, but must not become unplayable slots in a trail.
+  static const _standaloneWithoutGuest = {
+    '/games/square-gardens',
+    '/games/logical-fleet',
+    '/games/mobile-balance',
+    '/games/matchstick-math',
+  };
   static bool _eligible(String route, String trailRoute) {
     final path = Uri.parse(route).path;
     return path.startsWith('/games/') &&
         route != trailRoute &&
+        !_standaloneWithoutGuest.contains(path) &&
+        !DiogenGame.values.any((game) => game.route == path) &&
+        !diogenLogicGames.any((game) => game.route == path) &&
         !isRunner(path);
   }
 
   /// 3D-забеги (`…-runner`) и их списки (`…-3d`) в обычные тропы не попадают.
   static bool isRunner(String path) =>
-      path.endsWith('-runner') || path.endsWith('-3d') || runnerPaths.contains(path);
+      path.endsWith('-runner') ||
+      path.endsWith('-3d') ||
+      runnerPaths.contains(path);
+}
+
+class PlayableTrailRoster<T> {
+  const PlayableTrailRoster._(
+    this._idOf, {
+    required this.games,
+    required this.byTask,
+    required this.complete,
+  });
+
+  final String Function(T) _idOf;
+  final List<TrailSettingsGame> games;
+  final Map<String, String> byTask;
+  final bool complete;
+  Set<String> get routes => byTask.values.toSet();
+  Set<String> get defaultGames => {for (final game in games) game.id};
+  String gameOf(T task) => gameOfId(_idOf(task));
+  String gameOfId(String id) => byTask[id] ?? 'unavailable-trail-task';
 }

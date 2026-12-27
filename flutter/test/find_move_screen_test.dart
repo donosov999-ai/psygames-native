@@ -1,3 +1,5 @@
+import 'package:psygames_flutter/games/chess_diogen/chain_challenge_screen.dart';
+import 'package:psygames_flutter/games/chess_diogen/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'dart:io';
 
@@ -101,6 +103,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('level-result-score')), findsNothing);
   }
+
+  testWidgets('Diogenes chain opens from the existing game settings', (tester) async {
+    await open(tester);
+    final entry = find.byKey(const Key('chess-diogen-chain'));
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChessDiogenScreen), findsOneWidget);
+  });
+
+  testWidgets('Diogenes maximum and lesson have separate entries', (tester) async {
+    await open(tester);
+    final challenge = find.byKey(const Key('chess-diogen-chain-challenge'));
+    final lesson = find.byKey(const Key('chess-diogen-chain'));
+    expect(lesson, findsOneWidget);
+    await tester.ensureVisible(challenge);
+    await tester.tap(challenge);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChainChallengeScreen), findsOneWidget);
+    expect(find.byType(ChessDiogenScreen), findsNothing);
+  });
 
   testWidgets('soft start pilot: lesson then independent full round', (tester) async {
     GamePreset.set({'chessStartPilot': '1'});

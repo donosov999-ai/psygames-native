@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'game_tile.dart';
+import 'game_search_aliases.dart';
 import 'l10n.dart';
 
 /// КАТАЛОГ ИГР: ЧТО ЕСТЬ, ГДЕ ЛЕЖИТ, ПО ЧЕМУ ИЩЕТСЯ (задачи f5025027, 9bd1b15d).
@@ -156,18 +157,23 @@ class Catalog {
   /// нужно: имя на экране + английское и русское (приёмка f5025027) + адрес.
   bool matches(CatalogEntry e, String query, CatalogFilter? filter) {
     if (filter != null && !filter.accepts(e)) return false;
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    if (e.name.toLowerCase().contains(q)) return true;
-    if (e.route.toLowerCase().contains(q)) return true;
-    for (final n in names[e.nameKey] ?? const <String>[]) {
-      if (n.toLowerCase().contains(q)) return true;
-    }
-    return false;
+    return searchRank(e, query) != null;
   }
 
-  List<CatalogEntry> find(String query, CatalogFilter? filter) =>
-      [for (final e in entries) if (matches(e, query, filter)) e];
+  int? searchRank(CatalogEntry e, String query) => gameSearchRank(
+    route: e.route,
+    name: e.name,
+    query: query,
+    translations: names[e.nameKey] ?? const [],
+  );
+
+  List<CatalogEntry> find(String query, CatalogFilter? filter) {
+    final result = [for (final e in entries) if (matches(e, query, filter)) e];
+    if (query.trim().isNotEmpty) {
+      result.sort((a, b) => searchRank(a, query)!.compareTo(searchRank(b, query)!));
+    }
+    return result;
+  }
 
   static Catalog fromJson(Map<String, dynamic> catalog, Map<String, dynamic> hubs,
       {Map<String, List<String>> names = const {}}) {

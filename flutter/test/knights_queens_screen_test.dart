@@ -1,3 +1,4 @@
+import 'package:psygames_flutter/games/chess_diogen/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'dart:io';
 
@@ -88,6 +89,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('level-result-score')), findsNothing);
   }
+
+  testWidgets('Diogenes knight opens from the existing game settings', (tester) async {
+    await open(tester);
+    final entry = find.byKey(const Key('chess-diogen-knight'));
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChessDiogenScreen), findsOneWidget);
+  });
+
+  testWidgets('Diogenes queens opens from the existing game settings', (tester) async {
+    await open(tester);
+    final entry = find.byKey(const Key('chess-diogen-queens'));
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChessDiogenScreen), findsOneWidget);
+  });
 
   testWidgets('soft start pilot: place the fourth queen on a different board', (tester) async {
     GamePreset.set({'chessStartPilot': '1'});

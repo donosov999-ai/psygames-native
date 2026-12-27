@@ -4,6 +4,11 @@ import 'dart:math';
 import 'package:bishop/bishop.dart' as bishop;
 import 'package:flutter/material.dart';
 
+import '../../shell/puzzle_cover_art.dart';
+
+import '../chess_diogen/board.dart';
+import '../chess_diogen/chain_challenge_screen.dart';
+import '../chess_diogen/screen.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
 import '../chess_common/trail_tape.dart';
@@ -432,6 +437,18 @@ class _FindMoveScreenState extends State<FindMoveScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!GamePreset.autostart && !GamePreset.isTransit) ...[
+            OutlinedButton(
+              key: const Key('chess-diogen-chain-challenge'),
+              onPressed: () => openChainChallenge(context, widget.state),
+              child: PuzzleCoverLabel('044-max', chainChallengeTitle()),
+            ),
+            OutlinedButton(
+              key: const Key('chess-diogen-chain'),
+              onPressed: () => openChessDiogen(context, widget.state, ChessDiogen.chain),
+              child: PuzzleCoverLabel('044-lesson', chessDiogenTitle(ChessDiogen.chain)),
+            ),
+          ],
           if (home)
             GameSetupLead.ranked(
               slug: 'find-move', icon: Icons.gps_fixed, ladder: _ladder,

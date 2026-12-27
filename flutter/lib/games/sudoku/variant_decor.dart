@@ -54,10 +54,11 @@ const double seam = 1.5;
 
 /// Что нарисовать в одной клетке (под цифрой).
 class CellDecor {
-  const CellDecor({this.thermo, this.arrow, this.parity = 0, this.cageId = -1, this.whisper, this.renban, this.regionsum, this.palindrome, this.between, this.lockout});
+  const CellDecor({this.thermo, this.thermoHasBulb = true, this.arrow, this.parity = 0, this.cageId = -1, this.whisper, this.renban, this.regionsum, this.palindrome, this.between, this.lockout});
 
   /// Звено термометра; колба — у клетки без `prev`.
   final ThermoLink? thermo;
+  final bool thermoHasBulb;
 
   /// Клетка стрелки: кружок или звено линии.
   final ArrowLink? arrow;
@@ -98,6 +99,7 @@ class CellDecor {
 CellDecor? cellDecorFor(BoardGeometry g, int r, int c) {
   final d = CellDecor(
     thermo: g.thermo?[r][c],
+    thermoHasBulb: g.thermoHasBulb,
     arrow: g.arrow?[r][c],
     parity: g.parity?[r][c] ?? 0,
     cageId: g.cages?.cageOf[r][c] ?? -1,
@@ -165,8 +167,10 @@ class CellDecorPainter extends CustomPainter {
       for (final nb in [t.prev, t.next]) {
         if (nb != null) canvas.drawRect(segment(size, row, col, nb, thick), paint);
       }
-      if (t.prev == null) {
+      if (t.prev == null && decor.thermoHasBulb) {
         canvas.drawCircle(Offset(cell / 2, cell / 2), cell * 0.21, paint);   // колба
+      } else if (!decor.thermoHasBulb) {
+        canvas.drawCircle(Offset(cell / 2, cell / 2), thick / 2, paint);
       }
     }
     final rb = decor.renban;

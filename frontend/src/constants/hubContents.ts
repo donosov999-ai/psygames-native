@@ -179,6 +179,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
   ],
 
   '/games/search-hub': [
+    { route: '/games/logical-fleet', icon: 'boat', nameKey: 'logicalFleet', descKey: 'logicalFleetDesc' },
     { route: '/games/visual-search', icon: 'scan', nameKey: 'visualSearch', descKey: 'visualSearchDesc' },
     /*
      * ⚠️ КЛЮЧИ `findDiff*`, А НЕ `findDifferences*`. Второй пары в словаре нет
@@ -209,6 +210,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
 
   /* ——— Логика ——— */
   '/games/sudoku-hub': [
+    { route: '/games/counting-circles', icon: 'ellipse', nameKey: 'diogenCircles', descKey: 'diogenCirclesRule' },
     {
       route: '/games/sudoku',
       icon: 'apps',
@@ -298,6 +300,8 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
    * Движки, лестница Сокобана и запрет своих параметров у Клоцков — `tatham-bridge/names.ts`.
    */
   '/games/spatial-hub': [
+    { route: '/games/program-robot', icon: 'navigate', nameKey: 'diogenRobot', descKey: 'diogenRobotRule' },
+    { route: '/games/rolling-maze', icon: 'cube', nameKey: 'diogenRollingMaze', descKey: 'diogenRollingMazeRule' },
     { route: '/games/mental-rotation', icon: 'cube', nameKey: 'mentalRotation', descKey: 'mentalRotationDesc' },
     { route: '/games/spatial-lab?mode=twiddle', icon: 'sync-circle', nameKey: 'spatialTwiddle', descKey: 'spatialTwiddleDesc' },
     { route: '/games/spatial-lab?mode=net', icon: 'git-network', nameKey: 'spatialNet', descKey: 'spatialNetDesc' },
@@ -353,6 +357,8 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
      */
     { route: '/games/hanoi', icon: 'layers', nameKey: 'hanoi', descKey: 'hanoiDesc' },
     { route: '/games/tower-london', icon: 'git-branch', nameKey: 'towerLondon', descKey: 'towerLondonDesc' },
+    { route: '/games/card-layout', icon: 'grid', nameKey: 'cardLayout', descKey: 'cardLayoutDesc' },
+    { route: '/games/pentomino', icon: 'grid', nameKey: 'pentomino', descKey: 'pentominoDesc' },
     // «Косынка» (19.12.2026, решение Дениса: пасьянс — в «Сортировку»): раскладка по мастям и порядку.
     // Только нативный экран — адрес в `nativeOnlyGames.ts`, экран в `flutter/lib/games/card_solitaire`.
     { route: '/games/card-solitaire', icon: 'copy-outline', nameKey: 'cardSolitaire', descKey: 'cardSolitaireDesc' },
@@ -372,8 +378,12 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
 
   /* ——— Счёт и слова ——— */
   '/games/counting-hub': [
+    { route: '/games/broken-calculator', icon: 'calculator', nameKey: 'diogenCalculator', descKey: 'diogenCalculatorRule' },
     { route: '/games/counter', icon: 'list-outline', nameKey: 'suiteSum', descKey: 'suiteSumDesc', suiteId: 'suite_sum' },
     { route: '/games/math-slider', icon: 'swap-horizontal', nameKey: 'mathSlider', descKey: 'mathSliderDesc' },
+    { route: '/games/mobile-balance', icon: 'git-network', nameKey: 'mobileBalance', descKey: 'mobileBalanceDesc' },
+    { route: '/games/matchstick-math', icon: 'flash', nameKey: 'matchstickMath', descKey: 'matchstickMathDesc' },
+    { route: '/games/number-triplets', icon: 'grid-outline', nameKey: 'numberTriplets', descKey: 'numberTripletsDesc' },
     { route: '/games/number-run', icon: 'trending-up', nameKey: 'numberRun', descKey: 'numberRunDesc' },
     { route: '/games/math-sprint', icon: 'flash', nameKey: 'mathSprint', descKey: 'mathSprintDesc' },
     // 04.09.2026: перенесён из «Объёма памяти» по решению Дениса (отчёт a0df2925)
@@ -493,6 +503,18 @@ export type ЭлементХаба = string | {
 const movedOwners: Readonly<Record<string, string>> = movedPuzzleHubs;
 
 export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
+  '/games/tent-pairs': '/games/puzzles?mode=Tents',
+  '/games/strip-magnets': '/games/puzzles?mode=Magnets',
+  '/games/tower-product': '/games/sudoku?mode=towers',
+  '/games/colored-mines': '/games/puzzles?mode=Mines',
+  '/games/square-gardens': '/games/puzzles?mode=Rectangles',
+  '/games/tower-minimax': '/games/sudoku?mode=towers',
+  '/games/sudoku-flame-path': '/games/sudoku-classic',
+  '/games/sudoku-pinocchio': '/games/sudoku-classic',
+  '/games/sudoku-clone': '/games/sudoku-classic',
+  '/games/sudoku-anti-clone': '/games/sudoku-classic',
+  '/games/sudoku-creasing': '/games/sudoku-classic',
+  '/games/sudoku-alternating-stripes': '/games/sudoku-classic',
   '/games/quick-count': '/games/corsi',
 };
 

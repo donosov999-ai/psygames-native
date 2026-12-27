@@ -1,4 +1,5 @@
 import '../../shell/hub_screen.dart';
+import '../word_puzzles/locale.dart';
 import 'mode_switch.dart';
 import 'mode_thumbs.dart';
 import 'word_lang.dart';
@@ -22,40 +23,70 @@ String _description(AnagramMode mode) => switch (mode) {
   AnagramMode.guess => 'anagramGuessIntroDesc',
 };
 
-HubModeGroup anagramHubGroup(String profile) => HubModeGroup(
-  'anagrams',
-  [for (final mode in anagramModesInOrder) _hubRoute(mode)],
-  nativeHomes: true,
-  modeLabels: {'/games/anagrams': _name(AnagramMode.classic)},
-  modeDescriptions: {'/games/anagrams': _description(AnagramMode.classic)},
-  art: {
-    for (final mode in anagramModesInOrder)
-      _hubRoute(mode): anagramModeThumb(mode, profile),
-  },
-  extras: [
-    const HubCard(
-      route: '/games/anagrams?course=native',
-      icon: 'shuffle',
-      nameKey: 'anagramNativeCourse',
-      descKey: 'anagramNativeCourseDesc',
-      type: null,
-    ),
-    const HubCard(
-      route: '/games/anagrams?course=foreign',
-      icon: 'translate',
-      nameKey: 'anagramForeignCourse',
-      descKey: 'anagramForeignCourseDesc',
-      type: null,
-    ),
-    for (final mode in anagramModesInOrder)
-      if (mode != AnagramMode.classic)
+HubModeGroup anagramHubGroup(String profile, {String language = 'en'}) =>
+    HubModeGroup(
+      'anagrams',
+      [
+        for (final mode in anagramModesInOrder) _hubRoute(mode),
+        '/games/anagrams?mode=links',
+        '/games/anagrams?mode=linked-grid',
+        '/games/anagrams?mode=honeycomb',
+      ],
+      nativeHomes: true,
+      modeLabels: {'/games/anagrams': _name(AnagramMode.classic)},
+      modeDescriptions: {'/games/anagrams': _description(AnagramMode.classic)},
+      art: {
+        for (final mode in anagramModesInOrder)
+          _hubRoute(mode): anagramModeThumb(mode, profile),
+      },
+      extras: [
         HubCard(
-          route: _hubRoute(mode),
-          icon: 'shuffle',
-          nameKey: _name(mode),
-          descKey: _description(mode),
+          route: '/games/anagrams?mode=linked-grid',
+          icon: 'grid',
+          nameKey: 'linkedWordGridTitle',
+          descKey: 'linkedWordGridRules',
           type: null,
-          levelKey: 'anagrams_${mode.name}',
+          levelKey: wordPuzzleProgressId('anagrams_linked_grid', language),
         ),
-  ],
-);
+        HubCard(
+          route: '/games/anagrams?mode=honeycomb',
+          icon: 'grid',
+          nameKey: 'honeycombWordTitle',
+          descKey: 'honeycombWordRules',
+          type: null,
+          levelKey: wordPuzzleProgressId('anagrams_honeycomb', language),
+        ),
+        HubCard(
+          route: '/games/anagrams?mode=links',
+          icon: 'shuffle',
+          nameKey: 'anagramLinksTitle',
+          descKey: 'anagramLinksRules',
+          type: null,
+          levelKey: wordPuzzleProgressId('anagrams_links', language),
+        ),
+        const HubCard(
+          route: '/games/anagrams?course=native',
+          icon: 'shuffle',
+          nameKey: 'anagramNativeCourse',
+          descKey: 'anagramNativeCourseDesc',
+          type: null,
+        ),
+        const HubCard(
+          route: '/games/anagrams?course=foreign',
+          icon: 'translate',
+          nameKey: 'anagramForeignCourse',
+          descKey: 'anagramForeignCourseDesc',
+          type: null,
+        ),
+        for (final mode in anagramModesInOrder)
+          if (mode != AnagramMode.classic)
+            HubCard(
+              route: _hubRoute(mode),
+              icon: 'shuffle',
+              nameKey: _name(mode),
+              descKey: _description(mode),
+              type: null,
+              levelKey: 'anagrams_${mode.name}',
+            ),
+      ],
+    );
