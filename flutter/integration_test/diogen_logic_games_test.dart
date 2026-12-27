@@ -95,13 +95,12 @@ void main() {
       await tap(t, 'diogen-logic-cell-$v');
       return;
     }
-    if (puzzle.domain.length > 12) {
-      await tap(t, 'diogen-logic-palette');
-      await t.pump(const Duration(milliseconds: 360));
+    final keys = puzzle.usesDecimalEntry ? '$v'.split('') : ['$v'];
+    for (final digit in keys) {
+      await tap(t, 'diogen-logic-value-$digit');
     }
-    await tap(t, 'diogen-logic-value-$v');
-    if (puzzle.domain.length > 12) {
-      await t.pump(const Duration(milliseconds: 300));
+    if (puzzle.usesDecimalEntry && puzzle.hasLongerNumberStartingWith(v)) {
+      await tap(t, 'diogen-logic-cell-$cell');
     }
   }
 
@@ -153,8 +152,7 @@ void main() {
         expect(saved, isNotNull);
         expect(saved!['values'], isNot(puzzle.givens));
         expect(await store.readStars(game.gameId), isEmpty);
-        await tap(t, 'diogen-check');
-        expect(await store.readStars(game.gameId), isEmpty);
+        expect(find.byKey(const Key('diogen-check')), findsNothing);
 
         final nav = Navigator.of(t.element(find.byType(DiogenScreen)));
         nav.pop();
@@ -164,7 +162,6 @@ void main() {
         for (final next in moves.skip(1)) {
           await move(t, puzzle, next);
         }
-        await tap(t, 'diogen-check');
         await waitFor(t, find.byType(LevelResult));
         expect(await store.readStars(game.gameId), {1: 3});
         expect(state.get('psygames_sudoku_towers_step___shared__'), '7');

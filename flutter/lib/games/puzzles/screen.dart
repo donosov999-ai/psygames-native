@@ -309,7 +309,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           : puzzleOneMap(_mode.engineName, resolveSteps(_mode, engine, index));
       final fixed = widget.fixedTask;
       final trailSteps = garden != null
-          ? [PuzzleStep('', garden.params, const [])]
+          ? [for (final board in _gardenCourse) PuzzleStep('', board.params, const [])]
           : fixed != null
           ? [PuzzleStep('', fixed.params, const [], fixed.seed)]
           : GamePreset.sudokuTrailIntro
@@ -668,6 +668,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   bool get _softPrepActive =>
       _softEntry != null && _softPhase < _softEntry!.phases.length - 1;
 
+  List<GardensBoard> get _gardenCourse => identical(widget.gardens, gardensBoard)
+      ? gardensCourse
+      : [widget.gardens!];
+
+  GardensBoard? get _gardenLevel => widget.gardens == null
+      ? null
+      : _gardenCourse[(_dealLevel - 1).clamp(0, _gardenCourse.length - 1)];
+
   void _deal({bool restore = false}) {
     final engine = _engine;
     if (engine == null) return;
@@ -716,14 +724,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final saved = restore ? _readResume() : null;
     final payload = saved?['snapshot'];
     final time = saved?['elapsedMs'];
+    final garden = _gardenLevel;
     final resumed = saved?['scope'] == _resumeScope &&
         payload is String && time is int && time >= 0 &&
+        (garden == null || garden.matchesSnapshot(payload)) &&
         engine.restoreGame(_gameIndex, payload);
     final seed = widget.seed ?? step.seed;
     final baked = _mode.engineName == 'Slide' && seed != null
         ? authoredSlideSnapshot(step.params, seed)
         : null;
-    final garden = widget.gardens;
     final ok = resumed || (garden != null ? engine.restoreGame(_gameIndex, garden.snapshot) :
         (baked != null && engine.restoreGame(_gameIndex, baked)) || engine.start(
       _gameIndex,
@@ -818,7 +827,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final frame = PuzzleFrame.parse(markMistakes(
         _solutionFrames.isEmpty ? engine.draw() : _solutionFrames[_solutionAt], _solution));
     var status = engine.status;
-    final garden = widget.gardens;
+    final garden = _gardenLevel;
     final notAllSquares = garden != null && status == 1 &&
         !garden.acceptsFinished(engine.saveGame());
     if (notAllSquares) status = 0;
@@ -1276,7 +1285,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       puzzleNumberedTiles(_mode.engineName);
 
   Map<int, Color> _surfaceColours(BuildContext context) =>
-      puzzleSurfaceColours(context, _mode.engineName);
+      widget.gardens == null
+          ? puzzleSurfaceColours(context, _mode.engineName)
+          : gardensSurfaceColours(context);
 
   @override
   Widget build(BuildContext context) {
@@ -1317,7 +1328,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           showDirections: shown,
         );
 
-    return GameShell(
+    final shell = GameShell(
       title: _title,
       directionControls: directions,
       profilePlaySurface: true,
@@ -1607,6 +1618,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _deal),
       ],
     );
+    final lesson = shell.onLesson;
+    // Keep both Gardens help actions in the shared menu so that the title
+    // and the remaining actions fit on a narrow phone.
+    return widget.gardens != null && lesson != null
+        ? GameLessonScope(open: lesson, child: shell)
+        : shell;
   }
 
   Widget _outcomeBar() {

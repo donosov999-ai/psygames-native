@@ -41,182 +41,324 @@ Future<void> tap(WidgetTester t, String key) async {
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  Future<void> capture(String name) async {
-    if (!Platform.isIOS) return;
-    final bytes = await binding.takeScreenshot(name);
-    await File('${Directory.systemTemp.path}/$name.png').writeAsBytes(bytes);
-  }
+  registerWordScenarios(
+    capture: (name) async {
+      if (!Platform.isIOS) return;
+      final bytes = await binding.takeScreenshot(name);
+      await File('${Directory.systemTemp.path}/$name.png')
+          .writeAsBytes(bytes, flush: true);
+    },
+  );
+}
 
-  for (final language in ['ru', 'en']) {
-    final russian = language == 'ru';
-    for (final (id, group, route) in [
-      ('052', '/games/anagrams', links),
-      ('039', '/games/semantic-sort', '/games/semantic-sort?mode=odd-word'),
-      ('028', '/games/word-connections', '/games/word-connections'),
-      ('110', '/games/anagrams', '/games/anagrams?mode=linked-grid'),
-      ('134', '/games/anagrams', '/games/anagrams?mode=honeycomb'),
-    ]) {
-      testWidgets('Words hub opens and plays $id ($language)', (t) async {
-        final legacyOddWord = wordPuzzleProgressId(
-          'semantic_sort_odd_word',
-          language,
-        );
-        final legacyOddLevel = 'psygames_${legacyOddWord}_level___shared__';
-        final legacyOddStars = 'psygames_${legacyOddWord}_stars___shared__';
-        SharedPreferences.setMockInitialValues({
-          'language': language,
-          legacyOddLevel: '8',
-          legacyOddStars: '{"1":3}',
-        });
-        await L.load(language);
-        await GameRules.load();
-        final state = await SharedState.open();
-        final navKey = GlobalKey<NavigatorState>();
-        await t.pumpWidget(
-          MaterialApp(
-            navigatorKey: navKey,
-            debugShowCheckedModeBanner: false,
-            theme: appShellTheme(state, templateOverride: UiTemplate.aurora),
-            builder: (context, child) => AppStatusBarStyle(
-              child: ArcadeAnnouncerHost(state: state, child: child!),
+void registerWordScenarios({
+  required Future<void> Function(String) capture,
+  bool hostMatrix = false,
+}) {
+  final expanded =
+      hostMatrix || const bool.fromEnvironment('PSYGAMES_WORDS_POLISH_STAGES');
+  final localized =
+      hostMatrix ||
+      const bool.fromEnvironment('PSYGAMES_WORDS_LOCALIZED_BANKS');
+  const localizedAnagrams = bool.fromEnvironment(
+    'PSYGAMES_WORDS_ANAGRAM_CANDIDATES',
+  );
+  const allModes = bool.fromEnvironment('PSYGAMES_WORDS_ALL_MODES');
+  const largeText = bool.fromEnvironment('PSYGAMES_WORDS_LARGE_TEXT');
+  final languages = localized
+      ? [
+          ...L.locales.where(
+            (language) => language != 'ru' && language != 'en',
+          ),
+          ...L.beta.keys,
+        ]
+      : ['ru', 'en'];
+  final capturePrefix = largeText
+      ? '671-large'
+      : localized
+      ? '671-localized'
+      : '650-polish';
+  for (final level in expanded ? [1, 11, 20] : [1]) {
+    for (final language in languages) {
+      final russian = language == 'ru';
+      for (final (id, group, route) in [
+        ('052', '/games/anagrams', links),
+        ('039', '/games/semantic-sort', '/games/semantic-sort?mode=odd-word'),
+        ('028', '/games/word-connections', '/games/word-connections'),
+        ('110', '/games/anagrams', '/games/anagrams?mode=linked-grid'),
+        ('134', '/games/anagrams', '/games/anagrams?mode=honeycomb'),
+      ]) {
+        if (localized && !hostMatrix && !allModes) {
+          final selected = localizedAnagrams
+              ? id == '052' || id == '134' || id == '110'
+              : id == '028' || id == '039';
+          if (!selected) continue;
+        }
+        testWidgets('Words hub opens and plays $id ($language) L$level', (
+          t,
+        ) async {
+          final legacyOddWord = wordPuzzleProgressId(
+            'semantic_sort_odd_word',
+            russian ? 'ru' : 'en',
+          );
+          final legacyOddLevel = 'psygames_${legacyOddWord}_level___shared__';
+          final legacyOddStars = 'psygames_${legacyOddWord}_stars___shared__';
+          final seedId = wordPuzzleProgressId(switch (id) {
+            '028' => 'word_connections',
+            '039' => 'semantic_sort_odd_word_visual',
+            '052' => 'anagrams_links',
+            '110' => 'anagrams_linked_grid',
+            _ => 'anagrams_honeycomb',
+          }, language);
+          SharedPreferences.setMockInitialValues({
+            'language': language,
+            if (level > 1) ...{
+              'psygames_${seedId}_level___shared__': '$level',
+              'psygames_${seedId}_best___shared__': '$level',
+              'psygames_${seedId}_stars___shared__': '{"1":3,"10":2}',
+            },
+            legacyOddLevel: '8',
+            legacyOddStars: '{"1":3}',
+          });
+          if (hostMatrix) {
+            await t.binding.setSurfaceSize(const Size(430, 900));
+            addTearDown(() => t.binding.setSurfaceSize(null));
+            await t.runAsync(() async {
+              await L.load(language);
+              await GameRules.load();
+            });
+          } else {
+            await L.load(language);
+            await GameRules.load();
+          }
+          final state = await SharedState.open();
+          final navKey = GlobalKey<NavigatorState>();
+          await t.pumpWidget(
+            MaterialApp(
+              navigatorKey: navKey,
+              debugShowCheckedModeBanner: false,
+              theme: appShellTheme(state, templateOverride: UiTemplate.aurora),
+              builder: (context, child) {
+                final content = AppStatusBarStyle(
+                  child: ArcadeAnnouncerHost(state: state, child: child!),
+                );
+                if (!largeText) return content;
+                return MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(1.4)),
+                  child: content,
+                );
+              },
+              home: const Scaffold(),
             ),
-            home: const Scaffold(),
-          ),
-        );
-        final nav = navKey.currentState!;
-        final selection = nav.push<HubCardTap>(
-          MaterialPageRoute(
-            builder: (_) => HybridApp.native['/games/words-hub']!(state),
-          ),
-        );
-        await t.pumpAndSettle();
-        if (group != route) {
-          await tap(t, 'hub-card-$group');
-          await tap(t, 'hub-mode-$route');
-          await capture('650-rules-$language-$id-entry');
-          await tap(t, 'hub-mode-play');
-        } else {
-          final card = find.byKey(ValueKey('hub-card-$group'));
-          await t.ensureVisible(card);
+          );
+          final nav = navKey.currentState!;
+          final selection = nav.push<HubCardTap>(
+            MaterialPageRoute(
+              builder: (_) => HybridApp.native['/games/words-hub']!(state),
+            ),
+          );
           await t.pumpAndSettle();
-          expect(card.hitTestable(), findsOneWidget);
-          await capture('650-rules-$language-$id-entry');
-          await tap(t, 'hub-card-$group');
-        }
-        final chosen = (await selection)!;
-        expect(chosen.route, route);
-        GamePreset.set({
-          ...HybridApp.queryOf(chosen.route),
-          ...chosen.launchParams,
-          'hubModePicked': '1',
-        });
-        GameRules.currentRoute = route;
-        addTearDown(() {
-          GamePreset.clear();
-          GameRules.currentRoute = null;
-        });
-        LevelLadder.newScreen();
-        nav.push(
-          MaterialPageRoute(
-            builder: (_) => RestartScope(
-              builder: (_) => AuroraGameScope(
-                route: route,
-                child: HybridApp.native[route]!(state),
+          if (group != route) {
+            await tap(t, 'hub-card-$group');
+            await tap(t, 'hub-mode-$route');
+            if (level == 1) await capture('$capturePrefix-$language-$id-entry');
+            await tap(t, 'hub-mode-play');
+          } else {
+            final card = find.byKey(ValueKey('hub-card-$group'));
+            await t.ensureVisible(card);
+            await t.pumpAndSettle();
+            expect(card.hitTestable(), findsOneWidget);
+            if (level == 1) await capture('$capturePrefix-$language-$id-entry');
+            await tap(t, 'hub-card-$group');
+          }
+          final chosen = (await selection)!;
+          expect(chosen.route, route);
+          GamePreset.set({
+            ...HybridApp.queryOf(chosen.route),
+            ...chosen.launchParams,
+            'hubModePicked': '1',
+          });
+          GameRules.currentRoute = route;
+          addTearDown(() {
+            GamePreset.clear();
+            GameRules.currentRoute = null;
+          });
+          Future<void> openGame() async {
+            LevelLadder.newScreen();
+            nav.push(
+              MaterialPageRoute(
+                builder: (_) => RestartScope(
+                  builder: (_) => AuroraGameScope(
+                    route: route,
+                    child: HybridApp.native[route]!(state),
+                  ),
+                ),
               ),
-            ),
-          ),
-        );
-        await t.pumpAndSettle();
-        if (find.byKey(const Key('game-rules-close')).evaluate().isNotEmpty) {
-          await tap(t, 'game-rules-close');
-        }
-        if (find.byKey(const Key('game-start')).evaluate().isNotEmpty) {
-          await tap(t, 'game-start');
-        }
-        expect(find.byKey(const Key('game-header-aurora')), findsOneWidget);
-        expect(
-          find.byKey(const Key('game-pause')).hitTestable(),
-          findsOneWidget,
-        );
-        String gameId;
-        switch (id) {
-          case '052':
-            final puzzle = (await AuthoredAnagramBank.load(language)).links.first;
-            final choices = puzzle.words.skip(puzzle.clueCount);
-            await capture('650-rules-$language-$id-game');
-            for (final word in choices) {
-              await tap(t, 'links-word-$word');
-            }
-            await tap(t, 'links-check');
-            gameId = 'anagrams_links';
-          case '039':
-            final glyphs = await loadOddWordGlyphs();
-            final board = (await loadOddWordBoards(language, glyphs)).first;
-            gameId = 'semantic_sort_odd_word_visual';
-            final progressKey =
-                'psygames_${wordPuzzleProgressId(gameId, language)}_level___shared__';
-            final before = state.get(progressKey);
-            await tap(
-              t,
-              'odd-word-${board.words.firstWhere((word) => hasHorizontalGlyphSymmetry(word, glyphs))}',
             );
-            expect(find.text(L.t('oddWordRetry')), findsOneWidget);
-            expect(state.get(progressKey), before);
-            await capture('650-rules-$language-$id-game');
-            await tap(t, 'odd-word-${board.words.singleWhere(board.accepts)}');
-          case '028':
-            final puzzle = (await loadWordConnections(language)).first;
-            await capture('650-rules-$language-$id-game');
-            for (var i = 1; i <= puzzle.alphabet.length; i++) {
-              if (puzzle.clues.containsKey(i)) continue;
-              await tap(t, 'connections-code-$i');
-              await t.tap(find.text('$i · ${puzzle.alphabet[i - 1]}').last);
-              await t.pumpAndSettle();
+            if (hostMatrix) {
+              // Bundle reads can complete between frames on the host test binding.
+              final loading = find.byType(CircularProgressIndicator);
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 350));
+              for (
+                var frame = 0;
+                frame < 40 && loading.evaluate().isNotEmpty;
+                frame++
+              ) {
+                await t.runAsync(
+                  () => Future<void>.delayed(const Duration(milliseconds: 15)),
+                );
+                await t.pump(const Duration(milliseconds: 50));
+              }
             }
-            await tap(t, 'connections-check');
-            gameId = 'word_connections';
-          default:
-            final mode = id == '110'
-                ? LetterGridMode.linked
-                : LetterGridMode.honeycomb;
-            final bank = await AuthoredAnagramBank.load(language);
-            final puzzle = (mode == LetterGridMode.linked ? bank.linked : bank.honeycomb).first;
-            final placement = solutions(
-              puzzle,
-              mode,
-              0,
-              puzzle.givens,
-              puzzle.words,
-            ).single;
-            await capture('650-rules-$language-$id-game');
-            for (final entry in placement.entries) {
-              final cell = entry.key;
-              if (puzzle.givens.containsKey(cell)) continue;
-              await tap(t, 'letter-grid-${cell.x}-${cell.y}');
-              final tile = find.widgetWithText(ActionChip, entry.value);
-              await t.ensureVisible(tile);
-              await t.tap(tile);
-              await t.pumpAndSettle();
+            await t.pumpAndSettle();
+            if (find
+                .byKey(const Key('game-rules-close'))
+                .evaluate()
+                .isNotEmpty) {
+              await tap(t, 'game-rules-close');
             }
-            await tap(t, 'letter-grid-check');
-            gameId = mode == LetterGridMode.linked
-                ? 'anagrams_linked_grid'
-                : 'anagrams_honeycomb';
-        }
-        final progressId = wordPuzzleProgressId(gameId, language);
-        expect(state.get('psygames_${progressId}_level___shared__'), '2');
-        expect(
-          state.get('psygames_${progressId}_stars___shared__'),
-          contains(id == '039' ? '"1":2' : '"1":3'),
-        );
-        final other = wordPuzzleProgressId(gameId, russian ? 'en' : 'ru');
-        expect(state.get('psygames_${other}_level___shared__'), isNull);
-        if (id == '039') {
-          expect(state.get(legacyOddLevel), '8');
-          expect(state.get(legacyOddStars), '{"1":3}');
-        }
-        await capture('650-rules-$language-$id-win');
-      });
+            if (find.byKey(const Key('game-start')).evaluate().isNotEmpty) {
+              await tap(t, 'game-start');
+            }
+          }
+
+          Future<void> reopenGame() async {
+            if (!hostMatrix) return;
+            nav.pop();
+            await t.pumpAndSettle();
+            await openGame();
+          }
+
+          await openGame();
+          expect(find.byKey(const Key('game-header-aurora')), findsOneWidget);
+          expect(
+            find.byKey(const Key('game-pause')).hitTestable(),
+            findsOneWidget,
+          );
+          String gameId;
+          switch (id) {
+            case '052':
+              final puzzle = (await AuthoredAnagramBank.load(language))
+                  .links[level - 1];
+              final choices = puzzle.words.skip(puzzle.clueCount);
+              if (level == 1) {
+                await capture('$capturePrefix-$language-$id-game');
+              }
+              for (final word in choices) {
+                await tap(t, 'links-word-$word');
+              }
+              await reopenGame();
+              await tap(t, 'links-check');
+              gameId = 'anagrams_links';
+            case '039':
+              final glyphs = await loadOddWordGlyphs();
+              final board = (await loadOddWordBoards(
+                language,
+                glyphs,
+              ))[level - 1];
+              gameId = 'semantic_sort_odd_word_visual';
+              final progressKey =
+                  'psygames_${wordPuzzleProgressId(gameId, language)}_level___shared__';
+              final before = state.get(progressKey);
+              await tap(
+                t,
+                'odd-word-${board.words.firstWhere((word) => board.isSymmetric(word))}',
+              );
+              expect(find.text(L.t('oddWordRetry')), findsOneWidget);
+              expect(state.get(progressKey), before);
+              if (level == 1) {
+                await capture('$capturePrefix-$language-$id-game');
+              }
+              await reopenGame();
+              expect(find.text(L.t('oddWordRetry')), findsOneWidget);
+              await tap(
+                t,
+                'odd-word-${board.words.singleWhere(board.accepts)}',
+              );
+            case '028':
+              final puzzle = (await loadWordConnections(language))[level - 1];
+              if (level == 1) {
+                await capture('$capturePrefix-$language-$id-game');
+              }
+              for (var i = 1; i <= puzzle.symbols.length; i++) {
+                if (puzzle.clues.containsKey(i)) continue;
+                await tap(t, 'connections-code-$i');
+                final option = find.text('$i · ${puzzle.symbols[i - 1]}');
+                if (option.evaluate().isEmpty) {
+                  await t.scrollUntilVisible(
+                    option,
+                    120,
+                    scrollable: find.byType(Scrollable).last,
+                    maxScrolls: 12,
+                  );
+                }
+                await t.ensureVisible(option.last);
+                await t.tap(option.last);
+                await t.pumpAndSettle();
+              }
+              await reopenGame();
+              await tap(t, 'connections-check');
+              gameId = 'word_connections';
+            default:
+              final mode = id == '110'
+                  ? LetterGridMode.linked
+                  : LetterGridMode.honeycomb;
+              final bank = await AuthoredAnagramBank.load(language);
+              final puzzle = (mode == LetterGridMode.linked
+                  ? bank.linked
+                  : bank.honeycomb)[level - 1];
+              final placement = solutions(
+                puzzle,
+                mode,
+                0,
+                puzzle.givens,
+                puzzle.words,
+              ).single;
+              if (level == 1) {
+                await capture('$capturePrefix-$language-$id-game');
+              }
+              for (final entry in placement.entries) {
+                final cell = entry.key;
+                if (puzzle.givens.containsKey(cell)) continue;
+                await tap(t, 'letter-grid-${cell.x}-${cell.y}');
+                final tile = find.widgetWithText(ActionChip, entry.value);
+                await t.ensureVisible(tile);
+                await t.tap(tile);
+                await t.pumpAndSettle();
+              }
+              await reopenGame();
+              await tap(t, 'letter-grid-check');
+              gameId = mode == LetterGridMode.linked
+                  ? 'anagrams_linked_grid'
+                  : 'anagrams_honeycomb';
+          }
+          final progressId = wordPuzzleProgressId(gameId, language);
+          expect(
+            state.get('psygames_${progressId}_level___shared__'),
+            level == 20 ? '20' : '${level + 1}',
+          );
+          expect(
+            state.get('psygames_${progressId}_stars___shared__'),
+            contains(id == '039' ? '"$level":2' : '"$level":3'),
+          );
+          final other = wordPuzzleProgressId(gameId, russian ? 'en' : 'ru');
+          expect(state.get('psygames_${other}_level___shared__'), isNull);
+          if (id == '039') {
+            expect(state.get(legacyOddLevel), '8');
+            expect(state.get(legacyOddStars), '{"1":3}');
+          }
+          if (level == 1) await capture('$capturePrefix-$language-$id-win');
+          if (hostMatrix) {
+            await tap(t, 'level-result-next');
+            expect(
+              find.byKey(const Key('game-header-aurora')),
+              level == 20 ? findsNothing : findsOneWidget,
+            );
+          }
+        });
+      }
     }
   }
 }

@@ -16,10 +16,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(PentominoLetterTiles.load);
-  for (final goal in PlacementGoal.values.where((goal) => goal != PlacementGoal.alphabet)) {
-    test('$goal has ten distinct layouts with a legal solution', () {
+  for (final goal in PlacementGoal.values.where(
+    (goal) => goal != PlacementGoal.alphabet,
+  )) {
+    test('$goal has distinct layouts with a legal solution', () {
       final levels = placementCourse[goal]!;
-      expect(levels.length, 10);
+      expect(levels.length, goal == PlacementGoal.diogen ? 22 : 10);
       final layouts = <Object>{};
       for (final (index, level) in levels.indexed) {
         final puzzle = level.puzzle;
@@ -101,6 +103,26 @@ void main() {
       }
     });
   }
+
+  test(
+    'letter shapes reject contact, overlap and reflection on new level 10',
+    () {
+      final level = placementCourse[PlacementGoal.diogen]![9];
+      final first = PlacementBoard(level.puzzle).place(0, const Cell(0, 0))!;
+      expect(first.place(1, const Cell(3, 0)), isNull);
+      expect(first.place(1, const Cell(0, 0)), isNull);
+      expect(first.place(1, const Cell(5, 0), mirror: true), isNull);
+      expect(first.place(1, const Cell(5, 0)), isNotNull);
+    },
+  );
+
+  test('bonus boards are separate and ordered by piece count', () {
+    final levels = placementCourse[PlacementGoal.diogen]!;
+    expect(levels[20].caption, 'ODV999');
+    expect(levels[20].puzzle.pieces, hasLength(6));
+    expect(levels[21].caption, 'PSYGAMES');
+    expect(levels[21].puzzle.pieces, hasLength(8));
+  });
 
   setUpAll(() async => L.load('ru'));
 

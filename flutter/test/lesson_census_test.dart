@@ -231,6 +231,16 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
+        if (lesson.evaluate().isEmpty) {
+          // Games with a level map can group rules and the lesson in the
+          // shared help menu. Check the real menu item, not the callback.
+          final help = find.byKey(const Key('game-help-menu')).hitTestable();
+          if (help.evaluate().isNotEmpty) {
+            await tester.tap(help.first);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 350));
+          }
+        }
         (lesson.evaluate().isNotEmpty ? has : no).add(e.key);
         if (openLessons && lesson.evaluate().isNotEmpty &&
             (openFilter.isEmpty || openFilter.split(',').contains(e.key))) {

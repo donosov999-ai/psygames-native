@@ -186,6 +186,10 @@
       "light": "assets/hub_art/light/sudoku.webp",
       "dark": "assets/hub_art/dark/sudoku.webp"
     },
+    "/games/sudoku-classic": {
+      "light": "assets/hub_art/light/tatham-solo.webp",
+      "dark": "assets/hub_art/dark/tatham-solo.webp"
+    },
     "/games/sudoku-samurai": {
       "light": "assets/hub_art/light/samurai.webp",
       "dark": "assets/hub_art/dark/samurai.webp"

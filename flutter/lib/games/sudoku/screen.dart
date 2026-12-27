@@ -3386,10 +3386,12 @@ class SudokuBoardView extends StatelessWidget {
     this.onTap,
     this.symbols,
     this.help,
+    this.polishedVariantClues = false,
   });
 
   /// Помощники: подсветка пометок, мешающая цифра, объяснение подсказки.
   final SudokuBoardHelp? help;
+  final bool polishedVariantClues;
 
   final SudokuBoard board;
   final List<List<int>> grid;
@@ -3450,6 +3452,11 @@ class SudokuBoardView extends StatelessWidget {
 
         // Туман: что открыто — выводится из сетки (верные цифры расчищают крест), см. fogRevealed.
         final fogOpen = g.fog == null ? null : fogRevealed(g.fog!, grid, board.solution);
+        final selectedIndex = selected == null ? -1 : selected!.r * n + selected!.c;
+        final clonePeers = !polishedVariantClues || selectedIndex < 0 ? const <int>{} : {
+          for (final (a, b) in g.clonePairs)
+            if (a == selectedIndex) b else if (b == selectedIndex) a,
+        };
         Widget boardGrid = SizedBox(
           width: side,
           height: side,
@@ -3482,6 +3489,8 @@ class SudokuBoardView extends StatelessWidget {
                             decor: cellDecorFor(g, r, col),
                             cageSum: cageSumAt(r, col),
                             letter: cipherLetterAt(g, r, col),
+                            polishedVariantClues: polishedVariantClues,
+                            clonePeer: clonePeers.contains(r * n + col),
                             fogged: fogOpen != null && !fogOpen[r][col],
                             help: help,
                             borderClue: g.chaos == null || g.chaos![r][col] < 0 ? null : g.chaos![r][col],
@@ -3625,6 +3634,8 @@ class _Cell extends StatelessWidget {
     this.fogged = false,
     this.borderClue,
     this.help,
+    this.polishedVariantClues = false,
+    this.clonePeer = false,
   });
 
   final SudokuBoardHelp? help;
@@ -3661,6 +3672,8 @@ class _Cell extends StatelessWidget {
   final int mask;
   final int paint;
   final bool selected;
+  final bool polishedVariantClues;
+  final bool clonePeer;
 
   /// Подсветка клетки: совпадение с выбранной цифрой, её строка/столбец, ошибка (`highlight.dart`).
   final SudokuCellLook look;
@@ -3767,7 +3780,9 @@ class _Cell extends StatelessWidget {
             child: Stack(fit: StackFit.expand, children: [
               if (board.geometry.clonePairs.any((pair) =>
                   pair.$1 == row * board.n + col || pair.$2 == row * board.n + col))
-                ColoredBox(color: scheme.tertiary.withValues(alpha: .15)),
+                ColoredBox(color: scheme.tertiary.withValues(
+                  alpha: clonePeer ? .38 : .15,
+                )),
               if (board.geometry.pinocchio[row * board.n + col] case final rumor?)
                 Positioned(
                   left: 2, top: 1,
@@ -3788,11 +3803,14 @@ class _Cell extends StatelessWidget {
                 Center(
                   child: Container(
                     key: Key('counting-circle-${row}_$col'),
-                    width: size * .84,
-                    height: size * .84,
+                    width: size * (polishedVariantClues ? .74 : .84),
+                    height: size * (polishedVariantClues ? .74 : .84),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: scheme.tertiary, width: 1.5),
+                      border: Border.all(
+                        color: polishedVariantClues ? gc.inkPlaced : scheme.tertiary,
+                        width: polishedVariantClues ? 2 : 1.5,
+                      ),
                     ),
                   ),
                 ),

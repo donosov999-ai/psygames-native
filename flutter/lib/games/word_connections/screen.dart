@@ -25,7 +25,7 @@ class WordConnectionsScreen extends StatefulWidget {
 }
 
 class _WordConnectionsState extends State<WordConnectionsScreen> {
-  late final _language = wordPuzzleLocale(widget.state.language);
+  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
   late final ladder = LevelLadder(
     gameId: wordPuzzleProgressId('word_connections', _language),
     store: SharedLevelStore(widget.state),
@@ -82,11 +82,10 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
         final value = entry.value;
         if (index != null &&
             index > 0 &&
-            index <= puzzle.alphabet.length &&
+            index <= puzzle.symbols.length &&
             !puzzle.clues.containsKey(index) &&
             value is String &&
-            value.length == 1 &&
-            puzzle.alphabet.contains(value) &&
+            puzzle.symbols.contains(value) &&
             !key.containsValue(value)) {
           key[index] = value;
         }
@@ -157,6 +156,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     final pair = sample.roots.first;
     final plural = sample.plural(pair);
     final ending = sample.code(plural).last;
+    final endingSymbol = sample.symbols[ending - 1];
     SpatialLessonFrame step(String explanation, {required bool apply}) => (
       explanation: explanation,
       field: (context, side) {
@@ -186,7 +186,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
                               : colors.surfaceContainerHighest,
                           label: Text(
                             digit == ending && apply
-                                ? '$digit · ${sample.suffix}'
+                                ? '$digit · $endingSymbol'
                                 : '$digit',
                           ),
                         ),
@@ -217,6 +217,46 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     );
   }
 
+  Widget _codedPair(BuildContext context, String root) {
+    final colors = Theme.of(context).colorScheme;
+    final codeDirection = _language == 'ar'
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Directionality(
+        textDirection: codeDirection,
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 5,
+          children: [
+            Text(
+              puzzle.code(root).join(' '),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Icon(Icons.arrow_forward, size: 16, color: colors.primary),
+            Text(
+              puzzle.code(puzzle.plural(root)).join(' '),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!ready) {
@@ -228,7 +268,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
         ),
       );
     }
-    final options = puzzle.alphabet.split('')..sort();
+    final options = [...puzzle.symbols]..sort();
     return GameShell(
       title: L.t('wordConnectionsTitle'),
       onLesson: _lesson,
@@ -254,10 +294,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
                 Text((puzzle.roots.toList()..sort()).join('  ·  ')),
                 const SizedBox(height: 12),
                 for (final root in puzzle.roots.reversed)
-                  Text(
-                    "${puzzle.code(root).join(' ')}  →  ${puzzle.code(puzzle.plural(root)).join(' ')}",
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  _codedPair(context, root),
                 const SizedBox(height: 16),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -266,6 +303,9 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
                     for (var i = 1; i <= options.length; i++)
                       DropdownButton<String>(
                         key: ValueKey('connections-code-$i'),
+                        itemHeight: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        borderRadius: BorderRadius.circular(10),
                         hint: Text('$i · ?'),
                         value: key[i],
                         items: [

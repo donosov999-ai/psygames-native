@@ -60,7 +60,7 @@ void main() {
   test('all forty bundled letter grids have exactly one legal fill', () async {
     final english = await AuthoredAnagramBank.load('en');
     final russian = await AuthoredAnagramBank.load('ru');
-    final fallback = await AuthoredAnagramBank.load('de');
+    final fallback = await AuthoredAnagramBank.load('und');
     expect(
       fallback.linked.map((board) => board.id),
       english.linked.map((board) => board.id),
@@ -72,8 +72,8 @@ void main() {
       (LetterGridMode.honeycomb, english.honeycomb),
       (LetterGridMode.honeycomb, russian.honeycomb),
     ]) {
-      expect(boards, hasLength(10));
-      expect(boards.map((board) => board.id).toSet(), hasLength(10));
+      expect(boards, hasLength(20));
+      expect(boards.map((board) => board.id).toSet(), hasLength(20));
       for (final puzzle in boards) {
         final results = solutions(
           puzzle,

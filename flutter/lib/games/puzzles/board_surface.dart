@@ -24,6 +24,21 @@ Map<int, Color> puzzleSurfaceColours(BuildContext context, String engineName) {
   );
 }
 
+Map<int, Color> gardensSurfaceColours(BuildContext context) {
+  final roles = GameColors.of(context);
+  // Rectangles' overlay uses separate slots for walls, grid and area labels.
+  return {
+    0: roles.cell,
+    1: roles.cellAlt,
+    2: roles.boardLineStrong,
+    3: roles.onCell,
+    4: roles.boardLine,
+    5: roles.wrongInk,
+    6: roles.inkPlaced,
+    7: roles.wrongFill,
+  };
+}
+
 /// Tatham palette roles for decorative board surfaces, checked per mode.
 /// Ink, clues, gems and success/error colors keep the original value.
 Map<int, Color> puzzleBoardSurface(

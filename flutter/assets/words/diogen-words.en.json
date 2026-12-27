@@ -97,6 +97,102 @@
         "DEED"
       ],
       "showAxis": false
+    },
+    {
+      "words": [
+        "BOOKED",
+        "TOOK",
+        "BOOK",
+        "BID",
+        "HOOD"
+      ]
+    },
+    {
+      "words": [
+        "COOKED",
+        "HOOD",
+        "BIDE",
+        "CHIC",
+        "ROCK"
+      ]
+    },
+    {
+      "words": [
+        "TICK",
+        "COOKED",
+        "HOOK",
+        "BEE",
+        "HIDE"
+      ]
+    },
+    {
+      "words": [
+        "LICK",
+        "BOX",
+        "BID",
+        "HOOK",
+        "HIDE"
+      ]
+    },
+    {
+      "words": [
+        "ECHOED",
+        "CHIC",
+        "HICK",
+        "PICK",
+        "BOOKED",
+        "BIKED"
+      ]
+    },
+    {
+      "words": [
+        "CLOCK",
+        "BED",
+        "COB",
+        "BIDE",
+        "HOOKED",
+        "COD"
+      ]
+    },
+    {
+      "words": [
+        "HIDE",
+        "HOOD",
+        "BED",
+        "DIODE",
+        "BOOK",
+        "FLICK"
+      ]
+    },
+    {
+      "words": [
+        "BIDE",
+        "COB",
+        "BEE",
+        "KICKED",
+        "CHOICE",
+        "MICK"
+      ]
+    },
+    {
+      "words": [
+        "BIDE",
+        "HOCK",
+        "HIKED",
+        "BOB",
+        "HACK",
+        "ECHO"
+      ]
+    },
+    {
+      "words": [
+        "BEE",
+        "HAT",
+        "DIODE",
+        "BID",
+        "BOOKED",
+        "CHICK"
+      ]
     }
   ],
   "connections": [
@@ -229,6 +325,131 @@
       "suffix": "S",
       "clues": {
         "1": "I"
+      }
+    },
+    {
+      "id": "connections-polish-en-11",
+      "roots": [
+        "MAP",
+        "JACKET"
+      ],
+      "alphabet": "PJKASCETM",
+      "suffix": "S",
+      "clues": {
+        "1": "P"
+      }
+    },
+    {
+      "id": "connections-polish-en-12",
+      "roots": [
+        "SPOON",
+        "FORK"
+      ],
+      "alphabet": "KONSFPR",
+      "suffix": "S",
+      "clues": {
+        "1": "K"
+      }
+    },
+    {
+      "id": "connections-polish-en-13",
+      "roots": [
+        "PEAR",
+        "MELON"
+      ],
+      "alphabet": "ENLRSMPAO",
+      "suffix": "S",
+      "clues": {
+        "1": "E"
+      }
+    },
+    {
+      "id": "connections-polish-en-14",
+      "roots": [
+        "PARROT",
+        "LIZARD"
+      ],
+      "alphabet": "PZSDLOAIRT",
+      "suffix": "S",
+      "clues": {
+        "1": "P"
+      }
+    },
+    {
+      "id": "connections-polish-en-15",
+      "roots": [
+        "CANDLE",
+        "CURTAIN"
+      ],
+      "alphabet": "DARTICNELUS",
+      "suffix": "S",
+      "clues": {
+        "1": "D"
+      }
+    },
+    {
+      "id": "connections-polish-en-16",
+      "roots": [
+        "ROBOT",
+        "ROCKET"
+      ],
+      "alphabet": "ECSBTKRO",
+      "suffix": "S",
+      "clues": {
+        "1": "E"
+      }
+    },
+    {
+      "id": "connections-polish-en-17",
+      "roots": [
+        "THUMB",
+        "FINGER",
+        "ELBOW"
+      ],
+      "alphabet": "ISGMFUHBEWTLNRO",
+      "suffix": "S",
+      "clues": {
+        "1": "I"
+      }
+    },
+    {
+      "id": "connections-polish-en-18",
+      "roots": [
+        "TULIP",
+        "ORCHID",
+        "VIOLET"
+      ],
+      "alphabet": "ECHOPISUDLTRV",
+      "suffix": "S",
+      "clues": {
+        "1": "E"
+      }
+    },
+    {
+      "id": "connections-polish-en-19",
+      "roots": [
+        "NEEDLE",
+        "RIBBON",
+        "BASKET"
+      ],
+      "alphabet": "KLBRTAENODSI",
+      "suffix": "S",
+      "clues": {
+        "1": "K"
+      }
+    },
+    {
+      "id": "connections-polish-en-20",
+      "roots": [
+        "TUNNEL",
+        "BRIDGE",
+        "MARKET",
+        "GARDEN"
+      ],
+      "alphabet": "NEMDKGULASBRIT",
+      "suffix": "S",
+      "clues": {
+        "1": "N"
       }
     }
   ]

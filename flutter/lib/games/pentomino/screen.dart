@@ -70,6 +70,10 @@ class _PentominoScreenState extends State<PentominoScreen> {
   int _turns = 0;
   bool _mirror = false;
   bool _refused = false;
+  Cell? _rejectedAnchor;
+  bool get _letterShapes => _goal == PlacementGoal.diogen;
+  bool get _versionedBoard => _letterShapes && _level >= 9;
+  static const _shapeRevision = 'letter-shapes-v1';
 
   @override
   void initState() {
@@ -135,7 +139,14 @@ class _PentominoScreenState extends State<PentominoScreen> {
     final course = _course!;
     _level = course.selectedIndex;
     _reset();
-    final moves = SortingRankedCourse.tuples(course.readBoard(_level), 5);
+    final draft = course.readBoard(_level);
+    // A move from the retired level 10 can still fit the new geometry by
+    // coincidence. Only replay drafts recorded against the new layouts.
+    if (_versionedBoard && draft.firstOrNull != _shapeRevision) return;
+    final moves = SortingRankedCourse.tuples(
+      _versionedBoard ? draft.skip(1).toList() : draft,
+      5,
+    );
     if (moves == null) return;
     for (final move in moves) {
       final next = _board.place(
@@ -162,7 +173,10 @@ class _PentominoScreenState extends State<PentominoScreen> {
     _selectNext();
   }
 
-  void _save() => _course!.save(_level, _moves);
+  void _save() => _course!.save(
+    _level,
+    _versionedBoard && _moves.isNotEmpty ? [_shapeRevision, ..._moves] : _moves,
+  );
 
   void _reset() {
     _board = PlacementBoard(_levels[_level].puzzle);
@@ -176,6 +190,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
     _turns = 0;
     _mirror = false;
     _refused = false;
+    _rejectedAnchor = null;
   }
 
   Future<void> _place(Cell cell) async {
@@ -185,6 +200,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
     setState(() {
       if (next == null) {
         _refused = true;
+        _rejectedAnchor = cell;
         return;
       }
       _history.add(_board);
@@ -338,6 +354,13 @@ class _PentominoScreenState extends State<PentominoScreen> {
         header: Column(
           children: [
             if (course.personal) _modePicker(),
+            if (_levels[_level].caption case final caption?)
+              Text(
+                caption,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             Text(_instruction(), textAlign: TextAlign.center),
             const SizedBox(height: 8),
           ],
@@ -351,6 +374,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
                 (puzzle.hex ? (puzzle.height - 1) / 2 : 0);
             final size = min(48.0, box.maxWidth / width);
             final solved = _board.solved;
+            final counts = _letterShapes ? _board.projections : null;
             return Column(
               children: [
                 if (puzzle.hasProjections)
@@ -358,8 +382,8 @@ class _PentominoScreenState extends State<PentominoScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       SizedBox(width: size),
-                      for (final target in puzzle.columnTargets)
-                        _clue(target, size),
+                      for (final (x, target) in puzzle.columnTargets.indexed)
+                        _clue(target, size, current: counts?.columns[x]),
                       if (puzzle.hex)
                         SizedBox(width: (puzzle.height - 1) * size / 2),
                     ],
@@ -369,7 +393,11 @@ class _PentominoScreenState extends State<PentominoScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (puzzle.hasProjections)
-                        _clue(puzzle.rowTargets[y], size),
+                        _clue(
+                          puzzle.rowTargets[y],
+                          size,
+                          current: counts?.rows[y],
+                        ),
                       if (puzzle.hex) SizedBox(width: y * size / 2),
                       for (var x = 0; x < puzzle.width; x++)
                         if (puzzle.split && x == puzzle.divider)
@@ -466,11 +494,98 @@ class _PentominoScreenState extends State<PentominoScreen> {
   Color _color(int index) =>
       [Colors.teal, Colors.deepOrange, Colors.indigo][index % 3];
 
-  Widget _clue(int value, double size) => SizedBox(
-    width: size,
-    height: size / 2,
-    child: Center(child: Text('$value')),
-  );
+  Widget _clue(int value, double size, {int? current}) {
+    if (current == null) {
+      return SizedBox(
+        width: size,
+        height: size / 2,
+        child: Center(child: Text('$value')),
+      );
+    }
+    final colors = Theme.of(context).colorScheme;
+    final matched = current == value;
+    final exceeded = current > value;
+    return SizedBox(
+      width: size,
+      height: max(24, size / 2),
+      child: Center(
+        child: Container(
+          width: size - 3,
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          decoration: BoxDecoration(
+            color: exceeded
+                ? colors.errorContainer
+                : colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Text(
+                '$value',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: exceeded ? colors.onErrorContainer : colors.onSurface,
+                  decoration: matched ? TextDecoration.underline : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color _letterShapeColor(ColorScheme colors, int index) => switch (index % 3) {
+    0 => colors.primaryContainer,
+    1 => colors.tertiaryContainer,
+    _ => colors.secondaryContainer,
+  };
+
+  Widget _letterShapeCell(
+    BuildContext context,
+    Cell cell,
+    double size,
+    int? piece,
+    bool solved,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final rejected = cell == _rejectedAnchor;
+    return Semantics(
+      label: L.f('pentoCell', {'x': '${cell.x + 1}', 'y': '${cell.y + 1}'}),
+      button: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Material(
+          color: rejected
+              ? colors.errorContainer
+              : piece == null
+              ? colors.surfaceContainerLowest
+              : _letterShapeColor(colors, piece),
+          shape: RoundedRectangleBorder(
+            side: BorderSide(
+              color: rejected ? colors.error : colors.outlineVariant,
+              width: rejected ? 1.5 : 0.6,
+            ),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
+            onTap: _selected == null || solved ? null : () => _place(cell),
+            child: rejected
+                ? Icon(
+                    Icons.close,
+                    size: size / 2,
+                    color: colors.onErrorContainer,
+                  )
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _cell(BuildContext context, Cell cell, double size, bool solved) {
     if (!_board.puzzle.contains(cell)) {
@@ -515,6 +630,9 @@ class _PentominoScreenState extends State<PentominoScreen> {
         .where((piece) => piece.value.contains(cell))
         .firstOrNull
         ?.key;
+    if (_letterShapes) {
+      return _letterShapeCell(context, cell, size, index, solved);
+    }
     final letters = _board.puzzle.letters;
     final weight = _board.puzzle.hasWeights ? _board.values[cell] : null;
     final endpoint = _board.puzzle.endpoints.contains(cell);
@@ -560,6 +678,16 @@ class _PentominoScreenState extends State<PentominoScreen> {
 
   Widget _preview(int index) {
     final selected = index == _selected;
+    final colors = Theme.of(context).colorScheme;
+    final tile = !_letterShapes
+        ? _color(index)
+        : selected
+        ? colors.onSecondaryContainer
+        : switch (index % 3) {
+            0 => colors.primary,
+            1 => colors.tertiary,
+            _ => colors.secondary,
+          };
     final offsets = orient(
       _board.puzzle.pieces[index],
       turns: selected ? _turns : 0,
@@ -585,7 +713,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
                     height: _board.puzzle.hasWeights ? 13 : 9,
                     margin: const EdgeInsets.all(0.5),
                     color: cells.containsKey(Cell(x, y))
-                        ? _color(index)
+                        ? tile
                         : Colors.transparent,
                     child:
                         _board.puzzle.hasWeights &&

@@ -1,24 +1,33 @@
 import 'model.dart';
 import 'letter_tiles.dart';
+import 'letter_shapes.dart';
 
 typedef PlacementMove = ({Cell cell, int turns, bool mirror});
 PlacementMove _move(int x, int y, [int turns = 0, bool mirror = false]) =>
     (cell: Cell(x, y), turns: turns, mirror: mirror);
 
 class PlacementLevel {
-  const PlacementLevel(this.puzzle, this.solution);
+  const PlacementLevel(this.puzzle, this.solution, {this.caption});
   final PlacementPuzzle puzzle;
   final List<PlacementMove> solution;
+  final String? caption;
 }
 
 Map<PlacementGoal, List<PlacementLevel>>? _loadedCourse;
-Map<PlacementGoal, List<PlacementLevel>> get placementCourse => _loadedCourse ??= {
-  for (final entry in placementLessons.entries)
-    entry.key: List<PlacementLevel>.unmodifiable([
-      PlacementLevel(entry.value, _opening[entry.key]!),
-      for (var stage = 1; stage < 10; stage++) _level(entry.key, stage),
-    ]),
-};
+Map<PlacementGoal, List<PlacementLevel>> get placementCourse =>
+    _loadedCourse ??= {
+      for (final entry in placementLessons.entries)
+        entry.key: List<PlacementLevel>.unmodifiable([
+          PlacementLevel(entry.value, _opening[entry.key]!),
+          for (var stage = 1; stage < 9; stage++) _level(entry.key, stage),
+          if (entry.key == PlacementGoal.diogen) ...[
+            for (final layout in letterShapeLayouts) _letterShapes(layout),
+            for (final layout in letterShapeBonuses)
+              _letterShapes(layout, caption: layout.$1),
+          ] else
+            _level(entry.key, 9),
+        ]),
+    };
 
 final _opening = {
   PlacementGoal.maximal: [_move(0, 1)],
@@ -155,7 +164,6 @@ PlacementLevel _level(PlacementGoal goal, int stage) {
       );
     case PlacementGoal.sums:
     case PlacementGoal.diogen:
-      if (goal == PlacementGoal.diogen && stage == 9) return _diogen();
       final pieces = [
         ...stock.pieces,
         if (band >= 1) placementLessons[PlacementGoal.maximal]!.pieces.last,
@@ -225,32 +233,18 @@ PlacementLevel _level(PlacementGoal goal, int stage) {
   }
 }
 
-PlacementLevel _diogen() {
-  // Original square-cell silhouettes for D, I, O, G, E and N.
-  const letters = [
-    ['##.', '#.#', '#.#', '#.#', '##.'],
-    ['###', '.#.', '.#.', '.#.', '###'],
-    ['###', '#.#', '#.#', '#.#', '###'],
-    ['###', '#..', '#.#', '#.#', '###'],
-    ['###', '#..', '##.', '#..', '###'],
-    ['#.#', '###', '###', '#.#', '#.#'],
-  ];
-  final pieces = [
-    for (final letter in letters)
-      [
-        for (final (y, row) in letter.indexed)
-          for (var x = 0; x < row.length; x++)
-            if (row[x] == '#') Cell(x, y),
-      ],
-  ];
-  return _authored(PlacementPuzzle(13, 11, pieces, PlacementGoal.diogen), [
-    _move(0, 0),
-    _move(5, 0),
-    _move(9, 0),
-    _move(1, 6),
-    _move(6, 6),
-    _move(10, 6),
-  ]);
+PlacementLevel _letterShapes(
+  (String, List<(int, int, int)>) layout, {
+  String? caption,
+}) {
+  final (word, anchors) = layout;
+  final pieces = wordPieces(word);
+  final bounds = letterShapeBounds(pieces, anchors);
+  final level = _authored(
+    PlacementPuzzle(bounds.width, bounds.height, pieces, PlacementGoal.diogen),
+    [for (final (x, y, turns) in anchors) _move(x, y, turns)],
+  );
+  return PlacementLevel(level.puzzle, level.solution, caption: caption);
 }
 
 PlacementLevel _sieve(int stage) {

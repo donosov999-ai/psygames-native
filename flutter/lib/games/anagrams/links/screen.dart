@@ -29,7 +29,7 @@ class WordLinksScreen extends StatefulWidget {
 class _WordLinksScreenState extends State<WordLinksScreen> {
   late final _haptics = AppHaptics(widget.state);
   late final bool _personal;
-  late final _language = wordPuzzleLocale(widget.state.language);
+  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
   late final AuthoredAnagramBank _bank;
   late final LevelLadder ladder = LevelLadder(
     gameId: wordPuzzleProgressId('anagrams_links', _language),
@@ -206,6 +206,7 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final guestWin = LevelResult.authoredBoardWin(context, ladder);
+    final colors = Theme.of(context).colorScheme;
     return GameShell(
       title: L.t('anagramLinksTitle'),
       allowPause: started,
@@ -250,14 +251,47 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                     const SizedBox(height: 12),
                     for (var i = 0; i < puzzle.words.length; i++) ...[
                       if (i > 0)
-                        Text(
-                          i.isEven
-                              ? L.t('anagramLinksReplace')
-                              : L.t('anagramLinksSame'),
-                          style: Theme.of(context).textTheme.labelMedium,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                i.isEven ? Icons.edit_outlined : Icons.shuffle,
+                                size: 16,
+                                color: i.isEven
+                                    ? colors.tertiary
+                                    : colors.primary,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                L.t(
+                                  i.isEven
+                                      ? 'anagramLinksReplace'
+                                      : 'anagramLinksSame',
+                                ),
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ],
+                          ),
                         ),
                       OutlinedButton(
                         key: ValueKey('links-slot-$i'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(146, 48),
+                          disabledForegroundColor: colors.onSurface,
+                          disabledBackgroundColor: i < puzzle.clueCount
+                              ? colors.secondaryContainer
+                              : colors.surfaceContainerLow,
+                          backgroundColor: colors.primaryContainer,
+                          foregroundColor: colors.onPrimaryContainer,
+                          side: BorderSide(
+                            color: i == placed.indexOf(null)
+                                ? colors.primary
+                                : colors.outlineVariant,
+                            width: i == placed.indexOf(null) ? 2 : 1,
+                          ),
+                        ),
                         onPressed:
                             started &&
                                 i >= puzzle.clueCount &&

@@ -27,8 +27,8 @@ void main() {
     final oddWordGlyphs = await loadOddWordGlyphs();
     final oddWordBoards = await loadOddWordBoards('en', oddWordGlyphs);
     final russianOddWordBoards = await loadOddWordBoards('ru', oddWordGlyphs);
-    expect(oddWordBoards, hasLength(10));
-    expect(russianOddWordBoards, hasLength(10));
+    expect(oddWordBoards, hasLength(20));
+    expect(russianOddWordBoards, hasLength(20));
     for (final board in [...oddWordBoards, ...russianOddWordBoards]) {
       final words = board.words;
       expect(
@@ -68,8 +68,8 @@ void main() {
   test('the shown clues make every shared code unique', () async {
     final wordConnectionsPuzzles = await loadWordConnections('en');
     final russianWordConnectionsPuzzles = await loadWordConnections('ru');
-    expect(wordConnectionsPuzzles, hasLength(10));
-    expect(russianWordConnectionsPuzzles, hasLength(10));
+    expect(wordConnectionsPuzzles, hasLength(20));
+    expect(russianWordConnectionsPuzzles, hasLength(20));
     for (final board in [
       ...wordConnectionsPuzzles,
       ...russianWordConnectionsPuzzles,

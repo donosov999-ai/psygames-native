@@ -162,6 +162,12 @@ void main() {
 
       await open();
       expect(find.text(L.t('diogenGardens')), findsOneWidget);
+      await tap(t, 'game-help-menu');
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('game-lesson')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('game-rules')).hitTestable(), findsOneWidget);
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await t.pumpAndSettle();
       await draw(fixedRegions.first);
       final position = PuzzlesScreen.debugEngine!.statePos;
       expect(position, greaterThan(1));

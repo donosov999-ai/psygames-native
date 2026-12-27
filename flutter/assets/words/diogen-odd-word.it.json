@@ -1,0 +1,511 @@
+{
+  "schema": 1,
+  "language": "it",
+  "glyphs": {
+    "A": [
+      0,
+      0,
+      14,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "B": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      17,
+      17,
+      30,
+      0,
+      0
+    ],
+    "C": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      16,
+      16,
+      16,
+      15,
+      0,
+      0
+    ],
+    "D": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      17,
+      17,
+      17,
+      30,
+      0,
+      0
+    ],
+    "E": [
+      0,
+      0,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "F": [
+      0,
+      0,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      16,
+      0,
+      0
+    ],
+    "G": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      23,
+      17,
+      17,
+      15,
+      0,
+      0
+    ],
+    "H": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "I": [
+      0,
+      0,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      31,
+      0,
+      0
+    ],
+    "L": [
+      0,
+      0,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "M": [
+      0,
+      0,
+      17,
+      27,
+      21,
+      21,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "N": [
+      0,
+      0,
+      17,
+      25,
+      25,
+      21,
+      19,
+      19,
+      17,
+      0,
+      0
+    ],
+    "O": [
+      0,
+      0,
+      14,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "P": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      16,
+      16,
+      16,
+      0,
+      0
+    ],
+    "R": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      20,
+      18,
+      17,
+      0,
+      0
+    ],
+    "S": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      14,
+      1,
+      1,
+      30,
+      0,
+      0
+    ],
+    "T": [
+      0,
+      0,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      0,
+      0
+    ],
+    "U": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "V": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      17,
+      17,
+      10,
+      4,
+      0,
+      0
+    ],
+    "X": [
+      0,
+      0,
+      17,
+      17,
+      10,
+      4,
+      10,
+      17,
+      17,
+      0,
+      0
+    ],
+    "Z": [
+      0,
+      0,
+      31,
+      1,
+      2,
+      4,
+      8,
+      16,
+      31,
+      0,
+      0
+    ],
+    "È": [
+      8,
+      4,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "Ì": [
+      8,
+      4,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      31,
+      0,
+      0
+    ]
+  },
+  "oddWords": [
+    {
+      "id": "odd-word-it-01",
+      "words": [
+        "BECCO",
+        "BOCCE",
+        "PRATO"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-it-02",
+      "words": [
+        "CECE",
+        "PALA",
+        "ECCO"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-it-03",
+      "words": [
+        "CIECO",
+        "FIORE",
+        "COCCO"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-it-04",
+      "words": [
+        "ODIO",
+        "PORTA",
+        "OCCHIO"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-it-05",
+      "words": [
+        "BOXE",
+        "CHIC",
+        "CIBO",
+        "NAVE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-06",
+      "words": [
+        "BOCCE",
+        "COCCO",
+        "CIELO",
+        "BOH"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-07",
+      "words": [
+        "CHIC",
+        "BECCO",
+        "GATTO",
+        "CIECO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-08",
+      "words": [
+        "ECCO",
+        "CIBO",
+        "CECE",
+        "LUNA"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-09",
+      "words": [
+        "ODIO",
+        "OCCHIO",
+        "CESTA",
+        "BOXE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-10",
+      "words": [
+        "CIECO",
+        "TAZZA",
+        "BOCCE",
+        "BOH"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-11",
+      "words": [
+        "CIBO",
+        "ODIO",
+        "BOXE",
+        "VASO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-12",
+      "words": [
+        "LIBRO",
+        "COCCO",
+        "BECCO",
+        "ECCO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-13",
+      "words": [
+        "LATTE",
+        "OCCHIO",
+        "BOH",
+        "CECE",
+        "CHIC"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-14",
+      "words": [
+        "CECE",
+        "ONDA",
+        "CIBO",
+        "ECCO",
+        "CHIC"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-15",
+      "words": [
+        "BOXE",
+        "COCCO",
+        "SÌ",
+        "BOH",
+        "ODIO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-16",
+      "words": [
+        "LAGO",
+        "OCCHIO",
+        "BECCO",
+        "BOCCE",
+        "CIECO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-17",
+      "words": [
+        "COCCO",
+        "CIECO",
+        "BECCO",
+        "BOCCE",
+        "BOSCO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-18",
+      "words": [
+        "BOXE",
+        "CIBO",
+        "ECCO",
+        "CECE",
+        "RANA"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-19",
+      "words": [
+        "BOH",
+        "OCCHIO",
+        "ODIO",
+        "CHIC",
+        "RE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-it-20",
+      "words": [
+        "BOH",
+        "CHIC",
+        "TÈ",
+        "BOXE",
+        "ODIO"
+      ],
+      "showAxis": false
+    }
+  ]
+}

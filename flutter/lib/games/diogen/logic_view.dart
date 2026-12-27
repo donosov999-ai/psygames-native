@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 import 'logic_model.dart';
 import 'logic_pieces.dart';
@@ -26,16 +27,22 @@ class LogicBoardView extends StatelessWidget {
     required this.selected,
     required this.marks,
     required this.onTap,
+    this.showMistakes = false,
+    this.draft,
+    this.pencilDraft = false,
   });
 
   final LogicPuzzle puzzle;
   final List<int> values, marks;
   final int selected;
   final ValueChanged<int> onTap;
+  final bool showMistakes, pencilDraft;
+  final int? draft;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final roles = GameColors.of(context);
     final pieces = puzzle is MagicPiecesPuzzle
         ? puzzle as MagicPiecesPuzzle
         : null;
@@ -81,6 +88,7 @@ class LogicBoardView extends StatelessWidget {
                     center: local(centers[i]),
                     unit: unit,
                     scheme: scheme,
+                    roles: roles,
                     regions: regionFor,
                     badge: badges[i],
                     pieces: pieces,
@@ -110,12 +118,15 @@ class LogicBoardView extends StatelessWidget {
     required Offset center,
     required double unit,
     required ColorScheme scheme,
+    required GameColors roles,
     required Map<int, int> regions,
     required String? badge,
     required MagicPiecesPuzzle? pieces,
   }) {
-    final index = pieces == null ? i : i ~/ MagicPiecesPuzzle.shape.length;
-    final value = values[index];
+    final index = pieces == null ? i : i ~/ pieces.shape.length;
+    final active = index == selected;
+    final pending = active ? draft : null;
+    final value = pending ?? values[index];
     final printed = pieces?.digitAt(values, i);
     final number = pieces == null
         ? logicSymbol(puzzle.symbols, value)
@@ -126,25 +137,34 @@ class LogicBoardView extends StatelessWidget {
         (puzzle.symbols == LogicSymbols.clouds && value == 1);
     final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
     final region = ribbon ? value : regions[i];
-    final active = index == selected;
     final conflict =
-        pieces != null && value != unentered && puzzle.conflicts(index, values);
-    final color = active
-        ? scheme.primaryContainer
-        : conflict
+        pending == null &&
+        value != unentered &&
+        (showMistakes
+            ? value != puzzle.solution[index]
+            : pieces != null && puzzle.conflicts(index, values));
+    final color = conflict
         ? scheme.errorContainer
         : shaded
         ? scheme.inverseSurface
         : region != null
         ? [
-            scheme.surfaceContainerLow,
+            roles.cell,
             scheme.secondaryContainer,
             scheme.tertiaryContainer,
           ][region % 3]
         : fixed
         ? scheme.surfaceContainerHighest
-        : scheme.surface;
-    final ink = shaded && !active ? scheme.onInverseSurface : scheme.onSurface;
+        : roles.cell;
+    final ink = pending != null
+        ? scheme.onSurfaceVariant
+        : conflict
+        ? scheme.onErrorContainer
+        : shaded
+        ? scheme.onInverseSurface
+        : fixed
+        ? roles.onCell
+        : roles.inkPlaced;
     final p = layout.cells[i];
     const offsets = [(x: 0, y: -1), (x: 1, y: 0), (x: 0, y: 1), (x: -1, y: 0)];
     final lines = [
@@ -154,7 +174,7 @@ class LogicBoardView extends StatelessWidget {
           region,
           regions,
           ribbon,
-          scheme,
+          roles,
         ),
     ];
     final markText = marks.isEmpty || value != unentered
@@ -198,13 +218,19 @@ class LogicBoardView extends StatelessWidget {
                 Positioned(
                   left: unit * .08,
                   top: unit * .045,
+                  width: unit * .46,
+                  height: unit * .30,
                   child: ExcludeSemantics(
-                    child: Text(
-                      badge,
-                      style: TextStyle(
-                        fontSize: math.max(8, unit * .23),
-                        fontWeight: FontWeight.bold,
-                        color: shaded && !active ? ink : scheme.primary,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        badge,
+                        style: TextStyle(
+                          fontSize: math.max(8, unit * .27),
+                          fontWeight: FontWeight.w800,
+                          color: shaded ? ink : scheme.onSurface,
+                        ),
                       ),
                     ),
                   ),
@@ -213,22 +239,56 @@ class LogicBoardView extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.only(top: badge == null ? 0 : unit * .21),
                   child: ExcludeSemantics(
-                    child: Text(
-                      (shaded && !active)
-                          ? ''
-                          : (number.isEmpty ? markText : number),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: TextStyle(
-                        fontSize: unit * (markText.isNotEmpty ? .21 : .48),
-                        color: ink,
-                        fontWeight: fixed ? FontWeight.w700 : FontWeight.w500,
-                        height: 1,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: unit * .10),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          shaded && !conflict
+                              ? ''
+                              : (number.isEmpty ? markText : number),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize:
+                                unit *
+                                (markText.isNotEmpty ||
+                                        (pending != null && pencilDraft)
+                                    ? .21
+                                    : .48),
+                            color: ink,
+                            fontStyle: pending == null
+                                ? null
+                                : FontStyle.italic,
+                            fontWeight: fixed
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            height: 1,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
+              if (active || conflict)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: layout.hex
+                        ? CustomPaint(
+                            painter: _HexOutline(
+                              conflict ? scheme.error : roles.selected,
+                            ),
+                          )
+                        : DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: conflict ? scheme.error : roles.selected,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -243,7 +303,7 @@ class LogicBoardView extends StatelessWidget {
           ? ClipPath(
               clipper: const _Hexagon(),
               child: ColoredBox(
-                color: scheme.outline,
+                color: roles.boardLineStrong,
                 child: Padding(
                   padding: const EdgeInsets.all(.65),
                   child: ClipPath(clipper: const _Hexagon(), child: cell),
@@ -259,7 +319,7 @@ class LogicBoardView extends StatelessWidget {
     int? region,
     Map<int, int> regions,
     bool ribbon,
-    ColorScheme scheme,
+    GameColors roles,
   ) {
     final peer = neighbor == null
         ? null
@@ -269,8 +329,8 @@ class LogicBoardView extends StatelessWidget {
     final same = region != null && region == peer;
     final outline = neighbor == null || (region != null && !same);
     return BorderSide(
-      width: outline ? 1.15 : .40,
-      color: outline ? scheme.outline : scheme.outlineVariant,
+      width: outline ? 1.35 : .65,
+      color: outline ? roles.boardLineStrong : roles.boardLine,
     );
   }
 
@@ -302,19 +362,29 @@ class LogicBoardView extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: gap || focused
-                ? (focused
-                      ? scheme.tertiaryContainer
-                      : scheme.surfaceContainerHighest)
-                : null,
+            color: focused
+                ? scheme.tertiaryContainer
+                : scheme.surfaceContainerHigh,
+            border: Border.all(
+              color: focused ? scheme.tertiary : scheme.outlineVariant,
+              width: focused ? 1.2 : .6,
+            ),
           ),
           child: Center(
-            child: Text(
-              clue.label,
-              style: TextStyle(
-                fontSize: math.max(8, unit * (gap ? .24 : .33)),
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w700,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: unit * .035),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  clue.label,
+                  style: TextStyle(
+                    fontSize: math.max(8, unit * (gap ? .24 : .33)),
+                    color: focused
+                        ? scheme.onTertiaryContainer
+                        : scheme.onSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ),
           ),
@@ -398,6 +468,27 @@ class LogicBoardView extends StatelessWidget {
   static Offset _point(LogicPoint p, bool hex) => hex
       ? Offset(p.x + p.y / 2, p.y * .8660254)
       : Offset(p.x.toDouble(), p.y.toDouble());
+}
+
+class _HexOutline extends CustomPainter {
+  const _HexOutline(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = const _Hexagon().getClip(size);
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HexOutline oldDelegate) => oldDelegate.color != color;
 }
 
 class _Hexagon extends CustomClipper<Path> {

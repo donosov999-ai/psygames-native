@@ -581,7 +581,9 @@ void main() {
       await play(t, game, firstPart: false);
       await until(t, find.byType(LevelResult));
       expect(await store.readStars(game.gameId), {1: 3});
-      if (game == DiogenGame.robot || game == DiogenGame.calculator) {
+      if (game == DiogenGame.robot ||
+          game == DiogenGame.calculator ||
+          game == DiogenGame.rollingMaze) {
         expect(await store.readInt('${game.gameId}.level'), 2);
         await t.pump(const Duration(seconds: 1));
         await tap(t, 'diogen-next');
@@ -702,17 +704,10 @@ Future<void> play(
       }
   }
   if (!firstPart &&
-      ![
-        DiogenGame.robot,
-        DiogenGame.circles,
-        DiogenGame.towerProduct,
-        DiogenGame.minimax,
-        DiogenGame.creasing,
-        DiogenGame.stripe,
-        DiogenGame.flame,
-        DiogenGame.pinocchio,
-        DiogenGame.clone,
-        DiogenGame.antiClone,
+      [
+        DiogenGame.coloredMines,
+        DiogenGame.calculator,
+        DiogenGame.rollingMaze,
       ].contains(game)) {
     await tap(t, 'diogen-check');
   }

@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 /// Authored exercises, independent of the external competition bank.
 enum WordLink { anagram, substitution }
 
@@ -32,15 +34,18 @@ class WordLinkPuzzle {
 }
 
 bool wordLinkMatches(String a, String b, WordLink link) {
-  if (a.length != b.length || a == b) return false;
+  if (a == b) return false;
+  final first = a.characters.toList();
+  final second = b.characters.toList();
+  if (first.length != second.length) return false;
   if (link == WordLink.substitution) {
     return List.generate(
-          a.length,
-          (i) => a[i] != b[i],
+          first.length,
+          (i) => first[i] != second[i],
         ).where((x) => x).length ==
         1;
   }
-  final first = a.split('')..sort();
-  final second = b.split('')..sort();
-  return first.join() == second.join();
+  first.sort();
+  second.sort();
+  return Iterable.generate(first.length).every((i) => first[i] == second[i]);
 }

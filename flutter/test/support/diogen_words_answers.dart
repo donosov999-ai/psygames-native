@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:psygames_flutter/games/anagrams/letter_grids/model.dart';
 
 Iterable<List<T>> permutations<T>(List<T> values) sync* {
@@ -13,13 +14,28 @@ Iterable<List<T>> permutations<T>(List<T> values) sync* {
   }
 }
 
-Iterable<String> rotated(String word) sync* {
-  for (var i = 0; i < word.length; i++) {
-    yield word.substring(i) + word.substring(0, i);
+Iterable<List<String>> rotated(String word) sync* {
+  final units = word.characters.toList();
+  for (var i = 0; i < units.length; i++) {
+    yield [...units.skip(i), ...units.take(i)];
   }
 }
 
 Iterable<Map<GridCell, String>> solutions(
+  LetterGridPuzzle puzzle,
+  LetterGridMode mode,
+  int pathIndex,
+  Map<GridCell, String> placed,
+  List<String> remaining,
+) sync* {
+  final seen = <String>{};
+  for (final board in _fills(puzzle, mode, pathIndex, placed, remaining)) {
+    final signature = puzzle.cells.map((cell) => board[cell]).join('|');
+    if (seen.add(signature)) yield board;
+  }
+}
+
+Iterable<Map<GridCell, String>> _fills(
   LetterGridPuzzle puzzle,
   LetterGridMode mode,
   int pathIndex,
@@ -31,11 +47,16 @@ Iterable<Map<GridCell, String>> solutions(
     return;
   }
   final path = puzzle.paths[pathIndex];
-  for (final word in remaining.where((word) => word.length == path.length)) {
+  final tried = <String>{};
+  for (final word in remaining.where(
+    (word) => puzzle.tilesFor(word).length == path.length,
+  )) {
+    final letters = puzzle.tilesFor(word);
     final options = mode == LetterGridMode.linked
-        ? {word, word.split('').reversed.join()}
+        ? [letters, letters.reversed.toList()]
         : rotated(word);
     for (final option in options) {
+      if (!tried.add('$word:${option.join('|')}')) continue;
       final next = {...placed};
       var matches = true;
       for (var i = 0; i < path.length; i++) {
@@ -45,7 +66,7 @@ Iterable<Map<GridCell, String>> solutions(
         }
       }
       if (matches) {
-        yield* solutions(
+        yield* _fills(
           puzzle,
           mode,
           pathIndex + 1,

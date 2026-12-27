@@ -119,39 +119,199 @@ class DiogenMazeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final goals = maze.footprint(maze.finish);
-    final heights = <int, int>{};
-    for (final cube in pose) {
-      final i = maze.size * cube.y + cube.x;
-      heights[i] = math.max(heights[i] ?? 0, cube.z + 1);
-    }
-    return DiogenGrid(
-      n: maze.size,
-      height: height,
-      onTap: onTap,
-      tile: (i) => obstacles.contains(i)
-          ? '■'
-          : heights.containsKey(i)
-          ? '${heights[i]}'
-          : goals.contains(i)
-          ? '⚑'
-          : '',
-      cellIcon: (i) => obstacles.contains(i)
-          ? Icons.square_rounded
-          : !heights.containsKey(i) && goals.contains(i)
-          ? Icons.flag_rounded
-          : null,
-      color: (i, s) => obstacles.contains(i)
-          ? s.errorContainer
-          : heights.containsKey(i)
-          ? s.primaryContainer
-          : goals.contains(i)
-          ? s.tertiaryContainer
-          : null,
-      border: (i, scheme) =>
-          i == highlight ? Border.all(color: scheme.tertiary, width: 3) : null,
+    final scheme = Theme.of(context).colorScheme;
+    final goals = _heights(maze.finish);
+    final heights = _heights(pose);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final side = (math.min(height, bounds.maxWidth) - 8).clamp(0.0, 500.0);
+        final cell = side / maze.size;
+        return Center(
+          child: SizedBox.square(
+            dimension: side,
+            child: GridView.builder(
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: maze.size,
+              ),
+              itemCount: maze.size * maze.size,
+              itemBuilder: (context, i) {
+                final wall = obstacles.contains(i);
+                final level = heights[i];
+                final goal = goals[i];
+                final active = i == highlight;
+                final label = [
+                  if (wall) L.t('spatialMazeObstacle'),
+                  if (level != null)
+                    L.f('spatialMazeHeight', {'height': '$level'}),
+                  if (goal != null) L.f('spatialMazeGoal', {'height': '$goal'}),
+                ].join(', ');
+                final tap = onTap;
+                return Semantics(
+                  button: tap != null,
+                  selected: active || wall,
+                  label: L.f('diogenCell', {
+                    'row': '${i ~/ maze.size + 1}',
+                    'col': '${i % maze.size + 1}',
+                    'value': label,
+                  }),
+                  child: ExcludeSemantics(
+                    child: Material(
+                      color: goal == null
+                          ? scheme.surfaceContainerLow
+                          : scheme.tertiaryContainer,
+                      child: InkWell(
+                        key: Key('diogen-cell-$i'),
+                        onTap: tap == null ? null : () => tap(i),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: active
+                                  ? scheme.tertiary
+                                  : goal == null
+                                  ? scheme.outlineVariant
+                                  : scheme.tertiary,
+                              width: active
+                                  ? 2.5
+                                  : goal == null
+                                  ? .5
+                                  : 1.4,
+                            ),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if (wall || level != null)
+                                CustomPaint(
+                                  size: Size.square(cell * .75),
+                                  painter: _MazeCube(
+                                    wall
+                                        ? scheme.onSurfaceVariant
+                                        : scheme.primary,
+                                    wall
+                                        ? scheme.surfaceContainerHighest
+                                        : scheme.primaryContainer,
+                                    wall
+                                        ? scheme.outline
+                                        : scheme.onPrimaryContainer,
+                                    wall,
+                                  ),
+                                ),
+                              if (level != null)
+                                Padding(
+                                  padding: EdgeInsets.only(top: cell * .13),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '$level',
+                                      style: TextStyle(
+                                        color: scheme.onPrimaryContainer,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: cell * .36,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (goal != null && level == null)
+                                Center(
+                                  child: FittedBox(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.flag_outlined,
+                                          size: cell * .38,
+                                          color: scheme.onTertiaryContainer,
+                                        ),
+                                        if (goal > 1)
+                                          Text(
+                                            '$goal',
+                                            style: TextStyle(
+                                              fontSize: cell * .31,
+                                              color: scheme.onTertiaryContainer,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
+
+  Map<int, int> _heights(List<Voxel> placement) {
+    final result = <int, int>{};
+    for (final cube in placement) {
+      final index = maze.size * cube.y + cube.x;
+      result[index] = math.max(result[index] ?? 0, cube.z + 1);
+    }
+    return result;
+  }
+}
+
+class _MazeCube extends CustomPainter {
+  const _MazeCube(this.top, this.front, this.edge, this.wall);
+  final Color top, front, edge;
+  final bool wall;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final face = Rect.fromLTRB(0, h * .21, w * .80, h);
+    final paint = Paint()..color = front;
+    canvas.drawRect(face, paint);
+    canvas.drawPath(
+      Path()..addPolygon([
+        Offset(0, h * .21),
+        Offset(w * .20, 0),
+        Offset(w, 0),
+        Offset(w * .80, h * .21),
+      ], true),
+      paint..color = top,
+    );
+    canvas.drawPath(
+      Path()..addPolygon([
+        Offset(w * .80, h * .21),
+        Offset(w, 0),
+        Offset(w, h * .79),
+        Offset(w * .80, h),
+      ], true),
+      paint..color = edge,
+    );
+    if (wall) {
+      paint
+        ..color = edge
+        ..strokeWidth = 1.2;
+      for (var i = 1; i <= 3; i++) {
+        final x = face.width * i / 5;
+        canvas.drawLine(
+          Offset(x, face.bottom - h * .14),
+          Offset(x + w * .24, face.top + h * .14),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MazeCube oldDelegate) =>
+      oldDelegate.top != top ||
+      oldDelegate.front != front ||
+      oldDelegate.edge != edge ||
+      oldDelegate.wall != wall;
 }
 
 NativeSpatialLesson robotLesson() {

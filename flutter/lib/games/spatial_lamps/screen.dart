@@ -94,6 +94,8 @@ class FourLampsField extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final readings = puzzle.observed;
     final playing = toggle != null;
+    String stateLabel(bool on) =>
+        on ? L.t('spatialLampOn') : L.t('spatialLampOff');
     Widget panel(int i, Widget child) => Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -130,7 +132,12 @@ class FourLampsField extends StatelessWidget {
                       i,
                       FilterChip(
                         key: ValueKey('lamps-switch-$i'),
-                        label: Text('${i + 1}'),
+                        avatar: Icon(
+                          puzzle.isOn(i)
+                              ? Icons.power
+                              : Icons.power_off_outlined,
+                        ),
+                        label: Text('${i + 1} · ${stateLabel(puzzle.isOn(i))}'),
                         selected: puzzle.isOn(i),
                         onSelected: playing ? (_) => toggle!(i) : null,
                       ),
@@ -169,8 +176,47 @@ class FourLampsField extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          '${'ABCD'[i]} · ${L.t('spatialLampHeat')} ${reading.heat}/4',
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${'ABCD'[i]} · ${stateLabel(reading.on)}',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                '${L.t('spatialLampHeat')} ${reading.heat}/4',
+                              ),
+                              const SizedBox(height: 4),
+                              ExcludeSemantics(
+                                child: Row(
+                                  children: [
+                                    for (var step = 0; step < 4; step++)
+                                      Flexible(
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                end: 3,
+                                              ),
+                                          child: Container(
+                                            width: 20,
+                                            height: 5,
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(2),
+                                              color: step < reading.heat
+                                                  ? colors.tertiary
+                                                  : colors.outlineVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       if (playing)
@@ -205,7 +251,11 @@ class FourLampsField extends StatelessWidget {
                 else if (!puzzle.canIdentify)
                   Text(L.t('spatialLampAmbiguous'))
                 else ...[
-                  if (wrong) Text(L.t('spatialLampMismatch')),
+                  if (wrong)
+                    Text(
+                      L.t('spatialLampMismatch'),
+                      style: TextStyle(color: colors.error),
+                    ),
                   FilledButton(
                     onPressed: assignment.values.toSet().length == 4
                         ? check

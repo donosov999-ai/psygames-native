@@ -64,6 +64,10 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   // «Расстановка» (раздел «Сортировка», 24.12.2026): экран только нативный.
   { route: '/games/cake-place', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
   { route: '/games/counting-circles', nameKey: 'diogenCircles', descKey: 'diogenCirclesRule' },
+  // Top-level cards of the generated Flutter logic catalog. Children stay modes.
+  { route: '/games/honeycomb-differences', nameKey: 'diogenHoneycomb', descKey: 'diogenHoneycombRule' },
+  { route: '/games/abc-second', nameKey: 'diogenAbcSecond', descKey: 'diogenAbcSecondRule' },
+  { route: '/games/nurikabe', nameKey: 'diogenNurikabe', descKey: 'diogenNurikabeRule' },
   { route: '/games/broken-calculator', nameKey: 'diogenCalculator', descKey: 'diogenCalculatorRule' },
   { route: '/games/program-robot', nameKey: 'diogenRobot', descKey: 'diogenRobotRule' },
   { route: '/games/rolling-maze', nameKey: 'diogenRollingMaze', descKey: 'diogenRollingMazeRule' },

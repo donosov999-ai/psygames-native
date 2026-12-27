@@ -428,7 +428,7 @@ class HybridApp extends StatefulWidget {
     '/games/matchstick-math': (s) => MatchstickMathScreen(state: s),
     matchstickRomanRoute: (s) => MatchstickMathScreen(state: s, roman: true),
     '/games/mobile-balance': (s) => MobileBalanceScreen(state: s),
-    numberTripletsRoute: (s) => NumberTripletsScreen(state: s),
+    '/games/number-triplets': (s) => NumberTripletsScreen(state: s),
     '/games/math-slider': (s) => MathSliderScreen(state: s),
     '/games/object-tracker': (s) => ObjectTrackerScreen(state: s),
     '/games/quick-count': (s) => QuickCountScreen(state: s),
@@ -906,10 +906,10 @@ class HybridApp extends StatefulWidget {
         accent: Color(0xFF8B5CF6),
       ),
       isNative: native.containsKey,
-      additionalCards: [wordConnectionsCard(s.language)],
+      additionalCards: [wordConnectionsCard(s.uiLanguage)],
       modeGroups: [
-        anagramHubGroup(s.activeProfile, language: s.language),
-        semanticSortHubGroup(s.language),
+        anagramHubGroup(s.activeProfile, language: s.uiLanguage),
+        semanticSortHubGroup(s.uiLanguage),
       ],
     ),
     '/games/languages-hub': (s) => HubScreen(

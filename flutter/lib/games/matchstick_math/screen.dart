@@ -423,18 +423,13 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     final value = int.tryParse(_number) ?? 0;
     final notation = _number.length == 4 ? romanNumber(value) : '';
     final solved = _number.length == 4 && solvesTwentyTwo(value);
+    final arabicGlyphs = {
+      for (var digit = 0; digit <= 9; digit++)
+        '$digit': arabicMatchStrokes(digit),
+    };
     return [
       Text(_rule),
-      const SizedBox(height: 8),
-      MatchGlyphs(
-        symbols: {
-          for (var digit = 0; digit <= 9; digit++)
-            '$digit': arabicMatchStrokes(digit),
-        },
-      ),
-      const SizedBox(height: 6),
-      const MatchGlyphs(symbols: romanMatchStrokes),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       TextFormField(
         key: ValueKey('matchstick-roman-number-$_form'),
         initialValue: _number,
@@ -458,11 +453,86 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
           }
         },
       ),
-      if (notation.isNotEmpty) ...[
-        Text('$value · ${arabicMatches(value)}/22'),
-        Text('$notation · ${romanMatches(notation)}/22'),
-      ],
+      _notation(
+        context,
+        L.t('matchstickArabicNotation'),
+        _number,
+        _number.isEmpty
+            ? null
+            : _number
+                  .split('')
+                  .fold<int>(
+                    0,
+                    (sum, digit) => sum + arabicGlyphs[digit]!.length,
+                  ),
+        arabicGlyphs,
+      ),
+      _notation(
+        context,
+        L.t('matchstickRomanNotation'),
+        notation,
+        notation.isEmpty ? null : romanMatches(notation),
+        romanMatchStrokes,
+      ),
       if (solved) Text(L.t('matchstickRomanSolved')),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: Text(L.t('matchstickGlyphReference')),
+        children: [
+          Text(L.t('matchstickArabicNotation')),
+          MatchGlyphs(symbols: arabicGlyphs),
+          Text(L.t('matchstickRomanNotation')),
+          const MatchGlyphs(symbols: romanMatchStrokes),
+        ],
+      ),
     ];
+  }
+
+  Widget _notation(
+    BuildContext context,
+    String label,
+    String notation,
+    int? count,
+    Map<String, List<MatchStroke>> glyphs,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final target = count == 22;
+    return Card(
+      color: target ? colors.primaryContainer : colors.surfaceContainerHighest,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(label, style: theme.textTheme.titleMedium),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${count ?? '—'} / 22',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (target)
+                  Icon(Icons.check, size: 18, color: colors.onPrimaryContainer),
+              ],
+            ),
+            if (notation.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(notation, textDirection: TextDirection.ltr),
+              MatchGlyphs(symbols: glyphs, sequence: notation),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

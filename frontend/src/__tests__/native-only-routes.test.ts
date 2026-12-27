@@ -20,13 +20,19 @@ const { join } = require('path');
 declare const __dirname: string;
 
 const NATIVE_MAP_FILE = join(__dirname, '../../../flutter/lib/shell/hybrid_app.dart');
+const NATIVE_LOGIC_FILE = join(__dirname, '../../../flutter/lib/games/diogen/logic_catalog.dart');
 const PLAYLISTS_FILE = join(__dirname, '../constants/defaultPlaylists.json');
 
 describe('игры только с нативным экраном', () => {
   it('🔴 каждый адрес перехвачен нативной картой', () => {
     const mapSource = readFileSync(NATIVE_MAP_FILE, 'utf8');
+    const logicSource = readFileSync(NATIVE_LOGIC_FILE, 'utf8');
+    // The Flutter map registers each member of its generated logic catalog.
+    const generated = mapSource.includes('for (final game in diogenLogicGames)\n      game.route: (s) => DiogenScreen.logic(state: s, game: game)')
+      ? new Set([...logicSource.matchAll(/DiogenLogicGame\('\d+', '([a-z0-9-]+)', /g)].map(m => `/games/${m[1]}`))
+      : new Set<string>();
     expect(NATIVE_ONLY_ROUTES.length).toBeGreaterThan(0);
-    expect(NATIVE_ONLY_ROUTES.filter((r) => !mapSource.includes(`'${r}':`))).toEqual([]);
+    expect(NATIVE_ONLY_ROUTES.filter((r) => !mapSource.includes(`'${r}':`) && !generated.has(r))).toEqual([]);
   });
 
   it('в веб-реестре их нет — иначе это дубль, а не нативная игра', () => {

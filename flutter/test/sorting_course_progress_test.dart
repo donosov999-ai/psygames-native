@@ -118,6 +118,73 @@ void main() {
     });
   }
 
+  testWidgets(
+    '129 keeps old stars and index, and only restores current geometry',
+    (t) async {
+      viewport(t);
+      const goal = PlacementGoal.diogen;
+      final key = pentominoLevelKey(goal);
+      final store = SharedLevelStore(state);
+      final resume = ResumeStore(state, key, 1);
+      final screen = PentominoScreen(state: state);
+      await store.writeInt('$key.level', 10);
+      await store.writeStars(key, {9: 3, 10: 2});
+      await resume.save({
+        'level': 10,
+        'board': [
+          [0, 0, 0, 0, 0],
+        ],
+      });
+      GamePreset.set({'mode': 'diogen'});
+      addTearDown(GamePreset.clear);
+      await open(t, screen);
+      await tap(t, keyed('sorting-ranked-start'));
+      expect(keyed('pento-piece-0'), findsOneWidget);
+      expect(LevelLadder.current?.level, 10);
+      expect(await store.readStars(key), {9: 3, 10: 2});
+      await tap(t, keyed('pento-cell-0-0'));
+      expect(keyed('pento-piece-0'), findsNothing);
+      expect(resume.peek()?['board'], [
+        'letter-shapes-v1',
+        [0, 0, 0, 0, 0],
+      ]);
+
+      await open(t, screen);
+      await tap(t, keyed('sorting-ranked-start'));
+      expect(keyed('pento-piece-0'), findsNothing);
+      await tap(t, find.byTooltip(L.t('btn_undo')));
+      expect(keyed('pento-piece-0'), findsOneWidget);
+      expect(await store.readStars(key), {9: 3, 10: 2});
+    },
+  );
+
+  for (final level in [10, 20, 21, 22]) {
+    testWidgets('129 solves level $level and credits it once', (t) async {
+      viewport(t);
+      const goal = PlacementGoal.diogen;
+      final key = pentominoLevelKey(goal);
+      final store = SharedLevelStore(state);
+      await store.writeInt('$key.level', level);
+      GamePreset.set({'mode': 'diogen'});
+      addTearDown(GamePreset.clear);
+      final screen = PentominoScreen(state: state);
+      await open(t, screen);
+      await tap(t, keyed('sorting-ranked-start'));
+      final board = placementCourse[goal]![level - 1];
+      for (final move in board.solution) {
+        for (var i = 0; i < move.turns; i++) {
+          await tap(t, find.byTooltip(L.t('pentoRotate')));
+        }
+        await tap(t, keyed('pento-cell-${move.cell.x}-${move.cell.y}'));
+      }
+      expect(await store.readStars(key), {level: 3});
+      expect(await store.readInt('$key.level'), level == 22 ? 22 : level + 1);
+      expect(ResumeStore(state, key, 1).peek(), isNull);
+      await open(t, screen);
+      expect(await store.readStars(key), {level: 3});
+    });
+  }
+
   const cardIds = {
     CardLayoutMode.patience: '084',
     CardLayoutMode.neighbors: '109',

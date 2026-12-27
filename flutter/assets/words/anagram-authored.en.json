@@ -12,7 +12,17 @@
     {"id":"linked-v2-en-07","words":["ALBA","ALFA","AREA","ARYA","BEER","FLEE","REEL","YELL"],"dimensions":[4,4,4,4],"givens":[[3,0,"A"],[3,1,"E"],[2,1,"E"],[0,3,"A"],[2,0,"B"],[2,3,"R"]]},
     {"id":"linked-v2-en-08","words":["AREA","EYES","EYRE","HEEL","LASS","SEAS","SELL","SHES"],"dimensions":[4,4,4,4],"givens":[[1,1,"Y"],[2,1,"R"],[1,0,"E"],[1,3,"S"],[3,0,"S"]]},
     {"id":"linked-v2-en-09","words":["BALA","EASE","HELL","LASS","SELL","SHES","SUBS","USES"],"dimensions":[4,4,4,4],"givens":[[0,0,"S"],[0,2,"A"],[3,3,"S"],[3,1,"U"]]},
-    {"id":"linked-v2-en-10","words":["AHAB","ALAS","ALBA","ARAB","AREA","BASS","HALL","SELL"],"dimensions":[4,4,4,4],"givens":[[3,1,"A"],[0,0,"A"],[1,1,"A"]]}
+    {"id":"linked-v2-en-10","words":["AHAB","ALAS","ALBA","ARAB","AREA","BASS","HALL","SELL"],"dimensions":[4,4,4,4],"givens":[[3,1,"A"],[0,0,"A"],[1,1,"A"]]},
+    {"id":"linked-polish-en-11","words":["AHA","ALAS","AREA","ASHA","EELS","HELL","HERE","SEE"],"dimensions":[4,4,4,3],"givens":[[0,1,"S"],[3,1,"E"],[0,2,"H"]]},
+    {"id":"linked-polish-en-12","words":["AHA","ALAS","ARYA","ASHA","EYES","HEEL","HERE","SEE"],"dimensions":[4,4,4,3],"givens":[[0,1,"H"],[3,0,"S"],[2,1,"R"]]},
+    {"id":"linked-polish-en-13","words":["AGHA","ALAS","AREA","DATA","GLEE","HERE","SEED","TELL"],"dimensions":[4,4,4,4],"givens":[[1,0,"G"],[0,0,"A"],[0,3,"S"]]},
+    {"id":"linked-polish-en-14","words":["AGHA","ALAS","AREA","GLEE","HERE","NASA","SEEN","SELL"],"dimensions":[4,4,4,4],"givens":[[0,0,"A"],[2,1,"E"],[0,1,"L"]]},
+    {"id":"linked-polish-en-15","words":["AFAR","AGHA","ALAS","AREA","FELL","GLEE","HERE","SEER"],"dimensions":[4,4,4,4],"givens":[[2,2,"E"],[2,0,"A"],[1,3,"L"]]},
+    {"id":"linked-polish-en-16","words":["ALLO","HALL","LASS","OSLO","PASS","PLOP","POLO","SOHO"],"dimensions":[4,4,4,4],"givens":[[3,0,"P"],[0,3,"S"],[2,0,"O"]]},
+    {"id":"linked-polish-en-17","words":["BELL","BOSS","EASE","LOSS","OSLO","SEAS","SETS","TELL"],"dimensions":[4,4,4,4],"givens":[[3,1,"E"],[1,0,"O"]]},
+    {"id":"linked-polish-en-18","words":["BALA","EASE","LASS","SELL","SETS","SUBS","TELL","USES"],"dimensions":[4,4,4,4],"givens":[[2,0,"S"],[3,0,"S"]]},
+    {"id":"linked-polish-en-19","words":["BASS","BEES","EASE","EYES","MAYA","MESS","MUMS","USES"],"dimensions":[4,4,4,4],"givens":[[1,1,"Y"],[1,0,"E"]]},
+    {"id":"linked-polish-en-20","words":["AGHA","AREA","BALA","BEEN","GLEE","HERE","NASA","SELL"],"dimensions":[4,4,4,4],"givens":[[3,0,"A"],[3,2,"A"],[1,2,"E"]]}
   ],
   "honeycomb": [
     {"id":"honeycomb-v2-en-01","words":["PLANET"],"givens":[[1,-1,"A"],[0,-1,"L"],[-1,0,"P"]]},
@@ -24,7 +34,17 @@
     {"id":"honeycomb-v2-en-07","words":["BOTTLE","WINTER"],"givens":[[2,1,"N"],[0,1,"B"]]},
     {"id":"honeycomb-v2-en-08","words":["ROCKET","TIGERS","POCKET"],"givens":[[3,0,"E"],[1,0,"T"],[0,1,"R"]]},
     {"id":"honeycomb-v2-en-09","words":["TUNNEL","SUMMER","PLANET"],"givens":[[0,1,"N"],[-1,1,"N"],[3,1,"N"]]},
-    {"id":"honeycomb-v2-en-10","words":["ORANGE","PENCIL","PIRATE"],"givens":[[0,-1,"N"],[1,0,"E"],[2,1,"L"]]}
+    {"id":"honeycomb-v2-en-10","words":["ORANGE","PENCIL","PIRATE"],"givens":[[0,-1,"N"],[1,0,"E"],[2,1,"L"]]},
+    {"id":"honeycomb-polish-en-11","words":["EMBERS","FIGURE"],"givens":[[2,1,"U"],[-1,0,"E"],[-1,1,"S"]]},
+    {"id":"honeycomb-polish-en-12","words":["RADISH","NOODLE"],"givens":[[1,0,"D"],[-1,0,"H"]]},
+    {"id":"honeycomb-polish-en-13","words":["LAGOON","BAMBOO"],"givens":[[1,-1,"L"],[0,-1,"N"]]},
+    {"id":"honeycomb-polish-en-14","words":["HELMET","SLEEVE","KETTLE"],"givens":[[1,-1,"H"],[3,-1,"L"],[-1,0,"E"],[-1,1,"M"],[1,1,"V"],[4,1,"T"]]},
+    {"id":"honeycomb-polish-en-15","words":["GOBLET","LADDER","TOMATO"],"givens":[[2,-1,"R"],[0,1,"T"],[4,1,"O"]]},
+    {"id":"honeycomb-polish-en-16","words":["CEMENT","TEMPLE","PEBBLE"],"givens":[[-1,1,"E"],[5,0,"E"],[0,1,"M"],[3,-1,"P"]]},
+    {"id":"honeycomb-polish-en-17","words":["RAINED","PILLOW","OYSTER"],"givens":[[3,0,"O"],[1,0,"I"],[0,1,"N"]]},
+    {"id":"honeycomb-polish-en-18","words":["PISTON","TICKET","FABRIC"],"givens":[[0,1,"O"],[-1,1,"N"],[3,1,"I"]]},
+    {"id":"honeycomb-polish-en-19","words":["NICKEL","RATTLE","BEACON"],"givens":[[0,-1,"K"],[1,0,"L"]]},
+    {"id":"honeycomb-polish-en-20","words":["SHIELD","TROPHY","BUTTER"],"givens":[[-1,1,"E"],[5,-1,"U"]]}
   ],
   "links": [
     {"id":"word-links-v1-care","words":["CARE","RACE","RICE","ICER"],"clueCount":2},
@@ -36,6 +56,16 @@
     {"id":"word-links-v1-stone","words":["STONE","NOTES","VOTES","STOVE"],"clueCount":1},
     {"id":"word-links-v1-silent","words":["SILENT","LISTEN","LISTED","TILDES"],"clueCount":1},
     {"id":"word-links-v1-mile","words":["MILE","LIME","LINE","LIEN","LION","LOIN"],"clueCount":1},
-    {"id":"word-links-v1-east","words":["EAST","SEAT","MEAT","TEAM","TEAL","LATE"],"clueCount":1}
+    {"id":"word-links-v1-east","words":["EAST","SEAT","MEAT","TEAM","TEAL","LATE"],"clueCount":1},
+    {"id":"word-links-polish-en-12","words":["ACT","CAT","EAT","TEA"],"clueCount":1},
+    {"id":"word-links-polish-en-18","words":["CAR","ARC","ART","RAT"],"clueCount":1},
+    {"id":"word-links-polish-en-19","words":["BAG","GAB","TAB","BAT"],"clueCount":1},
+    {"id":"word-links-polish-en-11","words":["LAME","MEAL","TEAL","LATE"],"clueCount":1},
+    {"id":"word-links-polish-en-13","words":["WOLF","FLOW","SLOW","OWLS"],"clueCount":1},
+    {"id":"word-links-polish-en-14","words":["SALT","LAST","FAST","FATS"],"clueCount":1},
+    {"id":"word-links-polish-en-15","words":["EAST","EATS","RATS","STAR"],"clueCount":1},
+    {"id":"word-links-polish-en-17","words":["CLOD","COLD","COLT","CLOT"],"clueCount":1},
+    {"id":"word-links-polish-en-16","words":["HORSE","SHORE","SHARE","SHEAR"],"clueCount":1},
+    {"id":"word-links-polish-en-20","words":["FRIEND","FINDER","FINGER","FRINGE"],"clueCount":1}
   ]
 }

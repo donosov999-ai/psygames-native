@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'logic_model.dart';
+import 'logic_course_seeds.dart';
 
 typedef Measure = int Function(List<int>);
 typedef EdgeLine = ({
@@ -30,6 +33,8 @@ LogicPuzzle _numberPuzzle({
   Map<int, String> labels = const {},
   Set<int> fixed = const {},
   int moves = 12,
+  Random? random,
+  String? authoredBlanks,
 }) {
   final activeRules = [...rules];
   final visibleClues = [...clues];
@@ -64,7 +69,13 @@ LogicPuzzle _numberPuzzle({
     clues: visibleClues,
     cellLabels: labels,
     fixed: fixed,
-    candidates: _tutorial(solution.length, moves).toList(),
+    authoredBlanks: authoredBlanks,
+    candidates: random == null
+        ? _tutorial(solution.length, moves).toList()
+        : (List.generate(
+            solution.length,
+            (i) => i,
+          )..shuffle(random)).take(moves).toList(),
   );
 }
 
@@ -132,13 +143,20 @@ List<LogicClue> _between(LogicLayout layout, List<int> solution) => [
       ],
 ];
 
-LogicPuzzle _productSearch() {
+LogicPuzzle _productSearch([int level = 1]) {
+  final random = Random(3011 + level);
+  final permutations = List.generate(6, (i) => i);
+  if (level != 1) permutations.shuffle(random);
   final layout = LogicLayout.square(6, 6);
   final solution = List.filled(36, 0);
-  const factors = [2, 7, 3, 22, 4, 19, 5, 16, 6, 13, 8, 11];
+  const original = [2, 7, 3, 22, 4, 19, 5, 16, 6, 13, 8, 11];
+  final factors = [
+    if (level == 1) ...original else ...([...original]..shuffle(random)),
+  ];
   for (var r = 0; r < 6; r++) {
-    solution[r * 6 + r] = factors[r * 2];
-    solution[r * 6 + (r + 2) % 6] = factors[r * 2 + 1];
+    solution[r * 6 + permutations[r]] = factors[r * 2];
+    solution[r * 6 + permutations[(r + (level >= 6 ? 1 : 2)) % 6]] =
+        factors[r * 2 + 1];
   }
   int product(List<int> line) =>
       _visible(line).fold(1, (acc, value) => acc * value);
@@ -165,7 +183,8 @@ LogicPuzzle _productSearch() {
         }),
     ],
     lines: lines,
-    moves: 18,
+    moves: level == 1 ? 18 : 12 + level,
+    random: level == 1 ? null : random,
   );
 }
 
@@ -175,9 +194,17 @@ Iterable<int> _divisors(int product) sync* {
   }
 }
 
-LogicPuzzle _crossSums() {
-  final layout = LogicLayout.square(6, 6);
-  final solution = _cyclic(layout, 6, stride: 5);
+LogicPuzzle _crossSums([int level = 1]) {
+  final n = level < 5 && level > 1
+      ? 5
+      : level >= 14
+      ? 7
+      : 6;
+  final layout = LogicLayout.square(n, n);
+  final random = Random(12077 + level);
+  final solution = level == 1
+      ? _cyclic(layout, 6, stride: 5)
+      : _variedLatin(layout, n, random);
   final rules = _different(_squareAxes(layout));
   final clues = <LogicClue>[];
   for (var i = 0; i < solution.length; i++) {
@@ -188,16 +215,20 @@ LogicPuzzle _crossSums() {
   }
   return _numberPuzzle(
     layout: layout,
-    domain: sequence(6, start: 0),
+    domain: sequence(n, start: 0),
     solution: solution,
     rules: rules,
     clues: clues,
     moves: 16,
+    authoredBlanks: level == 1 ? null : crossSumBlanks[level - 2],
   );
 }
 
-LogicPuzzle _visibleSums({required bool opposite}) {
-  final n = opposite ? 7 : 6;
+LogicPuzzle _visibleSums({required bool opposite, int level = 1}) {
+  final n = opposite
+      ? (level > 1 && level < 5 ? 6 : 7)
+      : (level > 1 && level < 5 ? 5 : 6);
+  final random = Random((opposite ? 11319 : 15007) + level);
   final layout = LogicLayout.square(n, n);
   int firstTwo(List<int> values) => total(_visible(values).take(2));
   int ends(List<int> values) {
@@ -213,7 +244,9 @@ LogicPuzzle _visibleSums({required bool opposite}) {
   return _numberPuzzle(
     layout: layout,
     domain: sequence(n, start: 0),
-    solution: _cyclic(layout, n, stride: opposite ? 2 : 5),
+    solution: level == 1
+        ? _cyclic(layout, n, stride: opposite ? 2 : 5)
+        : _variedLatin(layout, n, random),
     symbols: LogicSymbols.gaps,
     rules: _different(_squareAxes(layout)),
     lines: opposite
@@ -246,18 +279,22 @@ LogicPuzzle _visibleSums({required bool opposite}) {
               end: true,
             ),
           ],
-    moves: 20,
+    moves: level == 1 ? 20 : 14 + level * 2,
+    random: level == 1 ? null : random,
   );
 }
 
-LogicPuzzle _magicSums() {
+LogicPuzzle _magicSums([int level = 1]) {
+  final random = Random(29089 + level);
   final layout = LogicLayout.square(9, 9);
   final axes = _squareAxes(layout, diagonals: true);
   // Addition in F3² with a rotated column vector. Both r + c and r − c
   // are bijective with this rotation, including on the main diagonals.
+  final digits = sequence(9);
+  if (level != 1) digits.shuffle(random);
   final solution = [
     for (final p in layout.cells)
-      1 + (p.y ~/ 3 + 3 - p.x % 3) % 3 * 3 + (p.y % 3 + p.x ~/ 3) % 3,
+      digits[(p.y ~/ 3 + 3 - p.x % 3) % 3 * 3 + (p.y % 3 + p.x ~/ 3) % 3],
   ];
   int first(List<int> v) => total(v.take(3));
   int last(List<int> v) => total(v.reversed.take(3));
@@ -278,13 +315,16 @@ LogicPuzzle _magicSums() {
             end: end,
           ),
     ],
-    moves: 26,
+    moves: level == 1 ? 26 : 18 + level * 3,
+    random: level == 1 ? null : random,
   );
 }
 
-LogicPuzzle _exactDifferences() {
-  final layout = LogicLayout.square(5, 5);
-  const solution = [
+LogicPuzzle _exactDifferences([int level = 1]) {
+  final n = level > 1 && level < 5 ? 4 : 5;
+  final layout = LogicLayout.square(n, n);
+  final random = Random(50101 + level);
+  const original = [
     2,
     23,
     15,
@@ -311,8 +351,18 @@ LogicPuzzle _exactDifferences() {
     13,
     5,
   ];
+  final solution = level == 1 ? original : (sequence(n * n)..shuffle(random));
+  if (level != 1) {
+    for (final next in layout.neighbors(0)) {
+      if (solution[0] > solution[next]) {
+        final value = solution[0];
+        solution[0] = solution[next];
+        solution[next] = value;
+      }
+    }
+  }
   final rules = [
-    ..._different([sequence(25, start: 0)]),
+    ..._different([sequence(solution.length, start: 0)]),
     for (final next in layout.neighbors(0))
       LogicRule.finalValues([0, next], (v) => v[0] < v[1]),
   ];
@@ -327,16 +377,18 @@ LogicPuzzle _exactDifferences() {
   }
   return _numberPuzzle(
     layout: layout,
-    domain: sequence(25),
+    domain: sequence(solution.length),
     solution: solution,
     rules: rules,
     clues: _between(layout, solution),
     labels: {0: '★'},
-    moves: 13,
+    moves: level == 1 ? 13 : 8 + level * 2,
+    random: level == 1 ? null : random,
   );
 }
 
-LogicPuzzle _jigsawLatin() {
+LogicPuzzle _jigsawLatin([int level = 1]) {
+  final random = Random(60217 + level);
   final layout = LogicLayout.square(10, 10);
   const regionRows = [
     '0000011111',
@@ -351,6 +403,39 @@ LogicPuzzle _jigsawLatin() {
     '8888699999',
   ];
   final regionIds = regionRows.join().split('').map(int.parse).toList();
+  final plain = [
+    for (final p in layout.cells) (p.x + (p.y % 2) * 5 + p.y ~/ 2) % 10,
+  ];
+  List<int> members(int id) => [
+    for (final (i, g) in regionIds.indexed)
+      if (g == id) i,
+  ];
+  if (level != 1) {
+    final candidates = sequence(100, start: 0)..shuffle(random);
+    var edits = 0;
+    for (final a in candidates) {
+      for (final b in candidates) {
+        final left = regionIds[a], right = regionIds[b];
+        if (left == right || plain[a] != plain[b]) continue;
+        if (!layout.neighbors(a).any((i) => regionIds[i] == right) ||
+            !layout.neighbors(b).any((i) => regionIds[i] == left)) {
+          continue;
+        }
+        regionIds[a] = right;
+        regionIds[b] = left;
+        if (components(layout, members(left)).length == 1 &&
+            components(layout, members(right)).length == 1) {
+          edits++;
+          break;
+        }
+        regionIds[a] = left;
+        regionIds[b] = right;
+      }
+      if (edits >= level + 1) break;
+    }
+  }
+  final digits = sequence(10, start: 0);
+  if (level != 1) digits.shuffle(random);
   final regions = [
     for (var j = 0; j < 10; j++)
       [
@@ -361,23 +446,30 @@ LogicPuzzle _jigsawLatin() {
   return _numberPuzzle(
     layout: layout,
     domain: sequence(10, start: 0),
-    solution: [
-      for (final p in layout.cells) (p.x + (p.y % 2) * 5 + p.y ~/ 2) % 10,
-    ],
+    solution: [for (final v in plain) digits[v]],
     rules: _different([..._squareAxes(layout), ...regions]),
     regions: regions,
-    moves: 35,
+    moves: level == 1 ? 35 : 26 + level * 4,
+    random: level == 1 ? null : random,
   );
 }
 
-LogicPuzzle _abc({bool diagonal = false, bool hex = false}) {
+LogicPuzzle _abc({bool diagonal = false, bool hex = false, int level = 1}) {
+  final random = Random(
+    (hex
+            ? 83077
+            : diagonal
+            ? 27041
+            : 4011) +
+        level,
+  );
   final layout = hex ? LogicLayout.hexagon(3) : LogicLayout.square(7, 7);
   final lines = [
     ..._squareAxes(layout, diagonals: diagonal),
     if (hex) ...layout.diagonals,
   ];
   final alphabet = hex ? 4 : 6;
-  final solution = hex
+  final original = hex
       ? [
           1,
           3,
@@ -418,6 +510,13 @@ LogicPuzzle _abc({bool diagonal = false, bool hex = false}) {
           2,
         ]
       : _cyclic(layout, 7, stride: 2);
+  final solution = level == 1
+      ? original
+      : hex
+      ? abcHexThemes[level - 2]
+      : diagonal
+      ? abcDiagonalThemes[level - 2]
+      : _variedLatin(layout, 7, random);
   int read(List<int> values) => _visible(values)[diagonal ? 0 : 1];
   return _numberPuzzle(
     layout: layout,
@@ -455,7 +554,8 @@ LogicPuzzle _abc({bool diagonal = false, bool hex = false}) {
             end: true,
           ),
     ],
-    moves: 22,
+    moves: level == 1 ? 22 : 16 + level * 2,
+    random: level == 1 ? null : random,
   );
 }
 
@@ -463,6 +563,8 @@ LogicPuzzle _minimumDifferences(
   LogicLayout layout,
   List<int> solution, {
   bool corners = false,
+  Random? random,
+  int? moves,
 }) => _numberPuzzle(
   layout: layout,
   domain: sequence(solution.length),
@@ -471,12 +573,23 @@ LogicPuzzle _minimumDifferences(
     ..._different([sequence(solution.length, start: 0)]),
     ..._edges(layout, (a, b) => (a - b).abs() >= 3, corners: corners),
   ],
-  moves: solution.length - 3,
+  moves: moves ?? (solution.length - 3),
+  random: random,
 );
 
-LogicPuzzle _letterSums() {
-  const first = ['xxx', 'x.x', '.xx', '.x.'];
-  const second = ['.xx', 'xx.', '.xx', '.xx'];
+LogicPuzzle _letterSums([int level = 1]) {
+  final random = Random(93011 + level);
+  const shapes = [
+    ['xxx', 'x.x', '.xx', '.x.'],
+    ['.xx', 'xx.', '.xx', '.xx'],
+    ['xx.', 'xxx', '.x.', '.xx'],
+    ['xxx', 'x..', 'xx.', '.xx'],
+    ['.x.', 'xxx', '.xx', '.xx'],
+    ['.xx', '.xx', 'xxx', 'x..'],
+  ];
+  final first = shapes[level - 1];
+  final second = shapes[level];
+
   LogicLayout make(List<String> rows, int shift) => LogicLayout([
     for (final (y, row) in rows.indexed)
       for (var x = 0; x < row.length; x++)
@@ -485,17 +598,33 @@ LogicPuzzle _letterSums() {
   final left = make(first, 0);
   final right = make(second, 5);
   final layout = LogicLayout([...left.cells, ...right.cells]);
-  const firstAnswer = [3, 1, 4, 0, 7, 6, 8, 2];
-  const secondAnswer = [9, 4, 1, 3, 6, 0, 5, 8];
+  final firstAnswer = level == 1
+      ? const [3, 1, 4, 0, 7, 6, 8, 2]
+      : (sequence(10, start: 0)..shuffle(random)).take(8).toList();
+  final secondAnswer = level == 1
+      ? const [9, 4, 1, 3, 6, 0, 5, 8]
+      : (sequence(10, start: 0)..shuffle(random)).take(8).toList();
   final offset = left.cells.length;
-  final labels = {
-    0: 'A',
-    offset + 3: 'A',
-    2: 'B',
-    offset + 1: 'B',
-    5: 'C',
-    offset + 4: 'C',
-  };
+  final links = firstAnswer
+      .toSet()
+      .intersection(secondAnswer.toSet())
+      .take(3)
+      .toList();
+  final labels = level == 1
+      ? {
+          0: 'A',
+          offset + 3: 'A',
+          2: 'B',
+          offset + 1: 'B',
+          5: 'C',
+          offset + 4: 'C',
+        }
+      : {
+          for (final (i, answer) in links.indexed) ...{
+            firstAnswer.indexOf(answer): String.fromCharCode(65 + i),
+            offset + secondAnswer.indexOf(answer): String.fromCharCode(65 + i),
+          },
+        };
   final rules = [
     ..._different([
       sequence(offset, start: 0),
@@ -523,15 +652,20 @@ LogicPuzzle _letterSums() {
         ),
     ],
     labels: labels,
-    moves: 14,
+    moves: level == 1 ? 14 : 8 + level,
+    random: level == 1 ? null : random,
   );
 }
 
-LogicPuzzle _hexKakuro() {
+LogicPuzzle _hexKakuro([int level = 1]) {
+  final random = Random(135007 + level);
   final whole = LogicLayout.hexagon(2);
+  final holes = level == 1
+      ? [2, 9, 12, 17]
+      : (List.generate(19, (i) => i)..shuffle(random)).take(5 - level ~/ 3);
   final layout = LogicLayout([
     for (final (i, p) in whole.cells.indexed)
-      if (![2, 9, 12, 17].contains(i)) p,
+      if (!holes.contains(i)) p,
   ], hex: true);
   const directions = [(x: 1, y: 0), (x: 0, y: 1), (x: -1, y: 1)];
   final runs = <EdgeLine>[];
@@ -552,13 +686,16 @@ LogicPuzzle _hexKakuro() {
       }
     }
   }
+  final digits = sequence(9);
+  if (level != 1) digits.shuffle(random);
   return _numberPuzzle(
     layout: layout,
     domain: sequence(9),
-    solution: [for (final p in layout.cells) 1 + (p.x + 2 * p.y) % 9],
+    solution: [for (final p in layout.cells) digits[(p.x + 2 * p.y) % 9]],
     rules: _different(runs.map((line) => line.cells)),
     lines: runs,
-    moves: 12,
+    moves: level == 1 ? 12 : 7 + level,
+    random: level == 1 ? null : random,
   );
 }
 
@@ -607,3 +744,42 @@ final squareDifferences = _minimumDifferences(LogicLayout.square(4, 4), [
   14,
   11,
 ], corners: true);
+
+List<int> _variedLatin(LogicLayout layout, int n, Random random) {
+  final rows = sequence(n, start: 0)..shuffle(random);
+  final columns = sequence(n, start: 0)..shuffle(random);
+  final digits = sequence(n, start: 0)..shuffle(random);
+  return [for (final p in layout.cells) digits[(rows[p.y] + columns[p.x]) % n]];
+}
+
+LogicPuzzle numberedLogicAt(String id, int level) => switch (id) {
+  '001' || '046' || '058' => _variedMinimum(id, level),
+  '003' => _productSearch(level),
+  '004' => _abc(level: level),
+  '012' => _crossSums(level),
+  '015' => _visibleSums(opposite: false, level: level),
+  '027' => _abc(diagonal: true, level: level),
+  '029' => _magicSums(level),
+  '050' => _exactDifferences(level),
+  '060' => _jigsawLatin(level),
+  '083' => _abc(hex: true, level: level),
+  '093' => _letterSums(level),
+  '113' => _visibleSums(opposite: true, level: level),
+  '135' => _hexKakuro(level),
+  _ => throw ArgumentError.value(id, 'id'),
+};
+
+LogicPuzzle _variedMinimum(String id, int level) {
+  final (layout, values) = differenceThemes[id]![level - 2];
+  return _minimumDifferences(
+    LogicLayout([
+      for (final (y, row) in layout.indexed)
+        for (var x = 0; x < row.length; x++)
+          if (row[x] == 'x') (x: id == '001' ? x - y : x, y: y),
+    ], hex: id == '001'),
+    values,
+    corners: id == '046',
+    random: Random(46111 + level),
+    moves: 4 + level,
+  );
+}

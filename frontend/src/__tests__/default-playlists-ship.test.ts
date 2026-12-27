@@ -62,7 +62,8 @@ describe('заводской состав из сборки', () => {
     // The eight numbered grid puzzles named in movedPuzzleHubs move to Sudoku.
     // 19.12.2026: «Сортировка» 2 → 3 — «Косынка» своей карточкой во всех профилях (решение Дениса 19.12).
     // 24.12.2026: «Сортировка» 3 → 4 — «Расстановка» своей карточкой во всех профилях.
-    expect(поТемам).toEqual([18, 15, 4, 2, 3, 6]);
+    // The accepted package keeps the native Sudoku/Counting/Sorting/Search cards in the factory layout.
+    expect(поТемам).toEqual([22, 17, 6, 6, 4, 6]);
   });
 
   it('зарядка и свои серии тоже приехали: сетка на все дни и потоки', () => {

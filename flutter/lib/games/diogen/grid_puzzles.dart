@@ -36,12 +36,33 @@ bool countsMatch(List<int> values, int n, int mark, AxisCounts expected) {
   return _same(counts.rows, expected.rows) && _same(counts.cols, expected.cols);
 }
 
+bool _exceedsClue(
+  List<int> values,
+  int n,
+  int cell,
+  int mark,
+  AxisCounts expected,
+) {
+  final counts = axisCounts(values, n, mark);
+  final row = cell ~/ n, col = cell % n;
+  return counts.rows[row] > expected.rows[row] ||
+      counts.cols[col] > expected.cols[col];
+}
+
 class TentPuzzle {
   const TentPuzzle(this.n, this.trees, this.clues);
 
   final int n;
   final Set<int> trees;
   final AxisCounts clues;
+
+  bool conflictsAt(int cell, List<int> values) {
+    if (values[cell] != 1) return false;
+    final around = adjacent(cell, n, diagonal: true);
+    return !around.any(trees.contains) ||
+        around.any((other) => values[other] == 1) ||
+        _exceedsClue(values, n, cell, 1, clues);
+  }
 
   bool won(List<int> cells) {
     if (cells.length != n * n || !countsMatch(cells, n, 1, clues)) return false;
@@ -120,6 +141,20 @@ class MagnetPuzzle {
       strip(a) == strip(b) &&
       adjacent(a, n).contains(b);
 
+  bool conflictsAt(int cell, List<int> poles, List<int> mates) {
+    final pole = poles[cell];
+    if (pole < 0) return false;
+    final mate = mates[cell];
+    if (mate >= 0 &&
+        poles[mate] >= 0 &&
+        poles[mate] != (pole == 0 ? 0 : 3 - pole)) {
+      return true;
+    }
+    return pole != 0 &&
+        (adjacent(cell, n).any((other) => poles[other] == pole) ||
+            _exceedsClue(poles, n, cell, pole, pole == 1 ? plus : minus));
+  }
+
   bool won(List<int> poles, List<int> mates) {
     if (poles.length != n * n ||
         mates.length != n * n ||
@@ -156,16 +191,20 @@ class DiogenNumbers {
     required this.givens,
     required this.variant,
     required this.geometry,
+    this.authoredAnswer,
   });
 
   final int n, br, bc;
   final List<int> givens;
   final String variant;
   final BoardGeometry geometry;
+  final List<int>? authoredAnswer;
   List<List<int>> get puzzle => square(givens, n);
   Iterable<List<List<int>>> get solutions =>
       solveGrids(puzzle, n, br, bc, variant: variant, geometry: geometry);
-  late final solution = solutions.first;
+  late final solution = authoredAnswer == null
+      ? solutions.first
+      : square(authoredAnswer!, n);
 
   bool won(List<int> values) {
     if (values.length != n * n) return false;

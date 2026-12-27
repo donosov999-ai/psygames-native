@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 
 class DiogenGrid extends StatelessWidget {
@@ -18,6 +19,10 @@ class DiogenGrid extends StatelessWidget {
     this.border,
     this.label,
     this.cellIcon,
+    this.cellArt,
+    this.polish = false,
+    this.clueTextDirection,
+    this.mistakeAt,
   });
 
   final int n, selected;
@@ -28,10 +33,15 @@ class DiogenGrid extends StatelessWidget {
   final Color? Function(int, ColorScheme)? color;
   final Border? Function(int, ColorScheme)? border;
   final IconData? Function(int)? cellIcon;
+  final Widget? Function(int, double)? cellArt;
+  final bool polish;
+  final TextDirection? clueTextDirection;
+  final bool Function(int)? mistakeAt;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final roles = GameColors.of(context);
     final top = this.top, left = this.left;
     return LayoutBuilder(
       builder: (context, bounds) {
@@ -43,7 +53,19 @@ class DiogenGrid extends StatelessWidget {
           child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(text, style: TextStyle(fontSize: cell * .27)),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: cell * .08),
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  textDirection: clueTextDirection,
+                  style: TextStyle(
+                    fontSize: cell * (polish ? .31 : .27),
+                    fontWeight: polish ? FontWeight.w700 : null,
+                    color: polish ? roles.onCell : null,
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -70,6 +92,12 @@ class DiogenGrid extends StatelessWidget {
                           final index = r * n + c;
                           final text = tile(index);
                           final icon = cellIcon?.call(index);
+                          final art =
+                              cellArt?.call(index, cell * .62) ??
+                              (icon == null
+                                  ? null
+                                  : Icon(icon, size: cell * .48));
+                          final mistake = mistakeAt?.call(index) ?? false;
                           return Semantics(
                             label:
                                 label?.call(index) ??
@@ -82,10 +110,14 @@ class DiogenGrid extends StatelessWidget {
                             selected: index == selected,
                             child: ExcludeSemantics(
                               child: Material(
-                                color: index == selected
+                                color: mistake
+                                    ? roles.wrongFill
+                                    : index == selected && !polish
                                     ? scheme.primaryContainer
                                     : color?.call(index, scheme) ??
-                                          scheme.surfaceContainerLow,
+                                          (polish
+                                              ? roles.cell
+                                              : scheme.surfaceContainerLow),
                                 child: InkWell(
                                   key: Key('diogen-cell-$index'),
                                   onTap: onTap == null
@@ -98,26 +130,55 @@ class DiogenGrid extends StatelessWidget {
                                       border:
                                           border?.call(index, scheme) ??
                                           Border.all(
-                                            color: scheme.outlineVariant,
-                                            width: .5,
+                                            color: polish
+                                                ? roles.boardLine
+                                                : scheme.outlineVariant,
+                                            width: polish ? .8 : .5,
                                           ),
                                     ),
                                     alignment: Alignment.center,
-                                    child: icon != null
-                                        ? Icon(icon, size: cell * .48)
-                                        : FittedBox(
-                                            child: Text(
-                                              text,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize:
-                                                    cell *
-                                                    (text.length > 2
-                                                        ? .26
-                                                        : .44),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Center(
+                                          child:
+                                              art ??
+                                              FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  text,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontWeight: polish
+                                                        ? FontWeight.w700
+                                                        : null,
+                                                    color: mistake
+                                                        ? roles.wrongInk
+                                                        : polish
+                                                        ? scheme.onSurface
+                                                        : null,
+                                                    fontSize:
+                                                        cell *
+                                                        (text.length > 2
+                                                            ? .26
+                                                            : .44),
+                                                  ),
+                                                ),
+                                              ),
+                                        ),
+                                        if (polish && index == selected)
+                                          IgnorePointer(
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                  color: roles.selected,
+                                                  width: 2,
+                                                ),
                                               ),
                                             ),
                                           ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

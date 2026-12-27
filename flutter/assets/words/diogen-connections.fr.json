@@ -1,0 +1,692 @@
+{
+  "schema": 1,
+  "language": "fr",
+  "connections": [
+    {
+      "id": "word-connections-fr-01",
+      "roots": [
+        "pomme",
+        "caillou"
+      ],
+      "plurals": {
+        "pomme": "pommes",
+        "caillou": "cailloux"
+      },
+      "tiles": [
+        "a",
+        "x",
+        "i",
+        "c",
+        "m",
+        "o",
+        "l",
+        "p",
+        "s",
+        "u",
+        "e"
+      ],
+      "clues": {
+        "1": "a",
+        "2": "x",
+        "3": "i",
+        "4": "c",
+        "7": "l",
+        "9": "s",
+        "10": "u",
+        "11": "e"
+      }
+    },
+    {
+      "id": "word-connections-fr-02",
+      "roots": [
+        "cheval",
+        "genou"
+      ],
+      "plurals": {
+        "cheval": "chevaux",
+        "genou": "genoux"
+      },
+      "tiles": [
+        "u",
+        "x",
+        "g",
+        "a",
+        "o",
+        "h",
+        "e",
+        "n",
+        "l",
+        "v",
+        "c"
+      ],
+      "clues": {
+        "1": "u",
+        "3": "g",
+        "4": "a",
+        "5": "o",
+        "6": "h",
+        "7": "e",
+        "8": "n",
+        "9": "l"
+      }
+    },
+    {
+      "id": "word-connections-fr-03",
+      "roots": [
+        "pomme",
+        "manteau"
+      ],
+      "plurals": {
+        "pomme": "pommes",
+        "manteau": "manteaux"
+      },
+      "tiles": [
+        "s",
+        "o",
+        "e",
+        "p",
+        "t",
+        "n",
+        "x",
+        "a",
+        "u",
+        "m"
+      ],
+      "clues": {
+        "2": "o",
+        "3": "e",
+        "4": "p",
+        "6": "n",
+        "8": "a",
+        "9": "u",
+        "10": "m"
+      }
+    },
+    {
+      "id": "word-connections-fr-04",
+      "roots": [
+        "animal",
+        "lit"
+      ],
+      "plurals": {
+        "animal": "animaux",
+        "lit": "lits"
+      },
+      "tiles": [
+        "t",
+        "l",
+        "u",
+        "m",
+        "x",
+        "i",
+        "n",
+        "a",
+        "s"
+      ],
+      "clues": {
+        "1": "t",
+        "2": "l",
+        "3": "u",
+        "4": "m",
+        "6": "i",
+        "8": "a"
+      }
+    },
+    {
+      "id": "word-connections-fr-05",
+      "roots": [
+        "chien",
+        "cheval"
+      ],
+      "plurals": {
+        "chien": "chiens",
+        "cheval": "chevaux"
+      },
+      "tiles": [
+        "s",
+        "c",
+        "e",
+        "a",
+        "i",
+        "n",
+        "h",
+        "l",
+        "v",
+        "x",
+        "u"
+      ],
+      "clues": {
+        "2": "c",
+        "3": "e",
+        "4": "a",
+        "6": "n",
+        "8": "l",
+        "10": "x",
+        "11": "u"
+      }
+    },
+    {
+      "id": "word-connections-fr-06",
+      "roots": [
+        "robe",
+        "bijou"
+      ],
+      "plurals": {
+        "robe": "robes",
+        "bijou": "bijoux"
+      },
+      "tiles": [
+        "x",
+        "o",
+        "s",
+        "b",
+        "i",
+        "e",
+        "u",
+        "r",
+        "j"
+      ],
+      "clues": {
+        "3": "s",
+        "4": "b",
+        "6": "e",
+        "8": "r",
+        "9": "j"
+      }
+    },
+    {
+      "id": "word-connections-fr-07",
+      "roots": [
+        "chat",
+        "porte"
+      ],
+      "plurals": {
+        "chat": "chats",
+        "porte": "portes"
+      },
+      "tiles": [
+        "o",
+        "r",
+        "a",
+        "s",
+        "t",
+        "h",
+        "c",
+        "e",
+        "p"
+      ],
+      "clues": {
+        "3": "a",
+        "4": "s",
+        "5": "t",
+        "6": "h",
+        "7": "c"
+      }
+    },
+    {
+      "id": "word-connections-fr-08",
+      "roots": [
+        "lune",
+        "table"
+      ],
+      "plurals": {
+        "lune": "lunes",
+        "table": "tables"
+      },
+      "tiles": [
+        "a",
+        "b",
+        "n",
+        "l",
+        "s",
+        "e",
+        "u",
+        "t"
+      ],
+      "clues": {
+        "2": "b",
+        "4": "l",
+        "7": "u",
+        "8": "t"
+      }
+    },
+    {
+      "id": "word-connections-fr-09",
+      "roots": [
+        "genou",
+        "robe",
+        "lit"
+      ],
+      "plurals": {
+        "genou": "genoux",
+        "robe": "robes",
+        "lit": "lits"
+      },
+      "tiles": [
+        "u",
+        "e",
+        "s",
+        "t",
+        "l",
+        "o",
+        "i",
+        "r",
+        "g",
+        "n",
+        "b",
+        "x"
+      ],
+      "clues": {
+        "2": "e",
+        "3": "s",
+        "4": "t",
+        "5": "l",
+        "6": "o",
+        "10": "n",
+        "12": "x"
+      }
+    },
+    {
+      "id": "word-connections-fr-10",
+      "roots": [
+        "chien",
+        "feuille",
+        "bijou"
+      ],
+      "plurals": {
+        "chien": "chiens",
+        "feuille": "feuilles",
+        "bijou": "bijoux"
+      },
+      "tiles": [
+        "f",
+        "j",
+        "e",
+        "l",
+        "b",
+        "x",
+        "s",
+        "c",
+        "n",
+        "h",
+        "o",
+        "i",
+        "u"
+      ],
+      "clues": {
+        "1": "f",
+        "3": "e",
+        "4": "l",
+        "6": "x",
+        "7": "s",
+        "9": "n",
+        "11": "o",
+        "12": "i"
+      }
+    },
+    {
+      "id": "word-connections-fr-11",
+      "roots": [
+        "chat",
+        "lit",
+        "animal"
+      ],
+      "plurals": {
+        "chat": "chats",
+        "lit": "lits",
+        "animal": "animaux"
+      },
+      "tiles": [
+        "x",
+        "t",
+        "s",
+        "m",
+        "a",
+        "u",
+        "c",
+        "h",
+        "n",
+        "l",
+        "i"
+      ],
+      "clues": {
+        "4": "m",
+        "6": "u",
+        "8": "h",
+        "9": "n",
+        "10": "l",
+        "11": "i"
+      }
+    },
+    {
+      "id": "word-connections-fr-12",
+      "roots": [
+        "fleur",
+        "porte",
+        "journal"
+      ],
+      "plurals": {
+        "fleur": "fleurs",
+        "porte": "portes",
+        "journal": "journaux"
+      },
+      "tiles": [
+        "e",
+        "a",
+        "s",
+        "p",
+        "f",
+        "j",
+        "u",
+        "t",
+        "n",
+        "o",
+        "r",
+        "x",
+        "l"
+      ],
+      "clues": {
+        "2": "a",
+        "3": "s",
+        "4": "p",
+        "5": "f",
+        "6": "j",
+        "7": "u",
+        "8": "t",
+        "12": "x"
+      }
+    },
+    {
+      "id": "word-connections-fr-13",
+      "roots": [
+        "robe",
+        "fleur",
+        "moto"
+      ],
+      "plurals": {
+        "robe": "robes",
+        "fleur": "fleurs",
+        "moto": "motos"
+      },
+      "tiles": [
+        "f",
+        "t",
+        "e",
+        "o",
+        "b",
+        "l",
+        "s",
+        "m",
+        "r",
+        "u"
+      ],
+      "clues": {
+        "4": "o",
+        "5": "b",
+        "7": "s",
+        "10": "u"
+      }
+    },
+    {
+      "id": "word-connections-fr-14",
+      "roots": [
+        "lune",
+        "moto",
+        "herbe"
+      ],
+      "plurals": {
+        "lune": "lunes",
+        "moto": "motos",
+        "herbe": "herbes"
+      },
+      "tiles": [
+        "b",
+        "o",
+        "s",
+        "e",
+        "u",
+        "t",
+        "n",
+        "l",
+        "r",
+        "m",
+        "h"
+      ],
+      "clues": {
+        "1": "b",
+        "4": "e",
+        "6": "t",
+        "8": "l",
+        "9": "r"
+      }
+    },
+    {
+      "id": "word-connections-fr-15",
+      "roots": [
+        "oiseau",
+        "œil",
+        "rat"
+      ],
+      "plurals": {
+        "oiseau": "oiseaux",
+        "œil": "yeux",
+        "rat": "rats"
+      },
+      "tiles": [
+        "x",
+        "a",
+        "r",
+        "œ",
+        "l",
+        "t",
+        "e",
+        "s",
+        "u",
+        "i",
+        "y",
+        "o"
+      ],
+      "clues": {
+        "1": "x",
+        "5": "l",
+        "7": "e",
+        "9": "u",
+        "11": "y",
+        "12": "o"
+      }
+    },
+    {
+      "id": "word-connections-fr-16",
+      "roots": [
+        "gâteau",
+        "chien",
+        "animal",
+        "oiseau"
+      ],
+      "plurals": {
+        "gâteau": "gâteaux",
+        "chien": "chiens",
+        "animal": "animaux",
+        "oiseau": "oiseaux"
+      },
+      "tiles": [
+        "m",
+        "u",
+        "s",
+        "e",
+        "c",
+        "x",
+        "h",
+        "l",
+        "â",
+        "t",
+        "i",
+        "g",
+        "o",
+        "n",
+        "a"
+      ],
+      "clues": {
+        "2": "u",
+        "3": "s",
+        "4": "e",
+        "8": "l",
+        "9": "â",
+        "10": "t",
+        "11": "i",
+        "14": "n",
+        "15": "a"
+      }
+    },
+    {
+      "id": "word-connections-fr-17",
+      "roots": [
+        "chat",
+        "herbe",
+        "porte",
+        "lit"
+      ],
+      "plurals": {
+        "chat": "chats",
+        "herbe": "herbes",
+        "porte": "portes",
+        "lit": "lits"
+      },
+      "tiles": [
+        "h",
+        "c",
+        "i",
+        "r",
+        "t",
+        "l",
+        "e",
+        "o",
+        "b",
+        "p",
+        "a",
+        "s"
+      ],
+      "clues": {
+        "5": "t",
+        "8": "o",
+        "9": "b",
+        "10": "p",
+        "11": "a"
+      }
+    },
+    {
+      "id": "word-connections-fr-18",
+      "roots": [
+        "jeu",
+        "oiseau",
+        "clé",
+        "gâteau"
+      ],
+      "plurals": {
+        "jeu": "jeux",
+        "oiseau": "oiseaux",
+        "clé": "clés",
+        "gâteau": "gâteaux"
+      },
+      "tiles": [
+        "u",
+        "s",
+        "o",
+        "a",
+        "e",
+        "é",
+        "j",
+        "l",
+        "i",
+        "g",
+        "â",
+        "c",
+        "x",
+        "t"
+      ],
+      "clues": {
+        "1": "u",
+        "3": "o",
+        "5": "e",
+        "6": "é",
+        "10": "g",
+        "13": "x",
+        "14": "t"
+      }
+    },
+    {
+      "id": "word-connections-fr-19",
+      "roots": [
+        "animal",
+        "genou",
+        "bijou",
+        "lune"
+      ],
+      "plurals": {
+        "animal": "animaux",
+        "genou": "genoux",
+        "bijou": "bijoux",
+        "lune": "lunes"
+      },
+      "tiles": [
+        "i",
+        "j",
+        "e",
+        "m",
+        "a",
+        "x",
+        "o",
+        "u",
+        "n",
+        "l",
+        "s",
+        "g",
+        "b"
+      ],
+      "clues": {
+        "5": "a",
+        "6": "x",
+        "8": "u",
+        "9": "n",
+        "10": "l",
+        "12": "g"
+      }
+    },
+    {
+      "id": "word-connections-fr-20",
+      "roots": [
+        "jeu",
+        "pomme",
+        "oiseau",
+        "porte"
+      ],
+      "plurals": {
+        "jeu": "jeux",
+        "pomme": "pommes",
+        "oiseau": "oiseaux",
+        "porte": "portes"
+      },
+      "tiles": [
+        "j",
+        "a",
+        "o",
+        "u",
+        "x",
+        "m",
+        "p",
+        "t",
+        "r",
+        "e",
+        "i",
+        "s"
+      ],
+      "clues": {
+        "3": "o",
+        "4": "u",
+        "5": "x",
+        "6": "m",
+        "11": "i"
+      }
+    }
+  ]
+}

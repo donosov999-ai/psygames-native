@@ -28,8 +28,8 @@ void main() {
       expect(wordLinkMatches('CARE', 'RICE', WordLink.substitution), isFalse);
       final english = (await AuthoredAnagramBank.load('en')).links;
       final russian = (await AuthoredAnagramBank.load('ru')).links;
-      expect(english, hasLength(10));
-      expect(russian, hasLength(10));
+      expect(english, hasLength(20));
+      expect(russian, hasLength(20));
       expect(english.first.id, 'word-links-v1-care');
       expect(russian.first.id, 'word-links-v1-ru-vino');
       for (final puzzle in [...english, ...russian]) {

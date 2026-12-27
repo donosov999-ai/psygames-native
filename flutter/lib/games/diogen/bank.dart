@@ -1,7 +1,13 @@
+import 'dart:math';
+
 import '../sudoku/rules.dart';
+import 'game.dart';
 import 'grid_puzzles.dart';
 import 'robot_calculator.dart';
 import 'rolling_maze.dart';
+
+part 'number_course.dart';
+part 'grid_course.dart';
 
 const tentPairs = TentPuzzle(
   5,

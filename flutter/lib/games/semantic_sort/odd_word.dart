@@ -24,7 +24,7 @@ class OddWordScreen extends StatefulWidget {
 
 class _OddWordState extends State<OddWordScreen> {
   late final _haptics = AppHaptics(widget.state);
-  late final _language = wordPuzzleLocale(widget.state.language);
+  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
   late final ladder = LevelLadder(
     gameId: wordPuzzleProgressId('semantic_sort_odd_word_visual', _language),
     store: SharedLevelStore(widget.state),
@@ -115,6 +115,7 @@ class _OddWordState extends State<OddWordScreen> {
       );
     }
     final round = boards[played - 1];
+    final colors = Theme.of(context).colorScheme;
     return GameShell(
       title: L.t('oddWordTitle'),
       allowPause: started,
@@ -141,14 +142,36 @@ class _OddWordState extends State<OddWordScreen> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton(
                       key: ValueKey('odd-word-$word'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(184, 54),
+                        backgroundColor: rejected == word
+                            ? colors.errorContainer
+                            : colors.surfaceContainerLow,
+                        foregroundColor: rejected == word
+                            ? colors.onErrorContainer
+                            : colors.onSurface,
+                        side: BorderSide(
+                          color: rejected == word
+                              ? colors.error
+                              : colors.outlineVariant,
+                          width: rejected == word ? 2 : 1,
+                        ),
+                      ),
                       onPressed: counted == null && !busy
                           ? () => _pick(word)
                           : null,
-                      child: _GlyphWord(
-                        word: word,
-                        showAxis: round.showAxis,
-                        glyphs: round.glyphs,
-                      ),
+                      child: round.shapes.isEmpty
+                          ? _GlyphWord(
+                              word: word,
+                              showAxis: round.showAxis,
+                              glyphs: round.glyphs,
+                              glyphWidth: round.glyphWidth,
+                            )
+                          : _ConnectedWord(
+                              word: word,
+                              rows: round.shapes[word]!,
+                              showAxis: round.showAxis,
+                            ),
                     ),
                   ),
                 if (rejected != null && counted == null)
@@ -179,37 +202,62 @@ class _GlyphWord extends StatelessWidget {
     required this.word,
     required this.showAxis,
     required this.glyphs,
+    required this.glyphWidth,
   });
 
   final String word;
   final bool showAxis;
   final OddWordGlyphs glyphs;
+  final int glyphWidth;
 
   @override
   Widget build(BuildContext context) {
     final color =
         IconTheme.of(context).color ?? Theme.of(context).colorScheme.primary;
+    final dot = glyphWidth > 5 ? 2.0 : 3.0;
     return Semantics(
       label: word,
-      child: CustomPaint(
-        size: Size((word.length * 6 - 1) * 3.0, 21),
-        painter: _GlyphWordPainter(word, color, showAxis, glyphs),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: CustomPaint(
+          size: Size(
+            (word.characters.length * (glyphWidth + 1) - 1) * dot,
+            glyphs[word.characters.first]!.length * dot,
+          ),
+          painter: _GlyphWordPainter(
+            word,
+            color,
+            showAxis,
+            glyphs,
+            glyphWidth,
+            dot,
+          ),
+        ),
       ),
     );
   }
 }
 
 class _GlyphWordPainter extends CustomPainter {
-  const _GlyphWordPainter(this.word, this.color, this.showAxis, this.glyphs);
+  const _GlyphWordPainter(
+    this.word,
+    this.color,
+    this.showAxis,
+    this.glyphs,
+    this.glyphWidth,
+    this.dot,
+  );
 
   final String word;
   final Color color;
   final bool showAxis;
   final OddWordGlyphs glyphs;
+  final int glyphWidth;
+
+  final double dot;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const dot = 3.0;
     final ink = Paint()..color = color;
     if (showAxis) {
       final guide = Paint()
@@ -223,13 +271,18 @@ class _GlyphWordPainter extends CustomPainter {
         );
       }
     }
-    for (final (index, letter) in word.split('').indexed) {
+    for (final (index, letter) in word.characters.indexed) {
       final rows = glyphs[letter]!;
       for (var y = 0; y < rows.length; y++) {
-        for (var x = 0; x < 5; x++) {
-          if (rows[y] & (1 << (4 - x)) == 0) continue;
+        for (var x = 0; x < glyphWidth; x++) {
+          if (rows[y] & (1 << (glyphWidth - 1 - x)) == 0) continue;
           canvas.drawRect(
-            Rect.fromLTWH((index * 6 + x) * dot, y * dot, dot, dot),
+            Rect.fromLTWH(
+              (index * (glyphWidth + 1) + x) * dot,
+              y * dot,
+              dot,
+              dot,
+            ),
             ink,
           );
         }
@@ -242,5 +295,78 @@ class _GlyphWordPainter extends CustomPainter {
       word != oldDelegate.word ||
       color != oldDelegate.color ||
       showAxis != oldDelegate.showAxis ||
-      glyphs != oldDelegate.glyphs;
+      glyphs != oldDelegate.glyphs ||
+      glyphWidth != oldDelegate.glyphWidth ||
+      dot != oldDelegate.dot;
+}
+
+/// Connected scripts use a silhouette of the complete shaped word.
+class _ConnectedWord extends StatelessWidget {
+  const _ConnectedWord({
+    required this.word,
+    required this.rows,
+    required this.showAxis,
+  });
+
+  final String word;
+  final List<String> rows;
+  final bool showAxis;
+
+  @override
+  Widget build(BuildContext context) {
+    final color =
+        IconTheme.of(context).color ?? Theme.of(context).colorScheme.primary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: CustomPaint(
+              size: Size(rows.first.length * 2.5, rows.length * 2.5),
+              painter: _ConnectedWordPainter(rows, color, showAxis),
+            ),
+          ),
+        ),
+        Text(word, style: Theme.of(context).textTheme.labelSmall),
+      ],
+    );
+  }
+}
+
+class _ConnectedWordPainter extends CustomPainter {
+  const _ConnectedWordPainter(this.rows, this.color, this.showAxis);
+
+  final List<String> rows;
+  final Color color;
+  final bool showAxis;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()..color = color;
+    final dot = size.width / rows.first.length;
+    if (showAxis) {
+      final guide = Paint()..color = color.withValues(alpha: 0.24);
+      for (var x = 0.0; x < size.width; x += 4) {
+        canvas.drawLine(
+          Offset(x, size.height / 2),
+          Offset(x + 2, size.height / 2),
+          guide,
+        );
+      }
+    }
+    for (final (y, row) in rows.indexed) {
+      for (var x = 0; x < row.length; x++) {
+        if (row.codeUnitAt(x) == 35) {
+          canvas.drawRect(Rect.fromLTWH(x * dot, y * dot, dot, dot), ink);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConnectedWordPainter oldDelegate) =>
+      rows != oldDelegate.rows ||
+      color != oldDelegate.color ||
+      showAxis != oldDelegate.showAxis;
 }

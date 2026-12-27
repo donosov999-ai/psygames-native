@@ -79,7 +79,20 @@ class LogicRule {
   }
 }
 
-enum LogicSymbols { digits, gaps, letters, land, clouds, ribbons, pieces }
+enum LogicSymbols {
+  digits,
+  gaps,
+  letters,
+  land,
+  clouds,
+  ribbons,
+  pieces;
+
+  bool get usesSudokuKeys => switch (this) {
+    digits || gaps || letters => true,
+    _ => false,
+  };
+}
 
 enum LogicClueKind { edge, corner, gap, center }
 
@@ -111,6 +124,7 @@ class LogicPuzzle {
     this.cellLabels = const {},
     this.fixed = const {},
     this.candidates = const [],
+    this.authoredBlanks,
   }) {
     if (solution.length != layout.cells.length ||
         solution.any((v) => !domain.contains(v)) ||
@@ -131,6 +145,15 @@ class LogicPuzzle {
 
   /// A deterministic order of givens to try removing for this tutorial board.
   final List<int> candidates;
+  final String? authoredBlanks;
+
+  late final usesDecimalEntry =
+      (symbols == LogicSymbols.digits || symbols == LogicSymbols.gaps) &&
+      domain.any((value) => value > 9);
+
+  bool hasLongerNumberStartingWith(int number) =>
+      number > 0 &&
+      domain.any((value) => value > number && '$value'.startsWith('$number'));
 
   late final _byCell = [
     for (var i = 0; i < solution.length; i++)
@@ -141,6 +164,12 @@ class LogicPuzzle {
 
   List<int> _makeGivens() {
     final board = [...solution];
+    if (authoredBlanks case final mask?) {
+      for (var i = 0; i < mask.length; i++) {
+        if (mask[i] == '1') board[i] = unentered;
+      }
+      return board;
+    }
     for (final cell in candidates) {
       if (fixed.contains(cell)) continue;
       board[cell] = unentered;
@@ -165,6 +194,10 @@ class LogicPuzzle {
 
   bool conflicts(int cell, List<int> values) =>
       _byCell[cell].any((r) => !r.accepts(values));
+
+  bool localConflict(int cell, List<int> values) => _byCell[cell].any(
+    (rule) => rule.cells.length < values.length && !rule.accepts(values),
+  );
 
   int countSolutions(List<int> position, {int limit = 2}) {
     final board = [...position];

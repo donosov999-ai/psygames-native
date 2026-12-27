@@ -1,0 +1,632 @@
+{
+  "schema": 1,
+  "language": "tr",
+  "connections": [
+    {
+      "id": "word-connections-tr-01",
+      "roots": [
+        "resim",
+        "top"
+      ],
+      "plurals": {
+        "resim": "resimler",
+        "top": "toplar"
+      },
+      "tiles": [
+        "m",
+        "i",
+        "r",
+        "e",
+        "a",
+        "o",
+        "s",
+        "l",
+        "p",
+        "t"
+      ],
+      "clues": {
+        "3": "r",
+        "4": "e",
+        "5": "a",
+        "6": "o",
+        "7": "s",
+        "8": "l",
+        "9": "p"
+      }
+    },
+    {
+      "id": "word-connections-tr-02",
+      "roots": [
+        "fırça",
+        "köpek"
+      ],
+      "plurals": {
+        "fırça": "fırçalar",
+        "köpek": "köpekler"
+      },
+      "tiles": [
+        "a",
+        "k",
+        "r",
+        "l",
+        "e",
+        "ı",
+        "f",
+        "p",
+        "ç",
+        "ö"
+      ],
+      "clues": {
+        "1": "a",
+        "2": "k",
+        "3": "r",
+        "5": "e",
+        "7": "f",
+        "9": "ç",
+        "10": "ö"
+      }
+    },
+    {
+      "id": "word-connections-tr-03",
+      "roots": [
+        "çanta",
+        "kitap"
+      ],
+      "plurals": {
+        "çanta": "çantalar",
+        "kitap": "kitaplar"
+      },
+      "tiles": [
+        "n",
+        "p",
+        "i",
+        "t",
+        "l",
+        "r",
+        "k",
+        "ç",
+        "a"
+      ],
+      "clues": {
+        "1": "n",
+        "3": "i",
+        "4": "t",
+        "5": "l",
+        "8": "ç",
+        "9": "a"
+      }
+    },
+    {
+      "id": "word-connections-tr-04",
+      "roots": [
+        "masa",
+        "köpek"
+      ],
+      "plurals": {
+        "masa": "masalar",
+        "köpek": "köpekler"
+      },
+      "tiles": [
+        "s",
+        "k",
+        "e",
+        "ö",
+        "l",
+        "p",
+        "a",
+        "r",
+        "m"
+      ],
+      "clues": {
+        "1": "s",
+        "4": "ö",
+        "5": "l",
+        "7": "a",
+        "8": "r",
+        "9": "m"
+      }
+    },
+    {
+      "id": "word-connections-tr-05",
+      "roots": [
+        "göl",
+        "ev"
+      ],
+      "plurals": {
+        "göl": "göller",
+        "ev": "evler"
+      },
+      "tiles": [
+        "v",
+        "e",
+        "r",
+        "l",
+        "g",
+        "ö"
+      ],
+      "clues": {
+        "2": "e",
+        "4": "l"
+      }
+    },
+    {
+      "id": "word-connections-tr-06",
+      "roots": [
+        "gül",
+        "meyve"
+      ],
+      "plurals": {
+        "gül": "güller",
+        "meyve": "meyveler"
+      },
+      "tiles": [
+        "r",
+        "m",
+        "l",
+        "ü",
+        "g",
+        "y",
+        "e",
+        "v"
+      ],
+      "clues": {
+        "3": "l",
+        "4": "ü",
+        "6": "y",
+        "8": "v"
+      }
+    },
+    {
+      "id": "word-connections-tr-07",
+      "roots": [
+        "kuş",
+        "bardak"
+      ],
+      "plurals": {
+        "kuş": "kuşlar",
+        "bardak": "bardaklar"
+      },
+      "tiles": [
+        "b",
+        "r",
+        "l",
+        "d",
+        "k",
+        "a",
+        "u",
+        "ş"
+      ],
+      "clues": {
+        "1": "b",
+        "2": "r",
+        "4": "d",
+        "5": "k"
+      }
+    },
+    {
+      "id": "word-connections-tr-08",
+      "roots": [
+        "dal",
+        "köpek"
+      ],
+      "plurals": {
+        "dal": "dallar",
+        "köpek": "köpekler"
+      },
+      "tiles": [
+        "e",
+        "l",
+        "a",
+        "p",
+        "d",
+        "ö",
+        "r",
+        "k"
+      ],
+      "clues": {
+        "2": "l",
+        "3": "a",
+        "6": "ö",
+        "8": "k"
+      }
+    },
+    {
+      "id": "word-connections-tr-09",
+      "roots": [
+        "kitap",
+        "kap",
+        "gül"
+      ],
+      "plurals": {
+        "kitap": "kitaplar",
+        "kap": "kaplar",
+        "gül": "güller"
+      },
+      "tiles": [
+        "p",
+        "ü",
+        "e",
+        "r",
+        "g",
+        "i",
+        "k",
+        "a",
+        "t",
+        "l"
+      ],
+      "clues": {
+        "1": "p",
+        "3": "e",
+        "4": "r",
+        "8": "a",
+        "9": "t"
+      }
+    },
+    {
+      "id": "word-connections-tr-10",
+      "roots": [
+        "el",
+        "bardak",
+        "taş"
+      ],
+      "plurals": {
+        "el": "eller",
+        "bardak": "bardaklar",
+        "taş": "taşlar"
+      },
+      "tiles": [
+        "k",
+        "ş",
+        "l",
+        "b",
+        "r",
+        "d",
+        "t",
+        "e",
+        "a"
+      ],
+      "clues": {
+        "1": "k",
+        "4": "b",
+        "7": "t",
+        "9": "a"
+      }
+    },
+    {
+      "id": "word-connections-tr-11",
+      "roots": [
+        "ev",
+        "el",
+        "ağaç"
+      ],
+      "plurals": {
+        "ev": "evler",
+        "el": "eller",
+        "ağaç": "ağaçlar"
+      },
+      "tiles": [
+        "ğ",
+        "v",
+        "e",
+        "l",
+        "a",
+        "ç",
+        "r"
+      ],
+      "clues": {
+        "2": "v",
+        "3": "e"
+      }
+    },
+    {
+      "id": "word-connections-tr-12",
+      "roots": [
+        "kalem",
+        "top",
+        "çiçek"
+      ],
+      "plurals": {
+        "kalem": "kalemler",
+        "top": "toplar",
+        "çiçek": "çiçekler"
+      },
+      "tiles": [
+        "k",
+        "l",
+        "i",
+        "o",
+        "p",
+        "t",
+        "r",
+        "m",
+        "a",
+        "ç",
+        "e"
+      ],
+      "clues": {
+        "1": "k",
+        "2": "l",
+        "3": "i",
+        "4": "o",
+        "6": "t",
+        "11": "e"
+      }
+    },
+    {
+      "id": "word-connections-tr-13",
+      "roots": [
+        "gül",
+        "çiçek",
+        "köpek"
+      ],
+      "plurals": {
+        "gül": "güller",
+        "çiçek": "çiçekler",
+        "köpek": "köpekler"
+      },
+      "tiles": [
+        "ü",
+        "r",
+        "ö",
+        "k",
+        "e",
+        "g",
+        "p",
+        "ç",
+        "l",
+        "i"
+      ],
+      "clues": {
+        "1": "ü",
+        "2": "r",
+        "8": "ç",
+        "9": "l"
+      }
+    },
+    {
+      "id": "word-connections-tr-14",
+      "roots": [
+        "tel",
+        "meyve",
+        "köpek"
+      ],
+      "plurals": {
+        "tel": "teller",
+        "meyve": "meyveler",
+        "köpek": "köpekler"
+      },
+      "tiles": [
+        "v",
+        "k",
+        "e",
+        "t",
+        "l",
+        "m",
+        "r",
+        "y",
+        "ö",
+        "p"
+      ],
+      "clues": {
+        "4": "t",
+        "7": "r",
+        "8": "y",
+        "9": "ö"
+      }
+    },
+    {
+      "id": "word-connections-tr-15",
+      "roots": [
+        "düğme",
+        "cam",
+        "taş"
+      ],
+      "plurals": {
+        "düğme": "düğmeler",
+        "cam": "camlar",
+        "taş": "taşlar"
+      },
+      "tiles": [
+        "e",
+        "m",
+        "l",
+        "d",
+        "ğ",
+        "r",
+        "ü",
+        "t",
+        "ş",
+        "a",
+        "c"
+      ],
+      "clues": {
+        "1": "e",
+        "3": "l",
+        "6": "r",
+        "7": "ü",
+        "8": "t"
+      }
+    },
+    {
+      "id": "word-connections-tr-16",
+      "roots": [
+        "sütun",
+        "ev",
+        "düğme",
+        "kitap"
+      ],
+      "plurals": {
+        "sütun": "sütunlar",
+        "ev": "evler",
+        "düğme": "düğmeler",
+        "kitap": "kitaplar"
+      },
+      "tiles": [
+        "i",
+        "l",
+        "d",
+        "p",
+        "u",
+        "ü",
+        "a",
+        "t",
+        "v",
+        "k",
+        "s",
+        "ğ",
+        "e",
+        "r",
+        "m",
+        "n"
+      ],
+      "clues": {
+        "1": "i",
+        "2": "l",
+        "3": "d",
+        "4": "p",
+        "5": "u",
+        "7": "a",
+        "11": "s",
+        "14": "r",
+        "15": "m",
+        "16": "n"
+      }
+    },
+    {
+      "id": "word-connections-tr-17",
+      "roots": [
+        "çiçek",
+        "kap",
+        "ev",
+        "ağaç"
+      ],
+      "plurals": {
+        "çiçek": "çiçekler",
+        "kap": "kaplar",
+        "ev": "evler",
+        "ağaç": "ağaçlar"
+      },
+      "tiles": [
+        "e",
+        "l",
+        "i",
+        "ğ",
+        "a",
+        "ç",
+        "k",
+        "v",
+        "r",
+        "p"
+      ],
+      "clues": {
+        "6": "ç",
+        "8": "v",
+        "9": "r"
+      }
+    },
+    {
+      "id": "word-connections-tr-18",
+      "roots": [
+        "kedi",
+        "meyve",
+        "tel",
+        "çiçek"
+      ],
+      "plurals": {
+        "kedi": "kediler",
+        "meyve": "meyveler",
+        "tel": "teller",
+        "çiçek": "çiçekler"
+      },
+      "tiles": [
+        "i",
+        "y",
+        "v",
+        "d",
+        "r",
+        "l",
+        "m",
+        "e",
+        "ç",
+        "k",
+        "t"
+      ],
+      "clues": {
+        "1": "i",
+        "3": "v",
+        "6": "l",
+        "7": "m"
+      }
+    },
+    {
+      "id": "word-connections-tr-19",
+      "roots": [
+        "yaprak",
+        "dil",
+        "kedi",
+        "fırça"
+      ],
+      "plurals": {
+        "yaprak": "yapraklar",
+        "dil": "diller",
+        "kedi": "kediler",
+        "fırça": "fırçalar"
+      },
+      "tiles": [
+        "l",
+        "a",
+        "k",
+        "ı",
+        "f",
+        "y",
+        "i",
+        "ç",
+        "p",
+        "r",
+        "d",
+        "e"
+      ],
+      "clues": {
+        "3": "k",
+        "5": "f",
+        "6": "y",
+        "8": "ç",
+        "11": "d"
+      }
+    },
+    {
+      "id": "word-connections-tr-20",
+      "roots": [
+        "gül",
+        "göz",
+        "bardak",
+        "el"
+      ],
+      "plurals": {
+        "gül": "güller",
+        "göz": "gözler",
+        "bardak": "bardaklar",
+        "el": "eller"
+      },
+      "tiles": [
+        "a",
+        "l",
+        "ö",
+        "e",
+        "b",
+        "r",
+        "g",
+        "k",
+        "z",
+        "d",
+        "ü"
+      ],
+      "clues": {
+        "1": "a",
+        "2": "l",
+        "3": "ö",
+        "6": "r"
+      }
+    }
+  ]
+}

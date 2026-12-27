@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'logic_course_seeds.dart';
 import 'logic_model.dart';
 
 List<int> _binary(List<String> rows) => [
@@ -25,12 +28,27 @@ List<LogicClue> _edgeCounts(LogicLayout layout, List<int> solution) => [
       ),
 ];
 
-LogicPuzzle _streetMap() {
-  final layout = LogicLayout.square(5, 5);
-  final solution = _binary(['10111', '11101', '01111', '11010', '11111']);
-  const clueCells = [0, 3, 6, 9, 11, 16, 18, 22, 24];
+LogicPuzzle _streetMap([int level = 1]) {
+  final n = level == 1 || level >= 5 ? 5 : 4;
+  final layout = LogicLayout.square(n, n);
+  final random = Random(81019 + level);
+  final order = sequence(n * n, start: 0)..shuffle(random);
+  final solution = level == 1
+      ? _binary(['10111', '11101', '01111', '11010', '11111'])
+      : List.filled(n * n, 1);
+  if (level != 1) {
+    for (final i in order.take(n + level ~/ 2)) {
+      solution[i] = 0;
+      if (components(layout, _cellsWith(solution, 1)).length != 1) {
+        solution[i] = 1;
+      }
+    }
+  }
+  final clueCells = level == 1
+      ? const [0, 3, 6, 9, 11, 16, 18, 22, 24]
+      : order.where((i) => solution[i] == 1).take(n + 2).toList();
   final rules = [
-    LogicRule.finalValues(sequence(25, start: 0), (board) {
+    LogicRule.finalValues(sequence(n * n, start: 0), (board) {
       final network = components(layout, _cellsWith(board, 1));
       return network.length == 1;
     }),
@@ -74,31 +92,42 @@ LogicPuzzle _streetMap() {
     symbols: LogicSymbols.land,
     clues: clues,
     fixed: clueCells.toSet(),
-    candidates: sequence(25, start: 0),
+    candidates: level == 1
+        ? sequence(25, start: 0)
+        : order.take(9 + level * 2).toList(),
   );
 }
 
-LogicPuzzle _nurikabe() {
-  final layout = LogicLayout.square(5, 5);
-  final solution = _binary(['11011', '00000', '10110', '10000', '00111']);
-  final clues = {
-    for (final island in components(layout, _cellsWith(solution, 1)))
-      island.first: island.length,
-  };
+LogicPuzzle _nurikabe([int level = 1]) {
+  final (rows, anchors) = level == 1
+      ? (
+          const ['11011', '00000', '10110', '10000', '00111'],
+          const <int, int>{},
+        )
+      : islandThemes[level - 2];
+  final n = rows.length;
+  final layout = LogicLayout.square(n, n);
+  final solution = _binary(rows);
+  final clues = level == 1
+      ? {
+          for (final island in components(layout, _cellsWith(solution, 1)))
+            island.first: island.length,
+        }
+      : anchors;
   return LogicPuzzle(
     layout: layout,
     domain: const [0, 1],
     solution: solution,
     rules: [
-      for (var y = 0; y < 4; y++)
-        for (var x = 0; x < 4; x++)
+      for (var y = 0; y < n - 1; y++)
+        for (var x = 0; x < n - 1; x++)
           LogicRule.finalValues([
-            y * 5 + x,
-            y * 5 + x + 1,
-            (y + 1) * 5 + x,
-            (y + 1) * 5 + x + 1,
+            y * n + x,
+            y * n + x + 1,
+            (y + 1) * n + x,
+            (y + 1) * n + x + 1,
           ], (v) => v.contains(1)),
-      LogicRule(sequence(25, start: 0), (board) {
+      LogicRule(sequence(n * n, start: 0), (board) {
         if (clues.keys.any((i) => board[i] == 0)) return false;
         final land = _cellsWith(board, 1);
         final sea = _cellsWith(board, 0);
@@ -137,13 +166,19 @@ LogicPuzzle _nurikabe() {
         LogicClue([e.key], '${e.value}', LogicClueKind.center),
     ],
     fixed: clues.keys.toSet(),
-    candidates: [0, 1, 3, 4, 10, 12, 13, 15, 23, 24, ...sequence(25, start: 0)],
+    candidates: level == 1
+        ? [0, 1, 3, 4, 10, 12, 13, 15, 23, 24, ...sequence(25, start: 0)]
+        : (sequence(n * n, start: 0)..shuffle(Random(16001 + level)))
+              .where((i) => !clues.containsKey(i))
+              .take(9 + level * 2)
+              .toList(),
   );
 }
 
-LogicPuzzle _clouds() {
+LogicPuzzle _clouds([int level = 1]) {
   final layout = LogicLayout.square(10, 10);
-  const rectangles = [
+  final random = Random(105123 + level);
+  const original = [
     (0, 0, 2, 2),
     (3, 0, 3, 2),
     (7, 0, 3, 2),
@@ -153,6 +188,7 @@ LogicPuzzle _clouds() {
     (0, 7, 3, 3),
     (5, 7, 4, 2),
   ];
+  final rectangles = level == 1 ? original : _cloudRectangles(random, level);
   final solution = [
     for (final p in layout.cells)
       rectangles.any(
@@ -200,44 +236,49 @@ LogicPuzzle _clouds() {
     ],
     symbols: LogicSymbols.clouds,
     clues: _edgeCounts(layout, solution),
-    candidates: [
-      3,
-      13,
-      0,
-      11,
-      9,
-      18,
-      22,
-      32,
-      52,
-      43,
-      55,
-      65,
-      74,
-      10,
-      80,
-      91,
-      73,
-      76,
-      78,
-      87,
-      17,
-      38,
-      58,
-      59,
-      42,
-      69,
-      30,
-      56,
-      67,
-      97,
-      82,
-      88,
-      50,
-      24,
-      27,
-      89,
-    ],
+    candidates: level == 1
+        ? [
+            3,
+            13,
+            0,
+            11,
+            9,
+            18,
+            22,
+            32,
+            52,
+            43,
+            55,
+            65,
+            74,
+            10,
+            80,
+            91,
+            73,
+            76,
+            78,
+            87,
+            17,
+            38,
+            58,
+            59,
+            42,
+            69,
+            30,
+            56,
+            67,
+            97,
+            82,
+            88,
+            50,
+            24,
+            27,
+            89,
+          ]
+        : (sequence(
+            100,
+            start: 0,
+          )..shuffle(random)).take(25 + 4 * level).toList(),
   );
 }
 
@@ -251,8 +292,8 @@ class RibbonPuzzle extends LogicPuzzle {
     required this.strips,
   }) : super(symbols: LogicSymbols.ribbons);
 
-  factory RibbonPuzzle() {
-    final layout = LogicLayout.square(5, 5);
+  factory RibbonPuzzle({int level = 1}) {
+    if (level != 1) return _ribbonAt(level);
     const lengths = {
       0: 3,
       3: 2,
@@ -269,6 +310,28 @@ class RibbonPuzzle extends LogicPuzzle {
       12: 3,
       9: 3,
     };
+    const authorPieces = [
+      [0, 1, 2],
+      [3, 8],
+      [4, 9, 14],
+      [5, 10, 15],
+      [6, 7],
+      [11, 12, 13],
+      [16, 21],
+      [17, 22],
+      [18, 23],
+      [19, 24],
+      [20],
+    ];
+    return RibbonPuzzle._fromPieces(5, lengths, authorPieces);
+  }
+
+  factory RibbonPuzzle._fromPieces(
+    int n,
+    Map<int, int> lengths,
+    List<List<int>> authorPieces,
+  ) {
+    final layout = LogicLayout.square(n, n);
     final strips = <List<int>>[];
     for (final line in [...layout.rows, ...layout.columns]) {
       for (var start = 0; start < line.length; start++) {
@@ -287,20 +350,7 @@ class RibbonPuzzle extends LogicPuzzle {
       }
     }
 
-    const authorPieces = [
-      [0, 1, 2],
-      [3, 8],
-      [4, 9, 14],
-      [5, 10, 15],
-      [6, 7],
-      [11, 12, 13],
-      [16, 21],
-      [17, 22],
-      [18, 23],
-      [19, 24],
-      [20],
-    ];
-    final solution = List.filled(25, unentered);
+    final solution = List.filled(n * n, unentered);
     for (final band in authorPieces) {
       final id = strips.indexWhere(
         (s) => s.first == band.first && s.last == band.last,
@@ -321,7 +371,7 @@ class RibbonPuzzle extends LogicPuzzle {
       ],
       rules: [
         LogicRule.finalValues(
-          sequence(25, start: 0),
+          sequence(n * n, start: 0),
           (values) => domain.every((id) {
             final cells = _cellsWith(values, id);
             return cells.isEmpty || _sameStrip(cells, strips[id]);
@@ -397,3 +447,78 @@ final streetMap = _streetMap();
 final nurikabe = _nurikabe();
 final cloudPuzzle = _clouds();
 final ribbonPuzzle = RibbonPuzzle();
+
+LogicPuzzle shapedLogicAt(String id, int level) => switch (id) {
+  '016' => _nurikabe(level),
+  '081' => _streetMap(level),
+  '096' => RibbonPuzzle(level: level),
+  '105' => _clouds(level),
+  _ => throw ArgumentError.value(id, 'id'),
+};
+
+List<(int, int, int, int)> _cloudRectangles(Random random, int level) {
+  final shapes = [
+    for (var h = 2; h <= 3; h++)
+      for (var w = 2; w <= 3; w++)
+        for (var y = 0; y + h <= 10; y++)
+          for (var x = 0; x + w <= 10; x++) (x, y, w, h),
+  ];
+  for (var attempt = 0; attempt < 300; attempt++) {
+    shapes.shuffle(random);
+    final selected = <(int, int, int, int)>[];
+    for (final shape in shapes) {
+      final (x, y, w, h) = shape;
+      if (selected.any((other) {
+        final (a, b, c, d) = other;
+        return x <= a + c && y <= b + d && a <= x + w && b <= y + h;
+      })) {
+        continue;
+      }
+      selected.add(shape);
+      if (selected.length == 8) return selected;
+    }
+  }
+  throw StateError('Missing cloud layout $level');
+}
+
+RibbonPuzzle _ribbonAt(int level) {
+  final n = level < 4 ? 4 : 5;
+  final random = Random(96017 + level);
+  for (var attempt = 0; attempt < 100; attempt++) {
+    final remaining = sequence(n * n, start: 0).toSet();
+    final strips = <List<int>>[];
+    while (remaining.isNotEmpty) {
+      final first = remaining.first;
+      final options = [
+        for (final stride in [1, n])
+          for (var size = 2; size <= 4; size++)
+            if ((stride == 1 ? first % n : first ~/ n) + size <= n)
+              [for (var i = 0; i < size; i++) first + stride * i],
+      ].where((strip) => strip.every(remaining.contains)).toList();
+      final strip = options.isEmpty
+          ? [first]
+          : options[random.nextInt(options.length)];
+      remaining.removeAll(strip);
+      strips.add(strip);
+    }
+    if (strips.where((strip) => strip.length > 1).length < n) continue;
+    final clues = {
+      for (final strip in strips)
+        for (final cell in strip) cell: strip.length,
+    };
+    for (final cell in (clues.keys.toList()..shuffle(random))) {
+      if (strips.any(
+        (strip) =>
+            strip.contains(cell) && strip.where(clues.containsKey).length == 1,
+      )) {
+        continue;
+      }
+      final old = clues.remove(cell)!;
+      final puzzle = RibbonPuzzle._fromPieces(n, clues, strips);
+      if (puzzle.countSolutions(puzzle.givens) != 1) clues[cell] = old;
+    }
+    final puzzle = RibbonPuzzle._fromPieces(n, clues, strips);
+    if (puzzle.countSolutions(puzzle.givens) == 1) return puzzle;
+  }
+  throw StateError('Missing ribbon layout $level');
+}

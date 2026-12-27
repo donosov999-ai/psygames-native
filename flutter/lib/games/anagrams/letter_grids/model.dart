@@ -1,16 +1,34 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 enum LetterGridMode { linked, honeycomb }
 
 typedef GridCell = ({int x, int y});
 
 class LetterGridPuzzle {
-  const LetterGridPuzzle(this.id, this.words, this.paths, this.givens);
+  const LetterGridPuzzle(
+    this.id,
+    this.words,
+    this.paths,
+    this.givens, {
+    this.hangulLetters = false,
+  });
 
   final String id;
   final List<String> words;
   final List<List<GridCell>> paths;
   final Map<GridCell, String> givens;
+  final bool hangulLetters;
+
+  List<String> tilesFor(String word) =>
+      hangulLetters ? hangulGridLetters(word) : word.characters.toList();
+
+  Iterable<List<GridCell>> get linkedRows =>
+      paths.where((path) => path.first.y == path.last.y);
+  Iterable<List<GridCell>> get linkedColumns =>
+      paths.where((path) => path.first.x == path.last.x);
 
   Set<GridCell> get cells => paths.expand((path) => path).toSet();
 
@@ -20,22 +38,30 @@ class LetterGridPuzzle {
         !givens.entries.every((entry) => letters[entry.key] == entry.value)) {
       return false;
     }
-    final remaining = words.toSet();
+    final remaining = {for (final word in words) word: tilesFor(word)};
     for (final path in paths) {
-      final read = path.map((cell) => letters[cell]!).join();
+      final read = path.map((cell) => letters[cell]!).toList();
       if (mode == LetterGridMode.linked &&
-          read.length - read.split('').toSet().length != 1) {
+          read.length - read.toSet().length != 1) {
         return false;
       }
-      if (!remaining.remove(read)) {
-        final alternate = mode == LetterGridMode.linked
-            ? read.split('').reversed.join()
-            : [
-                for (var i = 1; i < read.length; i++)
-                  read.substring(i) + read.substring(0, i),
-              ].firstWhere(remaining.contains, orElse: () => '');
-        if (!remaining.remove(alternate)) return false;
-      }
+      final orientations = [
+        read,
+        if (mode == LetterGridMode.linked)
+          read.reversed.toList()
+        else
+          for (var i = 1; i < read.length; i++)
+            [...read.skip(i), ...read.take(i)],
+      ];
+      final match = remaining.keys
+          .where(
+            (word) => orientations.any(
+              (option) => listEquals(option, remaining[word]),
+            ),
+          )
+          .firstOrNull;
+      if (match == null) return false;
+      remaining.remove(match);
     }
     return remaining.isEmpty;
   }
@@ -44,6 +70,22 @@ class LetterGridPuzzle {
       mode == LetterGridMode.linked
       ? Point(cell.x.toDouble(), cell.y.toDouble())
       : Point(cell.x + cell.y / 2, cell.y * sqrt(3) / 2);
+}
+
+/// Compatibility jamo keep isolated letters legible on tiles. The word list
+/// still displays fully composed Korean syllables.
+List<String> hangulGridLetters(String word) {
+  const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const vowels = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const finals = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+  return [
+    for (final syllable in word.runes)
+      if (syllable >= 0xac00 && syllable <= 0xd7a3) ...[
+        initials[(syllable - 0xac00) ~/ 588],
+        vowels[((syllable - 0xac00) % 588) ~/ 28],
+        if ((syllable - 0xac00) % 28 != 0) finals[(syllable - 0xac00) % 28],
+      ],
+  ];
 }
 
 LetterGridPuzzle linkedWordGrid(

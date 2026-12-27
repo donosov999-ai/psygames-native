@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'model.dart';
 
 class MatchGlyphs extends StatelessWidget {
-  const MatchGlyphs({super.key, required this.symbols});
+  const MatchGlyphs({super.key, required this.symbols, this.sequence});
 
   final Map<String, List<MatchStroke>> symbols;
+  final String? sequence;
 
   @override
   Widget build(BuildContext context) {
@@ -16,9 +17,9 @@ class MatchGlyphs extends StatelessWidget {
         spacing: 6,
         runSpacing: 6,
         children: [
-          for (final entry in symbols.entries)
+          for (final symbol in sequence?.split('') ?? symbols.keys)
             Semantics(
-              label: '${entry.key}: ${entry.value.length}',
+              label: '$symbol: ${symbols[symbol]!.length}',
               excludeSemantics: true,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
@@ -28,12 +29,14 @@ class MatchGlyphs extends StatelessWidget {
                     CustomPaint(
                       size: const Size(22, 36),
                       painter: _MatchGlyphPainter(
-                        entry.value,
+                        symbols[symbol]!,
                         colors.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text('${entry.key} · ${entry.value.length}'),
+                    if (sequence == null) ...[
+                      const SizedBox(height: 4),
+                      Text('$symbol · ${symbols[symbol]!.length}'),
+                    ],
                   ],
                 ),
               ),
