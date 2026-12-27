@@ -216,6 +216,11 @@ void main() {
       await _tap(t, 'hub-trail-settings');
       await t.pumpAndSettle();
       await _capture(t, frame, 'words-settings-default');
+      // Список строится по мере прокрутки, а без Arial (Linux) строки выше и последняя
+      // игра остаётся за краем. Высокое окно показывает состав целиком на любой машине.
+      final phone = t.view.physicalSize;
+      t.view.physicalSize = Size(phone.width, phone.height * 2);
+      await t.pumpAndSettle();
       final options = t
           .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
           .toList();
@@ -256,6 +261,7 @@ void main() {
         ]),
       );
       await _tap(t, 'trail-settings-apply');
+      t.view.physicalSize = phone;
       await t.pumpAndSettle();
       await start('pf-input');
       expect(GamePreset.str('trailTask'), _fluency);
