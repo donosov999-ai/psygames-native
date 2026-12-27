@@ -65,7 +65,7 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
     final complete = values.every((value) => value != null);
     final solved = complete && board.solves(values);
     final active = _drafts[_selected];
-    return GameShell(
+    final game = GameShell(
       title: GrowthGridScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -151,6 +151,7 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _clue(String value, ThemeData theme) => Expanded(

@@ -748,6 +748,10 @@ class GameShell extends StatelessWidget {
   /// Справка по адресу открытой игры; null — правила для неё нет.
   /// [intro] — только суть, для окна первого входа.
   VoidCallback? _rulesByRoute(BuildContext context, {bool intro = false}) {
+    final text = GameRuleText.of(context);
+    if (text != null) {
+      return () => showGameRules(context, title: title, ruleText: text, intro: intro);
+    }
     final key = GameRules.fullKeyFor(GameRules.currentRoute);
     if (key == null) return null;
     return () => showGameRules(context, title: title, ruleKey: key, intro: intro);
@@ -1013,13 +1017,15 @@ class GameShell extends StatelessWidget {
           ),
       ],
     ];
+    final resolvedRule = GameRuleText.of(context);
+    final ruleKey = GameRules.fullKeyFor(GameRules.currentRoute);
     Navigator.of(context).push(MaterialPageRoute<void>(
       // Пауза — страница ПОВЕРХ игры: пока она видна, часы и таймеры партии стоят
       // (game_clock.dart, задача 430d1299). Без этого игра под паузой жила дальше.
       builder: (_) => GameHoldScope(
         child: _PauseScreen(
           title: title,
-          ruleKey: GameRules.fullKeyFor(GameRules.currentRoute),
+          ruleText: resolvedRule ?? (ruleKey == null ? null : L.t(ruleKey)),
           about: GameAboutData.of(LevelLadder.current?.gameId),
           hud: _effectiveHud,
           actions: actions,
@@ -1053,7 +1059,7 @@ class GameExit {
 class _PauseScreen extends StatelessWidget {
   const _PauseScreen({
     required this.title,
-    this.ruleKey,
+    this.ruleText,
     this.about,
     required this.hud,
     required this.actions,
@@ -1063,7 +1069,7 @@ class _PauseScreen extends StatelessWidget {
   });
 
   final String title;
-  final String? ruleKey;
+  final String? ruleText;
 
   /// «Об игре» (описание и польза) — общий блок каркаса, задача 3a365b5d; нет данных — нет блока.
   final GameAboutData? about;
@@ -1171,14 +1177,14 @@ class _PauseScreen extends StatelessWidget {
                       if (GameExit.feedback != null)
                         button(L.t('feedbackFabLabel'), Icons.bug_report_outlined,
                             GameExit.feedback!, key: const Key('pause-feedback')),
-                      if (ruleKey != null)
+                      if (ruleText != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: SizedBox(
                             height: (MediaQuery.sizeOf(context).height * .35).clamp(100.0, 280.0),
                             child: SingleChildScrollView(
                               key: const Key('pause-rules'),
-                              child: Text(L.t(ruleKey!), style: const TextStyle(fontSize: 16, height: 1.35)),
+                              child: Text(ruleText!, style: const TextStyle(fontSize: 16, height: 1.35)),
                             ),
                           ),
                         ),
@@ -1396,10 +1402,10 @@ extension on _PauseScreen {
                   ],
                 ]),
               ),
-              if (ruleKey != null)
+              if (ruleText != null)
                 Padding(
                   padding: const EdgeInsets.only(top: gap),
-                  child: _AuroraPauseRules(text: L.t(ruleKey!), dark: dark),
+                  child: _AuroraPauseRules(text: ruleText!, dark: dark),
                 ),
               if (about != null)
                 Padding(

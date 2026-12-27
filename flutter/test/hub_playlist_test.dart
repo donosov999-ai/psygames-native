@@ -143,7 +143,8 @@ void main() {
           continue;
         }
         final uri = Uri.parse(route);
-        final puzzle = uri.path == '/games/puzzles';
+        final puzzle =
+            uri.path == '/games/puzzles' && !uri.queryParameters.containsKey('variant');
         if ((puzzle || route == squareGardensRoute) && !engine) {
           unmeasured.add(route);
           continue;

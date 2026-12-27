@@ -6,12 +6,14 @@ import 'package:flutter/material.dart';
 import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
 import '../diogen/board_completion.dart';
+import '../diogen/modal_entry.dart';
 import '../scholars_mate/screen.dart'
     show scholarsSquareIndex, scholarsSquareName;
 import 'chain_challenge.dart';
@@ -52,6 +54,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
   var _saving = false;
   var _saveFailed = false;
   DiogenBoardCompletion? _completion;
+  bool get _guest => GamePreset.isTransit || GamePreset.isWarmup;
 
   String _winKey(int level) =>
       '${SharedState.prefix}${chainChallenges[level].id}_won_${SharedState.progressProfile(_profile)}';
@@ -77,7 +80,8 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     if (!mounted) return;
     final active = int.tryParse(widget.state.get(_activeKey) ?? '');
     var level = ladder.level;
-    if (active != null &&
+    if (!_guest &&
+        active != null &&
         active >= 0 &&
         active < chainChallenges.length &&
         !_won(active)) {
@@ -86,7 +90,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     }
     setState(() {
       _completion = DiogenBoardCompletion(widget.state, ladder);
-      _load(level - 1);
+      _load(_completion!.playingLevel - 1);
     });
   }
 
@@ -103,7 +107,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     _resume = ResumeStore(widget.state, field.id, 1, profile: _profile);
     _selected = null;
     _saveFailed = false;
-    final saved = _resume.peek()?['moves'];
+    final saved = _guest ? null : _resume.peek()?['moves'];
     if (saved is List) {
       for (final move in saved) {
         if (move is! String || !_round.play(move)) break;
@@ -118,15 +122,16 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
     final won = _round.won;
     final winKey = _winKey(_level);
     final active = _level.toString();
+    final guest = _guest;
     _saving = true;
     _saveFailed = false;
     try {
-      await resume.save({'moves': moves});
+      if (!guest) await resume.save({'moves': moves});
       if (won) {
         await _completion!.saveInlineWin(stars: 3);
-        await widget.state.set(winKey, '1');
+        if (!guest) await widget.state.set(winKey, '1');
       }
-      await widget.state.set(_activeKey, active);
+      if (!guest) await widget.state.set(_activeKey, active);
       if (mounted) setState(() => _saving = false);
     } catch (_) {
       if (!mounted) return;
@@ -243,7 +248,7 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
               )
               .toSet();
     final colors = Theme.of(context).colorScheme;
-    return GameShell(
+    final game = GameShell(
       title: chainChallengeTitle(),
       allowFavorite: false,
       toolbar: round.won && !_saving && !_saveFailed
@@ -251,10 +256,9 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
               context,
               playNext: _next,
               titleKey: const Key('chain-challenge-win'),
-              hosted: false,
             )
           : null,
-      playLevel: _playLevel,
+      playLevel: _guest ? null : _playLevel,
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
@@ -340,6 +344,17 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
           ),
         ),
       ),
+    );
+    return diogenModeEntry(
+      context,
+      id: 'chess_diogen_044_challenge',
+      ladder: _completion?.ladder,
+      prepare: (level) {
+        _completion!.reset();
+        _load(level - 1);
+      },
+      rule: L.f('diogenUiChessDiogenChainChallengeScreenPlayBothSidesUsingLegal', {'v0': '$max'}),
+      game: game,
     );
   }
 }

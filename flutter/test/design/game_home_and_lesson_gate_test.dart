@@ -23,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
+import 'package:psygames_flutter/games/diogen/modal_catalog.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/games/pseudoword_echo/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
@@ -179,6 +180,11 @@ List<({String route, String? nameKey, bool grouped})> catalogueRoutes() {
       ));
     }
   }
+  for (final mode in diogenModalModes) {
+    if (seen.add(mode.route)) {
+      out.add((route: mode.route, nameKey: mode.nameKey, grouped: true));
+    }
+  }
   return out;
 }
 
@@ -291,7 +297,8 @@ void main() {
 
   Widget gameScreen(SharedState state, String route) {
     final uri = Uri.parse(route);
-    final mode = uri.path == '/games/puzzles'
+    final mode = uri.path == '/games/puzzles' &&
+            !uri.queryParameters.containsKey('variant')
         ? (uri.queryParameters['mode'] ?? 'Unruly')
         : null;
     if (mode != null) {

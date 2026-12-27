@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
@@ -11,6 +12,7 @@ import '../../shell/level_result.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
+import '../diogen/modal_entry.dart';
 import 'board.dart';
 import 'course_progress.dart';
 
@@ -104,6 +106,7 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
   var _saving = false;
   var _saveFailed = false;
   DiogenBoardCompletion? _completion;
+  bool get _guest => GamePreset.isTransit || GamePreset.isWarmup;
 
   @override
   void initState() {
@@ -121,7 +124,7 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
     if (!mounted) return;
     setState(() {
       _completion = DiogenBoardCompletion(widget.state, ladder);
-      _loadLevel(ladder.level);
+      _loadLevel(_completion!.playingLevel);
     });
   }
 
@@ -146,7 +149,7 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
         : 0;
     _invalid = false;
     _saveFailed = false;
-    final saved = _store.peek();
+    final saved = _guest ? null : _store.peek();
     final moves = saved?['moves'];
     if (moves is List) {
       for (final move in moves) {
@@ -231,16 +234,17 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
     final store = _store;
     final completion = _completion;
     final currentGeometry = !_legacy;
+    final guest = _guest;
     _saving = true;
     _saveFailed = false;
     _pending = _pending.then((_) async {
       try {
-        await store.save(draft);
+        if (!guest) await store.save(draft);
         if (won) {
           if (currentGeometry && completion != null) {
             await completion.saveInlineWin(stars: 3);
           }
-          await widget.state.set(winKey, '1');
+          if (!guest) await widget.state.set(winKey, '1');
         }
         if (mounted) setState(() => _saving = false);
       } catch (_) {
@@ -386,16 +390,15 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
             context,
             playNext: _next,
             titleKey: const Key('chess-diogen-win'),
-            hosted: false,
           );
     final legacyLevels = [
       for (var level = 1; level <= _levels.length; level++)
-        if (_hasLegacy(level)) level,
+        if (!_guest && _hasLegacy(level)) level,
     ];
-    return GameShell(
+    final game = GameShell(
       title: title,
-      levelMap: !_legacy,
-      playLevel: !_legacy ? _playLevel : null,
+      levelMap: !_legacy && !_guest,
+      playLevel: !_legacy && !_guest ? _playLevel : null,
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
@@ -552,6 +555,17 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
           ),
         );
       },
+    );
+    return diogenModeEntry(
+      context,
+      id: 'chess_diogen_${widget.mode.id}',
+      ladder: _completion?.ladder,
+      prepare: (level) {
+        _completion!.reset();
+        _loadLevel(level);
+      },
+      rule: _rule(widget.mode, _board),
+      game: game,
     );
   }
 }

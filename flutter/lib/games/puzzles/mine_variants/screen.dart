@@ -88,7 +88,7 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
     final rules = magic
         ? (L.t('diogenUiPuzzlesMineVariantsPlaceOneOfEachSymbol'))
         : (L.t('diogenUiPuzzlesMineVariantsFillAsManyCellsAs'));
-    return GameShell(
+    final game = GameShell(
       title: MineVariantScreen.title(magic),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -168,5 +168,6 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
         ],
       ),
     );
+    return courseShell(context, game);
   }
 }

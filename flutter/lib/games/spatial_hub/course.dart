@@ -18,6 +18,7 @@ class SpatialCourse extends StatefulWidget {
     required this.game,
     required this.nativeLesson,
     this.route,
+    this.preview,
   });
 
   final LevelLadder ladder;
@@ -26,6 +27,7 @@ class SpatialCourse extends StatefulWidget {
   final ValueChanged<int> prepare;
   final GameShell game;
   final String? route;
+  final Widget? preview;
   final NativeSpatialLesson Function() nativeLesson;
 
   static bool get personal => !GamePreset.isTransit && !GamePreset.isWarmup;
@@ -49,7 +51,8 @@ class _SpatialCourseState extends State<SpatialCourse> {
   late bool _started = _quickLaunch;
   int? _selected;
 
-  bool get _quickLaunch => GamePreset.autostart || GamePreset.isTransit;
+  bool get _quickLaunch =>
+      GamePreset.autostart || GamePreset.isTransit || GamePreset.isWarmup;
 
   @override
   void didUpdateWidget(SpatialCourse oldWidget) {
@@ -93,6 +96,7 @@ class _SpatialCourseState extends State<SpatialCourse> {
       onStart: _start,
       onRules: widget.game.onRules,
       onLesson: widget.game.onLesson ?? lesson,
+      preview: widget.preview,
     );
   }
 }

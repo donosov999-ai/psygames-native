@@ -78,7 +78,7 @@ class _SegmentMultiplicationScreenState
     final board = _board;
     final check = _checked;
     final theme = Theme.of(context);
-    return GameShell(
+    final game = GameShell(
       title: SegmentMultiplicationScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -171,6 +171,7 @@ class _SegmentMultiplicationScreenState
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _cell(SegmentMultiplication board, ThemeData theme, int row, int col) {

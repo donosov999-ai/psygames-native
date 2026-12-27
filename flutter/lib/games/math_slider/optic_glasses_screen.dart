@@ -92,7 +92,7 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModa
     final rayValue = ray == null ? null : board.rayValue(ray, _labels);
     final solved = board.solves(_labels, _pairs);
     final theme = Theme.of(context);
-    return GameShell(
+    final game = GameShell(
       title: OpticGlassesScreen.title,
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
@@ -250,6 +250,7 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModa
         ],
       ),
     );
+    return courseShell(context, game, rule: L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {'v0': '${board.power}'}));
   }
 
   String _arrow(OpticGlasses board, OpticRay ray) {

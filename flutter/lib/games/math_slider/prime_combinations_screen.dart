@@ -67,7 +67,7 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen>
     final digits = current.startsWith('-')
         ? current.length - 1
         : current.length;
-    return GameShell(
+    final game = GameShell(
       title: PrimeCombinationsScreen.title,
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
@@ -157,5 +157,6 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 }

@@ -230,10 +230,13 @@ class Catalog {
         );
       }
     }
-    // Карточки, описанные только файлом состава (детские), — находятся по имени.
+    final owners = hubs['nestedGameOwners'] as Map<String, dynamic>? ?? const {};
+    // Nested modes inherit search filters from the parent without adding
+    // another card to the top-level catalogue.
     for (final c in ((hubs['extra'] as Map<String, dynamic>?) ?? const {}).values) {
       final m = c as Map<String, dynamic>;
       final route = m['route'] as String;
+      final parent = entries[owners[route]];
       entries.putIfAbsent(
           route,
           () => CatalogEntry(
@@ -241,6 +244,9 @@ class Catalog {
                 nameKey: m['nameKey'] as String? ?? '',
                 descKey: m['descKey'] as String? ?? '',
                 icon: m['icon'] as String? ?? 'apps',
+                skillKey: parent?.skillKey,
+                category: parent?.category,
+                hubRoute: parent?.hubRoute,
               ));
     }
     return Catalog(categories: cats, games: games, entries: entries.values.toList(),

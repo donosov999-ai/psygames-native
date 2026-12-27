@@ -51,7 +51,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
     final theme = Theme.of(context);
     final path = _round.path;
     final numbers = _round.numbers;
-    return GameShell(
+    final game = GameShell(
       title: IncreasingWalkScreen.title,
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
@@ -163,6 +163,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _buildCell(ThemeData theme, int cell, int? digit, List<int> path) {

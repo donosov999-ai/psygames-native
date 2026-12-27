@@ -7,6 +7,8 @@ import 'package:psygames_flutter/games/chess_diogen/chain_challenge_screen.dart'
 import 'package:psygames_flutter/games/scholars_mate/screen.dart'
     show scholarsPieces, scholarsSquareIndex;
 import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
@@ -177,6 +179,55 @@ void main() {
     round.undo();
     expect(round.play(_firstSolution.single), isTrue);
     expect(round.won, isTrue);
+  });
+
+  testWidgets('the trail opens its board and never rewrites the personal draft', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => L.load('en'));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    addTearDown(GamePreset.clear);
+    final state = await SharedState.open();
+    final profile = SharedState.progressProfile(state.activeProfile);
+    final store = SharedLevelStore(state);
+    final third = ResumeStore(state, chainChallenges.last.id, 1);
+    final first = ResumeStore(state, chainChallenges.first.id, 1);
+    const course = 'chess_diogen_044_challenge';
+    await store.writeInt('$course.level', 3);
+    await store.writeInt('$course.best', 3);
+    await store.writeStars(course, {2: 2});
+    await third.save({'moves': _bestChoice.take(1).toList()});
+    await state.set('psygames_${course}_active_$profile', '2');
+
+    const route = '/games/find-move?mode=chess-diogen-044-challenge';
+    const launch = '$route&accidental=1&lvl=1&ladderGame=chess-trail&ladderLevel=7';
+    final picked = HybridApp.routeOf(launch);
+    expect(picked, route);
+    GamePreset.set(Uri.parse(launch).queryParameters);
+    await tester.pumpWidget(
+      MaterialApp(home: HybridApp.native[picked]!(state)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('game-start-face')), findsNothing);
+    expect(LevelLadder.current?.gameId, course);
+    expect(LevelLadder.current?.level, 1);
+
+    for (final name in ['h5', 'h6']) {
+      final squareWidget = find.byKey(Key('chain-challenge-cell-${square(name)}'));
+      await tester.ensureVisible(squareWidget);
+      await tester.tap(squareWidget);
+      await tester.pumpAndSettle();
+    }
+    expect(LevelLadder.current?.lastGuestWin?.level, 1);
+    expect(first.peek(), isNull);
+    expect(third.peek()?['moves'], [_bestChoice.first]);
+    expect(await store.readInt('$course.level'), 3);
+    expect(await store.readStars(course), {2: 2});
+    expect(state.get('psygames_${course}_active_$profile'), '2');
+    expect(state.get('psygames_${chainChallenges.first.id}_won_$profile'), isNull);
   });
 
   testWidgets('play the shorter and maximum chains, resume, and keep the lesson', (

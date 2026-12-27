@@ -165,7 +165,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
         ? _board as DominoEquations
         : null;
     final solved = _board.solved;
-    return GameShell(
+    final game = GameShell(
       title: DominoSumsScreen._titleFor(widget.mode),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -340,6 +340,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _tileControls() => Wrap(

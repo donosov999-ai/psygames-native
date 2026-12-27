@@ -80,7 +80,7 @@ class _EqualExpressionStripsScreenState
     final result = board.commonResult(_bands, _replacements);
     final solved = _bands.length == board.maximum && result != null;
     final theme = Theme.of(context);
-    return GameShell(
+    final game = GameShell(
       title: EqualExpressionStripsScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -195,6 +195,7 @@ class _EqualExpressionStripsScreenState
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _cell(int index, EqualExpressionStrips board, ThemeData theme) {

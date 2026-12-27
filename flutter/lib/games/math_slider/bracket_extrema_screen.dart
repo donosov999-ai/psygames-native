@@ -56,7 +56,7 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> with Diogen
     final round = _rounds[_goal]!;
     final result = round.result;
 
-    return GameShell(
+    final game = GameShell(
       title: BracketExtremaScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -201,5 +201,6 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> with Diogen
         ],
       ),
     );
+    return courseShell(context, game, rule: [L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake'), L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake2')].join(' '));
   }
 }

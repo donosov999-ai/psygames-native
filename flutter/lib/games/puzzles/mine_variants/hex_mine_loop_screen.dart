@@ -52,7 +52,7 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
     final board = HexMineLoop.boards[_board];
     final theme = Theme.of(context);
     final check = _checked;
-    return GameShell(
+    final game = GameShell(
       title: HexMineLoopScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -210,6 +210,7 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _hotspot(

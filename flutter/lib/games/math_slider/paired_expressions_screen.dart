@@ -63,7 +63,7 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen> with 
       });
     }
 
-    return GameShell(
+    final game = GameShell(
       title: PairedExpressionsScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -198,5 +198,6 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen> with 
         ],
       ),
     );
+    return courseShell(context, game, rule: L.f('diogenUiMathSliderPairedExpressionsScreenBuildOnePatternUsingThe', {'v0': '${stage.target}'}));
   }
 }

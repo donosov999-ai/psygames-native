@@ -104,7 +104,7 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
       );
     }
 
-    return GameShell(
+    final game = GameShell(
       title: ArithmeticGridScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -202,5 +202,6 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 }

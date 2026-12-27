@@ -277,7 +277,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
               _board.valueAt(cell)?.toString() ?? '·',
           ].join(' + ');
     final textTheme = Theme.of(context).textTheme;
-    return GameShell(
+    final game = GameShell(
       title: NumberStarScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -344,6 +344,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 }
 

@@ -19,6 +19,7 @@ class SpatialCourseSetup extends StatelessWidget {
     required this.onStart,
     this.onRules,
     this.onLesson,
+    this.preview,
   });
 
   final String title, route, rule;
@@ -28,6 +29,7 @@ class SpatialCourseSetup extends StatelessWidget {
   final ValueChanged<int> onPick;
   final VoidCallback onStart;
   final VoidCallback? onRules, onLesson;
+  final Widget? preview;
 
   @override
   Widget build(BuildContext context) => GameShell(
@@ -47,6 +49,7 @@ class SpatialCourseSetup extends StatelessWidget {
                 slug: ladder.gameId,
                 icon: Icons.view_in_ar_outlined,
                 art: PuzzleCoverArt.forRoute(route),
+                preview: preview,
                 artFit: BoxFit.cover,
                 squareArt: route == '/games/program-robot',
                 trail: LadderSetupTrail(

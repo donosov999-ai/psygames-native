@@ -21,6 +21,7 @@ import '../games/sudoku/rectangle_modes.dart';
 import '../games/puzzles/screen.dart';
 import '../games/diogen/game.dart';
 import '../games/diogen/logic_game.dart';
+import '../games/diogen/modal_routes.dart';
 import '../games/diogen/screen.dart';
 import '../games/n_back/screen.dart';
 import '../games/find_move/screen.dart';
@@ -445,6 +446,7 @@ class HybridApp extends StatefulWidget {
     // остаётся для веб-сборки, в приложении — нативный экран.
     '/games/number-run': (s) => NumberRunScreen(state: s),
     ...runnerRoutes,
+    ...diogenModalRoutes,
     '/games/find-differences': (s) => FindDifferencesScreen(state: s),
     '/games/visual-search': (s) => VisualSearchScreen(state: s),
     '/games/stroop': (s) => StroopScreen(state: s),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../games/cats/one_map.dart';
+import '../games/diogen/modal_catalog.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
 import '../games/runner/catalogue.dart' show runnerCardLevel, runnerCardsOf;
@@ -682,13 +683,36 @@ class _HubScreenState extends State<HubScreen> {
       for (final card in cards) card.route: card,
     };
     final nativeGroups = _nativeGroups(suites, catalog, allModes);
-    for (final group in [...widget.modeGroups, ...nativeGroups]) {
+    final modalModes = <String, List<HubCard>>{};
+    final extra = j['extra'] as Map<String, dynamic>? ?? const {};
+    for (final mode in diogenModalModes) {
+      final card = extra[mode.route];
+      if (card is Map<String, dynamic>) {
+        (modalModes[mode.parent] ??= []).add(HubCard.fromJson(card));
+      }
+    }
+    final defaultGroups = [...widget.modeGroups, ...nativeGroups];
+    final groupedOwners = {
+      for (final group in defaultGroups)
+        if (group.routes.every({
+          ...allModes.keys,
+          ...group.extras.map((card) => card.route),
+        }.contains))
+          ...group.routes,
+    };
+    final newGroups = [
+      for (final card in cards)
+        if (!groupedOwners.contains(card.route) &&
+            modalModes.containsKey(card.route))
+          HubModeGroup(card.nameKey, [card.route]),
+    ];
+    for (final group in [...defaultGroups, ...newGroups]) {
       final byRoute = {
         for (final extra in group.extras) extra.route: extra,
         ...allModes,
       };
       if (!group.routes.every(byRoute.containsKey)) continue;
-      final modes = [
+      final modes = <HubCard>[
         for (final route in group.routes)
           if (group.modeLabels[route] case final label?)
             HubCard(
@@ -701,6 +725,7 @@ class _HubScreenState extends State<HubScreen> {
             )
           else
             byRoute[route]!,
+        for (final owner in group.routes) ...?modalModes[owner],
       ];
       _unrankedModes.addAll(group.unrankedRoutes);
       if (group.nativeHomes) _nativeModeRoutes.addAll(group.routes);
@@ -715,7 +740,7 @@ class _HubScreenState extends State<HubScreen> {
         route: primary.route,
         icon: primary.icon,
         nameKey: group.titleKey,
-        descKey: '',
+        descKey: group.routes.length == 1 ? primary.descKey : '',
         type: null,
         levelKey: primary.levelKey,
       );
@@ -1027,6 +1052,10 @@ class _HubScreenState extends State<HubScreen> {
     ),
   );
 
+  bool _standaloneHome(String route) =>
+      widget.standaloneHomes.contains(route) ||
+      (widget.onCardTap == null && StandaloneGameHomes.isTathamCard(route));
+
   Future<void> _openCard(HubCard c, {String? initialModeRoute}) async {
     var route = c.route;
     var params = const <String, String>{};
@@ -1039,7 +1068,9 @@ class _HubScreenState extends State<HubScreen> {
       if (group.isEmpty) return;
       final nativeHomes = {
         for (final mode in group)
-          if (_nativeModeRoutes.contains(mode.route)) mode.route,
+          if (_nativeModeRoutes.contains(mode.route) ||
+              diogenModeByRoute.containsKey(mode.route))
+            mode.route,
       };
       final q = _query.trim().toLowerCase();
       final matched =
@@ -1063,9 +1094,12 @@ class _HubScreenState extends State<HubScreen> {
             tabAccent: WebTheme.accent(widget.state),
             nativeSetupRoutes: nativeHomes,
             openSetup: widget.modeHomes ? _openModeHome : null,
-            quickParams: !(widget.modeHomes || nativeHomes.isNotEmpty)
+            quickParams: !(widget.modeHomes ||
+                    group.any((mode) => _nativeModeRoutes.contains(mode.route)))
                 ? null
-                : (mode) => HubModeHome.quickParams(mode, widget.state),
+                : (mode) => diogenModeByRoute.containsKey(mode.route)
+                    ? const {}
+                    : HubModeHome.quickParams(mode, widget.state),
             options: group.map(_modeOption).toList(),
             details: {
               for (final mode in group)
@@ -1087,8 +1121,20 @@ class _HubScreenState extends State<HubScreen> {
       route = selected.route;
       params = selected.params;
       resumeMode = selected.resumeMode;
-    } else if (widget.standaloneHomes.contains(route) ||
-        (widget.onCardTap == null && StandaloneGameHomes.isTathamCard(route))) {
+      final newlyGroupedParent = route == c.route &&
+          group.every((mode) =>
+              mode.route == route || diogenModeByRoute[mode.route]?.parent == route);
+      if (newlyGroupedParent && !widget.modeHomes && _standaloneHome(route)) {
+        final owner = group.firstWhere((mode) => mode.route == route);
+        final choice = await _openModeHome(context, _modeOption(owner));
+        if (choice == null || !mounted) return;
+        if (choice.tab case final tab?) {
+          Navigator.of(context).pop(HubCardTap(tab, tab: true));
+          return;
+        }
+        params = choice.params;
+      }
+    } else if (_standaloneHome(route)) {
       final selected = await _openModeHome(context, _modeOption(c));
       if (selected == null || !mounted) return;
       if (selected.tab case final tab?) {

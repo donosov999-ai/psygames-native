@@ -77,7 +77,7 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> with DiogenMo
     final values = _board.visible;
     final colors = Theme.of(context).colorScheme;
     const side = DominoBalance.side;
-    return GameShell(
+    final game = GameShell(
       title: DominoBalanceScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -196,5 +196,6 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> with DiogenMo
         ],
       ),
     );
+    return courseShell(context, game);
   }
 }

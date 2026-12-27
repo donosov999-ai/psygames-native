@@ -52,7 +52,7 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with Di
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return GameShell(
+    final game = GameShell(
       title: ExpressionStripsScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -157,5 +157,6 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with Di
         ],
       ),
     );
+    return courseShell(context, game, rule: L.t(_challenge ? 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown' : 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown2'));
   }
 }

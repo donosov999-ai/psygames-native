@@ -82,7 +82,7 @@ class _ExpressionChallengesScreenState
       child: Text(_pretty(token)),
     );
 
-    return GameShell(
+    final game = GameShell(
       title: ExpressionChallengesScreen.title(widget.challenge),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -217,6 +217,7 @@ class _ExpressionChallengesScreenState
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   String _unusedTokens() {

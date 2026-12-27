@@ -66,7 +66,7 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen>
     final theme = Theme.of(context);
     final matches = [for (final group in board.groups) group.matches(_values)];
     final solved = board.solves(_values);
-    return GameShell(
+    final game = GameShell(
       title: NumberGroupsScreen.title(widget.layout),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -199,6 +199,7 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen>
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _position(Offset center, double size, Widget child) => Positioned(

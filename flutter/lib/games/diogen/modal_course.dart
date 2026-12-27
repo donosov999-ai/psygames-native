@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../shell/game_preset.dart';
+import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'board_completion.dart';
+import 'modal_entry.dart';
 
 /// Existing puzzle variants opened in a native route can share the ladder and
 /// board result without keeping a second row of numbered stage selectors.
@@ -24,6 +26,16 @@ mixin DiogenModalCourse<T extends StatefulWidget> on State<T> {
   bool get courseReady => _courseLadder != null;
   bool get coursePersonal => !GamePreset.isTransit && !GamePreset.isWarmup;
 
+  Widget courseShell(BuildContext context, GameShell game, {String? rule}) =>
+      diogenModeEntry(
+        context,
+        id: courseId,
+        ladder: _courseLadder,
+        game: game,
+        rule: rule,
+        prepare: (level) => _dealCourse(level),
+      );
+
   @override
   void initState() {
     super.initState();
@@ -32,7 +44,9 @@ mixin DiogenModalCourse<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> _openCourse() async {
-    final state = await SharedState.open();
+    final state =
+        context.getInheritedWidgetOfExactType<DiogenModeScope>()?.state ??
+        await SharedState.open();
     if (!mounted) return;
     final ladder = LevelLadder(
       gameId: courseId,

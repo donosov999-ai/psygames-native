@@ -49,7 +49,7 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> with Diog
     final total = board.total(_shots);
     final complete = _shots.length == board.size;
     final solved = complete && board.solves(_shots);
-    return GameShell(
+    final game = GameShell(
       title: ShootingGalleryScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -126,6 +126,7 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> with Diog
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _cell(ShootingGallery board, int index, int number, ThemeData theme) {

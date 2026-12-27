@@ -80,7 +80,7 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenMo
 
   @override
   Widget build(BuildContext context) {
-    return GameShell(
+    final game = GameShell(
       title: widget.inland
           ? MapBoundariesScreen.inlandTitle
           : MapBoundariesScreen.title,
@@ -138,6 +138,7 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenMo
         ],
       ),
     );
+    return courseShell(context, game);
   }
 
   Widget _clue(int cell, {required bool vertical}) =>

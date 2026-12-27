@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../games/diogen/modal_catalog.dart';
 import 'l10n.dart';
 
 /// СПРАВКА ПО ПРАВИЛУ — ОДНА НА ВСЕ ИГРЫ.
@@ -23,9 +24,12 @@ import 'l10n.dart';
 Future<void> showGameRules(
   BuildContext context, {
   required String title,
-  required String ruleKey,
+  String? ruleKey,
+  String? ruleText,
   bool intro = false,
 }) {
+  assert(ruleKey != null || ruleText != null);
+  final text = ruleText ?? L.t(ruleKey!);
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -33,7 +37,7 @@ Future<void> showGameRules(
       title: Text(title),
       content: SingleChildScrollView(
         child: Text(
-          intro ? GameRules.introOf(L.t(ruleKey)) : L.t(ruleKey),
+          intro ? GameRules.introOf(text) : text,
           key: const Key('game-rules-text'),
           style: const TextStyle(fontSize: 16, height: 1.35),
         ),
@@ -47,6 +51,19 @@ Future<void> showGameRules(
       ],
     ),
   );
+}
+
+/// For rules whose wording depends on the actual level data.
+class GameRuleText extends InheritedWidget {
+  const GameRuleText({super.key, required this.text, required super.child});
+
+  final String text;
+
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GameRuleText>()?.text;
+
+  @override
+  bool updateShouldNotify(GameRuleText oldWidget) => oldWidget.text != text;
 }
 
 /// 🔴 ПРАВИЛО ДЛЯ ЛЮБОЙ ИГРЫ ПО ЕЁ АДРЕСУ — ОДИН РАЗ НА ВСЕ ЭКРАНЫ.
@@ -186,6 +203,7 @@ class GameRules {
   /// Адрес игры без параметров запуска — по нему помнится «правило уже показано».
   /// `null` — это развилка или меню тропы: у них своих правил игры нет.
   static String? gameIdOf(String? route) {
+    if (diogenModeByRoute.containsKey(route)) return route;
     final uri = route == null ? null : Uri.tryParse(route);
     if (uri == null || !uri.path.startsWith('/games/')) return null;
     if (_hubs.contains(uri.path) || uri.path.endsWith('-hub') || isTrailMenu(uri.path)) return null;

@@ -1,4 +1,5 @@
 import '../../shell/level_ladder.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
@@ -11,7 +12,9 @@ Future<LevelLadder> loadChessDiogenLadder(
   required bool Function(int level) alreadyWon,
 }) async {
   final store = SharedLevelStore(state);
-  if (await store.readInt('$gameId.best') == null) {
+  if (!GamePreset.isTransit &&
+      !GamePreset.isWarmup &&
+      await store.readInt('$gameId.best') == null) {
     final stars = {
       for (var n = 1; n <= count; n++)
         if (alreadyWon(n)) n: 3,
@@ -28,6 +31,6 @@ Future<LevelLadder> loadChessDiogenLadder(
     await store.writeInt('$gameId.best', best);
   }
   final ladder = LevelLadder(gameId: gameId, store: store, maxLevel: count);
-  await ladder.load(useGamePreset: false);
+  await ladder.load();
   return ladder;
 }
