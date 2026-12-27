@@ -293,6 +293,7 @@ flutter:
     - assets/pizza/boards/
     - assets/vocab/
     - assets/runner_pilot/
+    - assets/runner_pilot/tiles/
     - assets/semantic_sort/
     - assets/reading_span/
     - assets/pairs/

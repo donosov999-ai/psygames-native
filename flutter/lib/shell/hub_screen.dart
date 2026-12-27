@@ -1266,6 +1266,9 @@ class _HubScreenState extends State<HubScreen> {
   String _levelLabel(HubCard c) =>
       '${L.t('unitLevelShort')} ${runnerCardLevel(widget.state, c.route) ?? _levels[c.route] ?? 1}';
 
+  Widget _cover(HubCard card, Widget image) =>
+      card.coverAsset == null ? image : HubArt.atNight(context, image);
+
   Widget _gridCard(HubCard c) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1301,11 +1304,15 @@ class _HubScreenState extends State<HubScreen> {
                     if (artwork != null)
                       KeyedSubtree(
                         key: ValueKey('hub-icon-${c.route}'),
-                        child: Image.asset(
-                          artwork,
-                          fit: BoxFit.cover,
-                          excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) => fallback(),
+                        // У обложек троп и забегов тёмной пары нет.
+                        child: _cover(
+                          c,
+                          Image.asset(
+                            artwork,
+                            fit: BoxFit.cover,
+                            excludeFromSemantics: true,
+                            errorBuilder: (_, _, _) => fallback(),
+                          ),
                         ),
                       )
                     else
