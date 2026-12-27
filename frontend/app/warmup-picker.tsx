@@ -401,7 +401,7 @@ export default function WarmupPicker() {
     // Длительность — чипы прямо на карточке, у ВСЕХ четырёх слотов. Там, где состав
     // назван целиком, три длины дали бы один и тот же список — чипов нет (`длинаВлияет`).
     const custom = slotData[slot as WarmupSlot]?.manual != null;
-    const durs = !custom && !series && !isСвоя(slot) && on && длинаВлияет(wd, slot as WarmupSlot, слотЗафиксирован(slot as WarmupSlot), warmupSource)
+    const durs = profile.id !== 'preschool' && !custom && !series && !isСвоя(slot) && on && длинаВлияет(wd, slot as WarmupSlot, слотЗафиксирован(slot as WarmupSlot), warmupSource)
       ? ([5, 10, 15] as const).map((d) => ({ value: d, label: `${d} ${t('unitMin')}`, selected: dur[slot as WarmupSlot] === d }))
       : null;
     // Длина ПОТОКА — те же чипы, но выбирают вариант набора, а не длину слота.

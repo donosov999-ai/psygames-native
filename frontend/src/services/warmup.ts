@@ -35,6 +35,7 @@ export interface PlaylistStep {
   mode?: string;          // override default mode (game-specific)
   settings?: Record<string, string | number>;  // arbitrary preset для игры (напр. {targetLang:'en', pairCount:10, modality:'single'}) — передаётся в URL-params, игра применяет через useGamePreset
   est_duration_sec: number;
+  preschoolLevel?: number; // exact gentle start, independent of the saved ladder
   workoutTrail?: 'level' | 'selection';
   is_fixed_baseline?: boolean; // marker for ЧТ peak / ВС baseline trials
 }
@@ -184,6 +185,10 @@ const МЕРНЫЕ: ReadonlySet<string> = new Set(['assessment', 'financial-batt
 
 export function stepToParams(step: PlaylistStep, slot?: WarmupSlot, track?: PlaylistMeta['track']): Record<string, string> {
   const p: Record<string, string> = quietWarmups ? { wu: '1', quiet: '1' } : { wu: '1' };
+  if (step.preschoolLevel !== undefined) {
+    p.preschoolWarmup = '1';
+    p.level = String(step.preschoolLevel);
+  }
   if (step.workoutTrail) p.workoutTrail = step.workoutTrail === 'level' ? '1' : 'selection';
   const quietSettings = quietWarmups
     ? resolveQuietSteps([step], заводскиеЗарядки.политика, профильДляУровня)
@@ -192,7 +197,7 @@ export function stepToParams(step: PlaylistStep, slot?: WarmupSlot, track?: Play
   // Training progresses through FULL rounds on its own persistent ladder. A fixed
   // baseline, assessment, night/rest session or deliberately fixed level stays a preset.
   // Do not carry abbreviated trials/size/startLen into a round that earns a level.
-  if (track === 'training' && slot !== 'night' && !step.is_fixed_baseline && step.settings?.level === undefined) {
+  if (track === 'training' && slot !== 'night' && !step.is_fixed_baseline && step.settings?.level === undefined && step.preschoolLevel === undefined) {
     p.progress = '1';
     p.auto = '1';
     if (step.mode) p.mode = step.mode;
@@ -356,7 +361,7 @@ export function slotWorkoutWithTrails(meta: PlaylistMeta): PlaylistMeta {
   const { slot, track } = meta;
   if (track !== 'training' && !(slot === 'night' && track === 'rest')) return meta;
   return { ...meta, steps: meta.steps.map(step => {
-    if (step.is_fixed_baseline || step.settings?.level !== undefined || workoutPractices.has(step.game_id)) return step;
+    if (step.preschoolLevel !== undefined || step.is_fixed_baseline || step.settings?.level !== undefined || workoutPractices.has(step.game_id)) return step;
     const selectionOnly = slot === 'night' || (slot === 'evening' && calmChangesGameRules.has(step.game_id));
     return { ...step, workoutTrail: selectionOnly ? 'selection' : 'level' };
   }) };
@@ -635,7 +640,40 @@ export function resolveSlotPlaylist(
   profile: SlotProfile,
   slot: WarmupSlot, weekday: Weekday, duration: Длительность, allow?: AllowFn, source?: SlotPlaylistSource,
 ): PlaylistMeta {
+  if (profile.id === 'preschool') {
+    return { ...preschoolWorkout(slot, weekday, allow), slotLength: 5 };
+  }
   return { ...resolveSlot(profile, slot, weekday, duration, allow, source), slotLength: duration };
+}
+
+// Approved launch variants, not the entire preschool catalogue. A game with
+// a gentle first board can still have timed or substantially harder later levels.
+const preschoolFind: PlaylistStep = {
+  game_id: 'kids_find', game_route: '/games/kids-find', preschoolLevel: 1, est_duration_sec: 70,
+};
+const preschoolSort: PlaylistStep = {
+  game_id: 'kids_sort', game_route: '/games/kids-sort', preschoolLevel: 1, est_duration_sec: 100,
+};
+const preschoolPairs: PlaylistStep = {
+  game_id: 'picture_pairs', game_route: '/games/picture-pairs', preschoolLevel: 1,
+  settings: { pairsMode: 'kids', pairsCount: 4 }, est_duration_sec: 65,
+};
+const preschoolSudoku: PlaylistStep = {
+  game_id: 'sudoku', game_route: '/games/sudoku', mode: 'junior', preschoolLevel: 1, est_duration_sec: 110,
+};
+
+function preschoolWorkout(slot: WarmupSlot, day: Weekday, allow?: AllowFn): PlaylistMeta {
+  const layouts: Record<WarmupSlot, readonly PlaylistStep[]> = {
+    morning: day % 2 ? [preschoolFind, preschoolPairs] : [preschoolFind, preschoolSort],
+    day: [preschoolSort, day % 2 ? preschoolSudoku : preschoolFind],
+    evening: [day % 2 ? preschoolPairs : preschoolSudoku],
+    night: [preschoolPairs],
+  };
+  const labels = { morning: 'тренировка', day: 'перерыв', evening: 'перед сном', night: 'не спится' };
+  return изГотового(
+    layouts[slot].filter(step => !allow || allow(step.game_id)),
+    day, slot, labels[slot], slot === 'night' ? 'rest' : 'training',
+  );
 }
 
 function resolveSlot(

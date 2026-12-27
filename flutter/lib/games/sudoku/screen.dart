@@ -197,6 +197,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       showPersonalGameHome(!_startedFromSetup) && !GamePreset.flag('resume');
 
   late final bool _ownedLaunch;
+  late final bool _preschoolWorkout;
   late final TrailCheckpoint? _guestResume;
   String get _finiteId =>
       widget.junior ? juniorLadderId : _side!.gameId;
@@ -585,6 +586,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
     _ownedLaunch = GamePreset.isWarmup || GamePreset.isTransit;
+    _preschoolWorkout = widget.junior && GamePreset.isPreschoolWorkout;
     _guestResume = widget.junior || widget.mode == SideMode.free
         ? TrailCheckpoint.current(widget.state, host: 'sudoku') : null;
     _road = sudokuRoadOf(widget.state.get(sudokuRoadKey(widget.state.activeProfile))) ?? defaultSudokuRoad;
@@ -735,7 +737,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _adaptive = adaptive;
       _trailCredit = credit;
       final savedSkin = widget.state.get(_skinKey);
-      _choice = widget.junior && savedSkin == null
+      _choice = _preschoolWorkout || (widget.junior && savedSkin == null)
           ? const SkinChoice(SudokuSkin.animals)
           : SkinChoice.parse(savedSkin);
       _pool = buildPool(original);
@@ -785,7 +787,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
         if (!_ownedLaunch) {
           _map = SudokuMapProgress.junior(widget.state, juniorOneMap(kids, modes!));
         }
-        if (_guestResume != null) {
+        if (_preschoolWorkout) {
+          _sideAttemptStep = 1;
+        } else if (_guestResume != null) {
           _sideAttemptStep = GamePreset.num('lvl', 1).clamp(1, kids.steps.length);
         }
       }

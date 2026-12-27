@@ -14,6 +14,7 @@
  * ⚠️ Склеивать ключ из режима (`puzzles${mode}`) нельзя: у «Train Tracks» ключ `puzzlesTracks`.
  */
 import { GAMES } from '@/src/constants/games';
+import { NATIVE_ONLY_GAMES } from '@/src/constants/nativeOnlyGames';
 import { HELP_MAP } from '@/src/constants/helpMap';
 
 export interface ШагСИменем {
@@ -28,8 +29,11 @@ export function ключИмениШага(шаг: ШагСИменем): string
   const режим = (шаг.mode ?? '').trim();
   const маршрут = шаг.game_route || игра?.route;
   // У остальных игр `mode` — настройка партии («5x5», «60s»): своей записи нет, имя — игры.
-  const запись = режим && маршрут ? HELP_MAP[`${маршрут}?mode=${режим}`] : undefined;
-  return запись?.nameKey ?? игра?.nameKey ?? null;
+  const точныйМаршрут = режим && маршрут ? `${маршрут}?mode=${режим}` : маршрут;
+  const запись = режим && точныйМаршрут ? HELP_MAP[точныйМаршрут] : undefined;
+  const нативная = NATIVE_ONLY_GAMES.find(game => game.route === точныйМаршрут)
+    ?? (игра ? undefined : NATIVE_ONLY_GAMES.find(game => game.route === маршрут));
+  return запись?.nameKey ?? нативная?.nameKey ?? игра?.nameKey ?? null;
 }
 
 /** Имя шага на языке человека; незнакомый шаг называется своим `game_id`, как было. */

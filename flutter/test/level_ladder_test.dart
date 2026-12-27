@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 
@@ -29,6 +30,19 @@ void main() {
     await l.win();
     expect(l.level, 3);
     expect(l.best, 3);
+  });
+
+  test('preschool preset pins level one and preserves a later personal level', () async {
+    final store = MemoryLevelStore();
+    await store.writeInt('kids_find.level', 19);
+    GamePreset.set({'wu': '1', 'preschoolWarmup': '1', 'level': '1'});
+    addTearDown(GamePreset.clear);
+    final ladder = LevelLadder(gameId: 'kids_find', store: store);
+    await ladder.load();
+    expect(ladder.level, 1);
+    expect(await ladder.win(report: false), isFalse);
+    expect(await store.readInt('kids_find.level'), 19);
+    expect(await store.readStars('kids_find'), isEmpty);
   });
 
   test('victory waits until stars reach storage before publishing the walk', () async {

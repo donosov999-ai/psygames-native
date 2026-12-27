@@ -216,6 +216,7 @@ class LevelLadder {
     _loadedOn = _screen;
     _launchParams = useGamePreset ? GamePreset.params : const {};
     _sessionLaunch = useGamePreset ? SessionLaunch.capture() : null;
+    final preschoolWorkout = useGamePreset && GamePreset.isPreschoolWorkout;
     // Лестницу грузит экран на входе — началась новая партия, и отметка разбора,
     // оставшаяся от ДРУГОЙ игры, её не касается. Подробно — у [win].
     LessonUsed.reset();
@@ -233,12 +234,14 @@ class LevelLadder {
     // при переходе лестница не пишет ([win]/[fail]), поэтому уровень меняется только в памяти.
     final lvl = (_launchParams['ladderGame'] ?? '').isNotEmpty
         ? int.tryParse(_launchParams['lvl'] ?? '')
-        : null;
+        : preschoolWorkout
+            ? int.tryParse(_launchParams['level'] ?? '')
+            : null;
     if (lvl != null && lvl >= 1) _level = lvl.clamp(1, maxLevel);
     // Выбор переигровки — только для обычной партии: у ступени-перехода и тренировки уровень задан снаружи.
     final picked = _picks[_levelId];
     _picked = lvl == null && !_training && picked != null && picked < _level ? picked : null;
-    if (picked != null && picked >= _level) _picks.remove(_levelId);
+    if (!preschoolWorkout && picked != null && picked >= _level) _picks.remove(_levelId);
     // An explicit replay from a mode home changes only this attempt.
     final replay = int.tryParse(_launchParams['menuReplayLevel'] ?? '');
     if (replay != null && _launchParams['wu'] != '1' && lvl == null) {
