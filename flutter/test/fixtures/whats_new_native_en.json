@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.19",
   "v2.75.18",
-  "v2.75.17",
-  "v2.75.16"
+  "v2.75.17"
  ],
  "entries": [
+  {
+   "version": "v2.75.19",
+   "date": "2026-12-27",
+   "items": [
+    "74 new puzzles and modes: number, word, Sudoku, domino, map, chess and spatial challenges. Each one comes with a rules guide.",
+    "About 1,300 new word levels in 13 languages, and new levels in eight trails. Everything you have completed stays completed.",
+    "Ages 4–6 now have their own short workouts: odd one out, colours and shapes, picture pairs and 4×4 animal Sudoku.",
+    "Brighter covers in the dark theme, and new tiles for 3D Runners."
+   ]
+  },
   {
    "version": "v2.75.18",
    "date": "2026-12-26",

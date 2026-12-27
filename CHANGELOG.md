@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.19] — 2026-12-27
+
+- 74 new puzzles and modes: number, word, Sudoku, domino, map, chess and spatial challenges. Each one comes with a rules guide.
+- About 1,300 new word levels in 13 languages, and new levels in eight trails. Everything you have completed stays completed.
+- Ages 4–6 now have their own short workouts: odd one out, colours and shapes, picture pairs and 4×4 animal Sudoku.
+- Brighter covers in the dark theme, and new tiles for 3D Runners.
+
 ## [2.75.18] — 2026-12-26
 
 - New: 3D Runners. 122 familiar exercises on a 3D road: pick the answer and drive through its gate. Look for the 3D Runners card inside the sections.
