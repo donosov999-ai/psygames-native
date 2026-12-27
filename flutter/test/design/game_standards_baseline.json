@@ -64,6 +64,11 @@
     "lib/games/story_recall/screen.dart"
   ],
   "кнопка «Проверить» у чисел": [],
+  "режим без адреса": [
+    "lib/games/chess_blind/series_screen.dart",
+    "lib/games/languages/learning_progress.dart",
+    "lib/games/schulte/series_screen.dart"
+  ],
   "в тропах": [
     "/games/anagrams-runner",
     "/games/anagrams?course=foreign",
