@@ -46,6 +46,9 @@ class GamePreset {
 
   static bool get isPreset => isWarmup && !progressive;
 
+  /// A short, explicitly pinned preschool workout board.
+  static bool get isPreschoolWorkout => isPreset && flag('preschoolWarmup');
+
   /// Стартовать сразу, минуя настройку: и шаг зарядки, и вызов дня.
   static bool get autostart => isWarmup || _params['auto'] == '1';
 
