@@ -246,6 +246,7 @@ class AuthoredHubTrail extends StatefulWidget {
     this.setupOptions,
     this.hasResume,
     this.adaptive = false,
+    this.workout,
   });
 
   final SharedState state;
@@ -258,10 +259,17 @@ class AuthoredHubTrail extends StatefulWidget {
   final Widget? setupOptions;
   final bool Function(String taskId)? hasResume;
   final bool adaptive;
+  final AuthoredTrailWorkout? workout;
 
   @override
   State<AuthoredHubTrail> createState() => _AuthoredHubTrailState();
 }
+
+typedef AuthoredTrailWorkout = ({
+  String route,
+  Widget fallback,
+  Future<void> Function(TransitOutcome) finish,
+});
 
 class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   late final _profile = widget.state.activeProfile;
@@ -271,11 +279,76 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   AdaptiveTrailController? _adaptive;
   bool _running = false;
   bool _editing = false;
+  bool _workoutFallback = false;
+  HubTrailRoster? _roster;
 
   @override
   void initState() {
     super.initState();
     _loading = _readMap();
+    if (widget.workout != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _runWorkoutStep());
+    }
+  }
+
+  Future<void> _runWorkoutStep() async {
+    final workout = widget.workout!;
+    void fallback() {
+      if (mounted) setState(() => _workoutFallback = true);
+    }
+
+    try {
+      await _loading;
+      if (!mounted || !_ownsRoute) return;
+      final schedule = _schedule;
+      final game = _roster?.gameOf(workout.route);
+      if (schedule == null || game == null) {
+        await workout.finish(TransitOutcome.skipped);
+        return;
+      }
+      // A protected task can remain displayed on the map after its game
+      // is disabled. The live selection still gates its workout launch.
+      final selected = schedule.saved.selectedGames ?? schedule.enabledGames;
+      if (!selected.contains(game)) {
+        await workout.finish(TransitOutcome.skipped);
+        return;
+      }
+
+      final route = schedule.route;
+      final ids = route.map((step) => step.id).toList();
+      final index = _setupNext(ids, _stars());
+      if (index < 0 || schedule.gameOf(route[index]) != game ||
+          Uri.parse(widget.composition!.routeOf(route[index])).path !=
+              Uri.parse(workout.route).path) {
+        fallback();
+        return;
+      }
+      if (!await schedule.reach(route, index) || !mounted || !_ownsRoute) return;
+      final host = LevelLadder(
+        gameId: widget.host,
+        store: AuthoredTrailProgress(
+          widget.state, _profile, widget.host, ids, index + 1,
+          sourceStars: _credited,
+          hasUnfinishedAttempt: _hasAttempt,
+        ),
+        maxLevel: route.length + 1,
+        lastLevel: route.length,
+      );
+      await host.load(useGamePreset: false);
+      if (!mounted || !_ownsRoute) return;
+      final outcome = await route[index].play(
+        context, widget.state, host, skipAction: () {},
+      );
+      if (!mounted || !_ownsRoute) return;
+      if (outcome == TransitOutcome.unavailable) {
+        fallback();
+      } else {
+        await workout.finish(outcome);
+      }
+    } catch (error) {
+      debugPrint('Workout trail step failed: ${error.runtimeType}');
+      if (mounted && _ownsRoute) await workout.finish(TransitOutcome.skipped);
+    }
   }
 
   Future<List<AuthoredTrailStep>> _readMap() async {
@@ -338,6 +411,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         debugPrint('Trail settings cover a different roster: ${widget.host}');
         return steps;
       }
+      _roster = roster;
       if (widget.adaptive) {
         _adaptive = AdaptiveTrailController(
           state: widget.state,
@@ -607,7 +681,16 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<AuthoredTrailStep>>(
+  Widget build(BuildContext context) {
+    if (widget.workout case final workout?) {
+      return _workoutFallback ? workout.fallback : const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return _buildTrail();
+  }
+
+  Widget _buildTrail() => FutureBuilder<List<AuthoredTrailStep>>(
     future: _loading,
     builder: (context, snapshot) {
       final steps = snapshot.data == null

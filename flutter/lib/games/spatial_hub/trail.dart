@@ -201,7 +201,7 @@ class SpatialRotationTrail extends StatefulWidget {
 }
 
 class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
-  static const _host = 'spatial_rotation_trail';
+  static const _host = spatialTrailSettingsHost;
   late final _profile = widget.state.activeProfile;
   late final _entries = _loadEntries();
   TrailProfileScheduleController<_SpatialTask>? _schedule;

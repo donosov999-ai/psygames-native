@@ -4,6 +4,8 @@ import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_state.dart';
 
+const spatialTrailSettingsHost = 'spatial_rotation_trail';
+
 /// Projects the current map ordering into the shared ladder, but commits
 /// progress and stars by stable task ID in one profile-scoped record.
 class SpatialTrailProgress

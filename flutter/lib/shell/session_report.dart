@@ -128,6 +128,11 @@ class SessionReport {
       marked['ladderLevel'] =
           int.tryParse(snapshot.params['ladderLevel'] ?? '') ?? 0;
     }
+    final workoutAttempt = snapshot.params['workoutAttempt'];
+    if (snapshot.isTransit && workoutAttempt != null) {
+      marked['workout_trail_guest'] = workoutAttempt;
+      marked['workout_trail_run'] = snapshot.params['ladderRun'];
+    }
     if (launch != null && launch.isWarmup) {
       // Even an incomplete owner is authoritative: never fill it from globals
       // or accept an unrelated owner supplied in game details.

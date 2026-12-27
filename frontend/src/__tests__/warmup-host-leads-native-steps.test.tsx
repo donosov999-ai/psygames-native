@@ -81,6 +81,7 @@ beforeEach(() => {
   delete w.PsyBridge;
   delete w.__psyHostNativeRoutes;
   delete w.__psyHostLang;
+  delete w.__psyWorkoutTrailLevels;
 });
 afterEach(() => { jest.clearAllTimers(); jest.useRealTimers(); });
 
@@ -293,4 +294,23 @@ it('последний шаг — веб-игра: оболочке ничего
   await act(async () => { jest.advanceTimersByTime(10); });
   expect(posted).toHaveLength(0);
   expect(mockReplace).toHaveBeenCalledWith('/warmup-complete');
+});
+
+it('native daytime trail results use one owned transition after the game result', async () => {
+  оболочка(['/games/schulte', '/games/flanker', '/games/eye-gym']);
+  w.__psyWorkoutTrailLevels = true;
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(<WarmupProvider><Probe onCtx={c => { ctx = c; }} /></WarmupProvider>);
+  });
+  await act(async () => { ctx.startDay(5); });
+  const step = ctx.currentStep;
+  expect(w.__psyWarmupHost.info().url).toContain('workoutTrail=1');
+  const report = нативная(step.game_id);
+  const earned = { ...report, details: { ...report.details, workout_trail_played: true } };
+  await act(async () => { await mockListener!(earned); await mockListener!(earned); });
+  expect(ctx.results).toHaveLength(1);
+  expect(posted.filter(event => event.op === 'warmupStepDone'))
+    .toEqual([expect.objectContaining({ trailResultShown: true, owner: ctx.owner() })]);
+  await act(async () => { renderer.unmount(); });
 });

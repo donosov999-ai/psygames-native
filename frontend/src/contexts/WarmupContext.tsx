@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import {
   PlaylistMeta, PlaylistStep,
   buildFinancialBatteryPlaylist, buildAssessmentPlaylist,
-  resolveSlotPlaylist, prepareWarmup, quietWarmups, stepToParams, pickWarmupReplacement,
+  resolveSlotPlaylist, prepareWarmup, quietWarmups, slotWorkoutWithTrails, stepToParams, pickWarmupReplacement,
   getCurrentWeekday, todayDateKey,
   saveWarmupHistory, WarmupHistoryEntry, Длительность,
   партияЗаШаг, серияБезСчёта,
@@ -243,8 +243,16 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     return 'warmup';
   };
 
-  const beginPlaylist = useCallback((requested: PlaylistMeta, localSpatial = false, entry: 'replace' | 'push' = 'replace') => {
-    const meta = prepareWarmup(requested, profile.id);
+  const beginPlaylist = useCallback((
+    requested: PlaylistMeta,
+    localSpatial = false,
+    entry: 'replace' | 'push' = 'replace',
+    automaticSlot = requested.steps.some(step => step.workoutTrail !== undefined),
+  ) => {
+    const prepared = prepareWarmup(requested, profile.id);
+    const trailEnabled = automaticSlot && !localSpatial && typeof window !== 'undefined' &&
+      (window as unknown as { __psyWorkoutTrailLevels?: boolean }).__psyWorkoutTrailLevels === true;
+    const meta = trailEnabled ? slotWorkoutWithTrails(prepared) : prepared;
     cancelPending(); lifecycleRef.current += 1; terminalClaimsRef.current.clear();
     acceptedSessionsRef.current.clear(); recordedSessionsRef.current.clear();
     replacedGamesRef.current.clear();
@@ -271,12 +279,12 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
   const allow = useCallback((gameId: string) => isGameAllowed(profile, gameId), [profile]);
 
   const startWarmup = useCallback((duration: 5 | 10 | 15) => {
-    beginPlaylist({ ...resolveSlotPlaylist(profile, 'morning', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' });
+    beginPlaylist({ ...resolveSlotPlaylist(profile, 'morning', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' }, false, 'replace', true);
   }, [beginPlaylist, profile, allow, warmupSource]);
 
   // v1.23 «Комплексы» — вечерний комплекс (перед сном): спокойные игры из profile.evening_playlist.
   const startEvening = useCallback((duration: Длительность = 5) => {
-    beginPlaylist({ ...resolveSlotPlaylist(profile, 'evening', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' });
+    beginPlaylist({ ...resolveSlotPlaylist(profile, 'evening', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' }, false, 'replace', true);
   }, [beginPlaylist, profile, allow, warmupSource]);
 
   /**
@@ -302,11 +310,11 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
   const startDay = useCallback((duration: Длительность = 5) => {
     // Фильтр профиля — как в утреннем и вечернем наборах. Без него перерыв
     // раздавал упражнения, которых в профиле нет.
-    startSlotPlaylist({ ...resolveSlotPlaylist(profile, 'day', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' });
-  }, [startSlotPlaylist, profile, allow, warmupSource]);
+    beginPlaylist({ ...resolveSlotPlaylist(profile, 'day', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' }, false, 'replace', true);
+  }, [beginPlaylist, profile, allow, warmupSource]);
 
   const launchNight = useCallback((duration: Длительность, entry: 'replace' | 'push') => {
-    beginPlaylist({ ...resolveSlotPlaylist(profile, 'night', getCurrentWeekday(), duration, undefined, warmupSource), вид: 'слот' }, false, entry);
+    beginPlaylist({ ...resolveSlotPlaylist(profile, 'night', getCurrentWeekday(), duration, undefined, warmupSource), вид: 'слот' }, false, entry, true);
   }, [beginPlaylist, profile, warmupSource]);
 
   const startNight = useCallback((duration: Длительность = 5) => {
@@ -453,11 +461,13 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     replacedGamesRef.current.add(s.meta.steps[s.currentIdx]!.game_id);
     cancelPending(); lifecycleRef.current += 1;
     const steps = s.meta.steps.map((step, idx) => idx === s.currentIdx ? replacement : step);
-    const meta = { ...s.meta, steps };
+    const updated = { ...s.meta, steps };
+    const meta = s.meta.steps.some(step => step.workoutTrail) ? slotWorkoutWithTrails(updated) : updated;
+    const next = meta.steps[s.currentIdx] ?? replacement;
     const attemptOwner = freshOwner(expected.run_id, expected.step_idx);
     install({ ...s, meta, attemptOwner });
-    deferNavigation({ pathname: replacement.game_route,
-      params: { ...stepToParams(replacement, meta.slot, meta.track), ...ownerParams(attemptOwner) },
+    deferNavigation({ pathname: next.game_route,
+      params: { ...stepToParams(next, meta.slot, meta.track), ...ownerParams(attemptOwner) },
     } as any);
     return currentInfo();
   }, [allow, cancelPending, currentInfo, deferNavigation, install, profile, warmupSource]);
@@ -597,6 +607,8 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
        * «дальше: …» и откроет следующую игру, а сюда вернётся вызовом `goTo`.
        * Время зарядки вышло — спросить человека пока умеет только веб-мост: туда.
        */
+      const trailResult = step.workoutTrail === 'level' && s.details?.workout_trail_played === true
+        ? { trailResultShown: true } : {};
       const timeUp = Date.now() - cur.startTime > cur.meta.duration_min * 60_000;
       const next = cur.meta.steps[idxAtSave + 1];
       if (next && hostRendersNatively(step.game_route)) {
@@ -604,7 +616,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
         const msg = stepDoneMessage(cur.meta, idxAtSave,
           { score: s.score, time_seconds: s.time_seconds, errors: s.errors, walletCredit },
           expected, playedWarmupSteps(cur.meta.steps.length, stateRef.current.results));
-        if (msg && postToHost({ ...msg, viaWeb: timeUp || !hostLeadsBetween(step, next) })) return;
+        if (msg && postToHost({ ...msg, ...trailResult, viaWeb: timeUp || !hostLeadsBetween(step, next) })) return;
       }
       /**
        * 🔴 ПОСЛЕДНИЙ ШАГ НАТИВНЫЙ — КОНЕЦ ВЕДЁТ ОБОЛОЧКА (08.10.2026, iPhone, «окно висит после 6/6»).
@@ -612,7 +624,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
        * Оболочка подождёт сама, снимет игру и позовёт `advance` (`services/hostWarmup.ts`).
        */
       if (hostLeadsFinish(step, cur.meta.steps[idxAtSave + 1])) {
-        if (postToHost({ ...lastStepMessage(cur.meta, idxAtSave, expected), walletCredit })) return;
+        if (postToHost({ ...lastStepMessage(cur.meta, idxAtSave, expected), walletCredit, ...trailResult })) return;
       }
       advanceTimerRef.current = setTimeout(() => {
         advanceTimerRef.current = null;
