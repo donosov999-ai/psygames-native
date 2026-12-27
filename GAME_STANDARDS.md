@@ -17,7 +17,7 @@
 | 5 | **Отклик на ход:** видно, слышно, ощутимо. «Ход принят» не значит «верно» | `AnswerFeedback`, `AppHaptics` (`hit`, `miss`, `win`) | гейт стандартов, `haptics_setting_test.dart` |
 | 6 | **Шапка, пауза, «Заново» в паузе**, служебные кнопки под полем | `GameShell`, `AuxBar`, `AuxAction(inPause:)` | `design/every_game_through_shell_test.dart`, `design/no_self_drawn_service_buttons_test.dart`, `design/restart_only_in_pause_test.dart` |
 | 7 | **Два режима экрана:** полный и стандартный, выбор помнится по игре | даёт `GameShell` | `game_screen_mode_test.dart` |
-| 8 | **Учебка** — урок под шапочкой, и свои **правила** | `lesson_player.dart`, `GameRules` | `lesson_census_test.dart`, `every_game_has_rules_test.dart` |
+| 8 | **Учебка** — урок под шапочкой, и свои **правила**. Каждый шаг говорит словами, что сделать и почему, на поле самой игры; подпись из одних значков не урок | `lesson_player.dart`, `GameRules` | `game_home_and_lesson_gate_test.dart`, `lesson_census_test.dart`, `every_game_has_rules_test.dart` |
 | 9 | **Генераторы:** игра сама попадает в плейлист хаба и в тропу. Вычёркивать её в коде нельзя | `hub_playlist.dart`, `flutter/lib/shell/trail/README.md` | гейт стандартов, `hub_playlist_test.dart` |
 | 10 | **Сохранение партии:** выход, звонок или возврат не теряют длинную партию | `ResumeStore` | проба игры |
 | 11 | **Прогресс общий для всех профилей:** уровни, звёзды и начатая партия не меняются при смене профиля. Ключи прогресса не менять. У профиля свои состав хабов и настройки троп | `SharedState.progressProfile`, `SharedLevelStore`, `ResumeStore` | проба игры |
