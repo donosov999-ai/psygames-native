@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const uniqueRoute = '/games/spatial-unique-route';
 const uniqueRouteLevelKey = 'spatial_unique_route';
@@ -114,6 +115,87 @@ UniqueRouteResult countUniqueRoutes(
 
 enum _Tool { block, start, end }
 
+NativeSpatialLesson _uniqueRouteLesson() {
+  const board = (width: 3, height: 3, minimum: 2);
+  SpatialLessonFrame frame(String description, Set<int> blocked) => (
+    explanation: description,
+    field: (context, side) => Center(
+      child: _uniqueRouteField(
+        context,
+        board: board,
+        side: (side - 12) / 3,
+        blocks: blocked,
+        start: 0,
+        end: 2,
+        path: countUniqueRoutes(board, blocked, 0, 2).path,
+        lesson: true,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialUniqueLessonChoice'), {}),
+    frame(L.t('spatialUniqueLessonBlock'), {1, 4}),
+  ]);
+}
+
+Widget _uniqueRouteField(
+  BuildContext context, {
+  required UniqueRouteBoard board,
+  required double side,
+  required Set<int> blocks,
+  required int? start,
+  required int? end,
+  required List<int> path,
+  ValueChanged<int>? onTap,
+  bool lesson = false,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  return SizedBox(
+    width: side * board.width,
+    height: side * board.height,
+    child: GridView.builder(
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: board.width,
+        mainAxisSpacing: 2,
+        crossAxisSpacing: 2,
+      ),
+      itemCount: board.width * board.height,
+      itemBuilder: (context, cell) {
+        final blocked = blocks.contains(cell);
+        final order = path.indexOf(cell);
+        return OutlinedButton(
+          key: ValueKey('unique-route-cell-$cell'),
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            backgroundColor: blocked
+                ? theme.inverseSurface
+                : order >= 0
+                ? theme.primaryContainer
+                : theme.surface,
+            disabledBackgroundColor: lesson && !blocked && order < 0
+                ? theme.surface
+                : blocked
+                ? theme.inverseSurface
+                : theme.primaryContainer,
+          ),
+          onPressed: onTap == null ? null : () => onTap(cell),
+          child: Text(
+            cell == start
+                ? 'S'
+                : cell == end
+                ? 'F'
+                : order < 0
+                ? ''
+                : '${order + 1}',
+          ),
+        );
+      },
+    ),
+  );
+}
+
 class UniqueRouteScreen extends StatefulWidget {
   const UniqueRouteScreen({super.key, required this.state});
   final SharedState state;
@@ -210,6 +292,7 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
     ready: _index != null,
     rule: L.t('spatialUniqueRules'),
     prepare: (level) => _start(level - 1),
+    nativeLesson: _uniqueRouteLesson,
     game: _game(context),
   );
 
@@ -231,7 +314,6 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         return LayoutBuilder(
           builder: (context, constraints) {
             final side = math.max(
@@ -268,47 +350,15 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    width: side * board.width,
-                    height: side * board.height,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: board.width,
-                        mainAxisSpacing: 2,
-                        crossAxisSpacing: 2,
-                      ),
-                      itemCount: board.width * board.height,
-                      itemBuilder: (context, cell) {
-                        final blocked = _blocked.contains(cell);
-                        final order = _result?.path.indexOf(cell) ?? -1;
-                        return OutlinedButton(
-                          key: ValueKey('unique-route-cell-$cell'),
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: blocked
-                                ? theme.inverseSurface
-                                : order >= 0
-                                ? theme.primaryContainer
-                                : theme.surface,
-                            disabledBackgroundColor: blocked
-                                ? theme.inverseSurface
-                                : theme.primaryContainer,
-                          ),
-                          onPressed: _won ? null : () => _paint(cell),
-                          child: Text(
-                            cell == _startCell
-                                ? 'S'
-                                : cell == _endCell
-                                ? 'F'
-                                : order < 0
-                                ? ''
-                                : '${order + 1}',
-                          ),
-                        );
-                      },
-                    ),
+                  _uniqueRouteField(
+                    context,
+                    board: board,
+                    side: side,
+                    blocks: _blocked,
+                    start: _startCell,
+                    end: _endCell,
+                    path: _result?.path ?? const [],
+                    onTap: _won ? null : _paint,
                   ),
                   const SizedBox(height: 6),
                   Text(

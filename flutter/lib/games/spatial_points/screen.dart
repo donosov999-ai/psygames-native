@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const distancesRoute = '/games/spatial-distances';
@@ -259,6 +260,7 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
         : L.t('spatialPointDistancesRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _triangle ? _triangleLesson : _distanceLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -283,7 +285,6 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         return LayoutBuilder(
           builder: (context, constraints) {
             final step = math.max(
@@ -307,58 +308,14 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    width: step * board.width,
-                    height: step * board.height,
-                    child: CustomPaint(
-                      foregroundPainter: _triangle
-                          ? null
-                          : _RouteLines(
-                              List.of(_route),
-                              board.width,
-                              step,
-                              theme.primary.withValues(alpha: .45),
-                            ),
-                      child: GridView.builder(
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: board.width,
-                        ),
-                        itemCount: board.width * board.height,
-                        itemBuilder: (context, cell) {
-                          if (!board.points.contains(cell)) {
-                            return const SizedBox.shrink();
-                          }
-                          final order = _route.indexOf(cell);
-                          final label = _triangle
-                              ? _labels[cell]
-                              : order == -1
-                              ? null
-                              : order + 1;
-                          return Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: OutlinedButton(
-                              key: ValueKey('spatial-point-$cell'),
-                              style: OutlinedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                backgroundColor: theme.surface,
-                                disabledBackgroundColor: label != null
-                                    ? theme.primaryContainer
-                                    : theme.surfaceContainerHighest,
-                                disabledForegroundColor:
-                                    theme.onPrimaryContainer,
-                                shape: const CircleBorder(),
-                              ),
-                              onPressed: _canPick(cell)
-                                  ? () => _pick(cell)
-                                  : null,
-                              child: Text(label?.toString() ?? '·'),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
+                  PointPuzzleField(
+                    board: board,
+                    cellSize: step,
+                    triangle: _triangle,
+                    route: _route,
+                    labels: _labels,
+                    canPick: _canPick,
+                    onPick: _pick,
                   ),
                   if (_triangle)
                     Wrap(
@@ -413,6 +370,152 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
             ),
     );
   }
+}
+
+class PointPuzzleField extends StatelessWidget {
+  const PointPuzzleField({
+    super.key,
+    required this.board,
+    required this.cellSize,
+    required this.triangle,
+    this.route = const [],
+    this.labels = const {},
+    this.outline = const [],
+    this.focus = const {},
+    this.canPick,
+    this.onPick,
+  });
+
+  final PointPuzzleBoard board;
+  final double cellSize;
+  final bool triangle;
+  final List<int> route, outline;
+  final Map<int, int> labels;
+  final Set<int> focus;
+  final bool Function(int)? canPick;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    final line = triangle ? outline : route;
+    return SizedBox(
+      width: cellSize * board.width,
+      height: cellSize * board.height,
+      child: CustomPaint(
+        foregroundPainter: line.length < 2
+            ? null
+            : _RouteLines(
+                List.of(line),
+                board.width,
+                cellSize,
+                theme.primary.withValues(alpha: .55),
+              ),
+        child: GridView.builder(
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: board.width,
+          ),
+          itemCount: board.width * board.height,
+          itemBuilder: (context, cell) {
+            if (!board.points.contains(cell)) return const SizedBox.shrink();
+            final order = route.indexOf(cell);
+            final label = triangle
+                ? labels[cell]
+                : order < 0
+                ? null
+                : order + 1;
+            final picked = focus.contains(cell);
+            final enabled = canPick?.call(cell) ?? false;
+            return Padding(
+              padding: const EdgeInsets.all(2),
+              child: OutlinedButton(
+                key: ValueKey('spatial-point-$cell'),
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  side: picked
+                      ? BorderSide(width: 3, color: theme.tertiary)
+                      : null,
+                  backgroundColor: theme.surface,
+                  disabledBackgroundColor: label != null
+                      ? theme.primaryContainer
+                      : theme.surfaceContainerHighest,
+                  disabledForegroundColor: theme.onPrimaryContainer,
+                  shape: const CircleBorder(),
+                ),
+                onPressed: enabled && onPick != null
+                    ? () => onPick!(cell)
+                    : null,
+                child: Text(label?.toString() ?? '·'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _distanceLesson() {
+  const board = (
+    width: 4,
+    height: 4,
+    points: [0, 1, 3, 15],
+    givens: <int, int>{},
+  );
+  SpatialLessonFrame frame(
+    String explanation,
+    List<int> route,
+    Set<int> focus,
+  ) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: PointPuzzleField(
+        board: board,
+        cellSize: side / 4,
+        triangle: false,
+        route: route,
+        focus: focus,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialDistanceLessonStart'), [0, 1], {0, 1}),
+    frame(L.t('spatialDistanceLessonExtend'), [0, 1, 3], {1, 3}),
+    frame(L.t('spatialDistanceLessonFinish'), [0, 1, 3, 15], {3, 15}),
+  ]);
+}
+
+NativeSpatialLesson _triangleLesson() {
+  const board = (width: 3, height: 3, points: [0, 2, 6], givens: {0: 1, 2: 1});
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('spatialTriangleLessonCorner'),
+      field: (_, side) => Center(
+        child: PointPuzzleField(
+          board: board,
+          cellSize: side / 3,
+          triangle: true,
+          labels: board.givens,
+          focus: const {0, 6},
+        ),
+      ),
+    ),
+    (
+      explanation: L.t('spatialTriangleLessonGroup'),
+      field: (_, side) => Center(
+        child: PointPuzzleField(
+          board: board,
+          cellSize: side / 3,
+          triangle: true,
+          labels: const {0: 1, 2: 1, 6: 1},
+          outline: const [0, 2, 6, 0],
+          focus: const {0, 2, 6},
+        ),
+      ),
+    ),
+  ]);
 }
 
 class _RouteLines extends CustomPainter {

@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import 'grid_cuts.dart';
 
 const digitReassemblyRoute = '/games/spatial-digit-reassembly';
@@ -1058,6 +1059,98 @@ bool digitReassemblySolved(
   );
 }
 
+List<Color> _digitPieceColors(ColorScheme theme) => [
+  theme.surfaceContainerHighest,
+  theme.primaryContainer,
+  theme.tertiaryContainer,
+  theme.secondaryContainer,
+  theme.errorContainer,
+  Color.alphaBlend(Colors.green.withValues(alpha: .32), theme.surface),
+  Color.alphaBlend(Colors.orange.withValues(alpha: .32), theme.surface),
+];
+
+Widget _digitPieceField(
+  BuildContext context,
+  int width,
+  int rows,
+  double unit,
+  Set<int> cells,
+  List<int> paint,
+  bool assembling, {
+  ValueChanged<int>? onTap,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  final colors = _digitPieceColors(theme);
+  return SizedBox(
+    width: width * unit,
+    height: rows * unit,
+    child: GridView.builder(
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: width,
+      ),
+      itemCount: paint.length,
+      itemBuilder: (context, cell) {
+        if (!cells.contains(cell)) {
+          return assembling
+              ? const SizedBox.shrink()
+              : ColoredBox(color: theme.inverseSurface);
+        }
+        final tag = paint[cell];
+        return Padding(
+          padding: const EdgeInsets.all(.5),
+          child: Material(
+            color: colors[tag],
+            child: InkWell(
+              key: ValueKey(
+                'digit-reassembly-${assembling ? "target" : "source"}-$cell',
+              ),
+              onTap: onTap == null ? null : () => onTap(cell),
+              child: Center(
+                child: Text(
+                  tag == 0 ? '' : '$tag',
+                  style: TextStyle(color: theme.onSurface),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+NativeSpatialLesson _digitReassemblyLesson() {
+  SpatialLessonFrame frame(
+    String explanation,
+    int width,
+    int height,
+    List<int> paint,
+    bool assembling,
+  ) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: _digitPieceField(
+        context,
+        width,
+        height,
+        (side - 24) / 4,
+        {
+          for (var i = 0; i < paint.length; i++)
+            if (paint[i] != 0) i,
+        },
+        paint,
+        assembling,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialDigitLessonPiece'), 3, 2, [1, 1, 2, 1, 2, 2], false),
+    frame(L.t('spatialDigitLessonRotate'), 2, 3, [1, 1, 2, 1, 2, 2], true),
+  ]);
+}
+
 class DigitReassemblyScreen extends StatefulWidget {
   const DigitReassemblyScreen({super.key, required this.state});
   final SharedState state;
@@ -1120,6 +1213,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialDigitReassemblyRules'),
+    nativeLesson: _digitReassemblyLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -1142,15 +1236,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
       }
       final board = digitReassemblyBoards[index];
       final theme = Theme.of(context).colorScheme;
-      final colors = [
-        theme.surfaceContainerHighest,
-        theme.primaryContainer,
-        theme.tertiaryContainer,
-        theme.secondaryContainer,
-        theme.errorContainer,
-        Color.alphaBlend(Colors.green.withValues(alpha: .32), theme.surface),
-        Color.alphaBlend(Colors.orange.withValues(alpha: .32), theme.surface),
-      ];
+      final colors = _digitPieceColors(theme);
       final width = _assembling ? board.targetWidth : board.width;
       final rows = _assembling ? board.targetHeight : board.height;
       final cells = _assembling ? board.targetCells : board.cells;
@@ -1189,51 +1275,22 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
                   Center(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: width * unit,
-                        height: rows * unit,
-                        child: GridView.builder(
-                          padding: EdgeInsets.zero,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: width,
-                              ),
-                          itemCount: paint.length,
-                          itemBuilder: (context, cell) {
-                            if (!cells.contains(cell)) {
-                              return _assembling
-                                  ? const SizedBox.shrink()
-                                  : ColoredBox(color: theme.inverseSurface);
-                            }
-                            final tag = paint[cell];
-                            return Padding(
-                              padding: const EdgeInsets.all(.5),
-                              child: Material(
-                                color: colors[tag],
-                                child: InkWell(
-                                  key: ValueKey(
-                                    'digit-reassembly-${_assembling ? "target" : "source"}-$cell',
-                                  ),
-                                  onTap: _won
-                                      ? null
-                                      : () => setState(() {
-                                          paint[cell] = tag == _color
-                                              ? 0
-                                              : _color;
-                                          _wrong = false;
-                                        }),
-                                  child: Center(
-                                    child: Text(
-                                      tag == 0 ? '' : '$tag',
-                                      style: TextStyle(color: theme.onSurface),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      child: _digitPieceField(
+                        context,
+                        width,
+                        rows,
+                        unit,
+                        cells,
+                        paint,
+                        _assembling,
+                        onTap: _won
+                            ? null
+                            : (cell) => setState(() {
+                                paint[cell] = paint[cell] == _color
+                                    ? 0
+                                    : _color;
+                                _wrong = false;
+                              }),
                       ),
                     ),
                   ),

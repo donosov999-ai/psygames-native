@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const hexArrowsRoute = '/games/spatial-hex-arrows';
 const hexArrowsLevelKey = 'spatial_hex_arrows';
@@ -30,7 +31,6 @@ const hexArrowBoards = <HexArrowBoard>[
 ];
 
 const _directions = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
-const _symbols = ['→', '↘', '↙', '←', '↖', '↗'];
 
 List<int>? arrowRing(HexArrowBoard board, int pivot) {
   if (pivot < 0 || pivot >= board.width * board.height) return null;
@@ -74,6 +74,98 @@ class HexArrowsScreen extends StatefulWidget {
 
   @override
   State<HexArrowsScreen> createState() => _HexArrowsScreenState();
+}
+
+class HexArrowsField extends StatelessWidget {
+  const HexArrowsField({
+    super.key,
+    required this.board,
+    required this.arrows,
+    required this.unit,
+    this.pivot,
+    this.onPick,
+  });
+  final HexArrowBoard board;
+  final String arrows;
+  final double unit;
+  final int? pivot;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    final selected = pivot == null ? const <int>[] : arrowRing(board, pivot!)!;
+    return SizedBox(
+      width: (board.width + (board.height - 1) / 2) * unit,
+      height: (1 + (board.height - 1) * .87) * unit,
+      child: Stack(
+        children: [
+          for (var cell = 0; cell < arrows.length; cell++)
+            Positioned(
+              left: (cell % board.width + cell ~/ board.width / 2) * unit,
+              top: (cell ~/ board.width) * .87 * unit,
+              width: unit,
+              height: unit,
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: ClipPath(
+                  clipper: const _HexTileClip(),
+                  child: Material(
+                    color: cell == pivot
+                        ? theme.primary
+                        : selected.contains(cell)
+                        ? theme.primaryContainer
+                        : arrowRing(board, cell) == null
+                        ? theme.surfaceContainerHighest
+                        : theme.secondaryContainer,
+                    child: InkWell(
+                      key: ValueKey('hex-arrows-$cell'),
+                      onTap: onPick == null || arrowRing(board, cell) == null
+                          ? null
+                          : () => onPick!(cell),
+                      child: Center(
+                        child: Transform.rotate(
+                          angle: int.parse(arrows[cell]) * math.pi / 3,
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            size: unit * .41,
+                            color: cell == pivot
+                                ? theme.onPrimary
+                                : theme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _hexArrowLesson() {
+  const board = (width: 3, height: 3, minimum: 1, start: '111111111');
+  const center = 4;
+  final initial = rotateHexArrows(board, board.start, center, 5)!;
+  final restored = rotateHexArrows(board, initial, center, 1)!;
+  SpatialLessonFrame frame(String explanation, String arrows) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: HexArrowsField(
+        board: board,
+        arrows: arrows,
+        unit: side / 4,
+        pivot: center,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialHexArrowsLessonRing'), initial),
+    frame(L.t('spatialHexArrowsLessonRotate'), restored),
+  ]);
 }
 
 class _HexArrowsScreenState extends State<HexArrowsScreen> {
@@ -140,6 +232,7 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
     rule: L.t('spatialHexArrowsRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _hexArrowLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -161,10 +254,6 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = hexArrowBoards[index];
-        final region = _pivot == null
-            ? const <int>[]
-            : arrowRing(board, _pivot!)!;
-        final theme = Theme.of(context).colorScheme;
         return LayoutBuilder(
           builder: (context, constraints) {
             const rowSpacing = .87;
@@ -189,54 +278,14 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    width: cols * unit,
-                    height: rows * unit,
-                    child: Stack(
-                      children: [
-                        for (var cell = 0; cell < _arrows.length; cell++)
-                          Positioned(
-                            left:
-                                (cell % board.width + cell ~/ board.width / 2) *
-                                unit,
-                            top: (cell ~/ board.width) * rowSpacing * unit,
-                            width: unit,
-                            height: unit,
-                            child: Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: ClipPath(
-                                clipper: const _HexTileClip(),
-                                child: Material(
-                                  color: cell == _pivot
-                                      ? theme.primary
-                                      : region.contains(cell)
-                                      ? theme.primaryContainer
-                                      : arrowRing(board, cell) == null
-                                      ? theme.surfaceContainerHighest
-                                      : theme.secondaryContainer,
-                                  child: InkWell(
-                                    key: ValueKey('hex-arrows-$cell'),
-                                    onTap: won || arrowRing(board, cell) == null
-                                        ? null
-                                        : () => setState(() => _pivot = cell),
-                                    child: Center(
-                                      child: Text(
-                                        _symbols[int.parse(_arrows[cell])],
-                                        style: TextStyle(
-                                          fontSize: unit * .42,
-                                          color: cell == _pivot
-                                              ? theme.onPrimary
-                                              : theme.onSurface,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  HexArrowsField(
+                    board: board,
+                    arrows: _arrows,
+                    pivot: _pivot,
+                    unit: unit,
+                    onPick: won
+                        ? null
+                        : (cell) => setState(() => _pivot = cell),
                   ),
                   const SizedBox(height: 6),
                   Wrap(

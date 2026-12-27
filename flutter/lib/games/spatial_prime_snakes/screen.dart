@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const primeSnakesRoute = '/games/spatial-prime-snakes';
@@ -121,6 +122,73 @@ bool primeSnakesSolved(PrimeSnakeBoard board, List<int> cells) {
   return actual.indexed.every((e) => e.$2 == board.clues[e.$1]);
 }
 
+Widget _primeSnakeField(
+  BuildContext context,
+  PrimeSnakeBoard board,
+  double side,
+  List<int> cells, {
+  ValueChanged<int>? onTap,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  final columns = board.width + 2, rows = board.height + 2;
+  final half = board.width + board.height;
+  return SizedBox(
+    width: columns * side,
+    height: rows * side,
+    child: GridView.builder(
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+      ),
+      itemCount: columns * rows,
+      itemBuilder: (context, i) {
+        final x = i % columns - 1, y = i ~/ columns - 1;
+        final inX = x >= 0 && x < board.width, inY = y >= 0 && y < board.height;
+        if (!inX && !inY) return const SizedBox.shrink();
+        if (!inX || !inY) {
+          final clue = inX
+              ? board.height + x + (y < 0 ? 0 : half)
+              : y + (x < 0 ? 0 : half);
+          return Center(child: Text('${board.clues[clue]}'));
+        }
+        final cell = y * board.width + x;
+        final value = cells[cell];
+        return Padding(
+          padding: const EdgeInsets.all(1),
+          child: Material(
+            color: value == 0
+                ? theme.surfaceContainerHighest
+                : theme.primaryContainer,
+            child: InkWell(
+              key: ValueKey('spatial-prime-snake-$cell'),
+              onTap: onTap == null ? null : () => onTap(cell),
+              child: Center(child: Text(value == 0 ? '' : '$value')),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+NativeSpatialLesson _primeSnakeLesson() {
+  const board = (
+    width: 5,
+    height: 2,
+    clues: [3, 5, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 1, 1],
+  );
+  SpatialLessonFrame frame(String explanation, List<int> cells) => (
+    explanation: explanation,
+    field: (context, side) =>
+        Center(child: _primeSnakeField(context, board, side / 7, cells)),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialPrimeLessonLength'), [3, 3, 3, 0, 0, 0, 0, 0, 0, 0]),
+    frame(L.t('spatialPrimeLessonLook'), [3, 3, 3, 2, 2, 5, 5, 5, 5, 5]),
+  ]);
+}
+
 class PrimeSnakesScreen extends StatefulWidget {
   const PrimeSnakesScreen({super.key, required this.state});
 
@@ -196,6 +264,7 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialPrimeSnakesRules'),
+    nativeLesson: _primeSnakeLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -222,7 +291,7 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
       final primes = snakePrimes(_cells.length);
       final columns = board.width + 2;
       final rows = board.height + 2;
-      final half = board.width + board.height;
+
       return LayoutBuilder(
         builder: (context, constraints) {
           final side = math.max(
@@ -240,56 +309,20 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
                   L.t('spatialPrimeSnakesRules'),
                   textAlign: TextAlign.center,
                 ),
-                SizedBox(
-                  width: columns * side,
-                  height: rows * side,
-                  child: GridView.builder(
-                    padding: EdgeInsets.zero,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                    ),
-                    itemCount: columns * rows,
-                    itemBuilder: (context, i) {
-                      final x = i % columns - 1, y = i ~/ columns - 1;
-                      final inX = x >= 0 && x < board.width,
-                          inY = y >= 0 && y < board.height;
-                      if (!inX && !inY) return const SizedBox.shrink();
-                      if (!inX || !inY) {
-                        final clue = inX
-                            ? board.height + x + (y < 0 ? 0 : half)
-                            : y + (x < 0 ? 0 : half);
-                        return Center(child: Text('${board.clues[clue]}'));
-                      }
-                      final cell = y * board.width + x;
-                      final value = _cells[cell];
-                      return Padding(
-                        padding: const EdgeInsets.all(1),
-                        child: Material(
-                          color: value == 0
-                              ? theme.surfaceContainerHighest
-                              : theme.primaryContainer,
-                          child: InkWell(
-                            key: ValueKey('spatial-prime-snake-$cell'),
-                            onTap: _won
-                                ? null
-                                : () {
-                                    setState(() {
-                                      _cells[cell] = value == _prime
-                                          ? 0
-                                          : _prime;
-                                      _wrong = false;
-                                    });
-                                    _completion.editAccepted();
-                                  },
-                            child: Center(
-                              child: Text(value == 0 ? '' : '$value'),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                _primeSnakeField(
+                  context,
+                  board,
+                  side,
+                  _cells,
+                  onTap: _won
+                      ? null
+                      : (cell) {
+                          setState(() {
+                            _cells[cell] = _cells[cell] == _prime ? 0 : _prime;
+                            _wrong = false;
+                          });
+                          _completion.editAccepted();
+                        },
                 ),
                 SizedBox(
                   height: 44,

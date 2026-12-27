@@ -47,6 +47,8 @@ class SpatialCourseSetup extends StatelessWidget {
                 slug: ladder.gameId,
                 icon: Icons.view_in_ar_outlined,
                 art: PuzzleCoverArt.forRoute(route),
+                artFit: BoxFit.cover,
+                squareArt: route == '/games/program-robot',
                 trail: LadderSetupTrail(
                   ladder: ladder,
                   current: level,

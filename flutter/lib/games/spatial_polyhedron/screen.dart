@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const polyhedronFlyRoute = '/games/spatial-polyhedron-fly';
@@ -227,6 +228,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     rule: L.t('spatialPolyhedronFlyRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _flyLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -268,15 +270,13 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                     L.t('spatialPolyhedronFlyRules'),
                     textAlign: TextAlign.center,
                   ),
-                  CustomPaint(
+                  PolyhedronFlyField(
                     size: Size(
                       constraints.maxWidth - 12,
                       math.max(100, height * .30),
                     ),
-                    painter: _FlyNetPainter(run, angle, theme),
-                  ),
-                  Text(
-                    '${_angle.toStringAsFixed(2)}° · ${run.distance.toStringAsFixed(4)} m · ${run.vertex ? L.t('spatialFlyVertex') : L.t('spatialFlyRevisit')}',
+                    run: run,
+                    angle: angle,
                   ),
                   Slider(
                     key: const ValueKey('spatial-fly-angle'),
@@ -393,6 +393,59 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
             ),
     );
   }
+}
+
+class PolyhedronFlyField extends StatelessWidget {
+  const PolyhedronFlyField({
+    super.key,
+    required this.size,
+    required this.run,
+    required this.angle,
+  });
+
+  final Size size;
+  final FlyRun run;
+  final double angle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      CustomPaint(
+        size: size,
+        painter: _FlyNetPainter(run, angle, Theme.of(context).colorScheme),
+      ),
+      Text(
+        '${(angle * 180 / math.pi).toStringAsFixed(2)}° · ${run.distance.toStringAsFixed(4)} m · '
+        '${run.vertex ? L.t('spatialFlyVertex') : L.t('spatialFlyRevisit')}',
+        textAlign: TextAlign.center,
+      ),
+    ],
+  );
+}
+
+NativeSpatialLesson _flyLesson() {
+  final board = flyBoards.first;
+  final critical = board.criticalAngle;
+  final near = [critical - .001, critical + .001]
+    ..sort(
+      (a, b) =>
+          flyAcross(board, b).distance.compareTo(flyAcross(board, a).distance),
+    );
+  SpatialLessonFrame frame(String text, double angle) => (
+    explanation: text,
+    field: (_, side) => Center(
+      child: PolyhedronFlyField(
+        size: Size(side, side * .72),
+        run: flyAcross(board, angle),
+        angle: angle,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialFlyLessonVertex'), critical),
+    frame(L.t('spatialFlyLessonOffset'), near.first),
+  ]);
 }
 
 class _FlyNetPainter extends CustomPainter {

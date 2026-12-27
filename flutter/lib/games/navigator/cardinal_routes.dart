@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const stoneRoute = '/games/navigator-stone-route';
 const columnMazeRoute = '/games/navigator-column-maze';
@@ -149,6 +150,142 @@ class CardinalRouteScreen extends StatefulWidget {
   State<CardinalRouteScreen> createState() => _CardinalRouteScreenState();
 }
 
+class CardinalRouteField extends StatelessWidget {
+  const CardinalRouteField({
+    super.key,
+    required this.board,
+    required this.path,
+    required this.side,
+    this.legal = const {},
+    this.focus,
+    this.onPick,
+  });
+
+  final CardinalRouteBoard board;
+  final List<int> path;
+  final double side;
+  final Set<int> legal;
+  final int? focus;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    BorderSide edge(int cell, int other) => BorderSide(
+      width: board.hasWall(cell, other) ? 3 : .5,
+      color: board.hasWall(cell, other)
+          ? theme.onSurface
+          : theme.outlineVariant,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (board.mode == CardinalRouteMode.maze)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var column = 0; column < board.width; column++)
+                SizedBox(
+                  width: side,
+                  child: Text(
+                    '${path.where((cell) => cell % board.width == column).length}/${board.caps[column]}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ],
+          ),
+        SizedBox(
+          width: board.width * side,
+          height: board.height * side,
+          child: GridView.builder(
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: board.width,
+            ),
+            itemCount: board.cellCount,
+            itemBuilder: (_, cell) {
+              final order = path.indexOf(cell);
+              final here = path.lastOrNull == cell;
+              final active = legal.contains(cell);
+              final focused = focus == cell;
+              return Material(
+                color: here
+                    ? theme.primary
+                    : focused
+                    ? theme.tertiaryContainer
+                    : order >= 0
+                    ? theme.secondaryContainer
+                    : active
+                    ? theme.primaryContainer
+                    : theme.surface,
+                child: InkWell(
+                  key: ValueKey('cardinal-route-$cell'),
+                  onTap: active && onPick != null ? () => onPick!(cell) : null,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: edge(cell, cell - 1),
+                        right: edge(cell, cell + 1),
+                        top: edge(cell, cell - board.width),
+                        bottom: edge(cell, cell + board.width),
+                      ),
+                    ),
+                    child: Center(
+                      child: order >= 0
+                          ? Text(
+                              '${order + 1}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: here ? theme.onPrimary : theme.onSurface,
+                              ),
+                            )
+                          : board.stones.contains(cell)
+                          ? Icon(Icons.diamond_outlined, size: side * .39)
+                          : board.atFinish(cell)
+                          ? Icon(Icons.flag_rounded, size: side * .39)
+                          : null,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+NativeSpatialLesson _cardinalLesson(bool maze) {
+  const mazeBoard = CardinalRouteBoard.maze(3, 3, 5, [1, 2, 2], {(1, 2)});
+  const stoneBoard = CardinalRouteBoard.stones(3, 3, 2, {1, 5});
+  SpatialLessonFrame frame(String explanation, List<int> path, int focus) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: CardinalRouteField(
+        board: maze ? mazeBoard : stoneBoard,
+        path: path,
+        focus: focus,
+        side: (side - (maze ? 36 : 0)) / 3,
+      ),
+    ),
+  );
+  return NativeSpatialLesson(
+    maze
+        ? [
+            frame(L.t('spatialColumnLessonWall'), [0, 1], 2),
+            frame(L.t('spatialColumnLessonLimit'), [0, 1, 4], 7),
+            frame(L.t('spatialColumnLessonExit'), [0, 1, 4, 5, 8], 8),
+          ]
+        : [
+            frame(L.t('spatialStoneLessonCollect'), [0, 1], 1),
+            frame(L.t('spatialStoneLessonAvoid'), [0, 1, 2, 5], 4),
+            frame(L.t('spatialStoneLessonFinish'), [0, 1, 2, 5, 8], 8),
+          ],
+  );
+}
+
 class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
   bool get _maze => widget.mode == CardinalRouteMode.maze;
   List<CardinalRouteBoard> get _boards =>
@@ -207,6 +344,7 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
         : L.t('navigatorStoneRouteRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: () => _cardinalLesson(_maze),
   );
 
   GameShell _game(BuildContext context) {
@@ -228,7 +366,6 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
         if (board == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        final theme = Theme.of(context).colorScheme;
         return LayoutBuilder(
           builder: (context, constraints) {
             final side = math.max(
@@ -264,83 +401,12 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
                   if (!won && legal.isEmpty)
                     Text(L.t('navigatorJumpSumsDeadEnd')),
                   const SizedBox(height: 6),
-                  if (_maze)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var column = 0; column < board.width; column++)
-                          SizedBox(
-                            width: side,
-                            child: Text(
-                              '${_path.where((cell) => cell % board.width == column).length}/${board.caps[column]}',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                      ],
-                    ),
-                  SizedBox(
-                    width: board.width * side,
-                    height: board.height * side,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: board.width,
-                      ),
-                      itemCount: board.cellCount,
-                      itemBuilder: (context, cell) {
-                        final index = _path.indexOf(cell);
-                        final here = index >= 0 && index == _path.length - 1;
-                        final active = legal.contains(cell);
-                        final label = index >= 0
-                            ? '${index + 1}'
-                            : board.stones.contains(cell)
-                            ? '◆'
-                            : board.atFinish(cell)
-                            ? '⚑'
-                            : '';
-                        BorderSide edge(int to) => BorderSide(
-                          width: board.hasWall(cell, to) ? 3 : .5,
-                          color: board.hasWall(cell, to)
-                              ? theme.onSurface
-                              : theme.outlineVariant,
-                        );
-                        return Material(
-                          color: here
-                              ? theme.primary
-                              : index >= 0
-                              ? theme.secondaryContainer
-                              : active
-                              ? theme.primaryContainer
-                              : theme.surface,
-                          child: InkWell(
-                            key: ValueKey('cardinal-route-$cell'),
-                            onTap: active ? () => _play(cell) : null,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  left: edge(cell - 1),
-                                  right: edge(cell + 1),
-                                  top: edge(cell - board.width),
-                                  bottom: edge(cell + board.width),
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  label,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: here
-                                        ? theme.onPrimary
-                                        : theme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                  CardinalRouteField(
+                    board: board,
+                    path: _path,
+                    side: side,
+                    legal: legal,
+                    onPick: won ? null : _play,
                   ),
                   if (_settled)
                     TextButton(

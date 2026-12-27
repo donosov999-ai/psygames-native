@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const fourWindsRoute = '/games/spatial-four-winds';
@@ -172,6 +173,7 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
     rule: L.t('spatialFourWindsRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _windLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -192,7 +194,6 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         final covered = {for (final ray in _rays) ...windCells(board, ray)!};
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -215,67 +216,16 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    width: board.width * step,
-                    height: board.height * step,
-                    child: CustomPaint(
-                      foregroundPainter: _RayPainter(
-                        List.of(_rays),
-                        board.width,
-                        step,
-                        theme.primary,
-                      ),
-                      child: GridView.builder(
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: board.width,
-                          mainAxisSpacing: 2,
-                          crossAxisSpacing: 2,
-                        ),
-                        itemCount: board.width * board.height,
-                        itemBuilder: (context, cell) {
-                          final clue = board.clues[cell];
-                          final selected = _selected == cell;
-                          final enabled =
-                              !won &&
-                              (clue != null || _candidate(cell) != null);
-                          final spent = _rays
-                              .where((ray) => ray.clue == cell)
-                              .fold(
-                                0,
-                                (sum, ray) =>
-                                    sum + windCells(board, ray)!.length,
-                              );
-                          return OutlinedButton(
-                            key: ValueKey('spatial-wind-$cell'),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: selected
-                                  ? theme.primaryContainer
-                                  : clue != null
-                                  ? theme.inverseSurface
-                                  : theme.surface,
-                              foregroundColor: selected
-                                  ? theme.onPrimaryContainer
-                                  : clue != null
-                                  ? theme.onInverseSurface
-                                  : theme.onSurface,
-                              disabledBackgroundColor: covered.contains(cell)
-                                  ? theme.secondaryContainer
-                                  : theme.surfaceContainerHighest,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(5),
-                                ),
-                              ),
-                            ),
-                            onPressed: enabled ? () => _press(cell) : null,
-                            child: Text(clue == null ? '' : '$spent/$clue'),
-                          );
-                        },
-                      ),
-                    ),
+                  WindPuzzleField(
+                    board: board,
+                    rays: _rays,
+                    selected: _selected,
+                    step: step,
+                    canPick: (cell) =>
+                        !won &&
+                        (board.clues.containsKey(cell) ||
+                            _candidate(cell) != null),
+                    onPick: _press,
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -309,6 +259,116 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
           : null,
     );
   }
+}
+
+class WindPuzzleField extends StatelessWidget {
+  const WindPuzzleField({
+    super.key,
+    required this.board,
+    required this.rays,
+    required this.step,
+    this.selected,
+    this.canPick,
+    this.onPick,
+  });
+
+  final WindBoard board;
+  final List<WindRay> rays;
+  final double step;
+  final int? selected;
+  final bool Function(int)? canPick;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    final covered = {for (final ray in rays) ...windCells(board, ray)!};
+    return SizedBox(
+      width: board.width * step,
+      height: board.height * step,
+      child: CustomPaint(
+        foregroundPainter: _RayPainter(
+          List.of(rays),
+          board.width,
+          step,
+          theme.primary,
+        ),
+        child: GridView.builder(
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: board.width,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+          ),
+          itemCount: board.width * board.height,
+          itemBuilder: (_, cell) {
+            final clue = board.clues[cell];
+            final focused = selected == cell;
+            final spent = rays
+                .where((ray) => ray.clue == cell)
+                .fold(0, (sum, ray) => sum + windCells(board, ray)!.length);
+            return OutlinedButton(
+              key: ValueKey('spatial-wind-$cell'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: focused
+                    ? theme.primaryContainer
+                    : clue != null
+                    ? theme.inverseSurface
+                    : theme.surface,
+                foregroundColor: focused
+                    ? theme.onPrimaryContainer
+                    : clue != null
+                    ? theme.onInverseSurface
+                    : theme.onSurface,
+                disabledBackgroundColor: focused
+                    ? theme.tertiaryContainer
+                    : covered.contains(cell)
+                    ? theme.secondaryContainer
+                    : theme.surfaceContainerHighest,
+                disabledForegroundColor: theme.onSurface,
+                side: focused
+                    ? BorderSide(width: 2, color: theme.tertiary)
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: canPick?.call(cell) == true && onPick != null
+                  ? () => onPick!(cell)
+                  : null,
+              child: Text(clue == null ? '' : '$spent/$clue'),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _windLesson() {
+  const board = (width: 3, height: 2, clues: {0: 3, 4: 1});
+  const right = (clue: 0, end: 2),
+      down = (clue: 0, end: 3),
+      last = (clue: 4, end: 5);
+  SpatialLessonFrame frame(String explanation, List<WindRay> rays, int clue) =>
+      (
+        explanation: explanation,
+        field: (_, side) => Center(
+          child: WindPuzzleField(
+            board: board,
+            rays: rays,
+            selected: clue,
+            step: side / 3,
+          ),
+        ),
+      );
+  return NativeSpatialLesson([
+    frame(L.t('spatialWindLessonCount'), [right], 0),
+    frame(L.t('spatialWindLessonSplit'), [right, down], 0),
+    frame(L.t('spatialWindLessonFinish'), [right, down, last], 4),
+  ]);
 }
 
 class _RayPainter extends CustomPainter {

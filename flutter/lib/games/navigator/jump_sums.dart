@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import 'geometry.dart';
 import 'types.dart';
 
@@ -87,6 +88,98 @@ class JumpSumsScreen extends StatefulWidget {
   State<JumpSumsScreen> createState() => _JumpSumsScreenState();
 }
 
+class JumpSumsField extends StatelessWidget {
+  const JumpSumsField({
+    super.key,
+    required this.board,
+    required this.path,
+    required this.side,
+    required this.destinations,
+    this.onPick,
+  });
+
+  final JumpSumsBoard board;
+  final List<int> path;
+  final double side;
+  final Set<int> destinations;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: side,
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: board.size,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+        ),
+        itemCount: board.values.length,
+        itemBuilder: (_, cell) {
+          final here = path.lastOrNull == cell, seen = path.contains(cell);
+          final available = destinations.contains(cell);
+          return OutlinedButton(
+            key: ValueKey('jump-sums-$cell'),
+            onPressed: available && onPick != null ? () => onPick!(cell) : null,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              backgroundColor: theme.primaryContainer,
+              disabledBackgroundColor: here
+                  ? theme.primary
+                  : seen
+                  ? theme.secondaryContainer
+                  : theme.surface,
+              disabledForegroundColor: here
+                  ? theme.onPrimary
+                  : seen
+                  ? theme.onSecondaryContainer
+                  : theme.onSurface,
+              side: BorderSide(
+                color: available ? theme.primary : theme.outlineVariant,
+                width: available ? 2 : 1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              board.values[cell],
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _jumpLesson() {
+  const board = (size: 4, values: '2438519362571347', target: 21);
+  SpatialLessonFrame frame(String explanation, List<int> path) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: JumpSumsField(
+        board: board,
+        path: path,
+        side: side,
+        destinations: jumpSumsDestinations(
+          board.size,
+          path.last,
+          path.length,
+        ).toSet(),
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialJumpLessonOne'), [0]),
+    frame(L.t('spatialJumpLessonTwo'), [0, 1]),
+    frame(L.t('spatialJumpLessonSum'), [0, 1, 3, 15]),
+  ]);
+}
+
 class _JumpSumsScreenState extends State<JumpSumsScreen> {
   late final _ladder = LevelLadder(
     gameId: jumpSumsLevelKey,
@@ -138,6 +231,7 @@ class _JumpSumsScreenState extends State<JumpSumsScreen> {
     rule: L.t('navigatorJumpSumsRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _jumpLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -157,7 +251,6 @@ class _JumpSumsScreenState extends State<JumpSumsScreen> {
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         final destinations = _path.isEmpty
             ? {for (var i = 0; i < board.values.length; i++) i}
             : jumpSumsDestinations(
@@ -194,56 +287,12 @@ class _JumpSumsScreenState extends State<JumpSumsScreen> {
                           : '${L.t('navigatorJumpSumsNext')} ${_path.length}',
                     ),
                   const SizedBox(height: 6),
-                  SizedBox.square(
-                    dimension: side,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: board.size,
-                        crossAxisSpacing: 4,
-                        mainAxisSpacing: 4,
-                      ),
-                      itemCount: board.values.length,
-                      itemBuilder: (context, cell) {
-                        final here = _path.isNotEmpty && _path.last == cell;
-                        final seen = _path.contains(cell);
-                        return OutlinedButton(
-                          key: ValueKey('jump-sums-$cell'),
-                          onPressed: !won && destinations.contains(cell)
-                              ? () => _play(cell)
-                              : null,
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: theme.primaryContainer,
-                            disabledBackgroundColor: here
-                                ? theme.primary
-                                : seen
-                                ? theme.secondaryContainer
-                                : theme.surface,
-                            disabledForegroundColor: here
-                                ? theme.onPrimary
-                                : seen
-                                ? theme.onSecondaryContainer
-                                : theme.onSurface,
-                            side: BorderSide(
-                              color: destinations.contains(cell) && !won
-                                  ? theme.primary
-                                  : theme.outlineVariant,
-                            ),
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(8),
-                              ),
-                            ),
-                          ),
-                          child: Text(
-                            board.values[cell],
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        );
-                      },
-                    ),
+                  JumpSumsField(
+                    board: board,
+                    path: _path,
+                    side: side,
+                    destinations: won ? const {} : destinations,
+                    onPick: won ? null : _play,
                   ),
                   if (_settled)
                     TextButton(

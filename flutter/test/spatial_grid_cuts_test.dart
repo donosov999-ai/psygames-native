@@ -100,6 +100,8 @@ void main() {
         MaterialApp(home: HybridApp.native[route]!(state)),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
       final check = find.byKey(const ValueKey('spatial-cut-check'));
       await tester.tap(check);
       await tester.pumpAndSettle();

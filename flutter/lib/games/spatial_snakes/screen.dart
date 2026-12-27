@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const hiddenSnakeRoute = '/games/spatial-hidden-snake';
 const stripedSnakeRoute = '/games/spatial-striped-snake';
@@ -592,6 +593,202 @@ class SnakeScreen extends StatefulWidget {
   State<SnakeScreen> createState() => _SnakeScreenState();
 }
 
+class SnakeField extends StatelessWidget {
+  const SnakeField({
+    super.key,
+    required this.puzzle,
+    required this.path,
+    required this.side,
+    this.focus = const {},
+    this.closable = false,
+    this.onTap,
+  });
+  final SnakePuzzle puzzle;
+  final List<int> path;
+  final double side;
+  final Set<int> focus;
+  final bool closable;
+  final ValueChanged<int>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final board = puzzle.board, theme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!puzzle.hidden)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var col = 0; col < board.width; col++)
+                SizedBox(
+                  width: side,
+                  child: Text(
+                    '${puzzle.columnCount(path, col)}/${board.columns[col]}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              SizedBox(width: side * .8),
+            ],
+          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: side * board.width,
+              height: side * board.height,
+              child: GridView.builder(
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: board.width,
+                  mainAxisSpacing: 2,
+                  crossAxisSpacing: 2,
+                ),
+                itemCount: board.width * board.height,
+                itemBuilder: (_, cell) {
+                  final order = path.indexOf(cell),
+                      clue = board.neighbors[cell];
+                  final active =
+                      closable && cell == path.first ||
+                      puzzle.canExtend(path, cell);
+                  final color = order >= 0
+                      ? puzzle.mode == SnakeMode.striped && order.isOdd
+                            ? theme.tertiaryContainer
+                            : theme.primaryContainer
+                      : clue == null
+                      ? theme.surfaceContainerHighest
+                      : theme.inverseSurface;
+                  return OutlinedButton(
+                    key: ValueKey('spatial-snake-$cell'),
+                    onPressed: active && onTap != null
+                        ? () => onTap!(cell)
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      backgroundColor: order >= 0 ? color : theme.surface,
+                      disabledBackgroundColor: color,
+                      disabledForegroundColor: clue == null
+                          ? theme.onSurface
+                          : theme.onInverseSurface,
+                      side: focus.contains(cell)
+                          ? BorderSide(width: 2, color: theme.tertiary)
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: cell == board.end && order == -1
+                        ? Icon(Icons.flag_rounded, size: side * .43)
+                        : Text(
+                            clue != null
+                                ? '$clue'
+                                : order >= 0
+                                ? '${order + 1}'
+                                : cell == board.middle
+                                ? '${board.length ~/ 2 + 1}'
+                                : '',
+                          ),
+                  );
+                },
+              ),
+            ),
+            if (!puzzle.hidden)
+              Column(
+                children: [
+                  for (var row = 0; row < board.height; row++)
+                    SizedBox(
+                      height: side,
+                      width: side * .8,
+                      child: Center(
+                        child: Text(
+                          '${puzzle.rowCount(path, row)}/${board.rows[row]}',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+NativeSpatialLesson _snakeLesson(SnakeMode mode) {
+  const hidden = (
+    width: 3,
+    height: 3,
+    length: 5,
+    start: 0,
+    end: 8,
+    middle: 2,
+    neighbors: {4: 5},
+    rows: <int>[],
+    columns: <int>[],
+  );
+  const striped = (
+    width: 3,
+    height: 3,
+    length: 5,
+    start: 0,
+    end: 8,
+    middle: -1,
+    neighbors: <int, int>{},
+    rows: [1, 1, 0],
+    columns: [1, 0, 2],
+  );
+  const loop = (
+    width: 3,
+    height: 3,
+    length: 8,
+    start: -1,
+    end: -1,
+    middle: -1,
+    neighbors: <int, int>{},
+    rows: [3, 2, 3],
+    columns: [3, 2, 3],
+  );
+  final puzzle = SnakePuzzle(mode, switch (mode) {
+    SnakeMode.hidden => hidden,
+    SnakeMode.striped => striped,
+    SnakeMode.loop => loop,
+  });
+  SpatialLessonFrame frame(
+    String explanation,
+    List<int> path,
+    Set<int> focus,
+  ) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: SnakeField(
+        puzzle: puzzle,
+        path: path,
+        focus: focus,
+        side: side / (puzzle.hidden ? 3 : 4.25),
+      ),
+    ),
+  );
+  return NativeSpatialLesson(switch (mode) {
+    SnakeMode.hidden => [
+      frame(L.t('spatialHiddenSnakeLessonMiddle'), [0, 1, 2], {2}),
+      frame(L.t('spatialHiddenSnakeLessonCount'), [0, 1, 2, 5, 8], {4}),
+    ],
+    SnakeMode.striped => [
+      frame(L.t('spatialStripedSnakeLessonOdd'), [0, 1, 2], {0, 2}),
+      frame(L.t('spatialStripedSnakeLessonEven'), [0, 1, 2, 5, 8], {1, 5}),
+    ],
+    SnakeMode.loop => [
+      frame(L.t('spatialCountedLoopLessonRows'), [0, 1, 2, 5], {0, 1, 2}),
+      frame(
+        L.t('spatialCountedLoopLessonClose'),
+        [0, 1, 2, 5, 8, 7, 6, 3],
+        {0, 3},
+      ),
+    ],
+  });
+}
+
 class _SnakeScreenState extends State<SnakeScreen> {
   List<SnakeBoard> get _boards => switch (widget.mode) {
     SnakeMode.hidden => hiddenSnakeBoards,
@@ -659,6 +856,7 @@ class _SnakeScreenState extends State<SnakeScreen> {
     rule: widget.mode.rules,
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: () => _snakeLesson(widget.mode),
   );
 
   GameShell _game(BuildContext context) {
@@ -680,7 +878,6 @@ class _SnakeScreenState extends State<SnakeScreen> {
         }
         final puzzle = _puzzle;
         final board = puzzle.board;
-        final theme = Theme.of(context).colorScheme;
         final complete = puzzle.solved(_path);
         final closable = puzzle.closed && complete && !_won;
         return LayoutBuilder(
@@ -702,99 +899,12 @@ class _SnakeScreenState extends State<SnakeScreen> {
                     child: Text(widget.mode.rules, textAlign: TextAlign.center),
                   ),
                   const SizedBox(height: 6),
-                  if (!puzzle.hidden)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var col = 0; col < board.width; col++)
-                          SizedBox(
-                            width: side,
-                            child: Text(
-                              '${puzzle.columnCount(_path, col)}/${board.columns[col]}',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        SizedBox(width: side * .8),
-                      ],
-                    ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: side * board.width,
-                        height: side * board.height,
-                        child: GridView.builder(
-                          padding: EdgeInsets.zero,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: board.width,
-                                mainAxisSpacing: 2,
-                                crossAxisSpacing: 2,
-                              ),
-                          itemCount: board.width * board.height,
-                          itemBuilder: (context, cell) {
-                            final order = _path.indexOf(cell);
-                            final clue = board.neighbors[cell];
-                            final active =
-                                !_won &&
-                                (closable && cell == _path.first ||
-                                    puzzle.canExtend(_path, cell));
-                            final label = clue != null
-                                ? '$clue'
-                                : order >= 0
-                                ? '${order + 1}'
-                                : cell == board.middle
-                                ? '${board.length ~/ 2 + 1}'
-                                : cell == board.end
-                                ? '⚑'
-                                : '';
-                            return OutlinedButton(
-                              key: ValueKey('spatial-snake-$cell'),
-                              onPressed: active ? () => _step(cell) : null,
-                              style: OutlinedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                backgroundColor: order >= 0
-                                    ? theme.primaryContainer
-                                    : theme.surface,
-                                disabledBackgroundColor: order >= 0
-                                    ? widget.mode == SnakeMode.striped &&
-                                              order.isOdd
-                                          ? theme.tertiaryContainer
-                                          : theme.primaryContainer
-                                    : clue == null
-                                    ? theme.surfaceContainerHighest
-                                    : theme.inverseSurface,
-                                disabledForegroundColor: clue == null
-                                    ? theme.onSurface
-                                    : theme.onInverseSurface,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.all(
-                                    Radius.circular(5),
-                                  ),
-                                ),
-                              ),
-                              child: Text(label),
-                            );
-                          },
-                        ),
-                      ),
-                      if (!puzzle.hidden)
-                        Column(
-                          children: [
-                            for (var row = 0; row < board.height; row++)
-                              SizedBox(
-                                height: side,
-                                width: side * .8,
-                                child: Center(
-                                  child: Text(
-                                    '${puzzle.rowCount(_path, row)}/${board.rows[row]}',
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                    ],
+                  SnakeField(
+                    puzzle: puzzle,
+                    path: _path,
+                    side: side,
+                    closable: closable,
+                    onTap: _won ? null : _step,
                   ),
                   const SizedBox(height: 6),
                   Text(

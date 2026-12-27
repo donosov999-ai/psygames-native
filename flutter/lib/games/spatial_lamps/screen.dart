@@ -8,6 +8,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const fourLampsRoute = '/games/spatial-four-lamps';
 const fourLampsLevelKey = 'spatial_four_lamps';
@@ -61,6 +62,202 @@ class FourLampsScreen extends StatefulWidget {
 
   @override
   State<FourLampsScreen> createState() => _FourLampsScreenState();
+}
+
+class FourLampsField extends StatelessWidget {
+  const FourLampsField({
+    super.key,
+    required this.puzzle,
+    required this.minutes,
+    required this.assignment,
+    this.highlight = const {},
+    this.won = false,
+    this.wrong = false,
+    this.toggle,
+    this.wait,
+    this.inspect,
+    this.assign,
+    this.check,
+  });
+
+  final LampPuzzle puzzle;
+  final int minutes;
+  final Map<int, int> assignment;
+  final Set<int> highlight;
+  final bool won, wrong;
+  final ValueChanged<int>? toggle;
+  final VoidCallback? wait, inspect, check;
+  final void Function(int lamp, int source)? assign;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final readings = puzzle.observed;
+    final playing = toggle != null;
+    Widget panel(int i, Widget child) => Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: highlight.contains(i)
+            ? colors.tertiaryContainer
+            : colors.surfaceContainerLow,
+        border: Border.all(
+          color: highlight.contains(i)
+              ? colors.tertiary
+              : colors.outlineVariant,
+        ),
+      ),
+      child: child,
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (playing) ...[
+              Text(L.t('spatialFourLampsRules'), textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+            ],
+            if (readings == null) ...[
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                children: [
+                  for (var i = 0; i < 4; i++)
+                    panel(
+                      i,
+                      FilterChip(
+                        key: ValueKey('lamps-switch-$i'),
+                        label: Text('${i + 1}'),
+                        selected: puzzle.isOn(i),
+                        onSelected: playing ? (_) => toggle!(i) : null,
+                      ),
+                    ),
+                ],
+              ),
+              Text('${L.t('spatialLampMinutes')} $minutes'),
+              if (playing)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    OutlinedButton(
+                      key: const ValueKey('lamps-wait'),
+                      onPressed: wait,
+                      child: Text(L.t('spatialLampWait')),
+                    ),
+                    FilledButton(
+                      key: const ValueKey('lamps-inspect'),
+                      onPressed: inspect,
+                      child: Text(L.t('spatialLampInspect')),
+                    ),
+                  ],
+                ),
+            ] else ...[
+              for (final (i, reading) in readings.indexed)
+                panel(
+                  i,
+                  Row(
+                    children: [
+                      Icon(
+                        reading.on ? Icons.lightbulb : Icons.lightbulb_outline,
+                        color: reading.on
+                            ? colors.tertiary
+                            : colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${'ABCD'[i]} · ${L.t('spatialLampHeat')} ${reading.heat}/4',
+                        ),
+                      ),
+                      if (playing)
+                        DropdownButton<int>(
+                          key: ValueKey('lamps-match-$i'),
+                          value: assignment[i],
+                          hint: const Text('—'),
+                          items: [
+                            for (var s = 0; s < 4; s++)
+                              DropdownMenuItem(
+                                value: s,
+                                child: Text('${s + 1}'),
+                              ),
+                          ],
+                          onChanged: won || !puzzle.canIdentify
+                              ? null
+                              : (s) {
+                                  if (s != null) assign?.call(i, s);
+                                },
+                        )
+                      else
+                        Text(
+                          assignment[i] == null ? '—' : '${assignment[i]! + 1}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                    ],
+                  ),
+                ),
+              if (playing)
+                if (won)
+                  Text(L.t('spatialLampSolved'))
+                else if (!puzzle.canIdentify)
+                  Text(L.t('spatialLampAmbiguous'))
+                else ...[
+                  if (wrong) Text(L.t('spatialLampMismatch')),
+                  FilledButton(
+                    onPressed: assignment.values.toSet().length == 4
+                        ? check
+                        : null,
+                    child: Text(L.t('spatialPuzzleCheck')),
+                  ),
+                ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _lampLesson() {
+  LampPuzzle first() => LampPuzzle(const [1, 3, 0, 2])
+    ..toggle(0)
+    ..toggle(1)
+    ..waitMinute()
+    ..waitMinute();
+  LampPuzzle second() => first()
+    ..toggle(1)
+    ..toggle(2)
+    ..waitMinute();
+  SpatialLessonFrame frame(
+    String text,
+    LampPuzzle puzzle,
+    int minutes,
+    Set<int> highlight, [
+    Map<int, int> matches = const {},
+  ]) => (
+    explanation: text,
+    field: (_, _) => FourLampsField(
+      puzzle: puzzle,
+      minutes: minutes,
+      assignment: matches,
+      highlight: highlight,
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialLampLessonWarm'), first(), 2, {0, 1}),
+    frame(L.t('spatialLampLessonSwitch'), second(), 3, {1, 2}),
+    frame(L.t('spatialLampLessonCompare'), second()..inspect(), 3, {0, 3}),
+    frame(
+      L.t('spatialLampLessonMatch'),
+      second()..inspect(),
+      3,
+      {1, 2},
+      {0: 1, 1: 3, 2: 0, 3: 2},
+    ),
+  ]);
 }
 
 class _FourLampsScreenState extends State<FourLampsScreen> {
@@ -132,109 +329,30 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
     rule: L.t('spatialFourLampsRules'),
     prepare: (_) => _restart(),
     game: _game(context),
+    nativeLesson: _lampLesson,
   );
 
   GameShell _game(BuildContext context) {
-    final readings = _puzzle.observed;
     return GameShell(
       title: L.t('spatialFourLamps'),
       toolbar: _won ? _completion.guestResult(context) : null,
-      field: (context, height) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(L.t('spatialFourLampsRules'), textAlign: TextAlign.center),
-              const SizedBox(height: 10),
-              if (readings == null) ...[
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  children: [
-                    for (var i = 0; i < 4; i++)
-                      FilterChip(
-                        key: ValueKey('lamps-switch-$i'),
-                        label: Text('${i + 1}'),
-                        selected: _puzzle.isOn(i),
-                        onSelected: (_) => _edit(() => _puzzle.toggle(i)),
-                      ),
-                  ],
-                ),
-                Text('${L.t('spatialLampMinutes')} $_minutes'),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  children: [
-                    OutlinedButton(
-                      key: const ValueKey('lamps-wait'),
-                      onPressed: () => _edit(() {
-                        _puzzle.waitMinute();
-                        _minutes++;
-                      }),
-                      child: Text(L.t('spatialLampWait')),
-                    ),
-                    FilledButton(
-                      key: const ValueKey('lamps-inspect'),
-                      onPressed: () => _edit(_puzzle.inspect),
-                      child: Text(L.t('spatialLampInspect')),
-                    ),
-                  ],
-                ),
-              ] else ...[
-                for (var i = 0; i < readings.length; i++)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        readings[i].on
-                            ? Icons.lightbulb
-                            : Icons.lightbulb_outline,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          '${'ABCD'[i]} · ${L.t('spatialLampHeat')} ${readings[i].heat}/4',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      DropdownButton<int>(
-                        key: ValueKey('lamps-match-$i'),
-                        value: _assignment[i],
-                        hint: const Text('—'),
-                        items: [
-                          for (var s = 0; s < 4; s++)
-                            DropdownMenuItem(value: s, child: Text('${s + 1}')),
-                        ],
-                        onChanged: _won || !_puzzle.canIdentify
-                            ? null
-                            : (s) {
-                                if (s == null) return;
-                                _edit(() {
-                                  _assignment[i] = s;
-                                  _wrong = false;
-                                });
-                              },
-                      ),
-                    ],
-                  ),
-                if (_won)
-                  Text(L.t('spatialLampSolved'))
-                else if (!_puzzle.canIdentify)
-                  Text(L.t('spatialLampAmbiguous'))
-                else ...[
-                  if (_wrong) Text(L.t('spatialLampMismatch')),
-                  FilledButton(
-                    onPressed: _assignment.values.toSet().length == 4
-                        ? _submit
-                        : null,
-                    child: Text(L.t('spatialPuzzleCheck')),
-                  ),
-                ],
-              ],
-            ],
-          ),
-        ),
+      field: (_, _) => FourLampsField(
+        puzzle: _puzzle,
+        minutes: _minutes,
+        assignment: _assignment,
+        won: _won,
+        wrong: _wrong,
+        toggle: (i) => _edit(() => _puzzle.toggle(i)),
+        wait: () => _edit(() {
+          _puzzle.waitMinute();
+          _minutes++;
+        }),
+        inspect: () => _edit(_puzzle.inspect),
+        assign: (i, s) => _edit(() {
+          _assignment[i] = s;
+          _wrong = false;
+        }),
+        check: _submit,
       ),
       auxRow: AuxBar(
         children: [

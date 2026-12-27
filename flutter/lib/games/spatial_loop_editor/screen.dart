@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const sectionSnakeRoute = '/games/spatial-section-snake';
 const sectionSnakeKey = 'spatial_section_snake';
@@ -686,6 +687,206 @@ bool solvedLoopEditor(
   }
 }
 
+Widget _loopEditorField(
+  BuildContext context,
+  LoopEditorMode mode,
+  LoopEditorBoard board,
+  double unit,
+  List<int> path,
+  int view, {
+  ValueChanged<int>? onTap,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  final hasSections = mode == LoopEditorMode.sections;
+  final isCube = mode == LoopEditorMode.cube;
+  final isRobot = mode == LoopEditorMode.robots;
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (hasSections)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final size in board.columns)
+              SizedBox(
+                width: unit,
+                child: Text('$size', textAlign: TextAlign.center),
+              ),
+            SizedBox(width: unit * .65),
+          ],
+        ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: unit * board.width,
+            height: unit * board.height,
+            child: GridView.builder(
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: board.width,
+                mainAxisSpacing: 2,
+                crossAxisSpacing: 2,
+              ),
+              itemCount: board.width * board.height,
+              itemBuilder: (context, tile) {
+                final cell =
+                    tile + (isCube ? view * board.width * board.height : 0);
+                final order = path.indexOf(cell);
+                final robot = isRobot
+                    ? board.snapshots[view].indexOf(cell)
+                    : -1;
+                final label = isCube
+                    ? '${board.values[cell]}'
+                    : robot >= 0
+                    ? 'ABCDE'[robot]
+                    : board.guards.contains(cell)
+                    ? '○'
+                    : order >= 0
+                    ? '${order + 1}'
+                    : '';
+                final active =
+                    onTap != null &&
+                    (cell == path.firstOrNull ||
+                        canContinueLoop(mode, board, path, cell));
+                return OutlinedButton(
+                  key: ValueKey('loop-editor-cell-$cell'),
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    backgroundColor: order >= 0
+                        ? theme.primaryContainer
+                        : theme.surface,
+                    disabledBackgroundColor: order >= 0
+                        ? theme.secondaryContainer
+                        : theme.surfaceContainerHighest,
+                    disabledForegroundColor: theme.onSurface,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(6)),
+                    ),
+                  ),
+                  onPressed: active ? () => onTap(cell) : null,
+                  child: Text(label),
+                );
+              },
+            ),
+          ),
+          if (hasSections)
+            Column(
+              children: [
+                for (final size in board.rows)
+                  SizedBox(
+                    width: unit * .65,
+                    height: unit,
+                    child: Center(child: Text('$size')),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+NativeSpatialLesson _loopEditorLesson(LoopEditorMode mode) {
+  const sections = (
+    width: 4,
+    height: 4,
+    depth: 1,
+    target: 0,
+    guards: <int>{},
+    snapshots: <List<int>>[],
+    values: <int>[],
+    rows: [4, 2, 2, 4],
+    columns: [4, 2, 2, 4],
+  );
+  const city = (
+    width: 4,
+    height: 4,
+    depth: 1,
+    target: 0,
+    guards: {1, 7, 8, 14},
+    snapshots: <List<int>>[],
+    values: <int>[],
+    rows: <int>[],
+    columns: <int>[],
+  );
+  const robots = (
+    width: 4,
+    height: 3,
+    depth: 1,
+    target: 0,
+    guards: <int>{},
+    snapshots: [
+      [0, 1, 2, 3, 7],
+      [11, 10, 6, 5, 9],
+    ],
+    values: <int>[],
+    rows: <int>[],
+    columns: <int>[],
+  );
+  const cube = (
+    width: 2,
+    height: 2,
+    depth: 2,
+    target: 4,
+    guards: <int>{},
+    snapshots: <List<int>>[],
+    values: [2, 8, 6, 13, 12, 3, 19, 20],
+    rows: <int>[],
+    columns: <int>[],
+  );
+  final board = switch (mode) {
+    LoopEditorMode.sections => sections,
+    LoopEditorMode.city => city,
+    LoopEditorMode.robots => robots,
+    LoopEditorMode.cube => cube,
+  };
+  SpatialLessonFrame frame(
+    String explanation,
+    List<int> path, [
+    int view = 0,
+  ]) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (mode == LoopEditorMode.robots) Text('${view * 5}'),
+          if (mode == LoopEditorMode.cube)
+            Text('${L.t('spatialCubeLayer')} ${view + 1}'),
+          _loopEditorField(
+            context,
+            mode,
+            board,
+            (side - 36) / (board.width + .7),
+            path,
+            view,
+          ),
+        ],
+      ),
+    ),
+  );
+  return NativeSpatialLesson(switch (mode) {
+    LoopEditorMode.sections => [
+      frame(L.t('spatialSectionsLessonRow'), [0, 1, 2, 3]),
+      frame(L.t('spatialSectionsLessonCorner'), [0, 1, 2, 3, 7, 11, 15]),
+    ],
+    LoopEditorMode.city => [
+      frame(L.t('spatialCityLessonFirst'), [0, 1, 2, 3]),
+      frame(L.t('spatialCityLessonSecond'), [0, 1, 2, 3, 7]),
+    ],
+    LoopEditorMode.robots => [
+      frame(L.t('spatialRobotLoopLessonStart'), [0, 1, 2, 3, 7, 11]),
+      frame(L.t('spatialRobotLoopLessonFive'), [0, 1, 2, 3, 7, 11], 1),
+    ],
+    LoopEditorMode.cube => [
+      frame(L.t('spatialCubeLoopLessonNeighbor'), [0, 1]),
+      frame(L.t('spatialCubeLoopLessonLayer'), [0, 1, 5], 1),
+    ],
+  });
+}
+
 class LoopEditorScreen extends StatefulWidget {
   const LoopEditorScreen({super.key, required this.state, required this.mode});
   final SharedState state;
@@ -764,6 +965,7 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
     ready: _index != null,
     rule: widget.mode.description,
     prepare: (level) => _restart(level - 1),
+    nativeLesson: () => _loopEditorLesson(widget.mode),
     game: _game(context),
   );
 
@@ -788,7 +990,6 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.max(
@@ -834,97 +1035,14 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
                         ],
                       ),
                     const SizedBox(height: 5),
-                    if (hasSections)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final size in board.columns)
-                            SizedBox(
-                              width: unit,
-                              child: Text('$size', textAlign: TextAlign.center),
-                            ),
-                          SizedBox(width: unit * .65),
-                        ],
-                      ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: unit * board.width,
-                          height: unit * board.height,
-                          child: GridView.builder(
-                            padding: EdgeInsets.zero,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: board.width,
-                                  mainAxisSpacing: 2,
-                                  crossAxisSpacing: 2,
-                                ),
-                            itemCount: board.width * board.height,
-                            itemBuilder: (context, tile) {
-                              final cell =
-                                  tile +
-                                  (isCube
-                                      ? _view * board.width * board.height
-                                      : 0);
-                              final order = _path.indexOf(cell);
-                              final robot = isRobot
-                                  ? board.snapshots[_view].indexOf(cell)
-                                  : -1;
-                              final label = isCube
-                                  ? '${board.values[cell]}'
-                                  : robot >= 0
-                                  ? 'ABCDE'[robot]
-                                  : board.guards.contains(cell)
-                                  ? '○'
-                                  : order >= 0
-                                  ? '${order + 1}'
-                                  : '';
-                              final active =
-                                  !_won &&
-                                  (cell == _path.firstOrNull ||
-                                      canContinueLoop(
-                                        widget.mode,
-                                        board,
-                                        _path,
-                                        cell,
-                                      ));
-                              return OutlinedButton(
-                                key: ValueKey('loop-editor-cell-$cell'),
-                                style: OutlinedButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  backgroundColor: order >= 0
-                                      ? theme.primaryContainer
-                                      : theme.surface,
-                                  disabledBackgroundColor: order >= 0
-                                      ? theme.secondaryContainer
-                                      : theme.surfaceContainerHighest,
-                                  disabledForegroundColor: theme.onSurface,
-                                  shape: const RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.all(
-                                      Radius.circular(6),
-                                    ),
-                                  ),
-                                ),
-                                onPressed: active ? () => _tap(cell) : null,
-                                child: Text(label),
-                              );
-                            },
-                          ),
-                        ),
-                        if (hasSections)
-                          Column(
-                            children: [
-                              for (final size in board.rows)
-                                SizedBox(
-                                  width: unit * .65,
-                                  height: unit,
-                                  child: Center(child: Text('$size')),
-                                ),
-                            ],
-                          ),
-                      ],
+                    _loopEditorField(
+                      context,
+                      widget.mode,
+                      board,
+                      unit,
+                      _path,
+                      _view,
+                      onTap: _won ? null : _tap,
                     ),
                     const SizedBox(height: 5),
                     Text(

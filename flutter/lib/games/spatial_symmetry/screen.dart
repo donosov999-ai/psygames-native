@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const symmetricLineRoute = '/games/spatial-symmetric-line';
 const symmetricLineKey = 'spatial_symmetric_line';
@@ -140,6 +141,69 @@ bool symmetricLineSolved(SymmetryBoard board, List<int> path) {
   return false;
 }
 
+Widget _symmetryField(
+  BuildContext context,
+  SymmetryBoard board,
+  double unit,
+  List<int> path, {
+  ValueChanged<int>? onTap,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  return SizedBox(
+    width: unit * board.width,
+    height: unit * board.height,
+    child: CustomPaint(
+      painter: _SegmentsPainter(board, [...path], unit, theme),
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: board.width,
+        ),
+        itemCount: board.width * board.height,
+        itemBuilder: (context, point) {
+          final active = onTap != null && canAppendSymmetry(board, path, point);
+          final given = board.joints.contains(point);
+          return InkResponse(
+            key: ValueKey('symmetry-point-$point'),
+            onTap: active ? () => onTap(point) : null,
+            child: Center(
+              child: Container(
+                width: unit * (given ? .44 : .2),
+                height: unit * (given ? .44 : .2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: path.contains(point)
+                      ? theme.primary
+                      : given
+                      ? theme.onSurface
+                      : active
+                      ? theme.outline
+                      : theme.outlineVariant,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+NativeSpatialLesson _symmetryLesson() {
+  const board = (width: 7, height: 5, joints: {8, 12, 29, 33});
+  SpatialLessonFrame frame(String explanation, List<int> path) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: _symmetryField(context, board, (side - 12) / board.width, path),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialSymmetryLessonJoint'), [29, 8, 12]),
+    frame(L.t('spatialSymmetryLessonMirror'), [29, 8, 12, 33]),
+  ]);
+}
+
 class SymmetricLineScreen extends StatefulWidget {
   const SymmetricLineScreen({super.key, required this.state});
   final SharedState state;
@@ -204,6 +268,7 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialSymmetricRules'),
+    nativeLesson: _symmetryLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -226,7 +291,6 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = symmetryBoards[index];
-        final theme = Theme.of(context).colorScheme;
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.max(
@@ -248,50 +312,12 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    width: unit * board.width,
-                    height: unit * board.height,
-                    child: CustomPaint(
-                      painter: _SegmentsPainter(
-                        board,
-                        _won ? [..._path, _path.first] : List.of(_path),
-                        unit,
-                        theme,
-                      ),
-                      child: GridView.builder(
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: board.width,
-                        ),
-                        itemCount: board.width * board.height,
-                        itemBuilder: (context, point) {
-                          final active =
-                              !_won && canAppendSymmetry(board, _path, point);
-                          final given = board.joints.contains(point);
-                          return InkResponse(
-                            key: ValueKey('symmetry-point-$point'),
-                            onTap: active ? () => _tap(point) : null,
-                            child: Center(
-                              child: Container(
-                                width: unit * (given ? .44 : .2),
-                                height: unit * (given ? .44 : .2),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _path.contains(point)
-                                      ? theme.primary
-                                      : given
-                                      ? theme.onSurface
-                                      : active
-                                      ? theme.outline
-                                      : theme.outlineVariant,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
+                  _symmetryField(
+                    context,
+                    board,
+                    unit,
+                    _won ? [..._path, _path.first] : _path,
+                    onTap: _won ? null : _tap,
                   ),
                   const SizedBox(height: 5),
                   Text(

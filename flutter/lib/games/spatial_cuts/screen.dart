@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import 'grid_cuts.dart';
 
 const fewestCutsRoute = '/games/spatial-fewest-cuts';
@@ -26,6 +27,198 @@ class GridCutScreen extends StatefulWidget {
 
   @override
   State<GridCutScreen> createState() => _GridCutScreenState();
+}
+
+class GridCutField extends StatelessWidget {
+  const GridCutField({
+    super.key,
+    required this.board,
+    required this.cuts,
+    required this.unit,
+    this.corners = false,
+    this.selected,
+    this.onPick,
+  });
+  final GridCutBoard board;
+  final Set<CutEdge> cuts;
+  final double unit;
+  final bool corners;
+  final int? selected;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    final colors = [
+      theme.primaryContainer,
+      theme.secondaryContainer,
+      theme.tertiaryContainer,
+      theme.errorContainer,
+    ];
+    final regions = {
+      for (final (i, cells) in cutRegions(board, cuts).indexed)
+        for (final cell in cells) cell: i,
+    };
+    String clue(LineClue pair) => '${pair.$1}/${pair.$2}';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (corners)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final pair in board.columns)
+                SizedBox(
+                  width: unit,
+                  child: Text(clue(pair), textAlign: TextAlign.center),
+                ),
+              SizedBox(width: unit * .9),
+            ],
+          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: unit * board.width,
+              height: unit * board.height,
+              child: GridView.builder(
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: board.width,
+                ),
+                itemCount: board.width * board.height,
+                itemBuilder: (_, cell) {
+                  if (!board.cells.contains(cell))
+                    return const SizedBox.shrink();
+                  BorderSide edge(int other, bool outer) {
+                    final cut = !outer && cuts.contains(cutEdge(cell, other));
+                    return BorderSide(
+                      color: cut
+                          ? theme.tertiary
+                          : outer || !board.cells.contains(other)
+                          ? theme.onSurface
+                          : theme.outlineVariant,
+                      width: cut ? 2.5 : .5,
+                    );
+                  }
+
+                  return Material(
+                    color: selected == cell
+                        ? theme.inversePrimary
+                        : colors[regions[cell]! % colors.length],
+                    child: InkWell(
+                      key: ValueKey('spatial-cut-$cell'),
+                      onTap: onPick == null ? null : () => onPick!(cell),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: edge(cell - 1, cell % board.width == 0),
+                            right: edge(
+                              cell + 1,
+                              cell % board.width == board.width - 1,
+                            ),
+                            top: edge(cell - board.width, cell < board.width),
+                            bottom: edge(
+                              cell + board.width,
+                              cell >= board.width * (board.height - 1),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (corners)
+              Column(
+                children: [
+                  for (final pair in board.rows)
+                    SizedBox(
+                      height: unit,
+                      width: unit * .9,
+                      child: Center(child: Text(clue(pair))),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+NativeSpatialLesson _gridCutLesson(GridCutMode mode) {
+  const fewest = (
+    width: 4,
+    height: 3,
+    target: 2,
+    cells: {0, 1, 4, 5, 6, 10},
+    rows: <LineClue>[],
+    columns: <LineClue>[],
+  );
+  const ten = (
+    width: 5,
+    height: 2,
+    target: 10,
+    cells: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
+    rows: <LineClue>[],
+    columns: <LineClue>[],
+  );
+  const corners = (
+    width: 2,
+    height: 2,
+    target: 2,
+    cells: {0, 1, 2, 3},
+    rows: [(2, 10), (1, 6)],
+    columns: [(2, 10), (1, 6)],
+  );
+  final board = switch (mode) {
+    GridCutMode.fewest => fewest,
+    GridCutMode.ten => ten,
+    GridCutMode.corners => corners,
+  };
+  final across = {for (var x = 0; x < 5; x++) (x, x + 5)};
+  SpatialLessonFrame frame(
+    String explanation,
+    Set<CutEdge> cuts, [
+    int? focus,
+  ]) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: GridCutField(
+        board: board,
+        cuts: cuts,
+        unit:
+            side /
+            math.max(
+              board.width + (mode == GridCutMode.corners ? 1 : 0),
+              board.height + 1,
+            ),
+        corners: mode == GridCutMode.corners,
+        selected: focus,
+      ),
+    ),
+  );
+  return NativeSpatialLesson(switch (mode) {
+    GridCutMode.fewest => [
+      frame(L.t('spatialCutLessonPartial'), const {(1, 5)}, 4),
+      frame(L.t('spatialCutLessonCongruent'), const {(1, 5), (4, 5)}),
+    ],
+    GridCutMode.ten => [
+      frame(L.t('spatialTenLessonRows'), across),
+      frame(L.t('spatialTenLessonSingles'), {
+        ...across,
+        for (var row = 0; row < 2; row++)
+          for (var x = 0; x < 4; x++) (row * 5 + x, row * 5 + x + 1),
+      }),
+    ],
+    GridCutMode.corners => [
+      frame(L.t('spatialCornerLessonIsolate'), const {(0, 1)}, 0),
+      frame(L.t('spatialCornerLessonCount'), const {(0, 1), (0, 2)}),
+    ],
+  });
 }
 
 class _GridCutScreenState extends State<GridCutScreen> {
@@ -121,6 +314,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
     rule: _rules,
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: () => _gridCutLesson(widget.mode),
   );
 
   GameShell _game(BuildContext context) {
@@ -146,13 +340,6 @@ class _GridCutScreenState extends State<GridCutScreen> {
           for (final (i, cells) in cutRegions(board, _cuts).indexed)
             for (final cell in cells) cell: i,
         };
-        final theme = Theme.of(context).colorScheme;
-        final colors = [
-          theme.primaryContainer,
-          theme.secondaryContainer,
-          theme.tertiaryContainer,
-          theme.errorContainer,
-        ];
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.max(
@@ -171,98 +358,13 @@ class _GridCutScreenState extends State<GridCutScreen> {
                     child: Text(_rules, textAlign: TextAlign.center),
                   ),
                   const SizedBox(height: 6),
-                  if (corners)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (pieces, angles) in board.columns)
-                          SizedBox(
-                            width: unit,
-                            child: Text(
-                              '$pieces/$angles',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        SizedBox(width: unit * .9),
-                      ],
-                    ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: unit * board.width,
-                        height: unit * board.height,
-                        child: GridView.builder(
-                          padding: EdgeInsets.zero,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: board.width,
-                              ),
-                          itemCount: board.width * board.height,
-                          itemBuilder: (context, cell) {
-                            if (!board.cells.contains(cell)) {
-                              return const SizedBox.shrink();
-                            }
-                            BorderSide edge(int next, bool outer) {
-                              final cut =
-                                  !outer && _cuts.contains(cutEdge(cell, next));
-                              return BorderSide(
-                                color:
-                                    cut || outer || !board.cells.contains(next)
-                                    ? theme.onSurface
-                                    : theme.outlineVariant,
-                                width: cut ? 2.5 : .5,
-                              );
-                            }
-
-                            return Material(
-                              color: _selected == cell
-                                  ? theme.inversePrimary
-                                  : colors[region[cell]! % colors.length],
-                              child: InkWell(
-                                key: ValueKey('spatial-cut-$cell'),
-                                onTap: _won ? null : () => _pick(cell),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      left: edge(
-                                        cell - 1,
-                                        cell % board.width == 0,
-                                      ),
-                                      right: edge(
-                                        cell + 1,
-                                        cell % board.width == board.width - 1,
-                                      ),
-                                      top: edge(
-                                        cell - board.width,
-                                        cell < board.width,
-                                      ),
-                                      bottom: edge(
-                                        cell + board.width,
-                                        cell >=
-                                            board.width * (board.height - 1),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      if (corners)
-                        Column(
-                          children: [
-                            for (final (pieces, angles) in board.rows)
-                              SizedBox(
-                                height: unit,
-                                width: unit * .9,
-                                child: Center(child: Text('$pieces/$angles')),
-                              ),
-                          ],
-                        ),
-                    ],
+                  GridCutField(
+                    board: board,
+                    cuts: _cuts,
+                    unit: unit,
+                    corners: corners,
+                    selected: _selected,
+                    onPick: _won ? null : _pick,
                   ),
                   const SizedBox(height: 6),
                   Text(

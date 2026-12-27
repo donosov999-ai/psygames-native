@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../mental_rotation/cube_faces.dart';
 import '../mental_rotation/geometry.dart' as geometry;
 
@@ -143,6 +144,156 @@ class CubeRouteScreen extends StatefulWidget {
   State<CubeRouteScreen> createState() => _CubeRouteScreenState();
 }
 
+class CubeRouteField extends StatelessWidget {
+  const CubeRouteField({
+    super.key,
+    required this.puzzle,
+    required this.current,
+    required this.side,
+    this.focus,
+    this.onRoll,
+  });
+
+  final CubeRoutePuzzle puzzle;
+  final CubeRouteStep current;
+  final double side;
+  final int? focus;
+  final ValueChanged<CubeRouteStep>? onRoll;
+
+  @override
+  Widget build(BuildContext context) {
+    final board = puzzle.board, theme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: board.width * side,
+      height: board.height * side,
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: board.width,
+          crossAxisSpacing: 3,
+          mainAxisSpacing: 3,
+        ),
+        itemCount: board.width * board.height,
+        itemBuilder: (_, cell) {
+          final here = cell == current.cell;
+          final visited = (current.visited & (1 << cell)) != 0;
+          final next = puzzle.move(current, cell);
+          final clue = board.clues[cell];
+          return OutlinedButton(
+            key: ValueKey('cube-route-$cell'),
+            onPressed: next == null || onRoll == null
+                ? null
+                : () => onRoll!(next),
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              disabledBackgroundColor: here
+                  ? theme.primary
+                  : visited
+                  ? theme.secondaryContainer
+                  : cell == focus
+                  ? theme.tertiaryContainer
+                  : theme.surface,
+              backgroundColor: theme.primaryContainer,
+              disabledForegroundColor: theme.onSurface,
+              side: BorderSide(
+                color: cell == focus
+                    ? theme.tertiary
+                    : next != null || cell == puzzle.end
+                    ? theme.primary
+                    : theme.outlineVariant,
+                width: cell == focus ? 3 : 1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: here
+                ? Icon(
+                    Icons.view_in_ar,
+                    color: theme.onPrimary,
+                    size: side * .5,
+                  )
+                : cell == puzzle.end
+                ? Icon(Icons.flag_rounded, size: side * .4)
+                : clue == '.'
+                ? const SizedBox.shrink()
+                : puzzle.mode == CubeRouteMode.dots
+                ? Icon(Icons.circle, size: side * .22)
+                : Text(
+                    clue,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _cubeLesson(CubeRouteMode mode) {
+  final dots = mode == CubeRouteMode.dots;
+  const empty = (width: 3, height: 3, clues: '.........');
+  final emptyPuzzle = CubeRoutePuzzle(mode, empty);
+  final legalCell = dots ? 7 : 1;
+  const otherCell = 3;
+  final start = emptyPuzzle.start;
+  final legal = emptyPuzzle.move(start, legalCell)!;
+  final other = emptyPuzzle.move(start, otherCell)!;
+  final top = legal.faces[CubeFace.up]!.index + 1;
+  final wrongTop = other.faces[CubeFace.up]!.index + 1;
+  final clues = List.filled(9, '.')
+    ..[otherCell] = dots ? '1' : '${wrongTop % 6 + 1}';
+  if (!dots) clues[legalCell] = '$top';
+  final puzzle = CubeRoutePuzzle(mode, (
+    width: 3,
+    height: 3,
+    clues: clues.join(),
+  ));
+  SpatialLessonFrame frame(
+    String explanation,
+    CubeRouteStep current,
+    int focus,
+  ) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${L.t('cubeRouteTop')} ${current.faces[CubeFace.up]!.index + 1}',
+          ),
+          CubeRouteField(
+            puzzle: puzzle,
+            current: current,
+            side: (side - 42) / 3,
+            focus: focus,
+          ),
+        ],
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(
+      dots
+          ? L.f('spatialCubeDotReject', {'top': '$wrongTop'})
+          : L.f('spatialCubeNumberReject', {
+              'top': '$wrongTop',
+              'clue': clues[otherCell],
+            }),
+      start,
+      otherCell,
+    ),
+    frame(
+      dots
+          ? L.f('spatialCubeDotAccept', {'top': '$top'})
+          : L.f('spatialCubeNumberAccept', {'top': '$top'}),
+      puzzle.move(start, legalCell)!,
+      legalCell,
+    ),
+  ]);
+}
+
 class _CubeRouteScreenState extends State<CubeRouteScreen> {
   List<CubeRouteBoard> get _boards =>
       widget.mode == CubeRouteMode.dots ? markedCubeBoards : numberedCubeBoards;
@@ -194,6 +345,7 @@ class _CubeRouteScreenState extends State<CubeRouteScreen> {
     rule: widget.mode.rules,
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: () => _cubeLesson(widget.mode),
   );
 
   GameShell _game(BuildContext context) {
@@ -212,7 +364,6 @@ class _CubeRouteScreenState extends State<CubeRouteScreen> {
           : null,
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
-        final theme = Theme.of(context).colorScheme;
         final puzzle = _puzzle;
         final board = puzzle.board;
         final current = _steps.last;
@@ -239,71 +390,11 @@ class _CubeRouteScreenState extends State<CubeRouteScreen> {
                     '${_steps.length}/${board.width * board.height}',
                   ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    width: board.width * side,
-                    height: board.height * side,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: board.width,
-                        crossAxisSpacing: 3,
-                        mainAxisSpacing: 3,
-                      ),
-                      itemCount: board.width * board.height,
-                      itemBuilder: (context, cell) {
-                        final here = cell == current.cell;
-                        final visited = (current.visited & (1 << cell)) != 0;
-                        final next = puzzle.move(current, cell);
-                        final clue = board.clues[cell];
-                        final marker = clue == '.'
-                            ? ''
-                            : widget.mode == CubeRouteMode.dots
-                            ? '●'
-                            : clue;
-                        final label = cell == puzzle.end ? '$marker⚑' : marker;
-                        return OutlinedButton(
-                          key: ValueKey('cube-route-$cell'),
-                          onPressed: next == null ? null : () => _play(next),
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            disabledBackgroundColor: here
-                                ? theme.primary
-                                : visited
-                                ? theme.secondaryContainer
-                                : theme.surface,
-                            backgroundColor: theme.primaryContainer,
-                            side: BorderSide(
-                              color: next != null || cell == puzzle.end
-                                  ? theme.primary
-                                  : theme.outlineVariant,
-                            ),
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(6),
-                              ),
-                            ),
-                          ),
-                          child: here
-                              ? Icon(
-                                  Icons.view_in_ar,
-                                  color: theme.onPrimary,
-                                  size: side * .55,
-                                )
-                              : Text(
-                                  label,
-                                  style: TextStyle(
-                                    color: visited
-                                        ? theme.onSecondaryContainer
-                                        : next != null
-                                        ? theme.onPrimaryContainer
-                                        : theme.onSurface,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        );
-                      },
-                    ),
+                  CubeRouteField(
+                    puzzle: puzzle,
+                    current: current,
+                    side: side,
+                    onRoll: _play,
                   ),
                   const SizedBox(height: 6),
                   Text('${L.t('level')} ${_index + 1}/${_boards.length}'),

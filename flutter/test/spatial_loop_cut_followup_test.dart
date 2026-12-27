@@ -352,6 +352,7 @@ Future<void> _mount(WidgetTester tester, String route) async {
   final state = await SharedState.open();
   await tester.pumpWidget(MaterialApp(home: HybridApp.native[route]!(state)));
   await tester.pumpAndSettle();
+  await _tap(tester, 'game-start');
 }
 
 Future<void> _tap(WidgetTester tester, String key) async {

@@ -23,7 +23,7 @@ void main() {
     await tap(t, 'game-start');
     await until(t, find.byKey(const Key('diogen-command-1')));
     await tap(t, 'diogen-command-1');
-    final robot = find.text('●');
+    final robot = find.byIcon(Icons.smart_toy_outlined);
     final start = t.getCenter(robot);
     await tap(t, 'diogen-robot-run');
     final release = holdGame();

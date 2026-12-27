@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const hexCycleRoute = '/games/navigator-hex-cycle';
 const hexRallyRoute = '/games/navigator-hex-rally';
@@ -454,6 +455,158 @@ class HexRoutePuzzle {
   }
 }
 
+Widget _hexRouteField(
+  BuildContext context,
+  HexBoard board,
+  double unit,
+  HexStep? step,
+  Map<int, HexStep> options,
+  bool rally, {
+  ValueChanged<HexStep>? onPlay,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  const rowSpacing = .87;
+  final columns = board.width + (board.height - 1) / 2;
+  final rows = 1 + (board.height - 1) * rowSpacing;
+  return SizedBox(
+    width: unit * columns,
+    height: unit * rows,
+    child: Stack(
+      children: [
+        for (var cell = 0; cell < board.width * board.height; cell++)
+          Positioned(
+            left: unit * (cell % board.width + (cell ~/ board.width) / 2),
+            top: unit * (cell ~/ board.width) * rowSpacing,
+            width: unit,
+            height: unit,
+            child: _hexRouteTile(
+              theme,
+              board,
+              step,
+              cell,
+              options[cell],
+              rally,
+              onPlay,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+Widget _hexRouteTile(
+  ColorScheme theme,
+  HexBoard board,
+  HexStep? step,
+  int cell,
+  HexStep? option,
+  bool rally,
+  ValueChanged<HexStep>? onPlay,
+) {
+  final here = cell == step?.cell;
+  final wall = board.walls.contains(cell);
+  final gate = board.gates.indexOf(cell);
+  final visited = step?.visited.contains(cell) ?? false;
+  final label = gate >= 0
+      ? '${gate + 1}'
+      : cell == board.end
+      ? '⚑'
+      : '';
+  return Padding(
+    padding: const EdgeInsets.all(2),
+    child: ClipPath(
+      clipper: const _HexClip(),
+      child: Material(
+        color: here
+            ? theme.primary
+            : wall
+            ? theme.onSurfaceVariant
+            : option != null
+            ? theme.primaryContainer
+            : visited
+            ? theme.secondaryContainer
+            : theme.surfaceContainerHighest,
+        child: InkWell(
+          key: ValueKey('hex-route-$cell'),
+          onTap: option == null || onPlay == null ? null : () => onPlay(option),
+          child: Center(
+            child: here
+                ? Icon(
+                    rally ? Icons.directions_car : Icons.place,
+                    color: theme.onPrimary,
+                    size: 18,
+                  )
+                : Text(
+                    label,
+                    style: TextStyle(
+                      color: option != null
+                          ? theme.onPrimaryContainer
+                          : theme.onSurface,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+NativeSpatialLesson _hexRouteLesson(HexRouteMode mode) {
+  const cycle = (
+    width: 5,
+    height: 3,
+    target: 8,
+    walls: <int>{},
+    start: -1,
+    end: -1,
+    gates: <int>[],
+  );
+  const race = (
+    width: 6,
+    height: 5,
+    target: 5,
+    walls: <int>{},
+    start: 0,
+    end: 29,
+    gates: [4, 23],
+  );
+  final rally = mode == HexRouteMode.rally;
+  final board = rally ? race : cycle;
+  final puzzle = HexRoutePuzzle(mode, board);
+  HexStep go(HexStep step, int cell) =>
+      puzzle.options(step).firstWhere((next) => next.cell == cell);
+  final start = puzzle.start(0);
+  final first = go(start, rally ? 2 : 1);
+  final second = go(first, rally ? 5 : 11);
+  SpatialLessonFrame frame(String explanation, HexStep step) => (
+    explanation: explanation,
+    field: (context, side) {
+      final unit = (side - 10) / (board.width + (board.height - 1) / 2);
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (rally) Text('${L.t('navigatorHexSpeed')} ${step.speed}'),
+            _hexRouteField(context, board, unit, step, {}, rally),
+          ],
+        ),
+      );
+    },
+  );
+  return NativeSpatialLesson(
+    rally
+        ? [
+            frame(L.t('spatialHexRallyLessonStraight'), second),
+            frame(L.t('spatialHexRallyLessonTurn'), go(second, 23)),
+          ]
+        : [
+            frame(L.t('spatialHexCycleLessonOne'), first),
+            frame(L.t('spatialHexCycleLessonTwo'), second),
+          ],
+  );
+}
+
 class HexRouteScreen extends StatefulWidget {
   const HexRouteScreen({super.key, required this.state, required this.mode});
   final SharedState state;
@@ -514,6 +667,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
         ? L.t('navigatorHexRallyRules')
         : L.t('navigatorHexCycleRules'),
     prepare: (level) => _start(level - 1),
+    nativeLesson: () => _hexRouteLesson(widget.mode),
     game: _game(context),
   );
 
@@ -536,7 +690,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final puzzle = _puzzle;
         final board = puzzle.board;
-        final theme = Theme.of(context).colorScheme;
+
         final options = <int, HexStep>{};
         if (step == null) {
           for (var cell = 0; cell < board.width * board.height; cell++) {
@@ -589,34 +743,14 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
                           : '${L.t('navigatorJumpSumsNext')} ${step.moves % 3 + 1}',
                     ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    width: unit * columns,
-                    height: unit * rows,
-                    child: Stack(
-                      children: [
-                        for (
-                          var cell = 0;
-                          cell < board.width * board.height;
-                          cell++
-                        )
-                          Positioned(
-                            left:
-                                unit *
-                                (cell % board.width +
-                                    (cell ~/ board.width) / 2),
-                            top: unit * (cell ~/ board.width) * rowSpacing,
-                            width: unit,
-                            height: unit,
-                            child: _tile(
-                              theme,
-                              board,
-                              step,
-                              cell,
-                              options[cell],
-                            ),
-                          ),
-                      ],
-                    ),
+                  _hexRouteField(
+                    context,
+                    board,
+                    unit,
+                    step,
+                    options,
+                    _rally,
+                    onPlay: _play,
                   ),
                   if (_settled)
                     TextButton(
@@ -653,62 +787,6 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
               ],
             )
           : null,
-    );
-  }
-
-  Widget _tile(
-    ColorScheme theme,
-    HexBoard board,
-    HexStep? step,
-    int cell,
-    HexStep? option,
-  ) {
-    final here = cell == step?.cell;
-    final wall = board.walls.contains(cell);
-    final gate = board.gates.indexOf(cell);
-    final visited = step?.visited.contains(cell) ?? false;
-    final label = gate >= 0
-        ? '${gate + 1}'
-        : cell == board.end
-        ? '⚑'
-        : '';
-    return Padding(
-      padding: const EdgeInsets.all(2),
-      child: ClipPath(
-        clipper: const _HexClip(),
-        child: Material(
-          color: here
-              ? theme.primary
-              : wall
-              ? theme.onSurfaceVariant
-              : option != null
-              ? theme.primaryContainer
-              : visited
-              ? theme.secondaryContainer
-              : theme.surfaceContainerHighest,
-          child: InkWell(
-            key: ValueKey('hex-route-$cell'),
-            onTap: option == null ? null : () => _play(option),
-            child: Center(
-              child: here
-                  ? Icon(
-                      _rally ? Icons.directions_car : Icons.place,
-                      color: theme.onPrimary,
-                      size: 18,
-                    )
-                  : Text(
-                      label,
-                      style: TextStyle(
-                        color: option != null
-                            ? theme.onPrimaryContainer
-                            : theme.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

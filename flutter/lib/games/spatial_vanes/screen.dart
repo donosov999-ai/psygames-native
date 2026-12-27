@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const weatherVanesRoute = '/games/spatial-weather-vanes';
@@ -40,7 +41,6 @@ const windVectors = [
   (-1, 0),
   (-1, -1),
 ];
-const _glyphs = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 
 List<FanPosition> vaneFans(VaneBoard board) => [
   for (var x = 0; x < board.width; x++) (x, -1),
@@ -57,13 +57,13 @@ List<int> fanDirections(VaneBoard board, FanPosition fan) => [
     if (_inside(board, fan.$1 + dx, fan.$2 + dy)) index,
 ];
 
-String vaneReadings(VaneBoard board, List<int> directions) {
+List<List<int>>? vaneVotes(VaneBoard board, List<int> directions) {
   final fans = vaneFans(board);
-  if (fans.length != directions.length) return '';
+  if (fans.length != directions.length) return null;
   final votes = List.generate(board.width * board.height, (_) => [0, 0, 0, 0]);
   for (final (i, fan) in fans.indexed) {
     final direction = directions[i];
-    if (!fanDirections(board, fan).contains(direction)) return '';
+    if (!fanDirections(board, fan).contains(direction)) return null;
     final (dx, dy) = windVectors[direction];
     var (x, y) = fan;
     x += dx;
@@ -76,6 +76,12 @@ String vaneReadings(VaneBoard board, List<int> directions) {
       y += dy;
     }
   }
+  return votes;
+}
+
+String vaneReadings(VaneBoard board, List<int> directions) {
+  final votes = vaneVotes(board, directions);
+  if (votes == null) return '';
   final result = StringBuffer();
   for (final row in votes) {
     final best = row.reduce(math.max);
@@ -95,6 +101,124 @@ class WeatherVanesScreen extends StatefulWidget {
 
   @override
   State<WeatherVanesScreen> createState() => _WeatherVanesScreenState();
+}
+
+class WeatherVanesField extends StatelessWidget {
+  const WeatherVanesField({
+    super.key,
+    required this.board,
+    required this.directions,
+    required this.unit,
+    this.actual,
+    this.focusFan,
+    this.focusCell,
+    this.change,
+  });
+
+  final VaneBoard board;
+  final List<int> directions;
+  final double unit;
+  final String? actual;
+  final int? focusFan, focusCell;
+  final void Function(int, FanPosition)? change;
+
+  @override
+  Widget build(BuildContext context) {
+    final fans = {for (final (i, point) in vaneFans(board).indexed) point: i};
+    final color = Theme.of(context).colorScheme;
+    final cols = board.width + 2, rows = board.height + 2;
+    return SizedBox(
+      width: cols * unit,
+      height: rows * unit,
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: 2,
+          crossAxisSpacing: 2,
+        ),
+        itemCount: cols * rows,
+        itemBuilder: (_, tile) {
+          final x = tile % cols - 1, y = tile ~/ cols - 1;
+          final fan = fans[(x, y)];
+          if (fan != null) {
+            return OutlinedButton(
+              key: ValueKey('spatial-fan-$fan'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: color.primaryContainer,
+                disabledBackgroundColor: fan == focusFan
+                    ? color.tertiaryContainer
+                    : color.primaryContainer,
+                disabledForegroundColor: color.onPrimaryContainer,
+                side: fan == focusFan
+                    ? BorderSide(color: color.tertiary, width: 2)
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: change == null ? null : () => change!(fan, (x, y)),
+              child: Transform.rotate(
+                angle: directions[fan] * math.pi / 4,
+                child: Icon(Icons.arrow_upward_rounded, size: unit * .46),
+              ),
+            );
+          }
+          if (!_inside(board, x, y)) return const SizedBox.shrink();
+          final cell = y * board.width + x, clue = board.clues[cell];
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: cell == focusCell
+                  ? color.tertiaryContainer
+                  : actual != null && actual![cell] != clue
+                  ? color.errorContainer
+                  : color.surfaceContainerHighest,
+              border: cell == focusCell
+                  ? Border.all(color: color.tertiary, width: 2)
+                  : null,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Center(child: Text(clue)),
+          );
+        },
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _vaneLesson() {
+  const board = (width: 2, height: 2, clues: '····');
+  const target = 1;
+  final before = [
+    for (final fan in vaneFans(board)) fanDirections(board, fan).first,
+  ]..[0] = 4;
+  final after = [...before]..[0] = 3;
+  final oldVotes = vaneVotes(board, before)![target];
+  final newVotes = vaneVotes(board, after)![target];
+  SpatialLessonFrame frame(String explanation, List<int> directions) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: WeatherVanesField(
+        board: board,
+        directions: directions,
+        unit: side / 4,
+        focusFan: 0,
+        focusCell: target,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialVaneLessonBefore'), before),
+    frame(
+      L.f('spatialVaneLessonAfter', {
+        'east': '${oldVotes[1]} → ${newVotes[1]}',
+        'south': '${oldVotes[2]} → ${newVotes[2]}',
+      }),
+      after,
+    ),
+  ]);
 }
 
 class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
@@ -178,6 +302,7 @@ class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
     rule: L.t('spatialWeatherVanesRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _vaneLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -199,8 +324,6 @@ class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = vaneBoards[index];
-        final fans = {for (final (i, p) in vaneFans(board).indexed) p: i};
-        final theme = Theme.of(context).colorScheme;
         final actual = _wrong ? vaneReadings(board, _directions) : null;
         final columns = board.width + 2, rows = board.height + 2;
         return LayoutBuilder(
@@ -225,52 +348,12 @@ class _WeatherVanesScreenState extends State<WeatherVanesScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    SizedBox(
-                      width: columns * unit,
-                      height: rows * unit,
-                      child: GridView.builder(
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
-                          mainAxisSpacing: 2,
-                          crossAxisSpacing: 2,
-                        ),
-                        itemCount: columns * rows,
-                        itemBuilder: (context, tile) {
-                          final x = tile % columns - 1, y = tile ~/ columns - 1;
-                          final fan = fans[(x, y)];
-                          if (fan != null) {
-                            return OutlinedButton(
-                              key: ValueKey('spatial-fan-$fan'),
-                              style: OutlinedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                backgroundColor: theme.primaryContainer,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.all(
-                                    Radius.circular(4),
-                                  ),
-                                ),
-                              ),
-                              onPressed: _won
-                                  ? null
-                                  : () => _cycle(board, fan, (x, y)),
-                              child: Text(_glyphs[_directions[fan]]),
-                            );
-                          }
-                          if (!_inside(board, x, y)) {
-                            return const SizedBox.shrink();
-                          }
-                          final cell = y * board.width + x;
-                          final clue = board.clues[cell];
-                          return ColoredBox(
-                            color: actual != null && actual[cell] != clue
-                                ? theme.errorContainer
-                                : theme.surfaceContainerHighest,
-                            child: Center(child: Text(clue)),
-                          );
-                        },
-                      ),
+                    WeatherVanesField(
+                      board: board,
+                      directions: _directions,
+                      unit: unit,
+                      actual: actual,
+                      change: _won ? null : (i, p) => _cycle(board, i, p),
                     ),
                     const SizedBox(height: 6),
                     Text('${L.t('level')} ${index + 1}/${vaneBoards.length}'),

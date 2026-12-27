@@ -88,6 +88,8 @@ void main() {
         MaterialApp(home: HybridApp.native[route]!(state)),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
       final board = boards.first;
       var tiles = board.initial;
       for (final (a, b) in tileSolution(variant, board)!) {
@@ -126,6 +128,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native[hexArrowsRoute]!(state)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hex-arrows-4')));
     await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const pyramidRoute = '/games/spatial-pyramid';
@@ -343,6 +344,7 @@ class _PyramidScreenState extends State<PyramidScreen> {
     rule: L.t('spatialPyramidRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _pyramidLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -364,33 +366,11 @@ class _PyramidScreenState extends State<PyramidScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         final degrees = rodDegrees(board, _rods);
         return LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth - 8;
             final canvasHeight = math.max(0.0, height - 205);
-            final coords = [
-              for (final (x, y, z) in board.beads)
-                Offset(
-                  (_side ? y + x * .27 : x + y * .27).toDouble(),
-                  -z * 6 + (_side ? x : y) * .42,
-                ),
-            ];
-            final minX = coords.map((p) => p.dx).reduce(math.min),
-                maxX = coords.map((p) => p.dx).reduce(math.max);
-            final minY = coords.map((p) => p.dy).reduce(math.min),
-                maxY = coords.map((p) => p.dy).reduce(math.max);
-            const nodeSize = 40.0;
-            final positions = [
-              for (final p in coords)
-                Offset(
-                  nodeSize / 2 +
-                      (p.dx - minX) * (width - nodeSize) / (maxX - minX),
-                  nodeSize / 2 +
-                      (p.dy - minY) * (canvasHeight - nodeSize) / (maxY - minY),
-                ),
-            ];
             return Center(
               child: SingleChildScrollView(
                 child: Column(
@@ -413,37 +393,14 @@ class _PyramidScreenState extends State<PyramidScreen> {
                           ),
                       ],
                     ),
-                    SizedBox(
+                    PyramidField(
+                      board: board,
+                      rods: _rods,
+                      sideView: _side,
                       width: width,
                       height: canvasHeight,
-                      child: CustomPaint(
-                        painter: _RodPainter(positions, Set.of(_rods), theme),
-                        child: Stack(
-                          children: [
-                            for (final (i, p) in positions.indexed)
-                              Positioned(
-                                left: p.dx - nodeSize / 2,
-                                top: p.dy - nodeSize / 2,
-                                width: nodeSize,
-                                height: nodeSize,
-                                child: OutlinedButton(
-                                  key: ValueKey('pyramid-bead-$i'),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    shape: const CircleBorder(),
-                                    backgroundColor: _point == i
-                                        ? theme.primaryContainer
-                                        : theme.surface,
-                                  ),
-                                  onPressed: _won ? null : () => _pick(i),
-                                  child: Text(
-                                    '${degrees[i]}/${board.degrees[i] < 0 ? '?' : board.degrees[i]}',
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                      selected: _point,
+                      onTap: _won ? null : _pick,
                     ),
                     Text(
                       '${L.t('level')} ${index + 1}/${pyramidBoards.length}',
@@ -493,6 +450,116 @@ class _PyramidScreenState extends State<PyramidScreen> {
             ),
     );
   }
+}
+
+class PyramidField extends StatelessWidget {
+  const PyramidField({
+    super.key,
+    required this.board,
+    required this.rods,
+    required this.width,
+    required this.height,
+    this.sideView = false,
+    this.selected,
+    this.onTap,
+  });
+
+  final PyramidBoard board;
+  final Set<Rod> rods;
+  final double width, height;
+  final bool sideView;
+  final int? selected;
+  final ValueChanged<int>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    final coords = [
+      for (final (x, y, z) in board.beads)
+        Offset(
+          (sideView ? y + x * .27 : x + y * .27).toDouble(),
+          -z * 6 + (sideView ? x : y) * .42,
+        ),
+    ];
+    final minX = coords.map((p) => p.dx).reduce(math.min);
+    final maxX = coords.map((p) => p.dx).reduce(math.max);
+    final minY = coords.map((p) => p.dy).reduce(math.min);
+    final maxY = coords.map((p) => p.dy).reduce(math.max);
+    final node = math.max(0.0, math.min(42.0, math.min(width, height)));
+    final positions = [
+      for (final p in coords)
+        Offset(
+          node / 2 +
+              (p.dx - minX) * (width - node) / math.max(.001, maxX - minX),
+          node / 2 +
+              (p.dy - minY) * (height - node) / math.max(.001, maxY - minY),
+        ),
+    ];
+    final degrees = rodDegrees(board, rods);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _RodPainter(positions, Set.of(rods), theme),
+        child: Stack(
+          children: [
+            for (final (i, p) in positions.indexed)
+              Positioned(
+                left: p.dx - node / 2,
+                top: p.dy - node / 2,
+                width: node,
+                height: node,
+                child: OutlinedButton(
+                  key: ValueKey('pyramid-bead-$i'),
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: const CircleBorder(),
+                    backgroundColor: selected == i
+                        ? theme.primaryContainer
+                        : theme.surface,
+                    disabledBackgroundColor: selected == i
+                        ? theme.tertiaryContainer
+                        : theme.surface,
+                    disabledForegroundColor: theme.onSurface,
+                    side: selected == i
+                        ? BorderSide(color: theme.tertiary, width: 2)
+                        : null,
+                  ),
+                  onPressed: onTap == null ? null : () => onTap!(i),
+                  child: Text(
+                    '${degrees[i]}/${board.degrees[i] < 0 ? '?' : board.degrees[i]}',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _pyramidLesson() {
+  const board = (
+    beads: [(-4, -2, 0), (4, -2, 0), (0, 1, 1)],
+    degrees: [1, 1, 2],
+    sums: [4],
+  );
+  SpatialLessonFrame frame(String explanation, Set<Rod> rods) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: PyramidField(
+        board: board,
+        rods: rods,
+        width: side * .85,
+        height: side * .64,
+        selected: 2,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialPyramidLessonFirst'), const {(0, 2)}),
+    frame(L.t('spatialPyramidLessonSecond'), const {(0, 2), (1, 2)}),
+  ]);
 }
 
 class _RodPainter extends CustomPainter {

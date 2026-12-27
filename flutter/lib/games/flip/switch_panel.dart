@@ -8,6 +8,7 @@ import '../../shell/lesson.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const switchPanelRoute = '/games/flip-switch-panel';
 const switchPanelLevelKey = 'flip_switch_panel';
@@ -66,6 +67,117 @@ class SwitchPanelScreen extends StatefulWidget {
 
   @override
   State<SwitchPanelScreen> createState() => _SwitchPanelScreenState();
+}
+
+class SwitchPanelField extends StatelessWidget {
+  const SwitchPanelField({
+    super.key,
+    required this.size,
+    required this.bits,
+    required this.side,
+    this.selected,
+    this.highlight = const {},
+    this.onTap,
+  });
+
+  final int size, bits;
+  final double side;
+  final int? selected;
+  final Set<int> highlight;
+  final ValueChanged<int>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: side,
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: size,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+        ),
+        itemCount: size * size,
+        itemBuilder: (_, index) {
+          final lit = bits & (1 << index) != 0;
+          final active = selected == index;
+          final endpoint =
+              selected != null && switchPanelMove(size, selected!, index) != 0;
+          final focus = highlight.contains(index);
+          return Semantics(
+            button: onTap != null,
+            toggled: lit,
+            selected: active,
+            label: '${index ~/ size + 1}, ${index % size + 1}',
+            child: OutlinedButton(
+              key: ValueKey('switch-panel-$index'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: lit
+                    ? colors.primaryContainer
+                    : colors.surfaceContainerHighest,
+                disabledBackgroundColor: lit
+                    ? colors.primaryContainer
+                    : colors.surfaceContainerHighest,
+                foregroundColor: lit
+                    ? colors.onPrimaryContainer
+                    : colors.onSurfaceVariant,
+                disabledForegroundColor: lit
+                    ? colors.onPrimaryContainer
+                    : colors.onSurfaceVariant,
+                side: BorderSide(
+                  color: active || endpoint || focus
+                      ? colors.primary
+                      : colors.outlineVariant,
+                  width: active
+                      ? 3
+                      : endpoint || focus
+                      ? 2
+                      : 1,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: onTap == null ? null : () => onTap!(index),
+              child: Icon(lit ? Icons.lightbulb : Icons.lightbulb_outline),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _switchLesson() {
+  const start = 0x1f8, a = 0, b = 2;
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('spatialSwitchLessonEnds'),
+      field: (_, side) => Center(
+        child: SwitchPanelField(
+          size: 3,
+          bits: start,
+          side: side,
+          selected: a,
+          highlight: const {a, b},
+        ),
+      ),
+    ),
+    (
+      explanation: L.t('spatialSwitchLessonFlip'),
+      field: (_, side) => Center(
+        child: SwitchPanelField(
+          size: 3,
+          bits: start ^ switchPanelMove(3, a, b),
+          side: side,
+          highlight: const {0, 1, 2},
+        ),
+      ),
+    ),
+  ]);
 }
 
 class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
@@ -132,6 +244,7 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
     rule: L.t('flipSwitchPanelRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _switchLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -148,7 +261,6 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
           : null,
       field: (context, height) {
         if (!_ready) return const Center(child: CircularProgressIndicator());
-        final theme = Theme.of(context).colorScheme;
         final size = _spec.size;
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -172,62 +284,12 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  SizedBox.square(
-                    dimension: side,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: size,
-                        mainAxisSpacing: 4,
-                        crossAxisSpacing: 4,
-                      ),
-                      itemCount: size * size,
-                      itemBuilder: (context, index) {
-                        final on = _bits & (1 << index) != 0;
-                        final active = _from == index;
-                        final end =
-                            _from != null &&
-                            switchPanelMove(size, _from!, index) != 0;
-                        return Semantics(
-                          button: true,
-                          toggled: on,
-                          selected: active,
-                          label: '${index ~/ size + 1}, ${index % size + 1}',
-                          child: OutlinedButton(
-                            key: ValueKey('switch-panel-$index'),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: on
-                                  ? theme.primaryContainer
-                                  : theme.surfaceContainerHighest,
-                              foregroundColor: on
-                                  ? theme.onPrimaryContainer
-                                  : theme.onSurfaceVariant,
-                              side: BorderSide(
-                                color: active || end
-                                    ? theme.primary
-                                    : theme.outlineVariant,
-                                width: active
-                                    ? 3
-                                    : end
-                                    ? 2
-                                    : 1,
-                              ),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(8),
-                                ),
-                              ),
-                            ),
-                            onPressed: _won ? null : () => _press(index),
-                            child: Icon(
-                              on ? Icons.lightbulb : Icons.lightbulb_outline,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                  SwitchPanelField(
+                    size: size,
+                    bits: _bits,
+                    selected: _from,
+                    side: side,
+                    onTap: _won ? null : _press,
                   ),
                   const SizedBox(height: 6),
                   Text(

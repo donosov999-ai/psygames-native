@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const arrowLoopRoute = '/games/spatial-arrow-loop';
 const arrowLoopKey = 'spatial_arrow_loop';
@@ -109,6 +110,97 @@ bool arrowLoopSolved(ArrowLoopBoard board, List<int> path, List<int> digits) {
   return true;
 }
 
+Widget _arrowLoopField(
+  BuildContext context,
+  ArrowLoopBoard board,
+  double side,
+  List<int> path,
+  List<int> digits, {
+  bool closed = false,
+  int? focus,
+  ValueChanged<int>? onTap,
+}) {
+  final theme = Theme.of(context).colorScheme;
+  final size = Size(side * board.width, side * board.height);
+  return SizedBox.fromSize(
+    size: size,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        GridView.builder(
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: board.width,
+          ),
+          itemCount: board.arrows.length,
+          itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.all(1),
+            child: Material(
+              color: i == focus
+                  ? theme.tertiaryContainer
+                  : path.contains(i)
+                  ? theme.primaryContainer
+                  : theme.surfaceContainerHighest,
+              child: InkWell(
+                key: ValueKey('spatial-arrow-loop-$i'),
+                onTap: onTap == null ? null : () => onTap(i),
+                child: Center(
+                  child: Text(
+                    '${_glyphs[board.arrows[i]]} ${digits[i] < 0 ? "·" : digits[i]}',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: CustomPaint(
+            painter: _RoutePainter(
+              board,
+              side,
+              [...path],
+              theme.primary,
+              closed,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+NativeSpatialLesson _arrowLoopLesson() {
+  const board = (width: 5, height: 2, arrows: [1, 1, 2, 2, 2, 0, 0, 3, 3, 3]);
+  const given = [-1, 2, 1, 2, 3, -1, -1, -1, -1, -1];
+  final answer = arrowRay(board, 0).map((cell) => given[cell]).toSet().length;
+  SpatialLessonFrame frame(
+    String explanation,
+    List<int> path,
+    List<int> digits,
+    int focus,
+  ) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: _arrowLoopField(
+        context,
+        board,
+        (side - 8) / 5,
+        path,
+        digits,
+        focus: focus,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialArrowLoopLessonTurn'), [0, 1, 2, 7], given, 2),
+    frame(L.t('spatialArrowLoopLessonDigits'), [], [
+      answer,
+      ...given.skip(1),
+    ], 0),
+  ]);
+}
+
 class ArrowLoopScreen extends StatefulWidget {
   const ArrowLoopScreen({super.key, required this.state});
   final SharedState state;
@@ -182,6 +274,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialArrowLoopRules'),
+    nativeLesson: _arrowLoopLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -213,7 +306,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
               (height - 214) / board.height,
             ),
           );
-          final size = Size(side * board.width, side * board.height);
+
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(
@@ -234,49 +327,14 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
                     ),
                   ],
                 ),
-                SizedBox.fromSize(
-                  size: size,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      GridView.builder(
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: board.width,
-                        ),
-                        itemCount: board.arrows.length,
-                        itemBuilder: (context, i) => Padding(
-                          padding: const EdgeInsets.all(1),
-                          child: Material(
-                            color: _path.contains(i)
-                                ? theme.primaryContainer
-                                : theme.surfaceContainerHighest,
-                            child: InkWell(
-                              key: ValueKey('spatial-arrow-loop-$i'),
-                              onTap: _won ? null : () => _tap(board, i),
-                              child: Center(
-                                child: Text(
-                                  '${_glyphs[board.arrows[i]]} ${_digits[i] < 0 ? "·" : _digits[i]}',
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      IgnorePointer(
-                        child: CustomPaint(
-                          painter: _RoutePainter(
-                            board,
-                            side,
-                            [..._path],
-                            theme.primary,
-                            _won,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                _arrowLoopField(
+                  context,
+                  board,
+                  side,
+                  _path,
+                  _digits,
+                  closed: _won,
+                  onTap: _won ? null : (cell) => _tap(board, cell),
                 ),
                 Text('${_path.length}/${board.arrows.length}'),
                 if (_wrong)

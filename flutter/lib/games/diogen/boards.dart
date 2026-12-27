@@ -17,6 +17,7 @@ class DiogenGrid extends StatelessWidget {
     this.color,
     this.border,
     this.label,
+    this.cellIcon,
   });
 
   final int n, selected;
@@ -26,6 +27,7 @@ class DiogenGrid extends StatelessWidget {
   final ValueChanged<int>? onTap;
   final Color? Function(int, ColorScheme)? color;
   final Border? Function(int, ColorScheme)? border;
+  final IconData? Function(int)? cellIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +69,7 @@ class DiogenGrid extends StatelessWidget {
                         builder: (context) {
                           final index = r * n + c;
                           final text = tile(index);
+                          final icon = cellIcon?.call(index);
                           return Semantics(
                             label:
                                 label?.call(index) ??
@@ -100,17 +103,21 @@ class DiogenGrid extends StatelessWidget {
                                           ),
                                     ),
                                     alignment: Alignment.center,
-                                    child: FittedBox(
-                                      child: Text(
-                                        text,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize:
-                                              cell *
-                                              (text.length > 2 ? .26 : .44),
-                                        ),
-                                      ),
-                                    ),
+                                    child: icon != null
+                                        ? Icon(icon, size: cell * .48)
+                                        : FittedBox(
+                                            child: Text(
+                                              text,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize:
+                                                    cell *
+                                                    (text.length > 2
+                                                        ? .26
+                                                        : .44),
+                                              ),
+                                            ),
+                                          ),
                                   ),
                                 ),
                               ),

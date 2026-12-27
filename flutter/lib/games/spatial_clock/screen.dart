@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import '../diogen/board_completion.dart';
 
 const clockSectorsRoute = '/games/spatial-clock-sectors';
@@ -141,6 +142,7 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
     rule: L.t('spatialClockSectorsRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: _clockLesson,
   );
 
   GameShell _game(BuildContext context) {
@@ -161,7 +163,6 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        final theme = Theme.of(context);
         final window = _window;
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -180,21 +181,7 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 5),
-                    Text(_time(_seconds), style: theme.textTheme.headlineSmall),
-                    SizedBox.square(
-                      dimension: side,
-                      child: CustomPaint(
-                        painter: _ClockFace(
-                          clockHandAngles(_seconds),
-                          theme.colorScheme.onSurface,
-                          [
-                            theme.colorScheme.primary,
-                            theme.colorScheme.tertiary,
-                            theme.colorScheme.error,
-                          ],
-                        ),
-                      ),
-                    ),
+                    ClockSectorsFace(seconds: _seconds, side: side),
                     Slider(
                       key: const ValueKey('spatial-clock-slider'),
                       min: window.start.toDouble(),
@@ -261,6 +248,70 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
             ),
     );
   }
+}
+
+class ClockSectorsFace extends StatelessWidget {
+  const ClockSectorsFace({
+    super.key,
+    required this.seconds,
+    required this.side,
+  });
+
+  final int seconds;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_time(seconds), style: theme.textTheme.headlineSmall),
+        SizedBox.square(
+          dimension: side,
+          child: CustomPaint(
+            painter: _ClockFace(
+              clockHandAngles(seconds),
+              theme.colorScheme.onSurface,
+              [
+                theme.colorScheme.primary,
+                theme.colorScheme.tertiary,
+                theme.colorScheme.error,
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+NativeSpatialLesson _clockLesson() {
+  const start = 3 * 3600, next = start + 20;
+  String errorAt(int seconds) =>
+      (sectorDeviation(seconds) / ticksPerDegree).toStringAsFixed(2);
+  SpatialLessonFrame frame(String text, int seconds) => (
+    explanation: text,
+    field: (_, side) => Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClockSectorsFace(seconds: seconds, side: math.max(0, side - 100)),
+          Text('${L.t('spatialClockError')} ${errorAt(seconds)}°'),
+        ],
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialClockLessonRead'), start),
+    frame(
+      L.f('spatialClockLessonCompare', {
+        'before': errorAt(start),
+        'after': errorAt(next),
+      }),
+      next,
+    ),
+  ]);
 }
 
 class _ClockFace extends CustomPainter {

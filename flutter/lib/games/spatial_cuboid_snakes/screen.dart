@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const cuboidSnakesRoute = '/games/spatial-cuboid-snakes';
 const cuboidSnakesKey = 'spatial_cuboid_snakes';
@@ -178,6 +179,46 @@ bool cuboidSnakesSolved(CuboidBoard board, Set<int> marked) {
   );
 }
 
+Widget _cuboidField(
+  BuildContext context,
+  _CuboidLayout picture,
+  Set<int> marked,
+) => CustomPaint(
+  size: picture.size,
+  painter: _CuboidPainter(
+    picture,
+    marked,
+    Theme.of(context).colorScheme,
+    DefaultTextStyle.of(context).style,
+  ),
+);
+
+NativeSpatialLesson _cuboidLesson() {
+  const board = (
+    w: 4,
+    h: 4,
+    d: 2,
+    length: 3,
+    x: [0, 3, 0, 5],
+    y: [2, 2, 1, 1],
+    z: [2, 2],
+  );
+  SpatialLessonFrame frame(String explanation, Set<int> cells) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: _cuboidField(
+        context,
+        _CuboidLayout(board, (side - 12) / 6.2),
+        cells,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialCuboidLessonEdge'), {1, 9}),
+    frame(L.t('spatialCuboidLessonSlice'), {1, 9, 13}),
+  ]);
+}
+
 class CuboidSnakesScreen extends StatefulWidget {
   const CuboidSnakesScreen({super.key, required this.state});
   final SharedState state;
@@ -234,6 +275,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialCuboidSnakesRules'),
+    nativeLesson: _cuboidLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -291,10 +333,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
                               _wrong = false;
                             });
                           },
-                    child: CustomPaint(
-                      size: picture.size,
-                      painter: _CuboidPainter(picture, {..._marked}, theme),
-                    ),
+                    child: _cuboidField(context, picture, {..._marked}),
                   ),
                   Text(
                     '${L.t('spatialCuboidSnakes')} · 3 × ${board.length} · ${_marked.length}/${3 * board.length}',
@@ -370,10 +409,11 @@ class _CuboidLayout {
 }
 
 class _CuboidPainter extends CustomPainter {
-  const _CuboidPainter(this.picture, this.marked, this.theme);
+  const _CuboidPainter(this.picture, this.marked, this.theme, this.clueStyle);
   final _CuboidLayout picture;
   final Set<int> marked;
   final ColorScheme theme;
+  final TextStyle clueStyle;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -398,7 +438,7 @@ class _CuboidPainter extends CustomPainter {
       final text = TextPainter(
         text: TextSpan(
           text: '$value',
-          style: TextStyle(
+          style: clueStyle.copyWith(
             fontSize: math.min(17.0, picture.unit * .41),
             color: theme.onSurface,
           ),

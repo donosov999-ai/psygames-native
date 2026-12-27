@@ -32,6 +32,7 @@ import 'logic_view.dart';
 import 'robot_calculator.dart';
 import 'rolling_maze.dart';
 import 'segment_multiplication_screen.dart';
+import 'spatial_fields.dart';
 
 class DiogenScreen extends StatefulWidget {
   const DiogenScreen({
@@ -608,6 +609,7 @@ class _DiogenScreenState extends State<DiogenScreen>
       rule: L.t(_ruleKey),
       prepare: (level) => unawaited(_start(level)),
       game: shell,
+      nativeLesson: game == DiogenGame.robot ? robotLesson : mazeLesson,
     );
   }
 
@@ -780,7 +782,7 @@ class _DiogenScreenState extends State<DiogenScreen>
         );
       },
     ),
-    DiogenGame.robot => _robotBoard(h),
+    DiogenGame.robot => _robotBoard(),
     DiogenGame.calculator => _calculatorBoard(),
     DiogenGame.rollingMaze => _rollingBoard(h),
   };
@@ -838,40 +840,11 @@ class _DiogenScreenState extends State<DiogenScreen>
     );
   }
 
-  Widget _robotBoard(double h) {
-    final path = _robot.run(_values), position = path[_robotFrame];
-    return Column(
-      children: [
-        Text(
-          '${_values.map((i) => RobotMove.values[i].arrow).join(' ')}  ↻',
-          key: const Key('diogen-program'),
-        ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, c) => DiogenGrid(
-              n: _robot.n,
-              height: c.maxHeight,
-              selected: position,
-              tile: (i) => i == position
-                  ? '●'
-                  : i == _robot.finish
-                  ? '⚑'
-                  : _robot.walls.contains(i)
-                  ? '■'
-                  : i == _robot.start
-                  ? '○'
-                  : '',
-              color: (i, s) => _robot.walls.contains(i)
-                  ? s.surfaceContainerHighest
-                  : i == _robot.finish
-                  ? s.tertiaryContainer
-                  : null,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _robotBoard() => DiogenRobotField(
+    puzzle: _robot,
+    commands: _values,
+    frame: _robotFrame,
+  );
 
   Widget _calculatorBoard() => Center(
     child: SingleChildScrollView(
@@ -922,35 +895,13 @@ class _DiogenScreenState extends State<DiogenScreen>
     ),
   );
 
-  Widget _rollingBoard(double h) {
-    final maze = rollingMaze;
-    final ends = maze.footprint(maze.finish);
-    final pose = _mazePath?[_mazeFrame] ?? maze.start;
-    final heights = <int, int>{};
-    for (final cube in pose) {
-      final i = maze.size * cube.y + cube.x;
-      heights[i] = math.max(heights[i] ?? 0, cube.z + 1);
-    }
-    return DiogenGrid(
-      n: maze.size,
-      height: h,
-      onTap: _select,
-      tile: (i) => _obstacles.contains(i)
-          ? '■'
-          : heights.containsKey(i)
-          ? '${heights[i]}'
-          : ends.contains(i)
-          ? '⚑'
-          : '',
-      color: (i, s) => _obstacles.contains(i)
-          ? s.errorContainer
-          : heights.containsKey(i)
-          ? s.primaryContainer
-          : ends.contains(i)
-          ? s.tertiaryContainer
-          : null,
-    );
-  }
+  Widget _rollingBoard(double h) => DiogenMazeField(
+    maze: rollingMaze,
+    pose: _mazePath?[_mazeFrame] ?? rollingMaze.start,
+    obstacles: _obstacles,
+    height: h,
+    onTap: _select,
+  );
 
   Widget _checkButton() => FilledButton(
     key: const Key('diogen-check'),

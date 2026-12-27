@@ -62,6 +62,8 @@ void main() {
         MaterialApp(home: HybridApp.native[route]!(state)),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
       final puzzle = SnakePuzzle(mode, boards.first);
       final path = solveSnake(puzzle)!;
       for (final cell in path.skip(puzzle.closed ? 0 : 1)) {

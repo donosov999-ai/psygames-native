@@ -4,7 +4,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
 import 'course_setup.dart';
-import 'guide.dart';
+import 'native_lesson.dart';
 
 /// A personal entry uses the same finite ladder as the actual board.
 /// An authored trail, workout, or quick Play goes straight to that board.
@@ -16,6 +16,7 @@ class SpatialCourse extends StatefulWidget {
     required this.rule,
     required this.prepare,
     required this.game,
+    required this.nativeLesson,
     this.route,
   });
 
@@ -25,6 +26,7 @@ class SpatialCourse extends StatefulWidget {
   final ValueChanged<int> prepare;
   final GameShell game;
   final String? route;
+  final NativeSpatialLesson Function() nativeLesson;
 
   static bool get personal => !GamePreset.isTransit && !GamePreset.isWarmup;
 
@@ -71,16 +73,14 @@ class _SpatialCourseState extends State<SpatialCourse> {
   @override
   Widget build(BuildContext context) {
     final ladder = widget.ladder;
-    void lesson() => SpatialGuide.open(
+    void lesson() => widget.nativeLesson().open(
       context,
-      gameId: ladder.gameId,
       title: widget.game.title,
       rule: widget.rule,
     );
-    final withGuide = SpatialGuide.has(ladder.gameId);
     if (_started) {
       final game = widget.game;
-      return withGuide ? GameLessonScope(open: lesson, child: game) : game;
+      return GameLessonScope(open: lesson, child: game);
     }
     return SpatialCourseSetup(
       title: widget.game.title,
@@ -92,7 +92,7 @@ class _SpatialCourseState extends State<SpatialCourse> {
       onPick: (level) => setState(() => _selected = level),
       onStart: _start,
       onRules: widget.game.onRules,
-      onLesson: widget.game.onLesson ?? (withGuide ? lesson : null),
+      onLesson: widget.game.onLesson ?? lesson,
     );
   }
 }

@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const hexReassemblyRoute = '/games/spatial-hex-reassembly';
 const hexReassemblyKey = 'spatial_hex_reassembly';
@@ -280,6 +281,61 @@ CutPolygon placeHexPiece(
   }).toList();
 }
 
+Widget _hexPieceField(
+  BuildContext context,
+  List<CutPolygon> parts,
+  List<Offset> stroke,
+  bool assembly,
+  int selected,
+  double scale,
+) => CustomPaint(
+  size: Size(8 * scale, 5 * scale),
+  painter: _HexPiecesPainter(
+    parts,
+    stroke,
+    assembly,
+    selected,
+    scale,
+    Theme.of(context).colorScheme,
+  ),
+);
+
+NativeSpatialLesson _hexReassemblyLesson() {
+  List<Offset> cut(double y) => [Offset(-_radius(y), y), Offset(_radius(y), y)];
+  final stroke = cut(-.65);
+  final pair = cutPolygon(regularHexagon, stroke)!;
+  final lower = pair.indexWhere((piece) => piece.any((p) => p.dy > .65));
+  final parts = [...pair]
+    ..replaceRange(lower, lower + 1, cutPolygon(pair[lower], cut(.65))!);
+  final displaced = [
+    placeHexPiece(parts[0], 0, false, const Offset(.65, 0)),
+    ...parts.skip(1),
+  ];
+  SpatialLessonFrame frame(
+    String explanation,
+    List<CutPolygon> pieces, {
+    List<Offset> stroke = const [],
+    bool assembly = false,
+  }) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: _hexPieceField(
+        context,
+        pieces,
+        stroke,
+        assembly,
+        0,
+        (side - 8) / 6,
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialHexPieceLessonCut'), [regularHexagon], stroke: stroke),
+    frame(L.t('spatialHexPieceLessonShift'), displaced, assembly: true),
+    frame(L.t('spatialHexPieceLessonFit'), parts, assembly: true),
+  ]);
+}
+
 class HexReassemblyScreen extends StatefulWidget {
   const HexReassemblyScreen({super.key, required this.state});
   final SharedState state;
@@ -404,6 +460,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialHexReassemblyRules'),
+    nativeLesson: _hexReassemblyLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -459,16 +516,13 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
                           })
                         : null,
                     onPanEnd: !_won && assembly ? (_) => setState(_snap) : null,
-                    child: CustomPaint(
-                      size: size,
-                      painter: _HexPiecesPainter(
-                        field,
-                        [..._stroke],
-                        assembly,
-                        _selected,
-                        scale,
-                        theme,
-                      ),
+                    child: _hexPieceField(
+                      context,
+                      field,
+                      [..._stroke],
+                      assembly,
+                      _selected,
+                      scale,
                     ),
                   ),
                   if (!assembly && _stroke.isNotEmpty)

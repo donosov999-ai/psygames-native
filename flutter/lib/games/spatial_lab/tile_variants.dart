@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const keypadRoute = '/games/spatial-keypad-swap';
 const slidePipeRoute = '/games/spatial-slide-pipe';
@@ -247,6 +248,139 @@ class TileVariantScreen extends StatefulWidget {
   State<TileVariantScreen> createState() => _TileVariantScreenState();
 }
 
+class TileVariantField extends StatelessWidget {
+  const TileVariantField({
+    super.key,
+    required this.board,
+    required this.tiles,
+    required this.side,
+    required this.pipe,
+    this.selected,
+    this.onTap,
+  });
+  final TileBoard board;
+  final List<int> tiles;
+  final double side;
+  final bool pipe;
+  final int? selected;
+  final ValueChanged<int>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final connected = pipe ? connectedSlidePipe(board, tiles) : const <int>{};
+    return SizedBox(
+      width: board.width * side,
+      height: board.height * side,
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: board.width,
+          mainAxisSpacing: 3,
+          crossAxisSpacing: 3,
+        ),
+        itemCount: tiles.length,
+        itemBuilder: (_, cell) {
+          final value = tiles[cell], focus = selected == cell;
+          if (value < 0) {
+            return pipe
+                ? ColoredBox(color: colors.surfaceContainerHighest)
+                : const SizedBox.shrink();
+          }
+          return OutlinedButton(
+            key: ValueKey('tile-variant-$cell'),
+            onPressed: onTap == null || pipe && cell == 0
+                ? null
+                : () => onTap!(cell),
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              backgroundColor: focus ? colors.primaryContainer : colors.surface,
+              disabledBackgroundColor: focus
+                  ? colors.tertiaryContainer
+                  : colors.surfaceContainerHighest,
+              disabledForegroundColor: colors.onSurface,
+              side: focus ? BorderSide(color: colors.tertiary, width: 3) : null,
+            ),
+            child: pipe
+                ? SizedBox.expand(
+                    child: CustomPaint(
+                      painter: _PipePainter(
+                        value,
+                        connected.contains(cell)
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                      ),
+                      child: cell == 0 ? const Center(child: Text('A')) : null,
+                    ),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('$value', style: theme.textTheme.titleLarge),
+                      Text(
+                        '${board.goal[cell]}',
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson _tileLesson(bool pipe) {
+  const pipes = (
+    width: 2,
+    height: 2,
+    minimum: 1,
+    initial: [2, 12, 1, -1],
+    goal: <int>[],
+  );
+  const keypad = (
+    width: 2,
+    height: 2,
+    minimum: 1,
+    initial: [4, 6, 2, 7],
+    goal: [6, 4, 2, 7],
+  );
+  final board = pipe ? pipes : keypad;
+  SpatialLessonFrame frame(String text, List<int> values, int focus) => (
+    explanation: text,
+    field: (_, side) => Center(
+      child: TileVariantField(
+        board: board,
+        tiles: values,
+        side: side * .42,
+        pipe: pipe,
+        selected: focus,
+      ),
+    ),
+  );
+  return NativeSpatialLesson(
+    pipe
+        ? [
+            frame(L.t('spatialPipeLessonGap'), board.initial, 2),
+            frame(
+              L.t('spatialPipeLessonConnect'),
+              tileSwap(board.initial, 3, 2),
+              3,
+            ),
+          ]
+        : [
+            frame(L.t('spatialKeypadLessonSum'), board.initial, 0),
+            frame(
+              L.t('spatialKeypadLessonTargets'),
+              tileSwap(board.initial, 0, 1),
+              1,
+            ),
+          ],
+  );
+}
+
 class _TileVariantScreenState extends State<TileVariantScreen> {
   bool get _pipe => widget.variant == TileVariant.pipe;
   List<TileBoard> get _boards => _pipe ? slidePipeBoards : keypadBoards;
@@ -317,6 +451,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
     rule: _pipe ? L.t('spatialSlidePipeRules') : L.t('spatialKeypadSwapRules'),
     prepare: (level) => _start(level - 1),
     game: _game(context),
+    nativeLesson: () => _tileLesson(_pipe),
   );
 
   GameShell _game(BuildContext context) {
@@ -336,7 +471,6 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         final connected = _pipe
             ? connectedSlidePipe(board, _tiles)
             : const <int>{};
@@ -372,73 +506,13 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
                       '${L.t('navigatorHexCells')} ${connected.length}/${board.initial.length - 1}',
                     ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    width: board.width * side,
-                    height: board.height * side,
-                    child: GridView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: board.width,
-                        mainAxisSpacing: 3,
-                        crossAxisSpacing: 3,
-                      ),
-                      itemCount: _tiles.length,
-                      itemBuilder: (context, cell) {
-                        final value = _tiles[cell];
-                        if (value < 0) {
-                          return _pipe
-                              ? ColoredBox(color: theme.surfaceContainerHighest)
-                              : const SizedBox.shrink();
-                        }
-                        final selected = _selected == cell;
-                        return OutlinedButton(
-                          key: ValueKey('tile-variant-$cell'),
-                          onPressed: won || _pipe && cell == 0
-                              ? null
-                              : () => _pick(cell),
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: selected
-                                ? theme.primaryContainer
-                                : theme.surface,
-                            disabledBackgroundColor:
-                                theme.surfaceContainerHighest,
-                          ),
-                          child: _pipe
-                              ? SizedBox.expand(
-                                  child: CustomPaint(
-                                    painter: _PipePainter(
-                                      value,
-                                      connected.contains(cell)
-                                          ? theme.primary
-                                          : theme.onSurfaceVariant,
-                                    ),
-                                    child: cell == 0
-                                        ? const Center(child: Text('A'))
-                                        : null,
-                                  ),
-                                )
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '$value',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge,
-                                    ),
-                                    Text(
-                                      '${board.goal[cell]}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall,
-                                    ),
-                                  ],
-                                ),
-                        );
-                      },
-                    ),
+                  TileVariantField(
+                    board: board,
+                    tiles: _tiles,
+                    side: side,
+                    pipe: _pipe,
+                    selected: _selected,
+                    onTap: won ? null : _pick,
                   ),
                   if (_settled)
                     TextButton(

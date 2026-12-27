@@ -8,6 +8,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 
 const diceRoute = '/games/navigator-dice-route';
 const diceRouteLevelKey = 'navigator_dice_route';
@@ -172,6 +173,78 @@ String _delta(int value) => switch (value) {
   _ => '−${value.abs()}',
 };
 
+Widget _diceField(BuildContext context, DiceBoard board, int current) {
+  final theme = Theme.of(context).colorScheme;
+  return GridView.builder(
+    shrinkWrap: true,
+    padding: EdgeInsets.zero,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 6,
+      childAspectRatio: 1.25,
+      crossAxisSpacing: 3,
+      mainAxisSpacing: 3,
+    ),
+    itemCount: board.finish + 1,
+    itemBuilder: (context, cell) {
+      final penalty = board.penalties.contains(cell);
+      final jump = board.jumps[cell];
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          color: current == cell
+              ? theme.primary
+              : penalty
+              ? theme.errorContainer
+              : theme.surfaceContainerHighest,
+        ),
+        child: Center(
+          child: Text(
+            cell == 0
+                ? 'S'
+                : cell == board.finish
+                ? 'F'
+                : penalty
+                ? '!$cell'
+                : jump == null
+                ? '$cell'
+                : _delta(jump),
+            style: TextStyle(
+              color: current == cell ? theme.onPrimary : theme.onSurface,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+NativeSpatialLesson _diceLesson() {
+  const board = (finish: 11, target: 4, jumps: {3: 2}, penalties: {7});
+  final turns = runDiceRoute(board, [3, 2, 4]).turns;
+  SpatialLessonFrame frame(String explanation, int i) => (
+    explanation: explanation,
+    field: (context, side) => Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _diceField(context, board, turns[i].stops.last),
+          const SizedBox(height: 8),
+          Text(
+            i == 0
+                ? '0 → ${turns[i].stops.join(' → ')}'
+                : '5 → ${turns[i].stops.last}',
+          ),
+        ],
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t('spatialDiceLessonJump'), 0),
+    frame(L.t('spatialDiceLessonPenalty'), 1),
+  ]);
+}
+
 class DiceRouteScreen extends StatefulWidget {
   const DiceRouteScreen({super.key, required this.state});
   final SharedState state;
@@ -235,6 +308,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('navigatorDiceRouteRules'),
+    nativeLesson: _diceLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
@@ -261,7 +335,6 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(
@@ -300,50 +373,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
                     ),
                 ],
               ),
-              GridView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 6,
-                  childAspectRatio: 1.25,
-                  crossAxisSpacing: 3,
-                  mainAxisSpacing: 3,
-                ),
-                itemCount: board.finish + 1,
-                itemBuilder: (context, cell) {
-                  final penalty = board.penalties.contains(cell);
-                  final jump = board.jumps[cell];
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      color: current == cell
-                          ? theme.primary
-                          : penalty
-                          ? theme.errorContainer
-                          : theme.surfaceContainerHighest,
-                    ),
-                    child: Center(
-                      child: Text(
-                        cell == 0
-                            ? 'S'
-                            : cell == board.finish
-                            ? 'F'
-                            : penalty
-                            ? '!$cell'
-                            : jump == null
-                            ? '$cell'
-                            : _delta(jump),
-                        style: TextStyle(
-                          color: current == cell
-                              ? theme.onPrimary
-                              : theme.onSurface,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+              _diceField(context, board, current),
               const SizedBox(height: 6),
               Text(
                 '${L.t('navigatorHexMoves')} '

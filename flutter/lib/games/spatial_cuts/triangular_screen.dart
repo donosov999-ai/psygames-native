@@ -10,6 +10,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
 import 'triangular_cuts.dart';
 
 const arithmeticCutsRoute = '/games/spatial-triangle-cuts';
@@ -105,6 +106,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
         ? L.t('spatialArithmeticCutsRules')
         : L.t('spatialSimilarCutsRules'),
     prepare: (level) => _start(level - 1),
+    nativeLesson: () => _triangleLesson(widget.mode),
     game: _game(context),
   );
 
@@ -128,7 +130,6 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = _board;
-        final theme = Theme.of(context).colorScheme;
         final positions = [
           for (final (dir, pos) in triangleCutOptions(board))
             if (dir == _direction) pos,
@@ -157,18 +158,14 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
-                    SizedBox(
-                      width: unit * (board.width + board.height / 2),
-                      height: unit * board.height * .866,
-                      child: CustomPaint(
-                        painter: _TriangleMesh(
-                          board,
-                          parts,
-                          _cuts,
-                          _preview == null ? null : (_direction, _preview!),
-                          theme,
-                        ),
-                      ),
+                    _TriangleField(
+                      unit: unit,
+                      board: board,
+                      parts: parts,
+                      cuts: _cuts,
+                      preview: _preview == null
+                          ? null
+                          : (_direction, _preview!),
                     ),
                     Wrap(
                       spacing: 6,
@@ -266,6 +263,88 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
             ),
     );
   }
+}
+
+NativeSpatialLesson _triangleLesson(TriangleCutMode mode) {
+  const arithmetic = (
+    width: 3,
+    height: 2,
+    cells: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+  );
+  const similar = (width: 2, height: 2, cells: {0, 1, 2, 3, 4});
+  final board = mode == TriangleCutMode.areas ? arithmetic : similar;
+  SpatialLessonFrame frame(
+    String label,
+    Set<StraightCut> cuts, {
+    StraightCut? preview,
+  }) {
+    final regions = triangleCutRegions(board, cuts);
+    final areas = regions.map((r) => r.length).toList()..sort();
+    return (
+      explanation: label,
+      field: (_, side) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TriangleField(
+              unit: math.min(
+                (side - 16) / (board.width + board.height / 2),
+                (side - 64) / (board.height * .866),
+              ),
+              board: board,
+              parts: regions,
+              cuts: cuts,
+              preview: preview,
+            ),
+            const SizedBox(height: 12),
+            Text('${L.t('spatialCutAreas')} ${areas.join(' · ')}'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  return NativeSpatialLesson(switch (mode) {
+    TriangleCutMode.areas => [
+      frame(L.t('spatialTriangleLessonEqual'), {(0, 1)}),
+      frame(L.t('spatialTriangleLessonDiagonal'), {(2, 2)}),
+    ],
+    TriangleCutMode.similar => [
+      frame(L.t('spatialSimilarLessonPreview'), {}, preview: (2, 2)),
+      frame(L.t('spatialSimilarLessonCompare'), {(2, 2)}),
+    ],
+  });
+}
+
+class _TriangleField extends StatelessWidget {
+  const _TriangleField({
+    required this.unit,
+    required this.board,
+    required this.parts,
+    required this.cuts,
+    this.preview,
+  });
+
+  final double unit;
+  final TriangleCutBoard board;
+  final List<Set<int>> parts;
+  final Set<StraightCut> cuts;
+  final StraightCut? preview;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: unit * (board.width + board.height / 2),
+    height: unit * board.height * .866,
+    child: CustomPaint(
+      painter: _TriangleMesh(
+        board,
+        parts,
+        cuts,
+        preview,
+        Theme.of(context).colorScheme,
+      ),
+    ),
+  );
 }
 
 class _TriangleMesh extends CustomPainter {
