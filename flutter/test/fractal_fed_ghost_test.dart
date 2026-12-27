@@ -23,6 +23,10 @@ void main() {
   });
 
   Future<void> boot(WidgetTester tester) async {
+    // Телефон, а не окно 800×600: в низком окне клетка мельче порога, и миниатюра не рисуется.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await tester.pumpWidget(MaterialApp(home: FractalScreen(state: state)));
       for (var i = 0; i < 60; i++) {
