@@ -23,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
+import 'package:psygames_flutter/games/diogen/modal_catalog.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/games/pseudoword_echo/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
@@ -31,6 +32,7 @@ import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/games/search_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
 import 'package:psygames_flutter/shell/app_look.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
@@ -109,6 +111,10 @@ List<({String route, String? nameKey, bool grouped})> catalogueRoutes() {
       destinations[card.route] = card.nameKey;
     }
   }
+  final spatial = grouped.putIfAbsent('/games/spatial-hub', () => {});
+  for (final card in spatialDiogenGames) {
+    spatial.putIfAbsent(card.route, () => card.nameKey);
+  }
   final inHubs = {
     for (final modes in grouped.values) ...modes.keys,
     for (final cards in hubs.values)
@@ -172,6 +178,11 @@ List<({String route, String? nameKey, bool grouped})> catalogueRoutes() {
         nameKey: card['nameKey'] as String?,
         grouped: grouped.values.any((m) => m.containsKey(route)),
       ));
+    }
+  }
+  for (final mode in diogenModalModes) {
+    if (seen.add(mode.route)) {
+      out.add((route: mode.route, nameKey: mode.nameKey, grouped: true));
     }
   }
   return out;
@@ -286,7 +297,8 @@ void main() {
 
   Widget gameScreen(SharedState state, String route) {
     final uri = Uri.parse(route);
-    final mode = uri.path == '/games/puzzles'
+    final mode = uri.path == '/games/puzzles' &&
+            !uri.queryParameters.containsKey('variant')
         ? (uri.queryParameters['mode'] ?? 'Unruly')
         : null;
     if (mode != null) {
@@ -422,6 +434,17 @@ void main() {
     testWidgets('учебка (шапочка → урок): $route', (t) async {
       expect(buildable, isTrue, reason: '$route: нет нативного экрана');
       final state = await boot(t);
+      if (route == '/games/breathing') {
+        // The lesson still opens and renders normally. The widget runner has
+        // no native audio engine to dispose during just_audio initialization.
+        const audio = MethodChannel('com.ryanheise.just_audio.methods');
+        final messenger = t.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(audio, (call) async {
+          if (call.method == 'disposeAllPlayers') return <String, Object>{};
+          throw MissingPluginException('Unexpected audio call: ${call.method}');
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
+      }
       // Адрес игры не выставляем: с ним всплывает первое знакомство и закрывает шапку.
       // Без адреса каркас берёт режим, объявленный игрой (полный экран у раннера).
       GameScreenMode.debugReset();

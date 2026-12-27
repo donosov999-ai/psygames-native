@@ -1,0 +1,537 @@
+{
+  "schema": 1,
+  "language": "de",
+  "glyphs": {
+    "A": [
+      0,
+      0,
+      14,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "B": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      17,
+      17,
+      30,
+      0,
+      0
+    ],
+    "C": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      16,
+      16,
+      16,
+      15,
+      0,
+      0
+    ],
+    "D": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      17,
+      17,
+      17,
+      30,
+      0,
+      0
+    ],
+    "E": [
+      0,
+      0,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "F": [
+      0,
+      0,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      16,
+      0,
+      0
+    ],
+    "G": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      23,
+      17,
+      17,
+      15,
+      0,
+      0
+    ],
+    "H": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "I": [
+      0,
+      0,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      31,
+      0,
+      0
+    ],
+    "K": [
+      0,
+      0,
+      17,
+      18,
+      20,
+      24,
+      20,
+      18,
+      17,
+      0,
+      0
+    ],
+    "L": [
+      0,
+      0,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "M": [
+      0,
+      0,
+      17,
+      27,
+      21,
+      21,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "N": [
+      0,
+      0,
+      17,
+      25,
+      25,
+      21,
+      19,
+      19,
+      17,
+      0,
+      0
+    ],
+    "O": [
+      0,
+      0,
+      14,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "P": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      16,
+      16,
+      16,
+      0,
+      0
+    ],
+    "R": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      20,
+      18,
+      17,
+      0,
+      0
+    ],
+    "S": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      14,
+      1,
+      1,
+      30,
+      0,
+      0
+    ],
+    "T": [
+      0,
+      0,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      0,
+      0
+    ],
+    "U": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "W": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      21,
+      21,
+      27,
+      17,
+      0,
+      0
+    ],
+    "X": [
+      0,
+      0,
+      17,
+      17,
+      10,
+      4,
+      10,
+      17,
+      17,
+      0,
+      0
+    ],
+    "Z": [
+      0,
+      0,
+      31,
+      1,
+      2,
+      4,
+      8,
+      16,
+      31,
+      0,
+      0
+    ],
+    "Ä": [
+      10,
+      0,
+      14,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "Ö": [
+      10,
+      0,
+      14,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "Ü": [
+      10,
+      0,
+      17,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ]
+  },
+  "oddWords": [
+    {
+      "id": "odd-word-de-01",
+      "words": [
+        "HECK",
+        "BÄR",
+        "ECKE"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-de-02",
+      "words": [
+        "CODE",
+        "DECK",
+        "BACH"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-de-03",
+      "words": [
+        "HEXE",
+        "TAG",
+        "DIEB"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-de-04",
+      "words": [
+        "BUCH",
+        "HOCH",
+        "IDEE"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-de-05",
+      "words": [
+        "DOCH",
+        "KICK",
+        "TÜR",
+        "HIEB"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-06",
+      "words": [
+        "HUND",
+        "BIKE",
+        "BOCK",
+        "DICK"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-07",
+      "words": [
+        "KRUG",
+        "ECHO",
+        "DEKO",
+        "KOCH"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-08",
+      "words": [
+        "CHECK",
+        "BLUME",
+        "HECKE",
+        "EICHE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-09",
+      "words": [
+        "EBBE",
+        "DECKE",
+        "GANS",
+        "HEIDE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-10",
+      "words": [
+        "KICK",
+        "DACH",
+        "BOCK",
+        "HEXE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-11",
+      "words": [
+        "DOCH",
+        "EBBE",
+        "ECHO",
+        "FELD"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-12",
+      "words": [
+        "HECKE",
+        "EICHE",
+        "MÜTZE",
+        "HEIDE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-13",
+      "words": [
+        "MOND",
+        "HECK",
+        "BIKE",
+        "DEKO",
+        "CODE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-14",
+      "words": [
+        "KOCH",
+        "DECK",
+        "DICK",
+        "HOCH",
+        "AUF"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-15",
+      "words": [
+        "CHECK",
+        "DECKE",
+        "BÄUME",
+        "DIEB",
+        "IDEE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-16",
+      "words": [
+        "BOCK",
+        "ZUG",
+        "HOCH",
+        "ECKE",
+        "HIEB"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-17",
+      "words": [
+        "HECKE",
+        "DECKE",
+        "CHECK",
+        "EICHE",
+        "KANNE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-18",
+      "words": [
+        "HEXE",
+        "DEKO",
+        "TOR",
+        "DICK",
+        "HIEB"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-19",
+      "words": [
+        "KERZE",
+        "HEIDE",
+        "CODE",
+        "BIKE",
+        "KOCH"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-de-20",
+      "words": [
+        "REGEN",
+        "DECK",
+        "ECHO",
+        "ECKE",
+        "IDEE"
+      ],
+      "showAxis": false
+    }
+  ]
+}

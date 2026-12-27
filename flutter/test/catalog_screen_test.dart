@@ -10,6 +10,7 @@ import 'package:psygames_flutter/shell/catalog_options.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_tile.dart';
+import 'package:psygames_flutter/shell/game_search_aliases.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/playlist_fields.dart';
@@ -75,6 +76,32 @@ Future<void> _chooseList(WidgetTester t) async {
 }
 
 void main() {
+  test('mode addresses support escaped spaces and puzzle aliases', () {
+    final catalog = _catalog();
+    const route = '/games/puzzles?mode=Same%20Game';
+    expect(catalog.find(route, null).map((entry) => entry.route), contains(route));
+    expect(
+      gameSearchRank(
+        route: route,
+        name: 'Same Game',
+        query: '/games/puzzles?mode=Same%ZZ',
+      ),
+      isNull,
+    );
+    final aliases = _asset('assets/game-search-aliases.json');
+    const pearl = '/games/puzzles?mode=Pearl';
+    for (final query in ['Масю', 'Мася', 'Masyu']) {
+      expect(
+        gameSearchRank(
+          route: pearl,
+          name: 'Жемчужная петля',
+          query: query,
+          aliases: (aliases[pearl] as List).cast<String>(),
+        ),
+        1,
+      );
+    }
+  });
   late SharedState state;
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

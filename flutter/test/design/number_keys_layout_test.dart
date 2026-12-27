@@ -6,7 +6,7 @@ import 'package:psygames_flutter/games/sudoku/keypad.dart';
 /// `1 2 3 4 5` сверху, `6 7 8 9 ⌫` снизу. Её берут все числовые игры, поэтому сдвиг одной
 /// клавиши меняет привычку игрока сразу везде.
 void main() {
-  for (final width in [320.0, 390.0, 430.0]) {
+  for (final width in [320.0, 390.0, 430.0, 820.0]) {
     testWidgets('🔴 цифры стоят в два привычных ряда · ширина $width', (t) async {
       t.view.physicalSize = Size(width, 700);
       t.view.devicePixelRatio = 1;
@@ -32,4 +32,22 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('zero goes before erase and keeps the classic zero code', (t) async {
+    t.view.physicalSize = const Size(820, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final values = <int>[];
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SudokuKeys(
+      n: 9, zero: true, onDigit: values.add, onErase: () {}, onPaint: (_) {},
+    ))));
+    final zero = find.byKey(const Key('digit0'));
+    final erase = find.byKey(const Key('erase'));
+    final seven = find.byKey(const Key('digit7'));
+    expect(t.getCenter(seven).dy, t.getCenter(zero).dy);
+    expect(t.getCenter(zero).dy, t.getCenter(erase).dy);
+    expect(t.getCenter(zero).dx, lessThan(t.getCenter(erase).dx));
+    await t.tap(zero);
+    expect(values, [10]);
+  });
 }

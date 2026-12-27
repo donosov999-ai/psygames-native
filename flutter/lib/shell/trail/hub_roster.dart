@@ -50,7 +50,25 @@ class HubTrailRoster {
         cards.putIfAbsent(route, () => byRoute[route]!);
       }
     }
+    // Child modes are in the same bundled catalogue used by the hub. Follow
+    // ownership only for parents in this roster; do not expose hidden hubs.
+    final nested = (catalog['nestedGameOwners'] as Map?) ?? const {};
+    final slots = (catalog['extra'] as Map?) ?? const {};
     final groups = <String, TrailSettingsGame>{};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final MapEntry(key: child, value: parent) in nested.entries) {
+        if (child is! String || parent is! String || cards.containsKey(child)) continue;
+        final owner = cards[parent];
+        final raw = slots[child];
+        if (owner == null || raw is! Map<String, dynamic>) continue;
+        final mode = HubCard.fromJson(raw);
+        cards[child] = mode;
+        groups[child] = groups[parent] ?? (id: parent, label: owner.name);
+        grew = true;
+      }
+    }
     if (suiteIds.isNotEmpty) {
       final suites = await GameSuites.load();
       for (final suite in suites.where(
@@ -123,6 +141,41 @@ class HubTrailRoster {
   Set<String> uncoveredBy(Iterable<String> playable) =>
       routes.difference(playable.toSet());
 
+  /// A catalogue change can make the editor incomplete before its game gets
+  /// a playable task. Never disable an existing schedule, Skip, or its saved
+  /// prefix over that mismatch. Do not remove tasks to force coverage to match.
+  PlayableTrailRoster<T> forPlayable<T>(
+    Iterable<T> tasks, {
+    required String Function(T) idOf,
+    required String Function(T) routeOf,
+    required String Function(T) labelOf,
+  }) {
+    final addressed = {for (final task in tasks) idOf(task): routeOf(task)};
+    final playable = addressed.values.toSet();
+    final ids = {
+      for (final entry in addressed.entries)
+        entry.key: gameOf(entry.value) ?? entry.value,
+    };
+    final active = ids.values.toSet();
+    final shown = <String, TrailSettingsGame>{
+      for (final game in games)
+        if (active.contains(game.id)) game.id: game,
+    };
+    for (final task in tasks) {
+      final id = ids[idOf(task)]!;
+      shown.putIfAbsent(id, () => (id: id, label: labelOf(task)));
+    }
+    return PlayableTrailRoster._(
+      idOf,
+      games: List.unmodifiable(shown.values),
+      byTask: Map.unmodifiable(ids),
+      complete: coveredExactlyBy(playable),
+    );
+  }
+
+  bool coveredExactlyBy(Set<String> playable) =>
+      routes.length == playable.length && routes.containsAll(playable);
+
   // Hub-specific rosters exclude runner engines. A trail with real guest
   // adapters, such as the unified trail, explicitly includes them.
   static const runnerPaths = {'/games/number-run', '/games/search-runner'};
@@ -135,5 +188,25 @@ class HubTrailRoster {
 
   /// 3D-забеги (`…-runner`) и их списки (`…-3d`) в обычные тропы не попадают.
   static bool isRunner(String path) =>
-      path.endsWith('-runner') || path.endsWith('-3d') || runnerPaths.contains(path);
+      path.endsWith('-runner') ||
+      path.endsWith('-3d') ||
+      runnerPaths.contains(path);
+}
+
+class PlayableTrailRoster<T> {
+  const PlayableTrailRoster._(
+    this._idOf, {
+    required this.games,
+    required this.byTask,
+    required this.complete,
+  });
+
+  final String Function(T) _idOf;
+  final List<TrailSettingsGame> games;
+  final Map<String, String> byTask;
+  final bool complete;
+  Set<String> get routes => byTask.values.toSet();
+  Set<String> get defaultGames => {for (final game in games) game.id};
+  String gameOf(T task) => gameOfId(_idOf(task));
+  String gameOfId(String id) => byTask[id] ?? 'unavailable-trail-task';
 }

@@ -27,18 +27,25 @@ import '../../shell/resume_store.dart';
 import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import 'mine_variants/screen.dart';
 import '../../shell/trail/progress.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
+import '../chess_diogen/board.dart';
+import '../chess_diogen/screen.dart';
+import '../diogen/entry_lessons.dart' show diogenGardenLesson;
 import '../sudoku/trail_credit.dart';
 import '../sudoku/trail_sources.dart';
+import 'domino_sums/screen.dart';
 import 'engine.dart';
 import 'fixed_task.dart';
+import 'gardens.dart';
 import 'frame.dart';
 import 'recovery.dart';
 import 'lesson.dart';
 import 'mistakes.dart';
 import 'ladder.dart';
+import 'map_boundaries/screen.dart';
 import 'one_map.dart';
 import 'same_game_goal.dart';
 import 'size_ladder.dart';
@@ -77,7 +84,8 @@ class PuzzlesScreen extends StatefulWidget {
     this.libraryPath,
     this.seed,
     this.fixedTask,
-  });
+    this.gardens,
+  }) : assert(gardens == null || (mode == 'Rectangles' && fixedTask == null));
 
   final SharedState state;
 
@@ -96,6 +104,7 @@ class PuzzlesScreen extends StatefulWidget {
   /// guess_input_test, 08.10.2026). В игре — `null`, зерно от часов.
   final int? seed;
   final FixedPuzzleTask? fixedTask;
+  final GardensBoard? gardens;
 
   @override
   State<PuzzlesScreen> createState() => _PuzzlesScreenState();
@@ -293,12 +302,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       // ⚠️ ПОРЯДОК ВАЖЕН: ступени известны только после открытия игры, а потолок
       // лестницы обязан быть настоящим. Прежде лестница строилась ДО движка и у
       // 28 режимов получала выдуманный потолок 999 — уровень рос в пустоту.
-      final map = GamePreset.isWarmup || GamePreset.isTransit || widget.fixedTask != null ||
+      final garden = widget.gardens;
+      final map = garden != null || GamePreset.isWarmup || GamePreset.isTransit || widget.fixedTask != null ||
               puzzleSizeLadder(_mode.engineName).isEmpty
           ? const <PuzzleMapStep>[]
           : puzzleOneMap(_mode.engineName, resolveSteps(_mode, engine, index));
       final fixed = widget.fixedTask;
-      final trailSteps = fixed != null
+      final trailSteps = garden != null
+          ? [for (final board in _gardenCourse) PuzzleStep('', board.params, const [])]
+          : fixed != null
           ? [PuzzleStep('', fixed.params, const [], fixed.seed)]
           : GamePreset.sudokuTrailIntro
           ? puzzleSizeLadder(_mode.engineName)
@@ -311,7 +323,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       setState(() {
         _engine = engine;
         _gameIndex = index;
-        _canSolve = engine.canSolve(index);
+        _canSolve = garden == null && engine.canSolve(index);
       });
       _deal(restore: true);
     } catch (e) {
@@ -333,7 +345,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         : one != null
         ? [for (final entry in map) entry.step]
         : resolveSteps(_mode, engine, index);
-    _progressKey = _mode.levelKey;
+    _progressKey = widget.gardens == null ? _mode.levelKey : gardensGameId;
     final fixed = widget.fixedTask;
     if (fixed != null && GamePreset.isTransit) {
       final id = base64Url.encode(utf8.encode(fixed.id)).replaceAll('=', '');
@@ -359,7 +371,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         ? GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey))
         : null;
     final levelStore = SharedLevelStore(widget.state, profile: _profile);
-    if (!GamePreset.isTransit) {
+    if (!GamePreset.isTransit && widget.gardens == null) {
       await migrateLegacyLevel(_mode, levelStore);
     }
     _ladder = LevelLadder(
@@ -369,7 +381,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       // Партию веб пишет типом `puzzles` с режимом рядом (puzzles.tsx) — так же и здесь,
       // иначе в статистике её нет нигде. Уровень — по-прежнему у каждого режима свой.
       sessionType: 'puzzles',
-      sessionMode: _mode.engineName,
+      sessionMode: widget.gardens == null ? _mode.engineName : 'Gardens',
     );
     await _ladder.load();
     _bindResume(_ladder.level);
@@ -474,7 +486,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final surface = _surfaceColours(context);
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
-        title: _mode.title,
+        title: _title,
         steps: steps,
         onNewBoard: _deal,
         board: (context, side, shown) {
@@ -565,6 +577,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _softResume = null;
     _softPhase = 0;
     _softPhaseDone = false;
+    if (widget.gardens != null) return;
     final plan = tathamSoftEntry(_mode.engineName);
     final fixed = widget.fixedTask;
     // A published first guest board remains the scored phase verbatim. Later
@@ -655,6 +668,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   bool get _softPrepActive =>
       _softEntry != null && _softPhase < _softEntry!.phases.length - 1;
 
+  List<GardensBoard> get _gardenCourse => identical(widget.gardens, gardensBoard)
+      ? gardensCourse
+      : [widget.gardens!];
+
+  GardensBoard? get _gardenLevel => widget.gardens == null
+      ? null
+      : _gardenCourse[(_dealLevel - 1).clamp(0, _gardenCourse.length - 1)];
+
   void _deal({bool restore = false}) {
     final engine = _engine;
     if (engine == null) return;
@@ -703,18 +724,21 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final saved = restore ? _readResume() : null;
     final payload = saved?['snapshot'];
     final time = saved?['elapsedMs'];
+    final garden = _gardenLevel;
     final resumed = saved?['scope'] == _resumeScope &&
         payload is String && time is int && time >= 0 &&
+        (garden == null || garden.matchesSnapshot(payload)) &&
         engine.restoreGame(_gameIndex, payload);
     final seed = widget.seed ?? step.seed;
     final baked = _mode.engineName == 'Slide' && seed != null
         ? authoredSlideSnapshot(step.params, seed)
         : null;
-    final ok = resumed || (baked != null && engine.restoreGame(_gameIndex, baked)) || engine.start(
+    final ok = resumed || (garden != null ? engine.restoreGame(_gameIndex, garden.snapshot) :
+        (baked != null && engine.restoreGame(_gameIndex, baked)) || engine.start(
       _gameIndex,
       step.params,
       seed ?? DateTime.now().millisecondsSinceEpoch % 100000,
-    );
+    ));
     final eligibleIntro = widget.fixedTask == null &&
         (_onSizeStep || GamePreset.sudokuTrailIntro ||
             (GamePreset.isTransit && GamePreset.flag('sudokuCountingTrail')));
@@ -754,7 +778,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   /// Полное правило режима — из того же реестра, что пауза и каталог. До 25.12.2026 «Правила» и урок
   /// читали здесь подпись карточки («Числа уже расставлены: вычеркни повторы…»), хотя полный текст
   /// был написан и переведён: отзывы 47bacde6 («Мозаика») и 32e471b0 («Лишние числа»).
-  String? get _rulesKey =>
+  String get _title => widget.gardens == null ? _mode.title : L.t('diogenGardens');
+  String? get _rulesKey => widget.gardens != null ? 'diogenGardensRule' :
       GameRules.fullKeyFor('/games/puzzles?mode=${_mode.engineName}') ?? _mode.rulesKey;
 
   /// Посчитать разбор для нынешней раздачи.
@@ -802,6 +827,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final frame = PuzzleFrame.parse(markMistakes(
         _solutionFrames.isEmpty ? engine.draw() : _solutionFrames[_solutionAt], _solution));
     var status = engine.status;
+    final garden = _gardenLevel;
+    final notAllSquares = garden != null && status == 1 &&
+        !garden.acceptsFinished(engine.saveGame());
+    if (notAllSquares) status = 0;
     final goal = _goal;
     _left = goal == null ? null : sameGameLeft(engine.saveGame());
     // Ходов больше нет, а цель уровня взята — это победа, хотя движок ждёт пустого поля.
@@ -832,7 +861,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       } else if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size);
       }
-      _status = _left == null
+      _status = notAllSquares ? L.t('diogenOnlySquares') : _left == null
           ? engine.statusText
           : L.f('puzzleSameGameLeft', {'left': '$_left', 'goal': '$goal'});
       _won = status == 1;
@@ -1256,7 +1285,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       puzzleNumberedTiles(_mode.engineName);
 
   Map<int, Color> _surfaceColours(BuildContext context) =>
-      puzzleSurfaceColours(context, _mode.engineName);
+      widget.gardens == null
+          ? puzzleSurfaceColours(context, _mode.engineName)
+          : gardensSurfaceColours(context);
 
   @override
   Widget build(BuildContext context) {
@@ -1297,8 +1328,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           showDirections: shown,
         );
 
-    return GameShell(
-      title: _mode.title,
+    final shell = GameShell(
+      title: _title,
       directionControls: directions,
       profilePlaySurface: true,
       /*
@@ -1310,12 +1341,18 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
        * живой и не делала ничего.
        * Поэтому спрашиваем не флаг, а результат: шаги считаются один раз на раздачу.
        */
-      onLesson: _lessonSteps.isEmpty || _softPrepActive ? null : _openLesson,
+      onLesson: widget.gardens != null
+          ? () => diogenGardenLesson().open(
+              context,
+              title: _title,
+              rule: L.t('diogenGardensRule'),
+            )
+          : _lessonSteps.isEmpty || _softPrepActive ? null : _openLesson,
       // Правило игры — из словаря: полная справка, если владелец режима её завёл (`справка`),
       // иначе описание карточки. Нет ключа — нет и кнопки: пустое окно справки хуже её отсутствия.
       onRules: _modeOrNull == null || _rulesKey == null
           ? null
-          : () => showGameRules(context, title: _mode.title, ruleKey: _rulesKey!),
+          : () => showGameRules(context, title: _title, ruleKey: _rulesKey!),
       hud: [
         HudItem(
           label: L.t('puzzleHudLevel'),
@@ -1499,6 +1536,26 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           // Фазы показа доски ещё нет — действия по доске не показываем.
           ? const AuxBar(children: [])
           : AuxBar(children: [
+        if (_mode.engineName == 'Map' &&
+            !GamePreset.isWarmup &&
+            !GamePreset.isTransit &&
+            widget.fixedTask == null &&
+            !_softPrepActive)
+          AuxAction(
+            icon: Icons.map_outlined,
+            label: L.t('diogenUiPuzzlesOtherModes'),
+            onPressed: () => MapBoundariesScreen.choose(context),
+          ),
+        if (_mode.engineName == 'Dominosa' &&
+            !GamePreset.isWarmup &&
+            !GamePreset.isTransit &&
+            widget.fixedTask == null &&
+            !_softPrepActive)
+          AuxAction(
+            icon: Icons.balance,
+            label: L.t('diogenUiPuzzlesOtherModes'),
+            onPressed: () => DominoSumsScreen.choose(context),
+          ),
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _won ? null : _undo),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _deal),
         // «Крупнее» — где клетка мельче пальца (или доска уже увеличена). Щипок работает везде.
@@ -1509,6 +1566,16 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             label: L.t('sdkZoomCloser'),
             active: _zoom.zoomed,
             onPressed: _toggleZoom,
+          ),
+        if (_mode.engineName == 'Mines' &&
+            !GamePreset.isWarmup &&
+            !GamePreset.isTransit &&
+            widget.fixedTask == null &&
+            !_softPrepActive)
+          AuxAction(
+            icon: Icons.grid_view,
+            label: L.t('diogenUiPuzzlesOtherModes'),
+            onPressed: () => MineVariantScreen.choose(context),
           ),
         // Второе действие — у 30 режимов из 42 (флажок, крестик, пометки…). Подпись —
         // что кнопка делает В ЭТОЙ игре, ключ из карточки режима (как в вебе).
@@ -1540,9 +1607,23 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
               ? PuzzleSolutionRetry(onRetry: _deal)
               : (_won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false))),
       pauseActions: [
+        if (widget.mode == 'Signpost' && widget.fixedTask == null &&
+            !GamePreset.isWarmup && !GamePreset.isTransit)
+          PauseAction(
+            label: chessDiogenTitle(ChessDiogen.arrows),
+            icon: Icons.north_east,
+            coverId: '111',
+            onPressed: () => openChessDiogen(context, widget.state, ChessDiogen.arrows),
+          ),
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _deal),
       ],
     );
+    final lesson = shell.onLesson;
+    // Keep both Gardens help actions in the shared menu so that the title
+    // and the remaining actions fit on a narrow phone.
+    return widget.gardens != null && lesson != null
+        ? GameLessonScope(open: lesson, child: shell)
+        : shell;
   }
 
   Widget _outcomeBar() {

@@ -1,0 +1,746 @@
+{
+  "schema": 1,
+  "language": "de",
+  "connections": [
+    {
+      "id": "word-connections-de-01",
+      "roots": [
+        "Fisch",
+        "Frosch"
+      ],
+      "plurals": {
+        "Fisch": "Fische",
+        "Frosch": "Frösche"
+      },
+      "tiles": [
+        "o",
+        "r",
+        "h",
+        "c",
+        "ö",
+        "s",
+        "F",
+        "i",
+        "e"
+      ],
+      "clues": {
+        "2": "r",
+        "3": "h",
+        "5": "ö",
+        "6": "s",
+        "7": "F",
+        "8": "i"
+      }
+    },
+    {
+      "id": "word-connections-de-02",
+      "roots": [
+        "Vogel",
+        "Bild"
+      ],
+      "plurals": {
+        "Vogel": "Vögel",
+        "Bild": "Bilder"
+      },
+      "tiles": [
+        "e",
+        "l",
+        "B",
+        "d",
+        "o",
+        "i",
+        "V",
+        "ö",
+        "r",
+        "g"
+      ],
+      "clues": {
+        "1": "e",
+        "2": "l",
+        "3": "B",
+        "7": "V",
+        "8": "ö",
+        "9": "r",
+        "10": "g"
+      }
+    },
+    {
+      "id": "word-connections-de-03",
+      "roots": [
+        "Vogel",
+        "Frosch"
+      ],
+      "plurals": {
+        "Vogel": "Vögel",
+        "Frosch": "Frösche"
+      },
+      "tiles": [
+        "e",
+        "h",
+        "g",
+        "c",
+        "l",
+        "o",
+        "V",
+        "ö",
+        "s",
+        "r",
+        "F"
+      ],
+      "clues": {
+        "1": "e",
+        "3": "g",
+        "4": "c",
+        "5": "l",
+        "6": "o",
+        "7": "V",
+        "9": "s",
+        "10": "r"
+      }
+    },
+    {
+      "id": "word-connections-de-04",
+      "roots": [
+        "Birne",
+        "Vogel"
+      ],
+      "plurals": {
+        "Birne": "Birnen",
+        "Vogel": "Vögel"
+      },
+      "tiles": [
+        "g",
+        "e",
+        "l",
+        "B",
+        "o",
+        "r",
+        "i",
+        "ö",
+        "V",
+        "n"
+      ],
+      "clues": {
+        "2": "e",
+        "3": "l",
+        "4": "B",
+        "5": "o",
+        "6": "r",
+        "7": "i",
+        "10": "n"
+      }
+    },
+    {
+      "id": "word-connections-de-05",
+      "roots": [
+        "Frosch",
+        "Brot"
+      ],
+      "plurals": {
+        "Frosch": "Frösche",
+        "Brot": "Brote"
+      },
+      "tiles": [
+        "h",
+        "e",
+        "c",
+        "F",
+        "s",
+        "o",
+        "t",
+        "r",
+        "B",
+        "ö"
+      ],
+      "clues": {
+        "1": "h",
+        "2": "e",
+        "3": "c",
+        "7": "t",
+        "8": "r",
+        "9": "B"
+      }
+    },
+    {
+      "id": "word-connections-de-06",
+      "roots": [
+        "Haus",
+        "Birne"
+      ],
+      "plurals": {
+        "Haus": "Häuser",
+        "Birne": "Birnen"
+      },
+      "tiles": [
+        "i",
+        "n",
+        "r",
+        "ä",
+        "B",
+        "u",
+        "a",
+        "s",
+        "e",
+        "H"
+      ],
+      "clues": {
+        "3": "r",
+        "4": "ä",
+        "5": "B",
+        "6": "u",
+        "8": "s",
+        "10": "H"
+      }
+    },
+    {
+      "id": "word-connections-de-07",
+      "roots": [
+        "Wald",
+        "Frosch"
+      ],
+      "plurals": {
+        "Wald": "Wälder",
+        "Frosch": "Frösche"
+      },
+      "tiles": [
+        "a",
+        "ö",
+        "o",
+        "c",
+        "d",
+        "s",
+        "W",
+        "r",
+        "ä",
+        "F",
+        "h",
+        "e",
+        "l"
+      ],
+      "clues": {
+        "4": "c",
+        "5": "d",
+        "6": "s",
+        "7": "W",
+        "8": "r",
+        "9": "ä",
+        "10": "F",
+        "12": "e",
+        "13": "l"
+      }
+    },
+    {
+      "id": "word-connections-de-08",
+      "roots": [
+        "Hund",
+        "Garten"
+      ],
+      "plurals": {
+        "Hund": "Hunde",
+        "Garten": "Gärten"
+      },
+      "tiles": [
+        "n",
+        "H",
+        "r",
+        "d",
+        "G",
+        "a",
+        "t",
+        "ä",
+        "u",
+        "e"
+      ],
+      "clues": {
+        "3": "r",
+        "4": "d",
+        "5": "G",
+        "6": "a",
+        "7": "t",
+        "8": "ä"
+      }
+    },
+    {
+      "id": "word-connections-de-09",
+      "roots": [
+        "Buch",
+        "Kanne",
+        "Bild"
+      ],
+      "plurals": {
+        "Buch": "Bücher",
+        "Kanne": "Kannen",
+        "Bild": "Bilder"
+      },
+      "tiles": [
+        "l",
+        "r",
+        "u",
+        "n",
+        "e",
+        "i",
+        "d",
+        "a",
+        "K",
+        "B",
+        "h",
+        "c",
+        "ü"
+      ],
+      "clues": {
+        "1": "l",
+        "2": "r",
+        "5": "e",
+        "6": "i",
+        "7": "d",
+        "11": "h",
+        "12": "c",
+        "13": "ü"
+      }
+    },
+    {
+      "id": "word-connections-de-10",
+      "roots": [
+        "Hut",
+        "Birne",
+        "Stuhl"
+      ],
+      "plurals": {
+        "Hut": "Hüte",
+        "Birne": "Birnen",
+        "Stuhl": "Stühle"
+      },
+      "tiles": [
+        "ü",
+        "t",
+        "h",
+        "n",
+        "u",
+        "H",
+        "l",
+        "B",
+        "r",
+        "e",
+        "S",
+        "i"
+      ],
+      "clues": {
+        "1": "ü",
+        "3": "h",
+        "5": "u",
+        "6": "H",
+        "8": "B",
+        "11": "S",
+        "12": "i"
+      }
+    },
+    {
+      "id": "word-connections-de-11",
+      "roots": [
+        "Hund",
+        "Hut",
+        "Vogel"
+      ],
+      "plurals": {
+        "Hund": "Hunde",
+        "Hut": "Hüte",
+        "Vogel": "Vögel"
+      },
+      "tiles": [
+        "g",
+        "V",
+        "d",
+        "ü",
+        "H",
+        "o",
+        "e",
+        "ö",
+        "t",
+        "l",
+        "u",
+        "n"
+      ],
+      "clues": {
+        "1": "g",
+        "2": "V",
+        "5": "H",
+        "7": "e",
+        "8": "ö",
+        "9": "t",
+        "10": "l"
+      }
+    },
+    {
+      "id": "word-connections-de-12",
+      "roots": [
+        "Hut",
+        "Tür",
+        "Bank"
+      ],
+      "plurals": {
+        "Hut": "Hüte",
+        "Tür": "Türen",
+        "Bank": "Bänke"
+      },
+      "tiles": [
+        "t",
+        "k",
+        "H",
+        "T",
+        "u",
+        "ä",
+        "e",
+        "ü",
+        "B",
+        "n",
+        "a",
+        "r"
+      ],
+      "clues": {
+        "5": "u",
+        "6": "ä",
+        "7": "e",
+        "8": "ü",
+        "10": "n",
+        "11": "a",
+        "12": "r"
+      }
+    },
+    {
+      "id": "word-connections-de-13",
+      "roots": [
+        "Wald",
+        "Bank",
+        "Buch"
+      ],
+      "plurals": {
+        "Wald": "Wälder",
+        "Bank": "Bänke",
+        "Buch": "Bücher"
+      },
+      "tiles": [
+        "ü",
+        "e",
+        "h",
+        "r",
+        "l",
+        "d",
+        "c",
+        "W",
+        "u",
+        "k",
+        "ä",
+        "n",
+        "a",
+        "B"
+      ],
+      "clues": {
+        "1": "ü",
+        "2": "e",
+        "7": "c",
+        "8": "W",
+        "11": "ä",
+        "12": "n",
+        "13": "a",
+        "14": "B"
+      }
+    },
+    {
+      "id": "word-connections-de-14",
+      "roots": [
+        "Buch",
+        "Haus",
+        "Vogel"
+      ],
+      "plurals": {
+        "Buch": "Bücher",
+        "Haus": "Häuser",
+        "Vogel": "Vögel"
+      },
+      "tiles": [
+        "V",
+        "h",
+        "s",
+        "e",
+        "a",
+        "B",
+        "c",
+        "H",
+        "ö",
+        "o",
+        "l",
+        "ü",
+        "g",
+        "r",
+        "u",
+        "ä"
+      ],
+      "clues": {
+        "1": "V",
+        "2": "h",
+        "4": "e",
+        "5": "a",
+        "6": "B",
+        "7": "c",
+        "9": "ö",
+        "13": "g",
+        "15": "u",
+        "16": "ä"
+      }
+    },
+    {
+      "id": "word-connections-de-15",
+      "roots": [
+        "Hund",
+        "Tisch",
+        "Fisch"
+      ],
+      "plurals": {
+        "Hund": "Hunde",
+        "Tisch": "Tische",
+        "Fisch": "Fische"
+      },
+      "tiles": [
+        "F",
+        "H",
+        "i",
+        "e",
+        "h",
+        "s",
+        "c",
+        "d",
+        "n",
+        "T",
+        "u"
+      ],
+      "clues": {
+        "1": "F",
+        "3": "i",
+        "4": "e",
+        "7": "c",
+        "9": "n"
+      }
+    },
+    {
+      "id": "word-connections-de-16",
+      "roots": [
+        "Wald",
+        "Hand",
+        "Korb",
+        "Frosch"
+      ],
+      "plurals": {
+        "Wald": "Wälder",
+        "Hand": "Hände",
+        "Korb": "Körbe",
+        "Frosch": "Frösche"
+      },
+      "tiles": [
+        "K",
+        "n",
+        "s",
+        "F",
+        "h",
+        "r",
+        "e",
+        "H",
+        "o",
+        "d",
+        "ö",
+        "l",
+        "a",
+        "ä",
+        "b",
+        "c",
+        "W"
+      ],
+      "clues": {
+        "1": "K",
+        "6": "r",
+        "7": "e",
+        "8": "H",
+        "9": "o",
+        "11": "ö",
+        "12": "l",
+        "13": "a",
+        "14": "ä",
+        "15": "b",
+        "17": "W"
+      }
+    },
+    {
+      "id": "word-connections-de-17",
+      "roots": [
+        "Birne",
+        "Maus",
+        "Fisch",
+        "Ball"
+      ],
+      "plurals": {
+        "Birne": "Birnen",
+        "Maus": "Mäuse",
+        "Fisch": "Fische",
+        "Ball": "Bälle"
+      },
+      "tiles": [
+        "i",
+        "u",
+        "c",
+        "ä",
+        "e",
+        "a",
+        "r",
+        "s",
+        "n",
+        "F",
+        "M",
+        "l",
+        "h",
+        "B"
+      ],
+      "clues": {
+        "3": "c",
+        "5": "e",
+        "8": "s",
+        "9": "n",
+        "10": "F",
+        "12": "l",
+        "13": "h"
+      }
+    },
+    {
+      "id": "word-connections-de-18",
+      "roots": [
+        "Dach",
+        "Tisch",
+        "Vogel",
+        "Hut"
+      ],
+      "plurals": {
+        "Dach": "Dächer",
+        "Tisch": "Tische",
+        "Vogel": "Vögel",
+        "Hut": "Hüte"
+      },
+      "tiles": [
+        "o",
+        "h",
+        "s",
+        "g",
+        "i",
+        "l",
+        "T",
+        "D",
+        "e",
+        "ü",
+        "t",
+        "H",
+        "V",
+        "u",
+        "ö",
+        "a",
+        "ä",
+        "r",
+        "c"
+      ],
+      "clues": {
+        "3": "s",
+        "8": "D",
+        "9": "e",
+        "10": "ü",
+        "11": "t",
+        "12": "H",
+        "13": "V",
+        "15": "ö",
+        "16": "a",
+        "17": "ä",
+        "18": "r",
+        "19": "c"
+      }
+    },
+    {
+      "id": "word-connections-de-19",
+      "roots": [
+        "Maus",
+        "Birne",
+        "Stuhl",
+        "Dach"
+      ],
+      "plurals": {
+        "Maus": "Mäuse",
+        "Birne": "Birnen",
+        "Stuhl": "Stühle",
+        "Dach": "Dächer"
+      },
+      "tiles": [
+        "l",
+        "ä",
+        "S",
+        "i",
+        "s",
+        "c",
+        "r",
+        "h",
+        "ü",
+        "M",
+        "u",
+        "B",
+        "n",
+        "D",
+        "e",
+        "t",
+        "a"
+      ],
+      "clues": {
+        "2": "ä",
+        "4": "i",
+        "5": "s",
+        "7": "r",
+        "9": "ü",
+        "10": "M",
+        "13": "n",
+        "14": "D",
+        "16": "t",
+        "17": "a"
+      }
+    },
+    {
+      "id": "word-connections-de-20",
+      "roots": [
+        "Hand",
+        "Brot",
+        "Katze",
+        "Ball"
+      ],
+      "plurals": {
+        "Hand": "Hände",
+        "Brot": "Brote",
+        "Katze": "Katzen",
+        "Ball": "Bälle"
+      },
+      "tiles": [
+        "l",
+        "d",
+        "B",
+        "z",
+        "a",
+        "o",
+        "e",
+        "t",
+        "n",
+        "K",
+        "H",
+        "r",
+        "ä"
+      ],
+      "clues": {
+        "2": "d",
+        "4": "z",
+        "6": "o",
+        "9": "n",
+        "10": "K",
+        "11": "H"
+      }
+    }
+  ]
+}

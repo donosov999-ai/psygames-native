@@ -43,6 +43,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
   Object? _error;
   bool _busy = false;
   bool _editing = false;
+  bool _settingsCoverageComplete = false;
   bool _advanceCompletedTail = false;
   bool _completedLegacyTail = false;
   Map<int, int> _stars = const {};
@@ -122,9 +123,12 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
               profile: profile,
               hub: _host,
               taskIds: order.map((step) => step.key).toList(),
-              gameOf: (id) => schedule.gameOf(
-                schedule.catalog.firstWhere((step) => step.key == id),
-              ),
+              gameOf: (id) =>
+                  schedule.catalog
+                      .where((step) => step.key == id)
+                      .map(schedule.gameOf)
+                      .firstOrNull ??
+                  'unavailable-trail-task',
               enabledGames: () => schedule.enabledGames,
             );
       await adaptive?.load();
@@ -161,28 +165,27 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         : Uri.parse(step.route).path;
     final catalog = [
       ...plan.steps,
-      for (final step in await HubPlaylist.stepsFor(
-        roster,
-        [
-          for (final step in plan.steps)
-            (game: route(step), route: step.route, level: step.level),
-        ],
-      ))
+      for (final step in await HubPlaylist.stepsFor(roster, [
+        for (final step in plan.steps)
+          (game: route(step), route: step.route, level: step.level),
+      ]))
         AttentionStep(step.route, step.level),
     ];
-    final playable = catalog.map(route).toSet();
-    if (roster.uncoveredBy(playable).isNotEmpty ||
-        !roster.routes.containsAll(playable)) {
-      return null;
-    }
+    final playable = roster.forPlayable(
+      catalog,
+      idOf: (step) => step.key,
+      routeOf: route,
+      labelOf: (step) => roster.labelOf(route(step)) ?? route(step),
+    );
+    _settingsCoverageComplete = playable.complete;
     return TrailProfileScheduleController(
       store: TrailProfileScheduleStore(widget.state, hub: _host),
       profile: profile,
       catalog: catalog,
       idOf: (step) => step.key,
-      gameOf: (step) => roster.gameOf(route(step))!,
-      games: roster.games,
-      defaultGames: roster.defaultGames,
+      gameOf: playable.gameOf,
+      games: playable.games,
+      defaultGames: playable.defaultGames,
       preferredFirst: roster.gameOf('/games/stroop'),
       legacyReached: () => legacyReached,
     );
@@ -191,7 +194,11 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
   Future<void> _editSchedule() async {
     final schedule = _schedule;
     final profile = _profile;
-    if (schedule == null || profile == null || _busy || _editing || !_ownsRoute) {
+    if (schedule == null ||
+        profile == null ||
+        _busy ||
+        _editing ||
+        !_ownsRoute) {
       return;
     }
     setState(() => _editing = true);
@@ -390,7 +397,9 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       stars: _stars,
       allowReplay: false,
       busy: _busy || _editing,
-      onTrailSettings: _schedule == null ? null : _editSchedule,
+      onTrailSettings: _schedule == null || !_settingsCoverageComplete
+          ? null
+          : _editSchedule,
       skipAction: _adaptive == null || complete ? null : _skipCurrent,
       onStart: (_) => _play(),
       previewAt: (number) {

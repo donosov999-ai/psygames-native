@@ -110,6 +110,19 @@ export const GAME_ICONS: Record<string, any> = {
  * её экрана, без текста). Читает выгрузка в приложение `flutter/tools/embed-game-icons.mjs`.
  */
 export const MODE_ICONS: Record<string, any> = {
+  '/games/logical-fleet': require('../../assets/images/game_icons/logic-002.webp'),
+  '/games/counting-circles': require('../../assets/images/game_icons/logic-642-circles.webp'),
+  '/games/honeycomb-differences': require('../../assets/images/game_icons/logic-001.webp'),
+  '/games/abc-second': require('../../assets/images/game_icons/logic-004.webp'),
+  '/games/nurikabe': require('../../assets/images/game_icons/logic-016.webp'),
+  '/games/program-robot': require('../../assets/images/game_icons/logic-061.webp'),
+  '/games/rolling-maze': require('../../assets/images/game_icons/logic-140.webp'),
+  '/games/card-layout': require('../../assets/images/game_icons/logic-084.webp'),
+  '/games/pentomino': require('../../assets/images/game_icons/logic-009.webp'),
+  '/games/broken-calculator': require('../../assets/images/game_icons/logic-136.webp'),
+  '/games/mobile-balance': require('../../assets/images/game_icons/logic-119.webp'),
+  '/games/matchstick-math': require('../../assets/images/game_icons/logic-010.webp'),
+  '/games/number-triplets': require('../../assets/images/game_icons/logic-088.webp'),
   '/games/cake-place': require('../../assets/images/game_icons/cake_place.webp'),
   '/games/card-solitaire': require('../../assets/images/game_icons/card_solitaire.webp'),
   '/games/puzzles?mode=Black%20Box': require('../../assets/images/game_icons/puzzle_blackbox.webp'),

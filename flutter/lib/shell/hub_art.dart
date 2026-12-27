@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'puzzle_cover_art.dart';
+
 /// Decorative covers only. Routes, progress and launch actions stay in hubs.json.
 /// Query parameters are significant: two modes must not silently share a cover.
 abstract final class HubArt {
@@ -19,6 +21,13 @@ abstract final class HubArt {
   }
 
   static String? resolve(
+    Map<String, dynamic> index,
+    String route,
+    Brightness brightness,
+  ) => PuzzleCoverArt.forRoute(route) ?? themed(index, route, brightness);
+
+  /// Only artwork specifically supplied for this theme and route.
+  static String? themed(
     Map<String, dynamic> index,
     String route,
     Brightness brightness,

@@ -23,6 +23,7 @@ import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 
 import 'support/victory_probe.dart';
+
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,7 +131,7 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
 
   if (hubRoundTrips) {
     testWidgets(
-      'one Words card, four passive mode fields, stars and direct starts',
+      'one Words card, original passive mode fields, stars and direct starts',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1;
@@ -164,13 +165,28 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
             );
             expect(
               picker.options.map((o) => o.route),
-              anagramModesInOrder.map(_route),
+              unorderedEquals([
+                ...anagramModesInOrder.map(_route),
+                '/games/anagrams?mode=links',
+                '/games/anagrams?mode=linked-grid',
+                '/games/anagrams?mode=honeycomb',
+              ]),
             );
             expect(
               picker.options.map((o) => o.levelKey),
-              anagramModesInOrder.map(_id),
+              unorderedEquals([
+                ...anagramModesInOrder.map(_id),
+                // This profile uses Russian assignments. Classic keeps its
+                // historical IDs; the authored modes have isolated RU banks.
+                'anagrams_links_ru',
+                'anagrams_linked_grid_ru',
+                'anagrams_honeycomb_ru',
+              ]),
             );
-            expect(picker.options[index].art, anagramModeThumb(mode, 'kids'));
+            expect(
+              picker.options.singleWhere((option) => option.route == route).art,
+              anagramModeThumb(mode, 'kids'),
+            );
             if (quick) {
               await _tap(tester, find.byKey(Key('hub-mode-$route')));
               await _tap(tester, find.byKey(const Key('hub-mode-play')));
@@ -392,7 +408,10 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
         if (revealLast) {
           expect(result.report, isNotNull);
           expect(state.get('psygames_anagrams_square_level___shared__'), '2');
-          expect(state.get('psygames_anagrams_square_stars___shared__'), '{"1":2}');
+          expect(
+            state.get('psygames_anagrams_square_stars___shared__'),
+            '{"1":2}',
+          );
           expect(trail, findsNothing);
           await _tap(tester, find.byKey(const Key('level-result-next')));
           expect(tester.widget<RingBoard>(board).solved, isEmpty);
@@ -403,11 +422,16 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
           expect(result.advanceLadder!.lastUnlock?.to, 3);
           expect(state.get('psygames_anagrams_square_level___shared__'), '3');
           expect(
-            jsonDecode(state.get('psygames_anagrams_square_stars___shared__')!)['2'],
+            jsonDecode(
+              state.get('psygames_anagrams_square_stars___shared__')!,
+            )['2'],
             greaterThan(0),
           );
           await finishVictoryCelebration(tester);
-          expect(find.byKey(const Key('level-victory-overlay')), findsOneWidget);
+          expect(
+            find.byKey(const Key('level-victory-overlay')),
+            findsOneWidget,
+          );
           await tester.pump(const Duration(seconds: 1));
           expect(
             find.byKey(const Key('level-victory-overlay')),

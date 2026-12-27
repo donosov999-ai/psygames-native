@@ -37,10 +37,14 @@ class ModeBoard extends StatelessWidget {
     required this.height,
     this.onTap,
     this.help,
+    this.showZeroClues = false,
+    this.polishedClues = false,
   });
 
   /// Помощники (`helpers.dart`); `null` — вид обычный.
   final SudokuBoardHelp? help;
+  final bool showZeroClues;
+  final bool polishedClues;
 
   final SideBoard board;
   final SideMode mode;
@@ -115,18 +119,33 @@ class ModeBoard extends StatelessWidget {
       if (col == 0 && row > 0 && row <= board.n) value = t.left[row - 1];
       if (col == board.n + 1 && row > 0 && row <= board.n) value = t.right[row - 1];
     }
+    final visible = value != null && (value != 0 || showZeroClues);
+    final focused = (selected?.r == row - 1 && (col == 0 || col > board.n)) ||
+        (selected?.c == col - 1 && (row == 0 || row > board.n));
+    final label = Text(
+      visible ? '$value' : '',
+      key: Key('clue_${row}_$col'),
+      style: TextStyle(
+        fontSize: cell * (polishedClues ? 0.38 : 0.42),
+        fontWeight: FontWeight.w700,
+        color: polishedClues && focused ? scheme.onTertiaryContainer : scheme.onSurfaceVariant,
+      ),
+    );
     return SizedBox(
       width: cell,
       height: cell,
       child: Center(
-        child: Text(
-          value == null || value == 0 ? '' : '$value',
-          key: Key('clue_${row}_$col'),
-          style: TextStyle(
-            fontSize: cell * 0.42,
-            fontWeight: FontWeight.w700,
-            color: scheme.onSurfaceVariant,
+        child: !polishedClues || !visible ? label : Container(
+          width: cell * .88,
+          height: cell * .72,
+          padding: EdgeInsets.symmetric(horizontal: cell * .08),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: focused ? scheme.tertiaryContainer : scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(cell * .13),
+            border: Border.all(color: focused ? scheme.tertiary : scheme.outlineVariant),
           ),
+          child: FittedBox(fit: BoxFit.scaleDown, child: label),
         ),
       ),
     );

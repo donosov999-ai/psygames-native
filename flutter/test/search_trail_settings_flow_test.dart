@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/schulte/trail_table.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -22,9 +24,12 @@ void main() {
         t.view.physicalSize = const Size(390, 844);
         addTearDown(t.view.reset);
         final effects = LevelResult.effects;
+        final resolve = LevelTransition.resolve;
+        LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
         LevelResult.effects = false;
         addTearDown(() {
           LevelResult.effects = effects;
+          LevelTransition.resolve = resolve;
           GamePreset.clear();
         });
         SharedPreferences.setMockInitialValues({});
@@ -59,7 +64,7 @@ void main() {
             .children
             .whereType<CheckboxListTile>()
             .toList();
-        expect(games, hasLength(14));
+        expect(games, hasLength(15));
         expect(games.every((game) => game.value == true), isTrue);
         final keys = games.map((game) => game.key);
         expect(

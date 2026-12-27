@@ -1,0 +1,537 @@
+{
+  "schema": 1,
+  "language": "fr",
+  "glyphs": {
+    "A": [
+      0,
+      0,
+      14,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "B": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      17,
+      17,
+      30,
+      0,
+      0
+    ],
+    "C": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      16,
+      16,
+      16,
+      15,
+      0,
+      0
+    ],
+    "D": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      17,
+      17,
+      17,
+      30,
+      0,
+      0
+    ],
+    "E": [
+      0,
+      0,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "F": [
+      0,
+      0,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      16,
+      0,
+      0
+    ],
+    "G": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      23,
+      17,
+      17,
+      15,
+      0,
+      0
+    ],
+    "H": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "I": [
+      0,
+      0,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      31,
+      0,
+      0
+    ],
+    "L": [
+      0,
+      0,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "M": [
+      0,
+      0,
+      17,
+      27,
+      21,
+      21,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "N": [
+      0,
+      0,
+      17,
+      25,
+      25,
+      21,
+      19,
+      19,
+      17,
+      0,
+      0
+    ],
+    "O": [
+      0,
+      0,
+      14,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "P": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      16,
+      16,
+      16,
+      0,
+      0
+    ],
+    "R": [
+      0,
+      0,
+      30,
+      17,
+      17,
+      30,
+      20,
+      18,
+      17,
+      0,
+      0
+    ],
+    "S": [
+      0,
+      0,
+      15,
+      16,
+      16,
+      14,
+      1,
+      1,
+      30,
+      0,
+      0
+    ],
+    "T": [
+      0,
+      0,
+      31,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      0,
+      0
+    ],
+    "U": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      17,
+      17,
+      17,
+      14,
+      0,
+      0
+    ],
+    "V": [
+      0,
+      0,
+      17,
+      17,
+      17,
+      17,
+      17,
+      10,
+      4,
+      0,
+      0
+    ],
+    "X": [
+      0,
+      0,
+      17,
+      17,
+      10,
+      4,
+      10,
+      17,
+      17,
+      0,
+      0
+    ],
+    "Z": [
+      0,
+      0,
+      31,
+      1,
+      2,
+      4,
+      8,
+      16,
+      31,
+      0,
+      0
+    ],
+    "Â": [
+      4,
+      10,
+      14,
+      17,
+      17,
+      31,
+      17,
+      17,
+      17,
+      0,
+      0
+    ],
+    "É": [
+      2,
+      4,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "Ê": [
+      4,
+      10,
+      31,
+      16,
+      16,
+      30,
+      16,
+      16,
+      31,
+      0,
+      0
+    ],
+    "Œ": [
+      0,
+      0,
+      15,
+      20,
+      20,
+      23,
+      20,
+      20,
+      15,
+      0,
+      0
+    ]
+  },
+  "oddWords": [
+    {
+      "id": "odd-word-fr-01",
+      "words": [
+        "BICHE",
+        "POMME",
+        "BOXE"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-fr-02",
+      "words": [
+        "DODO",
+        "ARBRE",
+        "IODE"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-fr-03",
+      "words": [
+        "CHOC",
+        "LIVRE",
+        "BIBI"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-fr-04",
+      "words": [
+        "BEC",
+        "ÂGE",
+        "CECI"
+      ],
+      "showAxis": true
+    },
+    {
+      "id": "odd-word-fr-05",
+      "words": [
+        "CODE",
+        "COCO",
+        "BUS",
+        "BIDE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-06",
+      "words": [
+        "IODE",
+        "CHIC",
+        "VASE",
+        "CECI"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-07",
+      "words": [
+        "DODO",
+        "BIBI",
+        "CODE",
+        "PONT"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-08",
+      "words": [
+        "ŒIL",
+        "BEC",
+        "BOXE",
+        "COCO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-09",
+      "words": [
+        "BICHE",
+        "CHIC",
+        "CHOC",
+        "TABLE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-10",
+      "words": [
+        "PÊCHE",
+        "BIDE",
+        "DODO",
+        "BICHE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-11",
+      "words": [
+        "THÉ",
+        "CODE",
+        "BEC",
+        "BIBI"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-12",
+      "words": [
+        "COCO",
+        "BOXE",
+        "NEIGE",
+        "CHOC"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-13",
+      "words": [
+        "CECI",
+        "IODE",
+        "CHIC",
+        "FLEUR",
+        "BIDE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-14",
+      "words": [
+        "BIBI",
+        "BEC",
+        "IODE",
+        "SAC",
+        "BOXE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-15",
+      "words": [
+        "COCO",
+        "RUE",
+        "BIDE",
+        "CHIC",
+        "CECI"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-16",
+      "words": [
+        "DODO",
+        "CODE",
+        "PLUIE",
+        "CHOC",
+        "BICHE"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-17",
+      "words": [
+        "BIBI",
+        "ROBE",
+        "CODE",
+        "CHIC",
+        "COCO"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-18",
+      "words": [
+        "BIDE",
+        "DODO",
+        "MIEL",
+        "IODE",
+        "CHOC"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-19",
+      "words": [
+        "BICHE",
+        "CŒUR",
+        "BOXE",
+        "BEC",
+        "CECI"
+      ],
+      "showAxis": false
+    },
+    {
+      "id": "odd-word-fr-20",
+      "words": [
+        "BEC",
+        "BOXE",
+        "CHOC",
+        "IODE",
+        "SEL"
+      ],
+      "showAxis": false
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../../shell/puzzle_cover_art.dart';
 import '../counting_trail/trail_credit.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -22,6 +24,15 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart' show showPersonalGameHome;
 import '../counting_common/generator_shadow.dart';
 import '../counting_common/mode_setup.dart';
+import 'arithmetic_grid_screen.dart';
+import 'bracket_extrema_screen.dart';
+import 'equal_expression_strips_screen.dart';
+import 'expression_challenges.dart';
+import 'expression_challenges_screen.dart';
+import 'expression_strips_screen.dart';
+import 'optic_glasses_screen.dart';
+import 'paired_expressions_screen.dart';
+import 'prime_combinations_screen.dart';
 import 'model.dart';
 
 /// «Математическая шкала» на общем каркасе — первая перенесённая игра с
@@ -381,6 +392,45 @@ class _MathSliderScreenState extends State<MathSliderScreen>
         rules: L.t('mathSliderDesc'),
         summary: '${L.t('hud_trials')}: ${_trialCount.clamp(1, 20)}',
         preview: _SliderPreview(question: preview),
+        settings: [
+          OutlinedButton(
+            onPressed: () => ExpressionStripsScreen.open(context),
+            child: PuzzleCoverLabel('055', ExpressionStripsScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => BracketExtremaScreen.open(context),
+            child: PuzzleCoverLabel('019', BracketExtremaScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => ArithmeticGridScreen.open(context),
+            child: PuzzleCoverLabel('006', ArithmeticGridScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => PairedExpressionsScreen.open(context),
+            child: PuzzleCoverLabel('043', PairedExpressionsScreen.title),
+          ),
+          for (final challenge in ExpressionChallenge.values)
+            OutlinedButton(
+              onPressed: () =>
+                  ExpressionChallengesScreen.open(context, challenge),
+              child: PuzzleCoverLabel(
+                challenge == ExpressionChallenge.pi ? '079' : '139',
+                ExpressionChallengesScreen.title(challenge),
+              ),
+            ),
+          OutlinedButton(
+            onPressed: () => PrimeCombinationsScreen.open(context),
+            child: PuzzleCoverLabel('103', PrimeCombinationsScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => EqualExpressionStripsScreen.open(context),
+            child: PuzzleCoverLabel('102', EqualExpressionStripsScreen.title),
+          ),
+          OutlinedButton(
+            onPressed: () => OpticGlassesScreen.open(context),
+            child: PuzzleCoverLabel('121', OpticGlassesScreen.title),
+          ),
+        ],
         onPick: (level) => setState(() {
           _useLaunchLevel = false;
           _ladder.selectForSetup(level);

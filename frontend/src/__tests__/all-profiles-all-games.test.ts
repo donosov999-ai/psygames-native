@@ -52,8 +52,13 @@ describe('временный полный каталог во всех проф�
         }
       }
       for (const [mode, owner] of Object.entries(NESTED_GAME_OWNERS)) {
-        const ownerFile = path.resolve(__dirname, '../../app' + owner + '.tsx');
-        if (reachable.has(owner) && fs.readFileSync(ownerFile, 'utf8').includes(`'${mode}'`)) reachable.add(mode);
+        if (!reachable.has(owner)) continue;
+        // The query selects a mode of the owner's screen; it is not a filename.
+        // Native-only owners are covered by the Flutter route and mode tests.
+        const ownerFile = path.resolve(__dirname, '../../app' + owner.split('?')[0] + '.tsx');
+        if (fs.existsSync(ownerFile) && fs.readFileSync(ownerFile, 'utf8').includes(`'${mode}'`)) {
+          reachable.add(mode);
+        }
       }
       const missing = canonical.slice(0, 131).filter((row) => {
         if (reachable.has(row.route)) return false;

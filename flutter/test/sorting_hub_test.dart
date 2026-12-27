@@ -148,11 +148,14 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
     final hubs = (jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map)['hubs'] as Map;
+    // These families own a direct mode home, verified by their own play probes.
+    const rankedHomes = {'/games/card-layout', '/games/pentomino'};
     expect(
       {for (final card in hubs['/games/sorting-hub'] as List) (card as Map)['route']}
           .difference(SortingHubScreen.homeRoutes.toSet()),
-      isEmpty,
+      rankedHomes,
     );
+    expect(HybridApp.native.keys, containsAll(rankedHomes));
     for (final route in SortingHubScreen.homeRoutes) {
       expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
       final result = nav.currentState!.push<HubCardTap>(

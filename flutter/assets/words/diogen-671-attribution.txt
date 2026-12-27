@@ -1,0 +1,36 @@
+PsyGames — localized Words exercises
+
+The grids, selections, clues and reflection drawings are authored for PsyGames.
+No competition puzzle, dictionary file, definition or external recording is
+bundled with these exercises. The following lexical references were used
+during preparation of the Linked Word Grid banks.
+
+FR — Grammalecte, Dictionnaires orthographiques français 7.5, Olivier R.
+and contributors. Used to check French spellings and inflected forms.
+https://grammalecte.net/
+https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries/fr/license
+Upstream dictionary: Mozilla Public License 2.0.
+
+JA — JMdict, Electronic Dictionary Research and Development Group (EDRDG).
+The Japanese headwords and readings drawn from JMdict are attributed to EDRDG
+under Creative Commons Attribution-ShareAlike 4.0 International.
+https://www.edrdg.org/jmdict/j_jmdict.html
+https://www.edrdg.org/edrdg/licence.html
+
+ZH — CC-CEDICT by MDBG and the CC-CEDICT editors and contributors, building on
+CEDICT by Paul Andrew Denisowski. Used to check attested simplified headwords.
+The repeated-verb phrases in the bank are authored locally.
+https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+Upstream dictionary: Creative Commons Attribution-ShareAlike 4.0 International.
+
+HI — Hindi entries and ordinary word forms checked against English Wiktionary
+contributors via the Kaikki.org Wiktextract export. The word forms drawn from
+that reference are attributed to the respective Wiktionary contributors under
+Creative Commons Attribution-ShareAlike 4.0 International. Entry histories are
+available on the corresponding English Wiktionary headword pages.
+https://kaikki.org/dictionary/Hindi/
+https://en.wiktionary.org/wiki/Wiktionary:Copyrights
+The Hindi LibreOffice spelling list and frequency lists were used for research
+and ranking; the raw lists are not part of the app.
+
+Creative Commons license text: https://creativecommons.org/licenses/by-sa/4.0/

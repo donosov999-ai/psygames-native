@@ -1,3 +1,4 @@
+import '../games/diogen/modal_catalog.dart';
 import 'catalog.dart';
 import 'profile_catalog_playlist.dart';
 import 'profiles.dart';
@@ -52,7 +53,11 @@ class ProfileSelection {
 
   bool includes(String route, [String? id]) {
     if (playlist case final list?) {
-      return list.routes.any((r) => r == route || ProfileCatalogPlaylist.cardRoute(r) == route);
+      final parent = diogenModeByRoute[route]?.parent;
+      return list.routes.any((r) {
+        final card = ProfileCatalogPlaylist.cardRoute(r);
+        return r == route || card == route || card == parent;
+      });
     }
     if (!restricted) return true;
     if (_ids!.contains(id)) return true;

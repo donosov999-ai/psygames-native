@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../games/cats/one_map.dart';
+import '../games/diogen/modal_catalog.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
 import '../games/runner/catalogue.dart' show runnerCardLevel, runnerCardsOf;
@@ -15,6 +16,7 @@ import 'catalog_options.dart';
 import 'chrome_art.dart';
 import 'game_preset.dart';
 import 'hub_art.dart';
+import 'game_search_aliases.dart';
 import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
 import 'native_tabs.dart';
@@ -265,6 +267,7 @@ const Map<String, IconData> hubIcons = {
   'chatbubbles': Icons.forum_outlined,
   'checkmark-done': Icons.done_all,
   'chevron-forward': Icons.chevron_right,
+  'cloud': Icons.cloud_outlined,
   'color-fill': Icons.format_color_fill,
   'color-palette': Icons.palette_outlined,
   'contrast': Icons.contrast,
@@ -295,6 +298,7 @@ const Map<String, IconData> hubIcons = {
   'git-network-outline': Icons.hub_outlined,
   'grid': Icons.grid_view_outlined,
   'grid-outline': Icons.grid_view_outlined,
+  'reorder-four': Icons.reorder,
   'hand-left': Icons.back_hand_outlined,
   'happy': Icons.sentiment_satisfied_alt_outlined,
   'headset': Icons.headset_outlined,
@@ -679,13 +683,36 @@ class _HubScreenState extends State<HubScreen> {
       for (final card in cards) card.route: card,
     };
     final nativeGroups = _nativeGroups(suites, catalog, allModes);
-    for (final group in [...widget.modeGroups, ...nativeGroups]) {
+    final modalModes = <String, List<HubCard>>{};
+    final extra = j['extra'] as Map<String, dynamic>? ?? const {};
+    for (final mode in diogenModalModes) {
+      final card = extra[mode.route];
+      if (card is Map<String, dynamic>) {
+        (modalModes[mode.parent] ??= []).add(HubCard.fromJson(card));
+      }
+    }
+    final defaultGroups = [...widget.modeGroups, ...nativeGroups];
+    final groupedOwners = {
+      for (final group in defaultGroups)
+        if (group.routes.every({
+          ...allModes.keys,
+          ...group.extras.map((card) => card.route),
+        }.contains))
+          ...group.routes,
+    };
+    final newGroups = [
+      for (final card in cards)
+        if (!groupedOwners.contains(card.route) &&
+            modalModes.containsKey(card.route))
+          HubModeGroup(card.nameKey, [card.route]),
+    ];
+    for (final group in [...defaultGroups, ...newGroups]) {
       final byRoute = {
         for (final extra in group.extras) extra.route: extra,
         ...allModes,
       };
       if (!group.routes.every(byRoute.containsKey)) continue;
-      final modes = [
+      final modes = <HubCard>[
         for (final route in group.routes)
           if (group.modeLabels[route] case final label?)
             HubCard(
@@ -698,6 +725,7 @@ class _HubScreenState extends State<HubScreen> {
             )
           else
             byRoute[route]!,
+        for (final owner in group.routes) ...?modalModes[owner],
       ];
       _unrankedModes.addAll(group.unrankedRoutes);
       if (group.nativeHomes) _nativeModeRoutes.addAll(group.routes);
@@ -712,7 +740,7 @@ class _HubScreenState extends State<HubScreen> {
         route: primary.route,
         icon: primary.icon,
         nameKey: group.titleKey,
-        descKey: '',
+        descKey: group.routes.length == 1 ? primary.descKey : '',
         type: null,
         levelKey: primary.levelKey,
       );
@@ -973,6 +1001,14 @@ class _HubScreenState extends State<HubScreen> {
     return s;
   }
 
+  int? _searchRank(HubCard card) {
+    final entry = _entry(card);
+    return entry == null
+        ? gameSearchRank(route: card.route, name: card.name, query: _query,
+            aliases: _catalog?.aliases[card.route] ?? const [])
+        : _catalog!.searchRank(entry, _query);
+  }
+
   bool _shows(HubCard c) {
     if (!_inCatalogProfile(c)) return false;
     final e = _entry(c);
@@ -983,9 +1019,8 @@ class _HubScreenState extends State<HubScreen> {
       final catalogMatch = _catalog!.matches(e, _query, null);
       if (catalogMatch || group == null) return catalogMatch;
     }
-    final query = _query.trim().toLowerCase();
-    return c.name.toLowerCase().contains(query) ||
-        (group?.name.toLowerCase().contains(query) ?? false);
+    return _searchRank(c) != null || (group != null &&
+        normalizeGameSearch(group.name).contains(normalizeGameSearch(_query)));
   }
 
   HubModeOption _modeOption(HubCard card) {
@@ -1017,6 +1052,10 @@ class _HubScreenState extends State<HubScreen> {
     ),
   );
 
+  bool _standaloneHome(String route) =>
+      widget.standaloneHomes.contains(route) ||
+      (widget.onCardTap == null && StandaloneGameHomes.isTathamCard(route));
+
   Future<void> _openCard(HubCard c, {String? initialModeRoute}) async {
     var route = c.route;
     var params = const <String, String>{};
@@ -1029,7 +1068,15 @@ class _HubScreenState extends State<HubScreen> {
       if (group.isEmpty) return;
       final nativeHomes = {
         for (final mode in group)
-          if (_nativeModeRoutes.contains(mode.route)) mode.route,
+          if (_nativeModeRoutes.contains(mode.route) ||
+              diogenModeByRoute.containsKey(mode.route) ||
+              // Игра, у которой появились режимы, сохраняет свой вход с дорожкой уровней.
+              (widget.modeHomes &&
+                  mode.route == c.route &&
+                  !_standaloneHome(c.route) &&
+                  group.any((other) =>
+                      diogenModeByRoute[other.route]?.parent == c.route)))
+            mode.route,
       };
       final q = _query.trim().toLowerCase();
       final matched =
@@ -1040,13 +1087,11 @@ class _HubScreenState extends State<HubScreen> {
               ? (group.any((mode) => mode.route == c.route)
                     ? c.route
                     : group.first.route)
-              : group
-                    .firstWhere(
-                      (mode) => mode.name.toLowerCase().contains(q),
-                      orElse: () =>
-                          group.firstWhere(_shows, orElse: () => group.first),
-                    )
-                    .route);
+              : (group.fold<HubCard?>(null, (best, candidate) {
+                    final rank = _searchRank(candidate);
+                    return rank != null && (best == null || rank < _searchRank(best)!)
+                        ? candidate : best;
+                  }) ?? group.firstWhere(_shows, orElse: () => group.first)).route);
       final selected = await Navigator.of(context).push<HubModeChoice>(
         MaterialPageRoute(
           builder: (_) => HubModePicker(
@@ -1055,9 +1100,12 @@ class _HubScreenState extends State<HubScreen> {
             tabAccent: WebTheme.accent(widget.state),
             nativeSetupRoutes: nativeHomes,
             openSetup: widget.modeHomes ? _openModeHome : null,
-            quickParams: !(widget.modeHomes || nativeHomes.isNotEmpty)
+            quickParams: !(widget.modeHomes ||
+                    group.any((mode) => _nativeModeRoutes.contains(mode.route)))
                 ? null
-                : (mode) => HubModeHome.quickParams(mode, widget.state),
+                : (mode) => diogenModeByRoute.containsKey(mode.route)
+                    ? const {}
+                    : HubModeHome.quickParams(mode, widget.state),
             options: group.map(_modeOption).toList(),
             details: {
               for (final mode in group)
@@ -1079,8 +1127,20 @@ class _HubScreenState extends State<HubScreen> {
       route = selected.route;
       params = selected.params;
       resumeMode = selected.resumeMode;
-    } else if (widget.standaloneHomes.contains(route) ||
-        (widget.onCardTap == null && StandaloneGameHomes.isTathamCard(route))) {
+      final newlyGroupedParent = route == c.route &&
+          group.every((mode) =>
+              mode.route == route || diogenModeByRoute[mode.route]?.parent == route);
+      if (newlyGroupedParent && !widget.modeHomes && _standaloneHome(route)) {
+        final owner = group.firstWhere((mode) => mode.route == route);
+        final choice = await _openModeHome(context, _modeOption(owner));
+        if (choice == null || !mounted) return;
+        if (choice.tab case final tab?) {
+          Navigator.of(context).pop(HubCardTap(tab, tab: true));
+          return;
+        }
+        params = choice.params;
+      }
+    } else if (_standaloneHome(route)) {
       final selected = await _openModeHome(context, _modeOption(c));
       if (selected == null || !mounted) return;
       if (selected.tab case final tab?) {

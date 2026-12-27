@@ -1,0 +1,624 @@
+{
+  "schema": 1,
+  "language": "it",
+  "connections": [
+    {
+      "id": "word-connections-it-01",
+      "roots": [
+        "uovo",
+        "sedia"
+      ],
+      "plurals": {
+        "uovo": "uova",
+        "sedia": "sedie"
+      },
+      "tiles": [
+        "i",
+        "d",
+        "a",
+        "o",
+        "v",
+        "e",
+        "u",
+        "s"
+      ],
+      "clues": {
+        "1": "i",
+        "2": "d",
+        "5": "v",
+        "6": "e",
+        "8": "s"
+      }
+    },
+    {
+      "id": "word-connections-it-02",
+      "roots": [
+        "sedia",
+        "gatto"
+      ],
+      "plurals": {
+        "sedia": "sedie",
+        "gatto": "gatti"
+      },
+      "tiles": [
+        "e",
+        "t",
+        "a",
+        "s",
+        "d",
+        "g",
+        "o",
+        "i"
+      ],
+      "clues": {
+        "1": "e",
+        "2": "t",
+        "5": "d",
+        "7": "o",
+        "8": "i"
+      }
+    },
+    {
+      "id": "word-connections-it-03",
+      "roots": [
+        "gatto",
+        "occhio"
+      ],
+      "plurals": {
+        "gatto": "gatti",
+        "occhio": "occhi"
+      },
+      "tiles": [
+        "t",
+        "a",
+        "i",
+        "h",
+        "c",
+        "o",
+        "g"
+      ],
+      "clues": {
+        "2": "a",
+        "4": "h",
+        "5": "c",
+        "7": "g"
+      }
+    },
+    {
+      "id": "word-connections-it-04",
+      "roots": [
+        "ramo",
+        "fiore"
+      ],
+      "plurals": {
+        "ramo": "rami",
+        "fiore": "fiori"
+      },
+      "tiles": [
+        "i",
+        "e",
+        "r",
+        "f",
+        "m",
+        "o",
+        "a"
+      ],
+      "clues": {
+        "3": "r",
+        "5": "m",
+        "6": "o",
+        "7": "a"
+      }
+    },
+    {
+      "id": "word-connections-it-05",
+      "roots": [
+        "pera",
+        "cane"
+      ],
+      "plurals": {
+        "pera": "pere",
+        "cane": "cani"
+      },
+      "tiles": [
+        "e",
+        "r",
+        "n",
+        "a",
+        "i",
+        "p",
+        "c"
+      ],
+      "clues": {
+        "3": "n",
+        "5": "i",
+        "6": "p"
+      }
+    },
+    {
+      "id": "word-connections-it-06",
+      "roots": [
+        "piatto",
+        "ramo"
+      ],
+      "plurals": {
+        "piatto": "piatti",
+        "ramo": "rami"
+      },
+      "tiles": [
+        "r",
+        "m",
+        "p",
+        "a",
+        "i",
+        "t",
+        "o"
+      ],
+      "clues": {
+        "3": "p",
+        "4": "a",
+        "6": "t"
+      }
+    },
+    {
+      "id": "word-connections-it-07",
+      "roots": [
+        "libro",
+        "luna"
+      ],
+      "plurals": {
+        "libro": "libri",
+        "luna": "lune"
+      },
+      "tiles": [
+        "e",
+        "l",
+        "b",
+        "a",
+        "r",
+        "n",
+        "i",
+        "o",
+        "u"
+      ],
+      "clues": {
+        "2": "l",
+        "3": "b",
+        "6": "n",
+        "7": "i",
+        "9": "u"
+      }
+    },
+    {
+      "id": "word-connections-it-08",
+      "roots": [
+        "luna",
+        "dito"
+      ],
+      "plurals": {
+        "luna": "lune",
+        "dito": "dita"
+      },
+      "tiles": [
+        "a",
+        "t",
+        "n",
+        "u",
+        "l",
+        "e",
+        "d",
+        "o",
+        "i"
+      ],
+      "clues": {
+        "4": "u",
+        "5": "l",
+        "6": "e",
+        "7": "d",
+        "8": "o"
+      }
+    },
+    {
+      "id": "word-connections-it-09",
+      "roots": [
+        "mela",
+        "panca",
+        "fiore"
+      ],
+      "plurals": {
+        "mela": "mele",
+        "panca": "panche",
+        "fiore": "fiori"
+      },
+      "tiles": [
+        "c",
+        "h",
+        "f",
+        "p",
+        "m",
+        "a",
+        "l",
+        "i",
+        "r",
+        "o",
+        "n",
+        "e"
+      ],
+      "clues": {
+        "1": "c",
+        "2": "h",
+        "3": "f",
+        "5": "m",
+        "7": "l",
+        "8": "i",
+        "10": "o"
+      }
+    },
+    {
+      "id": "word-connections-it-10",
+      "roots": [
+        "porta",
+        "braccio",
+        "fiore"
+      ],
+      "plurals": {
+        "porta": "porte",
+        "braccio": "braccia",
+        "fiore": "fiori"
+      },
+      "tiles": [
+        "o",
+        "e",
+        "a",
+        "f",
+        "t",
+        "r",
+        "b",
+        "c",
+        "i",
+        "p"
+      ],
+      "clues": {
+        "2": "e",
+        "3": "a",
+        "4": "f",
+        "7": "b",
+        "10": "p"
+      }
+    },
+    {
+      "id": "word-connections-it-11",
+      "roots": [
+        "mela",
+        "libro",
+        "gatto"
+      ],
+      "plurals": {
+        "mela": "mele",
+        "libro": "libri",
+        "gatto": "gatti"
+      },
+      "tiles": [
+        "r",
+        "t",
+        "l",
+        "a",
+        "o",
+        "b",
+        "g",
+        "m",
+        "i",
+        "e"
+      ],
+      "clues": {
+        "1": "r",
+        "4": "a",
+        "5": "o",
+        "7": "g",
+        "8": "m"
+      }
+    },
+    {
+      "id": "word-connections-it-12",
+      "roots": [
+        "libro",
+        "occhio",
+        "barca"
+      ],
+      "plurals": {
+        "libro": "libri",
+        "occhio": "occhi",
+        "barca": "barche"
+      },
+      "tiles": [
+        "l",
+        "o",
+        "a",
+        "c",
+        "b",
+        "e",
+        "i",
+        "h",
+        "r"
+      ],
+      "clues": {
+        "1": "l",
+        "2": "o",
+        "3": "a",
+        "7": "i"
+      }
+    },
+    {
+      "id": "word-connections-it-13",
+      "roots": [
+        "amica",
+        "foglio",
+        "gatto"
+      ],
+      "plurals": {
+        "amica": "amiche",
+        "foglio": "fogli",
+        "gatto": "gatti"
+      },
+      "tiles": [
+        "a",
+        "h",
+        "f",
+        "t",
+        "i",
+        "m",
+        "g",
+        "o",
+        "l",
+        "c",
+        "e"
+      ],
+      "clues": {
+        "2": "h",
+        "3": "f",
+        "7": "g",
+        "9": "l",
+        "10": "c"
+      }
+    },
+    {
+      "id": "word-connections-it-14",
+      "roots": [
+        "mano",
+        "cesta",
+        "libro"
+      ],
+      "plurals": {
+        "mano": "mani",
+        "cesta": "ceste",
+        "libro": "libri"
+      },
+      "tiles": [
+        "n",
+        "s",
+        "o",
+        "m",
+        "t",
+        "e",
+        "i",
+        "r",
+        "a",
+        "l",
+        "b",
+        "c"
+      ],
+      "clues": {
+        "1": "n",
+        "4": "m",
+        "6": "e",
+        "10": "l",
+        "11": "b",
+        "12": "c"
+      }
+    },
+    {
+      "id": "word-connections-it-15",
+      "roots": [
+        "tazza",
+        "cesta",
+        "luna"
+      ],
+      "plurals": {
+        "tazza": "tazze",
+        "cesta": "ceste",
+        "luna": "lune"
+      },
+      "tiles": [
+        "u",
+        "s",
+        "l",
+        "e",
+        "z",
+        "c",
+        "t",
+        "a",
+        "n"
+      ],
+      "clues": {
+        "2": "s",
+        "3": "l",
+        "9": "n"
+      }
+    },
+    {
+      "id": "word-connections-it-16",
+      "roots": [
+        "ramo",
+        "mela",
+        "tavolo",
+        "mano"
+      ],
+      "plurals": {
+        "ramo": "rami",
+        "mela": "mele",
+        "tavolo": "tavoli",
+        "mano": "mani"
+      },
+      "tiles": [
+        "r",
+        "l",
+        "m",
+        "a",
+        "o",
+        "v",
+        "n",
+        "e",
+        "t",
+        "i"
+      ],
+      "clues": {
+        "3": "m",
+        "4": "a",
+        "7": "n",
+        "8": "e"
+      }
+    },
+    {
+      "id": "word-connections-it-17",
+      "roots": [
+        "parco",
+        "braccio",
+        "cane",
+        "albero"
+      ],
+      "plurals": {
+        "parco": "parchi",
+        "braccio": "braccia",
+        "cane": "cani",
+        "albero": "alberi"
+      },
+      "tiles": [
+        "n",
+        "a",
+        "c",
+        "l",
+        "r",
+        "b",
+        "p",
+        "e",
+        "i",
+        "h",
+        "o"
+      ],
+      "clues": {
+        "3": "c",
+        "6": "b",
+        "9": "i",
+        "10": "h"
+      }
+    },
+    {
+      "id": "word-connections-it-18",
+      "roots": [
+        "scarpa",
+        "parco",
+        "amica",
+        "porta"
+      ],
+      "plurals": {
+        "scarpa": "scarpe",
+        "parco": "parchi",
+        "amica": "amiche",
+        "porta": "porte"
+      },
+      "tiles": [
+        "o",
+        "a",
+        "e",
+        "s",
+        "h",
+        "c",
+        "i",
+        "p",
+        "t",
+        "r",
+        "m"
+      ],
+      "clues": {
+        "6": "c",
+        "8": "p",
+        "9": "t",
+        "11": "m"
+      }
+    },
+    {
+      "id": "word-connections-it-19",
+      "roots": [
+        "pecora",
+        "occhio",
+        "albero",
+        "tazza"
+      ],
+      "plurals": {
+        "pecora": "pecore",
+        "occhio": "occhi",
+        "albero": "alberi",
+        "tazza": "tazze"
+      },
+      "tiles": [
+        "e",
+        "t",
+        "i",
+        "c",
+        "b",
+        "p",
+        "a",
+        "r",
+        "z",
+        "o",
+        "l",
+        "h"
+      ],
+      "clues": {
+        "2": "t",
+        "4": "c",
+        "5": "b",
+        "6": "p",
+        "10": "o"
+      }
+    },
+    {
+      "id": "word-connections-it-20",
+      "roots": [
+        "tazza",
+        "barca",
+        "parco",
+        "tavolo"
+      ],
+      "plurals": {
+        "tazza": "tazze",
+        "barca": "barche",
+        "parco": "parchi",
+        "tavolo": "tavoli"
+      },
+      "tiles": [
+        "e",
+        "o",
+        "v",
+        "p",
+        "z",
+        "b",
+        "l",
+        "t",
+        "i",
+        "a",
+        "h",
+        "c",
+        "r"
+      ],
+      "clues": {
+        "2": "o",
+        "5": "z",
+        "6": "b",
+        "7": "l",
+        "9": "i",
+        "12": "c"
+      }
+    }
+  ]
+}

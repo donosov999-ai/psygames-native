@@ -63,7 +63,7 @@ void main() {
     expect(route, hasLength(442));
     final trail = (await openSudokuTrail(state, legacy))!;
     // Выключенное остаётся в списке шестерёнки, иначе его не вернуть.
-    expect(trail.roster!.routes, containsAll({...enabled, samurai, fractal}));
+    expect(trail.roster.routes, containsAll({...enabled, samurai, fractal}));
   });
 
   test('кто уже идёт: пройденное и текущее на местах, меняется только впереди', () async {

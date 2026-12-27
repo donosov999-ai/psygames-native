@@ -23,28 +23,49 @@ class GameSetupPreview extends StatelessWidget {
     required this.art,
     required this.fallback,
     this.previewHeight = height,
+    this.artFit = BoxFit.contain,
+    this.squareArt = false,
   });
 
   final String? art;
   final Widget fallback;
   final double previewHeight;
+  final BoxFit artFit;
+  final bool squareArt;
   static const double height = 146;
+
   /// Same preview window for every trail, including the Sudoku reference.
   static const double trailHeight = 224;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) {
+    if (squareArt && art != null) {
+      return LayoutBuilder(
+        builder: (_, box) {
+          final side = box.maxWidth.clamp(0.0, 320.0).toDouble();
+          return Center(
+            child: SizedBox(width: side, child: _card(side)),
+          );
+        },
+      );
+    }
+    return _card(previewHeight);
+  }
+
+  Widget _card(double height) => Card(
     margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
     child: SizedBox(
       width: double.infinity,
-      height: previewHeight,
+      height: height,
       child: Center(
         child: art == null
             ? fallback
             : Image.asset(
                 art!,
-                fit: BoxFit.contain,
+                fit: artFit,
+                width: artFit == BoxFit.cover ? double.infinity : null,
+                height: artFit == BoxFit.cover ? double.infinity : null,
                 excludeFromSemantics: true,
                 errorBuilder: (_, _, _) => fallback,
               ),
@@ -64,6 +85,8 @@ class GameSetupLead extends StatelessWidget {
     this.preview,
     this.previewHeight = GameSetupPreview.height,
     this.trail,
+    this.artFit = BoxFit.contain,
+    this.squareArt = false,
   });
 
   factory GameSetupLead.ranked({
@@ -82,7 +105,11 @@ class GameSetupLead extends StatelessWidget {
     art: art,
     preview: preview,
     previewHeight: previewHeight,
-    trail: LadderSetupTrail(ladder: ladder, current: ladder.level, onPick: onPick),
+    trail: LadderSetupTrail(
+      ladder: ladder,
+      current: ladder.level,
+      onPick: onPick,
+    ),
   );
 
   final String slug;
@@ -91,6 +118,8 @@ class GameSetupLead extends StatelessWidget {
   final Widget? preview;
   final double previewHeight;
   final Widget? trail;
+  final BoxFit artFit;
+  final bool squareArt;
 
   @override
   Widget build(BuildContext context) {
@@ -99,8 +128,12 @@ class GameSetupLead extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GameSetupPreview(
-          art: preview == null ? art ?? 'assets/hub_art/$mode/$slug.webp' : null,
+          art: preview == null
+              ? art ?? 'assets/hub_art/$mode/$slug.webp'
+              : null,
           previewHeight: previewHeight,
+          artFit: artFit,
+          squareArt: squareArt,
           fallback: preview == null
               ? Icon(icon, size: 44)
               : IgnorePointer(child: preview!),
@@ -133,7 +166,10 @@ class CompactGameExample extends StatelessWidget {
 
 class SetupScroll extends StatelessWidget {
   const SetupScroll({
-    super.key, required this.height, required this.children, required this.onStart,
+    super.key,
+    required this.height,
+    required this.children,
+    required this.onStart,
     this.shellOwnsStart = false,
   });
 
@@ -147,27 +183,36 @@ class SetupScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Column(children: [
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                child: Column(mainAxisSize: MainAxisSize.min, children: children),
-              ),
+    height: height,
+    child: Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: children),
             ),
           ),
-          if (!shellOwnsStart) Padding(
+        ),
+        if (!shellOwnsStart)
+          Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
             child: FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ),
-        ]),
-      );
+      ],
+    ),
+  );
 }
 
 /// Ряд выбора режима: подпись и плашки, выбранная отмечена.
 class SetupChoice<T> extends StatelessWidget {
-  const SetupChoice({super.key, required this.label, required this.options, required this.value, required this.onPick});
+  const SetupChoice({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.value,
+    required this.onPick,
+  });
 
   final String label;
 
@@ -177,12 +222,25 @@ class SetupChoice<T> extends StatelessWidget {
   final ValueChanged<T> onPick;
 
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 6),
-        Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(label, style: Theme.of(context).textTheme.labelLarge),
+      const SizedBox(height: 6),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
           for (final (v, text, key) in options)
-            ChoiceChip(key: Key(key), label: Text(text), selected: v == value, onSelected: (_) => onPick(v)),
-        ]),
-      ]);
+            ChoiceChip(
+              key: Key(key),
+              label: Text(text),
+              selected: v == value,
+              onSelected: (_) => onPick(v),
+            ),
+        ],
+      ),
+    ],
+  );
 }

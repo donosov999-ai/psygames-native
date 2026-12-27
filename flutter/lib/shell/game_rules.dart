@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../games/diogen/modal_catalog.dart';
 import 'l10n.dart';
 
 /// СПРАВКА ПО ПРАВИЛУ — ОДНА НА ВСЕ ИГРЫ.
@@ -23,9 +24,12 @@ import 'l10n.dart';
 Future<void> showGameRules(
   BuildContext context, {
   required String title,
-  required String ruleKey,
+  String? ruleKey,
+  String? ruleText,
   bool intro = false,
 }) {
+  assert(ruleKey != null || ruleText != null);
+  final text = ruleText ?? L.t(ruleKey!);
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -33,7 +37,7 @@ Future<void> showGameRules(
       title: Text(title),
       content: SingleChildScrollView(
         child: Text(
-          intro ? GameRules.introOf(L.t(ruleKey)) : L.t(ruleKey),
+          intro ? GameRules.introOf(text) : text,
           key: const Key('game-rules-text'),
           style: const TextStyle(fontSize: 16, height: 1.35),
         ),
@@ -47,6 +51,19 @@ Future<void> showGameRules(
       ],
     ),
   );
+}
+
+/// For rules whose wording depends on the actual level data.
+class GameRuleText extends InheritedWidget {
+  const GameRuleText({super.key, required this.text, required super.child});
+
+  final String text;
+
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GameRuleText>()?.text;
+
+  @override
+  bool updateShouldNotify(GameRuleText oldWidget) => oldWidget.text != text;
 }
 
 /// 🔴 ПРАВИЛО ДЛЯ ЛЮБОЙ ИГРЫ ПО ЕЁ АДРЕСУ — ОДИН РАЗ НА ВСЕ ЭКРАНЫ.
@@ -75,11 +92,59 @@ class GameRules {
   /// 25.12.2026: «Угадай слово» показывало правила другой игры, «Судоку для малышей» — «Звери вместо цифр».
   static const _modeRuleKeys = <String, String>{
     '/games/anagrams?mode=guess': 'anagramGuessIntroDesc',
+    '/games/anagrams?mode=links': 'anagramLinksRules',
+    '/games/anagrams?mode=linked-grid': 'linkedWordGridRules',
+    '/games/anagrams?mode=honeycomb': 'honeycombWordRules',
+    '/games/semantic-sort?mode=odd-word': 'oddWordRules',
+    '/games/word-connections': 'wordConnectionsRules',
     '/games/sudoku?mode=killer': 'sudokuKillerRule',
     '/games/sudoku?mode=towers': 'sudokuRuleTowers',
     '/games/sudoku?mode=unequal': 'sudokuRuleUnequal',
     '/games/sudoku?mode=junior': 'sudokuAnimalsRule',
     '/games/sudoku?mode=free': 'sudokuDesc',
+    '/games/spatial-slide-pipe': 'spatialSlidePipeRules',
+    '/games/spatial-hex-arrows': 'spatialHexArrowsRules',
+    '/games/spatial-keypad-swap': 'spatialKeypadSwapRules',
+    '/games/flip-switch-panel': 'flipSwitchPanelRules',
+    '/games/cube-marked-route': 'cubeMarkedRouteRules',
+    '/games/cube-face-route': 'cubeFaceRouteRules',
+    '/games/navigator-stone-route': 'navigatorStoneRouteRules',
+    '/games/navigator-column-maze': 'navigatorColumnMazeRules',
+    '/games/navigator-dice-route': 'navigatorDiceRouteRules',
+    '/games/navigator-hex-cycle': 'navigatorHexCycleRules',
+    '/games/navigator-hex-rally': 'navigatorHexRallyRules',
+    '/games/navigator-jump-sums': 'navigatorJumpSumsRules',
+    '/games/spatial-triangle-cuts': 'spatialArithmeticCutsRules',
+    '/games/spatial-digit-reassembly': 'spatialDigitReassemblyRules',
+    '/games/spatial-hex-reassembly': 'spatialHexReassemblyRules',
+    '/games/spatial-similar-cuts': 'spatialSimilarCutsRules',
+    '/games/spatial-fewest-cuts': 'spatialFewestCutsRules',
+    '/games/spatial-ten-pieces': 'spatialTenCutsRules',
+    '/games/spatial-polygon-corners': 'spatialCornerCutsRules',
+    '/games/spatial-symmetric-line': 'spatialSymmetricRules',
+    '/games/spatial-section-snake': 'spatialSectionSnakeRules',
+    '/games/spatial-cube-number-loop': 'spatialCubeNumberLoopRules',
+    '/games/spatial-robot-loop': 'spatialRobotLoopRules',
+    '/games/spatial-city-wall': 'spatialCityWallRules',
+    '/games/spatial-marked-hex-loop': 'spatialMarkedHexLoopRules',
+    '/games/spatial-honeycomb-loops': 'spatialHoneycombLoopsRules',
+    '/games/spatial-arrow-loop': 'spatialArrowLoopRules',
+    '/games/spatial-cuboid-snakes': 'spatialCuboidSnakesRules',
+    '/games/spatial-prime-snakes': 'spatialPrimeSnakesRules',
+    '/games/spatial-hidden-snake': 'spatialHiddenSnakeRules',
+    '/games/spatial-striped-snake': 'spatialStripedSnakeRules',
+    '/games/spatial-counted-loop': 'spatialCountedLoopRules',
+    '/games/spatial-unique-route': 'spatialUniqueRules',
+    '/games/spatial-polyhedron-fly': 'spatialPolyhedronFlyRules',
+    '/games/spatial-pyramid': 'spatialPyramidRules',
+    '/games/spatial-weather-vanes': 'spatialWeatherVanesRules',
+    '/games/spatial-pinball': 'spatialPinballRules',
+    '/games/spatial-five-rings': 'spatialFiveRingsRules',
+    '/games/spatial-clock-sectors': 'spatialClockSectorsRules',
+    '/games/spatial-four-winds': 'spatialFourWindsRules',
+    '/games/spatial-distances': 'spatialPointDistancesRules',
+    '/games/spatial-triangle-labels': 'spatialPointTrianglesRules',
+    '/games/spatial-four-lamps': 'spatialFourLampsRules',
   };
 
   /// Прочитать реестр один раз на запуск.
@@ -138,6 +203,7 @@ class GameRules {
   /// Адрес игры без параметров запуска — по нему помнится «правило уже показано».
   /// `null` — это развилка или меню тропы: у них своих правил игры нет.
   static String? gameIdOf(String? route) {
+    if (diogenModeByRoute.containsKey(route)) return route;
     final uri = route == null ? null : Uri.tryParse(route);
     if (uri == null || !uri.path.startsWith('/games/')) return null;
     if (_hubs.contains(uri.path) || uri.path.endsWith('-hub') || isTrailMenu(uri.path)) return null;
@@ -189,6 +255,9 @@ class GameRules {
     if (_nativeTrailRoutes.contains(path)) return _nativeTrailRuleKeys[0];
     if (path == '/games/relaxation-trail') return _nativeTrailRuleKeys[1];
     if (path == '/games/sudoku-classic') return 'sudokuDesc';
+    final mode = Uri.tryParse(route)?.queryParameters['mode'];
+    final nativeKey = _modeRuleKeys[mode == null ? path : '$path?mode=$mode'];
+    if (nativeKey != null && L.has(nativeKey)) return nativeKey;
     final alias = route.contains('?') ? null : _defaultModeRoute[route];
     final direct = _byRoute[route] ?? _byRoute[route.split('?').first] ?? (alias == null ? null : _byRoute[alias]);
     if (direct != null) return direct;

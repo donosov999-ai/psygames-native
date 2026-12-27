@@ -1,0 +1,354 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../shell/game_shell.dart';
+import '../../shell/l10n.dart';
+import '../diogen/modal_course.dart';
+import 'optic_glasses.dart';
+import '../diogen/modal_routes.dart';
+
+class OpticGlassesScreen extends StatefulWidget {
+  const OpticGlassesScreen({super.key});
+
+  static String get title =>
+      L.t('diogenUiMathSliderOpticGlassesScreenOpticalGlasses');
+
+  static void open(BuildContext context) {
+    openDiogenMode(context, 'optic_glasses');
+  }
+
+  @override
+  State<OpticGlassesScreen> createState() => _OpticGlassesScreenState();
+}
+
+class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModalCourse<OpticGlassesScreen> {
+  @override
+  String get courseId => 'optic_glasses';
+
+  @override
+  int get courseLevelCount => OpticGlasses.boards.length;
+
+  @override
+  bool get courseBoardSolved => _board.solves(_labels, _pairs);
+
+  @override
+  void resetCourseBoard(int index) {
+    _stage = index;
+    _labels = _initialLabels;
+    _pairs = {..._board.fixedPairs};
+    _links = false;
+    _selected = _activeRay = null;
+  }
+
+  var _stage = 0;
+  var _links = false;
+  int? _selected;
+  int? _activeRay;
+
+  OpticGlasses get _board => OpticGlasses.boards[_stage];
+  late var _labels = _initialLabels;
+  late var _pairs = {..._board.fixedPairs};
+
+  List<String?> get _initialLabels => [
+    for (var cell = 0; cell < _board.cells.length; cell++)
+      _board.fixedLabels[cell],
+  ];
+
+  void _select(int cell) {
+    editCourseBoard(() {
+      if (!_links) {
+        _selected = _board.fixedLabels.containsKey(cell) ? null : cell;
+        return;
+      }
+      if (_selected == null) {
+        _selected = cell;
+        return;
+      }
+      final previous = _selected!;
+      _selected = null;
+      if (!_board.adjacent(previous, cell)) return;
+      final pair = OpticGlasses.pair(previous, cell);
+      if (_board.fixedPairs.contains(pair)) return;
+      if (_pairs.remove(pair)) return;
+      if (_pairs.any(
+        (edge) =>
+            edge.$1 == cell ||
+            edge.$2 == cell ||
+            edge.$1 == previous ||
+            edge.$2 == previous,
+      )) {
+        return;
+      }
+      _pairs.add(pair);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final board = _board;
+    final ray = _activeRay == null ? null : board.rays[_activeRay!];
+    final rayValue = ray == null ? null : board.rayValue(ray, _labels);
+    final solved = board.solves(_labels, _pairs);
+    final theme = Theme.of(context);
+    final game = GameShell(
+      title: OpticGlassesScreen.title,
+      onBack: () => Navigator.of(context).pop(),
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
+      field: (context, _) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {
+              'v0': '${board.power}',
+            }),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(
+                  L.t('diogenUiMathSliderOpticGlassesScreenStickers'),
+                ),
+                selected: !_links,
+                onSelected: (_) => setState(() {
+                  _links = false;
+                  _selected = null;
+                }),
+              ),
+              ChoiceChip(
+                key: const Key('optics-connect'),
+                label: Text(L.t('diogenUiMathSliderOpticGlassesScreenConnect')),
+                selected: _links,
+                onSelected: (_) => setState(() {
+                  _links = true;
+                  _selected = null;
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final radius = board.radius;
+              final step = math.min(
+                58.0,
+                constraints.maxWidth / (radius * 2 + 1),
+              );
+              final height = step * (radius * math.sqrt(3) + 1);
+              final positions = [
+                for (final (q, r) in board.cells)
+                  Offset(
+                    (q + r / 2 + radius + .5) * step,
+                    (r * math.sqrt(3) / 2 + radius * math.sqrt(3) / 2 + .5) *
+                        step,
+                  ),
+              ];
+              return Align(
+                child: SizedBox(
+                  width: step * (radius * 2 + 1),
+                  height: height,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _OpticLinks(
+                            positions: positions,
+                            pairs: _pairs.toSet(),
+                            fixed: board.fixedPairs,
+                            ray: ray,
+                            colors: theme.colorScheme,
+                          ),
+                        ),
+                      ),
+                      for (final (index, point) in positions.indexed)
+                        Positioned(
+                          left: point.dx - step * .46,
+                          top: point.dy - step * .46,
+                          width: step * .92,
+                          height: step * .92,
+                          child: _lens(theme, index, ray),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          if (!_links)
+            Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              children: [
+                for (final token in [
+                  '+',
+                  '-',
+                  for (var n = 1; n <= board.power; n++) '$n',
+                  OpticGlasses.dark,
+                ])
+                  OutlinedButton(
+                    key: ValueKey('optics-label-$token'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.all(6),
+                    ),
+                    onPressed: _selected == null
+                        ? null
+                        : () => editCourseBoard(() => _labels[_selected!] = token),
+                    child: Text(
+                      token == OpticGlasses.dark
+                          ? L.t('theme_dark')
+                          : token.replaceAll('-', '−'),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: L.t(
+                    'diogenUiMathSliderOpticGlassesScreenClearSticker',
+                  ),
+                  onPressed: _selected == null || _labels[_selected!] == null
+                      ? null
+                      : () => editCourseBoard(() => _labels[_selected!] = null),
+                  icon: const Icon(Icons.backspace_outlined),
+                ),
+              ],
+            ),
+          Text(L.t('diogenUiMathSliderOpticGlassesScreenSelectAClueToSee')),
+          Wrap(
+            spacing: 5,
+            children: [
+              for (final (index, clue) in board.rays.indexed)
+                ChoiceChip(
+                  key: ValueKey('optics-ray-$index'),
+                  label: Text('${_arrow(board, clue)} ${clue.total}'),
+                  selected: _activeRay == index,
+                  onSelected: (selected) =>
+                      setState(() => _activeRay = selected ? index : null),
+                ),
+            ],
+          ),
+          if (ray != null)
+            Text(
+              '${L.t('diogenUiMathSliderOpticGlassesScreenExpression')} ${ray.cells.map((cell) => _labels[cell] ?? '·').where((v) => v != OpticGlasses.dark).join()}'
+              '${rayValue == null ? '' : ' = $rayValue'}',
+            ),
+          if (solved)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                L.t('diogenUiMathSliderOpticGlassesScreenAllGlassesMatched'),
+                key: const Key('optics-solved'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+        ],
+      ),
+    );
+    return courseShell(context, game, rule: L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {'v0': '${board.power}'}));
+  }
+
+  String _arrow(OpticGlasses board, OpticRay ray) {
+    final (q, r) = board.cells[ray.cells.first];
+    final (endQ, endR) = board.cells[ray.cells.last];
+    final right = 2 * (endQ - q) + endR - r > 0;
+    if (endR == r) return right ? '→' : '←';
+    return endR > r ? (right ? '↘' : '↙') : (right ? '↗' : '↖');
+  }
+
+  Widget _lens(ThemeData theme, int index, OpticRay? ray) {
+    final colors = theme.colorScheme;
+    final token = _labels[index];
+    final dark = token == OpticGlasses.dark;
+    final selected = _selected == index;
+    final highlighted = ray?.cells.contains(index) ?? false;
+    final fixed = _board.fixedLabels.containsKey(index);
+    final start = ray?.cells.first == index;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: dark ? L.t('diogenUiMathSliderOpticGlassesScreenDarkLens') : null,
+      child: Material(
+        shape: CircleBorder(
+          side: BorderSide(
+            color: selected || highlighted
+                ? colors.primary
+                : colors.outlineVariant,
+            width: start || selected ? 3 : 1,
+          ),
+        ),
+        color: dark
+            ? colors.inverseSurface
+            : highlighted
+            ? colors.primaryContainer
+            : colors.surfaceContainerHigh,
+        child: InkWell(
+          key: ValueKey('optics-cell-$index'),
+          customBorder: const CircleBorder(),
+          onTap: () => _select(index),
+          child: Center(
+            child: Text(
+              dark ? '' : token?.replaceAll('-', '−') ?? '·',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: dark ? colors.onInverseSurface : colors.onSurface,
+                fontWeight: fixed ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpticLinks extends CustomPainter {
+  const _OpticLinks({
+    required this.positions,
+    required this.pairs,
+    required this.fixed,
+    required this.ray,
+    required this.colors,
+  });
+
+  final List<Offset> positions;
+  final Set<LensPair> pairs;
+  final Set<LensPair> fixed;
+  final OpticRay? ray;
+  final ColorScheme colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (ray case final active?) {
+      final first = positions[active.cells.first];
+      final last = positions[active.cells.last];
+      canvas.drawLine(
+        first,
+        last,
+        Paint()
+          ..color = colors.primary
+          ..strokeWidth = 2,
+      );
+    }
+    for (final (a, b) in pairs) {
+      canvas.drawLine(
+        positions[a],
+        positions[b],
+        Paint()
+          ..color = fixed.contains((a, b)) ? colors.onSurface : colors.tertiary
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OpticLinks oldDelegate) =>
+      oldDelegate.ray != ray ||
+      oldDelegate.pairs != pairs ||
+      oldDelegate.positions != positions ||
+      oldDelegate.colors != colors;
+}

@@ -687,8 +687,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
       }
     }
     AdaptiveTrailController? adaptive;
-    final roster = trail?.roster;
-    if (trail != null && roster != null) {
+    if (trail != null) {
+      final playable = trail.roster;
       final steps = [
         for (var position = 1; position <= levels.lastStep; position++)
           SudokuTrailStep.fromJson(levels.transitRow(position)!),
@@ -698,13 +698,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         profile: trail.profile,
         hub: sudokuCreditHub,
         taskIds: steps.map((step) => step.taskId).toList(),
-        gameOf: (id) {
-          final step = steps.firstWhere((step) => step.taskId == id);
-          final route = step.route == SudokuTrailPlan.sudoku
-              ? SudokuTrailPlan.standaloneClassic
-              : step.route;
-          return roster.gameOf(route) ?? route;
-        },
+        gameOf: playable.gameOfId,
         enabledGames: () => trail!.enabledGames,
       );
       await adaptive.load();
@@ -2806,7 +2800,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   Future<void> _editTrailSettings() async {
     final trail = _trailProfile;
     final roster = trail?.roster;
-    if (trail == null || roster == null || _editingTrailSettings || _startingFromSetup) return;
+    if (trail == null || roster == null || !trail.canConfigure || _editingTrailSettings || _startingFromSetup) return;
     setState(() => _editingTrailSettings = true);
     try {
       final next = await showTrailSettings(
@@ -3396,10 +3390,12 @@ class SudokuBoardView extends StatelessWidget {
     this.onTap,
     this.symbols,
     this.help,
+    this.polishedVariantClues = false,
   });
 
   /// Помощники: подсветка пометок, мешающая цифра, объяснение подсказки.
   final SudokuBoardHelp? help;
+  final bool polishedVariantClues;
 
   final SudokuBoard board;
   final List<List<int>> grid;
@@ -3460,6 +3456,11 @@ class SudokuBoardView extends StatelessWidget {
 
         // Туман: что открыто — выводится из сетки (верные цифры расчищают крест), см. fogRevealed.
         final fogOpen = g.fog == null ? null : fogRevealed(g.fog!, grid, board.solution);
+        final selectedIndex = selected == null ? -1 : selected!.r * n + selected!.c;
+        final clonePeers = !polishedVariantClues || selectedIndex < 0 ? const <int>{} : {
+          for (final (a, b) in g.clonePairs)
+            if (a == selectedIndex) b else if (b == selectedIndex) a,
+        };
         Widget boardGrid = SizedBox(
           width: side,
           height: side,
@@ -3492,6 +3493,8 @@ class SudokuBoardView extends StatelessWidget {
                             decor: cellDecorFor(g, r, col),
                             cageSum: cageSumAt(r, col),
                             letter: cipherLetterAt(g, r, col),
+                            polishedVariantClues: polishedVariantClues,
+                            clonePeer: clonePeers.contains(r * n + col),
                             fogged: fogOpen != null && !fogOpen[r][col],
                             help: help,
                             borderClue: g.chaos == null || g.chaos![r][col] < 0 ? null : g.chaos![r][col],
@@ -3635,6 +3638,8 @@ class _Cell extends StatelessWidget {
     this.fogged = false,
     this.borderClue,
     this.help,
+    this.polishedVariantClues = false,
+    this.clonePeer = false,
   });
 
   final SudokuBoardHelp? help;
@@ -3671,6 +3676,8 @@ class _Cell extends StatelessWidget {
   final int mask;
   final int paint;
   final bool selected;
+  final bool polishedVariantClues;
+  final bool clonePeer;
 
   /// Подсветка клетки: совпадение с выбранной цифрой, её строка/столбец, ошибка (`highlight.dart`).
   final SudokuCellLook look;
@@ -3775,6 +3782,42 @@ class _Cell extends StatelessWidget {
             // Цифра ГАСИТ пометки, но не стирает их: убрал цифру — кандидаты
             // снова на месте (visiblePencilDigits, разбор в marks.dart).
             child: Stack(fit: StackFit.expand, children: [
+              if (board.geometry.clonePairs.any((pair) =>
+                  pair.$1 == row * board.n + col || pair.$2 == row * board.n + col))
+                ColoredBox(color: scheme.tertiary.withValues(
+                  alpha: clonePeer ? .38 : .15,
+                )),
+              if (board.geometry.pinocchio[row * board.n + col] case final rumor?)
+                Positioned(
+                  left: 2, top: 1,
+                  child: Text('$rumor',
+                    key: Key('suspect-clue-${row}_$col'),
+                    style: TextStyle(fontSize: size * .27, fontWeight: FontWeight.w700,
+                        color: scheme.tertiary),
+                  ),
+                ),
+              if (board.geometry.flameForbidden.isNotEmpty &&
+                  ((row == 0 && col == 0) || (row == board.n - 1 && col == board.n - 1)))
+                Positioned(
+                  left: 2, top: 1,
+                  child: Icon(row == 0 ? Icons.local_fire_department_outlined : Icons.flag_outlined,
+                    size: size * .28, color: scheme.tertiary),
+                ),
+              if (board.geometry.countingCircles.contains(row * board.n + col))
+                Center(
+                  child: Container(
+                    key: Key('counting-circle-${row}_$col'),
+                    width: size * (polishedVariantClues ? .74 : .84),
+                    height: size * (polishedVariantClues ? .74 : .84),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: polishedVariantClues ? gc.inkPlaced : scheme.tertiary,
+                        width: polishedVariantClues ? 2 : 1.5,
+                      ),
+                    ),
+                  ),
+                ),
               if (decor != null)
                 CustomPaint(
                   key: Key('decor_${row}_$col'),

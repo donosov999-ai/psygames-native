@@ -186,7 +186,7 @@ class BoardPathRunnerHud extends StatelessWidget {
                         : ports is DominoPairRoad
                         ? (ports.secondary
                               ? 'runnerDominoExclude'
-                              : 'runnerDominoPairTool')
+                              : 'layoutHandPair')
                         : (ports.secondary
                               ? 'runnerNativeNoLinkTool'
                               : 'runnerNativeLinkTool'),

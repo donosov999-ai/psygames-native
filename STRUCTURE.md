@@ -1,11 +1,11 @@
-<!-- STRUCTURE.md · СОБИРАЕТСЯ, РУКАМИ НЕ ПРАВИТЬ · 2026-12-19 15:50 · коммит e15da7005 -->
+<!-- STRUCTURE.md · СОБИРАЕТСЯ, РУКАМИ НЕ ПРАВИТЬ · 2026-12-27 07:18 · коммит e07f6992a -->
 # PsyGames — структура: игры, развилки, потоки, профили
 
 > 🔴 **ЭТОТ ФАЙЛ СОБИРАЕТСЯ, А НЕ ПИШЕТСЯ.** Пересобрать: `node frontend/scripts/build-structure.mjs`
 > из корня репозитория. Правка руками пропадёт при следующей сборке — и, что хуже,
 > соврёт до неё. Числа сняты из тех же данных, что показывает приложение.
 >
-> Снято 2026-12-19 15:50 на коммите `e15da7005`. Копия для Дениса лежит в Obsidian:
+> Снято 2026-12-27 07:18 на коммите `e07f6992a`. Копия для Дениса лежит в Obsidian:
 > `PsyGames/Структура игр и развилок.md` — обе печатает один прогон.
 
 > ⚙️ **Состав правится не здесь и не в коде, а ФАЙЛОМ настроек.**
@@ -47,7 +47,7 @@
 - **Указатели** — `/games/puzzles` `?mode=Signpost`
 - **Инерция** — `/games/puzzles` `?mode=Inertia`
 
-### Счёт · `/games/counting-hub` — 7 карточек · 8 экранов
+### Счёт · `/games/counting-hub` — 11 карточек · 12 экранов
 
 - **Считалка: счёт** — `/games/counter` — набор:
     - Состав числа — `/games/number-bonds`
@@ -57,6 +57,10 @@
 - **Паттерны: мышление** — `/games/pattern`
 - **Сапёр** — `/games/puzzles` `?mode=Mines`
 - **Угадай код** — `/games/puzzles` `?mode=Guess`
+- **Сломанный калькулятор** — `/games/broken-calculator`
+- **Равновесие** — `/games/mobile-balance`
+- **Арифметика со спичками** — `/games/matchstick-math`
+- **Тройки чисел** — `/games/number-triplets`
 
 ### Слух · `/games/hearing-hub` — 5
 
@@ -85,7 +89,7 @@
 - **Гимнастика для глаз** — `/games/eye-gym`
 - **/warmup-night** — `/warmup-night`
 
-### Поиск глазами · `/games/search-hub` — 16
+### Поиск глазами · `/games/search-hub` — 17
 
 - **Визуальный поиск** — `/games/visual-search`
 - **Найди отличия** — `/games/find-differences`
@@ -103,8 +107,9 @@
 - **Раскраска карты** — `/games/puzzles` `?mode=Map`
 - **Корректура: фокус** — `/games/proofreading`
 - **Кто спрятался?** — `/games/hidden-character`
+- **Логический морской бой** — `/games/logical-fleet`
 
-### Сортировка · `/games/sorting-hub` — 14
+### Сортировка · `/games/sorting-hub` — 16
 
 - **Сортировка товаров** — `/games/goods-sort`
 - **Пробирки** — `/games/water-sort`
@@ -120,6 +125,8 @@
 - **Цвета и формы** — `/games/kids-sort`
 - **Заливка** — `/games/puzzles` `?mode=Flood`
 - **Снос групп** — `/games/puzzles` `?mode=Same Game`
+- **Карточные раскладки** — `/games/card-layout`
+- **Раскладка пентамино** — `/games/pentomino`
 
 ### Объём памяти · `/games/span` — 9 карточек · 12 экранов
 
@@ -135,7 +142,7 @@
 - **OSpan: счёт+память** — `/games/ospan`
 - **Мнемоника: порядок** — `/games/mnemonics`
 
-### Пространство · `/games/spatial-hub` — 25
+### Пространство · `/games/spatial-hub` — 27
 
 - **Ментальная ротация** — `/games/mental-rotation`
 - **Пространственная лаборатория** — `/games/spatial-lab` `?mode=twiddle`
@@ -162,8 +169,10 @@
 - **Галактики** — `/games/puzzles` `?mode=Galaxies`
 - **Косые черты** — `/games/puzzles` `?mode=Slant`
 - **Чёрный ящик** — `/games/puzzles` `?mode=Black Box`
+- **Программируемый робот** — `/games/program-robot`
+- **Катящийся лабиринт** — `/games/rolling-maze`
 
-### Судоку и логика · `/games/sudoku-hub` — 25
+### Судоку и логика · `/games/sudoku-hub` — 29
 
 - **Судоку** — `/games/sudoku`
 - **Самурай** — `/games/sudoku-samurai`
@@ -190,6 +199,10 @@
 - **Обзор** — `/games/puzzles` `?mode=Range`
 - **Фонари** — `/games/puzzles` `?mode=Light Up`
 - **Магниты** — `/games/puzzles` `?mode=Magnets`
+- **Счётные круги** — `/games/counting-circles`
+- **Пчелиные соты** — `/games/honeycomb-differences`
+- **Вторые встречные · ABC** — `/games/abc-second`
+- **Нурикабэ** — `/games/nurikabe`
 
 ### Слова · `/games/words-hub` — 7
 

@@ -55,7 +55,12 @@ void main() {
         final picker = tester.widget<HubModePicker>(find.byType(HubModePicker));
         expect(
           {for (final mode in picker.options) mode.route: mode.level},
-          {native: 7, tatham: 3},
+          {
+            native: 7,
+            tatham: 3,
+            '/games/tower-product': 1,
+            '/games/tower-minimax': 1,
+          },
         );
         await tester.tap(find.byKey(ValueKey('hub-mode-$route')));
         await tester.pumpAndSettle();

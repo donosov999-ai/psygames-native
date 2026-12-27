@@ -320,7 +320,7 @@ describe('экран развилки: меню, а не партия', () => {
     }
   });
 
-  it('с развилки уходят только в девять своих игр, шестнадцать режимов Тэтхэма или назад', () => {
+  it('заводской каталог Судоку содержит десять своих игр и шестнадцать режимов Тэтхэма', () => {
     expect([...SCREEN.matchAll(/router\.push\(/g)].length).toBeGreaterThanOrEqual(1);
     expect(SCREEN).toContain('goBackOrHome()');
     // 27.08.2026 (70b58bbe): к трём доскам добавились карточки режимов классической
@@ -347,7 +347,9 @@ describe('экран развилки: меню, а не партия', () => {
       'Unruly', 'Singles', 'Undead', 'Keen', 'Solo', 'Towers', 'Unequal', 'Filling',
       'Tents', 'Rectangles', 'Palisade', 'Mosaic', 'Pattern', 'Range', 'Light%20Up', 'Magnets',
     ].map((mode) => `/games/puzzles?mode=${mode}`).sort());
-    expect(SUDOKU_CARDS.length - тэтхэм.length).toBe(9);
+    // The accepted package added Counting Circles to the canonical table.
+    expect(SUDOKU_CARDS.length - тэтхэм.length).toBe(10);
+    expect(SUDOKU_CARDS.map((c) => c.route)).toContain('/games/counting-circles');
     expect(SUDOKU_CARDS.map((c) => c.route)).toContain('/games/cats');
     expect(SUDOKU_CARDS.map((c) => c.route)).toEqual(expect.arrayContaining(['/games/sudoku?mode=killer', '/games/sudoku?mode=free', '/games/sudoku?mode=junior']));
     expect(SUDOKU_CARDS.every((c) => c.route.startsWith('/games/'))).toBe(true);

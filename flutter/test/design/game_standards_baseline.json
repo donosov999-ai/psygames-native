@@ -64,15 +64,17 @@
     "lib/games/story_recall/screen.dart"
   ],
   "кнопка «Проверить» у чисел": [],
+  "режим без адреса": [
+    "lib/games/chess_blind/series_screen.dart",
+    "lib/games/languages/learning_progress.dart",
+    "lib/games/schulte/series_screen.dart"
+  ],
   "в тропах": [
     "/games/anagrams-runner",
     "/games/anagrams?course=foreign",
     "/games/anagrams?course=native",
-    "/games/anagrams?mode=all",
     "/games/anagrams?mode=classic",
-    "/games/anagrams?mode=cross",
     "/games/anagrams?mode=guess",
-    "/games/anagrams?mode=square",
     "/games/animal-queue-runner",
     "/games/attention-conflict",
     "/games/attention-conflict-3d",
@@ -188,7 +190,6 @@
     "/games/story-recall-runner",
     "/games/stroop-runner",
     "/games/submarines-runner",
-    "/games/sudoku-classic",
     "/games/sudoku-classic-runner",
     "/games/sudoku-fractal-deep",
     "/games/sudoku?mode=classic",

@@ -26,6 +26,7 @@ import 'level_access.dart';
 import 'level_map.dart';
 import 'restart_scope.dart';
 import 'game_preset.dart';
+import 'puzzle_cover_art.dart';
 import 'warmup_owner.dart';
 import 'warmup_progress.dart';
 import 'warmup_step_bridge.dart';
@@ -175,6 +176,10 @@ class GameShell extends StatelessWidget {
    * кнопки: объяснять отсутствие того, чего не видно, незачем.
    */
   final VoidCallback? onLesson;
+
+  VoidCallback? _lessonOf(BuildContext context) =>
+      onLesson ??
+      context.dependOnInheritedWidgetOfExactType<GameLessonScope>()?.open;
 
   /// Пункты меню паузы: те же служебные действия плюс выход.
   final List<PauseAction> pauseActions;
@@ -388,7 +393,7 @@ class GameShell extends StatelessWidget {
           title: title,
           onBack: () => _leave(context),
           onRules: intermission ? null : onRules ?? _rulesByRoute(context),
-          onLesson: intermission ? null : onLesson,
+          onLesson: intermission ? null : _lessonOf(context),
           onLevelMap: _levelMapEntry(context),
           onFeedback: intermission ? null : GameExit.feedback,
           onFullscreen: _fullscreenToggle(context),
@@ -429,7 +434,7 @@ class GameShell extends StatelessWidget {
                * может уточнить своё — тогда берётся его.
                */
               onRules: intermission ? null : onRules ?? _rulesByRoute(context),
-              onLesson: intermission ? null : onLesson,
+              onLesson: intermission ? null : _lessonOf(context),
               onLevelMap: _levelMapEntry(context),
               onPause: allowPause && !intermission && warmupSkip == null ? () => _pause(context) : null,
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
@@ -743,6 +748,10 @@ class GameShell extends StatelessWidget {
   /// Справка по адресу открытой игры; null — правила для неё нет.
   /// [intro] — только суть, для окна первого входа.
   VoidCallback? _rulesByRoute(BuildContext context, {bool intro = false}) {
+    final text = GameRuleText.of(context);
+    if (text != null) {
+      return () => showGameRules(context, title: title, ruleText: text, intro: intro);
+    }
     final key = GameRules.fullKeyFor(GameRules.currentRoute);
     if (key == null) return null;
     return () => showGameRules(context, title: title, ruleKey: key, intro: intro);
@@ -992,7 +1001,7 @@ class GameShell extends StatelessWidget {
       // Полный экран: шапки с шапочкой нет — урок и возврат к каркасу живут в паузе
       // (решение Дениса 06.12.2026). Правила пауза показывает и так.
       if (_fullscreen(context)) ...[
-        if (onLesson case final lesson? when !intermission)
+        if (_lessonOf(context) case final lesson? when !intermission)
           PauseAction(
             key: const Key('game-lesson'),
             label: L.t('teachButton'),
@@ -1008,13 +1017,15 @@ class GameShell extends StatelessWidget {
           ),
       ],
     ];
+    final resolvedRule = GameRuleText.of(context);
+    final ruleKey = GameRules.fullKeyFor(GameRules.currentRoute);
     Navigator.of(context).push(MaterialPageRoute<void>(
       // Пауза — страница ПОВЕРХ игры: пока она видна, часы и таймеры партии стоят
       // (game_clock.dart, задача 430d1299). Без этого игра под паузой жила дальше.
       builder: (_) => GameHoldScope(
         child: _PauseScreen(
           title: title,
-          ruleKey: GameRules.fullKeyFor(GameRules.currentRoute),
+          ruleText: resolvedRule ?? (ruleKey == null ? null : L.t(ruleKey)),
           about: GameAboutData.of(LevelLadder.current?.gameId),
           hud: _effectiveHud,
           actions: actions,
@@ -1048,7 +1059,7 @@ class GameExit {
 class _PauseScreen extends StatelessWidget {
   const _PauseScreen({
     required this.title,
-    this.ruleKey,
+    this.ruleText,
     this.about,
     required this.hud,
     required this.actions,
@@ -1058,7 +1069,7 @@ class _PauseScreen extends StatelessWidget {
   });
 
   final String title;
-  final String? ruleKey;
+  final String? ruleText;
 
   /// «Об игре» (описание и польза) — общий блок каркаса, задача 3a365b5d; нет данных — нет блока.
   final GameAboutData? about;
@@ -1083,11 +1094,14 @@ class _PauseScreen extends StatelessWidget {
     final f = frame;
     if (f != null) return Theme(data: f, child: Builder(builder: _aurora));
     final scheme = Theme.of(context).colorScheme;
-    Widget button(String label, IconData icon, VoidCallback onTap, {bool primary = false, Key? key}) {
+    Widget button(String label, IconData icon, VoidCallback onTap, {bool primary = false, Key? key, String? coverId}) {
       final child = Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 22, color: primary ? scheme.onPrimary : scheme.onSurface),
+          if (coverId != null)
+            PuzzleCover(coverId)
+          else
+            Icon(icon, size: 22, color: primary ? scheme.onPrimary : scheme.onSurface),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -1163,14 +1177,14 @@ class _PauseScreen extends StatelessWidget {
                       if (GameExit.feedback != null)
                         button(L.t('feedbackFabLabel'), Icons.bug_report_outlined,
                             GameExit.feedback!, key: const Key('pause-feedback')),
-                      if (ruleKey != null)
+                      if (ruleText != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: SizedBox(
                             height: (MediaQuery.sizeOf(context).height * .35).clamp(100.0, 280.0),
                             child: SingleChildScrollView(
                               key: const Key('pause-rules'),
-                              child: Text(L.t(ruleKey!), style: const TextStyle(fontSize: 16, height: 1.35)),
+                              child: Text(ruleText!, style: const TextStyle(fontSize: 16, height: 1.35)),
                             ),
                           ),
                         ),
@@ -1183,7 +1197,7 @@ class _PauseScreen extends StatelessWidget {
                         button(a.label, a.icon, () {
                           Navigator.of(context).pop();
                           a.onPressed();
-                        }, key: a.key),
+                        }, key: a.key, coverId: a.coverId),
                       // Шаг назад: туда, откуда пришли, — в развилку раздела.
                       button(L.t('pauseExitGame'), Icons.exit_to_app, () {
                         Navigator.of(context).pop();
@@ -1258,7 +1272,7 @@ extension on _PauseScreen {
           ]),
         );
 
-    Widget row(String title, IconData icon, VoidCallback onTap, {Key? key}) => Padding(
+    Widget row(String title, IconData icon, VoidCallback onTap, {Key? key, String? coverId}) => Padding(
           padding: const EdgeInsets.only(top: gap),
           child: pressable(
             key: key,
@@ -1268,7 +1282,10 @@ extension on _PauseScreen {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
-                Icon(icon, size: 28, color: p.text),
+                if (coverId != null)
+                  PuzzleCover(coverId, size: 34)
+                else
+                  Icon(icon, size: 28, color: p.text),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(title,
@@ -1306,7 +1323,8 @@ extension on _PauseScreen {
                   ]),
                 )
             else
-              for (final a in group) row(a.label, a.icon, () => leaveWith(a.onPressed), key: a.key),
+              for (final a in group)
+                row(a.label, a.icon, () => leaveWith(a.onPressed), key: a.key, coverId: a.coverId),
         ];
 
     return Scaffold(
@@ -1384,10 +1402,10 @@ extension on _PauseScreen {
                   ],
                 ]),
               ),
-              if (ruleKey != null)
+              if (ruleText != null)
                 Padding(
                   padding: const EdgeInsets.only(top: gap),
-                  child: _AuroraPauseRules(text: L.t(ruleKey!), dark: dark),
+                  child: _AuroraPauseRules(text: ruleText!, dark: dark),
                 ),
               if (about != null)
                 Padding(
@@ -1614,12 +1632,13 @@ class _AuroraPauseRulesState extends State<_AuroraPauseRules> {
 }
 
 class PauseAction {
-  const PauseAction({required this.label, required this.icon, required this.onPressed, this.group, this.key});
+  const PauseAction({required this.label, required this.icon, required this.onPressed, this.group, this.key, this.coverId});
   final String label;
 
   /// Ключ строки в паузе — для проб (например, `game-lesson` в полном экране).
   final Key? key;
   final IconData icon;
+  final String? coverId;
   final VoidCallback onPressed;
 
   /// Смысловая группа в паузе «Авроры»: `levels` — панель «Уровни · Сложность» (уровни, генератор,
@@ -1654,7 +1673,10 @@ class _Header extends StatelessWidget {
   // На узком окне кнопки шапки компактнее: с отзывом их бывает до шести плюс питомец,
   // и на 320 px ряд обычных 48-px кнопок не помещается.
   @override
-  Widget build(BuildContext context) => IconButtonTheme(
+  Widget build(BuildContext context) {
+    final groupedHelp = onLesson != null && onRules != null &&
+        context.getInheritedWidgetOfExactType<GameLessonScope>() != null;
+    return IconButtonTheme(
       data: IconButtonThemeData(
           style: IconButton.styleFrom(
               visualDensity: MediaQuery.sizeOf(context).width < 380 ? VisualDensity.compact : null)),
@@ -1687,16 +1709,23 @@ class _Header extends StatelessWidget {
                 icon: const Icon(Icons.new_releases_outlined),
                 tooltip: levelRuleTitle,
               ),
-            if (onLesson != null)
+            if (groupedHelp)
+              _AuroraHelpMenu(
+                onLesson: onLesson!,
+                onRules: onRules!,
+                onLevelMap: onLevelMap,
+                aurora: false,
+              ),
+            if (!groupedHelp && onLesson != null)
               IconButton(
                 key: const Key('game-lesson'),
                 onPressed: onLesson,
                 icon: const Icon(Icons.school_outlined, size: 32),
                 tooltip: L.t('teachButton'),
               ),
-            if (onRules != null)
+            if (!groupedHelp && onRules != null)
               IconButton(onPressed: onRules, icon: const Icon(Icons.help_outline, size: 30), tooltip: L.t('btn_rules')),
-            if (onLevelMap != null)
+            if (!groupedHelp && onLevelMap != null)
               IconButton(
                 key: const Key('game-level-map'),
                 onPressed: onLevelMap,
@@ -1717,7 +1746,7 @@ class _Header extends StatelessWidget {
           ],
         ),
       ));
-
+  }
 }
 
 class _GameHeaderPet extends StatelessWidget {
@@ -1914,11 +1943,27 @@ class _AuroraHeader extends StatelessWidget {
   }
 }
 
+/// Supplies a lesson from a course wrapper without replacing the game shell.
+class GameLessonScope extends InheritedWidget {
+  const GameLessonScope({super.key, required this.open, required super.child});
+
+  final VoidCallback open;
+
+  @override
+  bool updateShouldNotify(GameLessonScope oldWidget) => open != oldWidget.open;
+}
+
 /// One academic-cap button for learning, rules and (when available) the map.
 class _AuroraHelpMenu extends StatelessWidget {
-  const _AuroraHelpMenu({required this.onLesson, required this.onRules, this.onLevelMap});
+  const _AuroraHelpMenu({
+    required this.onLesson,
+    required this.onRules,
+    this.onLevelMap,
+    this.aurora = true,
+  });
   final VoidCallback onLesson;
   final VoidCallback onRules;
+  final bool aurora;
 
   /// «Карта уровней» — третий пункт: у игры с лестницей вход на карту есть и до старта (задача 15686620).
   final VoidCallback? onLevelMap;
@@ -1931,7 +1976,7 @@ class _AuroraHelpMenu extends StatelessWidget {
           key: Key(key),
           value: go,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Container(
+          child: aurora ? Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: AuroraGlass.panel(dark, radius: 14, glow: false),
@@ -1940,17 +1985,17 @@ class _AuroraHelpMenu extends StatelessWidget {
               const SizedBox(width: 12),
               Flexible(child: Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text))),
             ]),
-          ),
+          ) : ListTile(leading: Icon(icon), title: Text(label)),
         );
     return PopupMenuButton<VoidCallback>(
       key: const Key('game-help-menu'),
       tooltip: onLevelMap == null
           ? '${L.t('teachButton')} · ${L.t('btn_rules')}'
           : '${L.t('teachButton')} · ${L.t('btn_rules')} · ${L.t('levelMap')}',
-      color: p.glass,
+      color: aurora ? p.glass : null,
       elevation: 8,
-      shadowColor: p.gold.withValues(alpha: 0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: p.gold, width: 1.5)),
+      shadowColor: aurora ? p.gold.withValues(alpha: 0.5) : null,
+      shape: aurora ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: p.gold, width: 1.5)) : null,
       position: PopupMenuPosition.under,
       onSelected: (go) => go(),
       itemBuilder: (_) => [
@@ -1958,7 +2003,8 @@ class _AuroraHelpMenu extends StatelessWidget {
         item('game-rules', Icons.help_outline, L.t('btn_rules'), onRules),
         if (onLevelMap != null) item('game-level-map', Icons.map_outlined, L.t('levelMap'), onLevelMap!),
       ],
-      child: SizedBox.square(
+      icon: aurora ? null : const Icon(Icons.school_outlined),
+      child: !aurora ? null : SizedBox.square(
         dimension: 48,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(Icons.school_outlined, size: 33, color: p.text),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'aurora_glass.dart';
 import 'design_template.dart';
 import 'game_colors.dart';
+import 'puzzle_cover_art.dart';
 
 /// Служебное действие игры — значком в ряду ПОД полем.
 ///
@@ -22,6 +23,7 @@ class AuxAction extends StatelessWidget {
     this.inPause = false,
     this.jewelAssetId,
     this.auroraCaptionHeight,
+    this.coverId,
   });
 
   final IconData icon;
@@ -54,6 +56,7 @@ class AuxAction extends StatelessWidget {
   /// Optional fixed caption slot for shared chrome controls. Game actions
   /// keep their intrinsic height.
   final double? auroraCaptionHeight;
+  final String? coverId;
 
   /*
    * 🔴 КАМЕНЬ ПО ЗНАЧКУ — ОДИН ВИД У ВСЕХ ИГР (стандарт игрового экрана, Денис 31.10: «нижний тулбар
@@ -102,13 +105,20 @@ class AuxAction extends StatelessWidget {
               border: Border.all(color: scheme.outlineVariant),
             ),
             child: count == null
-                ? Icon(icon, size: 20, color: fg)
+                ? _glyph(20, fg)
                 : Text('$count',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg)),
           ),
         ),
       ),
     );
+  }
+
+  Widget _glyph(double size, Color color) {
+    final fallback = Icon(icon, size: size, color: color);
+    return coverId == null
+        ? fallback
+        : PuzzleCover(coverId!, size: size + 6, fallback: fallback);
   }
 }
 
@@ -143,7 +153,7 @@ extension on AuxAction {
         // Круг — по ширине колонки: крупнее, где помещается (до 62, пилот Codex).
         child: LayoutBuilder(builder: (context, box) {
           final size = box.maxWidth.isFinite ? m.circleFor(box.maxWidth) : m.barCircle;
-          final glyph = Icon(icon, size: size * 0.46, color: fg);
+          final glyph = _glyph(size * 0.46, fg);
           final Widget face = _jewel != null
               ? Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
                   Opacity(

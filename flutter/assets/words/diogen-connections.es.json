@@ -1,0 +1,626 @@
+{
+  "schema": 1,
+  "language": "es",
+  "connections": [
+    {
+      "id": "word-connections-es-01",
+      "roots": [
+        "caja",
+        "limón"
+      ],
+      "plurals": {
+        "caja": "cajas",
+        "limón": "limones"
+      },
+      "tiles": [
+        "n",
+        "l",
+        "ó",
+        "c",
+        "a",
+        "m",
+        "j",
+        "s",
+        "i",
+        "e",
+        "o"
+      ],
+      "clues": {
+        "1": "n",
+        "2": "l",
+        "3": "ó",
+        "4": "c",
+        "5": "a",
+        "6": "m",
+        "7": "j",
+        "9": "i"
+      }
+    },
+    {
+      "id": "word-connections-es-02",
+      "roots": [
+        "cama",
+        "limón"
+      ],
+      "plurals": {
+        "cama": "camas",
+        "limón": "limones"
+      },
+      "tiles": [
+        "l",
+        "c",
+        "m",
+        "a",
+        "ó",
+        "i",
+        "n",
+        "o",
+        "s",
+        "e"
+      ],
+      "clues": {
+        "1": "l",
+        "2": "c",
+        "3": "m",
+        "4": "a",
+        "5": "ó",
+        "8": "o",
+        "9": "s"
+      }
+    },
+    {
+      "id": "word-connections-es-03",
+      "roots": [
+        "pino",
+        "fruta"
+      ],
+      "plurals": {
+        "pino": "pinos",
+        "fruta": "frutas"
+      },
+      "tiles": [
+        "i",
+        "o",
+        "f",
+        "s",
+        "a",
+        "u",
+        "p",
+        "r",
+        "t",
+        "n"
+      ],
+      "clues": {
+        "1": "i",
+        "2": "o",
+        "3": "f",
+        "4": "s",
+        "6": "u",
+        "7": "p",
+        "10": "n"
+      }
+    },
+    {
+      "id": "word-connections-es-04",
+      "roots": [
+        "suelo",
+        "vaso"
+      ],
+      "plurals": {
+        "suelo": "suelos",
+        "vaso": "vasos"
+      },
+      "tiles": [
+        "l",
+        "a",
+        "u",
+        "v",
+        "o",
+        "e",
+        "s"
+      ],
+      "clues": {
+        "1": "l",
+        "2": "a",
+        "3": "u",
+        "4": "v"
+      }
+    },
+    {
+      "id": "word-connections-es-05",
+      "roots": [
+        "taza",
+        "bota"
+      ],
+      "plurals": {
+        "taza": "tazas",
+        "bota": "botas"
+      },
+      "tiles": [
+        "a",
+        "t",
+        "s",
+        "z",
+        "o",
+        "b"
+      ],
+      "clues": {
+        "4": "z",
+        "6": "b"
+      }
+    },
+    {
+      "id": "word-connections-es-06",
+      "roots": [
+        "puerta",
+        "suelo"
+      ],
+      "plurals": {
+        "puerta": "puertas",
+        "suelo": "suelos"
+      },
+      "tiles": [
+        "p",
+        "t",
+        "e",
+        "o",
+        "l",
+        "a",
+        "r",
+        "s",
+        "u"
+      ],
+      "clues": {
+        "1": "p",
+        "4": "o",
+        "6": "a",
+        "7": "r",
+        "8": "s"
+      }
+    },
+    {
+      "id": "word-connections-es-07",
+      "roots": [
+        "vaso",
+        "limón"
+      ],
+      "plurals": {
+        "vaso": "vasos",
+        "limón": "limones"
+      },
+      "tiles": [
+        "e",
+        "n",
+        "a",
+        "ó",
+        "i",
+        "s",
+        "v",
+        "l",
+        "o",
+        "m"
+      ],
+      "clues": {
+        "1": "e",
+        "4": "ó",
+        "6": "s",
+        "7": "v",
+        "8": "l",
+        "10": "m"
+      }
+    },
+    {
+      "id": "word-connections-es-08",
+      "roots": [
+        "dedo",
+        "limón"
+      ],
+      "plurals": {
+        "dedo": "dedos",
+        "limón": "limones"
+      },
+      "tiles": [
+        "d",
+        "l",
+        "i",
+        "ó",
+        "s",
+        "m",
+        "o",
+        "e",
+        "n"
+      ],
+      "clues": {
+        "1": "d",
+        "4": "ó",
+        "5": "s",
+        "6": "m",
+        "9": "n"
+      }
+    },
+    {
+      "id": "word-connections-es-09",
+      "roots": [
+        "suelo",
+        "perro",
+        "pez"
+      ],
+      "plurals": {
+        "suelo": "suelos",
+        "perro": "perros",
+        "pez": "peces"
+      },
+      "tiles": [
+        "c",
+        "p",
+        "u",
+        "o",
+        "r",
+        "s",
+        "e",
+        "z",
+        "l"
+      ],
+      "clues": {
+        "2": "p",
+        "4": "o",
+        "5": "r",
+        "6": "s"
+      }
+    },
+    {
+      "id": "word-connections-es-10",
+      "roots": [
+        "rama",
+        "color",
+        "rana"
+      ],
+      "plurals": {
+        "rama": "ramas",
+        "color": "colores",
+        "rana": "ranas"
+      },
+      "tiles": [
+        "m",
+        "l",
+        "e",
+        "s",
+        "c",
+        "n",
+        "o",
+        "a",
+        "r"
+      ],
+      "clues": {
+        "1": "m",
+        "2": "l",
+        "7": "o",
+        "8": "a"
+      }
+    },
+    {
+      "id": "word-connections-es-11",
+      "roots": [
+        "color",
+        "perro",
+        "bota"
+      ],
+      "plurals": {
+        "color": "colores",
+        "perro": "perros",
+        "bota": "botas"
+      },
+      "tiles": [
+        "p",
+        "b",
+        "l",
+        "t",
+        "e",
+        "a",
+        "c",
+        "r",
+        "o",
+        "s"
+      ],
+      "clues": {
+        "1": "p",
+        "6": "a",
+        "7": "c",
+        "9": "o",
+        "10": "s"
+      }
+    },
+    {
+      "id": "word-connections-es-12",
+      "roots": [
+        "gato",
+        "fruta",
+        "suelo"
+      ],
+      "plurals": {
+        "gato": "gatos",
+        "fruta": "frutas",
+        "suelo": "suelos"
+      },
+      "tiles": [
+        "o",
+        "l",
+        "r",
+        "e",
+        "a",
+        "f",
+        "u",
+        "g",
+        "s",
+        "t"
+      ],
+      "clues": {
+        "1": "o",
+        "5": "a",
+        "8": "g",
+        "9": "s",
+        "10": "t"
+      }
+    },
+    {
+      "id": "word-connections-es-13",
+      "roots": [
+        "gato",
+        "pino",
+        "mesa"
+      ],
+      "plurals": {
+        "gato": "gatos",
+        "pino": "pinos",
+        "mesa": "mesas"
+      },
+      "tiles": [
+        "g",
+        "p",
+        "m",
+        "i",
+        "o",
+        "t",
+        "e",
+        "n",
+        "a",
+        "s"
+      ],
+      "clues": {
+        "2": "p",
+        "3": "m",
+        "4": "i",
+        "9": "a"
+      }
+    },
+    {
+      "id": "word-connections-es-14",
+      "roots": [
+        "silla",
+        "rana",
+        "fruta"
+      ],
+      "plurals": {
+        "silla": "sillas",
+        "rana": "ranas",
+        "fruta": "frutas"
+      },
+      "tiles": [
+        "n",
+        "t",
+        "f",
+        "i",
+        "u",
+        "r",
+        "s",
+        "a",
+        "l"
+      ],
+      "clues": {
+        "2": "t",
+        "5": "u",
+        "7": "s"
+      }
+    },
+    {
+      "id": "word-connections-es-15",
+      "roots": [
+        "cama",
+        "luna",
+        "luz"
+      ],
+      "plurals": {
+        "cama": "camas",
+        "luna": "lunas",
+        "luz": "luces"
+      },
+      "tiles": [
+        "e",
+        "c",
+        "m",
+        "a",
+        "n",
+        "u",
+        "l",
+        "z",
+        "s"
+      ],
+      "clues": {
+        "3": "m",
+        "6": "u",
+        "9": "s"
+      }
+    },
+    {
+      "id": "word-connections-es-16",
+      "roots": [
+        "árbol",
+        "bota",
+        "puerta",
+        "pez"
+      ],
+      "plurals": {
+        "árbol": "árboles",
+        "bota": "botas",
+        "puerta": "puertas",
+        "pez": "peces"
+      },
+      "tiles": [
+        "t",
+        "a",
+        "z",
+        "c",
+        "p",
+        "á",
+        "l",
+        "b",
+        "s",
+        "r",
+        "o",
+        "e",
+        "u"
+      ],
+      "clues": {
+        "1": "t",
+        "2": "a",
+        "3": "z",
+        "4": "c",
+        "6": "á",
+        "10": "r",
+        "13": "u"
+      }
+    },
+    {
+      "id": "word-connections-es-17",
+      "roots": [
+        "vaso",
+        "dedo",
+        "suelo",
+        "mano"
+      ],
+      "plurals": {
+        "vaso": "vasos",
+        "dedo": "dedos",
+        "suelo": "suelos",
+        "mano": "manos"
+      },
+      "tiles": [
+        "m",
+        "o",
+        "n",
+        "d",
+        "v",
+        "l",
+        "s",
+        "e",
+        "a",
+        "u"
+      ],
+      "clues": {
+        "2": "o",
+        "3": "n",
+        "9": "a"
+      }
+    },
+    {
+      "id": "word-connections-es-18",
+      "roots": [
+        "rama",
+        "luz",
+        "flor",
+        "color"
+      ],
+      "plurals": {
+        "rama": "ramas",
+        "luz": "luces",
+        "flor": "flores",
+        "color": "colores"
+      },
+      "tiles": [
+        "s",
+        "u",
+        "z",
+        "m",
+        "r",
+        "l",
+        "f",
+        "o",
+        "c",
+        "a",
+        "e"
+      ],
+      "clues": {
+        "7": "f",
+        "8": "o",
+        "10": "a",
+        "11": "e"
+      }
+    },
+    {
+      "id": "word-connections-es-19",
+      "roots": [
+        "perro",
+        "papel",
+        "vaso",
+        "puerta"
+      ],
+      "plurals": {
+        "perro": "perros",
+        "papel": "papeles",
+        "vaso": "vasos",
+        "puerta": "puertas"
+      },
+      "tiles": [
+        "e",
+        "u",
+        "v",
+        "s",
+        "a",
+        "l",
+        "r",
+        "t",
+        "o",
+        "p"
+      ],
+      "clues": {
+        "3": "v",
+        "4": "s",
+        "7": "r"
+      }
+    },
+    {
+      "id": "word-connections-es-20",
+      "roots": [
+        "nube",
+        "árbol",
+        "papel",
+        "perro"
+      ],
+      "plurals": {
+        "nube": "nubes",
+        "árbol": "árboles",
+        "papel": "papeles",
+        "perro": "perros"
+      },
+      "tiles": [
+        "a",
+        "l",
+        "e",
+        "r",
+        "p",
+        "á",
+        "u",
+        "b",
+        "n",
+        "o",
+        "s"
+      ],
+      "clues": {
+        "1": "a",
+        "2": "l",
+        "4": "r",
+        "9": "n"
+      }
+    }
+  ]
+}

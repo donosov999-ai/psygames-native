@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+
+import '../../../shell/puzzle_cover_art.dart';
+
+import '../../../shell/game_shell.dart';
+import '../../../shell/l10n.dart';
+import '../../diogen/modal_course.dart';
+import 'hex_mine_loop_screen.dart';
+import 'model.dart';
+import '../../diogen/modal_routes.dart';
+
+class MineVariantScreen extends StatefulWidget {
+  const MineVariantScreen({super.key, required this.magic});
+
+  final bool magic;
+
+  static String title(bool magic) =>
+      magic ? L.t('diogenUiMagicMines') : L.t('diogenUiNumberNeighbors');
+
+  static void choose(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final magic in [true, false])
+              ListTile(
+                leading: PuzzleCover(magic ? '053' : '066', size: 40),
+                title: Text(title(magic)),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  openDiogenMode(context, magic ? 'magic_mines' : 'number_neighbors');
+                },
+              ),
+            ListTile(
+              leading: const PuzzleCover('122', size: 40),
+              title: Text(HexMineLoopScreen.title),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                openDiogenMode(context, 'hex_mine_loop');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  State<MineVariantScreen> createState() => _MineVariantScreenState();
+}
+
+class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalCourse<MineVariantScreen> {
+  @override
+  String get courseId => widget.magic ? 'magic_mines' : 'number_neighbors';
+
+  @override
+  int get courseLevelCount => 1;
+
+  @override
+  bool get courseBoardSolved => widget.magic ? _magic.solved : _neighbors.solved;
+
+  @override
+  void resetCourseBoard(int index) {
+    _magic.cells.fillRange(0, _magic.cells.length, -1);
+    _neighbors.cells.fillRange(0, _neighbors.cells.length, -1);
+    _selected = 0;
+  }
+
+  final _magic = MagicMines();
+  final _neighbors = NumberNeighbors();
+  var _selected = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final magic = widget.magic;
+    final side = magic ? MagicMines.side : NumberNeighbors.side;
+    final cells = magic ? _magic.cells : _neighbors.cells;
+    final won = magic ? _magic.solved : _neighbors.solved;
+    final labels = magic ? MagicMines.symbols : List.generate(9, (i) => '$i');
+    final colors = Theme.of(context).colorScheme;
+    final rules = magic
+        ? (L.t('diogenUiPuzzlesMineVariantsPlaceOneOfEachSymbol'))
+        : (L.t('diogenUiPuzzlesMineVariantsFillAsManyCellsAs'));
+    final game = GameShell(
+      title: MineVariantScreen.title(magic),
+      levelMap: courseReady && coursePersonal,
+      playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
+      toolbar: courseResult(context),
+      pauseActions: [PauseAction(
+        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
+      )],
+      onBack: () => Navigator.of(context).pop(),
+      field: (context, _) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(rules),
+          if (!magic) Text('${_neighbors.count}/${NumberNeighbors.goal}'),
+          const SizedBox(height: 12),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: side,
+                  mainAxisSpacing: 3,
+                  crossAxisSpacing: 3,
+                ),
+                itemCount: cells.length,
+                itemBuilder: (context, cell) {
+                  final clue = magic ? _magic.clue(cell) : null;
+                  final value = cells[cell];
+                  return Material(
+                    color: clue == null
+                        ? colors.surfaceContainerHighest
+                        : colors.tertiaryContainer,
+                    child: InkWell(
+                      onTap: won || clue != null
+                          ? null
+                          : () => editCourseBoard(() {
+                              if (magic) {
+                                _magic.place(cell, _selected);
+                              } else {
+                                cells[cell] = _selected;
+                              }
+                            }),
+                      child: Center(
+                        child: Text(
+                          clue != null
+                              ? '$clue'
+                              : value < 0
+                              ? '·'
+                              : labels[value],
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                ChoiceChip(
+                  label: Text(labels[i]),
+                  selected: _selected == i,
+                  onSelected: (_) => setState(() => _selected = i),
+                ),
+              ChoiceChip(
+                label: Text(L.t('a11yErase')),
+                selected: _selected == -1,
+                onSelected: (_) => setState(() => _selected = -1),
+              ),
+            ],
+          ),
+          if (won) Text(L.t('pentoSolved')),
+        ],
+      ),
+    );
+    return courseShell(context, game);
+  }
+}

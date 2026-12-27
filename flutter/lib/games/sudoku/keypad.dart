@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -7,11 +9,20 @@ import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 import 'marks.dart';
 
+const sudokuDecimalDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+
+/// Stable key namespace for puzzles with their own board controls.
+Key Function(int) sudokuDigitKeys(String scope) =>
+    (value) => ValueKey('$scope-digit-$value');
+
 /// 🔴 КЛАВИШИ ПОД «АВРОРОЙ» — ТЁМНЫЕ ПЛИТКИ ПОЛЯ, НЕ АКЦЕНТ (лист 11, «Судоку»): фон `cell`, цифра `onCell`,
 /// рамка `boardLine`, скруглённый квадрат. Сборка 29.10 под «Авророй» заливала цифры акцентом профиля
 /// (жёлтым у ODV999). В Classic стиля нет (`null`) — кнопки как были.
 ButtonStyle? _auroraKeyStyle(BuildContext context) {
-  if (Theme.of(context).extension<UiTemplateTheme>()?.template != UiTemplate.aurora) return null;
+  if (Theme.of(context).extension<UiTemplateTheme>()?.template !=
+      UiTemplate.aurora) {
+    return null;
+  }
   final gc = GameColors.of(context);
   return FilledButton.styleFrom(
     padding: EdgeInsets.zero,
@@ -36,7 +47,7 @@ ButtonStyle? _auroraKeyStyle(BuildContext context) {
 class SudokuKeys extends StatelessWidget {
   const SudokuKeys({
     super.key,
-    required this.n,
+    this.n = 0,
     required this.onDigit,
     required this.onErase,
     this.paint,
@@ -46,6 +57,12 @@ class SudokuKeys extends StatelessWidget {
     this.feedback,
     this.zero = false,
     this.left,
+    this.values,
+    this.digitKey,
+    this.eraseKey = const Key('erase'),
+    this.enabled = true,
+    this.maxRows,
+    this.firstRowCount,
   });
 
   /// Сколько цифр `v` осталось поставить (помощники); `null` — счётчика нет.
@@ -58,8 +75,20 @@ class SudokuKeys extends StatelessWidget {
 
   /// Сколько цифр: 9 у классики и фрактала, 6 у малых досок.
   final int n;
+
+  /// Значения в порядке показа, когда у головоломки свой набор.
+  final List<int>? values;
   final void Function(int) onDigit;
-  final VoidCallback onErase;
+
+  /// Без действия стирания клавиша скрыта, например в выборе числа.
+  final VoidCallback? onErase;
+  final Key Function(int)? digitKey;
+  final Key eraseKey;
+  final bool enabled;
+  final int? maxRows;
+
+  /// A fixed split for modes that put 0 and erase at the end of row two.
+  final int? firstRowCount;
 
   /// Выбранный цвет: не `null` — вместо клавиш стоит палитра.
   final int? paint;
@@ -77,24 +106,37 @@ class SudokuKeys extends StatelessWidget {
     if (rest == null) return face;
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(height: 25, child: Center(child: face)),
-        SizedBox(
-          height: 14,
-          child: rest == 0
-              ? Icon(Icons.check, key: Key('left$v'), size: 14)
-              : Text(L.f('sudokuLeftShort', {'n': '$rest'}), key: Key('left$v'), style: const TextStyle(fontSize: 11, height: 1.2)),
-        ),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(height: 25, child: Center(child: face)),
+          SizedBox(
+            height: 14,
+            child: rest == 0
+                ? Icon(Icons.check, key: Key('left$v'), size: 14)
+                : Text(
+                    L.f('sudokuLeftShort', {'n': '$rest'}),
+                    key: Key('left$v'),
+                    style: const TextStyle(fontSize: 11, height: 1.2),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final glass = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
+    final glass =
+        Theme.of(context).extension<UiTemplateTheme>()?.template ==
+        UiTemplate.aurora;
     Widget keySurface(Widget child) => glass
         ? DecoratedBox(
-            decoration: AuroraGlass.panel(Theme.of(context).brightness == Brightness.dark, radius: 10, glow: false),
+            decoration: AuroraGlass.panel(
+              Theme.of(context).brightness == Brightness.dark,
+              radius: 10,
+              glow: false,
+            ),
             child: child,
           )
         : child;
@@ -103,19 +145,36 @@ class SudokuKeys extends StatelessWidget {
       if (f == null) return child;
       return AnswerMark(feedback: f, value: value, radius: 10, child: child);
     }
+
     return LayoutBuilder(
       builder: (context, c) {
-        const keyWidth = 48.0, gap = 6.0;
-        final keys = n + 1 + (zero ? 1 : 0);                  // цифры, «0» у Шрёдингера и «Стереть»
-        final fit = ((c.maxWidth - 8 + gap) / (keyWidth + gap)).floor().clamp(1, keys);
+        const fullKeyWidth = 48.0, gap = 6.0;
+        final digits = values ?? [for (var v = 1; v <= n; v++) v];
+        final keys = digits.length + (onErase != null ? 1 : 0) + (zero ? 1 : 0);
+        if (keys == 0) return const SizedBox.shrink();
+        final fit = ((c.maxWidth - 8 + gap) / (fullKeyWidth + gap))
+            .floor()
+            .clamp(1, keys);
         final rows = (keys / fit).ceil();
-        final perRow = (keys / rows).ceil();
+        final standardDigits =
+            digits.length >= 9 &&
+            digits.take(9).indexed.every((d) => d.$2 == d.$1 + 1) &&
+            (digits.length == 9 || (digits.length == 10 && digits.last == 0));
+        final split = firstRowCount ?? (standardDigits ? 5 : null);
+        final visibleRows = split == null ? math.min(rows, maxRows ?? rows) : 2;
+        final perRow = split == null
+            ? (keys / visibleRows).ceil()
+            : math.max(split, keys - split);
+        final keyWidth = ((c.maxWidth - 8 - (perRow - 1) * gap) / perRow).clamp(
+          0.0,
+          fullKeyWidth,
+        );
         final width = perRow * keyWidth + (perRow - 1) * gap;
 
         // 🔴 ПАЛИТРА ВСТАЁТ НА МЕСТО КЛАВИАТУРЫ И ТОЙ ЖЕ ВЫСОТЫ — правило веб-версии
         // (`слотКлавиатуры`). Иначе при переключении режима доска прыгает вверх-вниз,
         // и человек теряет клетку, которую только что смотрел.
-        final slot = rows * keyWidth + (rows - 1) * gap;
+        final slot = visibleRows * fullKeyWidth + (visibleRows - 1) * gap;
         if (paint != null) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -138,7 +197,9 @@ class SudokuKeys extends StatelessWidget {
                             side: BorderSide(
                               color: paint == i
                                   ? Theme.of(context).colorScheme.onSurface
-                                  : Theme.of(context).colorScheme.outlineVariant,
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
                               width: paint == i ? 2 : 1,
                             ),
                           ),
@@ -146,8 +207,13 @@ class SudokuKeys extends StatelessWidget {
                             key: Key('swatch$i'),
                             onTap: () => onPaint(i),
                             child: paint == i
-                                ? Icon(Icons.check,
-                                    size: 16, color: Theme.of(context).colorScheme.onSurface)
+                                ? Icon(
+                                    Icons.check,
+                                    size: 16,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  )
                                 : null,
                           ),
                         ),
@@ -158,51 +224,102 @@ class SudokuKeys extends StatelessWidget {
             ),
           );
         }
+        final buttons = <Widget>[
+          for (final v in digits)
+            SizedBox(
+              width: keyWidth,
+              height: fullKeyWidth,
+              child: marked(
+                v,
+                keySurface(
+                  FilledButton(
+                    key: digitKey?.call(v) ?? Key('digit$v'),
+                    onPressed: !enabled || left?.call(v) == 0
+                        ? null
+                        : () => onDigit(v),
+                    style:
+                        _auroraKeyStyle(context) ??
+                        FilledButton.styleFrom(padding: EdgeInsets.zero),
+                    child: _counted(
+                      v,
+                      icon?.call(v) ??
+                          Text(
+                            label?.call(v) ?? '$v',
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (zero)
+            SizedBox(
+              width: keyWidth,
+              height: fullKeyWidth,
+              child: marked(
+                10,
+                keySurface(
+                  FilledButton(
+                    key: const Key('digit0'),
+                    onPressed: enabled ? () => onDigit(10) : null,
+                    style:
+                        _auroraKeyStyle(context) ??
+                        FilledButton.styleFrom(padding: EdgeInsets.zero),
+                    child: const Text('0', style: TextStyle(fontSize: 20)),
+                  ),
+                ),
+              ),
+            ),
+          if (onErase != null)
+            SizedBox(
+              width: keyWidth,
+              height: fullKeyWidth,
+              child: marked(
+                0,
+                keySurface(
+                  OutlinedButton(
+                    key: eraseKey,
+                    onPressed: enabled ? onErase : null,
+                    style:
+                        _auroraKeyStyle(context) ??
+                        OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                    child: Icon(
+                      Icons.backspace_outlined,
+                      size: 18,
+                      semanticLabel: L.t('puzzleSecondErase'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ];
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Center(
             child: SizedBox(
               width: width,
-              child: Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                alignment: WrapAlignment.center,
-                children: [
-                  if (zero)
-                    SizedBox(
-                      width: keyWidth,
-                      height: keyWidth,
-                      child: marked(10, keySurface(FilledButton(
-                        key: const Key('digit0'),
-                        onPressed: () => onDigit(10),
-                        style: _auroraKeyStyle(context) ?? FilledButton.styleFrom(padding: EdgeInsets.zero),
-                        child: const Text('0', style: TextStyle(fontSize: 20)),
-                      ))),
+              child: split == null
+                  ? Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      alignment: WrapAlignment.center,
+                      children: buttons,
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: gap,
+                      children: [
+                        for (final row in [
+                          buttons.take(split),
+                          buttons.skip(split),
+                        ])
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            spacing: gap,
+                            children: row.toList(),
+                          ),
+                      ],
                     ),
-                  for (var v = 1; v <= n; v++)
-                    SizedBox(
-                      width: keyWidth,
-                      height: keyWidth,
-                      child: marked(v, keySurface(FilledButton(
-                        key: Key('digit$v'),
-                        onPressed: left?.call(v) == 0 ? null : () => onDigit(v),
-                        style: _auroraKeyStyle(context) ?? FilledButton.styleFrom(padding: EdgeInsets.zero),
-                        child: _counted(v, icon?.call(v) ??
-                            Text(label?.call(v) ?? '$v', style: const TextStyle(fontSize: 20))),
-                      ))),
-                    ),
-                  SizedBox(
-                    width: keyWidth,
-                    height: keyWidth,
-                    child: marked(0, keySurface(OutlinedButton(
-                      key: const Key('erase'),
-                      onPressed: onErase,
-                      style: _auroraKeyStyle(context) ?? OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                      child: const Icon(Icons.backspace_outlined, size: 18),
-                    ))),
-                  ),
-                ],
-              ),
             ),
           ),
         );

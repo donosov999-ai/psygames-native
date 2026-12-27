@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'game_tile.dart';
+import 'game_search_aliases.dart';
 import 'l10n.dart';
 
 /// КАТАЛОГ ИГР: ЧТО ЕСТЬ, ГДЕ ЛЕЖИТ, ПО ЧЕМУ ИЩЕТСЯ (задачи f5025027, 9bd1b15d).
@@ -115,7 +116,7 @@ String skillTitle(String key) => L.t(key);
 
 class Catalog {
   Catalog({required this.categories, required this.games, required this.entries,
-    this.names = const {}, this.hubMembership = const {}});
+    this.names = const {}, this.hubMembership = const {}, this.aliases = const {}});
 
   final List<CatalogCategory> categories;
 
@@ -131,6 +132,7 @@ class Catalog {
 
   /// Названия на других языках по ключу — см. [matches].
   final Map<String, List<String>> names;
+  final Map<String, List<String>> aliases;
 
   /// Навыки, у которых есть хоть одна игра, — в порядке подписи.
   List<String> get skills {
@@ -156,18 +158,24 @@ class Catalog {
   /// нужно: имя на экране + английское и русское (приёмка f5025027) + адрес.
   bool matches(CatalogEntry e, String query, CatalogFilter? filter) {
     if (filter != null && !filter.accepts(e)) return false;
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    if (e.name.toLowerCase().contains(q)) return true;
-    if (e.route.toLowerCase().contains(q)) return true;
-    for (final n in names[e.nameKey] ?? const <String>[]) {
-      if (n.toLowerCase().contains(q)) return true;
-    }
-    return false;
+    return searchRank(e, query) != null;
   }
 
-  List<CatalogEntry> find(String query, CatalogFilter? filter) =>
-      [for (final e in entries) if (matches(e, query, filter)) e];
+  int? searchRank(CatalogEntry e, String query) => gameSearchRank(
+    route: e.route,
+    name: e.name,
+    query: query,
+    translations: names[e.nameKey] ?? const [],
+    aliases: aliases[e.route] ?? const [],
+  );
+
+  List<CatalogEntry> find(String query, CatalogFilter? filter) {
+    final result = [for (final e in entries) if (matches(e, query, filter)) e];
+    if (query.trim().isNotEmpty) {
+      result.sort((a, b) => searchRank(a, query)!.compareTo(searchRank(b, query)!));
+    }
+    return result;
+  }
 
   static Catalog fromJson(Map<String, dynamic> catalog, Map<String, dynamic> hubs,
       {Map<String, List<String>> names = const {}}) {
@@ -222,10 +230,13 @@ class Catalog {
         );
       }
     }
-    // Карточки, описанные только файлом состава (детские), — находятся по имени.
+    final owners = hubs['nestedGameOwners'] as Map<String, dynamic>? ?? const {};
+    // Nested modes inherit search filters from the parent without adding
+    // another card to the top-level catalogue.
     for (final c in ((hubs['extra'] as Map<String, dynamic>?) ?? const {}).values) {
       final m = c as Map<String, dynamic>;
       final route = m['route'] as String;
+      final parent = entries[owners[route]];
       entries.putIfAbsent(
           route,
           () => CatalogEntry(
@@ -233,6 +244,9 @@ class Catalog {
                 nameKey: m['nameKey'] as String? ?? '',
                 descKey: m['descKey'] as String? ?? '',
                 icon: m['icon'] as String? ?? 'apps',
+                skillKey: parent?.skillKey,
+                category: parent?.category,
+                hubRoute: parent?.hubRoute,
               ));
     }
     return Catalog(categories: cats, games: games, entries: entries.values.toList(),
@@ -266,7 +280,9 @@ class Catalog {
         // Нет словаря — ищем по имени на экране и по адресу.
       }
     }
+    final aliasData = await _json('assets/game-search-aliases.json');
     return Catalog(categories: base.categories, games: base.games, entries: base.entries,
-      names: names, hubMembership: base.hubMembership);
+      names: names, hubMembership: base.hubMembership,
+      aliases: aliasData.map((route, words) => MapEntry(route, (words as List).cast<String>())));
   }
 }

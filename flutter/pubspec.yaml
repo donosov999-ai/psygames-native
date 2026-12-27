@@ -184,6 +184,7 @@ flutter:
     - assets/game_suites.json
     # Каталог «Игры» — выгрузка games.ts (frontend/src/__tests__/flutter-catalog-asset-fresh.test.ts).
     - assets/catalog.json
+    - assets/game-search-aliases.json
     # «Об игре» в паузе каркаса (shell/game_about.dart): описание и польза 59 игр — tools/export-game-about.mjs
     - assets/game_about.json
     # Правила нижней полосы — выгрузка tabBar.ts (frontend/src/__tests__/flutter-tabs-asset-fresh.test.ts).
@@ -232,6 +233,7 @@ flutter:
     - assets/hub_art/index.json
     - assets/hub_art/light/
     - assets/hub_art/dark/
+    - assets/hub_art/puzzle_covers/
     - assets/aurora_hubs/
     - assets/aurora_sections/
     # Превью игр фоном плиток вкладки «Игры» — копия веба (`flutter-catalog-asset-fresh.test.ts`), не править руками.

@@ -79,6 +79,7 @@ class AuthoredTrailComposition {
     required this.trailRoute,
     this.sourceRoute,
     this.displayGroups = const {},
+    this.additionalCards = const [],
     this.modeGroups = const [],
     this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
@@ -90,6 +91,7 @@ class AuthoredTrailComposition {
   final String trailRoute;
   final String Function(AuthoredTrailStep)? sourceRoute;
   final Map<String, TrailSettingsGame> displayGroups;
+  final List<HubCard> additionalCards;
   final List<HubModeGroup> modeGroups;
   final String? preferredFirst;
   final int? defaultLevelsPerGame;
@@ -279,6 +281,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   AdaptiveTrailController? _adaptive;
   bool _running = false;
   bool _editing = false;
+  bool _settingsCoverageComplete = true;
   bool _workoutFallback = false;
   HubTrailRoster? _roster;
 
@@ -385,32 +388,40 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               hubRoute: composition.hubRoute,
               trailRoute: composition.trailRoute,
               displayGroups: composition.displayGroups,
+              additional: composition.additionalCards,
               modeGroups: composition.modeGroups,
             );
       steps = [
         ...steps,
-        for (final step in await HubPlaylist.stepsFor(
-          roster,
-          [
-            for (final step in steps)
-              (
-                game: composition.routeOf(step),
-                route: composition.routeOf(step),
-                // Сборная тропа берёт по одному заданию из чужих хабов, а не всю лестницу.
-                level: composition.rosterFromPlayable ? null : step.level,
-              ),
-          ],
-        ))
+        for (final step in await HubPlaylist.stepsFor(roster, [
+          for (final step in steps)
+            (
+              game: composition.routeOf(step),
+              route: composition.routeOf(step),
+              // Сборная тропа берёт по одному заданию из чужих хабов, а не всю лестницу.
+              level: composition.rosterFromPlayable ? null : step.level,
+            ),
+        ]))
           AuthoredTrailStep.fromPlaylist(step),
       ];
-      final playable = steps.map(composition.routeOf).toSet();
-      final missing = roster.uncoveredBy(playable);
-      if (missing.isNotEmpty || !roster.routes.containsAll(playable)) {
-        // Profile customizations must not brick the previous published route.
-        // Reject the incomplete editor, not the user's existing play entry.
+      final playable = roster.forPlayable(
+        steps,
+        idOf: (step) => step.id,
+        routeOf: composition.routeOf,
+        labelOf: (step) => step.label,
+      );
+      _settingsCoverageComplete = playable.complete;
+      if (!_settingsCoverageComplete) {
+        // Missing adapters are still a catalogue error. Do not let an
+        // unfinished catalogue edit disable Skip or reset the live route to
+        // its first board. Keep the published tasks and the saved preferences;
+        // only the editor is unavailable until its roster is complete.
         debugPrint('Trail settings cover a different roster: ${widget.host}');
-        return steps;
       }
+      // For equal mastery, the first published task wins the tie. The
+      // catalogue's card order belongs only to the settings editor.
+      final activeGames = {for (final step in steps) playable.gameOf(step)};
+      final defaultGames = activeGames.difference(composition.nonDefaultGames);
       _roster = roster;
       if (widget.adaptive) {
         _adaptive = AdaptiveTrailController(
@@ -418,15 +429,12 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           profile: _profile,
           hub: widget.host,
           taskIds: steps.map((s) => s.id).toList(),
-          gameOf: (id) {
-            final step = steps.firstWhere((s) => s.id == id);
-            return roster.gameOf(composition.routeOf(step)) ?? 'unknown';
-          },
-          enabledGames: () => _schedule?.enabledGames ?? roster.defaultGames,
+          gameOf: playable.gameOfId,
+          enabledGames: () => _schedule?.enabledGames ?? defaultGames,
         );
         await _adaptive!.load();
         await _adaptive!.selectLocomotive(
-          steps.map((s) => roster.gameOf(composition.routeOf(s))!).toSet(),
+          activeGames,
           preferred: composition.preferredFirst,
         );
       }
@@ -435,11 +443,9 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         profile: _profile,
         catalog: steps,
         idOf: (step) => step.id,
-        gameOf: (step) => roster.gameOf(composition.routeOf(step))!,
-        games: roster.games,
-        defaultGames: roster.defaultGames.difference(
-          composition.nonDefaultGames,
-        ),
+        gameOf: playable.gameOf,
+        games: playable.games,
+        defaultGames: defaultGames,
         preferredFirst: composition.preferredFirst,
         defaultLevelsPerGame: composition.defaultLevelsPerGame,
         legacyReached: () => _legacyReached(steps),
@@ -500,7 +506,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   int _setupNext(List<String> ids, Map<String, int> stars) {
     final authored = _next(ids, stars);
     if (authored < 0) return authored;
-    final resumed = _adaptive?.resumeAfterSkip(stars: stars, nextIndex: authored);
+    final resumed = _adaptive?.resumeAfterSkip(
+      stars: stars,
+      nextIndex: authored,
+    );
     return resumed?.index ?? authored;
   }
 
@@ -711,7 +720,9 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               index + 1: ?stars[step.id],
           },
           busy: _running || _editing,
-          onTrailSettings: _schedule == null ? null : _editSchedule,
+          onTrailSettings: _schedule == null || !_settingsCoverageComplete
+              ? null
+              : _editSchedule,
           skipAction: _adaptive == null || _running || _editing || next < 0
               ? null
               : () => _skipCurrent(steps, next),

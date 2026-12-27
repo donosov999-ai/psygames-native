@@ -38,6 +38,7 @@ import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
 import '../sorting_hub/trail_task.dart';
+import '../sorting_hub/course_groups.dart';
 import '../sorting_hub/trail_siblings.dart';
 import '../sorting_hub/trail_credit.dart';
 import '../visual_search/screen.dart' show VisualSearchSetupField;
@@ -87,7 +88,7 @@ enum HubTrailKind {
       counting => AuthoredTrailComposition(
         hubRoute: '/games/counting-hub',
         trailRoute: route,
-        modeGroups: countingModeGroups,
+        modeGroups: countingTrailModeGroups,
       ),
       chess => AuthoredTrailComposition(
         hubRoute: '/games/chess-hub',
@@ -96,6 +97,7 @@ enum HubTrailKind {
       sorting => AuthoredTrailComposition(
         hubRoute: '/games/sorting-hub',
         trailRoute: route,
+        modeGroups: sortingCourseGroups,
       ),
       mnemonics => AuthoredTrailComposition(
         hubRoute: '/games/mnemonics-hub',

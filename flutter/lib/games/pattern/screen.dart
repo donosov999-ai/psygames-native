@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/puzzle_cover_art.dart';
+
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/design_template.dart';
@@ -20,6 +22,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../counting_common/generator_shadow.dart';
 import '../counting_common/mode_setup.dart';
+import 'increasing_walk_screen.dart';
 import 'model.dart';
 
 /// «Паттерны» на общем каркасе: игрок видит ряд и называет следующее число.
@@ -298,6 +301,12 @@ class _PatternScreenState extends State<PatternScreen>
         ),
         rules: L.t('patternDesc'),
         summary: '${L.t('hud_trials')}: $trialsPerRound',
+        settings: [
+          OutlinedButton(
+            onPressed: () => IncreasingWalkScreen.open(context),
+            child: PuzzleCoverLabel('068', IncreasingWalkScreen.title),
+          ),
+        ],
         onPick: (level) => setState(() => _ladder.selectForSetup(level)),
         onStart: () => setState(_startRound),
         onLesson: _openLesson,

@@ -1,4 +1,5 @@
 import '../../shell/hub_screen.dart';
+import '../matchstick_math/screen.dart' show matchstickRomanRoute;
 import '../sum_mixed/route.dart';
 
 const numberRunFreeRoute = '/games/number-run?runMode=free';
@@ -57,8 +58,41 @@ const countingModeGroups = [
     '/games/math-slider', // 02
     '/games/math-sprint', // 04
   ], nativeHomes: true),
+  HubModeGroup(
+    'matchstickMath',
+    ['/games/matchstick-math', matchstickRomanRoute],
+    nativeHomes: true,
+    extras: [
+      HubCard(
+        route: matchstickRomanRoute,
+        icon: 'flash',
+        nameKey: 'matchstickRomanTitle',
+        descKey: 'matchstickMathDesc',
+        levelKey: 'matchstick_math_roman',
+        type: null,
+      ),
+    ],
+  ),
 ];
+
+// The same modes are discoverable in the hub and the trail roster.
+const countingTrailModeGroups = countingModeGroups;
 
 final countingSections = [
   HubGridSection([for (final group in countingModeGroups) group.routes.first]),
 ];
+
+const coloredMinesGroup = HubModeGroup(
+  'puzzlesMines',
+  ['/games/puzzles?mode=Mines', '/games/colored-mines'],
+  nativeHomes: true,
+  extras: [
+    HubCard(
+      route: '/games/colored-mines',
+      icon: 'warning',
+      nameKey: 'diogenColoredMines',
+      descKey: 'diogenColoredMinesRule',
+      type: null,
+    ),
+  ],
+);

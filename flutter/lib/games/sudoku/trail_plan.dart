@@ -39,6 +39,7 @@ class SudokuTrailPlan {
     Set<int>? completed,
     TrailProfileScheduleState? settings,
     TrailDefaultSettings initial = const TrailDefaultSettings(),
+    String Function(String route)? groupOf,
   }) {
     if (previousOrder.length < fixedThrough ||
         reached < 1 ||
@@ -63,8 +64,10 @@ class SudokuTrailPlan {
       for (final step in steps)
         if (used.add(step.identity)) step,
     ];
-    String gameOf(SudokuTrailStep step) =>
-        step.route == sudoku ? standaloneClassic : step.route;
+    String gameOf(SudokuTrailStep step) {
+      final route = step.route == sudoku ? standaloneClassic : step.route;
+      return groupOf?.call(route) ?? route;
+    }
     final games = catalog.map(gameOf).toSet();
     final defaults = initial.enabledGames ?? games;
     final order = TrailProfileSchedule.build(

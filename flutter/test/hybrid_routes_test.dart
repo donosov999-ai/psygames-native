@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/diogen/modal_catalog.dart';
+import 'package:psygames_flutter/games/diogen/logic_game.dart';
 import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -344,7 +346,80 @@ void main() {
     // ⚠️ ОДИН СПИСОК НА ВСЕХ, А НЕ ДВА expect ПОДРЯД: два набора рядом
     // означают, что кто-то проверяет устаревший, и проба краснеет на любой
     // следующей игре. Набор пересобирается из карты перехвата при вливании.
-    expect(HybridApp.native.keys.toSet(), {
+    final expected = <String>{
+      for (final game in diogenLogicGames) game.route,
+      for (final mode in diogenModalModes) mode.route,
+      '/games/anagrams?mode=honeycomb',
+      '/games/anagrams?mode=linked-grid',
+      '/games/anagrams?mode=links',
+      '/games/broken-calculator',
+      '/games/card-layout',
+      '/games/colored-mines',
+      '/games/counting-circles',
+      '/games/cube-face-route',
+      '/games/cube-marked-route',
+      '/games/flip-switch-panel',
+      '/games/logical-fleet',
+      '/games/matchstick-math',
+      '/games/matchstick-math?mode=roman',
+      '/games/mobile-balance',
+      '/games/navigator-column-maze',
+      '/games/navigator-dice-route',
+      '/games/navigator-hex-cycle',
+      '/games/navigator-hex-rally',
+      '/games/navigator-jump-sums',
+      '/games/navigator-stone-route',
+      '/games/number-triplets',
+      '/games/pentomino',
+      '/games/program-robot',
+      '/games/rolling-maze',
+      '/games/semantic-sort?mode=odd-word',
+      '/games/spatial-arrow-loop',
+      '/games/spatial-city-wall',
+      '/games/spatial-clock-sectors',
+      '/games/spatial-counted-loop',
+      '/games/spatial-cube-number-loop',
+      '/games/spatial-cuboid-snakes',
+      '/games/spatial-digit-reassembly',
+      '/games/spatial-distances',
+      '/games/spatial-fewest-cuts',
+      '/games/spatial-five-rings',
+      '/games/spatial-four-lamps',
+      '/games/spatial-four-winds',
+      '/games/spatial-hex-arrows',
+      '/games/spatial-hex-reassembly',
+      '/games/spatial-hidden-snake',
+      '/games/spatial-honeycomb-loops',
+      '/games/spatial-keypad-swap',
+      '/games/spatial-marked-hex-loop',
+      '/games/spatial-pinball',
+      '/games/spatial-polygon-corners',
+      '/games/spatial-polyhedron-fly',
+      '/games/spatial-prime-snakes',
+      '/games/spatial-pyramid',
+      '/games/spatial-robot-loop',
+      '/games/spatial-section-snake',
+      '/games/spatial-similar-cuts',
+      '/games/spatial-slide-pipe',
+      '/games/spatial-striped-snake',
+      '/games/spatial-symmetric-line',
+      '/games/spatial-ten-pieces',
+      '/games/spatial-triangle-cuts',
+      '/games/spatial-triangle-labels',
+      '/games/spatial-unique-route',
+      '/games/spatial-weather-vanes',
+      '/games/square-gardens',
+      '/games/strip-magnets',
+      '/games/sudoku-alternating-stripes',
+      '/games/sudoku-anti-clone',
+      '/games/sudoku-clone',
+      '/games/sudoku-creasing',
+      '/games/sudoku-flame-path',
+      '/games/sudoku-pinocchio',
+      '/games/tent-pairs',
+      '/games/tower-minimax',
+      '/games/tower-product',
+      '/games/word-connections',
       ...runnerRoutes.keys,
       if (const bool.fromEnvironment(
         'PSYGAMES_HUB_TRAILS_PREVIEW',
@@ -555,7 +630,11 @@ void main() {
       '/games/trail-making',
       '/games/water-sort',
       '/games/wcst',
-    });
+    };
+    final actual = HybridApp.native.keys.toSet();
+    expect(actual, expected,
+      reason: 'Не перехвачены: ${expected.difference(actual)}; '
+          'нет в реестре проверки: ${actual.difference(expected)}');
     for (final build in HybridApp.native.values) {
       expect(build, isNotNull);
     }

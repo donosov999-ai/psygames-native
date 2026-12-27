@@ -19,6 +19,7 @@ void main() {
           for (final card in cards as List) card['route'] as String,
         ...(hubs['extra'] as Map).keys.cast<String>(),
         ...?((hubs['nestedGameOwners'] as Map?)?.keys.cast<String>()),
+        '/games/sudoku-classic',
         '/games/anagrams?course=native',
         '/games/anagrams?course=foreign',
       };
@@ -29,7 +30,7 @@ void main() {
       final decoded = <String>{};
       for (final route in routes) {
         for (final theme in Brightness.values) {
-          final asset = HubArt.resolve(art, route, theme);
+          final asset = HubArt.themed(art, route, theme);
           expect(asset, isNotNull, reason: '$route ${theme.name}');
           expect(asset, startsWith('assets/hub_art/${theme.name}/'));
           if (!decoded.add(asset!)) continue;
@@ -47,10 +48,11 @@ void main() {
   );
 
   test(
-    'new anagram trails and solitaire use their commissioned covers',
+    'standalone Sudoku, anagram trails and solitaire resolve their covers',
     () async {
       final art = await HubArt.load();
       const expected = {
+        '/games/sudoku-classic': 'tatham-solo.webp',
         '/games/anagrams?course=native': 'anagrams-trail-native.webp',
         '/games/anagrams?course=foreign': 'anagrams-trail-foreign.webp',
         '/games/card-solitaire': 'card-solitaire.webp',

@@ -227,10 +227,15 @@ class BoardGeometry {
   const BoardGeometry({
     this.regions,
     this.thermo,
+    this.thermoHasBulb = true,
     this.arrow,
     this.cages,
     this.unequal,
     this.towers,
+    this.countingCircles = const [],
+    this.flameForbidden = const {},
+    this.pinocchio = const {},
+    this.clonePairs = const [],
     this.parity,
     this.kropki,
     this.sandwich,
@@ -249,10 +254,15 @@ class BoardGeometry {
   });
   final List<List<int>>? regions;
   final List<List<ThermoLink?>>? thermo;
+  final bool thermoHasBulb;
   final List<List<ArrowLink?>>? arrow;
   final CageMap? cages;
   final UnequalMap? unequal;
   final TowersMap? towers;
+  final List<int> countingCircles;
+  final Set<int> flameForbidden;
+  final Map<int, int> pinocchio;
+  final List<(int, int)> clonePairs;
 
   /// Метки чётности: 1 — чётная, 2 — нечётная, 0 — метки нет.
   final List<List<int>>? parity;
@@ -300,6 +310,7 @@ class BoardGeometry {
 
   static BoardGeometry fromJson(Map<String, Object?> v) => BoardGeometry(
         regions: v['regions'] == null ? null : _grid(v['regions']),
+        thermoHasBulb: v['thermoHasBulb'] != false,
         thermo: v['thermo'] == null
             ? null
             : (v['thermo'] as List)
@@ -313,6 +324,7 @@ class BoardGeometry {
         cages: CageMap.fromJson(v['cages']),
         unequal: UnequalMap.fromJson(v['unequal']),
         towers: TowersMap.fromJson(v['towers']),
+        countingCircles: (v['countingCircles'] as List?)?.cast<int>() ?? const [],
         parity: v['parity'] == null ? null : _grid(v['parity']),
         kropki: KropkiMap.fromJson(v['kropki']),
         sandwich: SandwichClues.fromJson(v['sandwich']),
@@ -362,6 +374,138 @@ int visibleCount(List<int> line) {
     if (v > tallest) { seen++; tallest = v; }
   }
   return seen;
+}
+
+int visibleProduct(Iterable<int> line) {
+  var product = 1;
+  var tallest = 0;
+  for (final value in line) {
+    if (value <= tallest) continue;
+    tallest = value;
+    product *= value;
+  }
+  return product;
+}
+
+bool towersProductLineOk(List<int> line, int clue) {
+  if (clue == 0) return true;
+  final head = line.takeWhile((value) => value != 0);
+  final prefix = visibleProduct(head);
+  if (!line.contains(0) || head.contains(line.length)) return prefix == clue;
+  return clue % prefix == 0 && (clue ~/ prefix) % line.length == 0;
+}
+
+bool countingCirclesOk(List<List<int>> grid, List<int> circles,
+    {int? cell, int? value}) {
+  final n = grid.length;
+  final counts = List<int>.filled(n + 1, 0);
+  for (final index in circles) {
+    counts[index == cell ? value! : grid[index ~/ n][index % n]]++;
+  }
+  for (var digit = 1; digit <= n; digit++) {
+    final used = counts[digit];
+    if (used != 0 && (used > digit || used + counts[0] < digit)) return false;
+  }
+  return true;
+}
+
+/// Minimax counts interior triples, never record heights or the endpoints.
+bool towersExtremaOk(List<int> line, int peaks, int valleys) {
+  var peakCount = 0, valleyCount = 0, unknown = 0;
+  for (var i = 1; i + 1 < line.length; i++) {
+    final a = line[i - 1], b = line[i], c = line[i + 1];
+    if (a == 0 || b == 0 || c == 0) {
+      unknown++;
+    } else if (a < b && c < b) {
+      peakCount++;
+    } else if (a > b && c > b) {
+      valleyCount++;
+    }
+  }
+  return peakCount <= peaks && valleyCount <= valleys &&
+      (peaks - peakCount) + (valleys - valleyCount) <= unknown;
+}
+
+/// The existing Thermo chain can omit its bulb and accept either direction.
+/// A gap of k cells must leave room for k strictly ordered steps.
+bool creaseLineOk(List<int> line) {
+  var increasing = true, decreasing = true, lastAt = -1, last = 0;
+  for (final (i, value) in line.indexed) {
+    if (value == 0) continue;
+    if (lastAt >= 0) {
+      increasing &= value - last >= i - lastAt;
+      decreasing &= last - value >= i - lastAt;
+    }
+    last = value;
+    lastAt = i;
+  }
+  return increasing || decreasing;
+}
+
+bool alternatingStripeOk(List<int> line) {
+  var startsUp = true, startsDown = true;
+  final seen = <int>{};
+  for (final (i, value) in line.indexed) {
+    if (value == 0) continue;
+    if (!seen.add(value)) return false;
+    if (i == 0 || line[i - 1] == 0) continue;
+    final up = value > line[i - 1];
+    startsUp &= up == i.isOdd;
+    startsDown &= up == i.isEven;
+  }
+  return startsUp || startsDown;
+}
+
+/// An orthogonal route may traverse blanks while working on the puzzle.
+/// A filled puzzle uses only actual digits allowed on the route.
+bool flamePathOk(List<List<int>> grid, Set<int> forbidden,
+    {int? cell, int? value}) {
+  final n = grid.length;
+  final last = n * n - 1;
+  bool open(int i) => !forbidden.contains(i == cell ? value : grid[i ~/ n][i % n]);
+  if (!open(0) || !open(last)) return false;
+  final seen = {0};
+  final queue = [0];
+  for (var head = 0; head < queue.length; head++) {
+    final here = queue[head];
+    if (here == last) return true;
+    for (final next in [
+      if (here >= n) here - n,
+      if (here < last - n + 1) here + n,
+      if (here % n != 0) here - 1,
+      if (here % n != n - 1) here + 1,
+    ]) {
+      if (open(next) && seen.add(next)) queue.add(next);
+    }
+  }
+  return false;
+}
+
+bool pinocchioOk(List<List<int>> grid, Map<int, int> clues,
+    {int? cell, int? value}) {
+  final n = grid.length;
+  var falseClues = 0, blanks = 0;
+  for (final MapEntry(key: i, value: clue) in clues.entries) {
+    final actual = i == cell ? value! : grid[i ~/ n][i % n];
+    if (actual == 0) {
+      blanks++;
+    } else if (actual != clue) {
+      falseClues++;
+    }
+  }
+  return falseClues <= 1 && falseClues + blanks >= 1;
+}
+
+bool clonePairsOk(List<List<int>> grid, List<(int, int)> pairs, bool anti,
+    {int? cell, int? value}) {
+  final n = grid.length;
+  int at(int i) => i == cell ? value! : grid[i ~/ n][i % n];
+  for (final (a, b) in pairs) {
+    final x = at(a), y = at(b);
+    if (x == 0 || y == 0) continue;
+    if (anti ? x + y != 10 : x != y) return false;
+  }
+  return true;
 }
 
 /// Нарушает ли ряд свою подсказку. Ряд может быть НЕПОЛНЫМ (нули — пусто), поэтому
@@ -522,14 +666,48 @@ bool isValid(
       final o = grid[r - 1][c];
       if (o != 0 && !cmp(o, val, u.v[r - 1][c])) return false;
     }
-  } else if (variant == 'towers' && g.towers != null) {
+  } else if ((variant == 'creasing' || variant == 'alternating-stripes') &&
+      g.thermo?[r][c] != null) {
+    final cells = lineCells(g.thermo!, r, c);
+    final line = [for (final p in cells) p[0] == r && p[1] == c ? val : grid[p[0]][p[1]]];
+    if (!(variant == 'creasing' ? creaseLineOk(line) : alternatingStripeOk(line))) {
+      return false;
+    }
+  } else if (variant == 'towers-minimax' && g.towers != null) {
     final t = g.towers!;
     final row = [...grid[r]]..[c] = val;
     final col = [for (var i = 0; i < n; i++) grid[i][c]]..[r] = val;
-    if (!towersLineOk(row, t.left[r])) return false;
-    if (!towersLineOk(row.reversed.toList(), t.right[r])) return false;
-    if (!towersLineOk(col, t.top[c])) return false;
-    if (!towersLineOk(col.reversed.toList(), t.bottom[c])) return false;
+    if (!towersExtremaOk(row, t.left[r], t.right[r]) ||
+        !towersExtremaOk(col, t.top[c], t.bottom[c])) {
+      return false;
+    }
+  } else if (variant == 'flame-path') {
+    if (!flamePathOk(grid, g.flameForbidden, cell: r * n + c, value: val)) {
+      return false;
+    }
+  } else if (variant == 'pinocchio') {
+    if (!pinocchioOk(grid, g.pinocchio, cell: r * n + c, value: val)) {
+      return false;
+    }
+  } else if (variant == 'clone' || variant == 'anti-clone') {
+    if (!clonePairsOk(grid, g.clonePairs, variant == 'anti-clone',
+        cell: r * n + c, value: val)) {
+      return false;
+    }
+  } else if (variant == 'counting-circles') {
+    if (!countingCirclesOk(grid, g.countingCircles, cell: r * n + c, value: val)) {
+      return false;
+    }
+  } else if ((variant == 'towers' || variant == 'towers-product') &&
+      g.towers != null) {
+    final fits = variant == 'towers' ? towersLineOk : towersProductLineOk;
+    final t = g.towers!;
+    final row = [...grid[r]]..[c] = val;
+    final col = [for (var i = 0; i < n; i++) grid[i][c]]..[r] = val;
+    if (!fits(row, t.left[r])) return false;
+    if (!fits(row.reversed.toList(), t.right[r])) return false;
+    if (!fits(col, t.top[c])) return false;
+    if (!fits(col.reversed.toList(), t.bottom[c])) return false;
   } else if (variant == 'antiking') {
     for (final m in kingMoves) {
       final nr = r + m[0], nc = c + m[1];

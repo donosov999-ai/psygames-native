@@ -79,6 +79,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
   bool _ready = false;
   bool _opening = false;
   bool _editing = false;
+  bool _settingsCoverageComplete = false;
 
   @override
   void initState() {
@@ -93,17 +94,14 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
       trailRoute: '/games/span-trail',
       suiteIds: const {'suite_positions'},
     );
-    final added = await HubPlaylist.stepsFor(
-      roster,
-      [
-        for (final step in spanTrailSteps)
-          (
-            game: spanTrailRosterRoute(step),
-            route: _playRoute(step.route),
-            level: step.level,
-          ),
-      ],
-    );
+    final added = await HubPlaylist.stepsFor(roster, [
+      for (final step in spanTrailSteps)
+        (
+          game: spanTrailRosterRoute(step),
+          route: _playRoute(step.route),
+          level: step.level,
+        ),
+    ]);
     final addedRoutes = {for (final step in added) step.id: step.game};
     final catalog = [
       ...spanTrailSteps,
@@ -118,17 +116,22 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
     ];
     String rosterRoute(SpanTrailStep step) =>
         addedRoutes[step.id] ?? spanTrailRosterRoute(step);
-    final playable = catalog.map(rosterRoute).toSet();
-    if (roster.routes.containsAll(playable) &&
-        roster.uncoveredBy(playable).isEmpty) {
+    final playable = roster.forPlayable(
+      catalog,
+      idOf: (step) => step.id,
+      routeOf: rosterRoute,
+      labelOf: (step) => step.name,
+    );
+    _settingsCoverageComplete = playable.complete;
+    if (catalog.isNotEmpty) {
       _schedule = TrailProfileScheduleController(
         store: TrailProfileScheduleStore(widget.state, hub: spanCreditHub),
         profile: _profile,
         catalog: catalog,
         idOf: (step) => step.id,
-        gameOf: (step) => roster.gameOf(rosterRoute(step))!,
-        games: roster.games,
-        defaultGames: roster.defaultGames,
+        gameOf: playable.gameOf,
+        games: playable.games,
+        defaultGames: playable.defaultGames,
         legacyReached: () {
           int saved(String key) =>
               int.tryParse(
@@ -160,9 +163,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         profile: _profile,
         hub: spanCreditHub,
         taskIds: route.map((step) => step.id).toList(),
-        gameOf: (id) => schedule.gameOf(
-          schedule.catalog.firstWhere((step) => step.id == id),
-        ),
+        gameOf: playable.gameOfId,
         enabledGames: () => schedule.enabledGames,
       );
       await _adaptive!.load();
@@ -427,7 +428,9 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
       current: next <= _steps.length ? next : null,
       stars: _stars,
       busy: _opening || _editing,
-      onTrailSettings: _schedule == null ? null : _editSchedule,
+      onTrailSettings: _schedule == null || !_settingsCoverageComplete
+          ? null
+          : _editSchedule,
       skipAction: _adaptive == null || next > _steps.length
           ? null
           : _skipCurrent,

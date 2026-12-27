@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/demo_lesson.dart';
@@ -124,6 +125,16 @@ void main() {
   });
 
   testWidgets('🔴 разбор не пропал ни у одной игры, где он уже был', (tester) async {
+    // Square Gardens is a distinct route, but its board uses the same FFI
+    // engine as Rectangles. Give the census the actual native test library.
+    final engine = File('build/tatham/${TathamEngine.libraryName}').absolute;
+    if (!engine.existsSync()) {
+      await tester.runAsync(() => Process.run('bash', ['tool/build_tatham.sh']));
+    }
+    expect(engine.existsSync(), isTrue, reason: 'Build the Tatham test library.');
+    final prior = TathamEngine.debugLibraryPath;
+    TathamEngine.debugLibraryPath = engine.path;
+    addTearDown(() => TathamEngine.debugLibraryPath = prior);
     const openLessons = bool.fromEnvironment('PSY_LESSON_OPEN_AUDIT');
     const openFilter = String.fromEnvironment('PSY_LESSON_OPEN_FILTER');
     if (openLessons) {
@@ -218,6 +229,16 @@ void main() {
             await tester.ensureVisible(placementEntry);
             await tester.tap(placementEntry);
             await tester.pumpAndSettle();
+          }
+        }
+        if (lesson.evaluate().isEmpty) {
+          // Games with a level map can group rules and the lesson in the
+          // shared help menu. Check the real menu item, not the callback.
+          final help = find.byKey(const Key('game-help-menu')).hitTestable();
+          if (help.evaluate().isNotEmpty) {
+            await tester.tap(help.first);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 350));
           }
         }
         (lesson.evaluate().isNotEmpty ? has : no).add(e.key);
