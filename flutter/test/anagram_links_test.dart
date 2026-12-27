@@ -1,49 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/anagrams/authored_bank.dart';
 import 'package:psygames_flutter/games/anagrams/links/model.dart';
 import 'package:psygames_flutter/games/anagrams/links/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/diogen_words_answers.dart';
 
 void main() {
-  test('authored boards have one solution, and both relations are exact', () {
-    expect(wordLinkMatches('CARE', 'RACE', WordLink.anagram), isTrue);
-    expect(wordLinkMatches('NOON', 'ONNO', WordLink.anagram), isTrue);
-    expect(wordLinkMatches('NOON', 'NNOOZ', WordLink.anagram), isFalse);
-    expect(wordLinkMatches('NOON', 'NNNO', WordLink.anagram), isFalse);
-    expect(wordLinkMatches('CARE', 'RACE', WordLink.substitution), isFalse);
-    expect(wordLinkMatches('RACE', 'RICE', WordLink.substitution), isTrue);
-    expect(wordLinkMatches('CARE', 'RICE', WordLink.substitution), isFalse);
-    expect(wordLinkPuzzles, hasLength(10));
-    expect(russianWordLinkPuzzles, hasLength(10));
-    for (final puzzle in [...wordLinkPuzzles, ...russianWordLinkPuzzles]) {
-      final solutions =
-          permutations(puzzle.words.skip(puzzle.clueCount).toList())
-              .where(
-                (tail) => puzzle.accepts([
-                  ...puzzle.words.take(puzzle.clueCount),
-                  ...tail,
-                ]),
-              )
-              .toList();
-      expect(solutions, hasLength(1), reason: puzzle.id);
-      expect(
-        puzzle.accepts([
-          puzzle.words.first,
-          puzzle.words[1],
-          puzzle.words[1],
-          puzzle.words[3],
-        ]),
-        isFalse,
-      );
-    }
-  });
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'authored boards have one solution, and both relations are exact',
+    () async {
+      expect(wordLinkMatches('CARE', 'RACE', WordLink.anagram), isTrue);
+      expect(wordLinkMatches('NOON', 'ONNO', WordLink.anagram), isTrue);
+      expect(wordLinkMatches('NOON', 'NNOOZ', WordLink.anagram), isFalse);
+      expect(wordLinkMatches('NOON', 'NNNO', WordLink.anagram), isFalse);
+      expect(wordLinkMatches('CARE', 'RACE', WordLink.substitution), isFalse);
+      expect(wordLinkMatches('RACE', 'RICE', WordLink.substitution), isTrue);
+      expect(wordLinkMatches('CARE', 'RICE', WordLink.substitution), isFalse);
+      final english = (await AuthoredAnagramBank.load('en')).links;
+      final russian = (await AuthoredAnagramBank.load('ru')).links;
+      expect(english, hasLength(10));
+      expect(russian, hasLength(10));
+      expect(english.first.id, 'word-links-v1-care');
+      expect(russian.first.id, 'word-links-v1-ru-vino');
+      for (final puzzle in [...english, ...russian]) {
+        final solutions =
+            permutations(puzzle.words.skip(puzzle.clueCount).toList())
+                .where(
+                  (tail) => puzzle.accepts([
+                    ...puzzle.words.take(puzzle.clueCount),
+                    ...tail,
+                  ]),
+                )
+                .toList();
+        expect(solutions, hasLength(1), reason: puzzle.id);
+        expect(
+          puzzle.accepts([
+            puzzle.words.first,
+            puzzle.words[1],
+            puzzle.words[1],
+            puzzle.words[3],
+          ]),
+          isFalse,
+        );
+      }
+    },
+  );
   testWidgets(
     'draft resumes, correct play wins, old classic progress stays intact',
     (t) async {
@@ -58,6 +69,8 @@ void main() {
       Future<void> open() async {
         await t.pumpWidget(MaterialApp(home: WordLinksScreen(state: state)));
         await t.pumpAndSettle();
+        expect(find.byType(LevelSetupTrail), findsOneWidget);
+        expect(find.byKey(const Key('links-slot-0')), findsNothing);
         await t.tap(find.byKey(const Key('game-start')));
         await t.pumpAndSettle();
       }
@@ -119,8 +132,9 @@ void main() {
       final calls = <String>[];
       final messenger = t.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'HapticFeedback.vibrate')
+        if (call.method == 'HapticFeedback.vibrate') {
           calls.add('${call.arguments}');
+        }
         return null;
       });
       addTearDown(() {

@@ -7,11 +7,16 @@ import '../../../shell/app_haptics.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/l10n.dart';
+import '../../../shell/lesson.dart';
+import '../../../shell/lesson_player.dart';
 import '../../../shell/level_ladder.dart';
 import '../../../shell/level_result.dart';
+import '../../../shell/puzzle_cover_art.dart';
+import '../../../shell/setup_scroll.dart';
 import '../../../shell/shared_level_store.dart';
 import '../../../shell/shared_state.dart';
 import '../../word_puzzles/locale.dart';
+import '../authored_bank.dart';
 import 'model.dart';
 
 class WordLinksScreen extends StatefulWidget {
@@ -25,17 +30,18 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
   late final _haptics = AppHaptics(widget.state);
   late final bool _personal;
   late final _language = wordPuzzleLocale(widget.state.language);
+  late final AuthoredAnagramBank _bank;
   late final LevelLadder ladder = LevelLadder(
     gameId: wordPuzzleProgressId('anagrams_links', _language),
     store: SharedLevelStore(widget.state),
     maxLevel: puzzles.length,
   );
   bool ready = false, started = false, busy = false, counted = false;
+  bool _loadFailed = false;
   int? completed;
   int currentLevel = 1;
   late List<String?> placed;
-  List<WordLinkPuzzle> get puzzles =>
-      _language == 'ru' ? russianWordLinkPuzzles : wordLinkPuzzles;
+  List<WordLinkPuzzle> get puzzles => _bank.links;
   WordLinkPuzzle get puzzle =>
       puzzles[(currentLevel - 1).clamp(0, puzzles.length - 1)];
   String get draftKey =>
@@ -45,15 +51,77 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
   void initState() {
     super.initState();
     _personal = !GamePreset.isTransit && !GamePreset.isWarmup;
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
-    await ladder.load();
+    final auto = GamePreset.autostart || GamePreset.isTransit;
+    try {
+      final bank = await AuthoredAnagramBank.load(_language);
+      if (!mounted) return;
+      _bank = bank;
+      await ladder.load();
+      if (!mounted) return;
+      setState(() {
+        currentLevel = GamePreset.isPreset
+            ? GamePreset.num('lvl', ladder.level).clamp(1, puzzles.length)
+            : ladder.level;
+        started = auto;
+        _restore();
+        ready = true;
+      });
+    } on Exception {
+      if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  void _readSetupLevel() {
     currentLevel = ladder.level;
-    started = GamePreset.autostart || GamePreset.isTransit;
     _restore();
-    if (mounted) setState(() => ready = true);
+  }
+
+  void _lesson() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LessonPlayerScreen(
+          title: L.t('anagramLinksTitle'),
+          rule: L.t('anagramLinksRules'),
+          steps: [
+            LessonStep(
+              text: L.f('anagramLinksLessonSame', {
+                'from': _bank.linksExample[0],
+                'to': _bank.linksExample[1],
+              }),
+            ),
+            LessonStep(
+              text: L.f('anagramLinksLessonChange', {
+                'from': _bank.linksExample[1],
+                'to': _bank.linksExample[2],
+              }),
+            ),
+          ],
+          board: (context, _, shown) {
+            final words = _bank.linksExample;
+            final style = Theme.of(context).textTheme.titleLarge;
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(words[0], style: style),
+                  Text('↓ ${L.t('anagramLinksSame')}'),
+                  Text(words[1], style: style),
+                  if (shown > 0) ...[
+                    Text('↓ ${L.t('anagramLinksReplace')}'),
+                    Text(words[2], style: style),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _restore() {
@@ -127,6 +195,13 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadFailed) {
+      return GameShell(
+        title: L.t('anagramLinksTitle'),
+        allowPause: false,
+        field: (_, _) => Center(child: Text(L.t('diogenLoadError'))),
+      );
+    }
     if (!ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -134,6 +209,9 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
     return GameShell(
       title: L.t('anagramLinksTitle'),
       allowPause: started,
+      onLesson: _lesson,
+      setupLadder: started ? null : ladder,
+      onSetupLevelChanged: started ? null : () => setState(_readSetupLevel),
       startAction: started
           ? null
           : GameStartAction(onTap: () => setState(() => started = true)),
@@ -144,53 +222,74 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
           icon: Icons.flag_outlined,
         ),
       ],
-      field: (context, height) => Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(L.t('anagramLinksRules'), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              for (var i = 0; i < puzzle.words.length; i++) ...[
-                if (i > 0)
-                  Text(
-                    i.isEven
-                        ? L.t('anagramLinksReplace')
-                        : L.t('anagramLinksSame'),
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                OutlinedButton(
-                  key: ValueKey('links-slot-$i'),
-                  onPressed:
-                      started && i >= puzzle.clueCount && placed[i] != null
-                      ? () => _choose(placed[i]!)
-                      : null,
-                  child: Text(placed[i] ?? '────'),
+      field: (context, height) => !started
+          ? SetupScroll(
+              height: height,
+              shellOwnsStart: true,
+              onStart: null,
+              children: [
+                GameSetupLead.ranked(
+                  slug: ladder.gameId,
+                  icon: Icons.shuffle,
+                  art: PuzzleCoverArt.path('052'),
+                  ladder: ladder,
+                  onPick: (level) => setState(() {
+                    ladder.selectForSetup(level);
+                    _readSetupLevel();
+                  }),
                 ),
+                Text(L.t('anagramLinksRules'), textAlign: TextAlign.center),
               ],
-              if (started)
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
+            )
+          : Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final word
-                        in puzzle.words
-                            .skip(puzzle.clueCount)
-                            .toList()
-                            .reversed)
-                      ActionChip(
-                        key: ValueKey('links-word-$word'),
-                        label: Text(word),
-                        onPressed: placed.contains(word)
-                            ? null
-                            : () => _choose(word),
+                    Text(L.t('anagramLinksRules'), textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    for (var i = 0; i < puzzle.words.length; i++) ...[
+                      if (i > 0)
+                        Text(
+                          i.isEven
+                              ? L.t('anagramLinksReplace')
+                              : L.t('anagramLinksSame'),
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                      OutlinedButton(
+                        key: ValueKey('links-slot-$i'),
+                        onPressed:
+                            started &&
+                                i >= puzzle.clueCount &&
+                                placed[i] != null
+                            ? () => _choose(placed[i]!)
+                            : null,
+                        child: Text(placed[i] ?? '────'),
+                      ),
+                    ],
+                    if (started)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          for (final word
+                              in puzzle.words
+                                  .skip(puzzle.clueCount)
+                                  .toList()
+                                  .reversed)
+                            ActionChip(
+                              key: ValueKey('links-word-$word'),
+                              label: Text(word),
+                              onPressed: placed.contains(word)
+                                  ? null
+                                  : () => _choose(word),
+                            ),
+                        ],
                       ),
                   ],
                 ),
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
       toolbar: completed != null
           ? GamePreset.isTransit
                 ? guestWin == null

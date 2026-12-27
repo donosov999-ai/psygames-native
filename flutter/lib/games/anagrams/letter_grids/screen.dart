@@ -8,11 +8,16 @@ import '../../../shell/app_haptics.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
+import '../../../shell/lesson.dart';
+import '../../../shell/lesson_player.dart';
 import '../../../shell/level_ladder.dart';
 import '../../../shell/level_result.dart';
+import '../../../shell/puzzle_cover_art.dart';
+import '../../../shell/setup_scroll.dart';
 import '../../../shell/shared_level_store.dart';
 import '../../../shell/shared_state.dart';
 import '../../word_puzzles/locale.dart';
+import '../authored_bank.dart';
 import 'model.dart';
 
 class LetterGridScreen extends StatefulWidget {
@@ -29,16 +34,17 @@ class _LetterGridState extends State<LetterGridScreen> {
   late final _haptics = AppHaptics(widget.state);
   late final bool _personal;
   late final _language = wordPuzzleLocale(widget.state.language);
+  late final AuthoredAnagramBank _bank;
   bool get linked => widget.mode == LetterGridMode.linked;
   String get gameId => wordPuzzleProgressId(
     linked ? 'anagrams_linked_grid' : 'anagrams_honeycomb',
     _language,
   );
-  List<LetterGridPuzzle> get boards {
-    final russian = _language == 'ru';
-    if (linked) return russian ? russianLinkedBoards : linkedBoards;
-    return russian ? russianHoneycombBoards : honeycombBoards;
-  }
+  List<LetterGridPuzzle> get boards => linked ? _bank.linked : _bank.honeycomb;
+  String get _title =>
+      linked ? L.t('linkedWordGridTitle') : L.t('honeycombWordTitle');
+  String get _rule =>
+      linked ? L.t('linkedWordGridRules') : L.t('honeycombWordRules');
 
   int level = 1;
   LetterGridPuzzle get puzzle => boards[level - 1];
@@ -60,6 +66,7 @@ class _LetterGridState extends State<LetterGridScreen> {
   final letters = <GridCell, String>{};
   GridCell? selected;
   bool ready = false, started = false, busy = false, wrong = false;
+  bool _loadFailed = false;
   bool? won;
 
   @override
@@ -67,21 +74,32 @@ class _LetterGridState extends State<LetterGridScreen> {
     super.initState();
     // Capture the launch scope before awaiting ladder or preferences.
     _personal = !GamePreset.isTransit && !GamePreset.isWarmup;
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
-    await ladder.load();
-    if (!mounted) return;
-    setState(() {
-      _restore();
-      started = GamePreset.autostart || GamePreset.isTransit;
-      ready = true;
-    });
+    final auto = GamePreset.autostart || GamePreset.isTransit;
+    try {
+      final bank = await AuthoredAnagramBank.load(_language);
+      if (!mounted) return;
+      _bank = bank;
+      await ladder.load();
+      if (!mounted) return;
+      setState(() {
+        _restore();
+        started = auto;
+        ready = true;
+      });
+    } on Exception {
+      if (mounted) setState(() => _loadFailed = true);
+    }
   }
 
   void _restore() {
-    level = ladder.level.clamp(1, boards.length);
+    final requested = GamePreset.isPreset
+        ? GamePreset.num('lvl', ladder.level)
+        : ladder.level;
+    level = requested.clamp(1, boards.length);
     selected = null;
     wrong = false;
     letters.clear();
@@ -157,14 +175,89 @@ class _LetterGridState extends State<LetterGridScreen> {
     });
   }
 
-  Widget _board(BuildContext context) {
+  void _lesson() {
+    final sample = linked ? _bank.linkedExample : _bank.honeycombExample;
+    final reverse = sample.split('').reversed.join();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LessonPlayerScreen(
+          title: _title,
+          rule: _rule,
+          steps: linked
+              ? [
+                  LessonStep(
+                    text: L.f('linkedWordGridLessonPair', {'word': sample}),
+                  ),
+                  LessonStep(
+                    text: L.f('linkedWordGridLessonReverse', {
+                      'word': sample,
+                      'reverse': reverse,
+                    }),
+                  ),
+                ]
+              : [
+                  LessonStep(
+                    text: L.f('honeycombWordLesson', {'word': sample}),
+                  ),
+                ],
+          board: (context, _, shown) {
+            if (!linked) {
+              final ring = wordHoneycomb('lesson', [sample], const {});
+              final ringLetters = {
+                for (final (i, cell) in ring.paths.single.indexed)
+                  cell: sample[i],
+              };
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _board(context, demo: ring, demoLetters: ringLetters),
+              );
+            }
+            final line = (shown == 0 ? sample : reverse).split('');
+            final scheme = Theme.of(context).colorScheme;
+            return Center(
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final letter in line)
+                      Container(
+                        alignment: Alignment.center,
+                        width: 42,
+                        height: 42,
+                        color:
+                            line.where((value) => value == letter).length == 2
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainerHighest,
+                        child: Text(
+                          letter,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _board(
+    BuildContext context, {
+    LetterGridPuzzle? demo,
+    Map<GridCell, String>? demoLetters,
+  }) {
+    final board = demo ?? puzzle;
+    final editable = demo?.cells ?? editableCells.toSet();
     final scheme = Theme.of(context).colorScheme;
     final cells = [
-      ...editableCells,
-      if (!linked) ...hexCentersFor(puzzle.paths.length),
+      ...editable,
+      if (!linked) ...hexCentersFor(board.paths.length),
     ];
     final points = {
-      for (final cell in cells) cell: puzzle.center(cell, widget.mode),
+      for (final cell in cells) cell: board.center(cell, widget.mode),
     };
     final minX = points.values.map((p) => p.x).reduce(min);
     final minY = points.values.map((p) => p.y).reduce(min);
@@ -196,11 +289,11 @@ class _LetterGridState extends State<LetterGridScreen> {
               child: SizedBox.square(
                 dimension: 40,
                 child: Material(
-                  color: !editableCells.contains(cell)
+                  color: !editable.contains(cell)
                       ? scheme.inverseSurface
-                      : selected == cell
+                      : demo == null && selected == cell
                       ? scheme.primaryContainer
-                      : puzzle.givens.containsKey(cell)
+                      : board.givens.containsKey(cell)
                       ? scheme.secondaryContainer
                       : scheme.surfaceContainerHighest,
                   shape: linked
@@ -210,15 +303,16 @@ class _LetterGridState extends State<LetterGridScreen> {
                   child: InkWell(
                     key: ValueKey('letter-grid-${cell.x}-${cell.y}'),
                     onTap:
-                        started &&
+                        demo == null &&
+                            started &&
                             won == null &&
-                            editableCells.contains(cell) &&
-                            !puzzle.givens.containsKey(cell)
+                            editable.contains(cell) &&
+                            !board.givens.containsKey(cell)
                         ? () => setState(() => selected = cell)
                         : null,
                     child: Center(
                       child: Text(
-                        letters[cell] ?? '',
+                        (demoLetters ?? letters)[cell] ?? '',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
@@ -233,14 +327,24 @@ class _LetterGridState extends State<LetterGridScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadFailed) {
+      return GameShell(
+        title: _title,
+        allowPause: false,
+        field: (_, _) => Center(child: Text(L.t('diogenLoadError'))),
+      );
+    }
     if (!ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final alphabet = puzzle.words.join().split('').toSet().toList()..sort();
     final guestWin = LevelResult.authoredBoardWin(context, ladder);
     return GameShell(
-      title: linked ? L.t('linkedWordGridTitle') : L.t('honeycombWordTitle'),
+      title: _title,
       allowPause: started,
+      onLesson: _lesson,
+      setupLadder: started ? null : ladder,
+      onSetupLevelChanged: started ? null : () => setState(_restore),
       hud: [
         HudItem(
           label: L.t('level'),
@@ -251,45 +355,63 @@ class _LetterGridState extends State<LetterGridScreen> {
       startAction: started
           ? null
           : GameStartAction(onTap: () => setState(() => started = true)),
-      field: (_, _) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Text(
-                linked ? L.t('linkedWordGridRules') : L.t('honeycombWordRules'),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                (puzzle.words.toList()..sort()).join(' · '),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              _board(context),
-              if (started && won == null)
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 5,
+      field: (_, height) => !started
+          ? SetupScroll(
+              height: height,
+              shellOwnsStart: true,
+              onStart: null,
+              children: [
+                GameSetupLead.ranked(
+                  slug: gameId,
+                  icon: Icons.grid_view_outlined,
+                  art: PuzzleCoverArt.path(linked ? '110' : '134'),
+                  ladder: ladder,
+                  onPick: (step) => setState(() {
+                    ladder.selectForSetup(step);
+                    _restore();
+                  }),
+                ),
+                Text(_rule, textAlign: TextAlign.center),
+              ],
+            )
+          : Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                   children: [
-                    for (final letter in alphabet)
-                      ActionChip(
-                        label: Text(letter),
-                        onPressed: selected == null
-                            ? null
-                            : () => _letter(letter),
-                      ),
-                    ActionChip(
-                      label: const Icon(Icons.backspace_outlined),
-                      onPressed: selected == null ? null : () => _letter(null),
+                    Text(_rule, textAlign: TextAlign.center),
+                    const SizedBox(height: 10),
+                    Text(
+                      (puzzle.words.toList()..sort()).join(' · '),
+                      textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: 12),
+                    _board(context),
+                    if (started && won == null)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 5,
+                        children: [
+                          for (final letter in alphabet)
+                            ActionChip(
+                              label: Text(letter),
+                              onPressed: selected == null
+                                  ? null
+                                  : () => _letter(letter),
+                            ),
+                          ActionChip(
+                            label: const Icon(Icons.backspace_outlined),
+                            onPressed: selected == null
+                                ? null
+                                : () => _letter(null),
+                          ),
+                        ],
+                      ),
+                    if (wrong) Text(L.t('letterGridRetry')),
                   ],
                 ),
-              if (wrong) Text(L.t('letterGridRetry')),
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
       toolbar: won != null
           ? GamePreset.isTransit
                 ? guestWin == null

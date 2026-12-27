@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "language": "en",
+  "lesson": {"linked":"EASE","honeycomb":"CAMERA","links":["SALT","LAST","LASH"]},
+  "linked": [
+    {"id":"linked-v2-en-01","words":["EASE","EEL","EYES","LASS","MAYA","MESS","MUM","USES"],"dimensions":[4,4,4,3],"givens":[[1,2,"S"],[0,3,"M"],[2,3,"M"],[2,2,"A"],[3,0,"L"],[2,1,"Y"],[1,1,"E"],[3,1,"E"],[1,3,"U"],[3,2,"E"],[2,0,"A"]]},
+    {"id":"linked-v2-en-02","words":["BASS","BEE","EASE","EYES","MAYA","MESS","MUM","USES"],"dimensions":[4,4,4,3],"givens":[[0,3,"M"],[2,0,"A"],[2,3,"M"],[2,2,"A"],[3,1,"E"],[1,1,"E"],[0,0,"S"],[2,1,"Y"],[3,2,"E"],[0,1,"S"]]},
+    {"id":"linked-v2-en-03","words":["AGHA","AHA","ALAS","AREA","GLEE","HELL","HERE","SEE"],"dimensions":[4,4,4,3],"givens":[[1,2,"E"],[1,0,"G"],[0,0,"A"],[2,0,"H"],[1,3,"E"],[3,0,"A"],[3,1,"H"],[2,2,"R"],[3,2,"A"]]},
+    {"id":"linked-v2-en-04","words":["AGHA","AHA","AREA","BALA","BEE","GLEE","HELL","HERE"],"dimensions":[4,4,4,3],"givens":[[2,1,"E"],[3,1,"H"],[1,1,"L"],[1,3,"E"],[2,2,"R"],[2,0,"H"],[0,0,"A"],[0,2,"A"]]},
+    {"id":"linked-v2-en-05","words":["AHA","ARYA","ASHA","BALA","BEE","EYES","HEEL","HERE"],"dimensions":[4,4,4,3],"givens":[[1,3,"E"],[0,1,"L"],[1,0,"S"],[0,0,"A"],[2,2,"R"],[1,1,"E"],[0,2,"A"]]},
+    {"id":"linked-v2-en-06","words":["AHA","AREA","ASHA","BALA","BEE","EELS","HELL","HERE"],"dimensions":[4,4,4,3],"givens":[[0,0,"A"],[2,0,"H"],[0,2,"A"],[2,3,"E"],[0,1,"L"],[1,0,"S"]]},
+    {"id":"linked-v2-en-07","words":["ALBA","ALFA","AREA","ARYA","BEER","FLEE","REEL","YELL"],"dimensions":[4,4,4,4],"givens":[[3,0,"A"],[3,1,"E"],[2,1,"E"],[0,3,"A"],[2,0,"B"],[2,3,"R"]]},
+    {"id":"linked-v2-en-08","words":["AREA","EYES","EYRE","HEEL","LASS","SEAS","SELL","SHES"],"dimensions":[4,4,4,4],"givens":[[1,1,"Y"],[2,1,"R"],[1,0,"E"],[1,3,"S"],[3,0,"S"]]},
+    {"id":"linked-v2-en-09","words":["BALA","EASE","HELL","LASS","SELL","SHES","SUBS","USES"],"dimensions":[4,4,4,4],"givens":[[0,0,"S"],[0,2,"A"],[3,3,"S"],[3,1,"U"]]},
+    {"id":"linked-v2-en-10","words":["AHAB","ALAS","ALBA","ARAB","AREA","BASS","HALL","SELL"],"dimensions":[4,4,4,4],"givens":[[3,1,"A"],[0,0,"A"],[1,1,"A"]]}
+  ],
+  "honeycomb": [
+    {"id":"honeycomb-v2-en-01","words":["PLANET"],"givens":[[1,-1,"A"],[0,-1,"L"],[-1,0,"P"]]},
+    {"id":"honeycomb-v2-en-02","words":["POCKET"],"givens":[[-1,1,"T"],[0,-1,"O"]]},
+    {"id":"honeycomb-v2-en-03","words":["TIGERS","PURPLE"],"givens":[[1,0,"R"],[-1,0,"I"],[-1,1,"T"]]},
+    {"id":"honeycomb-v2-en-04","words":["PURPLE","STREET"],"givens":[[1,-1,"L"],[0,-1,"P"],[1,0,"E"],[-1,0,"R"],[-1,1,"U"],[2,1,"R"]]},
+    {"id":"honeycomb-v2-en-05","words":["PIRATE","POCKET"],"givens":[[-1,0,"I"],[0,1,"E"]]},
+    {"id":"honeycomb-v2-en-06","words":["BREEZE","TURTLE"],"givens":[[0,1,"E"],[2,1,"T"],[0,-1,"E"]]},
+    {"id":"honeycomb-v2-en-07","words":["BOTTLE","WINTER"],"givens":[[2,1,"N"],[0,1,"B"]]},
+    {"id":"honeycomb-v2-en-08","words":["ROCKET","TIGERS","POCKET"],"givens":[[3,0,"E"],[1,0,"T"],[0,1,"R"]]},
+    {"id":"honeycomb-v2-en-09","words":["TUNNEL","SUMMER","PLANET"],"givens":[[0,1,"N"],[-1,1,"N"],[3,1,"N"]]},
+    {"id":"honeycomb-v2-en-10","words":["ORANGE","PENCIL","PIRATE"],"givens":[[0,-1,"N"],[1,0,"E"],[2,1,"L"]]}
+  ],
+  "links": [
+    {"id":"word-links-v1-care","words":["CARE","RACE","RICE","ICER"],"clueCount":2},
+    {"id":"word-links-v1-late","words":["LATE","TALE","TAME","MATE"],"clueCount":2},
+    {"id":"word-links-v1-stop","words":["STOP","POTS","PATS","PAST"],"clueCount":1},
+    {"id":"word-links-v1-fire","words":["FIRE","RIFE","RIDE","DIRE"],"clueCount":1},
+    {"id":"word-links-v1-tone","words":["TONE","NOTE","NOSE","ONES"],"clueCount":1},
+    {"id":"word-links-v1-save","words":["SAVE","VASE","CASE","ACES"],"clueCount":1},
+    {"id":"word-links-v1-stone","words":["STONE","NOTES","VOTES","STOVE"],"clueCount":1},
+    {"id":"word-links-v1-silent","words":["SILENT","LISTEN","LISTED","TILDES"],"clueCount":1},
+    {"id":"word-links-v1-mile","words":["MILE","LIME","LINE","LIEN","LION","LOIN"],"clueCount":1},
+    {"id":"word-links-v1-east","words":["EAST","SEAT","MEAT","TEAM","TEAL","LATE"],"clueCount":1}
+  ]
+}

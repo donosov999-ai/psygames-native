@@ -176,9 +176,11 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
               picker.options.map((o) => o.levelKey),
               unorderedEquals([
                 ...anagramModesInOrder.map(_id),
-                'anagrams_links',
-                'anagrams_linked_grid',
-                'anagrams_honeycomb',
+                // This profile uses Russian assignments. Classic keeps its
+                // historical IDs; the authored modes have isolated RU banks.
+                'anagrams_links_ru',
+                'anagrams_linked_grid_ru',
+                'anagrams_honeycomb_ru',
               ]),
             );
             expect(
