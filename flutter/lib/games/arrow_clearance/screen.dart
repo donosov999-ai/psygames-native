@@ -193,7 +193,7 @@ class _ArrowClearanceScreenState extends State<ArrowClearanceScreen>
       options: [
         (
           _ArrowClearanceLook.arrows,
-          L.t('arrowClearanceLookArrows'),
+          L.t('suiteArrows'),
           'arrow-clearance-look-arrows',
         ),
         (

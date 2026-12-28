@@ -431,7 +431,7 @@ const _strings = {
   'arrowClearanceTitle': 'Arrow clearance',
   'arrowClearanceRules': 'Clear every arrow',
   'arrowClearanceLook': 'Piece appearance',
-  'arrowClearanceLookArrows': 'Arrows',
+  'suiteArrows': 'Arrows',
   'arrowClearanceLookSnakes': 'Snakes',
   'arrowClearanceRibbon': 'Arrow {n}',
   'arrowClearanceSnake': 'Snake {n}',
