@@ -67,6 +67,17 @@ Future<void> see(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);
 }
 
+Future<void> acknowledgeRules(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 350));
+  for (final id in ['game-rules-close', 'level-rule-ok']) {
+    final dismiss = key(id).hitTestable();
+    if (dismiss.evaluate().length == 1) {
+      await tester.tap(dismiss);
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+  }
+}
+
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await see(tester, finder);
   final target = finder.hitTestable();
@@ -98,6 +109,14 @@ void main() {
         'psygames_sound_enabled': 'false',
       });
       await app.main();
+      await tapVisible(tester, key('native-tab-/games'));
+      final search = key('catalog-search');
+      await tapVisible(tester, search);
+      await tester.enterText(search, '/games/spatial-hub');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tapVisible(tester, key('catalog-row-/games/spatial-hub'));
+      await tester.pump(const Duration(milliseconds: 450));
       const scenarios =
           <
             ({
@@ -424,6 +443,7 @@ void main() {
         if (group == null) await capture(tester, '${scenario.id}-entry');
         await tapVisible(tester, card);
         await tester.pump(const Duration(milliseconds: 400));
+        await acknowledgeRules(tester);
         if (group != null) {
           final mode = key('hub-mode-${scenario.route}');
           await see(tester, mode);
@@ -432,6 +452,7 @@ void main() {
           await tapVisible(tester, mode);
           await capture(tester, '${scenario.id}-entry');
           await tapVisible(tester, key('hub-mode-play'));
+          await acknowledgeRules(tester);
         }
         final firstControl = key(scenario.moves.first);
         if (group == null) {
@@ -447,6 +468,7 @@ void main() {
           await see(tester, entry);
           if (key('game-start').hitTestable().evaluate().isNotEmpty) {
             await tapVisible(tester, key('game-start'));
+            await acknowledgeRules(tester);
           }
         }
         await see(tester, firstControl);
