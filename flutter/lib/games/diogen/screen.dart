@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -7,6 +6,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
@@ -17,6 +17,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../sudoku/keypad.dart';
 import '../sudoku/marks.dart';
 import '../sudoku/mode_board.dart';
@@ -759,6 +760,19 @@ class _DiogenScreenState extends State<DiogenScreen>
   GameShell _game(BuildContext context) => GameShell(
     title: L.t(_nameKey),
     onRules: _showRules,
+    hud: [
+      if (_ready && game == DiogenGame.stripMagnets) ...[
+        spatialLevelHud(_level - 1, _count),
+        HudItem(
+          key: const ValueKey('strip-magnets-pairs'),
+          label: L.t('diogenPair'),
+          value:
+              '${_mates.where((cell) => cell >= 0).length ~/ 2}/${_mates.length ~/ 2}',
+          widthSample: '88/88',
+          icon: Icons.link_rounded,
+        ),
+      ],
+    ],
     onLesson: _hasEntryLesson || game?.hasNativeLesson == true
         ? null
         : () {
@@ -920,45 +934,89 @@ class _DiogenScreenState extends State<DiogenScreen>
       height: h,
       onTap: _select,
     ),
-    DiogenGame.stripMagnets => DiogenGrid(
-      n: _magnet.n,
-      polish: true,
-      height: h,
-      onTap: _select,
-      selected: _selected,
-      clueTextDirection: TextDirection.ltr,
-      mistakeAt: (i) => _magnet.conflictsAt(i, _values, _mates),
-      top: (i) => '+${_magnet.plus.cols[i]}\n−${_magnet.minus.cols[i]}',
-      left: (i) => '+${_magnet.plus.rows[i]}\n−${_magnet.minus.rows[i]}',
-      tile: (i) => ['', '×', '+', '−'][_values[i] + 1],
-      color: (i, s) => i == _magnet.givenNeutral
-          ? s.surfaceContainerHighest
-          : _mates[i] >= 0
-          ? (_mates[i] + i).isOdd && math.min(_mates[i], i).isEven
-                ? s.secondaryContainer
-                : s.tertiaryContainer
-          : null,
-      border: (i, s) {
-        BorderSide edge(int j, bool exists) {
-          if (!exists || _magnet.strip(i) != _magnet.strip(j)) {
-            return BorderSide(color: s.outline, width: 2);
-          }
-          if (_mates[i] == j) return BorderSide.none;
-          return BorderSide(color: s.outlineVariant, width: .7);
-        }
-
-        return Border(
-          top: edge(i - _magnet.n, i >= _magnet.n),
-          right: edge(i + 1, i % _magnet.n < _magnet.n - 1),
-          bottom: edge(i + _magnet.n, i < _magnet.n * (_magnet.n - 1)),
-          left: edge(i - 1, i % _magnet.n > 0),
-        );
-      },
-    ),
+    DiogenGame.stripMagnets => _stripMagnetsBoard(h),
     DiogenGame.robot => _robotBoard(),
     DiogenGame.calculator => _calculatorBoard(),
     DiogenGame.rollingMaze => _rollingBoard(h),
   };
+
+  Widget _stripMagnetsBoard(double height) {
+    final colors = GamePlaySurface.boardOf(context);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: DiogenGrid(
+        n: _magnet.n,
+        polish: true,
+        height: height,
+        onTap: _select,
+        selected: _selected,
+        clueTextDirection: TextDirection.ltr,
+        top: (i) => '+${_magnet.plus.cols[i]}\n−${_magnet.minus.cols[i]}',
+        left: (i) => '+${_magnet.plus.rows[i]}\n−${_magnet.minus.rows[i]}',
+        tile: (i) => ['', '×', '+', '−'][_values[i] + 1],
+        color: (i, _) =>
+            MagnetPolePalette.charge(_values[i]) ??
+            (i == _magnet.givenNeutral || _mates[i] >= 0
+                ? colors.cellAlt
+                : colors.cell),
+        cellArt: (i, size) {
+          final value = _values[i];
+          if (value < 0) return null;
+          final charged = value > 0;
+          final mistake = _magnet.conflictsAt(i, _values, _mates);
+          final ink = mistake
+              ? (charged ? MagnetPolePalette.conflictSignInk : colors.wrongInk)
+              : (charged ? MagnetPolePalette.signInk : colors.onCell);
+          return SizedBox.square(
+            key: ValueKey('strip-magnet-sign-$i'),
+            dimension: size,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  switch (value) {
+                    1 => Icons.add_rounded,
+                    2 => Icons.remove_rounded,
+                    _ => Icons.close_rounded,
+                  },
+                  color: ink,
+                  size: size * .86,
+                ),
+                if (i == _magnet.givenNeutral || mistake)
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Icon(
+                      mistake
+                          ? Icons.error_outline_rounded
+                          : Icons.lock_outline,
+                      color: ink,
+                      size: size * .33,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+        border: (i, _) {
+          BorderSide edge(int j, bool exists) {
+            if (!exists || _magnet.strip(i) != _magnet.strip(j)) {
+              return BorderSide(color: colors.boardLineStrong, width: 2);
+            }
+            if (_mates[i] == j) return BorderSide.none;
+            return BorderSide(color: colors.boardLine, width: .8);
+          }
+
+          return Border(
+            top: edge(i - _magnet.n, i >= _magnet.n),
+            right: edge(i + 1, i % _magnet.n < _magnet.n - 1),
+            bottom: edge(i + _magnet.n, i < _magnet.n * (_magnet.n - 1)),
+            left: edge(i - 1, i % _magnet.n > 0),
+          );
+        },
+      ),
+    );
+  }
 
   String _gridLabel(int i, int n, String name) => L.f('diogenCell', {
     'row': '${i ~/ n + 1}',
@@ -1182,8 +1240,8 @@ class _DiogenScreenState extends State<DiogenScreen>
             _selected = -1;
           }),
         ),
-        _choice(1, '+'),
-        _choice(2, '−'),
+        _choice(1, '+', pictogram: _poleChip(1, '+')),
+        _choice(2, '−', pictogram: _poleChip(2, '−')),
         _choice(0, '×'),
       ],
       DiogenGame.robot => [
@@ -1364,6 +1422,25 @@ class _DiogenScreenState extends State<DiogenScreen>
       ),
       Text('×${puzzle.remaining(_values, value)}'),
     ],
+  );
+
+  Widget _poleChip(int pole, String label) => Container(
+    width: 24,
+    height: 24,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: MagnetPolePalette.charge(pole),
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: MagnetPolePalette.signInk,
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        height: 1,
+      ),
+    ),
   );
 
   Widget _choice(int mark, String label, {Widget? pictogram}) => ChoiceChip(

@@ -121,6 +121,25 @@ void main() {
     });
   }
 
+  testWidgets('056 reaching the finish with one stone does not win', (
+    tester,
+  ) async {
+    narrow(tester);
+    final state = await SharedState.open();
+    await tester.pumpWidget(
+      MaterialApp(home: HybridApp.native[stoneRoute]!(state)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pumpAndSettle();
+    for (final cell in [3, 4, 5, 8]) {
+      await tester.tap(find.byKey(ValueKey('cardinal-route-$cell')));
+      await tester.pumpAndSettle();
+    }
+    expect(state.get('psygames_${stoneLevelKey}_level___shared__'), isNull);
+    expect(find.byKey(const ValueKey('cardinal-stone-1')), findsOneWidget);
+  });
+
   testWidgets('126 plays the fixed rolls and counts a win at 312 px', (
     tester,
   ) async {

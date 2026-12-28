@@ -358,6 +358,14 @@
       "light": "assets/hub_art/light/goods-sort.webp",
       "dark": "assets/hub_art/dark/goods-sort.webp"
     },
+    "/games/goods-sort-daily": {
+      "light": "assets/hub_art/light/goods-sort.webp",
+      "dark": "assets/hub_art/dark/goods-sort.webp"
+    },
+    "/games/goods-sort-workshop": {
+      "light": "assets/hub_art/light/goods-sort.webp",
+      "dark": "assets/hub_art/dark/goods-sort.webp"
+    },
     "/games/water-sort": {
       "light": "assets/hub_art/light/water-sort.webp",
       "dark": "assets/hub_art/dark/water-sort.webp"
@@ -377,6 +385,30 @@
     "/games/pizza-sort": {
       "light": "assets/hub_art/light/pizza-sort.webp",
       "dark": "assets/hub_art/dark/pizza-sort.webp"
+    },
+    "/games/block-puzzles": {
+      "light": "assets/hub_art/light/block-puzzles.webp",
+      "dark": "assets/hub_art/dark/block-puzzles.webp"
+    },
+    "/games/block-puzzles?mode=squares": {
+      "light": "assets/hub_art/light/block-puzzles.webp",
+      "dark": "assets/hub_art/dark/block-puzzles.webp"
+    },
+    "/games/block-puzzles?mode=challenge": {
+      "light": "assets/hub_art/light/block-puzzles.webp",
+      "dark": "assets/hub_art/dark/block-puzzles.webp"
+    },
+    "/games/block-puzzles?mode=daily": {
+      "light": "assets/hub_art/light/block-puzzles.webp",
+      "dark": "assets/hub_art/dark/block-puzzles.webp"
+    },
+    "/games/block-puzzles?mode=wide": {
+      "light": "assets/hub_art/light/block-puzzles.webp",
+      "dark": "assets/hub_art/dark/block-puzzles.webp"
+    },
+    "/games/block-puzzles?mode=rotate": {
+      "light": "assets/hub_art/light/block-puzzles.webp",
+      "dark": "assets/hub_art/dark/block-puzzles.webp"
     },
     "/games/cake-place": {
       "light": "assets/hub_art/light/cake-place.webp",
@@ -849,6 +881,66 @@
     "/games/puzzles?mode=Signpost&variant=chess-diogen-111": {
       "light": "assets/hub_art/light/signpost.webp",
       "dark": "assets/hub_art/dark/signpost.webp"
+    },
+    "/games/card-solitaire?mode=freecell": {
+      "light": "assets/hub_art/light/card-solitaire.webp",
+      "dark": "assets/hub_art/dark/card-solitaire.webp"
+    },
+    "/games/arrow-clearance": {
+      "light": "assets/hub_art/light/arrow-clearance.webp",
+      "dark": "assets/hub_art/dark/arrow-clearance.webp"
+    },
+    "/games/falling-blocks": {
+      "light": "assets/hub_art/light/falling-blocks.webp",
+      "dark": "assets/hub_art/dark/falling-blocks.webp"
+    },
+    "/games/falling-blocks?mode=sand": {
+      "light": "assets/hub_art/light/falling-sand.webp",
+      "dark": "assets/hub_art/dark/falling-sand.webp"
+    },
+    "/games/falling-blocks?mode=fruit": {
+      "light": "assets/hub_art/light/falling-fruit.webp",
+      "dark": "assets/hub_art/dark/falling-fruit.webp"
+    },
+    "/games/number-chains": {
+      "light": "assets/hub_art/light/number-chains.webp",
+      "dark": "assets/hub_art/dark/number-chains.webp"
+    },
+    "/games/number-chains?mode=easy": {
+      "light": "assets/hub_art/light/number-chains.webp",
+      "dark": "assets/hub_art/dark/number-chains.webp"
+    },
+    "/games/number-chains?mode=hard": {
+      "light": "assets/hub_art/light/number-chains.webp",
+      "dark": "assets/hub_art/dark/number-chains.webp"
+    },
+    "/games/number-slide": {
+      "light": "assets/hub_art/light/number-slide.webp",
+      "dark": "assets/hub_art/dark/number-slide.webp"
+    },
+    "/games/number-slide?mode=easy": {
+      "light": "assets/hub_art/light/number-slide.webp",
+      "dark": "assets/hub_art/dark/number-slide.webp"
+    },
+    "/games/number-slide?mode=hard": {
+      "light": "assets/hub_art/light/number-slide.webp",
+      "dark": "assets/hub_art/dark/number-slide.webp"
+    },
+    "/games/dots-connect?mode=block-fill": {
+      "light": "assets/hub_art/light/dots-block-fill.webp",
+      "dark": "assets/hub_art/dark/dots-block-fill.webp"
+    },
+    "/games/dots-connect?mode=multi-fill": {
+      "light": "assets/hub_art/light/dots-multi-fill.webp",
+      "dark": "assets/hub_art/dark/dots-multi-fill.webp"
+    },
+    "/games/submarines?duel=bot": {
+      "light": "assets/hub_art/light/submarines-duel.webp",
+      "dark": "assets/hub_art/dark/submarines-duel.webp"
+    },
+    "/games/submarines?duel=friend": {
+      "light": "assets/hub_art/light/submarines-duel.webp",
+      "dark": "assets/hub_art/dark/submarines-duel.webp"
     }
   }
 }

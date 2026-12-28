@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -11,7 +13,9 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/hinted_board.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 
 const keypadRoute = '/games/spatial-keypad-swap';
 const slidePipeRoute = '/games/spatial-slide-pipe';
@@ -257,6 +261,7 @@ class TileVariantField extends StatelessWidget {
     required this.side,
     required this.pipe,
     this.selected,
+    this.rejected,
     this.onTap,
   });
   final TileBoard board;
@@ -264,70 +269,226 @@ class TileVariantField extends StatelessWidget {
   final double side;
   final bool pipe;
   final int? selected;
+  final int? rejected;
   final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final connected = pipe ? connectedSlidePipe(board, tiles) : const <int>{};
+    final gap = pipe ? tiles.indexOf(-1) : -1;
     return SizedBox(
       width: board.width * side,
       height: board.height * side,
-      child: GridView.builder(
-        padding: EdgeInsets.zero,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: board.width,
-          mainAxisSpacing: 3,
-          crossAxisSpacing: 3,
-        ),
-        itemCount: tiles.length,
-        itemBuilder: (_, cell) {
-          final value = tiles[cell], focus = selected == cell;
-          if (value < 0) {
-            return pipe
-                ? ColoredBox(color: colors.surfaceContainerHighest)
-                : const SizedBox.shrink();
-          }
-          return OutlinedButton(
-            key: ValueKey('tile-variant-$cell'),
-            onPressed: onTap == null || pipe && cell == 0
-                ? null
-                : () => onTap!(cell),
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              backgroundColor: focus ? colors.primaryContainer : colors.surface,
-              disabledBackgroundColor: focus
-                  ? colors.tertiaryContainer
-                  : colors.surfaceContainerHighest,
-              disabledForegroundColor: colors.onSurface,
-              side: focus ? BorderSide(color: colors.tertiary, width: 3) : null,
-            ),
-            child: pipe
-                ? SizedBox.expand(
-                    child: CustomPaint(
-                      painter: _PipePainter(
-                        value,
-                        connected.contains(cell)
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
+      child: Directionality(
+        textDirection: pipe ? TextDirection.ltr : Directionality.of(context),
+        child: GridView.builder(
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: board.width,
+            mainAxisSpacing: 3,
+            crossAxisSpacing: 3,
+          ),
+          itemCount: tiles.length,
+          itemBuilder: (_, cell) {
+            final value = tiles[cell], focus = selected == cell;
+            if (value < 0) {
+              return pipe
+                  ? Container(
+                      key: ValueKey('slide-pipe-gap-$cell'),
+                      margin: const EdgeInsets.all(1),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        color: colors.cellAlt,
+                        border: Border.all(color: colors.boardLine, width: 2),
                       ),
-                      child: cell == 0 ? const Center(child: Text('A')) : null,
+                    )
+                  : const SizedBox.shrink();
+            }
+            if (!pipe) {
+              final target = board.goal[cell];
+              final matched = value == target;
+              final wrong = rejected == cell;
+              final ink = wrong
+                  ? colors.wrongInk
+                  : focus
+                  ? colors.onStrong
+                  : colors.onCell;
+              final fill = wrong
+                  ? colors.wrongFill
+                  : focus
+                  ? colors.selected
+                  : matched
+                  ? colors.cell
+                  : colors.cellAlt;
+              return OutlinedButton(
+                key: ValueKey('tile-variant-$cell'),
+                onPressed: onTap == null ? null : () => onTap!(cell),
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  backgroundColor: fill,
+                  disabledBackgroundColor: fill,
+                  foregroundColor: ink,
+                  disabledForegroundColor: ink,
+                  side: BorderSide(
+                    color: wrong
+                        ? colors.wrong
+                        : focus || !matched
+                        ? colors.selected
+                        : colors.boardLine,
+                    width: focus || wrong ? 2 : 1,
+                  ),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Center(
+                      child: FittedBox(
+                        child: Text(
+                          '$value',
+                          style: TextStyle(
+                            color: ink,
+                            fontWeight: FontWeight.w700,
+                            fontSize: (side * .40).clamp(15, 31).toDouble(),
+                          ),
+                        ),
+                      ),
                     ),
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('$value', style: theme.textTheme.titleLarge),
-                      Text(
-                        '${board.goal[cell]}',
-                        style: theme.textTheme.labelSmall,
+                    Positioned(
+                      top: 4,
+                      right: 5,
+                      child: Semantics(
+                        label: '${L.t('goalLabel')}: $target',
+                        excludeSemantics: true,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: focus ? colors.onStrong : colors.cellAlt,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              '$target',
+                              style: TextStyle(
+                                color: focus
+                                    ? colors.selected
+                                    : colors.notesInk,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
+                    ),
+                    if (wrong)
+                      Positioned(
+                        left: 5,
+                        bottom: 5,
+                        child: Icon(Icons.block, size: 14, color: ink),
+                      ),
+                  ],
+                ),
+              );
+            }
+            final wet = connected.contains(cell);
+            final wrong = rejected == cell;
+            final movable = tileSwapAllowed(
+              TileVariant.pipe,
+              board,
+              tiles,
+              cell,
+              gap,
+            );
+            final slideIcon =
+                gap == cell + 1 && gap ~/ board.width == cell ~/ board.width
+                ? Icons.arrow_forward_rounded
+                : gap == cell - 1 && gap ~/ board.width == cell ~/ board.width
+                ? Icons.arrow_back_rounded
+                : gap > cell
+                ? Icons.arrow_downward_rounded
+                : Icons.arrow_upward_rounded;
+            final shape = RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+              side: BorderSide(
+                color: wrong
+                    ? colors.wrong
+                    : movable || focus || cell == 0
+                    ? colors.link
+                    : colors.boardLine,
+                width: wrong || movable || focus || cell == 0 ? 2 : 1,
+              ),
+            );
+            final fill = wrong
+                ? colors.wrongFill
+                : wet
+                ? Color.lerp(colors.cell, colors.link, .12)
+                : colors.cell;
+            return Material(
+              color: fill,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey('tile-variant-$cell'),
+                customBorder: shape,
+                onTap: onTap == null || cell == 0 ? null : () => onTap!(cell),
+                child: CustomPaint(
+                  key: ValueKey('slide-pipe-channel-$cell'),
+                  painter: _PipePainter(
+                    value,
+                    wall: Color.lerp(colors.boardLine, colors.notesInk, .68)!,
+                    inside: colors.cellAlt,
+                    water: wet ? colors.link : null,
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    alignment: Alignment.center,
+                    children: [
+                      if (cell == 0)
+                        Center(
+                          child: Container(
+                            width: side * .37,
+                            height: side * .37,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: colors.cell,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: colors.link, width: 2),
+                            ),
+                            child: Text(
+                              'A',
+                              style: TextStyle(
+                                color: colors.onCell,
+                                fontSize: (side * .20).clamp(10, 20).toDouble(),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (wrong || movable && onTap != null)
+                        Positioned(
+                          right: 4,
+                          bottom: 4,
+                          child: Icon(
+                            wrong ? Icons.block : slideIcon,
+                            key: ValueKey('slide-pipe-slide-$cell'),
+                            color: wrong ? colors.wrongInk : colors.onCell,
+                            size: (side * .20).clamp(12, 18).toDouble(),
+                          ),
+                        ),
                     ],
                   ),
-          );
-        },
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -394,8 +555,13 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
   late List<int> _tiles;
   int? _index;
   int? _selected;
+  int? _rejected;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: _pipe,
+  );
   TileBoard get _board => _boards[_index!];
   bool get _won => tileVariantSolved(widget.variant, _board, _tiles);
 
@@ -413,7 +579,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_ladder.level - 1);
+    if (mounted) _start(_completion.playingLevel - 1);
   }
 
   void _start(int level) {
@@ -424,25 +590,37 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
       _tiles = _board.initial;
       _history.clear();
       _selected = null;
+      _rejected = null;
       _settled = false;
     });
   }
 
   Future<void> _pick(int cell) async {
-    if (_won || _tiles[cell] < 0) return;
+    if (_won || _tiles[cell] < 0 || (_pipe && cell == 0)) return;
     final from = _pipe ? _tiles.indexOf(-1) : _selected;
     final swap =
         from != null &&
         tileSwapAllowed(widget.variant, _board, _tiles, from, cell);
     setState(() {
-      _selected = !_pipe && !swap && from != cell ? cell : null;
+      _rejected = from != null && from != cell && !swap ? cell : null;
+      _selected = !_pipe && _rejected != null
+          ? from
+          : !_pipe && from == null
+          ? cell
+          : null;
       if (swap) {
         _history.add(_tiles);
         _tiles = tileSwap(_tiles, from, cell);
-        _completion.editAccepted();
       }
     });
-    if (!_won) return;
+    if (_pipe && !swap) {
+      await _completion.rejectBoard();
+      return;
+    }
+    if (!_won) {
+      if (swap || _pipe) _completion.editAccepted();
+      return;
+    }
     await _completion.saveInlineWin(
       stars: _history.length == _board.minimum
           ? 3
@@ -455,6 +633,7 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
 
   @override
   Widget build(BuildContext context) => SpatialCourse(
+    route: _pipe ? slidePipeRoute : keypadRoute,
     ladder: _ladder,
     ready: _index != null,
     rule: _pipe ? L.t('spatialSlidePipeRules') : L.t('spatialKeypadSwapRules'),
@@ -466,8 +645,37 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
   GameShell _game(BuildContext context) {
     final ready = _index != null;
     final won = ready && _won;
+    final title = _pipe ? L.t('spatialSlidePipe') : L.t('spatialKeypadSwap');
+    final connected = _pipe && ready
+        ? connectedSlidePipe(_board, _tiles)
+        : const <int>{};
     return GameShell(
-      title: _pipe ? L.t('spatialSlidePipe') : L.t('spatialKeypadSwap'),
+      title: title,
+      auroraTransparentField: true,
+      onRules: () => showGameRules(
+        context,
+        title: title,
+        ruleKey: _pipe ? 'spatialSlidePipeRules' : 'spatialKeypadSwapRules',
+      ),
+      hud: [
+        if (ready) ...[
+          spatialLevelHud(_index!, _boards.length),
+          if (_pipe)
+            HudItem(
+              key: const ValueKey('slide-pipe-wet'),
+              label: L.t('puzzlesNet'),
+              value: '${connected.length}/${_board.initial.length - 1}',
+              widthSample: '88/88',
+              icon: Icons.water_drop_outlined,
+            ),
+          HudItem(
+            label: L.t('trafficJamMoves'),
+            value: '${_history.length}/${_board.minimum}',
+            widthSample: _pipe ? '88/8' : '888/88',
+            icon: Icons.swap_horiz,
+          ),
+        ],
+      ],
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -486,50 +694,51 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
-        final connected = _pipe
-            ? connectedSlidePipe(board, _tiles)
-            : const <int>{};
+        if (!_pipe) {
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final side = math.min(
+                82.0,
+                (constraints.maxWidth - 24) / board.width,
+              );
+              return SpatialHintedBoard(
+                hint: L.t('spatialKeypadSwapHint'),
+                hintKey: const ValueKey('keypad-inline-rule'),
+                board: TileVariantField(
+                  key: const ValueKey('keypad-field'),
+                  board: board,
+                  tiles: _tiles,
+                  side: side,
+                  pipe: false,
+                  selected: _selected,
+                  rejected: _rejected,
+                  onTap: won ? null : _pick,
+                ),
+              );
+            },
+          );
+        }
         return LayoutBuilder(
           builder: (context, constraints) {
             final side = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / board.width,
-                (height - 150) / board.height,
+                (constraints.maxWidth - 24) / board.width,
+                (height - 92) / board.height,
               ),
             );
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      _pipe
-                          ? L.t('spatialSlidePipeRules')
-                          : L.t('spatialKeypadSwapRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${_index! + 1}/${_boards.length} · '
-                    '${L.t('trafficJamMoves')} ${_history.length}/${board.minimum}',
-                  ),
-                  if (_pipe)
-                    Text(
-                      '${L.t('navigatorHexCells')} ${connected.length}/${board.initial.length - 1}',
-                    ),
-                  const SizedBox(height: 6),
-                  TileVariantField(
-                    board: board,
-                    tiles: _tiles,
-                    side: side,
-                    pipe: _pipe,
-                    selected: _selected,
-                    onTap: won ? null : _pick,
-                  ),
-                ],
+            if (side <= 0) return const SizedBox.shrink();
+            return SpatialHintedBoard(
+              hint: L.t('spatialSlidePipeRules'),
+              hintKey: const ValueKey('slide-pipe-cue'),
+              board: TileVariantField(
+                key: const ValueKey('slide-pipe-field'),
+                board: board,
+                tiles: _tiles,
+                side: side,
+                pipe: true,
+                rejected: _rejected,
+                onTap: won ? null : _pick,
               ),
             );
           },
@@ -539,14 +748,19 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
           ? AuxBar(
               children: [
                 AuxAction(
+                  key: _pipe ? const ValueKey('slide-pipe-undo') : null,
                   icon: Icons.undo,
                   label: L.t('btn_undo'),
                   onPressed: won || _history.isEmpty
                       ? null
-                      : () => setState(() {
-                          _tiles = _history.removeLast();
-                          _selected = null;
-                        }),
+                      : () {
+                          setState(() {
+                            _tiles = _history.removeLast();
+                            _selected = null;
+                            _rejected = null;
+                          });
+                          if (_pipe) _completion.editAccepted();
+                        },
                 ),
                 AuxAction(
                   inPause: true,
@@ -562,29 +776,76 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
 }
 
 class _PipePainter extends CustomPainter {
-  const _PipePainter(this.ports, this.color);
+  const _PipePainter(
+    this.ports, {
+    required this.wall,
+    required this.inside,
+    required this.water,
+  });
   final int ports;
-  final Color color;
+  final Color wall;
+  final Color inside;
+  final Color? water;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = size.shortestSide * .15;
+    final span = size.shortestSide;
     final edges = [
       Offset(center.dx, 0),
       Offset(size.width, center.dy),
       Offset(center.dx, size.height),
       Offset(0, center.dy),
     ];
-    for (var i = 0; i < edges.length; i++) {
-      if (ports & (1 << i) != 0) canvas.drawLine(center, edges[i], paint);
+    final opened = [
+      for (var i = 0; i < edges.length; i++)
+        if (ports & (1 << i) != 0) edges[i],
+    ];
+    final body = Path()..moveTo(opened.first.dx, opened.first.dy);
+    body.lineTo(center.dx, center.dy);
+    if (opened.length > 1) body.lineTo(opened.last.dx, opened.last.dy);
+    void coat(Color ink, double width) {
+      canvas.drawPath(
+        body,
+        Paint()
+          ..color = ink
+          ..strokeWidth = span * width
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round,
+      );
     }
-    canvas.drawCircle(center, paint.strokeWidth / 2, paint);
+
+    coat(wall, .285);
+    coat(inside, .225);
+    final flow = water;
+    if (flow != null) {
+      coat(flow.withValues(alpha: .48), .20);
+      coat(flow, .137);
+      coat(Color.lerp(flow, inside, .56)!, .041);
+    }
+    for (final opening in opened) {
+      final vector = opening - center;
+      final axis = vector / vector.distance;
+      final normal = Offset(-axis.dy, axis.dx);
+      final fitting = opening - axis * (span * .043);
+      final rim = Paint()
+        ..color = wall
+        ..strokeWidth = span * .036
+        ..strokeCap = StrokeCap.round;
+      for (final sign in [-1, 1]) {
+        canvas.drawLine(
+          fitting + normal * (sign * span * .10),
+          fitting + normal * (sign * span * .154),
+          rim,
+        );
+      }
+    }
   }
 
   @override
   bool shouldRepaint(_PipePainter old) =>
-      old.color != color || old.ports != ports;
+      old.wall != wall ||
+      old.inside != inside ||
+      old.water != water ||
+      old.ports != ports;
 }

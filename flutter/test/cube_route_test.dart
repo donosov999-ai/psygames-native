@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cube_route/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -65,10 +66,52 @@ void main() {
           await tester.tap(find.byKey(const Key('game-start')));
           await tester.pumpAndSettle();
           Finder tile(int cell) => find.byKey(ValueKey('cube-route-$cell'));
+          final haptics = <String>[];
+          final messenger = tester.binding.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(SystemChannels.platform, (
+            call,
+          ) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add('${call.arguments}');
+            }
+            return null;
+          });
+          addTearDown(
+            () => messenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            ),
+          );
+          final field = find.byKey(const ValueKey('cube-route-field'));
+          final die = find.byKey(const ValueKey('cube-route-die'));
+          final trail = find.byKey(const ValueKey('cube-route-trail'));
+          expect(tester.getCenter(field).dx, closeTo(156, 1));
+          expect(
+            (tester.getCenter(die) - tester.getCenter(tile(puzzle.start.cell)))
+                .distance,
+            lessThan(.01),
+          );
+          expect(trail, findsNothing);
           await tester.tap(tile(route.first));
           await tester.pumpAndSettle();
+          expect(trail, findsOneWidget);
+          expect(
+            (tester.getCenter(die) - tester.getCenter(tile(route.first)))
+                .distance,
+            lessThan(.01),
+          );
+          expect(haptics, ['HapticFeedbackType.selectionClick']);
+          expect(
+            tester.widget<CubeRouteField>(field).current.faces,
+            puzzle.move(puzzle.start, route.first)!.faces,
+          );
           await tester.tap(find.byIcon(Icons.undo));
           await tester.pumpAndSettle();
+          expect(trail, findsNothing);
+          expect(
+            tester.widget<CubeRouteField>(field).current.faces,
+            puzzle.start.faces,
+          );
           for (final cell in route) {
             await tester.tap(tile(cell));
             await tester.pumpAndSettle();
@@ -79,9 +122,7 @@ void main() {
             state.get('psygames_${mode.gameId}_level___shared__'),
             '$next',
           );
-          await tester.tap(
-            find.byKey(const Key('level-result-next')),
-          );
+          await tester.tap(find.byKey(const Key('level-result-next')));
           await tester.pumpAndSettle();
           expect(find.textContaining('$next/18'), findsOneWidget);
           expect(state.get('psygames_puzzles_cube_level___shared__'), '3');

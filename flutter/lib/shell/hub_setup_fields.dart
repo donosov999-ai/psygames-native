@@ -1,10 +1,14 @@
-import 'dart:math' show Random;
+import 'dart:math' show Random, max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../games/animal_queue/model.dart';
 import '../games/animal_queue/screen.dart' show AnimalQueueBoard;
+import '../games/block_puzzles/board.dart';
+import '../games/block_puzzles/challenges.dart';
+import '../games/block_puzzles/daily.dart';
+import '../games/block_puzzles/screen.dart' show BlockPuzzlePreview;
 import '../games/cake_place/board.dart';
 import '../games/cake_place/model.dart';
 import '../games/cake_sort/board.dart';
@@ -13,20 +17,37 @@ import '../games/card_solitaire/klondike.dart';
 import '../games/card_layout/screen.dart' show CardLayoutPreview;
 import '../games/pentomino/screen.dart' show PentominoPreview;
 import '../games/card_solitaire/screen.dart' show KlondikeBoard, KlondikeSeeds;
+import '../games/falling_blocks/model.dart';
+import '../games/falling_blocks/screen.dart' show FallingPreview;
+import '../games/number_chains/model.dart';
+import '../games/number_chains/screen.dart' show NumberChainsPreview;
+import '../games/number_slide/model.dart';
+import '../games/number_slide/screen.dart' show NumberSlidePreview;
+import '../games/freecell/model.dart';
+import '../games/freecell/screen.dart';
 import '../games/dots_connect/board.dart';
 import '../games/dots_connect/level_bank.dart';
 import '../games/dots_connect/model.dart';
+import '../games/goods_sort/challenges.dart';
+import '../games/goods_sort/model.dart' show GoodsLevelSet;
+import '../games/goods_sort/sets.dart';
+import '../games/goods_sort/setup_preview.dart';
 import '../games/hanoi/board.dart';
 import '../games/hanoi/model.dart' show HanoiState;
 import '../games/kids_sort/screen.dart' show KidsSortSetupField;
 import '../games/sort_tubes/board.dart';
 import '../games/sort_tubes/level_bank.dart';
-import '../games/submarines/screen.dart' show SubmarinesSetupField;
+import '../games/submarines/screen.dart'
+    show SeaDuelSetupField, SubmarinesSetupField;
+import '../games/submarines/duel_model.dart';
 import '../games/tower_london/board.dart';
 import '../games/tower_london/level_bank.dart';
 import '../games/visual_search/screen.dart' show VisualSearchSetupField;
+import 'daily_calendar.dart';
 import 'l10n.dart';
 import 'setup_scroll.dart';
+import 'shared_level_store.dart';
+import 'shared_state.dart';
 
 /// A passive sample supplied by the game. It can select a board, but it does
 /// not instantiate the game screen, attach handlers or write the level.
@@ -35,17 +56,140 @@ typedef HubSetupField = ({
   Widget Function(int level) board,
 });
 
-Future<HubSetupField?> loadHubSetupField(String path) async {
+/// Draws the selected mode in the shared preview window without mounting a
+/// game screen or changing progress. The route key resets the sample on select.
+class HubModeFieldExample extends StatefulWidget {
+  const HubModeFieldExample({
+    super.key,
+    required this.route,
+    required this.level,
+    required this.state,
+    required this.icon,
+  });
+
+  final String route;
+  final int level;
+  final SharedState state;
+  final IconData icon;
+
+  @override
+  State<HubModeFieldExample> createState() => _HubModeFieldExampleState();
+}
+
+class _HubModeFieldExampleState extends State<HubModeFieldExample> {
+  Future<HubSetupField?>? _example;
+  double? _width;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final width = MediaQuery.sizeOf(context).width;
+    if (width != _width) {
+      _width = width;
+      _example = _load(width);
+    }
+  }
+
+  Future<HubSetupField?> _load(double width) async {
+    final route = widget.route;
+    final profile = widget.state.activeProfile;
+    if (route == goodsClassicRoute) {
+      final sets = await GoodsSets.load();
+      final best = await SharedLevelStore(widget.state).readInt('goods_sort.best');
+      final reached = max(best ?? 1, widget.level);
+      final set = sets.byKey(sets.selectedFor(widget.state, reached));
+      final bank = GoodsLevelSet.fromJsonString(
+        await loadGoodsLevelData(set),
+        width: width,
+      );
+      if (bank.levels.isEmpty) return null;
+      return (
+        lastLevel: bank.levels.length,
+        board: (level) => GoodsSetupField(level: bank.byLevel(level), profile: profile),
+      );
+    }
+    if (route == goodsDailyRoute) {
+      final order = (await GoodsDailyBank.load()).on(currentPuzzleDay());
+      if (order == null) return null;
+      return (
+        lastLevel: 1,
+        board: (_) => GoodsSetupField(level: order.level, profile: profile),
+      );
+    }
+    if (route == goodsWorkshopRoute) {
+      final course = goodsWorkshop();
+      return (
+        lastLevel: course.length,
+        board: (level) => GoodsSetupField(level: course[level - 1].level, profile: profile),
+      );
+    }
+    return loadHubSetupField(route, state: widget.state);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<HubSetupField?>(
+    future: _example,
+    builder: (_, snapshot) {
+      final preview = snapshot.data;
+      if (preview == null) return Icon(widget.icon, size: 48);
+      return KeyedSubtree(
+        key: ValueKey('hub-mode-field-${widget.route}'),
+        child: preview.board(widget.level.clamp(1, preview.lastLevel ?? 999)),
+      );
+    },
+  );
+}
+
+Future<HubSetupField?> loadHubSetupField(String path, {SharedState? state}) async {
+  final slideDifficulty = SlideDifficulty.values.where((mode) => mode.route == path).firstOrNull;
+  if (slideDifficulty != null) {
+    return (lastLevel: SlideDifficulty.courseLength, board: (level) => NumberSlidePreview(mode: slideDifficulty, level: level));
+  }
+  final chainDifficulty = ChainDifficulty.values.where((mode) => mode.route == path).firstOrNull;
+  if (chainDifficulty != null) {
+    return (lastLevel: ChainDifficulty.courseLength, board: (level) => NumberChainsPreview(difficulty: chainDifficulty, level: level));
+  }
+  final fallingMode = FallingMode.values.where((mode) => mode.route == path).firstOrNull;
+  if (fallingMode != null) {
+    return (lastLevel: fallingMode.goals.length, board: (level) => FallingPreview(mode: fallingMode, level: level));
+  }
+  final blockMode = BlockMode.values.where((mode) => mode.route == path).firstOrNull;
+  if (blockMode != null) {
+    return (
+      lastLevel: blockMode.ranked ? blockLevelBank(blockMode).length
+          : blockMode == BlockMode.daily ? 1 : BlockMode.scoreGoals.length,
+      board: (int level) => BlockPuzzlePreview(
+        mode: blockMode,
+        level: level,
+        board: blockMode == BlockMode.daily && state != null
+            ? BlockDailyStore(state).open(DateTime.now()).board
+            : blockMode.authored ? null : BlockBoard.endless(blockMode, 3421 + (level - 1) * 7919),
+      ),
+    );
+  }
+  final duel = SeaDuelOpponent.values.where((mode) => mode.route == path).firstOrNull;
+  if (duel != null) {
+    return (
+      lastLevel: duel.levelCount,
+      board: (level) => SeaDuelSetupField(opponent: duel, level: level),
+    );
+  }
   switch (path) {
     case '/games/dots-connect':
-      final bank = await loadDotsLevelBank();
+    case '/games/dots-connect?mode=block-fill':
+    case '/games/dots-connect?mode=multi-fill':
+      final mode = DotsMode.values.firstWhere(
+        (mode) => mode.route == path,
+        orElse: () => DotsMode.classic,
+      );
+      final bank = await loadDotsLevelBank(mode);
       if (bank.levels.isEmpty) return null;
       return (
         lastLevel: bank.levels.length,
         board: (level) {
           final puzzle = bank.byLevel(level);
           return Semantics(
-            label: '${L.t('dotsConnect')} · ${puzzle.size}×${puzzle.size}',
+            label: '${L.t(mode.titleKey)} · ${puzzle.playableCells}',
             child: DotsBoard(
               key: ValueKey('dots-preview-$level'),
               level: puzzle,
@@ -93,6 +237,14 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
       return (lastLevel: 1, board: (_) => const CardLayoutPreview());
     case '/games/pentomino':
       return (lastLevel: 1, board: (_) => const PentominoPreview());
+    case freeCellRoute:
+      return (
+        lastLevel: FreeCell.levelCount,
+        board: (level) => _fitBoard(
+          width: 390, height: 265,
+          board: FreeCellBoard(game: FreeCell.deal(level), legend: false),
+        ),
+      );
     case '/games/card-solitaire':
       final seeds = await KlondikeSeeds.load();
       return (
@@ -225,7 +377,7 @@ Future<HubSetupField?> _loadCakeTable(CakeSkin skin) async {
 }
 
 Future<HubSetupField?> _loadTubes(TubeSkin skin) async {
-  final assets = await loadTubeLevelBank();
+  final assets = await loadTubeLevelBank(skin: skin);
   if (assets.bank.levels.isEmpty || assets.palette.isEmpty) return null;
   return (
     // Like the real game, later levels cycle through the authored bank tail.

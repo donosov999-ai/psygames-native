@@ -76,6 +76,22 @@ Future<void> _chooseList(WidgetTester t) async {
 }
 
 void main() {
+  test('global search lists the original names of the three cube modes', () {
+    final catalog = _catalog();
+    const names = {
+      'Куб по полю': '/games/puzzles?mode=Cube',
+      'Путь кубика': '/games/cube-marked-route',
+      'Путь кубика II': '/games/cube-face-route',
+    };
+    for (final entry in names.entries) {
+      expect(catalog.find(entry.key, null).first.route, entry.value);
+    }
+    for (final route in names.values.skip(1)) {
+      expect(catalog.games.map((entry) => entry.route), isNot(contains(route)));
+      expect(catalog.hubMembership['/games/spatial-hub'], isNot(contains(route)));
+    }
+  });
+
   test('mode addresses support escaped spaces and puzzle aliases', () {
     final catalog = _catalog();
     const route = '/games/puzzles?mode=Same%20Game';
@@ -97,6 +113,21 @@ void main() {
           name: 'Жемчужная петля',
           query: query,
           aliases: (aliases[pearl] as List).cast<String>(),
+        ),
+        1,
+      );
+    }
+  });
+  test('Shikaku and Шикаку identify the existing Rectangles card', () {
+    final aliases = _asset('assets/game-search-aliases.json');
+    const route = '/games/puzzles?mode=Rectangles';
+    for (final query in ['Shikaku', 'Шикаку']) {
+      expect(
+        gameSearchRank(
+          route: route,
+          name: 'Прямоугольники',
+          query: query,
+          aliases: (aliases[route] as List).cast<String>(),
         ),
         1,
       );

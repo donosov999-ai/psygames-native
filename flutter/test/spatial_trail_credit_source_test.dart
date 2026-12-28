@@ -36,10 +36,36 @@ void main() {
     'all current trail tasks have exact identities or a trail-only reason',
     () {
       final rows = sources();
-      expect(rows, hasLength(812));
+      const publishedCount = 812;
+      const previousOneLineCount = 30;
+      final oneLine = banks['one_line']!;
+      final added = oneLine.skip(previousOneLineCount).toList();
+      expect(added, hasLength(100));
+      expect(rows, hasLength(publishedCount + added.length));
       expect(rows.map((row) => row.trailTaskId), trail.map((row) => row['id']));
-      expect(rows.where((row) => row.trailOnlyReason == null), hasLength(393));
       expect(rows.where((row) => row.trailOnlyReason != null), hasLength(419));
+      final published = rows.take(publishedCount);
+      expect(published.where((row) => row.trailOnlyReason == null), hasLength(393));
+      final additions = rows.skip(publishedCount).toList();
+      for (final (index, row) in additions.indexed) {
+        final id = added[index]['id'] as String;
+        expect(row.trailTaskId, 'one-line/$id');
+        expect(row.source.gameId, 'one_line');
+        expect(row.source.sourceLevelId, id);
+        expect(row.personalLevel, previousOneLineCount + index + 1);
+        expect(row.trailOnlyReason, isNull, reason: id);
+        expect(
+          matchSpatialCredit(
+            rows,
+            source: row.source,
+            earnedWin: true,
+            stars: 3,
+            trailTaskId: row.trailTaskId,
+          ),
+          row,
+          reason: id,
+        );
+      }
       final report = Platform.environment['SPATIAL_CREDIT_TABLE'];
       if (report != null) {
         final lines = [

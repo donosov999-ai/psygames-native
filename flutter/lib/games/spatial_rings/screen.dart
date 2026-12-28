@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -11,6 +14,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../diogen/board_completion.dart';
 
 const fiveRingsRoute = '/games/spatial-five-rings';
@@ -32,7 +36,7 @@ const ringBoards = <Set<RingPoint>>[
 ];
 
 class RingGraph {
-  RingGraph(Set<RingPoint> rings) {
+  RingGraph(Set<RingPoint> rings) : rings = Set.unmodifiable(rings) {
     for (final (x, y) in rings) {
       final corners = [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)];
       for (var i = 0; i < 4; i++) {
@@ -44,6 +48,7 @@ class RingGraph {
     }
   }
 
+  final Set<RingPoint> rings;
   final neighbors = <RingPoint, Set<RingPoint>>{};
   final edges = <RingEdge>{};
 
@@ -131,6 +136,7 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
   late RingGraph _graph;
   int? _index;
   int _stride = 1;
+  bool _settled = false;
   bool get _won => _stops.length == _graph.maxStops;
 
   @override
@@ -151,6 +157,7 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
       _index = index;
       _graph = RingGraph(ringBoards[index]);
       _stride = 1;
+      _settled = false;
       _stops.clear();
       _segments.clear();
     });
@@ -169,10 +176,19 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
     final next = await _completion.win(context);
     if (!mounted) return;
     if (next) {
-      _start(_ladder.level - 1);
+      _start(_completion.playingLevel - 1);
     } else {
-      setState(() {});
+      setState(() => _settled = true);
     }
+  }
+
+  void _undo() {
+    if (_won || _stops.isEmpty) return;
+    setState(() {
+      _stops.removeLast();
+      _segments.removeLast();
+    });
+    _completion.editAccepted();
   }
 
   @override
@@ -189,6 +205,7 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
     prepare: (level) => _start(level - 1),
     game: _game(context),
     nativeLesson: _ringLesson,
+    route: fiveRingsRoute,
   );
 
   GameShell _game(BuildContext context) {
@@ -205,6 +222,22 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
             )
           : null,
       title: L.t('spatialFiveRings'),
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialFiveRings'),
+        ruleKey: 'spatialFiveRingsRules',
+      ),
+      hud: [
+        if (index != null) ...[
+          spatialLevelHud(index, ringBoards.length),
+          HudItem(
+            label: L.t('spatialRingStops'),
+            value: '${_stops.length}/${_graph.maxStops}',
+            widthSample: '${_graph.maxStops}/${_graph.maxStops}',
+            icon: Icons.alt_route_rounded,
+          ),
+        ],
+      ],
       toolbar: won ? _completion.guestResult(context) : null,
       field: (context, height) {
         if (index == null) {
@@ -220,6 +253,10 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
                     case final List<RingPoint> path)
                   p: path,
         };
+        final roles = GamePlaySurface.boardOf(context);
+        final strideText = Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: roles.onCell, fontWeight: FontWeight.w700);
+        final walk = _segments.lastOrNull ?? const <RingPoint>[];
         return LayoutBuilder(
           builder: (context, constraints) {
             final columns =
@@ -229,55 +266,99 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
             final unit = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / columns,
-                (height - 184) / rows,
+                (constraints.maxWidth - 16) / columns,
+                (height - 128) / rows,
               ),
             );
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      L.t('spatialFiveRingsRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(L.t('spatialRingStride')),
-                      const SizedBox(width: 8),
-                      DropdownButton<int>(
-                        key: const ValueKey('five-rings-stride'),
-                        value: _stride,
-                        items: [
-                          for (var n = 1; n <= _graph.stepLimit; n++)
-                            DropdownMenuItem(value: n, child: Text('$n')),
-                        ],
-                        onChanged: _stops.isNotEmpty
-                            ? null
-                            : (n) {
-                                if (n != null) setState(() => _stride = n);
-                              },
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: roles.cellAlt,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: roles.boardLine),
                       ),
-                    ],
-                  ),
-                  FiveRingsField(
-                    graph: _graph,
-                    stops: _stops,
-                    walk: _segments.lastOrNull ?? const [],
-                    unit: unit,
-                    columns: columns,
-                    rows: rows,
-                    available: options.keys.toSet(),
-                    onStop: (point) => _stop(point, options[point]!),
-                  ),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${ringBoards.length} · ${_stops.length}/${_graph.maxStops}',
-                  ),
-                ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: Text(L.t('spatialRingStride'))),
+                            const SizedBox(width: 10),
+                            if (_stops.isNotEmpty)
+                              SizedBox(
+                                key: const Key('five-rings-stride-locked'),
+                                height: 48,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$_stride',
+                                      style: TextStyle(
+                                        color: roles.onCell,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.lock_rounded,
+                                      size: 16,
+                                      color: roles.notesInk,
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              DropdownButton<int>(
+                                key: const ValueKey('five-rings-stride'),
+                                value: _stride,
+                                dropdownColor: roles.cellAlt,
+                                style: strideText,
+                                underline: const SizedBox.shrink(),
+                                items: [
+                                  for (var n = 1; n <= _graph.stepLimit; n++)
+                                    DropdownMenuItem(
+                                      value: n,
+                                      child: Text('$n'),
+                                    ),
+                                ],
+                                onChanged: (n) {
+                                  if (n != null) setState(() => _stride = n);
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FiveRingsField(
+                      graph: _graph,
+                      stops: _stops,
+                      walk: walk,
+                      unit: unit,
+                      columns: columns,
+                      rows: rows,
+                      available: options.keys.toSet(),
+                      onStop: (point) => _stop(point, options[point]!),
+                    ),
+                    if (walk.length > 1)
+                      _StrideReadback(walk: walk, roles: roles),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                      child: Text(
+                        _stops.isEmpty
+                            ? L.t('spatialRingStart')
+                            : options.isEmpty && !won
+                            ? L.t('spatialPointDeadEnd')
+                            : L.t('spatialRingLanding'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -288,25 +369,66 @@ class _FiveRingsScreenState extends State<FiveRingsScreen> {
           : AuxBar(
               children: [
                 AuxAction(
+                  key: const Key('spatial-ring-undo'),
                   icon: Icons.undo,
                   label: L.t('btn_undo'),
-                  onPressed: won || _stops.isEmpty
-                      ? null
-                      : () => setState(() {
-                          _stops.removeLast();
-                          _segments.removeLast();
-                        }),
+                  onPressed: won || _stops.isEmpty ? null : _undo,
                 ),
                 AuxAction(
                   inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
-                  onPressed: won ? null : () => _start(index),
+                  onPressed: won && !_settled ? null : () => _start(index),
                 ),
               ],
             ),
     );
   }
+}
+
+class _StrideReadback extends StatelessWidget {
+  const _StrideReadback({required this.walk, required this.roles});
+  final List<RingPoint> walk;
+  final GameColors roles;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: L.t('spatialRingLastWalk'),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (var i = 1; i < walk.length; i++)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: roles.cellAlt,
+                border: Border.all(color: roles.boardLine),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Icon(
+                  switch ((
+                    walk[i].$1 - walk[i - 1].$1,
+                    walk[i].$2 - walk[i - 1].$2,
+                  )) {
+                    (1, 0) => Icons.arrow_forward_rounded,
+                    (-1, 0) => Icons.arrow_back_rounded,
+                    (0, 1) => Icons.arrow_downward_rounded,
+                    _ => Icons.arrow_upward_rounded,
+                  },
+                  color: roles.link,
+                  size: 17,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class FiveRingsField extends StatelessWidget {
@@ -331,55 +453,76 @@ class FiveRingsField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    if (unit <= 0) return const SizedBox.shrink();
+    final roles = GamePlaySurface.boardOf(context);
     return SizedBox(
       width: unit * columns,
       height: unit * rows,
       child: CustomPaint(
-        painter: _RingLines(graph, walk, unit, theme),
+        painter: _RingLines(graph, walk, unit, roles),
         child: Stack(
           children: [
             for (final point in graph.neighbors.keys)
               Positioned(
-                left: (point.$1 + .14) * unit,
-                top: (point.$2 + .14) * unit,
-                width: unit * .72,
-                height: unit * .72,
-                child: OutlinedButton(
-                  key: ValueKey('five-rings-${point.$1}-${point.$2}'),
-                  style: OutlinedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    shape: const CircleBorder(),
-                    backgroundColor: theme.primaryContainer,
-                    disabledBackgroundColor: stops.contains(point)
-                        ? theme.primary
-                        : theme.surfaceContainerHighest,
-                    disabledForegroundColor: stops.contains(point)
-                        ? theme.onPrimary
-                        : theme.onSurface,
-                  ),
-                  onPressed: available.contains(point) && onStop != null
-                      ? () => onStop!(point)
-                      : null,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      stops.contains(point) ? '${stops.indexOf(point) + 1}' : '·',
-                      style: TextStyle(
-                        color: available.contains(point) && onStop != null
-                            ? theme.onPrimaryContainer
-                            : stops.contains(point)
-                            ? theme.onPrimary
-                            : theme.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+                left: (point.$1 + .055) * unit,
+                top: (point.$2 + .055) * unit,
+                width: unit * .89,
+                height: unit * .89,
+                child: _station(point, roles),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _station(RingPoint point, GameColors roles) {
+    final order = stops.indexOf(point) + 1;
+    final last = order > 0 && order == stops.length;
+    final enabled = available.contains(point) && onStop != null;
+    final passed = walk.contains(point);
+    final border = last
+        ? roles.hint
+        : enabled || passed
+        ? roles.link
+        : roles.boardLineStrong;
+    final color = last
+        ? roles.link
+        : order > 0 || enabled || passed
+        ? Color.alphaBlend(roles.link.withValues(alpha: .13), roles.cell)
+        : roles.cellAlt;
+    return OutlinedButton(
+      key: ValueKey('five-rings-${point.$1}-${point.$2}'),
+      style: OutlinedButton.styleFrom(
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const CircleBorder(),
+        side: BorderSide(color: border, width: last || enabled ? 2 : 1.3),
+        backgroundColor: color,
+        disabledBackgroundColor: color,
+        foregroundColor: last ? roles.onStrong : roles.onCell,
+        disabledForegroundColor: last ? roles.onStrong : roles.onCell,
+      ),
+      onPressed: enabled ? () => onStop!(point) : null,
+      child: order == 0
+          ? Text(
+              '•',
+              style: TextStyle(
+                color: enabled || passed ? roles.link : roles.notesInk,
+                fontSize: unit * (enabled ? .30 : .20),
+              ),
+            )
+          : FittedBox(
+              child: Text(
+                '$order',
+                style: TextStyle(
+                  color: last ? roles.onStrong : roles.onCell,
+                  fontSize: unit * .30,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
     );
   }
 }
@@ -412,21 +555,38 @@ NativeSpatialLesson _ringLesson() {
 }
 
 class _RingLines extends CustomPainter {
-  const _RingLines(this.graph, this.walk, this.unit, this.theme);
+  const _RingLines(this.graph, this.walk, this.unit, this.roles);
   final RingGraph graph;
   final List<RingPoint> walk;
   final double unit;
-  final ColorScheme theme;
+  final GameColors roles;
 
   @override
   void paint(Canvas canvas, Size size) {
     final base = Paint()
-      ..color = theme.outline
-      ..strokeWidth = 2;
+      ..color = roles.boardLineStrong
+      ..strokeWidth = (unit * .055).clamp(2, 4)
+      ..strokeCap = StrokeCap.round;
     final active = Paint()
-      ..color = theme.primary
-      ..strokeWidth = 4;
+      ..color = roles.link
+      ..strokeWidth = (unit * .108).clamp(4, 7)
+      ..strokeCap = StrokeCap.round;
     Offset pos(RingPoint p) => Offset((p.$1 + .5) * unit, (p.$2 + .5) * unit);
+    for (final (x, y) in graph.rings) {
+      final inset = Rect.fromPoints(
+        pos((x, y)),
+        pos((x + 1, y + 1)),
+      ).deflate(unit * .12);
+      final ring = RRect.fromRectAndRadius(inset, Radius.circular(unit * .18));
+      canvas.drawRRect(ring, Paint()..color = roles.cellAlt);
+      canvas.drawRRect(
+        ring,
+        Paint()
+          ..color = roles.boardLine
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+    }
     for (final (a, b) in graph.edges) {
       canvas.drawLine(pos(a), pos(b), base);
     }
@@ -440,5 +600,5 @@ class _RingLines extends CustomPainter {
       old.graph != graph ||
       old.walk != walk ||
       old.unit != unit ||
-      old.theme != theme;
+      old.roles != roles;
 }

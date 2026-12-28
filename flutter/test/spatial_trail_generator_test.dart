@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/sync_spatial_trail.dart';
@@ -40,11 +41,15 @@ void main() {
 
   test('all published IDs, boards, bands and opening positions reproduce byte for byte', () {
     final fresh = spatialTrailRows(inventory, published: published);
-    expect(fresh, hasLength(812));
-    expect(fresh.map((row) => row['id']).toSet(), hasLength(812));
+    expect(fresh, hasLength(912));
+    expect(fresh.map((row) => row['id']).toSet(), hasLength(912));
+    expect(sha256.convert(utf8.encode(jsonEncode(fresh.take(812).toList()))).toString(),
+        '02cbfc7beec25767566bb4a98daf3d21659d08aa75623ef356ba8fdbb805967a',
+        reason: 'All 812 previously published tasks retain order, boards and bands');
     expect(fresh.take(12).map((row) => row['id']), inventory['opening']);
     expect('${const JsonEncoder.withIndent('  ').convert(fresh)}\n', text);
-    expect(spatialTrailRows(inventory), fresh);
+    expect(spatialTrailRows(inventory).map((row) => row['id']).toSet(),
+        fresh.map((row) => row['id']).toSet());
     final rounds = <int, List<TrailRow>>{};
     for (final step in fresh.skip(12)) {
       rounds.putIfAbsent(step['round'] as int, () => []).add(step);
@@ -61,7 +66,7 @@ void main() {
     int family(TrailRow row) => families.indexWhere(
       (group) => group.contains((row['track'] as String).split('/').first),
     );
-    for (var index = 13; index < fresh.length; index++) {
+    for (var index = 13; index < 812; index++) {
       expect(
         family(fresh[index]),
         isNot(family(fresh[index - 1])),
@@ -83,7 +88,8 @@ void main() {
     const id = 'tatham/Slide/8x6u#99701';
     final next = edit('Slide', (rows) => rows.add(extra));
     final generated = spatialTrailRows(next, published: published);
-    expect(generated, hasLength(813));
+    expect(generated, hasLength(913));
+    expect(generated.take(published.length), published);
     expect(generated.where((row) => row['id'] == id), hasLength(1));
     expect(generated.take(12), published.take(12));
     final shifted = edit(

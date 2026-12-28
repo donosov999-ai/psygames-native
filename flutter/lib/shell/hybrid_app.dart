@@ -48,9 +48,11 @@ import '../games/stroop_emotional/screen.dart';
 import '../games/wcst/screen.dart';
 import '../games/switching_task/screen.dart';
 import '../games/targets/screen.dart';
+import '../games/dots_connect/level_bank.dart';
 import '../games/dots_connect/screen.dart';
 import '../games/memory_matrix/screen.dart';
 import '../games/stroop/screen.dart';
+import '../games/submarines/duel_model.dart';
 import '../games/submarines/screen.dart';
 import '../games/logical_fleet/screen.dart';
 import '../games/one_line/screen.dart';
@@ -69,10 +71,20 @@ import '../games/anagrams/ring_screen.dart';
 import '../games/anagrams/guess/screen.dart';
 import '../games/deep/screen.dart';
 import '../games/fractal/screen.dart';
+import '../games/goods_sort/challenges.dart';
 import '../games/goods_sort/screen.dart';
 import '../games/sort_tubes/board.dart' show TubeSkin;
 import '../games/cake_sort/board.dart' show CakeSkin;
 import '../games/cake_place/screen.dart';
+import '../games/block_puzzles/screen.dart';
+import '../games/block_puzzles/board.dart' show BlockMode;
+import '../games/falling_blocks/fruit_screen.dart';
+import '../games/falling_blocks/model.dart';
+import '../games/falling_blocks/screen.dart';
+import '../games/number_chains/model.dart';
+import '../games/number_chains/screen.dart';
+import '../games/number_slide/model.dart';
+import '../games/number_slide/screen.dart';
 import '../games/cake_sort/screen.dart';
 import '../games/hanoi/screen.dart';
 import '../games/card_layout/screen.dart';
@@ -82,6 +94,7 @@ import '../games/animal_queue/screen.dart';
 import '../games/kids_find/screen.dart';
 import '../games/kids_sort/screen.dart';
 import '../games/card_solitaire/screen.dart';
+import '../games/freecell/screen.dart';
 import '../games/traffic_jam/screen.dart';
 import '../games/monster_traits/missing_screen.dart';
 import '../games/monster_traits/screen.dart';
@@ -114,6 +127,7 @@ import '../games/spatial_cuts/digit_reassembly.dart';
 import '../games/spatial_cuts/triangular_cuts.dart';
 import '../games/spatial_cuts/triangular_screen.dart';
 import '../games/spatial_lamps/screen.dart';
+import '../games/arrow_clearance/screen.dart';
 import '../games/spatial_points/screen.dart';
 import '../games/spatial_rings/screen.dart';
 import '../games/spatial_pinball/screen.dart';
@@ -404,7 +418,8 @@ class HybridApp extends StatefulWidget {
     '/games/anagrams?mode=cross': (s) => CrosswordScreen(state: s),
     '/games/anagrams?mode=square': (s) => RingScreen(state: s),
     '/games/anagrams?mode=guess': (s) => GuessWordScreen(state: s),
-    '/games/dots-connect': (s) => DotsConnectScreen(state: s),
+    for (final mode in DotsMode.values)
+      mode.route: (s) => DotsConnectScreen(state: s, mode: mode),
     '/games/one-line': (s) => OneLineScreen(state: s),
     '/games/reading-span': (s) => ReadingSpanScreen(state: s),
     '/games/digit-span': (s) => DigitSpanScreen(state: s),
@@ -704,6 +719,7 @@ class HybridApp extends StatefulWidget {
     tenCutsRoute: (s) => GridCutScreen(state: s, mode: GridCutMode.ten),
     cornerCutsRoute: (s) => GridCutScreen(state: s, mode: GridCutMode.corners),
     clockSectorsRoute: (s) => ClockSectorsScreen(state: s),
+    '/games/arrow-clearance': (s) => ArrowClearanceScreen(state: s),
     fourLampsRoute: (s) => FourLampsScreen(state: s),
     distancesRoute: (s) =>
         PointPuzzleScreen(state: s, mode: PointPuzzleMode.distances),
@@ -716,7 +732,9 @@ class HybridApp extends StatefulWidget {
         TileVariantScreen(state: s, variant: TileVariant.pipe),
     '/games/spatial-lab': (s) => SpatialLabScreen(state: s),
     '/games/spatial-hub': (s) => SpatialHubScreen(state: s),
-    '/games/goods-sort': (s) => GoodsSortScreen(state: s),
+    goodsClassicRoute: (s) => GoodsSortScreen(state: s),
+    goodsDailyRoute: (s) => GoodsSortScreen(state: s, daily: true),
+    goodsWorkshopRoute: (s) => GoodsSortScreen(state: s, workshop: true),
     '/games/water-sort': (s) => SortTubesScreen(
       state: s,
       gameId: 'water_sort',
@@ -748,6 +766,22 @@ class HybridApp extends StatefulWidget {
       skin: CakeSkin.pizza,
     ),
     // «Расстановка» (24.12.2026): тарелки ставят на стол, экран только нативный.
+    '/games/number-slide': (s) => NumberSlideScreen(state: s, mode: SlideDifficulty.medium),
+    for (final mode in SlideDifficulty.values.where((m) => m != SlideDifficulty.medium))
+      mode.route: (state) => NumberSlideScreen(state: state, mode: mode),
+    '/games/number-chains': (s) => NumberChainsScreen(state: s, difficulty: ChainDifficulty.medium),
+    for (final difficulty in ChainDifficulty.values.where((m) => m != ChainDifficulty.medium))
+      difficulty.route: (s) => NumberChainsScreen(state: s, difficulty: difficulty),
+    '/games/falling-blocks': (s) => FallingBlocksScreen(state: s, mode: FallingMode.numbers),
+    for (final mode in FallingMode.values.where((m) => m != FallingMode.numbers))
+      mode.route: (s) => mode == FallingMode.fruit
+          ? FruitScreen(state: s)
+          : FallingBlocksScreen(state: s, mode: mode),
+    '/games/block-puzzles': (s) =>
+        BlockPuzzlesScreen(state: s, initialMode: BlockMode.classic),
+    for (final mode in BlockMode.values)
+      if (mode != BlockMode.classic)
+        mode.route: (s) => BlockPuzzlesScreen(state: s, initialMode: mode),
     '/games/cake-place': (s) => CakePlaceScreen(state: s),
     '/games/hanoi': (s) => HanoiScreen(state: s),
     '/games/card-layout': (s) => CardLayoutScreen(state: s),
@@ -758,6 +792,7 @@ class HybridApp extends StatefulWidget {
     '/games/kids-sort': (s) => KidsSortScreen(state: s),
     // «Косынка» (19.12.2026): карточный пасьянс в «Сортировке», экран только нативный.
     '/games/card-solitaire': (s) => CardSolitaireScreen(state: s),
+    freeCellRoute: (s) => FreeCellScreen(state: s),
     // MindLab у координатора (задача f5034811): тоже только нативные, карточки — в
     // развилках «Пространство», «Поиск глазами», «Конфликт внимания», «Головоломки».
     '/games/traffic-jam': (s) => TrafficJamScreen(state: s),
@@ -765,7 +800,12 @@ class HybridApp extends StatefulWidget {
     // MindLab «Найди» (kids/find.py) — раздел «Поиск», задача c8a2783f: только нативная.
     '/games/kids-find': (s) => KidsFindScreen(state: s),
     // MindLab «Подлодки» (submarinos/sea.py) — раздел «Поиск», задача c8a2783f: только нативная.
-    '/games/submarines': (s) => SubmarinesScreen(state: s),
+    '/games/submarines': (s) => switch (SeaDuelOpponent.parse(GamePreset.str('duel'))) {
+      final opponent? => SeaDuelScreen(state: s, opponent: opponent),
+      null => SubmarinesScreen(state: s),
+    },
+    for (final opponent in SeaDuelOpponent.values)
+      opponent.route: (s) => SeaDuelScreen(state: s, opponent: opponent),
     '/games/logical-fleet': (s) => LogicalFleetScreen(state: s),
     // Второй режим «Найди признак» — «Кого не хватает» (MindLab Missing, задача 664b414a).
     '/games/monster-traits?mode=missing': (s) => MonsterMissingScreen(state: s),

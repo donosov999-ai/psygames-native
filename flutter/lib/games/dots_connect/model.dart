@@ -33,6 +33,8 @@ class DotsPair {
   final String symbol;
   final List<Cell> ends;
 
+  bool get hasFreeFinish => ends.length == 1;
+
   factory DotsPair.fromJson(Map<String, dynamic> j) => DotsPair(
         id: j['id'] as String,
         color: j['color'] as String,
@@ -94,8 +96,10 @@ class DotsLevelSet {
   final DotsLevel training;
   final List<DotsLevel> levels;
 
-  factory DotsLevelSet.fromJsonString(String s) {
-    final j = jsonDecode(s) as Map<String, dynamic>;
+  factory DotsLevelSet.fromJsonString(String s) =>
+      DotsLevelSet.fromJson(jsonDecode(s) as Map<String, dynamic>);
+
+  factory DotsLevelSet.fromJson(Map<String, dynamic> j) {
     return DotsLevelSet(
       DotsLevel.fromJson(j['training'] as Map<String, dynamic>),
       (j['levels'] as List).map((l) => DotsLevel.fromJson(l as Map<String, dynamic>)).toList(),
@@ -139,8 +143,8 @@ class DotsGame {
   bool drawPath(String pairId, List<Cell> cells) {
     final pair = level.pairs.firstWhere((p) => p.id == pairId);
     if (cells.length < 2) return false;
-    if (!pair.isEnd(cells.first) || !pair.isEnd(cells.last)) return false;
-    if (cells.first == cells.last) return false;
+    if (!pair.isEnd(cells.first)) return false;
+    if (!pair.hasFreeFinish && !pair.isEnd(cells.last)) return false;
     final taken = <Cell>{};
     for (var i = 0; i < cells.length; i++) {
       final c = cells[i];
@@ -167,9 +171,11 @@ class DotsGame {
     }
   }
 
-  int get filledCells => owner.length;
+  int get filledCells => owner.length + level.pairs.where(
+    (pair) => pair.hasFreeFinish && !owner.containsKey(pair.ends.single),
+  ).length;
 
-  /// Победа: все пары соединены И занято всё поле, кроме стен.
+  /// Все линии проведены, а все доступные клетки заняты.
   bool get isWon =>
       paths.length == level.pairs.length && filledCells == level.playableCells;
 

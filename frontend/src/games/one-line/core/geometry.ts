@@ -90,6 +90,8 @@ export interface EdgeTargetOptions {
   angleBias?: number;
   /** За сколько радиусов до конца ребра ход засчитывается. */
   commitBias?: number;
+  /** Control point keyed by the other endpoint, for curved neighbours. */
+  curveControls?: ReadonlyMap<string, NonNullable<GraphEdge['control']>>;
 }
 
 export function edgeTargetVertex(
@@ -97,7 +99,7 @@ export function edgeTargetVertex(
   neighbours: readonly GraphVertex[],
   pointerX: number,
   pointerY: number,
-  { radius, angleBias = 1.35, commitBias = 1.5 }: EdgeTargetOptions,
+  { radius, angleBias = 1.35, commitBias = 1.5, curveControls }: EdgeTargetOptions,
 ): GraphVertex | null {
   const px = pointerX - from.x;
   const py = pointerY - from.y;
@@ -111,6 +113,20 @@ export function edgeTargetVertex(
     const vy = vertex.y - from.y;
     const distance = Math.hypot(vx, vy);
     if (distance <= 0 || distance >= targetDistance) continue;
+    const control = curveControls?.get(vertex.id);
+    if (control) {
+      const endX = pointerX - vertex.x;
+      const endY = pointerY - vertex.y;
+      const tangentX = vertex.x - control.x;
+      const tangentY = vertex.y - control.y;
+      const tangentLength = Math.hypot(tangentX, tangentY);
+      if (Math.hypot(endX, endY) > radius * commitBias) continue;
+      if (tangentLength > 0 &&
+          Math.abs(endX * tangentY - endY * tangentX) / tangentLength >= radius * angleBias) continue;
+      target = vertex;
+      targetDistance = distance;
+      continue;
+    }
     if (pointerLength <= distance - radius * commitBias) continue;      // 1. дошёл до конца
     if ((px * vx + py * vy) / distance <= 0) continue;                   // 2. идёт вперёд
     if (Math.abs(px * vy - py * vx) / distance >= radius * angleBias) continue;   // 3. не сбился вбок

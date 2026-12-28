@@ -126,6 +126,7 @@ class AnswerFeedback {
   AnswerCuePosition _position = AnswerCuePosition.center;
 
   int _seq = 0;
+  int _victorySeq = 0;
   bool _disposed = false;
   GameTimer? _timer;
   Completer<void>? _waiting;
@@ -145,6 +146,13 @@ class AnswerFeedback {
   /// `right` — для игр, где «верно» не сводится к равенству (несколько верных вариантов).
   Future<void> show(Object? picked, Object? correct, {bool? right}) =>
       _present(picked, correct, right: right);
+
+  /// Finish cue for an earned result, separate from the sound of the last move.
+  void victory({bool sound = true, bool haptics = true}) {
+    if (_disposed) return;
+    if (haptics) unawaited(_haptics.win());
+    if (sound) _audio.emit(GameSound.victory, 'victory${++_victorySeq}');
+  }
 
   /// Resume a previously emitted answer's visual hold without repeating its
   /// sound or haptic. The game still owns and validates the saved answer.

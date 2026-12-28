@@ -164,6 +164,7 @@ void main() {
             .options(two)
             .singleWhere((step) => step.cell == cell + 2);
         expect(legal.visited, contains(cell + 1));
+        expect(puzzle.trace([two, legal]), [cell, cell + 1, cell + 2]);
         expect(
           puzzle.options(two).map((step) => step.cell),
           isNot(contains(cell + width + 1)),
@@ -216,11 +217,13 @@ void main() {
           .options(puzzle.start(0))
           .singleWhere((step) => step.cell == 3);
       expect(first.gates, 1); // Checkpoint 2 was passed inside the segment.
+      expect(puzzle.trace([puzzle.start(0), first]), [0, 1, 2, 3]);
       final corner = puzzle
           .options(first)
           .singleWhere((step) => step.cell == 11);
       expect(corner.speed, 3);
       expect(puzzle.won(corner), isTrue);
+      expect(puzzle.trace([puzzle.start(0), first, corner]).last, 11);
     },
   );
 
@@ -342,9 +345,7 @@ void main() {
           state.get('psygames_${scenario.levelKey}_level___shared__'),
           '$next',
         );
-        await tester.tap(
-          find.byKey(const Key('level-result-next')),
-        );
+        await tester.tap(find.byKey(const Key('level-result-next')));
         await tester.pumpAndSettle();
         expect(find.textContaining('$next/20'), findsOneWidget);
         expect(state.get('psygames_navigator_level___shared__'), '7');

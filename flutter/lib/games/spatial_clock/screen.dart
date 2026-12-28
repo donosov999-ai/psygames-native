@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -73,10 +76,15 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: clockWindows.length,
   );
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   int? _index;
   int _seconds = 0;
   int? _best;
+  int? _scrubStart;
   bool _won = false;
   ClockWindow get _window => clockWindows[_index!];
 
@@ -98,26 +106,31 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
       _index = index;
       _seconds = _window.start;
       _best = null;
+      _scrubStart = null;
       _won = false;
     });
   }
 
-  void _go(int seconds) {
-    final next = seconds.clamp(_window.start, _window.end);
-    if (next == _seconds) return;
-    setState(() => _seconds = next);
-    _completion.editAccepted();
+  void _cancelScrub() {
+    final start = _scrubStart;
+    _scrubStart = null;
+    if (start != null && !_won) setState(() => _seconds = start);
   }
 
-  Future<void> _check() async {
-    if (_won || _completion.checking) return;
-    final error = sectorDeviation(_seconds);
+  Future<void> _commit(int seconds, int previous) async {
+    if (_won) return;
+    final nextSeconds = seconds.clamp(_window.start, _window.end);
+    if (nextSeconds == previous && !clockSectorsSolved(_window, nextSeconds)) {
+      return;
+    }
+    final error = sectorDeviation(nextSeconds);
     setState(() {
+      _seconds = nextSeconds;
       _best = math.min(_best ?? error, error);
-      _won = clockSectorsSolved(_window, _seconds);
+      _won = clockSectorsSolved(_window, nextSeconds);
     });
     if (!_won) {
-      await _completion.rejectBoard();
+      _completion.editAccepted();
       return;
     }
     final next = await _completion.win(context);
@@ -158,17 +171,23 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
             )
           : null,
       title: L.t('spatialClockSectors'),
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialClockSectors'),
+        ruleKey: 'spatialClockSectorsRules',
+      ),
       toolbar: _won ? _completion.guestResult(context) : null,
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());
         }
         final window = _window;
+        final colors = GamePlaySurface.boardOf(context);
         return LayoutBuilder(
           builder: (context, constraints) {
             final side = math.max(
               0.0,
-              math.min(constraints.maxWidth - 24, height - 225),
+              math.min(constraints.maxWidth - 58, height - 308),
             );
             return Center(
               child: SingleChildScrollView(
@@ -182,14 +201,38 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
                     ),
                     const SizedBox(height: 5),
                     ClockSectorsFace(seconds: _seconds, side: side),
-                    Slider(
-                      key: const ValueKey('spatial-clock-slider'),
-                      min: window.start.toDouble(),
-                      max: window.end.toDouble(),
-                      divisions: window.end - window.start,
-                      value: _seconds.toDouble(),
-                      label: _time(_seconds),
-                      onChanged: _won ? null : (value) => _go(value.round()),
+                    Listener(
+                      onPointerCancel: (_) => _cancelScrub(),
+                      child: Slider(
+                        key: const ValueKey('spatial-clock-slider'),
+                        min: window.start.toDouble(),
+                        max: window.end.toDouble(),
+                        divisions: window.end - window.start,
+                        value: _seconds.toDouble(),
+                        label: _time(_seconds),
+                        activeColor: colors.selected,
+                        inactiveColor: colors.boardLine,
+                        thumbColor: colors.selected,
+                        onChangeStart: _won
+                            ? null
+                            : (_) => _scrubStart = _seconds,
+                        onChanged: _won
+                            ? null
+                            : (value) {
+                                if (_scrubStart != null) {
+                                  setState(() => _seconds = value.round());
+                                }
+                              },
+                        onChangeEnd: _won
+                            ? null
+                            : (value) {
+                                final previous = _scrubStart;
+                                _scrubStart = null;
+                                if (previous != null) {
+                                  _commit(value.round(), previous);
+                                }
+                              },
+                      ),
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -204,29 +247,35 @@ class _ClockSectorsScreenState extends State<ClockSectorsScreen> {
                         for (final delta in [-60, -1, 1, 60])
                           TextButton(
                             key: ValueKey('spatial-clock-step-$delta'),
-                            onPressed: _won
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.selected,
+                            ),
+                            onPressed:
+                                _won ||
+                                    (_seconds + delta).clamp(
+                                          window.start,
+                                          window.end,
+                                        ) ==
+                                        _seconds
                                 ? null
-                                : () => _go(_seconds + delta),
+                                : () => _commit(_seconds + delta, _seconds),
                             child: Text(
                               delta > 0 ? '+$delta' : '−${delta.abs()}',
                             ),
                           ),
                       ],
                     ),
-                    Text(
-                      '${L.t('spatialClockError')} ${(sectorDeviation(_seconds) / ticksPerDegree).toStringAsFixed(2)}°',
+                    _ClockReading(
+                      label: L.t('spatialClockError'),
+                      value:
+                          '${(sectorDeviation(_seconds) / ticksPerDegree).toStringAsFixed(2)}°',
+                      colors: colors,
                     ),
                     if (_best != null && !_won)
                       Text(
                         '${L.t('spatialClockBest')} ${(_best! / ticksPerDegree).toStringAsFixed(2)}°',
                       ),
                     Text('${L.t('level')} ${index + 1}/${clockWindows.length}'),
-                    if (!_won)
-                      FilledButton(
-                        key: const ValueKey('spatial-clock-check'),
-                        onPressed: _check,
-                        child: Text(L.t('check')),
-                      ),
                   ],
                 ),
               ),
@@ -263,27 +312,98 @@ class ClockSectorsFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(_time(seconds), style: theme.textTheme.headlineSmall),
+        Text(
+          _time(seconds),
+          key: const ValueKey('spatial-clock-time'),
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: colors.onCell,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
         SizedBox.square(
           dimension: side,
-          child: CustomPaint(
-            painter: _ClockFace(
-              clockHandAngles(seconds),
-              theme.colorScheme.onSurface,
-              [
-                theme.colorScheme.primary,
-                theme.colorScheme.tertiary,
-                theme.colorScheme.error,
-              ],
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: _ClockFace(clockHandAngles(seconds), colors),
+              ),
+              if (side >= 140)
+                ExcludeSemantics(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      for (final (number, position)
+                          in const <(String, Alignment)>[
+                            ('12', Alignment(0, -.79)),
+                            ('3', Alignment(.79, 0)),
+                            ('6', Alignment(0, .79)),
+                            ('9', Alignment(-.79, 0)),
+                          ])
+                        Align(
+                          alignment: position,
+                          child: Text(
+                            number,
+                            maxLines: 1,
+                            textScaler: TextScaler.noScaling,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.onCell,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ],
     );
   }
+}
+
+class _ClockReading extends StatelessWidget {
+  const _ClockReading({
+    required this.label,
+    required this.value,
+    required this.colors,
+  });
+  final String label, value;
+  final GameColors colors;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: colors.cell,
+      border: Border.all(color: colors.boardLine),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.center,
+        children: [
+          Text(label),
+          Text(
+            value,
+            style: TextStyle(
+              color: colors.inkPlaced,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 NativeSpatialLesson _clockLesson() {
@@ -315,20 +435,36 @@ NativeSpatialLesson _clockLesson() {
 }
 
 class _ClockFace extends CustomPainter {
-  const _ClockFace(this.angles, this.ink, this.colors);
+  const _ClockFace(this.angles, this.colors);
   final List<int> angles;
-  final Color ink;
-  final List<Color> colors;
+  final GameColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2 - 6;
     if (radius <= 0) return;
+    final dial = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawCircle(center, radius, Paint()..color = colors.cell);
     final outline = Paint()
-      ..color = ink
-      ..strokeWidth = 1.5
+      ..color = colors.boardLineStrong
+      ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
+    final handColors = [colors.onCell, colors.link, colors.highlight];
+    final sectors = angles.indexed.toList()
+      ..sort((a, b) => a.$2.compareTo(b.$2));
+    const toRadians = 2 * math.pi / ticksPerTurn;
+    for (var i = 0; i < sectors.length; i++) {
+      final (hand, start) = sectors[i];
+      final end = i == 2 ? sectors.first.$2 + ticksPerTurn : sectors[i + 1].$2;
+      canvas.drawArc(
+        dial,
+        start * toRadians - math.pi / 2,
+        (end - start) * toRadians,
+        true,
+        Paint()..color = handColors[hand].withValues(alpha: .12),
+      );
+    }
     canvas.drawCircle(center, radius, outline);
     for (var index = 0; index < 12; index++) {
       final angle = index * math.pi / 6;
@@ -343,15 +479,19 @@ class _ClockFace extends CustomPainter {
       final angle = ticks * math.pi * 2 / ticksPerTurn;
       final unit = Offset(math.sin(angle), -math.cos(angle));
       final paint = Paint()
-        ..color = colors[index]
-        ..strokeWidth = 3
+        ..color = handColors[index]
+        ..strokeWidth = [4.5, 3.4, 2.2][index]
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(center, center + unit * (radius - 10), paint);
+      canvas.drawLine(
+        center,
+        center + unit * radius * [.55, .74, .86][index],
+        paint,
+      );
     }
-    canvas.drawCircle(center, 3, Paint()..color = ink);
+    canvas.drawCircle(center, 4, Paint()..color = colors.onCell);
   }
 
   @override
   bool shouldRepaint(_ClockFace old) =>
-      old.angles != angles || old.ink != ink || old.colors != colors;
+      old.angles != angles || old.colors != colors;
 }

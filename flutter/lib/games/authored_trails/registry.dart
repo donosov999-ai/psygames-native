@@ -98,6 +98,11 @@ enum HubTrailKind {
         hubRoute: '/games/sorting-hub',
         trailRoute: route,
         modeGroups: sortingCourseGroups,
+        sourceRoute: (step) {
+          final guest = step.preview!.route;
+          return guest.startsWith('/games/block-puzzles?mode=')
+              ? '/games/block-puzzles' : guest;
+        },
       ),
       mnemonics => AuthoredTrailComposition(
         hubRoute: '/games/mnemonics-hub',
@@ -218,19 +223,42 @@ Future<List<AuthoredTrailStep>> _sorting() async {
   // Шаги, дописанные в первый список позже, идут в конец ВСЕЙ тропы. Стой они сразу за
   // прежними 325 — человека, прошедшего дальше, вернуло бы назад: тропа продолжается с
   // первого непройденного шага.
+  final blockSteps = [
+    for (var level = 1; level <= 10; level++)
+      _blockTrailStep('block-puzzles-v1-$level', '/games/block-puzzles?mode=challenge', level),
+  ];
   final first = published.take(sortingTrailFirstEdition).toList();
   final siblings = await sortingTrailSiblings();
-  return TrailGenerator<AuthoredTrailStep>(
+  final previous = TrailGenerator<AuthoredTrailStep>(
     idOf: (step) => step.id,
     identityOf: (step) => [step.id, step.preview!.route],
     blockSize: 1,
     allocation: TrailAllocation.roundRobin,
   ).generate(
-    [first, siblings, published.skip(sortingTrailFirstEdition).toList()],
+    [first, siblings, [...published.skip(sortingTrailFirstEdition), ...blockSteps]],
     published: first,
     opening: [for (final step in first) step.id, for (final step in siblings) step.id],
   );
+  return [
+    ...previous,
+    for (var level = 11; level <= 20; level++)
+      _blockTrailStep('block-puzzles-v2-$level', '/games/block-puzzles?mode=challenge', level),
+    for (var level = 1; level <= 10; level++)
+      _blockTrailStep('block-puzzles-rotate-$level', '/games/block-puzzles?mode=rotate', level),
+  ];
 }
+
+AuthoredTrailStep _blockTrailStep(String id, String route, int level) =>
+    AuthoredTrailStep(
+      id, L.t('blockPuzzles'),
+      (context, state, host, {skipAction}) => LevelTransition.play(
+        context, state: state, host: host,
+        step: LadderTransit(game: route, gameLevel: level, taskId: id),
+        skipAction: skipAction,
+      ),
+      level: level,
+      preview: TrailStepPreview(taskId: id, route: route),
+    );
 
 Future<String> _text(String asset) async {
   final bytes = await rootBundle.load(asset);

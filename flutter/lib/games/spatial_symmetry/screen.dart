@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -10,6 +12,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/hinted_board.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/native_lesson.dart';
 
@@ -149,12 +153,13 @@ Widget _symmetryField(
   List<int> path, {
   ValueChanged<int>? onTap,
 }) {
-  final theme = Theme.of(context).colorScheme;
+  final colors = GamePlaySurface.boardOf(context);
+  final touched = path.toSet();
   return SizedBox(
     width: unit * board.width,
     height: unit * board.height,
     child: CustomPaint(
-      painter: _SegmentsPainter(board, [...path], unit, theme),
+      painter: _SegmentsPainter(board, [...path], unit, colors.link),
       child: GridView.builder(
         padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
@@ -165,22 +170,47 @@ Widget _symmetryField(
         itemBuilder: (context, point) {
           final active = onTap != null && canAppendSymmetry(board, path, point);
           final given = board.joints.contains(point);
+          final picked = touched.contains(point);
+          final close = active && path.firstOrNull == point;
+          final focused = point == path.lastOrNull || close;
           return InkResponse(
             key: ValueKey('symmetry-point-$point'),
             onTap: active ? () => onTap(point) : null,
             child: Center(
               child: Container(
-                width: unit * (given ? .44 : .2),
-                height: unit * (given ? .44 : .2),
+                width:
+                    unit *
+                    (given || picked
+                        ? .40
+                        : active
+                        ? .26
+                        : .16),
+                height:
+                    unit *
+                    (given || picked
+                        ? .40
+                        : active
+                        ? .26
+                        : .16),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: path.contains(point)
-                      ? theme.primary
+                  color: picked
+                      ? colors.link
                       : given
-                      ? theme.onSurface
+                      ? colors.cell
                       : active
-                      ? theme.outline
-                      : theme.outlineVariant,
+                      ? colors.link
+                      : colors.boardLineStrong,
+                  border: focused || given
+                      ? Border.all(
+                          color: focused
+                              ? colors.highlight
+                              : picked
+                              ? colors.cell
+                              : colors.hint,
+                          width: focused ? 2 : 1.5,
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -191,7 +221,7 @@ Widget _symmetryField(
   );
 }
 
-NativeSpatialLesson _symmetryLesson() {
+NativeSpatialLesson symmetryLesson() {
   const board = (width: 7, height: 5, joints: {8, 12, 29, 33});
   SpatialLessonFrame frame(String explanation, List<int> path) => (
     explanation: explanation,
@@ -221,7 +251,11 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
   final _path = <int>[];
   int? _index;
   bool _wrong = false, _won = false, _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
 
   @override
   void initState() {
@@ -237,7 +271,7 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_ladder.level - 1);
+    if (mounted) _start(_completion.playingLevel - 1);
   }
 
   void _start(int i) {
@@ -267,7 +301,10 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
         _wrong = !_won;
       }
     });
-    if (!_won) return;
+    if (!_won) {
+      if (closing) await _completion.rejectBoard();
+      return;
+    }
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
@@ -277,15 +314,34 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialSymmetricRules'),
-    nativeLesson: _symmetryLesson,
+    nativeLesson: symmetryLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
 
   GameShell _game(BuildContext context) {
     final index = _index;
+    final used = _path.isEmpty ? 0 : _path.length - 1 + (_won ? 1 : 0);
+    final total = segmentInventory.length * 2;
     return GameShell(
       title: L.t('spatialSymmetricLine'),
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialSymmetricLine'),
+        ruleKey: 'spatialSymmetricRules',
+      ),
+      hud: [
+        if (index != null) ...[
+          spatialLevelHud(index, symmetryBoards.length),
+          HudItem(
+            key: const ValueKey('symmetry-segment-counter'),
+            label: L.t('spatialSymmetricSegments'),
+            value: '$used/$total',
+            widthSample: '88/88',
+            icon: Icons.timeline_rounded,
+          ),
+        ],
+      ],
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -306,39 +362,65 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = symmetryBoards[index];
+        final path = _won ? [..._path, _path.first] : _path;
+        final remaining = {for (final length in segmentInventory) length: 2};
+        for (var i = 1; i < path.length; i++) {
+          final length = math
+              .sqrt(segmentLengthSquared(board, path[i - 1], path[i]))
+              .round();
+          remaining.update(length, (count) => count - 1);
+        }
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 6) / board.width,
-                (height - 145) / board.height,
+                (constraints.maxWidth - 18) / board.width,
+                (height - 120) / board.height,
               ),
             );
-            return Center(
-              child: Column(
+            final colors = GamePlaySurface.boardOf(context);
+            return SpatialHintedBoard(
+              hintKey: const ValueKey('symmetry-inline-cue'),
+              hint: _wrong
+                  ? L.t('spatialCutCheckFailed')
+                  : L.t('spatialSymmetricHint'),
+              board: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      L.t('spatialSymmetricRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
                   _symmetryField(
                     context,
                     board,
                     unit,
-                    _won ? [..._path, _path.first] : _path,
+                    path,
                     onTap: _won ? null : _tap,
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${symmetryBoards.length} · ${_path.isEmpty ? 0 : _path.length - 1 + (_won ? 1 : 0)}/10',
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      for (final MapEntry(key: length, value: left)
+                          in remaining.entries)
+                        Container(
+                          key: ValueKey('symmetry-length-$length'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: left == 0 ? colors.cellAlt : colors.cell,
+                            border: Border.all(color: colors.boardLine),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            '$length × $left',
+                            style: TextStyle(color: colors.onCell),
+                          ),
+                        ),
+                    ],
                   ),
-                  if (_wrong) Text(L.t('spatialCutCheckFailed')),
                 ],
               ),
             );
@@ -372,16 +454,16 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
 }
 
 class _SegmentsPainter extends CustomPainter {
-  const _SegmentsPainter(this.board, this.path, this.unit, this.theme);
+  const _SegmentsPainter(this.board, this.path, this.unit, this.color);
   final SymmetryBoard board;
   final List<int> path;
   final double unit;
-  final ColorScheme theme;
+  final Color color;
   @override
   void paint(Canvas canvas, Size size) {
     final ink = Paint()
-      ..color = theme.primary
-      ..strokeWidth = 3
+      ..color = color
+      ..strokeWidth = (unit * .14).clamp(2.0, 5.0)
       ..strokeCap = StrokeCap.round;
     Offset center(int point) => Offset(
       (point % board.width + .5) * unit,
@@ -397,5 +479,5 @@ class _SegmentsPainter extends CustomPainter {
       old.board != board ||
       old.path != path ||
       old.unit != unit ||
-      old.theme != theme;
+      old.color != color;
 }

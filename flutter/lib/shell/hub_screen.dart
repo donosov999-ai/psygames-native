@@ -19,6 +19,7 @@ import 'hub_art.dart';
 import 'game_search_aliases.dart';
 import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
+import 'hub_setup_fields.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
 import 'level_ladder.dart' show LevelStore;
@@ -128,9 +129,16 @@ class HubModeGroup {
     this.routes, {
     this.extras = const [],
     this.modeLabels = const {},
+    this.pickerProgression = const [],
     this.modeDescriptions = const {},
     this.modeDetails = const {},
     this.modeExamples = const {},
+    this.previewAboveModes = false,
+    this.previewRoutes,
+    this.setupOnPlay = false,
+    this.setupOnPlayRoutes = const {},
+    this.showSetupShortcut = false,
+    this.setupLevelLimits = const {},
     this.unrankedRoutes = const {},
     this.nativeHomes = false,
     this.nativeHomeRoutes = const {},
@@ -140,6 +148,9 @@ class HubModeGroup {
   final List<String> routes;
   final List<HubCard> extras;
   final Map<String, String> modeLabels;
+  /// Optional pedagogical order, independent of the parent/card route.
+  /// The first visible step is selected on a normal entry from the hub.
+  final List<String> pickerProgression;
   final Map<String, String> modeDescriptions;
 
   /// Ключ словаря с 1–2 строками «чем вариант отличается» внутри семьи:
@@ -149,6 +160,16 @@ class HubModeGroup {
 
   /// Наглядный пример правила варианта (SDK-03, у «Небоскрёбов» — ряд 1→3→2).
   final Map<String, Widget> modeExamples;
+  final bool previewAboveModes;
+  /// Null keeps previews for every mode; a mixed family can opt in per mode.
+  final Set<String>? previewRoutes;
+  final bool setupOnPlay;
+  final Set<String> setupOnPlayRoutes;
+  final bool showSetupShortcut;
+  /// Routes using the shared setup screen, with their authored level caps.
+  final Map<String, int> setupLevelLimits;
+  bool opensSetupOnPlay(String route) =>
+      setupOnPlay || setupOnPlayRoutes.contains(route);
   final Set<String> unrankedRoutes;
   final bool nativeHomes;
   final Set<String> nativeHomeRoutes;
@@ -247,6 +268,9 @@ HubCard _withTrailCover(HubCard card) {
 /// проба `hub_icons_are_mapped_test.dart`: новое имя в веб-реестре без строки
 /// здесь — красный CI с этим именем, а не тихий пазл на экране.
 const Map<String, IconData> hubIcons = {
+  'wind': Icons.air_rounded,
+  'maze': Icons.route_outlined,
+  'arrow-loop': Icons.loop_rounded,
   'add-circle': Icons.add_circle_outline,
   'albums': Icons.collections_outlined,
   'analytics': Icons.analytics_outlined,
@@ -254,6 +278,7 @@ const Map<String, IconData> hubIcons = {
   'apps-outline': Icons.apps,
   'arrow-forward': Icons.arrow_forward,
   'basket': Icons.shopping_basket_outlined,
+  'calendar': Icons.today_outlined,
   'bed-outline': Icons.bed_outlined,
   'boat': Icons.directions_boat_outlined,
   'body': Icons.accessibility_new,
@@ -287,6 +312,7 @@ const Map<String, IconData> hubIcons = {
   'eye-off': Icons.visibility_off_outlined,
   'eye-outline': Icons.visibility_outlined,
   'flash': Icons.flash_on_outlined,
+  'flag': Icons.flag_outlined,
   'flask': Icons.science_outlined,
   'flower-outline': Icons.local_florist_outlined,
   'funnel': Icons.filter_alt_outlined,
@@ -302,6 +328,7 @@ const Map<String, IconData> hubIcons = {
   'hand-left': Icons.back_hand_outlined,
   'happy': Icons.sentiment_satisfied_alt_outlined,
   'headset': Icons.headset_outlined,
+  'hexagon': Icons.hexagon_outlined,
   'home': Icons.home_outlined,
   'keypad': Icons.dialpad,
   'layers': Icons.layers_outlined,
@@ -316,18 +343,22 @@ const Map<String, IconData> hubIcons = {
   'musical-note': Icons.music_note_outlined,
   'musical-notes': Icons.queue_music_outlined,
   'navigate': Icons.navigation_outlined,
+  'numeric': Icons.pin_outlined,
   'paw': Icons.pets_outlined,
   // «Косынка» — веер карт.
   'copy-outline': Icons.style_outlined,
   'person': Icons.person_outline,
   'pizza': Icons.local_pizza_outlined,
   'planet': Icons.public,
+  'polygon': Icons.polyline_outlined,
   'remove-circle': Icons.remove_circle_outline,
   'repeat': Icons.repeat,
+  'robot': Icons.smart_toy_outlined,
   'scan': Icons.crop_free,
   'search': Icons.search,
   'settings': Icons.settings_outlined,
   'share-social': Icons.share_outlined,
+  'shield': Icons.shield_outlined,
   'shuffle': Icons.shuffle,
   // Черепа в Material нет — «Нежить» Тэтхэма про опасные клетки.
   'skull': Icons.dangerous_outlined,
@@ -621,6 +652,7 @@ class _HubScreenState extends State<HubScreen> {
   List<HubCard>? _cards;
   bool _adaptiveOrder = true;
   final _groupMembers = <String, List<HubCard>>{};
+  final _pickerProgressions = <String, List<String>>{};
   final _groupRepresentatives = <String, HubCard>{};
   final _nativeModeRoutes = <String>{};
   final _modeArtwork = <String, String>{};
@@ -745,6 +777,9 @@ class _HubScreenState extends State<HubScreen> {
         levelKey: primary.levelKey,
       );
       _groupMembers[primary.route] = modes;
+      if (group.pickerProgression.isNotEmpty) {
+        _pickerProgressions[primary.route] = group.pickerProgression;
+      }
       for (final mode in modes) {
         _groupRepresentatives[mode.route] = representative;
         allModes.putIfAbsent(mode.route, () => mode);
@@ -940,7 +975,7 @@ class _HubScreenState extends State<HubScreen> {
   List<String> _modeNames(HubCard card) {
     final group = _groupMembers[card.route];
     if (group != null) {
-      return _orderedModes(group.where(_inCatalogProfile).toList())
+      return _orderedModes(card.route, group.where(_inCatalogProfile).toList())
           .map((m) => m.name)
           .toList();
     }
@@ -972,6 +1007,15 @@ class _HubScreenState extends State<HubScreen> {
     }
     final original = switch (card.route) {
       '/games/sudoku-classic' => '/games/sudoku',
+      '/games/goods-sort-daily' || '/games/goods-sort-workshop' =>
+        '/games/goods-sort',
+      '/games/card-solitaire?mode=freecell' => '/games/card-solitaire',
+      '/games/falling-blocks?mode=sand' ||
+      '/games/falling-blocks?mode=fruit' => '/games/falling-blocks',
+      '/games/number-slide?mode=easy' ||
+      '/games/number-slide?mode=hard' => '/games/number-slide',
+      '/games/number-chains?mode=easy' ||
+      '/games/number-chains?mode=hard' => '/games/number-chains',
       _ => null,
     };
     final originalId = _catalog?.entries
@@ -981,7 +1025,15 @@ class _HubScreenState extends State<HubScreen> {
     return original != null && profile.includes(original, originalId);
   }
 
-  List<HubCard> _orderedModes(List<HubCard> modes) {
+  List<HubCard> _orderedModes(String parentRoute, List<HubCard> modes) {
+    final progression = _pickerProgressions[parentRoute];
+    if (progression != null) {
+      final byRoute = {for (final mode in modes) mode.route: mode};
+      return [
+        for (final route in progression) ?byRoute.remove(route),
+        ...byRoute.values,
+      ];
+    }
     final catalog = _catalog;
     final order = _catalogOrder;
     if (catalog == null || order == null) return modes;
@@ -1024,7 +1076,8 @@ class _HubScreenState extends State<HubScreen> {
   }
 
   HubModeOption _modeOption(HubCard card) {
-    final ranked = !_unrankedModes.contains(card.route);
+    final ranked = !_unrankedModes.contains(card.route) &&
+        !StandaloneGameHomes.unranked.contains(card.route);
     final brightness = Theme.of(context).brightness;
     final modeIcon = hubIconFile(_icons, card);
     return (
@@ -1045,10 +1098,17 @@ class _HubScreenState extends State<HubScreen> {
 
   Future<HubModeHomeChoice?> _openModeHome(
     BuildContext context,
-    HubModeOption mode,
-  ) => Navigator.of(context).push(
+    HubModeOption mode, {
+    int? levelLimit,
+    Widget? fieldExample,
+  }) => Navigator.of(context).push(
     MaterialPageRoute<HubModeHomeChoice>(
-      builder: (_) => HubModeHome(mode: mode, state: widget.state),
+      builder: (_) => HubModeHome(
+        mode: mode,
+        state: widget.state,
+        levelLimit: levelLimit,
+        fieldExample: fieldExample,
+      ),
     ),
   );
 
@@ -1063,7 +1123,7 @@ class _HubScreenState extends State<HubScreen> {
     final rawGroup = _groupMembers[route];
     final group = rawGroup == null
         ? null
-        : _orderedModes(rawGroup.where(_inCatalogProfile).toList());
+        : _orderedModes(route, rawGroup.where(_inCatalogProfile).toList());
     if (group != null) {
       if (group.isEmpty) return;
       final nativeHomes = {
@@ -1084,7 +1144,8 @@ class _HubScreenState extends State<HubScreen> {
               ? initialModeRoute
               : null) ??
           (q.isEmpty
-              ? (group.any((mode) => mode.route == c.route)
+              ? (!_pickerProgressions.containsKey(c.route) &&
+                        group.any((mode) => mode.route == c.route)
                     ? c.route
                     : group.first.route)
               : (group.fold<HubCard?>(null, (best, candidate) {
@@ -1092,6 +1153,11 @@ class _HubScreenState extends State<HubScreen> {
                     return rank != null && (best == null || rank < _searchRank(best)!)
                         ? candidate : best;
                   }) ?? group.firstWhere(_shows, orElse: () => group.first)).route);
+      final family = widget.modeGroups
+          .where((family) => family.routes.first == c.route)
+          .firstOrNull;
+      final previewAboveModes = family?.previewAboveModes ?? false;
+      final options = group.map(_modeOption).toList();
       final selected = await Navigator.of(context).push<HubModeChoice>(
         MaterialPageRoute(
           builder: (_) => HubModePicker(
@@ -1099,22 +1165,48 @@ class _HubScreenState extends State<HubScreen> {
             initialRoute: matched,
             tabAccent: WebTheme.accent(widget.state),
             nativeSetupRoutes: nativeHomes,
-            openSetup: widget.modeHomes ? _openModeHome : null,
+            openSetup: widget.modeHomes
+                ? (context, mode) => _openModeHome(
+                    context,
+                    mode,
+                    levelLimit: family?.setupLevelLimits[mode.route],
+                    fieldExample:
+                        family?.setupLevelLimits.containsKey(mode.route) == true
+                        ? _modeExamples[mode.route]
+                        : null,
+                  )
+                : null,
+            setupOnPlay: family?.setupOnPlay ?? false,
+            setupOnPlayRoutes: family?.setupOnPlayRoutes ?? const {},
+            showSetupShortcut: family?.showSetupShortcut ?? false,
+            setupState: widget.state,
+            setupLevelLimits: family?.setupLevelLimits ?? const {},
             quickParams: !(widget.modeHomes ||
                     group.any((mode) => _nativeModeRoutes.contains(mode.route)))
                 ? null
                 : (mode) => diogenModeByRoute.containsKey(mode.route)
                     ? const {}
                     : HubModeHome.quickParams(mode, widget.state),
-            options: group.map(_modeOption).toList(),
+            options: options,
             details: {
               for (final mode in group)
                 if (_modeDetails[mode.route] case final key?)
                   mode.route: L.t(key),
             },
+            previewAboveModes: previewAboveModes,
             examples: {
-              for (final mode in group)
-                mode.route: ?_modeExamples[mode.route],
+              for (final mode in options)
+                mode.route: ?(_modeExamples[mode.route] ??
+                    (previewAboveModes &&
+                            (family?.previewRoutes?.contains(mode.route) ?? true)
+                        ? HubModeFieldExample(
+                            key: ValueKey('hub-mode-board-${mode.route}'),
+                            route: mode.route,
+                            level: mode.level ?? 1,
+                            state: widget.state,
+                            icon: mode.icon,
+                          )
+                        : null)),
             },
           ),
         ),
@@ -1293,7 +1385,8 @@ class _HubScreenState extends State<HubScreen> {
               children: [
                 Text(c.name, style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: 12),
-                Text(_levelLabel(c)),
+                if (!StandaloneGameHomes.unranked.contains(c.route))
+                  Text(_levelLabel(c)),
                 _subtitle(c, Theme.of(ctx).colorScheme),
                 const SizedBox(height: 16),
                 FilledButton.icon(
@@ -1335,7 +1428,9 @@ class _HubScreenState extends State<HubScreen> {
         ? Icon(hubIcon(c.icon), size: 40)
         : Image.asset('assets/game_icons/$file', fit: BoxFit.contain);
     return Semantics(
-      label: group ? c.name : '${c.name}, $level',
+      label: group || StandaloneGameHomes.unranked.contains(c.route)
+          ? c.name
+          : '${c.name}, $level',
       button: true,
       child: Material(
         color: scheme.surfaceContainerLow,
@@ -1456,7 +1551,7 @@ class _HubScreenState extends State<HubScreen> {
                               ),
                               child: _subtitle(c, scheme),
                             ),
-                          if (!group)
+                          if (!group && !StandaloneGameHomes.unranked.contains(c.route))
                             Text(
                               level,
                               key: ValueKey('hub-level-${c.route}'),

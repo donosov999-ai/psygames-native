@@ -64,8 +64,31 @@ ThemeData applyUiTemplate(ThemeData base, UiTemplate template) {
   final blackContrast = (luminance + 0.05) / 0.05;
   final whiteContrast = 1.05 / (luminance + 0.05);
   final onAccent = blackContrast >= whiteContrast ? Colors.black : Colors.white;
-  final scheme = base.colorScheme.copyWith(
+  final game = GameColors.aurora(base.brightness);
+  Color tint(Color color) => Color.alphaBlend(
+    color.withValues(alpha: .16),
+    raised,
+  );
+  // Do not inherit Material's seed-derived roles (chips and sliders use e.g.
+  // secondaryContainer even without a direct color read in game code).
+  final scheme = ColorScheme(
+    brightness: base.brightness,
+    primary: accent,
     onPrimary: onAccent,
+    primaryContainer: tint(accent),
+    onPrimaryContainer: text,
+    secondary: game.selected,
+    onSecondary: game.onStrong,
+    secondaryContainer: tint(game.selected),
+    onSecondaryContainer: text,
+    tertiary: game.highlight,
+    onTertiary: game.onStrong,
+    tertiaryContainer: tint(game.highlight),
+    onTertiaryContainer: text,
+    error: game.wrong,
+    onError: game.onStrong,
+    errorContainer: game.wrongFill,
+    onErrorContainer: game.wrongInk,
     surface: surface,
     onSurface: text,
     onSurfaceVariant: secondaryText,
@@ -143,7 +166,7 @@ ThemeData applyUiTemplate(ThemeData base, UiTemplate template) {
       UiTemplateTheme(template),
       // Смысловые цвета игр «Авроры» (`game_colors.dart`). Игры, ещё не переведённые, их не видят:
       // `AuroraGameScope` рисует их в classic-теме без расширения, где `GameColors.of` = Classic.
-      GameColors.aurora(base.brightness),
+      game,
     ],
     colorScheme: scheme,
     scaffoldBackgroundColor: background,

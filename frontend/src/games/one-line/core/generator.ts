@@ -1,5 +1,6 @@
 /* psygames-one-line-generator · VER 6 · 17.09.2026 */
 import { AUTHORED_LEVELS, AUTHORED_LEVEL_COUNT, ONE_LINE_TRAINING_FIGURE, authoredLevel, type AuthoredLevel } from './authored';
+import illustratedLevels from './illustrated-levels.json';
 import { visualCrossingCount } from './geometry';
 import {
   createRng,
@@ -459,6 +460,18 @@ function addEdgeKinds(
   }
 
   return { vertices, edges, solution: { vertexIds, edgeIds } };
+}
+
+const PUBLISHED_ONE_LINE_LEVELS = 30;
+export const ONE_LINE_COURSE_LEVELS = PUBLISHED_ONE_LINE_LEVELS + illustratedLevels.length;
+
+/** Keep the exact published prefix; authored illustrations are additions. */
+export function generateOneLineCoursePuzzle(seed: string, requestedLevel: number): GeneratedOneLinePuzzle {
+  const level = Math.max(1, Math.floor(requestedLevel));
+  const illustration = illustratedLevels[level - PUBLISHED_ONE_LINE_LEVELS - 1];
+  return illustration
+    ? { ...(illustration as GeneratedOneLinePuzzle), seed: normalizeSeed(seed) }
+    : generateOneLinePuzzle(seed, level);
 }
 
 export function generateOneLinePuzzle(seed: string, requestedLevel: number): GeneratedOneLinePuzzle {

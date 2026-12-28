@@ -54,6 +54,8 @@ export interface GraphEdge {
   a: string;
   b: string;
   kind?: EdgeKind;
+  /** Quadratic Bézier control point in normalized board coordinates. */
+  control?: { x: number; y: number };
 }
 
 export interface OneLinePuzzle {

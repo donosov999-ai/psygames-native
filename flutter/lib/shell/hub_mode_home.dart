@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../games/goods_sort/challenges.dart';
 import '../games/goods_sort/model.dart' show GoodsLevelSet;
 import '../games/goods_sort/sets.dart';
 import '../games/goods_sort/setup_preview.dart';
@@ -12,6 +13,8 @@ import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
 import '../games/puzzles/one_map.dart';
 import '../games/puzzles/setup_preview.dart';
+import '../games/puzzles/shikaku.dart';
+import '../games/puzzles/shikaku_board.dart';
 import '../games/puzzles/size_ladder.dart';
 import '../games/puzzles/step_title.dart';
 import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
@@ -37,10 +40,18 @@ import 'tab_chrome.dart';
 /// A read-only entry screen. It never creates the underlying game widget,
 /// changes ladders, or starts a timer until the user presses Start.
 class HubModeHome extends StatefulWidget {
-  const HubModeHome({super.key, required this.mode, required this.state});
+  const HubModeHome({
+    super.key,
+    required this.mode,
+    required this.state,
+    this.levelLimit,
+    this.fieldExample,
+  });
 
   final HubModeOption mode;
   final SharedState state;
+  final int? levelLimit;
+  final Widget? fieldExample;
 
   static Map<String, String> quickParams(
     HubModeOption mode,
@@ -66,9 +77,51 @@ class _HubModeHomeState extends State<HubModeHome> {
   bool? _puzzleDirections;
   String? _goodsSet;
   late final _route = Uri.parse(_mode.route);
+  Future<HubSetupField?> _loadPreview() async =>
+      await loadHubSetupField(_mode.route, state: widget.state) ??
+      (_route.hasQuery ? await loadHubSetupField(_route.path) : null);
   bool get _hasSpatialFree => _route.path == '/games/spatial-lab';
   bool get _hasKidsInput => _route.path == '/games/kids-sort';
-  bool get _hasGoodsSet => _route.path == '/games/goods-sort';
+  bool get _hasGoodsSet => _route.path == goodsClassicRoute;
+  bool get _isGoodsDaily => _route.path == goodsDailyRoute;
+  bool get _isGoodsWorkshop => _route.path == goodsWorkshopRoute;
+  late final _goodsProgress = GoodsChallengeProgress(widget.state);
+  late final _workshop = goodsWorkshop();
+  GoodsChallenge? _todayOrder;
+  GoodsChallenge? _yesterdayOrder;
+  bool _orderLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isGoodsDaily) _loadTodayOrder();
+  }
+
+  Future<void> _loadTodayOrder() async {
+    try {
+      final bank = await GoodsDailyBank.load();
+      if (!mounted) return;
+      final now = DateTime.now();
+      final previous = bank.onPreviousDay(now);
+      setState(() {
+        _todayOrder = bank.on(now);
+        if (previous != null && _goodsProgress.draft(previous).peek() != null) {
+          _yesterdayOrder = previous;
+        }
+      });
+    } catch (_) {
+      // Leave Start disabled if the bundled schedule cannot be read.
+    } finally {
+      if (mounted) setState(() => _orderLoading = false);
+    }
+  }
+
+  bool get _canStart => !_starting && (!_isGoodsDaily || _todayOrder != null);
+
+  String get _startLabel =>
+      _todayOrder != null && _goodsProgress.draft(_todayOrder!).peek() != null
+      ? L.t('goodsResumeOrder')
+      : L.t('start');
   late final _goods = _loadGoods();
   final _goodsBanks = <({String file, double width}), Future<GoodsLevelSet>>{};
   late final _sharedRules = LevelRules.load();
@@ -77,13 +130,7 @@ class _HubModeHomeState extends State<HubModeHome> {
     try {
       final sets = await GoodsSets.load();
       final reached = (await _progress)?.best ?? 1;
-      final remembered = widget.state.get(goodsSetKey(widget.state));
-      final current =
-          remembered != null &&
-              sets.sets.any((set) => set.key == remembered) &&
-              sets.available(remembered, reached)
-          ? remembered
-          : sets.defaultFor(widget.state.activeProfile, reached);
+      final current = sets.selectedFor(widget.state, reached);
       return (sets: sets, reached: reached, current: current);
     } catch (_) {
       // The game will use its own fallback and report asset errors on launch.
@@ -104,7 +151,13 @@ class _HubModeHomeState extends State<HubModeHome> {
   >
   _load() async {
     final levelKey = _mode.levelKey;
-    if (levelKey == null) return null;
+    if (levelKey == null) {
+      if (!StandaloneGameHomes.unranked.contains(_mode.route)) return null;
+      final preview = await _loadPreview();
+      if (preview == null) return null;
+      return (current: 1, best: 1, last: 1, stars: <int, int>{},
+        steps: <PuzzleStep>[], directions: null, preview: preview);
+    }
     final puzzle = StandaloneGameHomes.puzzleMode(_mode.route);
     final map = await loadPuzzleOneMap(puzzle);
     final one = map.isEmpty
@@ -120,7 +173,9 @@ class _HubModeHomeState extends State<HubModeHome> {
     DirectionControlsPreference? directions;
     HubSetupField? preview;
     var last = math.min(999, best + 4);
-    if (_hasSpatialFree) {
+    if (_isGoodsWorkshop) {
+      last = _workshop.length;
+    } else if (_hasSpatialFree) {
       last = 50;
     } else if (_route.path == '/games/traffic-jam') {
       last = best;
@@ -173,10 +228,11 @@ class _HubModeHomeState extends State<HubModeHome> {
       }
     } else {
       try {
-        preview = await loadHubSetupField(_route.path);
-        last = preview?.lastLevel ?? last;
+        preview = await _loadPreview();
+        last = preview?.lastLevel ?? widget.levelLimit ?? last;
       } catch (_) {
         // A missing bundled field must not remove the game's entrance.
+        last = widget.levelLimit ?? last;
       }
     }
     return (
@@ -192,8 +248,9 @@ class _HubModeHomeState extends State<HubModeHome> {
     );
   }
 
-  Future<void> _start() async {
-    if (_starting) return;
+  Future<void> _start([GoodsChallenge? order]) async {
+    if (!_canStart) return;
+    final orderDay = (order ?? _todayOrder)?.day;
     setState(() => _starting = true);
     try {
       if (_puzzleDirections case final visible?) {
@@ -217,6 +274,7 @@ class _HubModeHomeState extends State<HubModeHome> {
       tab: null,
       params: {
         'auto': '1',
+        if (orderDay != null) 'goodsDay': orderDay.toIso8601String().split('T').first,
         if (_spatialFree) 'spatialFree': '1',
         if (!_spatialFree && _selectedLevel != null)
           'menuReplayLevel': '$_selectedLevel',
@@ -224,13 +282,50 @@ class _HubModeHomeState extends State<HubModeHome> {
     ));
   }
 
+  Widget _goodsChallengePreview(GoodsChallenge challenge) => GameSetupPreview(
+    key: ValueKey('hub-field-${_route.path}-${challenge.level.level}'),
+    art: null,
+    fallback: IgnorePointer(
+      child: GoodsSetupField(
+        level: challenge.level,
+        profile: widget.state.activeProfile,
+      ),
+    ),
+  );
+
+  Widget _dailyOrderPreview() {
+    final order = _todayOrder;
+    if (order == null) {
+      return _orderLoading
+          ? const Center(child: CircularProgressIndicator())
+          : Text(L.t('goodsModesUnavailable'));
+    }
+    final yesterday = _yesterdayOrder;
+    return Column(
+      children: [
+        Text('${L.t('today')} · ${order.title}'),
+        const SizedBox(height: 8),
+        _goodsChallengePreview(order),
+        if (yesterday != null)
+          OutlinedButton.icon(
+            key: const Key('goods-resume-yesterday'),
+            onPressed: _starting ? null : () => _start(yesterday),
+            icon: const Icon(Icons.history),
+            label: Text('${L.t('goodsResumeOrder')} · ${yesterday.title}'),
+          ),
+      ],
+    );
+  }
+
   Widget _preview(BuildContext context) {
+    if (_isGoodsDaily) return _dailyOrderPreview();
     final art = _mode.art;
     final fallback = Icon(_mode.icon, size: 56);
+    final example = widget.fieldExample;
     final cover = GameSetupPreview(
       key: const Key('hub-mode-home-preview'),
-      art: art,
-      fallback: fallback,
+      art: example == null ? art : null,
+      fallback: example == null ? fallback : IgnorePointer(child: example),
     );
     final puzzle = StandaloneGameHomes.puzzleMode(_mode.route);
     return FutureBuilder(
@@ -240,6 +335,7 @@ class _HubModeHomeState extends State<HubModeHome> {
         if (progress == null) return cover;
         final level = (_selectedLevel ?? progress.current).clamp(1, progress.last);
         if (_hasGoodsSet) return _goodsPreview(level, cover);
+        if (_isGoodsWorkshop) return _goodsChallengePreview(_workshop[level - 1]);
         if (progress.preview case final preview?) {
           return GameSetupPreview(
             key: ValueKey('hub-field-${_route.path}-$level'),
@@ -250,11 +346,22 @@ class _HubModeHomeState extends State<HubModeHome> {
         if (puzzle == null || progress.steps.isEmpty) return cover;
         final mode = PuzzleModes.all[puzzle];
         if (mode == null) return cover;
+        final step = progress.steps[level - 1];
+        if (step is ShikakuStep) {
+          return GameSetupPreview(
+            key: ValueKey('hub-field-${step.puzzle.id}'),
+            art: null,
+            fallback: ShikakuBoardView(
+              round: ShikakuRound(step.puzzle),
+              showCaption: false,
+            ),
+          );
+        }
         return PuzzleSetupPreview(
           key: ValueKey(puzzle),
           mode: puzzle,
           engineName: mode.engineName,
-          params: progress.steps[level - 1].previewKey,
+          params: step.previewKey,
           art: art,
           fallback: fallback,
         );
@@ -364,6 +471,13 @@ class _HubModeHomeState extends State<HubModeHome> {
       final level = _selectedLevel ?? progress.data?.current;
       final key = _mode.levelKey;
       if (level == null || key == null) return const SizedBox.shrink();
+      if (_isGoodsWorkshop) {
+        final exercise = _workshop[level - 1];
+        return ListTile(
+          title: Text(goodsSkillName(exercise.skill!)),
+          subtitle: Text(goodsSkillTip(exercise.skill!)),
+        );
+      }
       final steps = progress.data?.steps ?? const <PuzzleStep>[];
       final puzzleStep = level >= 1 && level <= steps.length
           ? steps[level - 1]
@@ -543,9 +657,9 @@ class _HubModeHomeState extends State<HubModeHome> {
                     : const BoxDecoration(),
                 child: FilledButton.icon(
                   key: const Key('hub-mode-home-start'),
-                  onPressed: _starting ? null : _start,
+                  onPressed: _canStart ? _start : null,
                   icon: const Icon(Icons.play_arrow),
-                  label: Text(L.t('start')),
+                  label: Text(_startLabel),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     backgroundColor: aurora ? Colors.transparent : null,
@@ -573,7 +687,8 @@ class _HubModeHomeState extends State<HubModeHome> {
           onRules: rules?.onPressed,
           startAction: GameStartAction(
             key: const Key('hub-mode-home-start'),
-            onTap: _starting ? null : _start,
+            onTap: _canStart ? _start : null,
+            label: _startLabel,
           ),
           // Переключатели (ListTile) рисуют отклик на ближайшем Material:
           // без прозрачной подложки поле оболочки его закрывает.

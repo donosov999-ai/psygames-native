@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/shikaku_course.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/shell/favorites.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -58,8 +59,13 @@ void main() {
       final regular = [
         for (final e in map) if (!e.size) e.level else ?e.twin,
       ];
-      expect(regular, [for (var i = 1; i <= main.length; i++) i], reason: mode);
-      final boards = [for (final e in map) (e.step.params, e.step.seed)];
+      final added = mode == 'Rectangles' ? shikakuCourse.length : 0;
+      expect(regular, [for (var i = 1; i <= main.length + added; i++) i], reason: mode);
+      if (added > 0) {
+        expect(map.skip(map.length - added).map((e) => e.step.templateKey),
+            shikakuCourse.map((board) => board.id));
+      }
+      final boards = [for (final e in map) (e.step.templateKey, e.step.seed)];
       expect(boards.toSet(), hasLength(boards.length), reason: mode);
       // Карта начинается с самого маленького поля.
       expect(map.first.size, isTrue, reason: mode);

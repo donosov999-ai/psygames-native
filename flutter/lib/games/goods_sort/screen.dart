@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/app_haptics.dart';
+import '../../shell/daily_calendar.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -19,6 +20,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'board.dart';
 import 'model.dart';
 import 'sets.dart';
@@ -27,6 +29,8 @@ import 'motion.dart';
 import 'feedback.dart';
 import 'first_triple.dart';
 import 'goal_strip.dart';
+import 'challenges.dart';
+import 'player_search.dart';
 
 /// «СОРТИРОВКА ТОВАРОВ» на общем каркасе — первый экран раздела на Flutter.
 ///
@@ -57,6 +61,8 @@ class GoodsSortScreen extends StatefulWidget {
     this.feedback,
     this.reviewAction,
     this.fixedTrailBoard = false,
+    this.daily = false,
+    this.workshop = false,
   });
 
   final SharedState state;
@@ -66,6 +72,8 @@ class GoodsSortScreen extends StatefulWidget {
 
   /// Use the same Mix board on every profile and viewport in a trail transit.
   final bool fixedTrailBoard;
+  final bool daily;
+  final bool workshop;
 
   @override
   State<GoodsSortScreen> createState() => _GoodsSortScreenState();
@@ -162,6 +170,16 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     _commitTimer = null;
   }
 
+  GoodsChallenge? _challenge;
+  late final _exercises = goodsWorkshop();
+  bool _challengeUnavailable = false;
+  late final _challengeProgress = GoodsChallengeProgress(widget.state);
+  late final _challengeTrail = TrailCheckpoint.current(
+    widget.state, host: GamePreset.str('ladderGame'),
+  );
+  Future<void> _challengeWrites = Future.value();
+  bool _assisted = false;
+
   GoodsLevelSet? _set;
   late LevelLadder _ladder;
 
@@ -220,7 +238,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   @override
   void initState() {
     super.initState();
-    watchAuthoredAttempt(widget.state);
+    if (!widget.daily && !widget.workshop) watchAuthoredAttempt(widget.state);
     _feedback = widget.feedback ?? GoodsFeedbackOptions();
     _activeEngine = _feedback.engine;
     _audio = GameEffectAudio(backend: _feedback.createBackend(), enabled: () => _soundEnabled,
@@ -230,13 +248,44 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     widget.state.writes.addListener(_preferencesChanged);
     if (!hasAuthoredAttempt) WidgetsBinding.instance.addObserver(this);
     _releaseHoldListener = onGameHold((_) => _syncEffects());
-    _ladder = LevelLadder(gameId: 'goods_sort', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: widget.workshop ? goodsWorkshopId
+          : widget.daily ? 'goods_sort_daily' : 'goods_sort',
+      store: SharedLevelStore(widget.state),
+      maxLevel: widget.workshop ? goodsWorkshopLength : widget.daily ? 1 : 999,
+    );
     _boot();
   }
 
   bool get _fixedTrailBoard => widget.fixedTrailBoard && GamePreset.isTransit;
 
   Future<void> _boot() async {
+    if (widget.daily) {
+      await _ladder.load();
+      final savedDay = _challengeTrail?.read()?['date'];
+      final selectedDay = DateTime.tryParse(
+        savedDay is String ? savedDay : GamePreset.params['goodsDay'] ?? '',
+      );
+      try {
+        final challenge = (await GoodsDailyBank.load()).on(selectedDay ?? currentPuzzleDay());
+        if (!mounted) return;
+        if (challenge == null) {
+          setState(() => _challengeUnavailable = true);
+          return;
+        }
+        setState(() => _openChallenge(challenge));
+      } catch (_) {
+        if (mounted) setState(() => _challengeUnavailable = true);
+      }
+      return;
+    }
+    if (widget.workshop) {
+      await _ladder.load();
+      if (mounted) {
+        setState(() => _openChallenge(_exercises[_ladder.level - 1]));
+      }
+      return;
+    }
     final sets = await GoodsSets.load();
     await _ladder.load();
     /*
@@ -273,6 +322,11 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       _start(set.byLevel(_ladder.level));
       _restoreAttempt();
     });
+  }
+
+
+  void _showChallengeError(String message) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// ВИТРИНА НАБОРОВ — лист снизу, а не экран перед игрой.
@@ -358,7 +412,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     _submitting = false;
     _winSettled = false;
     _countedWin = false;
-    _playedLevel = _ladder.level;
+    _playedLevel = _challenge == null ? _ladder.level : level.level;
+    _assisted = false;
     _level = level;
     _board = level.freshBoard();
     _obstacles = [...level.obstacles];
@@ -424,8 +479,13 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   };
 
   void _restoreAttempt() {
-    final saved = savedAuthoredAttempt;
+    final challenge = _challenge;
+    final saved = challenge == null
+        ? savedAuthoredAttempt
+        : _owned ? _challengeTrail?.read()
+        : _challengeProgress.draft(challenge).peek();
     if (saved == null) return;
+    if (_owned && challenge != null && saved['id'] != challenge.id) return;
     try {
       final s = _decodeGoods(saved['board']);
       final history = (saved['history'] as List).map(_decodeGoods).toList();
@@ -438,13 +498,75 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       _moves = s.moves;
       _score = s.score;
       _history.addAll(history);
+      if (challenge != null) {
+        _assisted = saved['assisted'] == true;
+        if (_assisted) LessonUsed.mark();
+        _won = _play.won;
+        if (_won) _scheduleCommit();
+      }
     } on Object {
-      clearAuthoredAttempt();
+      if (challenge != null) {
+        unawaited(_writeChallenge(() => _clearChallengeDraft(challenge)));
+      } else {
+        clearAuthoredAttempt();
+      }
     }
   }
 
+  Future<void> _writeChallenge(Future<void> Function() change) {
+    final pending = _challengeWrites.then((_) => change());
+    _challengeWrites = pending.catchError((Object error) {
+      debugPrint('Goods challenge write: $error');
+      if (mounted) _showChallengeError(L.t('goodsChallengeSaveError'));
+    });
+    return pending;
+  }
+
+  void _saveAttempt() {
+    final challenge = _challenge;
+    if (challenge == null) {
+      saveAuthoredAttempt();
+      return;
+    }
+    if (_board == null || _lost || _resultFuture != null) return;
+    final draft = _challengeProgress.draft(challenge);
+    final snapshot = {
+      'board': _encodeGoods(_Snapshot(_board!, _obstacles, _covered,
+          _frozenRow, _frozenType, _moves, _score, (from: 0, to: 0))),
+      'history': _history.map(_encodeGoods).toList(),
+      'assisted': _assisted,
+      'id': challenge.id,
+      if (challenge.day case final day?) 'date': day.toIso8601String(),
+    };
+    unawaited(_writeChallenge(() async {
+      if (_owned) {
+        await _challengeTrail?.save(snapshot);
+      } else {
+        await draft.save(snapshot);
+      }
+    }).catchError((Object _) {}));
+  }
+
+  Future<void> _clearChallengeDraft(GoodsChallenge challenge) async {
+    if (_owned) {
+      await _challengeTrail?.clear();
+    } else {
+      await _challengeProgress.draft(challenge).clear();
+    }
+  }
+
+  void _openChallenge(GoodsChallenge challenge) {
+    _challenge = challenge;
+    _start(challenge.level);
+    _restoreAttempt();
+  }
+
   void _restart() {
-    _ladder.restoreAttemptLevel(_playedLevel);
+    if (_challenge case final challenge?) {
+      unawaited(_writeChallenge(() => _clearChallengeDraft(challenge)).catchError((Object _) {}));
+    } else {
+      _ladder.restoreAttemptLevel(_playedLevel);
+    }
     setState(() => _start(_level!));
   }
 
@@ -458,13 +580,25 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     try {
       final counted = await _recordResult(true);
       if (!mounted || deal != _deal || !_won) return;
-      if (counted && !_owned && !_effectsHeld) {
-        _audio.emit(GameSound.victory, 'win:$deal');
+      if (counted && !_owned && !_effectsHeld && !_assisted) {
+        // Keep one victory cue on the same audio engine as the moves when
+        // that engine is configured. Ordinary builds can use the common cue.
+        final ownAudio = widget.feedback != null ||
+            _feedback.engine != GoodsAudioEngine.off;
+        if (ownAudio) _audio.emit(GameSound.victory, 'win:$deal');
+        _answerFeedback.victory(
+          sound: !ownAudio &&
+              widget.state.get('${SharedState.prefix}game_sfx_enabled') != 'false',
+          haptics: widget.feedback?.haptics ?? true,
+        );
       }
       setState(() {
         _winSettled = true;
         _countedWin = counted;
       });
+    } catch (_) {
+      if (_challenge == null) rethrow;
+      if (mounted && deal == _deal) _resultFuture = null;
     } finally {
       if (mounted && deal == _deal) setState(() => _submitting = false);
     }
@@ -473,6 +607,12 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   void _continue() {
     if (!_countedWin) {
       _restart();
+    } else if (widget.workshop) {
+      if (_playedLevel == goodsWorkshopLength) {
+        Navigator.of(context).pop();
+      } else {
+        setState(() => _openChallenge(_exercises[_ladder.level - 1]));
+      }
     } else {
       setState(() => _start(_set!.byLevel(_ladder.level)));
     }
@@ -483,6 +623,26 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     if (recorded != null) return recorded;
     clearAuthoredAttempt();
     _recordedLoss = !passed;
+    if (_challenge case final challenge?) {
+      final assisted = _assisted;
+      final moves = _moves;
+      var counted = passed;
+      return _resultFuture = _writeChallenge(() async {
+        if (widget.workshop || _owned) {
+          if (passed) {
+            counted = await _ladder.win(
+              score: _score,
+              stars: starsForMoves(moves, _level!.reference),
+            );
+          } else {
+            await _ladder.fail(score: _score, advance: false);
+          }
+        } else if (passed) {
+          await _challengeProgress.win(challenge, moves, assisted: assisted);
+        }
+        await _clearChallengeDraft(challenge);
+      }).then((_) => counted);
+    }
     final level = _level!;
     final details = <String, Object?>{'moves': _moves, 'moveLimit': level.moveLimit};
     // The warm-up's mode/difficulty labels remain owned by LevelLadder;
@@ -640,10 +800,11 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       _lost = true;
       // A failed warm-up/transit step is still completed. Keeping it only in
       // the toolbar left the host waiting forever and retry erased history.
-      unawaited(_recordResult(false));
+      final loss = _recordResult(false);
+      unawaited(_challenge == null ? loss : loss.catchError((Object _) => false));
     }
     if (!animated) landed();
-    saveAuthoredAttempt();
+    _saveAttempt();
   }
 
   // ⚠️ СОСЕДИ НИШИ ПЕРЕЕХАЛИ В `GoodsPlay.neighbours`: по ним снимается заслон,
@@ -669,7 +830,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       _lost = false;
       _reviewAfterLoss = _recordedLoss;
     });
-    saveAuthoredAttempt();
+    _saveAttempt();
   }
 
   Widget? _outcome() {
@@ -696,6 +857,32 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
         confirm: _submitting ? null : () => unawaited(_settleWin()),
       );
     }
+    if (_challenge case final challenge? when challenge.daily) {
+      final result = _challengeProgress.read(challenge);
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        layout: layout,
+        hideWhenCovered: true,
+        goalMet: _won,
+        announceLoss: !_won,
+        keepReviewControls: _undoable,
+        title: _won ? L.t('goodsChallengeComplete') : L.t('outOfMovesRetry'),
+        details: _won && challenge.skill != null ? Text(goodsSkillTip(challenge.skill!)) : null,
+        score: score,
+        awardStars: _won ? starsForMoves(_moves, _level!.reference) : null,
+        stats: [
+          if (result.best case final moves?)
+            GameResultStat(label: L.t('personalBest'), value: '$moves', icon: Icons.timer_outlined),
+          if (result.solo case final moves?)
+            GameResultStat(label: L.t('goodsUnaided'), value: '$moves', icon: Icons.verified_outlined),
+        ],
+        action: GameResultAction(label: L.t('retry'), icon: Icons.replay, onTap: _restart),
+        exit: GameResultAction(
+          label: L.t('back'),
+          icon: Icons.arrow_back,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ));
+    }
     return LevelResult.rankedRound(
       layout: layout,
       passed: _won,
@@ -706,8 +893,13 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       keepReviewControls: _undoable,
       score: score,
       next: _won ? _continue : _restart,
+      details: widget.workshop && _challenge != null
+          ? Text(goodsSkillTip(_challenge!.skill!))
+          : null,
       nextLabel: _won
-          ? (_countedWin ? null : L.t('retry'))
+          ? (_countedWin
+              ? (widget.workshop && _playedLevel == goodsWorkshopLength ? L.t('back') : null)
+              : L.t('retry'))
           : L.t('outOfMovesRetry'),
     );
   }
@@ -742,7 +934,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   /// (замер и список — `test/goods_solver_test.dart`).
   ///
   /// Заголовок один на экран и на разбор: вторая строка — второй долг подписей.
-  String get _title => L.t('goodsSort');
+  String get _title => _challenge?.modeName ?? L.t('goodsSort');
 
   /// Положение партии целиком — доска ПЛЮС препятствия и примёрзший ряд. Именно
   /// его видит решатель, иначе он проложил бы путь сквозь запертую нишу.
@@ -766,7 +958,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
   /// и ничего не ломает. Замер 24.09.2026: из пяти новых ключей разбора в
   /// словарь попал ровно один — тот, что зовётся через `L.t`; остальные четыре
   /// человек увидел бы как «teachGoodsWhyTriple» вместо объяснения.
-  String _why(GoodsPlay before, GoodsMove m, GoodsPlay after) {
+  String _why(GoodsPlay before, GoodsMove m, GoodsPlay after, {int? index}) {
     int goods(GoodsPlay p) => p.board.cells.fold<int>(0, (n, c) => n + c.length);
     if (goods(after) < goods(before)) return L.t('teachGoodsWhyTriple');
     // По доске ДО хода: полка со стрелкой после него уже подвезла на это место другое.
@@ -774,7 +966,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     // «К своему виду» — только когда сверху и правда свой: на мягком уровне и на
     // джокере путь кладёт товар и на чужой (запасной перебор, 07.10.2026).
     final dst = before.board.cells[m.to];
-    if (dst.isNotEmpty && dst.last == before.board.cells[m.from].last) return L.t('teachGoodsWhyStack');
+    final src = before.board.cells[m.from];
+    if (dst.isNotEmpty && dst.last == src[index ?? src.length - 1]) return L.t('teachGoodsWhyStack');
     return L.t('teachGoodsWhyRoom');
   }
 
@@ -782,11 +975,15 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     final level = _level;
     if (level == null || _board == null) return;
     final start = _play;
+    if (_challenge != null && !_won && !_lost) {
+      _assisted = true;
+      _saveAttempt();
+    }
     // 🔴 ПРОЙДЕННОЕ — РЕШАТЕЛЮ (задача 978b07b4). Без истории перебор начинает с
     // чистого листа, и второй разбор подряд открывался откатом хода, который
     // показал первый: человек сделал шаг — разбор велит вернуть, вернул — велит
     // снова. Почему так и что меряно — в шапке `solveStrict`.
-    final solve = solveStrict(
+    final solve = _challenge == null ? solveStrict(
       start,
       behind: [
         for (final s in _history)
@@ -796,15 +993,32 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
       // Человек ждёт разбора на нажатии: дольше — показываем правило, а не
       // зависаем (задача 747a6ece, замер — в шапке `solveStrict`).
       deadline: _lessonDeadline,
-    );
+    ) : null;
 
     // Первый шаг — само правило: без него путь выглядит набором перекладываний.
     final steps = <LessonStep>[
       LessonStep(text: L.t('teachGoodsTriple'), payload: start),
     ];
-    if (solve.solvable) {
+    if (_challenge case final challenge?) {
+      if (challenge.skill case final skill?) {
+        steps.first = LessonStep(text: goodsSkillTip(skill), payload: start);
+      }
+      final path = searchGoodsPlayerMoves(
+        start,
+        maxMoves: level.moveLimit > 0 ? (level.moveLimit - _moves).clamp(0, 16) : 16,
+        nodeBudget: 20000,
+        deadline: const Duration(milliseconds: 350),
+      ).path;
       var play = start;
-      for (final m in solve.path) {
+      for (final move in path) {
+        final next = play.move(move.from, move.index, move.to);
+        if (next == null) break;
+        steps.add(LessonStep(text: _why(play, (from: move.from, to: move.to), next, index: move.index), payload: next));
+        play = next;
+      }
+    } else if (solve?.solvable == true) {
+      var play = start;
+      for (final m in solve!.path) {
         final next = play.moveTopOf(m.from, m.to);
         // Договор нарушен — короткий разбор честнее ложного.
         if (next == null) break;
@@ -860,24 +1074,34 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     }
     final level = _level;
     final board = _board;
+    if (_challengeUnavailable) {
+      return GameShell(
+        title: L.t('goodsDailyOrder'),
+        allowPause: false,
+        field: (_, _) => Center(child: Text(L.t('goodsModesUnavailable'))),
+      );
+    }
     if (level == null || board == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final left = typesLeft(board);
     final progress = goalProgress(board.cells, level.goal, left: left);
     // Keep the sample separate from the real round and from preset launches.
-    final showStarter = _playedLevel == 1 && _ladder.best == 1 &&
+    final challenge = _challenge;
+    final showStarter = challenge == null && _playedLevel == 1 && _ladder.best == 1 &&
         !GamePreset.isWarmup && !GamePreset.isTransit;
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
-      levelRule: LevelRuleSpot(gameId: 'goods_sort', level: _playedLevel, state: widget.state, calm: _moves == 0),
+      levelRule: challenge == null
+          ? LevelRuleSpot(gameId: 'goods_sort', level: _playedLevel, state: widget.state, calm: _moves == 0)
+          : null,
       title: _title,
       onLesson: _board == null ? null : _openLesson,
       hud: [
         // Счётчик уровня при шаге зарядки скрыт: шаг лестницу не двигает
         // (правило каркаса), и число рядом с партией читалось бы как обещание
         // её засчитать. Так же сделано в вебе — `goods-sort.tsx:2994` и родня.
-        if (!GamePreset.isPreset)
+        if (!widget.daily && !GamePreset.isPreset)
           HudItem(label: L.t('level'), value: '$_playedLevel', icon: Icons.flag_outlined),
         HudItem(
           label: L.t('hud_moves'),
@@ -917,6 +1141,12 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
         return Column(
           children: [
             GoodsGoalStrip(goal: level.goal, text: _goalText(level), left: left),
+            if (challenge != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                child: Text(challenge.title,
+                    style: Theme.of(context).textTheme.titleSmall),
+              ),
             if (showStarter) TextButton.icon(
               key: const Key('goods-first-triple'),
               icon: const Icon(Icons.play_circle_outline),
@@ -943,7 +1173,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _undoable ? _undo : null),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
         // Витрина наборов — одним нажатием ИЗ ПАРТИИ, а не экраном перед игрой.
-        if (!_fixedTrailBoard) AuxAction(
+        if (challenge == null && !_fixedTrailBoard) AuxAction(
           key: const Key('goods-set-pick'),
           icon: Icons.shopping_basket_outlined,
           label: '${L.t('goodsSetsLabel')}: ${goodsSetTitle(_setKey, _sets)}',

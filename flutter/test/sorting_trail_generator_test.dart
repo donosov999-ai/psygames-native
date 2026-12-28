@@ -74,11 +74,17 @@ void main() {
       sha256.convert(utf8.encode(ids.take(590).join('\n'))).toString(),
       '5d79c9c246b7697869013fa9f0341388a288a2a68859a384683d08dc1ef0211c',
     );
-    // «Расстановка» подключена позже: её шаги после всех остальных гостей, перед Лондоном.
-    expect(ids.skip(ids.length - 26).take(20), [
+    final originalTail = [
       for (var level = 1; level <= 20; level++) 'sorting-native/v1/cake-place/$level',
-    ]);
-    expect(ids.skip(ids.length - 6), [for (var level = 26; level <= 31; level++) 'tower-london/$level']);
+      for (var level = 26; level <= 31; level++) 'tower-london/$level',
+      for (var level = 1; level <= 10; level++) 'block-puzzles-v1-$level',
+    ];
+    final additions = [
+      for (var level = 11; level <= 20; level++) 'block-puzzles-v2-$level',
+      for (var level = 1; level <= 10; level++) 'block-puzzles-rotate-$level',
+    ];
+    expect(ids.skip(ids.length - originalTail.length - additions.length),
+        [...originalTail, ...additions]);
 
     final passed = {for (final id in ids.take(400)) id: 3};
     expect(AuthoredTrailProgress.firstUnfinished(ids, passed), 400);

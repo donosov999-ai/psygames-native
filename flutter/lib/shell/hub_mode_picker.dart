@@ -1,14 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../games/puzzles/ladder.dart';
 import 'aurora_glass.dart';
 import 'aurora_scope.dart';
 import 'chrome_art.dart';
 import 'design_template.dart';
 import 'game_pet.dart';
-import 'game_shell.dart' show GameExit, GameHeaderBug;
+import 'game_rules.dart';
+import 'game_shell.dart'
+    show GameExit, GameHeaderBug, GameShell, GameStartAction;
 import 'l10n.dart';
+import 'level_access.dart';
+import 'level_map.dart';
+import 'setup_scroll.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
+import 'shared_level_store.dart';
+import 'shared_state.dart';
 
 typedef HubModeChoice = ({
   String route,
@@ -115,23 +125,22 @@ class GameModeList extends StatelessWidget {
                   subtitle: switch ((mode.level, details[mode.route])) {
                     (null, null || '') => null,
                     (final level, final detail) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (level != null)
-                            Text('${L.t('unitLevelShort')} $level'),
-                          if (detail case final text?
-                              when text.isNotEmpty)
-                            Text(
-                              text,
-                              key: ValueKey('hub-mode-detail-${mode.route}'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (level != null)
+                          Text('${L.t('unitLevelShort')} $level'),
+                        if (detail case final text? when text.isNotEmpty)
+                          Text(
+                            text,
+                            key: ValueKey('hub-mode-detail-${mode.route}'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
+                    ),
                   },
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -177,6 +186,12 @@ class HubModePicker extends StatefulWidget {
     this.quickParams,
     this.details = const {},
     this.examples = const {},
+    this.previewAboveModes = false,
+    this.setupOnPlay = false,
+    this.setupOnPlayRoutes = const {},
+    this.showSetupShortcut = false,
+    this.setupState,
+    this.setupLevelLimits = const {},
   });
 
   final String title;
@@ -193,8 +208,14 @@ class HubModePicker extends StatefulWidget {
   /// Строки «чем вариант отличается» в плитках списка (SDK-03).
   final Map<String, String> details;
 
-  /// Наглядный пример правила под списком у выбранного варианта (SDK-03).
+  /// Наглядное поле или пример правила для выбранного варианта (SDK-03).
   final Map<String, Widget> examples;
+  final bool previewAboveModes;
+  final bool setupOnPlay;
+  final Set<String> setupOnPlayRoutes;
+  final bool showSetupShortcut;
+  final SharedState? setupState;
+  final Map<String, int> setupLevelLimits;
 
   @override
   State<HubModePicker> createState() => _HubModePickerState();
@@ -205,6 +226,50 @@ class _HubModePickerState extends State<HubModePicker> {
     (mode) => mode.route == widget.initialRoute,
     orElse: () => widget.options.first,
   );
+  bool _setupOnPlay(HubModeOption mode) =>
+      widget.setupOnPlay || widget.setupOnPlayRoutes.contains(mode.route);
+  final _setupProgress = <String, Future<_ModeLevelProgress>>{};
+  final _selectedLevels = <String, int>{};
+
+  Future<_ModeLevelProgress> _readProgress(
+    HubModeOption option,
+    int last,
+  ) async {
+    final store = SharedLevelStore(widget.setupState!);
+    final key = option.levelKey;
+    if (key == null) {
+      return (current: 1, best: 1, last: 1, stars: const <int, int>{});
+    }
+    var current = await store.readInt('$key.level') ?? option.level ?? 1;
+    var best = await store.readInt('$key.best') ?? current;
+    final stars = {...await store.readStars(key)};
+    final puzzle = Uri.parse(option.route);
+    if (puzzle.path == '/games/puzzles') {
+      await PuzzleModes.load();
+      final mode = PuzzleModes.all[puzzle.queryParameters['mode']];
+      if (mode case final entry? when entry.steps.isNotEmpty) {
+        last = entry.steps.length;
+      }
+      if (mode?.legacyLevelKey case final legacy?) {
+        current = math.max(current, await store.readInt('$legacy.level') ?? 1);
+        best = math.max(best, await store.readInt('$legacy.best') ?? 1);
+        for (final MapEntry(key: level, value: earned)
+            in (await store.readStars(legacy)).entries) {
+          stars.update(
+            level,
+            (value) => math.max(value, earned),
+            ifAbsent: () => earned,
+          );
+        }
+      }
+    }
+    return (
+      current: current.clamp(1, last),
+      best: math.max(current, best).clamp(1, last),
+      last: last,
+      stars: stars,
+    );
+  }
 
   void _start(
     HubModeOption mode,
@@ -223,7 +288,9 @@ class _HubModePickerState extends State<HubModePicker> {
   }
 
   Future<void> _settings(HubModeOption mode) async {
-    if (widget.nativeSetupRoutes.contains(mode.route)) {
+    if (widget.nativeSetupRoutes.contains(mode.route) &&
+        (!widget.setupLevelLimits.containsKey(mode.route) ||
+            widget.openSetup == null)) {
       // Hand the unchanged route to the host without an auto-start preset.
       // The gear opens this mode, but doesn't move the checkmark in the picker.
       _start(mode, const {}, checkedRoute: _selected.route);
@@ -245,8 +312,106 @@ class _HubModePickerState extends State<HubModePicker> {
     resumeMode: null,
   ));
 
+  Widget _standardSetup(int last) {
+    final option = _selected;
+    final progress = _setupProgress.putIfAbsent(
+      option.route,
+      () => _readProgress(option, last),
+    );
+    return FutureBuilder<_ModeLevelProgress>(
+      key: ValueKey(option.route),
+      future: progress,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final selectedLevel = _selectedLevels[option.route];
+        final current = selectedLevel ?? data?.current ?? option.level ?? 1;
+        final example = widget.examples[option.route];
+        return GameShell(
+          title: widget.title,
+          allowPause: false,
+          allowFavorite: false,
+          levelMap: false,
+          onBack: () => Navigator.of(context).pop(),
+          onRules: option.description.isEmpty
+              ? null
+              : () => showGameRules(
+                  context,
+                  title: option.name,
+                  ruleText: option.description,
+                ),
+          startAction: GameStartAction(
+            key: const Key('hub-mode-play'),
+            announceRound: false,
+            onTap: data == null
+                ? null
+                : () => _start(option, {
+                    ...?widget.quickParams?.call(option),
+                    'auto': '1',
+                    if (selectedLevel != null)
+                      'menuReplayLevel': '$selectedLevel',
+                  }),
+          ),
+          field: (context, height) => Material(
+            type: MaterialType.transparency,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  children: [
+                    GameSetupPreview(
+                      key: const Key('hub-mode-preview'),
+                      art: example == null ? option.art : null,
+                      fallback: IgnorePointer(
+                        child: example ?? Icon(option.icon, size: 44),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (data != null)
+                      LevelSetupTrail(
+                        key: ValueKey('hub-family-trail-${option.route}'),
+                        current: current,
+                        best: data.best,
+                        last: LevelAccess.window(
+                          best: data.best,
+                          maxLevel: data.last,
+                          compact: true,
+                        ).last,
+                        stars: data.stars,
+                        onPick: (level) => setState(() {
+                          _selectedLevels[option.route] = level;
+                        }),
+                      )
+                    else
+                      const SizedBox(height: 120),
+                    const SizedBox(height: 16),
+                    GameModeList(
+                      options: widget.options,
+                      selectedRoute: option.route,
+                      onSelect: (mode) => setState(() => _selected = mode),
+                      settingsFor: (mode) =>
+                          widget.nativeSetupRoutes.contains(mode.route) ||
+                              widget.openSetup != null
+                          ? () => _settings(mode)
+                          : null,
+                      details: widget.details,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.setupState != null) {
+      final last = widget.setupLevelLimits[_selected.route];
+      if (last != null) return _standardSetup(last);
+    }
     final theme = Theme.of(context);
     final aurora = ChromeArt.aurora(context);
     final dark = theme.brightness == Brightness.dark;
@@ -259,6 +424,8 @@ class _HubModePickerState extends State<HubModePicker> {
       icon: const Icon(Icons.arrow_back),
       onPressed: () => Navigator.of(context).pop(),
     );
+    final example = widget.examples[_selected.route];
+    final setupOnPlay = _setupOnPlay(_selected);
     final content = Column(
       children: [
         if (aurora)
@@ -266,7 +433,10 @@ class _HubModePickerState extends State<HubModePicker> {
             route: '/games',
             title: widget.title,
             leading: back,
-            maxTitleLines: 1,
+            maxTitleLines:
+                widget.setupOnPlay || widget.setupOnPlayRoutes.isNotEmpty
+                ? 2
+                : 1,
             petKey: const Key('hub-mode-synapse'),
             trailingAction: bug ?? const SizedBox(width: 48),
             onOpen: _openTab,
@@ -279,13 +449,22 @@ class _HubModePickerState extends State<HubModePicker> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 children: [
+                  if (widget.previewAboveModes && example != null) ...[
+                    GameSetupPreview(
+                      key: const Key('hub-mode-preview'),
+                      art: null,
+                      fallback: IgnorePointer(child: example),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   GameModeList(
                     options: widget.options,
                     selectedRoute: _selected.route,
                     onSelect: (mode) => setState(() => _selected = mode),
                     settingsFor: (mode) =>
-                        widget.nativeSetupRoutes.contains(mode.route) ||
-                            widget.openSetup != null
+                        (widget.showSetupShortcut || !_setupOnPlay(mode)) &&
+                            (widget.nativeSetupRoutes.contains(mode.route) ||
+                                widget.openSetup != null)
                         ? () => _settings(mode)
                         : null,
                     details: widget.details,
@@ -299,8 +478,7 @@ class _HubModePickerState extends State<HubModePicker> {
                       key: const Key('hub-mode-description'),
                     ),
                   ],
-                  if (widget.examples[_selected.route]
-                      case final example?) ...[
+                  if (!widget.previewAboveModes && example != null) ...[
                     const SizedBox(height: 12),
                     example,
                   ],
@@ -330,12 +508,16 @@ class _HubModePickerState extends State<HubModePicker> {
                         ? AuroraGlass.palette(dark).onPrimary
                         : null,
                   ),
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(L.t('start')),
-                  onPressed: () => _start(
-                    _selected,
-                    widget.quickParams?.call(_selected) ?? const {},
+                  icon: Icon(
+                    setupOnPlay ? Icons.arrow_forward : Icons.play_arrow,
                   ),
+                  label: Text(L.t(setupOnPlay ? 'softEntryContinue' : 'start')),
+                  onPressed: setupOnPlay && widget.openSetup != null
+                      ? () => _settings(_selected)
+                      : () => _start(
+                          _selected,
+                          widget.quickParams?.call(_selected) ?? const {},
+                        ),
                 ),
               ),
             ),
@@ -390,3 +572,10 @@ class _HubModePickerState extends State<HubModePicker> {
     );
   }
 }
+
+typedef _ModeLevelProgress = ({
+  int current,
+  int best,
+  int last,
+  Map<int, int> stars,
+});

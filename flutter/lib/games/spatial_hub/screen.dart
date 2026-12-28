@@ -107,7 +107,7 @@ const spatialDiogenGames = <shared.HubCard>[
   ),
   shared.HubCard(
     route: fourWindsRoute,
-    icon: 'git-network',
+    icon: 'wind',
     nameKey: 'spatialFourWinds',
     descKey: 'spatialFourWindsRules',
     type: null,

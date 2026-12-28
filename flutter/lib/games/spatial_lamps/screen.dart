@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
@@ -77,7 +80,6 @@ class FourLampsField extends StatelessWidget {
     this.wait,
     this.inspect,
     this.assign,
-    this.check,
   });
 
   final LampPuzzle puzzle;
@@ -86,12 +88,15 @@ class FourLampsField extends StatelessWidget {
   final Set<int> highlight;
   final bool won, wrong;
   final ValueChanged<int>? toggle;
-  final VoidCallback? wait, inspect, check;
+  final VoidCallback? wait, inspect;
   final void Function(int lamp, int source)? assign;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
+    final glass = ChromePalette.of(
+      Theme.of(context).brightness == Brightness.dark,
+    );
     final readings = puzzle.observed;
     final playing = toggle != null;
     String stateLabel(bool on) =>
@@ -101,13 +106,9 @@ class FourLampsField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: highlight.contains(i)
-            ? colors.tertiaryContainer
-            : colors.surfaceContainerLow,
+        color: highlight.contains(i) ? colors.cellAlt : colors.cell,
         border: Border.all(
-          color: highlight.contains(i)
-              ? colors.tertiary
-              : colors.outlineVariant,
+          color: highlight.contains(i) ? colors.selected : colors.boardLine,
         ),
       ),
       child: child,
@@ -138,6 +139,12 @@ class FourLampsField extends StatelessWidget {
                               : Icons.power_off_outlined,
                         ),
                         label: Text('${i + 1} · ${stateLabel(puzzle.isOn(i))}'),
+                        labelStyle: TextStyle(color: colors.onCell),
+                        selectedColor: colors.cellAlt,
+                        backgroundColor: colors.cell,
+                        disabledColor: colors.cellAlt,
+                        checkmarkColor: colors.selected,
+                        side: BorderSide(color: colors.boardLine),
                         selected: puzzle.isOn(i),
                         onSelected: playing ? (_) => toggle!(i) : null,
                       ),
@@ -168,11 +175,11 @@ class FourLampsField extends StatelessWidget {
                   i,
                   Row(
                     children: [
-                      Icon(
-                        reading.on ? Icons.lightbulb : Icons.lightbulb_outline,
-                        color: reading.on
-                            ? colors.tertiary
-                            : colors.onSurfaceVariant,
+                      _ObservedBulb(
+                        key: ValueKey('lamps-bulb-$i'),
+                        reading: reading,
+                        glass: glass,
+                        colors: colors,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -206,8 +213,8 @@ class FourLampsField extends StatelessWidget {
                                               borderRadius:
                                                   BorderRadius.circular(2),
                                               color: step < reading.heat
-                                                  ? colors.tertiary
-                                                  : colors.outlineVariant,
+                                                  ? colors.highlight
+                                                  : colors.boardLine,
                                             ),
                                           ),
                                         ),
@@ -223,6 +230,7 @@ class FourLampsField extends StatelessWidget {
                         DropdownButton<int>(
                           key: ValueKey('lamps-match-$i'),
                           value: assignment[i],
+                          dropdownColor: colors.cell,
                           hint: const Text('—'),
                           items: [
                             for (var s = 0; s < 4; s++)
@@ -250,25 +258,83 @@ class FourLampsField extends StatelessWidget {
                   Text(L.t('spatialLampSolved'))
                 else if (!puzzle.canIdentify)
                   Text(L.t('spatialLampAmbiguous'))
-                else ...[
-                  if (wrong)
-                    Text(
+                else if (wrong)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
                       L.t('spatialLampMismatch'),
-                      style: TextStyle(color: colors.error),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.wrong),
                     ),
-                  FilledButton(
-                    onPressed: assignment.values.toSet().length == 4
-                        ? check
-                        : null,
-                    child: Text(L.t('check')),
                   ),
-                ],
             ],
           ],
         ),
       ),
     );
   }
+}
+
+class _ObservedBulb extends StatelessWidget {
+  const _ObservedBulb({
+    super.key,
+    required this.reading,
+    required this.glass,
+    required this.colors,
+  });
+  final LampReading reading;
+  final ChromePalette glass;
+  final GameColors colors;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(end: reading.on ? 1.0 : 0.0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+      builder: (context, light, _) {
+        final heat = reading.heat / 4;
+        return SizedBox.square(
+          dimension: 54,
+          child: Stack(
+            alignment: Alignment.center,
+            fit: StackFit.expand,
+            children: [
+              if (reading.on)
+                Opacity(
+                  opacity: light,
+                  child: DecoratedBox(
+                    key: const ValueKey('lamps-lit-halo'),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          glass.goldSoft.withValues(alpha: .92),
+                          glass.gold.withValues(alpha: .5 + heat * .2),
+                          glass.gold.withValues(alpha: 0),
+                        ],
+                        stops: const [0, .42, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              Icon(
+                reading.on ? Icons.lightbulb : Icons.lightbulb_outline,
+                size: 34,
+                color: reading.on
+                    ? Color.lerp(colors.notesInk, colors.highlight, light)
+                    : heat > 0
+                    ? colors.highlight
+                    : colors.notesInk,
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 NativeSpatialLesson _lampLesson() {
@@ -317,7 +383,11 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: 1,
   );
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   LampPuzzle _puzzle = LampPuzzle(const [2, 0, 3, 1]);
   bool _won = false;
   bool _wrong = false;
@@ -346,19 +416,24 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
     });
   }
 
-  Future<void> _submit() async {
-    if (_won || _completion.checking) return;
-    final matched = _puzzle.matches(_assignment);
+  Future<void> _assign(int lamp, int source) async {
+    if (_won || !_puzzle.canIdentify || _assignment[lamp] == source) return;
+    final next = {..._assignment, lamp: source};
+    final complete = next.values.toSet().length == 4;
+    final matched = complete && _puzzle.matches(next);
     setState(() {
+      _assignment[lamp] = source;
       _won = matched;
-      _wrong = !matched;
+      _wrong = complete && !matched;
     });
-    if (!matched) {
+    if (matched) {
+      await _completion.win(context);
+      if (mounted) setState(() {});
+    } else if (complete) {
       await _completion.rejectBoard();
-      return;
+    } else {
+      _completion.editAccepted();
     }
-    await _completion.win(context);
-    if (mounted) setState(() {});
   }
 
   void _edit(VoidCallback action) {
@@ -385,6 +460,11 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
   GameShell _game(BuildContext context) {
     return GameShell(
       title: L.t('spatialFourLamps'),
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialFourLamps'),
+        ruleKey: 'spatialFourLampsRules',
+      ),
       toolbar: _won ? _completion.guestResult(context) : null,
       field: (_, _) => FourLampsField(
         puzzle: _puzzle,
@@ -398,11 +478,7 @@ class _FourLampsScreenState extends State<FourLampsScreen> {
           _minutes++;
         }),
         inspect: () => _edit(_puzzle.inspect),
-        assign: (i, s) => _edit(() {
-          _assignment[i] = s;
-          _wrong = false;
-        }),
-        check: _submit,
+        assign: _assign,
       ),
       auxRow: AuxBar(
         children: [

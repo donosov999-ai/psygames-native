@@ -383,6 +383,7 @@ void main() {
       expect(result, findsOneWidget);
       expect(find.byKey(const Key('level-result-sparks')), findsNothing);
       expect(sound.sounds.where((s) => s == GameSound.victory), hasLength(1));
+      expect(vibration.where((h) => h == 'HapticFeedbackType.mediumImpact'), hasLength(1));
       // The result controller owns both the 1.65 s victory and the map walk.
       for (var i = 0; i < 10; i++) {
         await t.pump(const Duration(milliseconds: 600));

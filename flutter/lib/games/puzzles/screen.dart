@@ -18,6 +18,7 @@ import '../../shell/generator/ladder_pool.dart';
 import '../../shell/generator/shadow.dart';
 import '../../shell/generator/store.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
@@ -48,6 +49,9 @@ import 'ladder.dart';
 import 'map_boundaries/screen.dart';
 import 'one_map.dart';
 import 'same_game_goal.dart';
+import 'shikaku.dart';
+import 'shikaku_board.dart';
+import 'shikaku_legacy.dart';
 import 'size_ladder.dart';
 import 'soft_entry.dart';
 import 'soft_entry_demo.dart';
@@ -218,6 +222,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   final _attemptTime = GameAttemptTime();
   late final String _profile;
   ResumeStore? _resume;
+  ShikakuRound? _shikaku;
+  Future<void> _shikakuWrites = Future.value();
+  bool _shikakuSaveFailed = false;
   int? _lastSavedPos;
   bool _lastSavedLesson = false;
   bool _lastSavedSecond = false;
@@ -375,6 +382,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       await migrateLegacyLevel(_mode, levelStore);
     }
     _ladder = LevelLadder(
+      onEarnedVictoryCue: _mode.engineName == 'Rectangles' ? _feedback.victory : null,
       gameId: _progressKey,
       store: one ?? levelStore,
       maxLevel: _steps.length,
@@ -425,6 +433,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     ResumeStore store(String key) =>
         ResumeStore(widget.state, 'puzzles_native_$key', 1, profile: _profile);
     final entry = map.at(level);
+    if (entry.step case final ShikakuStep shape) {
+      _resume = store('${_mode.levelKey}_${shape.puzzle.id}');
+      _mapScope = shape.puzzle.id;
+      return;
+    }
     var scope = 'level:${entry.level}';
     var resume = store(map.trackKey(level));
     if (entry.twin case final twin? when resume.peek()?['scope'] != scope) {
@@ -503,7 +516,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
           return CustomPaint(
             size: Size(side, side),
             painter: PuzzlePainter(
-              frame: frame,
+              frame: puzzleStyledFrame(context, _mode.engineName, frame),
               sprites: _sprites,
               spriteStamps: puzzleSpriteStamps(frame, _mode.engineName),
               palette: _palette,
@@ -529,6 +542,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       widget.state.activeProfile == _profile ? _activeResume?.peek() : null;
 
   void _saveResume({bool forceClock = false}) {
+    if (_shikaku case final round?) {
+      if (forceClock && round.canUndo && !round.solved) {
+        unawaited(_saveShikaku().catchError((Object _) {}));
+      }
+      return;
+    }
     final engine = _engine;
     final resume = _activeResume;
     if (engine == null || resume == null ||
@@ -565,6 +584,92 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final resume = _activeResume;
     if (resume != null && _readResume()?['scope'] == _resumeScope) {
       unawaited(resume.clear().onError((Object _, StackTrace _) {}));
+    }
+  }
+
+  Future<void> _writeShikaku(Future<void> Function() write) {
+    final pending = _shikakuWrites.then((_) => write());
+    _shikakuWrites = pending.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return pending;
+  }
+
+  Future<void> _saveShikaku() {
+    final round = _shikaku, resume = _resume;
+    if (round == null || resume == null || widget.state.activeProfile != _profile) {
+      return Future.value();
+    }
+    final data = <String, Object?>{
+      'scope': round.puzzle.id,
+      'moves': round.toJson(),
+      'elapsedMs': _attemptTime.elapsedMs,
+      'second': _second,
+    };
+    return _writeShikaku(() => resume.save(data));
+  }
+
+  void _placeShikaku(ShikakuRect rect, bool erase) {
+    final round = _shikaku!;
+    if (widget.state.activeProfile != _profile || !round.apply(rect, erase: erase)) return;
+    setState(() => _won = round.solved);
+    if (_won) _attemptTime.stop();
+    unawaited(_commitShikaku());
+  }
+
+  Future<void> _commitShikaku() async {
+    final attempt = _eventId;
+    final won = _won;
+    try {
+      await _saveShikaku();
+      if (!mounted || attempt != _eventId || widget.state.activeProfile != _profile) return;
+      if (_shikakuSaveFailed) setState(() => _shikakuSaveFailed = false);
+      if (won && !_resultRecorded) {
+        _resultRecorded = true;
+        _finish(won: true);
+      }
+    } catch (_) {
+      if (mounted && attempt == _eventId) setState(() => _shikakuSaveFailed = true);
+    }
+  }
+
+  void _retryShikakuVictory() {
+    // The star write can fail after the active level has advanced.
+    _ladder.restoreAttemptLevel(_dealLevel);
+    setState(() {
+      _resultRecorded = false;
+      _shikakuSaveFailed = true;
+    });
+  }
+
+  Future<void> _restoreShikakuVictory(ResumeStore? resume) async {
+    final attempt = _eventId;
+    final stars = await _ladder.stars();
+    if (!mounted || _eventId != attempt || widget.state.activeProfile != _profile) return;
+    if (stars.containsKey(_dealLevel)) {
+      setState(() => _countedWin = true);
+      if (resume != null) await _writeShikaku(resume.clear);
+    } else {
+      await _commitShikaku();
+    }
+  }
+
+  void _dealShikaku(ShikakuPuzzle puzzle, Map<String, Object?>? saved) {
+    final time = saved?['elapsedMs'];
+    final restored = saved?['scope'] == puzzle.id && time is int && time >= 0
+        ? ShikakuRound.restore(puzzle, saved?['moves'])
+        : null;
+    final round = restored ?? ShikakuRound(puzzle);
+    _attemptTime.restart(elapsedMs: restored == null ? 0 : time as int);
+    if (round.solved) _attemptTime.stop();
+    setState(() {
+      _shikaku = round;
+      _won = round.solved;
+      _second = restored != null && saved?['second'] == true;
+      _failure = null;
+    });
+    if (round.solved) {
+      unawaited(_restoreShikakuVictory(_resume).catchError((Object _) {
+        if (mounted) setState(() => _shikakuSaveFailed = true);
+      }));
     }
   }
 
@@ -709,11 +814,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _goal = _goalOf(step.params);
     _bindResume(_dealLevel);
     _lastSavedPos = null;
-    if (!restore) _clearResume();
+    _shikaku = null;
+    _shikakuSaveFailed = false;
+    if (!restore && step is! ShikakuStep) _clearResume();
     // Подготовительные фазы не учат генератор исходов: это не партия человека.
     // Зачётная доска — обычная партия первой ступени, ей прежний учёт и нужен.
     final softScored = soft != null && _softPhase == soft.phases.length - 1;
-    _given = (soft == null || softScored) && at < _genPool.length
+    _given = step is! ShikakuStep && (soft == null || softScored) && at < _genPool.length
         ? _genPool[at]
         : null;
     _eventId = '$_progressKey-${DateTime.now().microsecondsSinceEpoch}';
@@ -722,6 +829,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       _shadow?.recordDeal(level: _dealLevel, given: _given!, pool: _genPool, mode: Leniency.normal);
     }
     final saved = restore ? _readResume() : null;
+    if (step is ShikakuStep) {
+      _introSource = null;
+      _pointer = null;
+      if (_resume case final resume? when !restore) {
+        unawaited(_writeShikaku(resume.clear).catchError((Object _) {}));
+      }
+      _dealShikaku(step.puzzle, saved);
+      return;
+    }
     final payload = saved?['snapshot'];
     final time = saved?['elapsedMs'];
     final garden = _gardenLevel;
@@ -891,7 +1007,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       unawaited(widget.state.set(_softEntry!.doneKey(_profile), '1'));
     }
     _attemptTime.stop();
-    _clearResume();
+    final shapeResume = _shikaku == null ? null : _resume;
+    if (_shikaku == null) _clearResume();
     // Шаг закрыт — дальше обычные ступени без фаз; сохранение фаз уже очищено.
     if (softWin) _softEntry = null;
     final timeSeconds = _attemptTime.seconds;
@@ -901,6 +1018,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       'level': _dealLevel,
       'mode': _mode.engineName,
       'solver_used': false,
+      if (_shikaku case final round?) 'board': round.puzzle.id,
       if (widget.fixedTask case final task?) 'trail_task': task.id,
     };
     final difficulty = '${_mode.engineName}-$_dealLevel';
@@ -922,8 +1040,19 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             await recordSudokuSourceVictory(widget.state, _profile, proof, result.stars);
           }
         },
-      ).then((counted) {
-        if (mounted && attempt == _eventId) setState(() => _countedWin = counted);
+      ).then((counted) async {
+        if (attempt != _eventId) return;
+        if (shapeResume != null && !counted) {
+          if (mounted) _retryShikakuVictory();
+          return;
+        }
+        if (mounted) setState(() => _countedWin = counted);
+        if (shapeResume != null) {
+          await _writeShikaku(shapeResume.clear).catchError((Object _) {});
+        }
+      }, onError: (Object error, StackTrace trace) {
+        if (shapeResume == null) Error.throwWithStackTrace(error, trace);
+        if (mounted && attempt == _eventId) _retryShikakuVictory();
       }));
     } else {
       unawaited(_ladder.fail(timeSeconds: timeSeconds, difficulty: difficulty, details: details));
@@ -1190,6 +1319,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   }
 
   void _undo() {
+    if (_shikaku case final round?) {
+      setState(round.undo);
+      unawaited(_commitShikaku());
+      return;
+    }
     final engine = _engine;
     if (engine == null) return;
     if (_lost && _resultRecorded) _reviewAfterLoss = true;
@@ -1231,7 +1365,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   void _solve() {
     final engine = _engine;
     if (engine == null || !_solutionAvailable || _won || _lost || _solverUsed) return;
-    final resume = widget.state.activeProfile == _profile ? _resume : null;
+    final resume = widget.state.activeProfile == _profile ? _activeResume : null;
     final before = resume == null ? null : engine.saveGame();
     final beforePos = engine.statePos;
     if (!engine.solve()) {
@@ -1252,7 +1386,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     // Keep standalone analysis history but don't send a workout completion or
     // a transit outcome. In those modes the user can still play this step.
     final launch = SessionLaunch.capture();
-    if (launch.isWarmup || launch.isTransit) return;
+    if (_softPrepActive || launch.isWarmup || launch.isTransit) return;
     unawaited(SessionReport.send(
       launch: launch,
       gameType: 'puzzles',
@@ -1302,6 +1436,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     // У фазы подготовки доска мельче первой ступени — показываем честный размер [_liveStep].
     final step = _liveStep ?? _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
     final softDemo = _softEntry != null && _softPhase == 0;
+    final shape = _shikaku;
     final region = _mode.engineName == 'Palisade'
         ? RegExp(r'^([0-9]+)x([0-9]+)n([0-9]+)$').firstMatch(step.params)
         : null;
@@ -1311,13 +1446,21 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final secondKey = _mode.touchSecondKey;
     final rotateUnderBoard = _mode.engineName == 'Twiddle' && secondKey != null;
     const rotationRowHeight = 56.0;
-    final surface = _surfaceColours(context);
+    final legacyRectangles = _mode.engineName == 'Rectangles' &&
+        widget.gardens == null && shape == null;
+    final artwork = legacyRectangles
+        ? tintLegacyRectangles(
+            _frame, gardensSurfaceColours(context),
+            dark: Theme.of(context).brightness == Brightness.dark,
+          )
+        : (frame: _frame, colours: _surfaceColours(context));
 
     Widget toolbar(bool shown) => _Toolbar(
           mode: _mode,
           params: step.params,
           reviewAfterLoss: _reviewAfterLoss,
           status: _status,
+          showRectangleArea: legacyRectangles,
           moved: (_engine?.statePos ?? 0) > _dealPos,
           palette: _palette,
           sprites: _sprites,
@@ -1373,6 +1516,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       ],
       field: (context, height) {
         if (_failure != null) return Center(child: Text(_failure!));
+        if (shape != null) {
+          return ShikakuBoardView(
+            key: ValueKey(_eventId),
+            round: shape,
+            erase: _second,
+            onMove: _won ? null : _placeShikaku,
+          );
+        }
         // Показ одного хода — учебный фрагмент 2×2, доска движка ещё не раздана.
         if (softDemo) {
           return SoftEntryDemoPanel(
@@ -1461,13 +1612,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
                         child: CustomPaint(
                           size: size,
                           painter: PuzzlePainter(
-                            frame: _frame,
+                            frame: puzzleStyledFrame(context, _mode.engineName, artwork.frame),
                             palette: _palette,
                             sprites: _sprites,
                             spriteStamps: _spriteStamps,
                             slideArt: _slideArt,
                             sokobanArt: _sokobanArt,
-                            surfaceColours: surface,
+                            surfaceColours: artwork.colours,
                             numberedTileMode: _numberedTileMode,
                             numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
                             engineSize: _size,
@@ -1556,10 +1707,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
             label: L.t('diogenUiPuzzlesOtherModes'),
             onPressed: () => DominoSumsScreen.choose(context),
           ),
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _won ? null : _undo),
+        AuxAction(
+          key: const Key('puzzle-undo'),
+          icon: Icons.undo, label: L.t('btn_undo'),
+          onPressed: _won || shape?.canUndo == false ? null : _undo,
+        ),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _deal),
         // «Крупнее» — где клетка мельче пальца (или доска уже увеличена). Щипок работает везде.
-        if (_zoom.zoomed || _smallCells(step))
+        if (shape == null && (_zoom.zoomed || _smallCells(step)))
           AuxAction(
             key: const Key('puzzle-zoom'),
             icon: _zoom.zoomed ? Icons.zoom_out_map : Icons.zoom_in,
@@ -1585,23 +1740,29 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         if (secondKey != null && !rotateUnderBoard)
           AuxAction(
             key: const Key('puzzle-second-action'),
-            icon: _pencilNotes ? Icons.edit_outlined : Icons.swap_horiz,
+            icon: shape != null ? Icons.backspace_outlined :
+                _pencilNotes ? Icons.edit_outlined :
+                isPuzzleLoop(_mode.engineName) ? Icons.close : Icons.swap_horiz,
             label: L.t(PuzzlesScreen.auxSecondLabelKey(_mode)!),
             active: _second,
             onPressed: _won ? null : () => setState(() => _second = !_second),
           ),
-        // Показ решения и разбор — только на зачётной доске: на подготовке
-        // они снимали бы с человека самостоятельность без всякого исхода.
-        if (_solutionAvailable && !_softPrepActive)
+        // Loopy and Pearl also allow a non-scoring solution preview on their
+        // small training board. The demo phase still has no game actions.
+        if (_solutionAvailable && (!_softPrepActive || isPuzzleLoop(_mode.engineName)))
           AuxAction(
             key: const Key('puzzle-show-solution'),
             icon: Icons.lightbulb_outline,
             label: L.t('puzzleShowSolution'),
-            tint: const Color(0xFFB45309),
+            tint: GameColors.of(context).hint,
             onPressed: _won || _lost || _solverUsed ? null : _solve,
           ),
       ]),
-      toolbar: softDemo
+      toolbar: shape != null && _shikakuSaveFailed
+          ? TextButton(onPressed: _commitShikaku, child: Text(L.t('diogenSaveError')))
+          : shape != null && !_won
+          ? null
+          : softDemo
           ? const SizedBox.shrink()
           : _solverUsed
               ? PuzzleSolutionRetry(onRetry: _deal)
@@ -1742,6 +1903,7 @@ class _Toolbar extends StatelessWidget {
     required this.reviewAfterLoss,
     required this.status,
     this.moved = true,
+    this.showRectangleArea = false,
     this.palette = const [],
     this.sprites = const {},
     required this.onDigit,
@@ -1760,6 +1922,7 @@ class _Toolbar extends StatelessWidget {
 
   /// На этой доске уже был ход — подсказка «тяни» больше не нужна.
   final bool moved;
+  final bool showRectangleArea;
 
   /// Палитра движка — клавиши «Нежити» рисуют чудовищ теми же цветами, что доска.
   final List<List<int>> palette;
@@ -1801,14 +1964,20 @@ class _Toolbar extends StatelessWidget {
       // без неё доска выглядит сломанной — жмёшь, и ничего.
       // Своя подпись тычка у режима, где общая «отмечает клетку» ничего не объясняет (`тычок`).
       final tap = mode.tapKey;
-      final idle = mode.dragOnly ? L.t('puzzleDragHint') : tap != null ? L.t(tap) : L.t('puzzleTapHint');
+      final idle = isPuzzleLoop(mode.engineName) ? '' :
+          mode.dragOnly ? L.t('puzzleDragHint') : tap != null ? L.t(tap) : L.t('puzzleTapHint');
       // 🔴 «Тяни» — до первого хода, даже если движок уже пишет статус. У «Клоцек» строка
       // всегда непустая («Moves: 0»), и подсказку не видел никто: жалоба d8d32a1a «блок не
       // перетаскивается, ничего не работает» — тычок у Slide хода не даёт по замыслу автора.
       final untouched = mode.dragOnly && !moved;
+      final area = showRectangleArea ? RegExp(r'^(\d+)x(\d+)').firstMatch(status) : null;
+      final label = area == null
+          ? (status.isEmpty || untouched ? idle : status)
+          : L.f('shikakuArea', {'n': '${int.parse(area[1]!) * int.parse(area[2]!)}'});
+      if (label.isEmpty) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        child: Text(status.isEmpty || untouched ? idle : status,
+        child: Text(label,
             textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
       );
     }

@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -31,11 +34,12 @@ enum SnakeMode {
     loop => L.t('spatialCountedLoop'),
   };
 
-  String get rules => switch (this) {
-    hidden => L.t('spatialHiddenSnakeRules'),
-    striped => L.t('spatialStripedSnakeRules'),
-    loop => L.t('spatialCountedLoopRules'),
+  String get ruleKey => switch (this) {
+    hidden => 'spatialHiddenSnakeRules',
+    striped => 'spatialStripedSnakeRules',
+    loop => 'spatialCountedLoopRules',
   };
+  String get rules => L.t(ruleKey);
 
   String get levelKey => switch (this) {
     hidden => hiddenSnakeKey,
@@ -602,6 +606,7 @@ class SnakeField extends StatelessWidget {
     required this.side,
     this.focus = const {},
     this.closable = false,
+    this.finished = false,
     this.onTap,
   });
   final SnakePuzzle puzzle;
@@ -609,11 +614,23 @@ class SnakeField extends StatelessWidget {
   final double side;
   final Set<int> focus;
   final bool closable;
+  final bool finished;
   final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final board = puzzle.board, theme = Theme.of(context).colorScheme;
+    final board = puzzle.board;
+    final colors = GamePlaySurface.boardOf(context);
+    final trail = GameColors.snakeTrail(Theme.of(context).brightness);
+    final stripe = Color.lerp(trail, colors.onCell, .38)!;
+    final striped = puzzle.mode == SnakeMode.striped;
+    final boardSize = Size(side * board.width, side * board.height);
+    Offset center(int cell) => Offset(
+      (cell % board.width + .5) * side,
+      (cell ~/ board.width + .5) * side,
+    );
+    const gap = 3.0;
+    if (side <= gap) return const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -636,62 +653,124 @@ class SnakeField extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: side * board.width,
-              height: side * board.height,
-              child: GridView.builder(
-                padding: EdgeInsets.zero,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: board.width,
-                  mainAxisSpacing: 2,
-                  crossAxisSpacing: 2,
-                ),
-                itemCount: board.width * board.height,
-                itemBuilder: (_, cell) {
-                  final order = path.indexOf(cell),
-                      clue = board.neighbors[cell];
-                  final active =
-                      closable && cell == path.first ||
-                      puzzle.canExtend(path, cell);
-                  final color = order >= 0
-                      ? puzzle.mode == SnakeMode.striped && order.isOdd
-                            ? theme.tertiaryContainer
-                            : theme.primaryContainer
-                      : clue == null
-                      ? theme.surfaceContainerHighest
-                      : theme.inverseSurface;
-                  return OutlinedButton(
-                    key: ValueKey('spatial-snake-$cell'),
-                    onPressed: active && onTap != null
-                        ? () => onTap!(cell)
-                        : null,
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      backgroundColor: order >= 0 ? color : theme.surface,
-                      disabledBackgroundColor: color,
-                      disabledForegroundColor: clue == null
-                          ? theme.onSurface
-                          : theme.onInverseSurface,
-                      side: focus.contains(cell)
-                          ? BorderSide(width: 2, color: theme.tertiary)
-                          : null,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+              width: boardSize.width,
+              height: boardSize.height,
+              child: Stack(
+                children: [
+                  for (var cell = 0; cell < board.width * board.height; cell++)
+                    Builder(
+                      builder: (_) {
+                        final order = path.indexOf(cell),
+                            clue = board.neighbors[cell];
+                        final active =
+                            closable && cell == path.firstOrNull ||
+                            puzzle.canExtend(path, cell);
+                        final color = order < 0
+                            ? (clue != null || !active
+                                  ? colors.cellAlt
+                                  : colors.cell)
+                            : Color.alphaBlend(
+                                (striped && order.isOdd ? stripe : trail)
+                                    .withValues(alpha: .25),
+                                colors.cell,
+                              );
+                        return Positioned.fromRect(
+                          rect: Rect.fromCenter(
+                            center: center(cell),
+                            width: side - gap,
+                            height: side - gap,
+                          ),
+                          child: Semantics(
+                            label: [
+                              if (order >= 0) '${order + 1}',
+                              '${cell ~/ board.width + 1}, ${cell % board.width + 1}',
+                            ].join(', '),
+                            child: OutlinedButton(
+                              key: ValueKey('spatial-snake-$cell'),
+                              onPressed: active && onTap != null
+                                  ? () => onTap!(cell)
+                                  : null,
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                backgroundColor: color,
+                                disabledBackgroundColor: color,
+                                foregroundColor: colors.onCell,
+                                disabledForegroundColor: colors.onCell,
+                                side: BorderSide(
+                                  width:
+                                      focus.contains(cell) ||
+                                          (closable && cell == path.firstOrNull)
+                                      ? 2
+                                      : 1,
+                                  color:
+                                      focus.contains(cell) ||
+                                          (closable && cell == path.firstOrNull)
+                                      ? colors.highlight
+                                      : active
+                                      ? colors.selected
+                                      : colors.boardLine,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: cell == board.end && order == -1
+                                  ? Icon(
+                                      Icons.flag_rounded,
+                                      size: side * .43,
+                                      color: colors.highlight,
+                                    )
+                                  : Text(
+                                      clue != null
+                                          ? '$clue'
+                                          : order < 0 && cell == board.middle
+                                          ? '${board.length ~/ 2 + 1}'
+                                          : '',
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  if (path.isNotEmpty)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          key: const ValueKey('spatial-snake-track'),
+                          painter: _SnakeTrack(
+                            [for (final cell in path) center(cell)],
+                            side,
+                            trail,
+                            striped ? stripe : trail,
+                            finished && puzzle.closed,
+                            colors.onStrong,
+                          ),
+                        ),
                       ),
                     ),
-                    child: cell == board.end && order == -1
-                        ? Icon(Icons.flag_rounded, size: side * .43)
-                        : Text(
-                            clue != null
-                                ? '$clue'
-                                : order >= 0
-                                ? '${order + 1}'
-                                : cell == board.middle
-                                ? '${board.length ~/ 2 + 1}'
-                                : '',
+                  for (final (i, cell) in path.indexed)
+                    Positioned.fromRect(
+                      rect: Rect.fromCenter(
+                        center: center(cell),
+                        width: side - gap,
+                        height: side - gap,
+                      ),
+                      child: ExcludeSemantics(
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                color: colors.onStrong,
+                                fontSize: (side * .21).clamp(8.0, 17.0),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
-                  );
-                },
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             if (!puzzle.hidden)
@@ -716,7 +795,72 @@ class SnakeField extends StatelessWidget {
   }
 }
 
-NativeSpatialLesson _snakeLesson(SnakeMode mode) {
+class _SnakeTrack extends CustomPainter {
+  const _SnakeTrack(
+    this.points,
+    this.side,
+    this.odd,
+    this.even,
+    this.closed,
+    this.ink,
+  );
+  final List<Offset> points;
+  final double side;
+  final Color odd, even, ink;
+  final bool closed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..strokeWidth = side * .26
+      ..strokeCap = StrokeCap.round;
+    final segments = closed ? points.length : points.length - 1;
+    for (var i = 0; i < segments; i++) {
+      final a = points[i], b = points[(i + 1) % points.length];
+      final mid = (a + b) / 2;
+      canvas.drawLine(a, mid, stroke..color = i.isEven ? odd : even);
+      canvas.drawLine(mid, b, stroke..color = i.isEven ? even : odd);
+      if (odd != even) {
+        final direction = (b - a) / side;
+        final bar = Offset(-direction.dy, direction.dx) * (side * .095);
+        canvas.drawLine(
+          mid - bar,
+          mid + bar,
+          Paint()
+            ..color = ink.withValues(alpha: .72)
+            ..strokeWidth = side * .034
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+    for (final (i, p) in points.indexed) {
+      canvas.drawCircle(p, side * .17, stroke..color = i.isEven ? odd : even);
+    }
+    if (closed || points.length < 2) return;
+    final head = points.last;
+    final advance = (head - points[points.length - 2]) / side;
+    final across = Offset(-advance.dy, advance.dx);
+    canvas.drawCircle(head + advance * (side * .10), side * .18, stroke);
+    for (final eye in [-1.0, 1.0]) {
+      canvas.drawCircle(
+        head + advance * (side * .19) + across * (side * .073 * eye),
+        side * .031,
+        Paint()..color = ink,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SnakeTrack oldDelegate) =>
+      oldDelegate.points != points ||
+      oldDelegate.side != side ||
+      oldDelegate.closed != closed ||
+      oldDelegate.odd != odd ||
+      oldDelegate.even != even ||
+      oldDelegate.ink != ink;
+}
+
+NativeSpatialLesson snakeLesson(SnakeMode mode) {
   const hidden = (
     width: 3,
     height: 3,
@@ -804,8 +948,13 @@ class _SnakeScreenState extends State<SnakeScreen> {
   final _path = <int>[];
   int? _index;
   bool _won = false;
+  bool _wrong = false;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   SnakePuzzle get _puzzle => SnakePuzzle(widget.mode, _boards[_index!]);
 
   @override
@@ -833,6 +982,7 @@ class _SnakeScreenState extends State<SnakeScreen> {
       _path.clear();
       if (!_puzzle.closed) _path.add(_puzzle.board.start);
       _won = false;
+      _wrong = false;
       _settled = false;
     });
   }
@@ -849,11 +999,20 @@ class _SnakeScreenState extends State<SnakeScreen> {
       if (!puzzle.canExtend(_path, cell)) return;
       setState(() {
         _path.add(cell);
-        _completion.editAccepted();
-        _won = !puzzle.closed && puzzle.solved(_path);
+        final complete = _path.length == puzzle.board.length;
+        final solved = complete && puzzle.solved(_path);
+        _wrong = complete && !solved;
+        _won = !puzzle.closed && solved;
       });
     }
-    if (!_won) return;
+    if (!_won) {
+      if (_wrong) {
+        await _completion.rejectBoard();
+      } else {
+        _completion.editAccepted();
+      }
+      return;
+    }
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
@@ -865,13 +1024,18 @@ class _SnakeScreenState extends State<SnakeScreen> {
     rule: widget.mode.rules,
     prepare: (level) => _start(level - 1),
     game: _game(context),
-    nativeLesson: () => _snakeLesson(widget.mode),
+    nativeLesson: () => snakeLesson(widget.mode),
   );
 
   GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
       title: widget.mode.title,
+      onRules: () => showGameRules(
+        context,
+        title: widget.mode.title,
+        ruleKey: widget.mode.ruleKey,
+      ),
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -919,6 +1083,7 @@ class _SnakeScreenState extends State<SnakeScreen> {
                     path: _path,
                     side: side,
                     closable: closable,
+                    finished: _won,
                     onTap: _won ? null : _step,
                   ),
                   const SizedBox(height: 6),
@@ -926,6 +1091,16 @@ class _SnakeScreenState extends State<SnakeScreen> {
                     '${L.t('level')} ${index + 1}/${_boards.length} · ${_path.length}/${board.length}',
                   ),
                   if (closable) Text(L.t('spatialSnakeClose')),
+                  if (_wrong)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        L.t('spatialPuzzleIncorrect'),
+                        style: TextStyle(
+                          color: GamePlaySurface.boardOf(context).wrong,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             );
@@ -941,7 +1116,10 @@ class _SnakeScreenState extends State<SnakeScreen> {
                   label: L.t('btn_undo'),
                   onPressed: _won || _path.length <= (_puzzle.closed ? 0 : 1)
                       ? null
-                      : () => setState(() => _path.removeLast()),
+                      : () => setState(() {
+                          _path.removeLast();
+                          _wrong = false;
+                        }),
                 ),
                 AuxAction(
                   inPause: true,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/goods_sort/challenges.dart';
 import 'package:psygames_flutter/games/sorting_hub/screen.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -52,7 +53,7 @@ void main() {
     });
   });
 
-  testWidgets('развилка показывает все восемь игр раздела с описаниями', (tester) async {
+  testWidgets('развилка показывает игры раздела, включая Блок-пазлы', (tester) async {
     final state = await SharedState.open();
     await _boot(tester, state);
     expect(find.text('Сортировка'), findsWidgets, reason: 'заголовок развилки');
@@ -61,7 +62,7 @@ void main() {
     // показаны: проверять их надо с прокруткой, иначе проба врёт про «нет».
     for (final name in [
       'Сортировка товаров', 'Пробирки', 'Сортировка шариков', 'Сортировка гаек',
-      'Торты', 'Пицца', 'Ханойская башня', 'Башня Лондона',
+      'Торты', 'Пицца', 'Блок-пазлы', 'Ханойская башня', 'Башня Лондона',
     ]) {
       await tester.scrollUntilVisible(find.text(name), 120, scrollable: find.byType(Scrollable).first);
       expect(find.text(name), findsOneWidget, reason: 'карточка «$name»');
@@ -73,11 +74,22 @@ void main() {
     // чтобы увидеть, где остановился.
     final state = await SharedState.open();
     await _boot(tester, state);
-    expect(find.text('ур. 7'), findsOneWidget, reason: 'уровень «Сортировки товаров» из памяти');
     expect(find.text('ур. 1'), findsWidgets, reason: 'у нетронутых игр — первый');
     await tester.scrollUntilVisible(find.text('Ханойская башня'), 120,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('ур. 12'), findsOneWidget, reason: 'и «Ханоя» — тоже из памяти');
+    final goods = find.byKey(const Key('hub-card-/games/goods-sort'));
+    await tester.scrollUntilVisible(goods, -120, scrollable: find.byType(Scrollable).first);
+    await tester.tap(goods);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('hub-mode-/games/goods-sort')),
+        matching: find.text('ур. 7'),
+      ),
+      findsOneWidget,
+      reason: 'уровень классики виден при выборе режима',
+    );
   });
 
   testWidgets('🔴 нажатие ВОЗВРАЩАЕТ МАРШРУТ наверх, а не открывает игру само', (tester) async {
@@ -158,6 +170,17 @@ void main() {
     expect(HybridApp.native.keys, containsAll(rankedHomes));
     for (final route in SortingHubScreen.homeRoutes) {
       expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
+      // Grouped entries have their own mode picker and native capture tests.
+      if ([
+        '/games/block-puzzles',
+        '/games/card-solitaire',
+        '/games/falling-blocks',
+        '/games/number-chains',
+        '/games/number-slide',
+      ].contains(route)) {
+        continue;
+      }
+
       final result = nav.currentState!.push<HubCardTap>(
         MaterialPageRoute(builder: (_) => SortingHubScreen(state: state)),
       );
@@ -176,6 +199,20 @@ void main() {
       await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(tile);
+      if (route == '/games/goods-sort') {
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('hub-mode-/games/goods-sort-daily')), findsOneWidget);
+        expect(find.byKey(const Key('hub-mode-/games/goods-sort-workshop')), findsOneWidget);
+        final sample = find.byKey(const Key('hub-mode-field-/games/goods-sort'));
+        for (var i = 0; i < 70 && sample.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 32));
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 12)));
+        }
+        expect(sample, findsOneWidget);
+        expect(tester.getBottomLeft(find.byKey(const Key('hub-mode-preview'))).dy,
+            lessThan(tester.getTopLeft(find.byKey(const Key('hub-mode-/games/goods-sort'))).dy));
+        await tester.tap(find.byKey(const Key('hub-mode-play')));
+      }
       final path = Uri.parse(route).path;
       final level = switch (path) {
         '/games/goods-sort' => 7,
@@ -214,7 +251,7 @@ void main() {
       await tester.pumpAndSettle();
       final launched = await result;
       expect(launched?.route, route);
-      expect(launched?.groupedMode, isFalse);
+      expect(launched?.groupedMode, route == '/games/goods-sort');
       expect(launched?.launchParams, {
         'auto': '1',
         if (route == '/games/hanoi') 'menuReplayLevel': '1',
@@ -223,6 +260,60 @@ void main() {
     expect(state.get('psygames_goods_sort_set___shared__'), 'food');
     expect(state.get('psygames_kids_sort_input___shared__'), 'tap');
     expect(state.get('psygames_hanoi_level___shared__'), '2');
+  });
+
+  testWidgets('daily home only offers today and an unfinished previous order', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = await SharedState.open();
+    final bank = await GoodsDailyBank.load();
+    final now = DateTime.now();
+    final previous = bank.onPreviousDay(now);
+    if (previous == null) return;
+    final progress = GoodsChallengeProgress(state);
+    await progress.draft(previous).save({'moves': 2});
+    await state.set('psygames_active_profile', 'kids');
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+    final launch = nav.currentState!.push<HubCardTap>(
+      MaterialPageRoute(builder: (_) => SortingHubScreen(state: state)),
+    );
+
+    Future<void> tapKey(String name) async {
+      final finder = find.byKey(Key(name));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 32));
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
+      await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(finder.hitTestable());
+      await tester.pumpAndSettle();
+    }
+
+    await tester.runAsync(() async {
+      for (var i = 0; i < 40 && find.byKey(const Key('hub-search')).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 32));
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+    });
+    final goods = find.byKey(const Key('hub-card-$goodsClassicRoute'));
+    if (goods.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(goods, 110, scrollable: find.byType(Scrollable).first);
+    }
+    await tapKey('hub-card-$goodsClassicRoute');
+    await tapKey('hub-mode-$goodsDailyRoute');
+    await tapKey('hub-mode-play');
+    expect(find.byType(LevelSetupTrail), findsNothing);
+    expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+    await tapKey('goods-resume-yesterday');
+    final result = await launch;
+    expect(result?.route, goodsDailyRoute);
+    expect(result?.launchParams['goodsDay'], previous.day!.toIso8601String().split('T').first);
+    expect(progress.draft(previous).peek(), {'moves': 2});
   });
 
   testWidgets('значок «перенесено» стоит только у перенесённых', (tester) async {

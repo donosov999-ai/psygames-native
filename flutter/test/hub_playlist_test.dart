@@ -250,6 +250,10 @@ void main() {
           final file = File(
             key == 'assets/hubs.json' ? '' : 'build/unit_test_assets/$key',
           );
+          // The platform returns null for optional assets not in the bundle.
+          if (key != 'assets/hubs.json' && !file.existsSync()) {
+            return null;
+          }
           return ByteData.sublistView(
             key == 'assets/hubs.json'
                 ? Uint8List.fromList(patched)

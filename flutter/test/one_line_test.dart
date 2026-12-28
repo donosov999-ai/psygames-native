@@ -9,8 +9,8 @@ void main() {
     set = OneLineLevelSet.fromJsonString(File('assets/levels/one_line.json').readAsStringSync());
   });
 
-  test('уровни выгружены: 30 штук', () {
-    expect(set.levels.length, 30);
+  test('уровни выгружены: 30 прежних и 100 новых', () {
+    expect(set.levels.length, 130);
     expect(set.byLevel(1).edges.isNotEmpty, true);
   });
 

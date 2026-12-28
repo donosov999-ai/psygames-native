@@ -1,0 +1,20 @@
+[
+  {"route":"/games/block-puzzles?mode=squares","parent":"/games/block-puzzles","icon":"grid","nameKey":"blockMode_squares","descKey":"blockRule_squares","levelKey":"block_puzzles_squares"},
+  {"route":"/games/block-puzzles?mode=challenge","parent":"/games/block-puzzles","icon":"grid","nameKey":"blockMode_challenge","descKey":"blockRule_challenge","levelKey":"block_puzzles_challenge"},
+  {"route":"/games/block-puzzles?mode=daily","parent":"/games/block-puzzles","icon":"calendar","nameKey":"blockMode_daily","descKey":"blockRule_daily","levelKey":"block_puzzles_daily"},
+  {"route":"/games/block-puzzles?mode=wide","parent":"/games/block-puzzles","icon":"grid","nameKey":"blockMode_wide","descKey":"blockRule_wide","levelKey":"block_puzzles_wide"},
+  {"route":"/games/block-puzzles?mode=rotate","parent":"/games/block-puzzles","icon":"grid","nameKey":"blockMode_rotate","descKey":"blockRule_rotate","levelKey":"block_puzzles_rotate"},
+  {"route":"/games/card-solitaire?mode=freecell","parent":"/games/card-solitaire","icon":"copy-outline","nameKey":"freecell","descKey":"freecellRules","levelKey":"freecell"},
+  {"route":"/games/falling-blocks?mode=sand","parent":"/games/falling-blocks","icon":"layers","nameKey":"fallMode_sand","descKey":"fallRule_sand","levelKey":"falling_blocks_sand"},
+  {"route":"/games/falling-blocks?mode=fruit","parent":"/games/falling-blocks","icon":"layers","nameKey":"fallMode_fruit","descKey":"fallRule_fruit","levelKey":"falling_blocks_fruit"},
+  {"route":"/games/number-chains?mode=easy","parent":"/games/number-chains","icon":"grid","nameKey":"easy","descKey":"numberChainsRule","levelKey":"number_chains_easy"},
+  {"route":"/games/number-chains?mode=hard","parent":"/games/number-chains","icon":"grid","nameKey":"hard","descKey":"numberChainsRule","levelKey":"number_chains_hard"},
+  {"route":"/games/number-slide?mode=easy","parent":"/games/number-slide","icon":"grid","nameKey":"easy","descKey":"numberSlideRule","levelKey":"number_slide_easy"},
+  {"route":"/games/number-slide?mode=hard","parent":"/games/number-slide","icon":"grid","nameKey":"hard","descKey":"numberSlideRule","levelKey":"number_slide_hard"},
+  {"route":"/games/dots-connect?mode=block-fill","parent":"/games/dots-connect","icon":"ellipse","nameKey":"dotsBlockFill","descKey":"dotsBlockFillRules","levelKey":"dots_block_fill"},
+  {"route":"/games/dots-connect?mode=multi-fill","parent":"/games/dots-connect","icon":"ellipse","nameKey":"dotsMultiFill","descKey":"dotsMultiFillRules","levelKey":"dots_multi_fill"},
+  {"route":"/games/submarines?duel=bot","parent":"/games/submarines","icon":"boat","nameKey":"seaDuelBot","descKey":"seaDuelRules","levelKey":"submarines_duel_bot"},
+  {"route":"/games/submarines?duel=friend","parent":"/games/submarines","icon":"boat","nameKey":"seaDuelFriend","descKey":"seaDuelRules","levelKey":"submarines_duel_friend"},
+  {"route":"/games/goods-sort-daily","parent":"/games/goods-sort","icon":"calendar","nameKey":"goodsDailyOrder","descKey":"goodsDailyOrder","levelKey":"goods_sort_daily"},
+  {"route":"/games/goods-sort-workshop","parent":"/games/goods-sort","icon":"basket","nameKey":"goodsWorkshop","descKey":"goodsWorkshop","levelKey":"goods_sort_workshop"}
+]

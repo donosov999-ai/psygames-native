@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,12 +39,10 @@ Future<void> boot(WidgetTester tester, SharedState state) async {
 Future<void> solve(WidgetTester tester) async {
   final board = tester.widget<OneLineBoard>(find.byType(OneLineBoard));
   final rect = tester.getRect(find.byType(OneLineBoard));
-  final side = math.min(rect.height, rect.width) - 40;
-  final origin =
-      rect.topLeft + Offset((rect.width - side) / 2, (rect.height - side) / 2);
+  final area = OneLineBoard.playArea(rect.size).shift(rect.topLeft);
   for (final id in board.level.solutionVertexIds) {
     final v = board.level.vertexById(id);
-    await tester.tapAt(origin + Offset(v.x * side, v.y * side));
+    await tester.tapAt(area.topLeft + Offset(v.x * area.width, v.y * area.height));
     await tester.pump();
   }
 }
@@ -96,6 +93,28 @@ void main() {
       expect(reports, hasLength(1));
     },
   );
+  for (final (previous, nextId) in [
+    (30, 'one-line:stencil:owl'),
+    (38, 'one-line:silhouette:cat-face'),
+  ]) {
+    testWidgets('winning level $previous opens the next collection', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_one_line_level___shared__': '$previous',
+      });
+      final state = await SharedState.open();
+      SessionReport.sink = (_) async {};
+      await boot(tester, state);
+      final field = find.byType(OneLineBoard);
+      expect(tester.widget<OneLineBoard>(field).level.level, previous);
+      await solve(tester);
+      await tester.pumpAndSettle();
+      expect(state.get('psygames_one_line_level___shared__'), '${previous + 1}');
+      await tester.tap(find.byKey(const Key('level-result-next')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<OneLineBoard>(field).level.id, nextId);
+    });
+  }
+
   for (final mode in ['ordinary', 'wu', 'transit']) {
       testWidgets(
         '$mode: Next waits for a saved outcome and never records it twice',

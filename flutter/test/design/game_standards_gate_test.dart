@@ -33,6 +33,33 @@ final _ownDigits = RegExp(
   r"Key\(\s*'[\w-]*(?:digit|number|num)s?-?\$(?!_)|TextInputType\.number",
 );
 
+/// Detect the common UI labels even in file parts without a GameShell.
+/// The runtime acceptance of the last move is tested separately per game.
+final _manualCheckLabel = RegExp(
+  r'''(?:\b(?:L|_?strings|_l10n)\??!?\.t\(\s*['"](?:check|btn_check|checkAnswer|checkSolution|verifySolution)['"]|\b(?:Text\(\s*|label:\s*)['"](?:Проверить|Проверить ответ|Проверить решение|Check|Check answer|Check solution)['"])''',
+  caseSensitive: false,
+);
+
+Iterable<String> _manualChecks(String path, String code) sync* {
+  var occurrence = 0;
+  for (final _ in _manualCheckLabel.allMatches(code)) {
+    yield '$path#${++occurrence}';
+  }
+}
+
+// Game files must not reach into Material for their own palette. This also
+// catches reads through a ThemeData variable, independent of the local name.
+final _materialPalette = RegExp(
+  r'\.\s*colorScheme\b|\bColorScheme\s*(?:\.|\()|\bcolorSchemeSeed\s*:',
+);
+
+Iterable<String> _materialUsages(String path, String code) sync* {
+  var occurrence = 0;
+  for (final _ in _materialPalette.allMatches(code)) {
+    yield '$path#${++occurrence}';
+  }
+}
+
 typedef _Rule = ({String why, bool Function(String code) broken});
 
 bool Function(String) _lacks(String pattern) =>
@@ -142,6 +169,8 @@ void main() {
   // кнопкой «Проверить», и ни один гейт этого не увидел. Смотрим файлы, а не только экраны.
   const ownDigits = 'свой ввод чисел';
   const checkButton = 'кнопка «Проверить» у чисел';
+  const manualCheck = 'ручная проверка готового ответа';
+  const materialPalette = 'прямая палитра Material';
   broken[ownDigits] = {
     for (final MapEntry(key: path, value: code) in sources.entries)
       if (path.startsWith('lib/games/') && path != _digitKeys && _ownDigits.hasMatch(code)) path,
@@ -150,8 +179,19 @@ void main() {
     for (final MapEntry(key: path, value: code) in sources.entries)
       if (path.startsWith('lib/games/') &&
           (_ownDigits.hasMatch(code) || code.contains('SudokuKeys(')) &&
-          RegExp(r"L\.t\('check'\)").hasMatch(code))
+          _manualCheckLabel.hasMatch(code))
         path,
+  };
+  // A legacy file may lose its button but must not gain a second one.
+  // Some legacy entries are actual response submission, not board validation.
+  // Their purpose needs review before moving or removing the action.
+  broken[manualCheck] = {
+    for (final MapEntry(key: path, value: code) in sources.entries)
+      if (path.startsWith('lib/games/')) ..._manualChecks(path, code),
+  };
+  broken[materialPalette] = {
+    for (final MapEntry(key: path, value: code) in sources.entries)
+      if (path.startsWith('lib/games/')) ..._materialUsages(path, code),
   };
   // Режим открывают по адресу, а не кнопкой из чужих настроек. Без адреса у него нет входа с
   // дорожкой уровней, урока, поиска и тропы, и гейты адресов его не видят: 27.12.2026 так пришли
@@ -195,6 +235,28 @@ void main() {
   }
 
   test('экраны найдены', () => expect(screens.length, greaterThan(90)));
+  test('ручная проверка находится без клавиатуры и в старом файле', () {
+    const path = 'lib/games/fixture/board.dart';
+    const board = '''
+FilledButton(onPressed: checkBoard, child: Text(L.t('check')));
+AuxAction(onPressed: checkBoard, label: L.t("checkSolution"));
+Text('Check answer');
+Key('проверить');
+Text(L.t('restart'));
+''';
+    expect(_manualChecks(path, board), ['$path#1', '$path#2', '$path#3']);
+  });
+  test('прямая палитра Material ловится и через алиас темы', () {
+    const path = 'lib/games/fixture/board.dart';
+    expect(_materialUsages(path, '''
+final a = Theme.of(context).colorScheme;
+final b = theme.colorScheme;
+final c = ColorScheme.fromSeed(seedColor: color);
+final d = ThemeData(colorSchemeSeed: color);
+final legal = GamePlaySurface.boardOf(context);
+final alsoLegal = GameColors.of(context);
+'''), ['$path#1', '$path#2', '$path#3', '$path#4']);
+  });
 
   for (final MapEntry(key: name, value: now) in broken.entries) {
     final why = name == trails
@@ -206,6 +268,12 @@ void main() {
         ? 'цифры вводятся своими кнопками или системной клавиатурой: взять SudokuKeys ($_digitKeys)'
         : name == checkButton
         ? 'ход проверяется сразу, верный последний ход сам даёт победу: кнопка «Проверить» не нужна'
+        : name == manualCheck
+        ? 'готовый ответ проверяется автоматически, без кнопки «Проверить»; '
+          'для реальной отправки или завершения попытки используй отдельное действие по смыслу'
+        : name == materialPalette
+        ? 'игра берёт цвета напрямую из Material: поле — GamePlaySurface, состояния — GameColors, '
+          'кнопки оболочки — общие компоненты; Classic выбирается в адаптерах'
         : name == ownLevels
         ? 'выбор уровня нарисован в игре: взять дорожку каркаса (LevelSetupTrail / HubModeHome)'
         : _rules[name]!.why;

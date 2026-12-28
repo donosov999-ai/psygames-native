@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -157,7 +160,11 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: flyBoards.length,
   );
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   int? _index;
   double _angle = 75;
   double? _length;
@@ -189,13 +196,26 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     });
   }
 
-  Future<void> _check(FlyBoard board) async {
+  Future<void> _answer({double? length, bool? attained}) async {
+    if (_won) return;
+    final nextLength = length ?? _length;
+    final nextAttained = attained ?? _attained;
+    if (nextLength == _length && nextAttained == _attained) return;
+    final complete = nextLength != null && nextAttained != null;
+    final solved =
+        complete && flyAnswer(flyBoards[_index!], nextLength, nextAttained);
     setState(() {
-      _won = flyAnswer(board, _length, _attained);
-      _wrong = !_won;
+      _length = nextLength;
+      _attained = nextAttained;
+      _won = solved;
+      _wrong = complete && !solved;
     });
     if (!_won) {
-      await _completion.rejectBoard();
+      if (complete) {
+        await _completion.rejectBoard();
+      } else {
+        _completion.editAccepted();
+      }
       return;
     }
     final next = await _completion.win(context);
@@ -205,14 +225,6 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     } else {
       setState(() => _settled = true);
     }
-  }
-
-  void _edit(VoidCallback edit) {
-    setState(() {
-      _wrong = false;
-      edit();
-    });
-    _completion.editAccepted();
   }
 
   @override
@@ -235,6 +247,11 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     final index = _index;
     return GameShell(
       title: L.t('spatialPolyhedronFly'),
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialPolyhedronFly'),
+        ruleKey: 'spatialPolyhedronFlyRules',
+      ),
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -252,7 +269,25 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
         final board = flyBoards[index];
         final angle = _angle * math.pi / 180;
         final run = flyAcross(board, angle);
-        final theme = Theme.of(context).colorScheme;
+        final colors = GamePlaySurface.boardOf(context);
+        ChoiceChip answerChip({
+          required String id,
+          required String label,
+          required bool selected,
+          required VoidCallback onPick,
+        }) => ChoiceChip(
+          key: ValueKey(id),
+          label: Text(label),
+          labelStyle: TextStyle(color: colors.onCell),
+          selected: selected,
+          backgroundColor: colors.cell,
+          selectedColor: colors.cellAlt,
+          checkmarkColor: colors.selected,
+          side: BorderSide(
+            color: selected ? colors.selected : colors.boardLine,
+          ),
+          onSelected: _won ? null : (_) => onPick(),
+        );
         return LayoutBuilder(
           builder: (context, constraints) => Center(
             child: SingleChildScrollView(
@@ -283,6 +318,9 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                     value: _angle,
                     min: 0,
                     max: 180,
+                    activeColor: colors.selected,
+                    inactiveColor: colors.boardLine,
+                    thumbColor: colors.selected,
                     label: '${_angle.toStringAsFixed(2)}°',
                     onChanged: _won
                         ? null
@@ -293,6 +331,11 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                     children: [
                       for (final delta in [-.1, .1])
                         OutlinedButton(
+                          key: ValueKey('spatial-fly-angle-$delta'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.selected,
+                            side: BorderSide(color: colors.boardLineStrong),
+                          ),
                           onPressed: _won
                               ? null
                               : () => setState(
@@ -301,6 +344,10 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                           child: Text(delta < 0 ? '−0.1°' : '+0.1°'),
                         ),
                       TextButton(
+                        key: const ValueKey('spatial-fly-limit'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.selected,
+                        ),
                         onPressed: _won
                             ? null
                             : () => setState(
@@ -311,65 +358,50 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                       ),
                     ],
                   ),
-                  Text(L.t('spatialFlyUpperBound')),
+                  const SizedBox(height: 6),
+                  Text(
+                    L.t('spatialFlyUpperBound'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   Wrap(
                     spacing: 5,
                     children: [
-                      for (final value in board.choices)
-                        ChoiceChip(
-                          label: Text(value.toStringAsFixed(3)),
+                      for (final (i, value) in board.choices.indexed)
+                        answerChip(
+                          id: 'spatial-fly-length-$i',
+                          label: value.toStringAsFixed(3),
                           selected: _length == value,
-                          onSelected: _won
-                              ? null
-                              : (_) {
-                                  if (_length != value) {
-                                    _edit(() => _length = value);
-                                  }
-                                },
+                          onPick: () => _answer(length: value),
                         ),
                     ],
                   ),
-                  Text(L.t('spatialFlyAttained')),
+                  Text(
+                    L.t('spatialFlyAttained'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   Wrap(
                     spacing: 5,
                     children: [
-                      ChoiceChip(
-                        label: Text(L.t('yes')),
-                        selected: _attained == true,
-                        onSelected: _won
-                            ? null
-                            : (_) {
-                                if (_attained != true) {
-                                  _edit(() => _attained = true);
-                                }
-                              },
-                      ),
-                      ChoiceChip(
-                        label: Text(L.t('no')),
-                        selected: _attained == false,
-                        onSelected: _won
-                            ? null
-                            : (_) {
-                                if (_attained != false) {
-                                  _edit(() => _attained = false);
-                                }
-                              },
-                      ),
+                      for (final value in [true, false])
+                        answerChip(
+                          id: 'spatial-fly-attained-$value',
+                          label: L.t(value ? 'yes' : 'no'),
+                          selected: _attained == value,
+                          onPick: () => _answer(attained: value),
+                        ),
                     ],
                   ),
                   if (_wrong)
-                    Text(
-                      L.t('spatialPuzzleIncorrect'),
-                      style: TextStyle(color: theme.error),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        L.t('spatialPuzzleIncorrect'),
+                        style: TextStyle(color: colors.wrong),
+                      ),
                     ),
-                  if (!_won)
-                    FilledButton(
-                      onPressed: _length == null || _attained == null
-                          ? null
-                          : () => _check(board),
-                      child: Text(L.t('check')),
-                    )
-                  else if (_settled)
+                  if (_won && _settled)
                     Text(
                       L.t('spatialFlyLimitExplanation'),
                       textAlign: TextAlign.center,
@@ -414,7 +446,7 @@ class PolyhedronFlyField extends StatelessWidget {
     children: [
       CustomPaint(
         size: size,
-        painter: _FlyNetPainter(run, angle, Theme.of(context).colorScheme),
+        painter: _FlyNetPainter(run, angle, GamePlaySurface.boardOf(context)),
       ),
       Text(
         '${(angle * 180 / math.pi).toStringAsFixed(2)}° · ${run.distance.toStringAsFixed(4)} m · '
@@ -453,12 +485,12 @@ class _FlyNetPainter extends CustomPainter {
   const _FlyNetPainter(this.run, this.angle, this.theme);
   final FlyRun run;
   final double angle;
-  final ColorScheme theme;
+  final GameColors theme;
 
   @override
   void paint(Canvas canvas, Size size) {
     final end = Offset(math.cos(angle), math.sin(angle)) * run.distance;
-    final points = [...run.unfolded.expand((face) => face), end];
+    final points = [...run.unfolded.expand((face) => face), Offset.zero, end];
     final minX = points.map((p) => p.dx).reduce(math.min);
     final maxX = points.map((p) => p.dx).reduce(math.max);
     final minY = points.map((p) => p.dy).reduce(math.min);
@@ -471,28 +503,69 @@ class _FlyNetPainter extends CustomPainter {
     Offset at(Offset p) =>
         Offset(size.width / 2, size.height / 2) + (p - center) * scale;
     final outline = Paint()
-      ..color = theme.outline
-      ..strokeWidth = 1
+      ..color = theme.boardLineStrong
+      ..strokeWidth = 1.25
       ..style = PaintingStyle.stroke;
     for (final (index, face) in run.unfolded.indexed) {
       final path = Path()..addPolygon(face.map(at).toList(), true);
       canvas.drawPath(
         path,
         Paint()
-          ..color = index == 0
-              ? theme.tertiaryContainer
-              : theme.primaryContainer,
+          ..color = Color.alphaBlend(
+            (index == 0 ? theme.highlight : theme.link).withValues(
+              alpha: index == 0
+                  ? .28
+                  : index.isEven
+                  ? .16
+                  : .08,
+            ),
+            theme.cell,
+          ),
       );
       canvas.drawPath(path, outline);
     }
-    final line = Paint()
-      ..color = theme.error
-      ..strokeWidth = 2.5;
-    canvas.drawLine(at(Offset.zero), at(end), line);
-    canvas.drawCircle(at(Offset.zero), 3, line);
-    canvas.drawCircle(at(end), 3, line);
+    final from = at(Offset.zero);
+    final to = at(end);
+    final ink = Paint()
+      ..color = theme.link
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(from, to, ink);
+    canvas.drawCircle(from, 4.3, ink);
+    canvas.drawCircle(from, 2.1, Paint()..color = theme.cell);
+    final stop = Paint()..color = theme.highlight;
+    if (run.vertex) {
+      canvas.drawPath(
+        Path()..addPolygon([
+          for (final delta in const [
+            Offset(0, -6),
+            Offset(6, 0),
+            Offset(0, 6),
+            Offset(-6, 0),
+          ])
+            to + delta,
+        ], true),
+        stop,
+      );
+    } else {
+      canvas.drawRect(Rect.fromCenter(center: to, width: 8, height: 8), stop);
+    }
+    if ((to - from).distance >= 25) {
+      final speed = (to - from) / (to - from).distance;
+      final across = Offset(-speed.dy, speed.dx);
+      final center = to - speed * 13;
+      for (final side in [-1, 1]) {
+        final wing = center - speed * 2 + across * (5.0 * side);
+        canvas.drawCircle(wing, 3.4, Paint()..color = theme.cell);
+        canvas.drawCircle(wing, 2.5, Paint()..color = theme.link);
+      }
+      canvas.drawCircle(center, 3.2, Paint()..color = theme.onCell);
+    }
   }
 
   @override
-  bool shouldRepaint(_FlyNetPainter oldDelegate) => true;
+  bool shouldRepaint(_FlyNetPainter oldDelegate) =>
+      oldDelegate.run != run ||
+      oldDelegate.angle != angle ||
+      oldDelegate.theme != theme;
 }

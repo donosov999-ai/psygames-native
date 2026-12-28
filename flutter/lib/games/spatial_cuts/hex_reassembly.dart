@@ -1,8 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -12,6 +16,7 @@ import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
+import 'cut_palette.dart';
 
 const hexReassemblyRoute = '/games/spatial-hex-reassembly';
 const hexReassemblyKey = 'spatial_hex_reassembly';
@@ -282,6 +287,34 @@ CutPolygon placeHexPiece(
   }).toList();
 }
 
+/// Look at every nearby vertex or edge alignment before using the closest
+/// one; a piece already on a straight edge can still slide along it to fit.
+Offset hexSnapShift(List<CutPolygon> placed, int selected) {
+  final vertices = [
+    ...regularHexagon,
+    for (final (i, polygon) in placed.indexed)
+      if (i != selected) ...polygon,
+  ];
+  final candidates = <Offset>{
+    for (final p in placed[selected]) ...[
+      for (final q in vertices)
+        if ((q - p).distance < .20) q - p,
+      if (nearestBoundary(regularHexagon, p) case final hit
+          when hit.distance < .20)
+        hit.point - p,
+    ],
+  }.toList()..sort((a, b) => a.distanceSquared.compareTo(b.distanceSquared));
+  for (final shift in candidates) {
+    if (fillsRegularHexagon([
+      for (final (i, polygon) in placed.indexed)
+        i == selected ? [for (final p in polygon) p + shift] : polygon,
+    ])) {
+      return shift;
+    }
+  }
+  return candidates.firstOrNull ?? Offset.zero;
+}
+
 Widget _hexPieceField(
   BuildContext context,
   List<CutPolygon> parts,
@@ -297,7 +330,7 @@ Widget _hexPieceField(
     assembly,
     selected,
     scale,
-    Theme.of(context).colorScheme,
+    GamePlaySurface.boardOf(context),
   ),
 );
 
@@ -360,7 +393,13 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
   bool _wrong = false;
   bool _won = false;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  Offset? _dragStart;
+  double? _angleStart;
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
 
   @override
   void initState() {
@@ -390,6 +429,8 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
       _angles.fillRange(0, 3, 0);
       _mirrors.fillRange(0, 3, false);
       _selected = 0;
+      _dragStart = null;
+      _angleStart = null;
       _wrong = _won = _settled = false;
     });
   }
@@ -425,43 +466,24 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
     });
   }
 
-  void _snap() {
-    final placed = _placed;
-    final possibilities = [
-      ...regularHexagon,
-      for (final (i, polygon) in placed.indexed)
-        if (i != _selected) ...polygon,
-    ];
-    var delta = Offset.zero;
-    var distance = .20;
-    for (final p in placed[_selected]) {
-      for (final q in possibilities) {
-        final candidate = q - p;
-        if (candidate.distance < distance) {
-          delta = candidate;
-          distance = candidate.distance;
-        }
-      }
-    }
-    // Authored straight reassemblies also align part vertices to hex edges.
-    for (final point in placed[_selected]) {
-      final boundary = nearestBoundary(regularHexagon, point);
-      if (boundary.distance < distance) {
-        delta = boundary.point - point;
-        distance = boundary.distance;
-      }
-    }
-    _shifts[_selected] += delta;
-  }
-
-  Future<void> _check() async {
+  Future<void> _commitPlacement({bool snap = false}) async {
+    if (_won || _parts.length != 3) return;
     setState(() {
+      if (snap) _shifts[_selected] += hexSnapShift(_placed, _selected);
       _won = fillsRegularHexagon(_placed);
-      _wrong = !_won;
     });
-    if (!_won) return;
+    if (!_won) {
+      _completion.editAccepted();
+      return;
+    }
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
+  }
+
+  void _cancelDrag() {
+    final start = _dragStart;
+    _dragStart = null;
+    if (start != null) setState(() => _shifts[_selected] = start);
   }
 
   @override
@@ -476,6 +498,11 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
 
   GameShell _game(BuildContext context) => GameShell(
     title: L.t('spatialHexReassembly'),
+    onRules: () => showGameRules(
+      context,
+      title: L.t('spatialHexReassembly'),
+      ruleKey: 'spatialHexReassemblyRules',
+    ),
     levelMap: SpatialCourse.personal,
     playLevel: SpatialCourse.personal
         ? (n) => SpatialCourse.play(
@@ -496,7 +523,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
         return const Center(child: CircularProgressIndicator());
       }
       final assembly = _parts.length == 3;
-      final theme = Theme.of(context).colorScheme;
+      final theme = GamePlaySurface.boardOf(context);
       return LayoutBuilder(
         builder: (context, box) {
           final scale = math.max(
@@ -518,31 +545,51 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
                         : L.t('spatialHexReassemblyRules'),
                     textAlign: TextAlign.center,
                   ),
-                  GestureDetector(
-                    key: const ValueKey('hex-reassembly-board'),
-                    onTapUp: !_won && !assembly
-                        ? (event) =>
-                              _tapCut((event.localPosition - center) / scale)
-                        : null,
-                    onPanUpdate: !_won && assembly
-                        ? (event) => setState(() {
-                            _shifts[_selected] += event.delta / scale;
-                            _wrong = false;
-                          })
-                        : null,
-                    onPanEnd: !_won && assembly ? (_) => setState(_snap) : null,
-                    child: _hexPieceField(
-                      context,
-                      field,
-                      [..._stroke],
-                      assembly,
-                      _selected,
-                      scale,
+                  Listener(
+                    // Flutter can end an accepted pan on pointer cancellation.
+                    // Restore the preview before the gesture recognizer settles.
+                    onPointerCancel: (_) => _cancelDrag(),
+                    child: GestureDetector(
+                      key: const ValueKey('hex-reassembly-board'),
+                      dragStartBehavior: DragStartBehavior.down,
+                      onTapUp: !_won && !assembly
+                          ? (event) =>
+                                _tapCut((event.localPosition - center) / scale)
+                          : null,
+                      onPanStart: !_won && assembly
+                          ? (_) => _dragStart = _shifts[_selected]
+                          : null,
+                      onPanUpdate: !_won && assembly
+                          ? (event) => setState(() {
+                              _shifts[_selected] += event.delta / scale;
+                              _wrong = false;
+                            })
+                          : null,
+                      onPanEnd: !_won && assembly
+                          ? (_) {
+                              final moved =
+                                  _dragStart != null &&
+                                  _shifts[_selected] != _dragStart;
+                              _dragStart = null;
+                              if (moved) _commitPlacement(snap: true);
+                            }
+                          : null,
+                      onPanCancel: !_won && assembly ? _cancelDrag : null,
+                      child: _hexPieceField(
+                        context,
+                        field,
+                        [..._stroke],
+                        assembly,
+                        _selected,
+                        scale,
+                      ),
                     ),
                   ),
-                  if (!assembly && _stroke.isNotEmpty)
+                  if (!assembly)
                     TextButton(
-                      onPressed: () => setState(_stroke.clear),
+                      onPressed: _stroke.isEmpty
+                          ? null
+                          : () => setState(_stroke.clear),
                       child: Text(L.t('btn_cancel')),
                     ),
                   if (assembly && !_won) ...[
@@ -551,36 +598,58 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
                       children: [
                         for (var i = 0; i < 3; i++)
                           ChoiceChip(
+                            key: ValueKey('hex-reassembly-piece-$i'),
                             label: Text('${i + 1}'),
+                            labelStyle: TextStyle(color: theme.onCell),
+                            backgroundColor: cutRegionFill(theme, i),
+                            selectedColor: cutRegionFill(
+                              theme,
+                              i,
+                              selected: true,
+                            ),
+                            side: BorderSide(
+                              color: _selected == i
+                                  ? theme.selected
+                                  : theme.boardLine,
+                            ),
+                            checkmarkColor: theme.selected,
                             selected: i == _selected,
                             onSelected: (_) => setState(() => _selected = i),
                           ),
                         IconButton(
                           tooltip: L.t('spatialHexReassemblyMirror'),
-                          onPressed: () => setState(
-                            () => _mirrors[_selected] = !_mirrors[_selected],
-                          ),
+                          onPressed: () {
+                            setState(
+                              () => _mirrors[_selected] = !_mirrors[_selected],
+                            );
+                            _commitPlacement();
+                          },
                           icon: const Icon(Icons.flip),
                         ),
                       ],
                     ),
                     Slider(
                       value: _angles[_selected],
+                      activeColor: theme.selected,
+                      inactiveColor: theme.boardLine,
+                      thumbColor: theme.selected,
                       min: -180,
                       max: 180,
                       label: '${_angles[_selected].round()}°',
+                      onChangeStart: (angle) => _angleStart = angle,
                       onChanged: (angle) =>
                           setState(() => _angles[_selected] = angle),
-                    ),
-                    FilledButton(
-                      onPressed: _check,
-                      child: Text(L.t('check')),
+                      onChangeEnd: (angle) {
+                        final turned = _angleStart != angle;
+                        _angleStart = null;
+                        if (turned) _commitPlacement(snap: true);
+                      },
                     ),
                   ],
                   if (_wrong)
                     Text(
                       L.t('spatialPuzzleIncorrect'),
-                      style: TextStyle(color: theme.error),
+                      style: TextStyle(color: theme.wrong),
                     ),
                 ],
               ),
@@ -618,36 +687,47 @@ class _HexPiecesPainter extends CustomPainter {
   final bool assembly;
   final int selected;
   final double scale;
-  final ColorScheme theme;
+  final GameColors theme;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
     final outline = Paint()
-      ..color = theme.outline
+      ..color = theme.boardLineStrong
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.3 / scale;
     if (assembly) {
-      canvas.drawPath(
-        _shape(regularHexagon),
-        Paint()..color = theme.surfaceContainerHighest,
-      );
+      canvas.drawPath(_shape(regularHexagon), Paint()..color = theme.cellAlt);
       canvas.drawPath(
         _shape(regularHexagon),
         outline..strokeWidth = 2.5 / scale,
       );
     }
-    final colors = [theme.primary, theme.secondary, theme.tertiary];
     for (final (i, part) in parts.indexed) {
       canvas.drawPath(
         _shape(part),
-        Paint()..color = colors[i].withValues(alpha: i == selected ? .58 : .30),
+        Paint()
+          ..color = cutRegionFill(
+            theme,
+            i,
+            selected: i == selected,
+          ).withValues(alpha: assembly ? (i == selected ? .92 : .78) : 1),
       );
-      canvas.drawPath(_shape(part), outline..strokeWidth = 1.0 / scale);
+      canvas.drawPath(
+        _shape(part),
+        outline
+          ..color = i == selected && assembly
+              ? theme.selected
+              : theme.boardLineStrong
+          ..strokeWidth = (i == selected && assembly ? 2.0 : 1.2) / scale,
+      );
     }
+    outline
+      ..color = theme.highlight
+      ..strokeWidth = 2.7 / scale;
     for (final (i, point) in stroke.indexed) {
-      canvas.drawCircle(point, .06, Paint()..color = theme.error);
+      canvas.drawCircle(point, .06, Paint()..color = theme.highlight);
       if (i > 0) canvas.drawLine(stroke[i - 1], point, outline);
     }
   }

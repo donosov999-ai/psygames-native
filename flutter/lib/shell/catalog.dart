@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../games/cube_route/mode.dart';
 import 'game_tile.dart';
 import 'game_search_aliases.dart';
 import 'l10n.dart';
 
 /// КАТАЛОГ ИГР: ЧТО ЕСТЬ, ГДЕ ЛЕЖИТ, ПО ЧЕМУ ИЩЕТСЯ (задачи f5025027, 9bd1b15d).
 ///
-/// Данные — две выгрузки веба, своих списков здесь нет:
+/// Основные данные — две выгрузки веба; нативные режимы без веб-адреса дополняют общий поиск:
 ///   · `assets/catalog.json` — `GAMES` из `frontend/src/constants/games.ts`: раздел, навык,
 ///     ключи названия и описания (сторож `flutter-catalog-asset-fresh.test.ts`);
 ///   · `assets/hubs.json` — состав развилок (`hubContents.ts`, `embed-hubs.mjs`).
@@ -249,6 +250,22 @@ class Catalog {
                 hubRoute: parent?.hubRoute,
               ));
     }
+    if (entries[classicCubeRoute] case final parent?) {
+      for (final mode in CubeRouteMode.values) {
+        entries.putIfAbsent(
+          mode.route,
+          () => CatalogEntry(
+            route: mode.route,
+            nameKey: mode.titleKey,
+            descKey: mode.ruleKey,
+            icon: mode.icon,
+            skillKey: parent.skillKey,
+            category: parent.category,
+            hubRoute: parent.hubRoute,
+          ),
+        );
+      }
+    }
     return Catalog(categories: cats, games: games, entries: entries.values.toList(),
       names: names, hubMembership: {
         for (final h in hubCards.entries)
@@ -281,6 +298,16 @@ class Catalog {
       }
     }
     final aliasData = await _json('assets/game-search-aliases.json');
+    final hubCards = hubs['hubs'] as Map<String, dynamic>? ?? const {};
+    for (final cards in hubCards.values) {
+      for (final card in (cards as List).whereType<Map>()) {
+        final aliases = card['searchAliases'];
+        final nameKey = card['nameKey'];
+        if (aliases is List && nameKey is String) {
+          (names[nameKey] ??= []).addAll(aliases.whereType<String>());
+        }
+      }
+    }
     return Catalog(categories: base.categories, games: base.games, entries: base.entries,
       names: names, hubMembership: base.hubMembership,
       aliases: aliasData.map((route, words) => MapEntry(route, (words as List).cast<String>())));

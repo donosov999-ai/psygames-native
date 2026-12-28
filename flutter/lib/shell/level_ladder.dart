@@ -39,6 +39,7 @@ class LevelLadder {
     this.maxLevel = 999,
     this.sessionType,
     this.sessionMode,
+    this.onEarnedVictoryCue,
     this.lastLevel,
     this.sectors,
   }) : _store = store; // ignore: prefer_initializing_formals — поле приватное, а параметр именованный
@@ -57,6 +58,9 @@ class LevelLadder {
    */
   final String? sessionType;
   final String? sessionMode;
+  /// Optional physical/audio cue from the game feedback channel. A restored
+  /// board or a demonstration never calls this as a fresh victory.
+  final VoidCallback? onEarnedVictoryCue;
 
   final LevelStore _store;
   final int failStreakThreshold;
@@ -436,6 +440,7 @@ class LevelLadder {
         lastWin.value = (gameId: gameId, level: saved.level, stars: saved.stars);
       }
     }
+    if (stillHere() && (counted || guestVictory)) onEarnedVictoryCue?.call();
     return counted;
   }
 

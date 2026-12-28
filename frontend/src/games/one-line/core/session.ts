@@ -1,5 +1,5 @@
 /* psygames-one-line-session · VER 6 · 17.09.2026 */
-import { generateOneLinePuzzle, generateOneLineTrainingPuzzle } from './generator';
+import { generateOneLineCoursePuzzle, generateOneLineTrainingPuzzle } from './generator';
 import {
   ONE_LINE_START_SCORE,
   oneLineScoreAt,
@@ -59,7 +59,7 @@ export function createOneLineSession(config: OneLineSessionConfig): OneLineSessi
   return {
     config: safeConfig,
     trainingPuzzle: generateOneLineTrainingPuzzle(`${safeConfig.seed}-training`),
-    puzzle: generateOneLinePuzzle(safeConfig.seed, safeConfig.level),
+    puzzle: generateOneLineCoursePuzzle(safeConfig.seed, safeConfig.level),
     phase: 'rules',
     pausedFrom: null,
     vertexTrail: [],

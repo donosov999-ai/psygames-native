@@ -221,6 +221,12 @@ const base = evalObjectAfter(
   'const translations: Translations = {',
 );
 for (const k of runnerLiterals) if (base[k]) used.add(k);
+// The game families also select labels by mode, lesson step and fruit kind.
+for (const key of Object.keys(base)) {
+  if (/^(block(?:Mode_|Rule_|Teach|Daily)|fall(?:Mode_|Rule_|Teach)|fruitKind_)/.test(key)) {
+    used.add(key);
+  }
+}
 const overlays = Object.fromEntries(
   [...OVERLAY, ...BETA].map((loc) => [
     loc,

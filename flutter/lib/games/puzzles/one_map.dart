@@ -5,6 +5,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'engine.dart';
 import 'ladder.dart';
+import 'shikaku.dart';
+import 'shikaku_course.dart';
 import 'size_ladder.dart';
 
 /// ОДНА КАРТА УРОВНЕЙ (Денис, 24.12.2026): лёгкие поля — первые уровни игры,
@@ -25,6 +27,16 @@ typedef PuzzleMapStep = ({
   /// Номер той же доски в обычной дорожке, если она там тоже есть.
   int? twin,
 });
+
+class ShikakuStep extends PuzzleStep {
+  ShikakuStep(this.puzzle)
+      : super('${puzzle.width}×${puzzle.height}', '${puzzle.width}x${puzzle.height}');
+
+  final ShikakuPuzzle puzzle;
+
+  @override
+  String get templateKey => puzzle.id;
+}
 
 /// Порядок трудности внутри одного размера — буквы пресетов Тэтхэма.
 const _difficulty = {'b': 0, 't': 0, 'e': 1, 'i': 1, 'n': 2, 'a': 2, 'k': 3, 'h': 3, 'u': 5, 'x': 5};
@@ -80,6 +92,18 @@ List<PuzzleMapStep> puzzleOneMap(String mode, List<PuzzleStep> main) {
   }
   while (m < main.length) {
     takeMain();
+  }
+  // Append after merging the two old tracks: even a smaller authored board
+  // must not shift an existing map position or source level.
+  if (mode == 'Rectangles') {
+    for (final (index, puzzle) in shikakuCourse.indexed) {
+      map.add((
+        step: ShikakuStep(puzzle),
+        size: false,
+        level: main.length + index + 1,
+        twin: null,
+      ));
+    }
   }
   return map;
 }
@@ -156,13 +180,20 @@ class PuzzleMapStore implements LevelStore, StarsStore {
   @override
   Future<int?> readInt(String key) async {
     final what = key.substring(key.lastIndexOf('.') + 1);
+    final firstShape = map.indexWhere((entry) => entry.step is ShikakuStep);
     if (what == 'best') {
       final easy = await _reached(true);
       final main = await _reached(false);
       if (easy == null && main == null) return null;
+      var regularBest = main == null ? 1 : positionOf(size: false, level: main);
+      if (firstShape > 0 && regularBest == firstShape) {
+        final lastLegacy = map[firstShape - 1];
+        final stars = await _inner.readStars(_main);
+        if ((stars[lastLegacy.level] ?? 0) > 0) regularBest = firstShape + 1;
+      }
       return math.max(
         easy == null ? 1 : positionOf(size: true, level: easy),
-        main == null ? 1 : positionOf(size: false, level: main),
+        regularBest,
       );
     }
     if (what != 'level') return _inner.readInt(key);
@@ -171,7 +202,13 @@ class PuzzleMapStore implements LevelStore, StarsStore {
     final size = choice == '1' || (choice != '0' && main == null);
     final level = size ? await _track(true, 'level') : main;
     if (level == null && choice != '0') return null;
-    return positionOf(size: size, level: level ?? 1);
+    final position = positionOf(size: size, level: level ?? 1);
+    if (!size && firstShape > 0 && position == firstShape) {
+      final lastLegacy = map[firstShape - 1];
+      final stars = await _inner.readStars(_main);
+      if ((stars[lastLegacy.level] ?? 0) > 0) return firstShape + 1;
+    }
+    return position;
   }
 
   @override

@@ -35,6 +35,7 @@ import type { Ionicons } from '@expo/vector-icons';
 import { visibleSuiteCards } from './gameSuites';
 import { ALL_PROFILES_ALL_GAMES } from './accessPolicy';
 import movedPuzzleHubs from './movedPuzzleHubs.json';
+import nativeNestedModes from './nativeNestedModes.json';
 import { rankedGames, putFirst } from './profileOrder';
 
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
@@ -300,6 +301,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
    * Движки, лестница Сокобана и запрет своих параметров у Клоцков — `tatham-bridge/names.ts`.
    */
   '/games/spatial-hub': [
+    { route: '/games/arrow-clearance', icon: 'git-network', nameKey: 'arrowClearanceTitle', descKey: 'arrowClearanceRules' },
     { route: '/games/program-robot', icon: 'navigate', nameKey: 'diogenRobot', descKey: 'diogenRobotRule' },
     { route: '/games/rolling-maze', icon: 'cube', nameKey: 'diogenRollingMaze', descKey: 'diogenRollingMazeRule' },
     { route: '/games/mental-rotation', icon: 'cube', nameKey: 'mentalRotation', descKey: 'mentalRotationDesc' },
@@ -344,6 +346,10 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/cake-sort', icon: 'cafe', nameKey: 'cakeSort', descKey: 'cakeSortDesc' },
     { route: '/games/pizza-sort', icon: 'pizza', nameKey: 'pizzaSort', descKey: 'pizzaSortDesc' },
     // «Расстановка» (24.12.2026): только нативный экран, `flutter/lib/games/cake_place`.
+    { route: '/games/block-puzzles', icon: 'grid', nameKey: 'blockPuzzles', descKey: 'blockPuzzlesDesc' },
+    { route: '/games/falling-blocks', icon: 'layers', nameKey: 'fallFamily', descKey: 'fallRule_numbers' },
+    { route: '/games/number-chains', icon: 'grid', nameKey: 'numberChains', descKey: 'numberChainsRule' },
+    { route: '/games/number-slide', icon: 'grid', nameKey: 'numberSlide', descKey: 'numberSlideRule' },
     { route: '/games/cake-place', icon: 'grid', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
     /**
      * 🔴 БАШНИ ВЛИТЫ СЮДА ЦЕЛИКОМ (решение Дениса 06.09.2026: «всё, что в хабе
@@ -502,7 +508,7 @@ export type ЭлементХаба = string | {
 
 const movedOwners: Readonly<Record<string, string>> = movedPuzzleHubs;
 
-export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
+const BASE_NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
   '/games/tent-pairs': '/games/puzzles?mode=Tents',
   '/games/strip-magnets': '/games/puzzles?mode=Magnets',
   '/games/tower-product': '/games/sudoku?mode=towers',
@@ -516,6 +522,11 @@ export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
   '/games/sudoku-creasing': '/games/sudoku-classic',
   '/games/sudoku-alternating-stripes': '/games/sudoku-classic',
   '/games/quick-count': '/games/corsi',
+};
+
+export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
+  ...BASE_NESTED_GAME_OWNERS,
+  ...Object.fromEntries(nativeNestedModes.map(mode => [mode.route, mode.parent])),
 };
 
 /** Saved playlists can still name a card under its former hub. Keep its

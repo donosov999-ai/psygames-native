@@ -207,9 +207,9 @@ void main() {
         }
         await press(find.byKey(const Key('pinball-shoot')));
       } else {
-        await press(find.text('6.606'));
-        await press(find.text(L.t('no')));
-        await press(find.text(L.t('check')));
+        await press(find.byKey(const ValueKey('spatial-fly-length-2')));
+        expect(awards, isEmpty);
+        await press(find.byKey(const ValueKey('spatial-fly-attained-false')));
       }
       expect(awards, [3]);
       expect(await store.readStars(id), {1: 1});
@@ -281,9 +281,7 @@ void main() {
     expect(state.get('psygames_${fourWindsLevelKey}_level___shared__'), '2');
   });
 
-  testWidgets('030 rejects a close time and saves the initial exact minimum', (
-    tester,
-  ) async {
+  testWidgets('030 saves the exact minimum on the final step', (tester) async {
     narrow(tester);
     final state = await SharedState.open();
     await tester.pumpWidget(
@@ -292,10 +290,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
-    final check = find.byKey(const ValueKey('spatial-clock-check'));
-    await tester.ensureVisible(check);
-    await tester.tap(check);
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('spatial-clock-check')), findsNothing);
     expect(
       state.get('psygames_${clockSectorsLevelKey}_level___shared__'),
       isNull,
@@ -306,14 +301,93 @@ void main() {
     for (var move = window.start; move < best; move++) {
       final increment = find.byKey(const ValueKey('spatial-clock-step-1'));
       await tester.ensureVisible(increment);
+      expect(
+        state.get('psygames_${clockSectorsLevelKey}_level___shared__'),
+        isNull,
+      );
       await tester.tap(increment);
       await tester.pumpAndSettle();
     }
-    await tester.ensureVisible(check);
-    await tester.tap(check);
-    await tester.pumpAndSettle();
     expect(state.get('psygames_${clockSectorsLevelKey}_level___shared__'), '2');
   });
+
+  testWidgets('030 ignores passing through the optimum and a cancelled scrub', (
+    t,
+  ) async {
+    narrow(t);
+    GamePreset.set({'auto': '1'});
+    addTearDown(GamePreset.clear);
+    final state = await SharedState.open();
+    await t.pumpWidget(MaterialApp(home: ClockSectorsScreen(state: state)));
+    await t.pumpAndSettle();
+    const progress = 'psygames_${clockSectorsLevelKey}_level___shared__';
+    final window = clockWindows.first;
+    final best = [for (var i = window.start; i <= window.end; i++) i]
+        .firstWhere((i) => clockSectorsSolved(window, i));
+    final slider = find.byKey(const ValueKey('spatial-clock-slider'));
+    final rect = t.getRect(slider);
+    int seconds() => t.widget<Slider>(slider).value.round();
+    Future<TestGesture> reachMinimum() async {
+      final g = await t.startGesture(Offset(rect.left + 24, rect.center.dy));
+      for (var i = 0; i < 120 && seconds() < best; i++) {
+        await g.moveBy(const Offset(3, 0));
+        await t.pump();
+      }
+      expect(seconds(), best);
+      expect(state.get(progress), isNull);
+      return g;
+    }
+
+    final scrub = await reachMinimum();
+    await scrub.moveBy(const Offset(90, 0));
+    await t.pump();
+    expect(seconds(), window.end);
+    await scrub.up();
+    await t.pumpAndSettle();
+    expect(state.get(progress), isNull);
+    await t.tap(find.byKey(const ValueKey('spatial-clock-step--60')));
+    await t.pumpAndSettle();
+    expect(seconds(), window.start);
+    await (await reachMinimum()).cancel();
+    await t.pumpAndSettle();
+    expect(state.get(progress), isNull);
+    expect(seconds(), window.start);
+    await (await reachMinimum()).up();
+    await t.pumpAndSettle();
+    expect(state.get(progress), '2');
+  });
+
+  testWidgets(
+    '137 waits for both answers and accepts a corrected pair automatically',
+    (t) async {
+      narrow(t);
+      GamePreset.set({'auto': '1'});
+      addTearDown(GamePreset.clear);
+      final state = await SharedState.open();
+      await t.pumpWidget(MaterialApp(home: PolyhedronFlyScreen(state: state)));
+      await t.pumpAndSettle();
+      const progress = 'psygames_${polyhedronFlyKey}_level___shared__';
+      Future<void> press(String id) async {
+        final target = find.byKey(ValueKey(id));
+        await t.ensureVisible(target);
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+
+      await press('spatial-fly-limit');
+      expect(find.textContaining(L.t('spatialFlyVertex')), findsOneWidget);
+      expect(find.text(L.t('check')), findsNothing);
+      await press('spatial-fly-attained-true');
+      expect(find.text(L.t('spatialPuzzleIncorrect')), findsNothing);
+      expect(state.get(progress), isNull);
+      await press('spatial-fly-length-2');
+      expect(find.text(L.t('spatialPuzzleIncorrect')), findsOneWidget);
+      expect(state.get(progress), isNull);
+      await press('spatial-fly-attained-false');
+      expect(state.get(progress), '2');
+      expect(find.text(L.t('spatialPuzzleIncorrect')), findsNothing);
+    },
+  );
 
   testWidgets('038 records a single-inspection mapping at 312 px', (
     tester,
@@ -338,19 +412,32 @@ void main() {
       await tester.tap(find.byKey(ValueKey('lamps-$control')));
       await tester.pumpAndSettle();
     }
-    const mapping = [2, 0, 3, 1];
-    for (final (i, which) in mapping.indexed) {
-      await tester.tap(find.byKey(ValueKey('lamps-match-$i')));
+    const progressKey = 'psygames_${fourLampsLevelKey}_stars___shared__';
+    expect(find.text(L.t('check')), findsNothing);
+    expect(find.byKey(const ValueKey('lamps-inspect')), findsNothing);
+    expect(find.byKey(const ValueKey('lamps-lit-halo')), findsNWidgets(2));
+    Future<void> assign(int i, int which) async {
+      final match = find.byKey(ValueKey('lamps-match-$i'));
+      await tester.ensureVisible(match);
+      await tester.tap(match);
       await tester.pumpAndSettle();
       await tester.tap(find.text('${which + 1}').last);
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text(L.t('check')));
-    await tester.pumpAndSettle();
+
+    for (final (i, which) in [0, 2, 3].indexed) {
+      await assign(i, which);
+      expect(state.get(progressKey), isNull);
+      expect(find.text(L.t('spatialLampMismatch')), findsNothing);
+    }
+    await assign(3, 1);
+    expect(find.text(L.t('spatialLampMismatch')), findsOneWidget);
+    expect(state.get(progressKey), isNull);
+    await assign(0, 2);
+    expect(find.text(L.t('spatialLampMismatch')), findsNothing);
+    expect(state.get(progressKey), isNull);
+    await assign(1, 0);
     expect(find.text(L.t('spatialLampSolved')), findsOneWidget);
-    expect(
-      state.get('psygames_${fourLampsLevelKey}_stars___shared__'),
-      isNotNull,
-    );
+    expect(state.get(progressKey), isNotNull);
   });
 }

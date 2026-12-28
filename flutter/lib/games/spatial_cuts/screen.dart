@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
@@ -13,6 +15,7 @@ import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import 'grid_cuts.dart';
+import 'cut_palette.dart';
 
 const fewestCutsRoute = '/games/spatial-fewest-cuts';
 const tenCutsRoute = '/games/spatial-ten-pieces';
@@ -20,6 +23,25 @@ const cornerCutsRoute = '/games/spatial-polygon-corners';
 const fewestCutsLevelKey = 'spatial_fewest_cuts';
 const tenCutsLevelKey = 'spatial_ten_pieces';
 const cornerCutsLevelKey = 'spatial_polygon_corners';
+
+({int left, int top, int width, int height}) _gridBounds(
+  GridCutBoard board,
+  bool tight,
+) {
+  if (!tight) {
+    return (left: 0, top: 0, width: board.width, height: board.height);
+  }
+  final xs = board.cells.map((cell) => cell % board.width);
+  final ys = board.cells.map((cell) => cell ~/ board.width);
+  final left = xs.reduce(math.min);
+  final top = ys.reduce(math.min);
+  return (
+    left: left,
+    top: top,
+    width: xs.reduce(math.max) - left + 1,
+    height: ys.reduce(math.max) - top + 1,
+  );
+}
 
 class GridCutScreen extends StatefulWidget {
   const GridCutScreen({super.key, required this.state, required this.mode});
@@ -37,6 +59,7 @@ class GridCutField extends StatelessWidget {
     required this.cuts,
     required this.unit,
     this.corners = false,
+    this.tight = false,
     this.selected,
     this.onPick,
   });
@@ -44,18 +67,14 @@ class GridCutField extends StatelessWidget {
   final Set<CutEdge> cuts;
   final double unit;
   final bool corners;
+  final bool tight;
   final int? selected;
   final ValueChanged<int>? onPick;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
-    final colors = [
-      theme.primaryContainer,
-      theme.secondaryContainer,
-      theme.tertiaryContainer,
-      theme.errorContainer,
-    ];
+    final theme = GamePlaySurface.boardOf(context);
+    final bounds = _gridBounds(board, tight);
     final regions = {
       for (final (i, cells) in cutRegions(board, cuts).indexed)
         for (final cell in cells) cell: i,
@@ -80,16 +99,20 @@ class GridCutField extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: unit * board.width,
-              height: unit * board.height,
+              width: unit * bounds.width,
+              height: unit * bounds.height,
               child: GridView.builder(
                 padding: EdgeInsets.zero,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: board.width,
+                  crossAxisCount: bounds.width,
                 ),
-                itemCount: board.width * board.height,
-                itemBuilder: (_, cell) {
+                itemCount: bounds.width * bounds.height,
+                itemBuilder: (_, index) {
+                  final cell =
+                      (index ~/ bounds.width + bounds.top) * board.width +
+                      index % bounds.width +
+                      bounds.left;
                   if (!board.cells.contains(cell)) {
                     return const SizedBox.shrink();
                   }
@@ -97,18 +120,25 @@ class GridCutField extends StatelessWidget {
                     final cut = !outer && cuts.contains(cutEdge(cell, other));
                     return BorderSide(
                       color: cut
-                          ? theme.tertiary
+                          ? theme.highlight
                           : outer || !board.cells.contains(other)
-                          ? theme.onSurface
-                          : theme.outlineVariant,
-                      width: cut ? 2.5 : .5,
+                          ? theme.boardLineStrong
+                          : theme.boardLine,
+                      width: cut
+                          ? 2.5
+                          : outer || !board.cells.contains(other)
+                          ? 1.25
+                          : .6,
                     );
                   }
 
                   return Material(
                     color: selected == cell
-                        ? theme.inversePrimary
-                        : colors[regions[cell]! % colors.length],
+                        ? Color.alphaBlend(
+                            theme.selected.withValues(alpha: .32),
+                            theme.cell,
+                          )
+                        : cutRegionFill(theme, regions[cell]!),
                     child: InkWell(
                       key: ValueKey('spatial-cut-$cell'),
                       onTap: onPick == null ? null : () => onPick!(cell),
@@ -127,6 +157,15 @@ class GridCutField extends StatelessWidget {
                             ),
                           ),
                         ),
+                        child: selected == cell
+                            ? Center(
+                                child: Icon(
+                                  Icons.adjust,
+                                  color: theme.selected,
+                                  size: (unit * .29).clamp(11.0, 26.0),
+                                ),
+                              )
+                            : null,
                       ),
                     ),
                   );
@@ -234,11 +273,12 @@ class _GridCutScreenState extends State<GridCutScreen> {
     GridCutMode.ten => L.t('spatialTenCuts'),
     GridCutMode.corners => L.t('spatialCornerCuts'),
   };
-  String get _rules => switch (widget.mode) {
-    GridCutMode.fewest => L.t('spatialFewestCutsRules'),
-    GridCutMode.ten => L.t('spatialTenCutsRules'),
-    GridCutMode.corners => L.t('spatialCornerCutsRules'),
+  String get _ruleKey => switch (widget.mode) {
+    GridCutMode.fewest => 'spatialFewestCutsRules',
+    GridCutMode.ten => 'spatialTenCutsRules',
+    GridCutMode.corners => 'spatialCornerCutsRules',
   };
+  String get _rules => L.t(_ruleKey);
   late final _ladder = LevelLadder(
     gameId: switch (widget.mode) {
       GridCutMode.fewest => fewestCutsLevelKey,
@@ -254,8 +294,12 @@ class _GridCutScreenState extends State<GridCutScreen> {
   int? _selected;
   bool _won = false;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
-  bool _wrong = false;
+  bool get _tight => widget.mode == GridCutMode.fewest;
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   GridCutBoard get _board => _boards[_index!];
 
   @override
@@ -285,34 +329,33 @@ class _GridCutScreenState extends State<GridCutScreen> {
       _selected = null;
       _won = false;
       _settled = false;
-      _wrong = false;
     });
   }
 
-  void _pick(int cell) {
+  Future<void> _pick(int cell) async {
     if (_won) return;
     final selected = _selected;
+    final move =
+        selected != null && cutNeighbors(_board, selected).contains(cell);
     setState(() {
-      if (selected != null && cutNeighbors(_board, selected).contains(cell)) {
+      if (move) {
         final cut = cutEdge(selected, cell);
         _history.add(_cuts);
         _cuts = {..._cuts};
         if (!_cuts.remove(cut)) _cuts.add(cut);
-        _completion.editAccepted();
+        _won = gridCutsSolved(widget.mode, _board, _cuts);
       }
-      _selected = selected == cell ? null : cell;
-      _wrong = false;
+      _selected = _won || selected == cell ? null : cell;
     });
+    if (!move) return;
+    if (_won) {
+      await _saveWin();
+    } else {
+      _completion.editAccepted();
+    }
   }
 
-  Future<void> _check() async {
-    if (_won) return;
-    setState(() {
-      _won = gridCutsSolved(widget.mode, _board, _cuts);
-      _wrong = !_won;
-      _selected = null;
-    });
-    if (!_won) return;
+  Future<void> _saveWin() async {
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
@@ -331,6 +374,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
     final index = _index;
     return GameShell(
       title: _title,
+      onRules: () => showGameRules(context, title: _title, ruleKey: _ruleKey),
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -352,17 +396,19 @@ class _GridCutScreenState extends State<GridCutScreen> {
         }
         final board = _board;
         final corners = widget.mode == GridCutMode.corners;
-        final region = {
-          for (final (i, cells) in cutRegions(board, _cuts).indexed)
-            for (final cell in cells) cell: i,
-        };
+        final bounds = _gridBounds(board, _tight);
+        final pieceCount = cutRegions(board, _cuts).length;
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / (board.width + (corners ? .9 : 0)),
-                (height - 176) / (board.height + (corners ? .6 : 0)),
+                (constraints.maxWidth - 20) /
+                    (bounds.width + (corners ? .9 : 0)),
+                math.min(
+                  _tight ? 92.0 : double.infinity,
+                  (height - 148) / (bounds.height + (corners ? .6 : 0)),
+                ),
               ),
             );
             return Center(
@@ -379,21 +425,15 @@ class _GridCutScreenState extends State<GridCutScreen> {
                     cuts: _cuts,
                     unit: unit,
                     corners: corners,
+                    tight: _tight,
                     selected: _selected,
                     onPick: _won ? null : _pick,
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${L.t('level')} ${index + 1}/${_boards.length} · '
-                    '${L.t('spatialCutPieces')} ${region.values.toSet().length}/${board.target}',
+                    '${L.t('spatialCutPieces')} $pieceCount/${board.target}',
                   ),
-                  if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                  if (!_won)
-                    FilledButton(
-                      key: const ValueKey('spatial-cut-check'),
-                      onPressed: _check,
-                      child: Text(L.t('check')),
-                    ),
                 ],
               ),
             );
@@ -412,7 +452,6 @@ class _GridCutScreenState extends State<GridCutScreen> {
                       : () => setState(() {
                           _cuts = _history.removeLast();
                           _selected = null;
-                          _wrong = false;
                         }),
                 ),
                 AuxAction(

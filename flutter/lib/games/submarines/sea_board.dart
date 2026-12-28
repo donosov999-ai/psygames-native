@@ -22,18 +22,63 @@ class SubmarinesSetupField extends StatelessWidget {
   }
 }
 
+/// Both boards fit in the small preview window. Fleets and shot marks are
+/// samples only; this does not create a match or start a turn.
+class SeaDuelSetupField extends StatelessWidget {
+  const SeaDuelSetupField({
+    super.key,
+    required this.opponent,
+    required this.level,
+  });
+
+  final SeaDuelOpponent opponent;
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final random = math.Random(735 + opponent.index * 47 + level);
+    final target = Sea.random(duelRules.size, duelRules.fleet, random);
+    final own = Sea.random(duelRules.size, duelRules.fleet, random);
+    final hit = target.ships.values.first.first;
+    target.fire(hit.$1, hit.$2);
+    final miss = [
+      (0, 0), (2, 5), (7, 2), (9, 9),
+    ].where((cell) =>
+        !target.ships.values.any((ship) => ship.contains(cell))).firstOrNull;
+    if (miss != null) target.fire(miss.$1, miss.$2);
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          Expanded(child: _SeaBoard(level: duelRules, sea: target, reveal: false, compact: true)),
+          const Icon(Icons.swap_horiz_rounded, size: 20),
+          Expanded(child: _SeaBoard(level: duelRules, sea: own, reveal: true, compact: true)),
+        ],
+      ),
+    );
+  }
+}
+
 class _SeaBoard extends StatelessWidget {
   const _SeaBoard({
     required this.level,
     required this.sea,
     required this.reveal,
     this.fire,
+    this.onPlaceTap,
+    this.onMoveShip,
+    this.selectedShip,
+    this.compact = false,
   });
 
   final SubLevel level;
   final Sea sea;
   final bool reveal;
   final void Function(int, int)? fire;
+  final ValueChanged<Cell>? onPlaceTap;
+  final void Function(Cell, Cell)? onMoveShip;
+  final String? selectedShip;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +87,8 @@ class _SeaBoard extends StatelessWidget {
     final fleet = level.fleet;
     return LayoutBuilder(
       builder: (context, limits) {
-        const fleetHeight = 28.0;
-        const inset = 6.0;
+        final fleetHeight = compact ? 0.0 : 28.0;
+        final inset = compact ? 0.0 : 6.0;
         final side = math.max(
           0.0,
           math.min(
@@ -60,80 +105,85 @@ class _SeaBoard extends StatelessWidget {
               SizedBox.square(
                 key: const ValueKey('sub-board'),
                 dimension: side,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _SeaPainter(sea.size, palette),
+                child: _ShipDragSurface(
+                  step: step,
+                  onMove: onMoveShip,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _SeaPainter(sea.size, palette),
+                          ),
                         ),
-                      ),
-                      // Never lay out a hidden ship. Only hits already made are visible before it sinks.
-                      for (final MapEntry(key: id, value: cells)
-                          in sea.ships.entries)
-                        if (reveal || sea.sunk.contains(id))
-                          _shipOnBoard(
-                            id,
-                            cells,
-                            step,
-                            palette,
-                            sea.sunk.contains(id),
-                          ),
-                      for (var r = 0; r < sea.size; r++)
-                        for (var c = 0; c < sea.size; c++)
-                          Positioned(
-                            left: c * step,
-                            top: r * step,
-                            width: step,
-                            height: step,
-                            child: _cell(
-                              r,
-                              c,
+                        // Never lay out a hidden ship. Only hits already made are visible before it sinks.
+                        for (final MapEntry(key: id, value: cells)
+                            in sea.ships.entries)
+                          if (reveal || sea.sunk.contains(id))
+                            _shipOnBoard(
+                              id,
+                              cells,
+                              step,
                               palette,
-                              sunk: sunkCells.contains((r, c)),
+                              sea.sunk.contains(id),
                             ),
-                          ),
-                    ],
+                        for (var r = 0; r < sea.size; r++)
+                          for (var c = 0; c < sea.size; c++)
+                            Positioned(
+                              left: c * step,
+                              top: r * step,
+                              width: step,
+                              height: step,
+                              child: _cell(
+                                r,
+                                c,
+                                palette,
+                                sunk: sunkCells.contains((r, c)),
+                              ),
+                            ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: fleetHeight - 4,
-                width: side,
-                key: const ValueKey('sub-fleet'),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  children: [
-                    for (final ship in fleet)
-                      Semantics(
-                        label:
-                            '${L.t('subFleet')} · ${ship.length}${sea.sunk.contains(ship.name) ? ' · ${L.t('subSunk')}' : ''}',
-                        child: SizedBox(
-                          width: math.max(
-                            0.0,
-                            math.min(
-                              ship.length * 11.0,
-                              side / fleet.length - 6,
+              if (!compact) const SizedBox(height: 4),
+              if (!compact)
+                SizedBox(
+                  height: fleetHeight - 4,
+                  width: side,
+                  key: const ValueKey('sub-fleet'),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    children: [
+                      for (final ship in fleet)
+                        Semantics(
+                          label:
+                              '${L.t('subFleet')} · ${ship.length}${sea.sunk.contains(ship.name) ? ' · ${L.t('subSunk')}' : ''}',
+                          child: SizedBox(
+                            width: math.max(
+                              0.0,
+                              math.min(
+                                ship.length * 11.0,
+                                side / fleet.length - 6,
+                              ),
                             ),
-                          ),
-                          height: 20,
-                          child: CustomPaint(
-                            painter: _HullPainter(
-                              palette,
-                              // The tally uses faded silhouettes for already-sunk ships.
-                              sunk: sea.sunk.contains(ship.name),
-                              tally: true,
+                            height: 20,
+                            child: CustomPaint(
+                              painter: _HullPainter(
+                                palette,
+                                // The tally uses faded silhouettes for already-sunk ships.
+                                sunk: sea.sunk.contains(ship.name),
+                                tally: true,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         );
@@ -144,20 +194,25 @@ class _SeaBoard extends StatelessWidget {
   Widget _cell(int r, int c, _SeaPalette palette, {required bool sunk}) {
     final shot = sea.shots[(r, c)];
     final canFire = fire != null && !reveal && shot == null;
+    final canPlace = onPlaceTap != null;
     final state = sunk
         ? L.t('subSunk')
         : (shot == true
               ? L.t('subHit')
               : (shot == false ? L.t('subMiss') : ''));
     return Semantics(
-      button: canFire,
+      button: canFire || canPlace,
       label: '${r + 1}, ${c + 1}${state.isEmpty ? '' : ' · $state'}',
       child: GestureDetector(
         key: ValueKey('sub-cell-$r-$c'),
-        behavior: canFire
+        behavior: canFire || canPlace
             ? HitTestBehavior.opaque
             : HitTestBehavior.translucent,
-        onTap: canFire ? () => fire!(r, c) : null,
+        onTap: canFire
+            ? () => fire!(r, c)
+            : canPlace
+            ? () => onPlaceTap!((r, c))
+            : null,
         child: CustomPaint(
           key: shot == null || sunk
               ? null
@@ -183,9 +238,17 @@ class _SeaBoard extends StatelessWidget {
       width: step * (horizontal ? cells.length : 1),
       height: step * (horizontal ? 1 : cells.length),
       child: IgnorePointer(
-        child: CustomPaint(
-          key: ValueKey('sub-ship-$id'),
-          painter: _HullPainter(palette, vertical: !horizontal, sunk: sunk),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: id == selectedShip
+                ? Border.all(color: palette.foam, width: 2)
+                : null,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: CustomPaint(
+            key: ValueKey('sub-ship-$id'),
+            painter: _HullPainter(palette, vertical: !horizontal, sunk: sunk),
+          ),
         ),
       ),
     );

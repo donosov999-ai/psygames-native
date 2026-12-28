@@ -137,7 +137,7 @@ void main() {
   });
 
   testWidgets(
-    'Prime Snakes: neutral edit, failed check, single win, stars, next board',
+    'Prime Snakes: incomplete edits stay neutral, a full board is judged automatically',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       GamePreset.clear();
@@ -188,29 +188,44 @@ void main() {
 
       Finder cell(int index) =>
           find.byKey(ValueKey('spatial-prime-snake-$index'));
-      final check = find.widgetWithText(
-        FilledButton,
-        L.t('check'),
+      final error = find.text(L.t('spatialPuzzleIncorrect'));
+      final board = find.byKey(const Key('prime-snakes-board'));
+      final field = find.byKey(const Key('game-field'));
+      expect(find.text(L.t('check')), findsNothing);
+      expect(
+        tester.getCenter(board).dy,
+        closeTo(tester.getCenter(field).dy, .5),
       );
+
       await touch(cell(0));
       expect(haptics, ['HapticFeedbackType.selectionClick']);
-      await touch(check);
+      expect(error.hitTestable(), findsNothing);
+      for (var i = 1; i < 10; i++) {
+        await touch(cell(i));
+      }
       expect(haptics.last, 'HapticFeedbackType.heavyImpact');
+      expect(error.hitTestable(), findsOneWidget);
+      expect(
+        tester.getCenter(board).dy,
+        closeTo(tester.getCenter(field).dy, .5),
+      );
       expect(reports, isEmpty);
       expect(await store.readStars(primeSnakesKey), isEmpty);
 
       await state.set(hapticKey, 'false');
       haptics.clear();
       const solution = [5, 5, 5, 5, 3, 5, 2, 2, 3, 3];
-      for (final prime in solution.toSet()) {
+      for (final prime in solution.toSet().where((prime) => prime != 2)) {
         await touch(find.widgetWithText(ChoiceChip, '$prime'));
         for (final (index, number) in solution.indexed) {
-          if (number == prime) await touch(cell(index));
+          if (number == prime && index != 9) await touch(cell(index));
         }
       }
-      // A double tap can't hand two wins to the ladder while it is saving.
-      await tester.tap(check);
-      await tester.tap(check);
+      expect(reports, isEmpty);
+      expect(await store.readStars(primeSnakesKey), isEmpty);
+      // The last edit is the only action needed; a second tap cannot record a second win.
+      await tester.tap(cell(9));
+      await tester.tap(cell(9), warnIfMissed: false);
       await tester.pump();
       final next = find.byKey(const Key('level-result-next'));
       await _waitFor(tester, next.hitTestable());
@@ -220,13 +235,14 @@ void main() {
       expect(find.byType(LevelResult), findsOneWidget);
       await tester.tap(next);
       await tester.pump();
-      await _waitFor(tester, check.hitTestable());
+      await _waitFor(tester, cell(0).hitTestable());
       expect(find.byType(LevelResult), findsNothing);
       expect(
         find.descendant(of: cell(0), matching: find.text('5')),
         findsNothing,
       );
-      expect(check, findsOneWidget);
+      expect(find.text(L.t('check')), findsNothing);
+      expect(error.hitTestable(), findsNothing);
       expect(haptics, isEmpty);
     },
   );

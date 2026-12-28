@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -11,7 +13,10 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/hex_playfield.dart';
+import '../spatial_hub/hinted_board.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 
 const honeycombLoopsRoute = '/games/spatial-honeycomb-loops';
 const markedHexLoopRoute = '/games/spatial-marked-hex-loop';
@@ -505,50 +510,101 @@ Widget _hexLoopField(
   HexLoopBoard board,
   Set<int> selected,
   double unit, {
+  required bool marked,
+  Set<int> conflicts = const {},
   ValueChanged<int>? onTap,
 }) {
-  final theme = Theme.of(context).colorScheme;
-  const spacing = .87;
-  final columns = board.width + (board.height - 1) / 2;
-  final rows = 1 + (board.height - 1) * spacing;
+  final colors = GamePlaySurface.boardOf(context);
+  final grid = SpatialHexGrid(board.width, board.height, unit);
+  final count = board.width * board.height;
   return SizedBox(
-    width: columns * unit,
-    height: rows * unit,
+    width: grid.size.width,
+    height: grid.size.height,
     child: Stack(
       children: [
-        for (var cell = 0; cell < board.width * board.height; cell++)
-          Positioned(
-            left: (cell % board.width + cell ~/ board.width / 2) * unit,
-            top: (cell ~/ board.width) * spacing * unit,
-            width: unit,
-            height: unit,
-            child: Padding(
-              padding: const EdgeInsets.all(1.5),
-              child: ClipPath(
-                clipper: const _LoopHexClip(),
-                child: Material(
-                  color: selected.contains(cell)
-                      ? theme.primaryContainer
-                      : board.clues.containsKey(cell)
-                      ? theme.inverseSurface
-                      : theme.surfaceContainerHighest,
-                  child: InkWell(
-                    key: ValueKey('hex-loop-$cell'),
-                    onTap: onTap == null || board.clues.containsKey(cell)
-                        ? null
-                        : () => onTap(cell),
-                    child: Center(
-                      child: Text(
-                        board.clues[cell]?.toString() ??
-                            (selected.contains(cell) ? '●' : ''),
-                        style: TextStyle(
-                          color:
-                              board.clues.containsKey(cell) &&
-                                  !selected.contains(cell)
-                              ? theme.onInverseSurface
-                              : theme.onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
-                        ),
+        for (var cell = 0; cell < count; cell++)
+          Positioned.fromRect(
+            rect: grid.at(cell),
+            child: Semantics(
+              label: board.clues[cell]?.toString(),
+              selected: selected.contains(cell),
+              child: SpatialHexTile(
+                tapKey: ValueKey('hex-loop-$cell'),
+                fill: conflicts.contains(cell)
+                    ? colors.wrongFill
+                    : selected.contains(cell)
+                    ? Color.alphaBlend(
+                        colors.link.withValues(alpha: .25),
+                        colors.cell,
+                      )
+                    : board.clues.containsKey(cell)
+                    ? colors.cellAlt
+                    : colors.cell,
+                edge: conflicts.contains(cell)
+                    ? colors.wrong
+                    : board.clues.containsKey(cell)
+                    ? colors.boardLineStrong
+                    : colors.boardLine,
+                highlighted: conflicts.contains(cell),
+                onTap: onTap == null || board.clues.containsKey(cell)
+                    ? null
+                    : () => onTap(cell),
+              ),
+            ),
+          ),
+        if (selected.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _HexLoopTracks(
+                  [for (final cell in selected) grid.at(cell).center],
+                  [
+                    for (final cell in selected)
+                      for (final next in hexLoopNeighbors(board, cell))
+                        if (next > cell && selected.contains(next))
+                          (grid.at(cell).center, grid.at(next).center),
+                  ],
+                  colors.link,
+                  unit,
+                ),
+              ),
+            ),
+          ),
+        for (final MapEntry(key: cell, value: clue) in board.clues.entries)
+          Positioned.fromRect(
+            rect: grid.at(cell),
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Center(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: unit * .11,
+                      vertical: unit * .045,
+                    ),
+                    decoration: BoxDecoration(
+                      color: conflicts.contains(cell)
+                          ? colors.wrongFill
+                          : marked
+                          ? colors.cell
+                          : colors.cellAlt,
+                      borderRadius: BorderRadius.circular(unit * .18),
+                      border: marked
+                          ? Border.all(
+                              color: conflicts.contains(cell)
+                                  ? colors.wrong
+                                  : colors.highlight,
+                              width: 1.3,
+                            )
+                          : null,
+                    ),
+                    child: Text(
+                      '$clue',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: conflicts.contains(cell)
+                            ? colors.wrongInk
+                            : colors.onCell,
+                        fontSize: (unit * .37).clamp(10.0, 21.0),
                       ),
                     ),
                   ),
@@ -561,14 +617,50 @@ Widget _hexLoopField(
   );
 }
 
-NativeSpatialLesson _hexLoopLesson(HexLoopMode mode) {
+class _HexLoopTracks extends CustomPainter {
+  const _HexLoopTracks(this.cells, this.edges, this.color, this.unit);
+  final List<Offset> cells;
+  final List<(Offset, Offset)> edges;
+  final Color color;
+  final double unit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = unit * .11
+      ..strokeCap = StrokeCap.round;
+    for (final (from, to) in edges) {
+      canvas.drawLine(from, to, line);
+    }
+    for (final at in cells) {
+      canvas.drawCircle(at, unit * .085, line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HexLoopTracks oldDelegate) =>
+      oldDelegate.cells != cells ||
+      oldDelegate.edges != edges ||
+      oldDelegate.color != color ||
+      oldDelegate.unit != unit;
+}
+
+NativeSpatialLesson hexLoopLesson(HexLoopMode mode) {
   const plain = (width: 4, height: 3, clues: {1: 2});
   const marked = (width: 4, height: 3, clues: {0: 2, 4: 1});
   final board = mode == HexLoopMode.many ? plain : marked;
   SpatialLessonFrame frame(String explanation, Set<int> selected) => (
     explanation: explanation,
-    field: (context, side) =>
-        Center(child: _hexLoopField(context, board, selected, side / 5.3)),
+    field: (context, side) => Center(
+      child: _hexLoopField(
+        context,
+        board,
+        selected,
+        side / 5.3,
+        marked: mode == HexLoopMode.clockwise,
+      ),
+    ),
   );
   return NativeSpatialLesson(
     mode == HexLoopMode.many
@@ -594,6 +686,10 @@ class HexLoopScreen extends StatefulWidget {
 
 class _HexLoopScreenState extends State<HexLoopScreen> {
   bool get _marked => widget.mode == HexLoopMode.clockwise;
+  String get _title =>
+      L.t(_marked ? 'spatialMarkedHexLoop' : 'spatialHoneycombLoops');
+  String get _ruleKey =>
+      _marked ? 'spatialMarkedHexLoopRules' : 'spatialHoneycombLoopsRules';
   List<HexLoopBoard> get _boards =>
       _marked ? markedLoopBoards : honeycombLoopBoards;
   late final _ladder = LevelLadder(
@@ -606,8 +702,12 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
   int? _index;
   bool _won = false;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
-  bool _wrong = false;
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
+  Set<int> _conflicts = {};
 
   @override
   void initState() {
@@ -623,7 +723,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_ladder.level - 1);
+    if (mounted) _start(_completion.playingLevel - 1);
   }
 
   void _start(int index) {
@@ -636,7 +736,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
       _history.clear();
       _won = false;
       _settled = false;
-      _wrong = false;
+      _conflicts = {};
     });
   }
 
@@ -644,14 +744,45 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
     if (!_selected.remove(cell)) _selected.add(cell);
   }
 
-  Future<void> _check() async {
+  Set<int> _findConflicts(HexLoopBoard board) {
+    int degree(int cell) =>
+        hexLoopNeighbors(board, cell).where(_selected.contains).length;
+    final known = <int>{
+      for (final cell in _selected)
+        if (degree(cell) > 2) cell,
+      if (!_marked)
+        for (final entry in board.clues.entries)
+          if (degree(entry.key) > entry.value) entry.key,
+    };
+    if (_marked &&
+        known.isEmpty &&
+        _selected.isNotEmpty &&
+        _selected.every((cell) => degree(cell) == 2)) {
+      // With every vertex already having two neighbors, adding more cells
+      // cannot repair these closed components or their marked distances.
+      return board.clues.keys.toSet();
+    }
+    return known;
+  }
+
+  Future<void> _edit(int cell) async {
     if (_won) return;
-    final match = solvedHexLoops(widget.mode, _boards[_index!], _selected);
+    final board = _boards[_index!];
+    final previous = _conflicts;
     setState(() {
-      _won = match;
-      _wrong = !match;
+      _toggle(cell);
+      _history.add(cell);
+      _won = solvedHexLoops(widget.mode, board, _selected);
+      _conflicts = _won ? {} : _findConflicts(board);
     });
-    if (!match) return;
+    if (!_won) {
+      if (_conflicts.difference(previous).isNotEmpty) {
+        await _completion.rejectBoard();
+      } else {
+        _completion.editAccepted();
+      }
+      return;
+    }
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
@@ -660,20 +791,29 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
   Widget build(BuildContext context) => SpatialCourse(
     ladder: _ladder,
     ready: _index != null,
-    rule: _marked
-        ? L.t('spatialMarkedHexLoopRules')
-        : L.t('spatialHoneycombLoopsRules'),
+    rule: L.t(_ruleKey),
     prepare: (level) => _start(level - 1),
-    nativeLesson: () => _hexLoopLesson(widget.mode),
+    nativeLesson: () => hexLoopLesson(widget.mode),
     game: _game(context),
   );
 
   GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
-      title: _marked
-          ? L.t('spatialMarkedHexLoop')
-          : L.t('spatialHoneycombLoops'),
+      title: _title,
+      hud: [
+        if (index != null) ...[
+          spatialLevelHud(index, _boards.length),
+          HudItem(
+            key: const ValueKey('hex-loop-cell-counter'),
+            label: L.t('navigatorHexCells'),
+            value: '${_selected.length}',
+            widthSample: '88',
+            icon: Icons.grid_on,
+          ),
+        ],
+      ],
+      onRules: () => showGameRules(context, title: _title, ruleKey: _ruleKey),
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -702,48 +842,25 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
             final unit = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / columns,
-                (height - 166) / rows,
+                (constraints.maxWidth - 16) / columns,
+                (height - 102) / rows,
               ),
             );
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      _marked
-                          ? L.t('spatialMarkedHexLoopRules')
-                          : L.t('spatialHoneycombLoopsRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  _hexLoopField(
-                    context,
-                    board,
-                    _selected,
-                    unit,
-                    onTap: _won
-                        ? null
-                        : (cell) => setState(() {
-                            _toggle(cell);
-                            _completion.editAccepted();
-                            _history.add(cell);
-                            _wrong = false;
-                          }),
-                  ),
-                  const SizedBox(height: 6),
-                  Text('${L.t('level')} ${index + 1}/${_boards.length}'),
-                  if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                  if (!_won)
-                    FilledButton(
-                      key: const ValueKey('hex-loop-check'),
-                      onPressed: _check,
-                      child: Text(L.t('check')),
-                    ),
-                ],
+            return SpatialHintedBoard(
+              hintKey: const ValueKey('hex-loop-inline-cue'),
+              hint: _conflicts.isNotEmpty
+                  ? L.t('spatialCutCheckFailed')
+                  : _marked
+                  ? L.t('spatialMarkedHexLoopHint')
+                  : L.t('spatialHoneycombLoopsHint'),
+              board: _hexLoopField(
+                context,
+                board,
+                _selected,
+                unit,
+                marked: _marked,
+                conflicts: _conflicts,
+                onTap: _won ? null : _edit,
               ),
             );
           },
@@ -760,7 +877,7 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
                       ? null
                       : () => setState(() {
                           _toggle(_history.removeLast());
-                          _wrong = false;
+                          _conflicts = _findConflicts(_boards[index]);
                         }),
                 ),
                 AuxAction(
@@ -773,21 +890,4 @@ class _HexLoopScreenState extends State<HexLoopScreen> {
             ),
     );
   }
-}
-
-class _LoopHexClip extends CustomClipper<Path> {
-  const _LoopHexClip();
-
-  @override
-  Path getClip(Size size) => Path()
-    ..moveTo(size.width / 2, 0)
-    ..lineTo(size.width, size.height / 4)
-    ..lineTo(size.width, size.height * 3 / 4)
-    ..lineTo(size.width / 2, size.height)
-    ..lineTo(0, size.height * 3 / 4)
-    ..lineTo(0, size.height / 4)
-    ..close();
-
-  @override
-  bool shouldReclip(_LoopHexClip oldClipper) => false;
 }

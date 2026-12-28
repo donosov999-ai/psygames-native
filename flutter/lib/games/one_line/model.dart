@@ -24,10 +24,11 @@ class Vertex {
 }
 
 class Edge {
-  const Edge({required this.id, required this.a, required this.b, required this.kind});
+  const Edge({required this.id, required this.a, required this.b, required this.kind, this.control});
   final String id;
   final String a;
   final String b;
+  final ({double x, double y})? control;
 
   /// 'single' | 'double' | 'oneway'
   final String kind;
@@ -35,12 +36,19 @@ class Edge {
   int get passes => kind == 'double' ? 2 : 1;
   bool get oneWay => kind == 'oneway';
 
-  factory Edge.fromJson(Map<String, dynamic> j) => Edge(
+  factory Edge.fromJson(Map<String, dynamic> j) {
+    final point = j['control'] as Map<String, dynamic>?;
+    return Edge(
         id: j['id'] as String,
         a: j['a'] as String,
         b: j['b'] as String,
         kind: (j['kind'] as String?) ?? 'single',
-      );
+        control: point == null ? null : (
+          x: (point['x'] as num).toDouble(),
+          y: (point['y'] as num).toDouble(),
+        ),
+    );
+  }
 }
 
 class OneLineLevel {
@@ -51,8 +59,12 @@ class OneLineLevel {
     required this.startHint,
     required this.solutionEdgeIds,
     required this.solutionVertexIds,
+    this.id,
+    this.silhouetteColor,
   });
 
+  final String? id;
+  final int? silhouetteColor;
   final int level;
   final List<Vertex> vertices;
   final List<Edge> edges;
@@ -67,6 +79,8 @@ class OneLineLevel {
   factory OneLineLevel.fromJson(Map<String, dynamic> j) {
     final sol = j['solution'] as Map<String, dynamic>?;
     return OneLineLevel(
+      id: j['id'] as String?,
+      silhouetteColor: j['silhouetteColor'] as int?,
       level: j['level'] as int,
       vertices: (j['vertices'] as List).map((v) => Vertex.fromJson(v as Map<String, dynamic>)).toList(),
       edges: (j['edges'] as List).map((e) => Edge.fromJson(e as Map<String, dynamic>)).toList(),

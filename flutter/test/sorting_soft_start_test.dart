@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/goods_sort/screen.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
 import 'package:psygames_flutter/games/sort_tubes/screen.dart';
+import 'package:psygames_flutter/games/sort_tubes/water_pour.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -157,6 +158,7 @@ void main() {
               ),
             );
             await tester.pump();
+            if (skin != TubeSkin.balls) await tester.pump(TubeTransfer.duration + const Duration(milliseconds: 20));
           }
           expect(practice().isSolved, isTrue);
           expect(state.snapshot(), before);
@@ -174,6 +176,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(ValueKey('tube-${move.to}')));
         await tester.pump();
+        if (skin != TubeSkin.balls) await tester.pump(TubeTransfer.duration + const Duration(milliseconds: 20));
         if (i == 0) await capture(tester, key, '$id-first-pour');
       }
       expect(field().isSolved, isTrue);

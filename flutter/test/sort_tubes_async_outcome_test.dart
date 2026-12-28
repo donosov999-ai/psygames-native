@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
 import 'package:psygames_flutter/games/sort_tubes/screen.dart';
+import 'package:psygames_flutter/games/sort_tubes/water_pour.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -73,6 +74,9 @@ Future<void> solve(WidgetTester tester) async {
     );
     await tester.tap(find.byKey(ValueKey('tube-${move.to}')));
     await tester.pump();
+    if (tester.widget<TubesField>(find.byType(TubesField)).transfer != null) {
+      await tester.pump(TubeTransfer.duration + const Duration(milliseconds: 20));
+    }
   }
   expect(
     tester.widget<TubesField>(find.byType(TubesField)).field.isSolved,
