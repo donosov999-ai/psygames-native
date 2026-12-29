@@ -2133,6 +2133,12 @@ class _SudokuScreenState extends State<SudokuScreen> {
     _settlingWin = true;
     try {
       final counted = await win();
+      if (_trailQueueActive) {
+        if (counted && !_setupReplay) {
+          await _adaptive?.recordOutcome(_trailTaskId(played), passed: true, self: true);
+        }
+        await _returnToTrailQueue(played);
+      }
       if (!mounted || !identical(board, _board) || !_won) return;
       setState(() => _roadWinCounted = counted);
       if (counted && !_setupReplay) await _bossAfter(played);
@@ -2209,24 +2215,19 @@ class _SudokuScreenState extends State<SudokuScreen> {
           if (step.taskId != null) {
             await _adaptive?.recordOutcome(step.taskId!, passed: true, self: true);
           }
-          final adaptive = _adaptive;
-          if (_trailQueueActive && adaptive != null && trail != null) {
-            final saved = await _ladder.stars();
-            if (saved.length < trail.levels.lastStep) {
-              final stars = {
-                for (final entry in saved.entries)
-                  if (entry.key <= trail.levels.lastStep)
-                    _trailTaskId(entry.key): entry.value,
-              };
-              final pick = adaptive.pickNext(stars: stars, nextIndex: played);
-              _ladder.restoreAttemptLevel(pick.index + 1);
-              _setupReplay = false;
-              _setupPick = null;
-            }
+          if (await _returnToTrailQueue(played)) {
+            _setupReplay = false;
+            _setupPick = null;
           }
           await _bossAfter(played);
         }
-        if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
+        if (outcome == TransitOutcome.passedAndPaused) {
+          if (step.taskId != null) {
+            await _adaptive?.recordOutcome(step.taskId!, passed: true, self: true);
+          }
+          await _returnToTrailQueue(played);
+          _startedFromSetup = false;
+        }
         if (mounted) _deal();
         return;
       }
@@ -2700,6 +2701,26 @@ class _SudokuScreenState extends State<SudokuScreen> {
   String _trailTaskId(int position) => SudokuTrailStep.fromJson(
     _levels!.transitRow(position)!,
   ).taskId;
+
+  /// После «Пропустить» человек идёт по личной очереди впереди записанного уровня, а победа
+  /// снимает выбранную ступень. Без возврата игра открывала старый уровень и затирала им
+  /// начатую партию (отзыв 28.12.2026).
+  Future<bool> _returnToTrailQueue(int played) async {
+    final adaptive = _adaptive, trail = _trailProfile, ladder = _ladder;
+    if (!_trailQueueActive || adaptive == null || trail == null) return false;
+    final saved = await ladder.stars();
+    final last = trail.levels.lastStep;
+    if (!mounted || saved.length >= last) return false;
+    final pick = adaptive.pickNext(
+      stars: {
+        for (final entry in saved.entries)
+          if (entry.key <= last) _trailTaskId(entry.key): entry.value,
+      },
+      nextIndex: played,
+    );
+    ladder.restoreAttemptLevel(pick.index + 1);
+    return true;
+  }
 
   Future<void> _skipTrailCurrent({required bool fromSetup}) async {
     final adaptive = _adaptive;
