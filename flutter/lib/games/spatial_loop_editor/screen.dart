@@ -714,7 +714,11 @@ Widget _loopEditorField(
 }) {
   final colors = GamePlaySurface.boardOf(context);
   final hasSections = mode == LoopEditorMode.sections;
-  final trailColor = hasSections
+  final isWall = mode == LoopEditorMode.city;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final trailColor = isWall
+      ? Color.lerp(colors.onCell, StonePuzzlePalette.pitEdge, dark ? .35 : .72)!
+      : hasSections
       ? GameColors.snakeTrail(Theme.of(context).brightness)
       : colors.link;
   final isCube = mode == LoopEditorMode.cube;
@@ -743,7 +747,7 @@ Widget _loopEditorField(
     (layerChanges[b] ??= {}).add(a ~/ size);
   }
   final progressFill = Color.alphaBlend(
-    trailColor.withValues(alpha: hasSections ? .23 : .39),
+    trailColor.withValues(alpha: hasSections || isWall ? .23 : .39),
     colors.cell,
   );
   final textStyle = TextStyle(
@@ -763,6 +767,8 @@ Widget _loopEditorField(
     final start = cell == path.firstOrNull;
     final (column, row, _) = _coords(board, cell);
     final mark = figure(cell);
+    final plaza = isWall && board.guards.contains(cell);
+    final stone = Color.lerp(colors.cell, colors.reward, plaza ? .20 : .08)!;
     final active =
         onTap != null &&
         (start
@@ -784,8 +790,16 @@ Widget _loopEditorField(
             padding: EdgeInsets.zero,
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            backgroundColor: start ? progressFill : colors.cell,
-            disabledBackgroundColor: selected ? progressFill : colors.cellAlt,
+            backgroundColor: start
+                ? progressFill
+                : isWall
+                ? stone
+                : colors.cell,
+            disabledBackgroundColor: selected
+                ? progressFill
+                : isWall
+                ? stone
+                : colors.cellAlt,
             side: BorderSide(
               color: start && wrong
                   ? colors.wrong
@@ -824,9 +838,15 @@ Widget _loopEditorField(
                       : Alignment.center,
                   child: guard
                       ? Icon(
-                          Icons.shield_outlined,
-                          size: tileSide * .32,
+                          isWall ? Icons.castle_rounded : Icons.shield_outlined,
+                          size: tileSide * (selected ? .26 : .48),
                           color: colors.onCell,
+                        )
+                      : isRobot
+                      ? _RobotMarker(
+                          label: label,
+                          size: tileSide * (selected ? .31 : .63),
+                          roles: colors,
                         )
                       : Text(
                           label,
@@ -902,6 +922,7 @@ Widget _loopEditorField(
                           trailColor,
                           colors.onStrong,
                           tileSide * .23,
+                          masonry: isWall,
                           head: hasSections && !closed && path.length > 1
                               ? (
                                   middle(path[path.length - 2]),
@@ -933,6 +954,54 @@ Widget _loopEditorField(
   );
 }
 
+class _RobotMarker extends StatelessWidget {
+  const _RobotMarker({
+    required this.label,
+    required this.size,
+    required this.roles,
+  });
+
+  final String label;
+  final double size;
+  final GameColors roles;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = [
+      roles.link,
+      roles.correct,
+      roles.hint,
+      roles.reward,
+      roles.wrong,
+    ];
+    final accent = accents['ABCDE'.indexOf(label)];
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * .22),
+        border: Border.all(color: accent),
+        color: Color.lerp(roles.cell, accent, .23),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.smart_toy_rounded, size: size * .48, color: roles.onCell),
+          Text(
+            label,
+            style: TextStyle(
+              color: roles.onCell,
+              fontWeight: FontWeight.w900,
+              fontSize: size * .29,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LoopTrailPainter extends CustomPainter {
   const _LoopTrailPainter(
     this.segments,
@@ -941,24 +1010,54 @@ class _LoopTrailPainter extends CustomPainter {
     this.center,
     this.width, {
     this.head,
+    this.masonry = false,
   });
   final List<(Offset, Offset)> segments;
   final Offset? start;
   final Color color, center;
   final double width;
   final (Offset, Offset)? head;
+  final bool masonry;
 
   @override
   void paint(Canvas canvas, Size size) {
     final brush = Paint()
       ..color = color
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = masonry ? width * 1.33 : width
+      ..strokeCap = masonry ? StrokeCap.square : StrokeCap.round;
     for (final (from, to) in segments) {
       canvas.drawLine(from, to, brush);
     }
+    if (masonry) {
+      final mortar = Paint()
+        ..color = center.withValues(alpha: .65)
+        ..strokeWidth = width * .085;
+      for (final (from, to) in segments) {
+        final toward = (to - from) / (to - from).distance;
+        final across = Offset(-toward.dy, toward.dx) * (width * .61);
+        canvas.drawLine(from, to, mortar);
+        for (final (along, side) in [(.22, 1), (.52, -1), (.82, 1)]) {
+          final joint = Offset.lerp(from, to, along)!;
+          canvas.drawLine(joint, joint + across * side.toDouble(), mortar);
+        }
+      }
+    }
     if (start case final dot?) {
-      canvas.drawCircle(dot, width * .86, brush);
+      if (masonry) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: dot,
+              width: width * 1.6,
+              height: width * 1.6,
+            ),
+            Radius.circular(width * .20),
+          ),
+          brush,
+        );
+      } else {
+        canvas.drawCircle(dot, width * .86, brush);
+      }
       canvas.drawCircle(dot, width * .32, Paint()..color = center);
     }
     if (head case (final previous, final tip)) {
@@ -984,6 +1083,7 @@ class _LoopTrailPainter extends CustomPainter {
       old.segments != segments ||
       old.start != start ||
       old.head != head ||
+      old.masonry != masonry ||
       old.color != color ||
       old.center != center ||
       old.width != width;
@@ -1188,6 +1288,7 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
   GameShell _game(BuildContext context) {
     final index = _index;
     final hasSections = widget.mode == LoopEditorMode.sections;
+    final isWall = widget.mode == LoopEditorMode.city;
     final isCube = widget.mode == LoopEditorMode.cube;
     final isRobot = widget.mode == LoopEditorMode.robots;
     return GameShell(
@@ -1238,7 +1339,7 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.min(
-              board.width <= 3 ? 82.0 : 66.0,
+              board.width <= 3 || isWall || isRobot ? 82.0 : 66.0,
               math.min(
                 (constraints.maxWidth - 24) /
                     (board.width + (hasSections ? .65 : 0)),

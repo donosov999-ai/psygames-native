@@ -68,6 +68,8 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
   late CardLayoutBoard _board = CardLayoutBoard(_levels.first.puzzle);
   final _history = <CardLayoutBoard>[];
   int? _picked;
+  bool get _usesCardFaces =>
+      _mode == CardLayoutMode.neighbors || _mode == CardLayoutMode.poker;
 
   @override
   void initState() {
@@ -203,12 +205,20 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
   );
 
   Widget _felt(BuildContext context, Widget board) {
-    if (_mode != CardLayoutMode.neighbors) return board;
+    if (!_usesCardFaces) return board;
     final colors = GamePlaySurface.boardOf(context);
+    final poker = _mode == CardLayoutMode.poker;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(19),
-        color: Color.lerp(colors.cellAlt, colors.correct, .34),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(colors.cellAlt, colors.correct, poker ? .38 : .34)!,
+            Color.lerp(colors.cellAlt, colors.correct, poker ? .55 : .34)!,
+          ],
+        ),
         border: Border.all(color: colors.correct),
       ),
       child: Padding(
@@ -221,23 +231,24 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
     );
   }
 
-  Widget _deckCard(int index, LayoutCard card) => Semantics(
-    selected: index == _picked,
-    button: true,
-    child: InkWell(
-      key: ValueKey('layout-deck-$index'),
-      borderRadius: BorderRadius.circular(7),
-      onTap: _board.solved
-          ? null
-          : () => setState(() => _picked = _picked == index ? null : index),
-      child: CardFace(
-        card: _playingCard(card),
-        width: 44,
-        height: 62,
-        glow: index == _picked,
-      ),
-    ),
-  );
+  Widget _deckCard(int index, LayoutCard card, {required bool compact}) =>
+      Semantics(
+        selected: index == _picked,
+        button: true,
+        child: InkWell(
+          key: ValueKey('layout-deck-$index'),
+          borderRadius: BorderRadius.circular(7),
+          onTap: _board.solved
+              ? null
+              : () => setState(() => _picked = _picked == index ? null : index),
+          child: CardFace(
+            card: _playingCard(card),
+            width: compact ? 32 : 44,
+            height: compact ? 45 : 62,
+            glow: index == _picked,
+          ),
+        ),
+      );
 
   void _undo() => setState(() {
     _board = _history.removeLast();
@@ -391,8 +402,13 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
                   children: [
                     if (_mode == CardLayoutMode.poker && _level > 0)
                       SizedBox(
-                        width: 88,
-                        child: Text(_handName(puzzle.hands[y]), maxLines: 2),
+                        width: 70,
+                        child: Text(
+                          _handName(puzzle.hands[y]),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
                       ),
                     if (hasVisible)
                       SizedBox(
@@ -436,8 +452,8 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
                                 entry.$2 == card &&
                                 !_board.placed.containsValue(entry.$1),
                           ))
-                    if (_mode == CardLayoutMode.neighbors)
-                      _deckCard(i, card)
+                    if (_usesCardFaces)
+                      _deckCard(i, card, compact: puzzle.deck.length > 18)
                     else
                       ChoiceChip(
                         key: ValueKey('layout-deck-$i'),
@@ -484,8 +500,15 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
       _ => open ? colors.cell : colors.cellAlt,
     };
     final visibleSuit = card?.suit ?? suit;
-    if (_mode == CardLayoutMode.neighbors) {
-      return _neighborsCell(index, card, open, label, colors);
+    if (_usesCardFaces) {
+      return _cardCell(
+        index,
+        card,
+        open,
+        label,
+        colors,
+        column < 0 ? null : color,
+      );
     }
     final ink = visibleSuit == 2 || visibleSuit == 4
         ? colors.wrongInk
@@ -522,17 +545,18 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
     );
   }
 
-  Widget _neighborsCell(
+  Widget _cardCell(
     int index,
     LayoutCard? card,
     bool open,
     String label,
     GameColors colors,
+    Color? lane,
   ) => Padding(
     padding: const EdgeInsets.all(3),
     child: LayoutBuilder(
       builder: (context, bounds) {
-        final width = bounds.maxWidth.clamp(26.0, 70.0);
+        final width = bounds.maxWidth.clamp(0.0, 70.0);
         final height = width * 1.16;
         return Center(
           child: SizedBox(
@@ -551,8 +575,8 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
                   : DecoratedBox(
                       decoration: BoxDecoration(
                         color: open
-                            ? colors.cell.withValues(alpha: .65)
-                            : colors.cellAlt,
+                            ? lane ?? colors.cell.withValues(alpha: .65)
+                            : colors.cellAlt.withValues(alpha: .56),
                         borderRadius: BorderRadius.circular(7),
                         border: Border.all(
                           color: open && _picked != null
@@ -574,7 +598,7 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
                             : Icon(
                                 Icons.style_outlined,
                                 color: colors.onCell.withValues(alpha: .43),
-                                size: 20,
+                                size: (width * .48).clamp(0, 20).toDouble(),
                               ),
                       ),
                     ),

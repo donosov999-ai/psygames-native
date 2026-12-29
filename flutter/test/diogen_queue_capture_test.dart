@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/logical_fleet/model.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
+import 'package:psygames_flutter/games/puzzles/frame.dart';
+import 'package:psygames_flutter/games/diogen/logic_view.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -49,7 +51,7 @@ void main() {
   TathamEngine.debugLibraryPath =
       '${Directory.current.path}/build/tatham/libtatham.dylib';
   final inventory = jsonDecode(File(_inventory).readAsStringSync()) as Map;
-  final items = (inventory['reviewQueue'] as List)
+  final items = (inventory['rows'] as List)
       .cast<Map<String, dynamic>>()
       .toList();
   final selected = _selected.split(',').toSet();
@@ -99,6 +101,17 @@ void main() {
       }
       expect(find.byType(GameShell), findsWidgets);
       expect(tester.takeException(), isNull);
+      if (const {
+        '008',
+        '020',
+        '086',
+        '095',
+        '099',
+        '105',
+        '117',
+      }.contains(id)) {
+        expect(find.text('Проверить'), findsNothing);
+      }
       if (id == '002' || id == '097' || id == '108') {
         expect(
           tester.widgetList<GameShell>(find.byType(GameShell)).last.title,
@@ -117,6 +130,139 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (id == '008') {
+        expect(find.byIcon(Icons.calculate_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.phone_android_rounded), findsOneWidget);
+        await capture.tap('tile-variant-0');
+        await capture.tap('tile-variant-3');
+        expect(
+          (await SharedLevelStore(state).readStars('spatial_keypad_swap'))[1],
+          greaterThan(0),
+        );
+        await capture.save('$id-won');
+      }
+      if (id == '020') {
+        for (final index in [2, 2, 5, 5, 7, 7]) {
+          await capture.tap('pinball-mirror-$index');
+        }
+        await capture.tap('pinball-start-2');
+        await tester.tap(find.byKey(const ValueKey('pinball-shoot')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 235));
+        await capture.save('$id-active', settleArt: false);
+        await tester.pumpAndSettle();
+        expect(
+          (await SharedLevelStore(state).readStars('spatial_pinball'))[1],
+          greaterThan(0),
+        );
+      }
+      if (id == '086') {
+        final field = find.byKey(const Key('board'));
+        final paint = find.descendant(
+          of: field,
+          matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is PuzzlePainter,
+          ),
+        );
+        final painter =
+            tester.widget<CustomPaint>(paint).painter! as PuzzlePainter;
+        expect(painter.frame.ops.whereType<OpPoly>(), isNotEmpty);
+        final bounds = tester.getRect(field);
+        final viewport = PuzzleViewport.fit(
+          bounds.size,
+          painter.engineSize,
+          painter.viewport,
+        );
+        final step = (painter.engineSize.w - 1) / 6.5;
+        final start =
+            bounds.topLeft +
+            viewport.origin +
+            Offset(step * 1.25, step * 1.25) * viewport.scale;
+        final end = start + Offset(step, step) * viewport.scale;
+        final drag = await tester.startGesture(start);
+        await drag.moveTo((start + end) / 2);
+        await drag.moveTo(end);
+        await drag.up();
+        await tester.pumpAndSettle();
+        final after =
+            tester.widget<CustomPaint>(paint).painter! as PuzzlePainter;
+        expect(
+          after.frame.ops.whereType<OpRect>().any((op) => op.colour == 100),
+          isTrue,
+        );
+        await capture.save('$id-active');
+      }
+      if (id == '095' || id == '099') {
+        final path = id == '095'
+            ? [0, 1, 2, 3, 7, 11, 10, 14, 13, 12, 8, 4]
+            : [0, 1, 5, 6, 2, 3, 7, 11, 10, 9, 8, 4];
+        expect(
+          find.byIcon(
+            id == '095' ? Icons.castle_rounded : Icons.smart_toy_rounded,
+          ),
+          findsNWidgets(5),
+        );
+        for (final (i, cell) in path.indexed) {
+          await capture.tap('loop-editor-cell-$cell');
+          if (i == (id == '095' ? 9 : 4)) await capture.save('$id-active');
+        }
+        await capture.tap('loop-editor-cell-${path.first}');
+        expect(
+          (await SharedLevelStore(state).readStars(
+            id == '095' ? 'spatial_city_wall' : 'spatial_robot_loop',
+          ))[1],
+          greaterThan(0),
+        );
+      }
+      if (id == '105') {
+        final puzzle = tester
+            .widget<LogicBoardView>(find.byType(LogicBoardView).hitTestable())
+            .puzzle;
+        final editable = puzzle.solution.indexed.where(
+          (entry) => puzzle.givens[entry.$1] < 0,
+        );
+        for (final (index, value) in editable.where((e) => e.$2 == 1).take(4)) {
+          await capture.tap('diogen-logic-cell-$index');
+          await capture.tap('diogen-logic-value-$value');
+        }
+        expect(find.byIcon(Icons.cloud_rounded), findsWidgets);
+        await capture.save('$id-active');
+      }
+      if (id == '117') {
+        for (final (cell, card) in [
+          (0, 0),
+          (1, 1),
+          (5, 2),
+          (6, 3),
+          (7, 4),
+          (8, 5),
+          (9, 6),
+        ]) {
+          await capture.tap('layout-deck-$card');
+          await capture.tap('layout-cell-$cell');
+          if (cell == 7) await capture.save('$id-active');
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('card_layout_poker'))[1],
+          greaterThan(0),
+        );
+        await capture.open(
+          route,
+          Brightness.light,
+          initialPrefs: {
+            ..._prefs,
+            'psygames_card_layout_poker_level___shared__': '10',
+          },
+          create: (state) {
+            GamePreset.set({'auto': '1', ...uri.queryParameters});
+            return create!(state);
+          },
+        );
+        expect(find.byKey(const ValueKey('layout-deck-35')), findsOneWidget);
+        await capture.tap('layout-deck-35');
+        await capture.tap('layout-cell-0');
+        await capture.save('$id-large');
+      }
       if (id == '002') {
         expect(find.byKey(const ValueKey('fleet-hull-0-1')), findsOneWidget);
         await capture.tap('fleet-tool-1');

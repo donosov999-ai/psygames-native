@@ -10,6 +10,7 @@ import 'shikaku_board.dart';
   PuzzleFrame frame,
   Map<int, Color> colours, {
   required bool dark,
+  Color? garden,
 }) {
   final rectangles = frame.ops.whereType<OpRect>().toList();
   // rect.c: each tile starts with a square grid primitive, then an inset
@@ -24,7 +25,9 @@ import 'shikaku_board.dart';
       if (r.colour == 1 && r.w == unit - 1 && r.h == unit - 1)
         (x: (r.x - 1 - ox) ~/ unit, y: (r.y - 1 - oy) ~/ unit): r,
   };
-  if (correct.isEmpty) return (frame: frame, colours: colours);
+  if (correct.isEmpty && garden == null) {
+    return (frame: frame, colours: colours);
+  }
   final walls = {
     for (final r in rectangles)
       if (r.colour == 2) (r.x, r.y, r.w, r.h),
@@ -71,21 +74,49 @@ import 'shikaku_board.dart';
     }
     regions.add(ShikakuRect(x1, y1, x2, y2));
   }
-  final fills = shikakuRegionFills(regions, colours[0]!, dark: dark);
+  final fills = garden == null
+      ? shikakuRegionFills(regions, colours[0]!, dark: dark)
+      : [
+          for (final (i, _) in regions.indexed)
+            Color.lerp(colours[0], garden, [.32, .48, .61][i % 3])!,
+        ];
   const regionSlot = 100;
   final blackInk = regionSlot + fills.length;
   final whiteInk = blackInk + 1;
-  final shadedFrame = frame.ops.map((op) {
+  final leaf = whiteInk + 1;
+  final shadedFrame = frame.ops.expand<PuzzleOp>((op) sync* {
     if (op is OpRect) {
       if (slots[op] case final slot?) {
-        return OpRect(op.x, op.y, op.w, op.h, slot);
+        yield OpRect(op.x, op.y, op.w, op.h, slot);
+        return;
       }
     }
     if (op is OpText && op.colour == 3 && op.x >= ox && op.y >= oy) {
+      if (garden != null) {
+        final n = (unit * .13).round();
+        final x = op.x + (unit * .29).round();
+        final y = op.y + (unit * .26).round();
+        if (n > 1) {
+          yield OpPoly(leaf, leaf, [
+            x - n,
+            y + n,
+            x - n,
+            y,
+            x,
+            y - n,
+            x + n,
+            y - n,
+            x + n,
+            y,
+            x,
+            y + n,
+          ]);
+        }
+      }
       final tile = correct[(x: (op.x - ox) ~/ unit, y: (op.y - oy) ~/ unit)];
       if (slots[tile] case final slot?) {
         final ink = shikakuRegionInk(fills[slot - regionSlot]);
-        return OpText(
+        yield OpText(
           op.x,
           op.y,
           op.size,
@@ -93,9 +124,10 @@ import 'shikaku_board.dart';
           ink == Colors.black ? blackInk : whiteInk,
           op.text,
         );
+        return;
       }
     }
-    return op;
+    yield op;
   }).toList();
   return (
     frame: PuzzleFrame(shadedFrame, frame.unknown),
@@ -104,6 +136,7 @@ import 'shikaku_board.dart';
       for (final (i, fill) in fills.indexed) regionSlot + i: fill,
       blackInk: Colors.black,
       whiteInk: Colors.white,
+      if (garden != null) leaf: Color.lerp(garden, colours[3], .48)!,
     },
   );
 }

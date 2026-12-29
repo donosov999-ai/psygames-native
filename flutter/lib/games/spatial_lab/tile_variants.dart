@@ -330,7 +330,7 @@ class TileVariantField extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(9),
                   ),
                   backgroundColor: fill,
                   disabledBackgroundColor: fill,
@@ -348,6 +348,16 @@ class TileVariantField extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color.lerp(fill, colors.cell, .22)!, fill],
+                        ),
+                      ),
+                    ),
                     Center(
                       child: FittedBox(
                         child: Text(
@@ -488,6 +498,101 @@ class TileVariantField extends StatelessWidget {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _CalculatorAndPhone extends StatelessWidget {
+  const _CalculatorAndPhone({required this.board, required this.child});
+
+  final TileBoard board;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = GamePlaySurface.boardOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(17),
+        color: roles.cellAlt,
+        border: Border.all(color: roles.boardLineStrong),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color.lerp(roles.cell, roles.correct, .19),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: roles.boardLine),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.phone_android_rounded,
+                      color: roles.onCell,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      color: roles.onCell,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(
+                      Icons.calculate_outlined,
+                      color: roles.onCell,
+                      size: 23,
+                    ),
+                    const SizedBox(width: 4),
+                    Semantics(
+                      label: L.t('goalLabel'),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var row = 0; row < board.height; row++)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              textDirection: TextDirection.ltr,
+                              children: [
+                                for (var col = 0; col < board.width; col++)
+                                  SizedBox(
+                                    width: 14,
+                                    child: Text(
+                                      switch (board.goal[row * board.width +
+                                          col]) {
+                                        final value when value >= 0 => '$value',
+                                        _ => '',
+                                      },
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: roles.onCell,
+                                        fontSize: 12,
+                                        height: 1.10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            child,
+          ],
         ),
       ),
     );
@@ -697,22 +802,32 @@ class _TileVariantScreenState extends State<TileVariantScreen> {
         if (!_pipe) {
           return LayoutBuilder(
             builder: (context, constraints) {
-              final side = math.min(
-                82.0,
-                (constraints.maxWidth - 24) / board.width,
+              final side = math.max(
+                0.0,
+                math.min(
+                  82.0,
+                  math.min(
+                    (constraints.maxWidth - 28) / board.width,
+                    (height - 155) / board.height,
+                  ),
+                ),
               );
+              if (side < 5) return const SizedBox.shrink();
               return SpatialHintedBoard(
                 hint: L.t('spatialKeypadSwapHint'),
                 hintKey: const ValueKey('keypad-inline-rule'),
-                board: TileVariantField(
-                  key: const ValueKey('keypad-field'),
+                board: _CalculatorAndPhone(
                   board: board,
-                  tiles: _tiles,
-                  side: side,
-                  pipe: false,
-                  selected: _selected,
-                  rejected: _rejected,
-                  onTap: won ? null : _pick,
+                  child: TileVariantField(
+                    key: const ValueKey('keypad-field'),
+                    board: board,
+                    tiles: _tiles,
+                    side: side,
+                    pipe: false,
+                    selected: _selected,
+                    rejected: _rejected,
+                    onTap: won ? null : _pick,
+                  ),
                 ),
               );
             },

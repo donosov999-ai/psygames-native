@@ -328,6 +328,12 @@ class PinballField extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (path.isNotEmpty && progress < 1)
+                  IgnorePointer(
+                    child: CustomPaint(
+                      painter: _PinballBall(board.width, path, progress, roles),
+                    ),
+                  ),
               ],
             ),
           );
@@ -380,7 +386,9 @@ class PinballField extends StatelessWidget {
                                     ? null
                                     : () => changeColumn!(c),
                                 child: Icon(
-                                  Icons.arrow_upward_rounded,
+                                  c == column
+                                      ? Icons.circle
+                                      : Icons.arrow_upward_rounded,
                                   size: unit * .32,
                                   color: c == column
                                       ? roles.link
@@ -469,12 +477,22 @@ class PinballField extends StatelessWidget {
                 child: points > 0
                     ? DecoratedBox(
                         decoration: BoxDecoration(
-                          color: active ? roles.correct : roles.cellAlt,
                           shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            center: const Alignment(-.25, -.35),
+                            radius: .72,
+                            colors: [
+                              active ? roles.correct : roles.cell,
+                              Color.lerp(
+                                roles.cell,
+                                active ? roles.correct : roles.reward,
+                                active ? .85 : .55,
+                              )!,
+                            ],
+                          ),
                           border: Border.all(
-                            color: active
-                                ? roles.correct
-                                : roles.boardLineStrong,
+                            color: active ? roles.correct : roles.reward,
+                            width: 2.5,
                           ),
                         ),
                         child: SizedBox.square(
@@ -483,7 +501,7 @@ class PinballField extends StatelessWidget {
                             child: Text(
                               '$points',
                               style: TextStyle(
-                                color: active ? roles.onStrong : roles.onCell,
+                                color: roles.onCell,
                                 fontSize: unit * .26,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -544,6 +562,56 @@ class PinballField extends StatelessWidget {
   }
 }
 
+Path _pinballTrack(List<int> path, double unit, double height, int width) {
+  Offset center(int cell) =>
+      Offset((cell % width + .5) * unit, (cell ~/ width + .5) * unit);
+  final track = Path()..moveTo(center(path.first).dx, height);
+  for (final cell in path) {
+    final p = center(cell);
+    track.lineTo(p.dx, p.dy);
+  }
+  return track;
+}
+
+class _PinballBall extends CustomPainter {
+  const _PinballBall(this.columns, this.path, this.progress, this.roles);
+
+  final int columns;
+  final List<int> path;
+  final double progress;
+  final GameColors roles;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / columns;
+    final route = _pinballTrack(
+      path,
+      unit,
+      size.height,
+      columns,
+    ).computeMetrics().single;
+    final point = route.getTangentForOffset(route.length * progress)!.position;
+    final radius = unit * .125;
+    canvas.drawCircle(point, radius, Paint()..color = roles.boardLineStrong);
+    canvas.drawCircle(
+      point,
+      radius * .84,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-.34, -.48),
+          colors: [roles.cell, roles.reward, roles.boardLineStrong],
+        ).createShader(Rect.fromCircle(center: point, radius: radius)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PinballBall old) =>
+      old.columns != columns ||
+      old.path != path ||
+      old.progress != progress ||
+      old.roles != roles;
+}
+
 class _PinballTable extends CustomPainter {
   const _PinballTable(
     this.board,
@@ -565,14 +633,24 @@ class _PinballTable extends CustomPainter {
     Offset center(int cell) =>
         Offset((cell % board.width + .5) * u, (cell ~/ board.width + .5) * u);
     final fill = Paint();
+    final shell = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(1),
+      const Radius.circular(12),
+    );
+    final bed = Color.lerp(roles.cellAlt, roles.link, .25)!;
+    canvas.drawRRect(shell, fill..color = bed);
     for (var c = 0; c < board.points.length; c++) {
       final rect = Rect.fromCenter(
         center: center(c),
-        width: u - 3,
-        height: u - 3,
+        width: u - 6,
+        height: u - 6,
       );
       final tile = RRect.fromRectAndRadius(rect, const Radius.circular(8));
-      final color = board.fixed.containsKey(c) ? roles.cellAlt : roles.cell;
+      final color = Color.lerp(
+        roles.cell,
+        roles.link,
+        board.fixed.containsKey(c) ? .22 : .12,
+      )!;
       canvas.drawRRect(
         tile,
         fill
@@ -589,13 +667,15 @@ class _PinballTable extends CustomPainter {
           ..color = roles.boardLine,
       );
     }
+    canvas.drawRRect(
+      shell,
+      fill
+        ..style = PaintingStyle.stroke
+        ..color = roles.link
+        ..strokeWidth = 2.6,
+    );
     if (path.isEmpty) return;
-    final entry = Offset(center(path.first).dx, size.height);
-    final track = Path()..moveTo(entry.dx, entry.dy);
-    for (final cell in path) {
-      final p = center(cell);
-      track.lineTo(p.dx, p.dy);
-    }
+    final track = _pinballTrack(path, u, size.height, board.width);
     final route = track.computeMetrics().single;
     final distance = progress * route.length;
     final motion = route.extractPath(0, distance);
@@ -610,11 +690,6 @@ class _PinballTable extends CustomPainter {
       ..strokeWidth = u * .085
       ..color = roles.link;
     canvas.drawPath(motion, stroke);
-    if (progress < 1) {
-      final point = route.getTangentForOffset(distance)!.position;
-      canvas.drawCircle(point, u * .115, Paint()..color = roles.onCell);
-      canvas.drawCircle(point, u * .088, Paint()..color = roles.reward);
-    }
   }
 
   @override

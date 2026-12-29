@@ -19,6 +19,7 @@ import '../../shell/generator/shadow.dart';
 import '../../shell/generator/store.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
@@ -1448,10 +1449,22 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     const rotationRowHeight = 56.0;
     final legacyRectangles = _mode.engineName == 'Rectangles' &&
         widget.gardens == null && shape == null;
-    final artwork = legacyRectangles
+    final gardenPalette = widget.gardens == null
+        ? null
+        : GamePlaySurface.boardOf(context);
+    final gardenGreen = gardenPalette == null
+        ? null
+        : Color.lerp(StonePuzzlePalette.target, gardenPalette.correct, .22);
+    final artwork = legacyRectangles || gardenPalette != null
         ? tintLegacyRectangles(
-            _frame, gardensSurfaceColours(context),
+            _frame,
+            {
+              ...gardensSurfaceColours(context),
+              if (gardenPalette != null)
+                0: Color.lerp(gardenPalette.cell, gardenGreen, .13)!,
+            },
             dark: Theme.of(context).brightness == Brightness.dark,
+            garden: gardenGreen,
           )
         : (frame: _frame, colours: _surfaceColours(context));
 

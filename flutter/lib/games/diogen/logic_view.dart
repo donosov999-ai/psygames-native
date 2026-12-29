@@ -162,6 +162,7 @@ class LogicBoardView extends StatelessWidget {
         (puzzle.symbols == LogicSymbols.clouds && value == 1);
     final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
     final land = puzzle.symbols == LogicSymbols.land;
+    final sky = puzzle.symbols == LogicSymbols.clouds;
     final region = ribbon ? value : regions[i];
     final gemKind = pieces == null
         ? null
@@ -182,6 +183,8 @@ class LogicBoardView extends StatelessWidget {
         ? roles.wrongFill
         : gemKind != null
         ? MagicPuzzlePalette.fill(roles, gemKind, placed: planted)
+        : sky
+        ? Color.lerp(roles.cell, roles.link, shaded ? .33 : .08)!
         : shaded
         ? (land && !streetMap ? roles.link : scheme.inverseSurface)
         : land && value == 1
@@ -302,41 +305,58 @@ class LogicBoardView extends StatelessWidget {
                     ),
                   ),
                 ),
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.only(top: badge == null ? 0 : unit * .21),
+              if (sky && value != unentered)
+                Center(
                   child: ExcludeSemantics(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: unit * .10),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          shaded && !conflict
-                              ? ''
-                              : (number.isEmpty ? markText : number),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize:
-                                unit *
-                                (markText.isNotEmpty ||
-                                        (pending != null && pencilDraft)
-                                    ? .21
-                                    : .48),
-                            color: ink,
-                            fontStyle: pending == null
-                                ? null
-                                : FontStyle.italic,
-                            fontWeight: fixed
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            height: 1,
+                    child: Icon(
+                      shaded ? Icons.cloud_rounded : Icons.wb_sunny_outlined,
+                      size: unit * (shaded ? .75 : .38),
+                      color: conflict
+                          ? roles.wrongInk
+                          : shaded
+                          ? roles.onCell
+                          : roles.notesInk,
+                    ),
+                  ),
+                )
+              else
+                Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: badge == null ? 0 : unit * .21,
+                    ),
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: unit * .10),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            shaded && !conflict
+                                ? ''
+                                : (number.isEmpty ? markText : number),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize:
+                                  unit *
+                                  (markText.isNotEmpty ||
+                                          (pending != null && pencilDraft)
+                                      ? .21
+                                      : .48),
+                              color: ink,
+                              fontStyle: pending == null
+                                  ? null
+                                  : FontStyle.italic,
+                              fontWeight: fixed
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              height: 1,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               if (active || conflict)
                 Positioned.fill(
                   child: IgnorePointer(
