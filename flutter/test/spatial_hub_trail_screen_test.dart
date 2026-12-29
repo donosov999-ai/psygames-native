@@ -665,10 +665,9 @@ void main() {
     await tester.pumpAndSettle();
     Future<void> tapVertex(String vertex) async {
       final rect = tester.getRect(field);
-      final side = math.min(rect.height, rect.width) - 40;
-      final origin = rect.center - Offset(side / 2, side / 2);
+      final area = OneLineBoard.playArea(rect.size).shift(rect.topLeft);
       final point = board.vertexById(vertex);
-      await tester.tapAt(origin + Offset(point.x * side, point.y * side));
+      await tester.tapAt(area.topLeft + Offset(point.x * area.width, point.y * area.height));
       await tester.pump();
     }
 

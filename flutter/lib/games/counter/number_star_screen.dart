@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'number_star.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class NumberStarScreen extends StatefulWidget {
   const NumberStarScreen({super.key});
@@ -132,7 +136,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
     const left = 50.0;
     final step = (width - left - 6) / 6;
     final height = step * 1.7320508076;
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final textTheme = Theme.of(context).textTheme;
     final inspected = _inspectedLine;
     final solved = _board.solved;
@@ -170,14 +174,14 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                         readOnly: fixed,
                         child: Material(
                           color: _wrongCell == index
-                              ? colors.errorContainer
+                              ? colors.wrongFill
                               : selected
-                              ? colors.primaryContainer
+                              ? Color.lerp(colors.cell, colors.selected, .38)
                               : highlighted
-                              ? colors.tertiaryContainer
+                              ? Color.lerp(colors.cell, colors.highlight, .40)
                               : fixed
-                              ? colors.surfaceContainerHighest
-                              : colors.surface,
+                              ? colors.cellAlt
+                              : colors.cell,
                           child: InkWell(
                             key: ValueKey('number-star-cell-$index'),
                             onTap: solved || fixed
@@ -186,7 +190,9 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                             child: CustomPaint(
                               foregroundPainter: _TriangleBorder(
                                 _Triangle(down),
-                                selected ? colors.primary : colors.outline,
+                                selected
+                                    ? colors.selected
+                                    : colors.boardLineStrong,
                                 selected ? 3 : 1,
                               ),
                               child: Align(
@@ -196,6 +202,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                                   child: Text(
                                     value?.toString() ?? '·',
                                     style: textTheme.titleMedium?.copyWith(
+                                      color: colors.onCell,
                                       fontWeight: fixed
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -238,13 +245,13 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                       key: ValueKey('number-star-line-$index'),
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        foregroundColor: colors.onSurface,
+                        foregroundColor: colors.onCell,
                         backgroundColor: inspected == index
-                            ? colors.tertiaryContainer
+                            ? Color.lerp(colors.cell, colors.highlight, .35)
                             : _board.lineCorrect(index)
-                            ? colors.primaryContainer
+                            ? Color.lerp(colors.cell, colors.correct, .35)
                             : _board.lineTotal(index) != null
-                            ? colors.errorContainer
+                            ? colors.wrongFill
                             : null,
                       ),
                       onPressed: () => setState(() {
@@ -277,6 +284,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
           ].join(' + ');
     final textTheme = Theme.of(context).textTheme;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: NumberStarScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -289,16 +297,10 @@ class _NumberStarScreenState extends State<NumberStarScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(12),
         children: [
-          Text(
-            '${L.t('hud_puzzle')} ${_index + 1}/${NumberStar.boardCount}',
-            style: textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(L.t('diogenUiCounterNumberStarScreenFillTheStarWithNumbers')),
-          const SizedBox(height: 8),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 370),
@@ -343,7 +345,14 @@ class _NumberStarScreenState extends State<NumberStarScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _starPreview(_board),
+        lesson: numberStarLesson,
+      ),
+    );
   }
 }
 
@@ -387,6 +396,258 @@ class _TriangleBorder extends CustomPainter {
 
   @override
   bool shouldRepaint(_TriangleBorder oldDelegate) =>
+      clip.down != oldDelegate.clip.down ||
+      color != oldDelegate.color ||
+      width != oldDelegate.width;
+}
+
+Widget _starPreview(NumberStar board, {int? selected, int? inspected}) =>
+    Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 310,
+          child: Builder(
+            builder: (context) => _renderStar(
+              context,
+              310,
+              board: board,
+              selected: selected,
+              inspected: inspected,
+            ),
+          ),
+        ),
+      ),
+    );
+
+NativeSpatialLesson numberStarLesson() {
+  final before = NumberStar.board(0)..put(4, 1);
+  final after = NumberStar.board(0)
+    ..put(4, 1)
+    ..put(5, 7);
+  const args = {'goal': '21', 'sum': '14', 'digit': '7'};
+  return NativeSpatialLesson([
+    (
+      explanation: L.f('diogenTeachGroupRead', args),
+      field: (_, _) => _starPreview(before, selected: 5, inspected: 0),
+    ),
+    (
+      explanation: L.f('diogenTeachGroupFill', args),
+      field: (_, _) => _starPreview(after, selected: 5, inspected: 0),
+    ),
+  ]);
+}
+
+const _starPosition = [
+  (2, 0, false),
+  (0, 1, true),
+  (1, 1, false),
+  (2, 1, true),
+  (3, 1, false),
+  (4, 1, true),
+  (0, 2, false),
+  (1, 2, true),
+  (2, 2, false),
+  (3, 2, true),
+  (4, 2, false),
+  (2, 3, true),
+];
+
+Widget _renderStar(
+  BuildContext context,
+  double width, {
+  required NumberStar board,
+  int? selected,
+  int? pending,
+  int? inspected,
+  int? wrongCell,
+  ValueChanged<int>? onCell,
+  ValueChanged<int>? onLine,
+}) {
+  const left = 50.0;
+  final step = (width - left - 6) / 6;
+  final height = step * 1.7320508076;
+  final colors = GamePlaySurface.boardOf(context);
+  final textTheme = Theme.of(context).textTheme;
+  final solved = board.solved;
+
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: SizedBox(
+      width: width,
+      height: 4 * height + 52,
+      child: Stack(
+        children: [
+          for (final (index, (x, y, down)) in _starPosition.indexed)
+            Positioned(
+              left: left + x * step,
+              top: y * height,
+              width: 2 * step,
+              height: height,
+              child: Builder(
+                builder: (context) {
+                  final value = selected == index && pending != null
+                      ? pending
+                      : board.valueAt(index);
+                  final fixed = board.given.containsKey(index);
+                  final highlighted =
+                      inspected != null &&
+                      NumberStar.lines[inspected].contains(index);
+                  final isSelected = selected == index;
+                  return ClipPath(
+                    clipper: _TeachingTriangle(down),
+                    child: Semantics(
+                      label: L.f('diogenUiCounterNumberStarScreenCell', {
+                        'v0': '${index + 1}',
+                      }),
+                      selected: isSelected,
+                      readOnly: fixed,
+                      child: Material(
+                        color: wrongCell == index
+                            ? colors.wrongFill
+                            : isSelected
+                            ? colors.highlight
+                            : highlighted
+                            ? colors.cellAlt
+                            : fixed
+                            ? colors.cellAlt
+                            : colors.cell,
+                        child: InkWell(
+                          key: ValueKey('number-star-cell-$index'),
+                          onTap: solved || fixed || onCell == null
+                              ? null
+                              : () => onCell(index),
+                          child: CustomPaint(
+                            foregroundPainter: _TeachingTriangleBorder(
+                              _TeachingTriangle(down),
+                              isSelected
+                                  ? colors.selected
+                                  : colors.boardLineStrong,
+                              isSelected ? 3 : 1,
+                            ),
+                            child: Align(
+                              alignment: Alignment(0, down ? -0.33 : 0.33),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  value?.toString() ?? '·',
+                                  style: textTheme.titleMedium?.copyWith(
+                                    fontWeight: fixed
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          for (final (index, (x, top, arrow)) in [
+            (0.0, height * 1.5 - 22, '→'),
+            (0.0, height * 2.5 - 22, '→'),
+            (left, 3 * height + 4, '↗'),
+            (left + 1.55 * step, 4 * height + 4, '↗'),
+            (left + 4.45 * step - 48, 4 * height + 4, '↖'),
+            (width - 48, 3 * height + 4, '↖'),
+          ].indexed)
+            Positioned(
+              left: x,
+              top: top,
+              width: 48,
+              height: 44,
+              child: Semantics(
+                selected: inspected == index,
+                label: L.f('diogenUiCounterNumberStarScreenLineTotal', {
+                  'v0': '${index + 1}',
+                  'v1': '${board.targets[index]}',
+                }),
+                child: onLine == null
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: inspected == index ? colors.cellAlt : null,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Center(
+                          child: Text('$arrow ${board.targets[index]}'),
+                        ),
+                      )
+                    : Tooltip(
+                        message: L.t(
+                          'diogenUiCounterNumberStarScreenHighlightLine',
+                        ),
+                        child: TextButton(
+                          key: ValueKey('number-star-line-$index'),
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            foregroundColor: colors.onCell,
+                            backgroundColor: inspected == index
+                                ? colors.cellAlt
+                                : board.lineCorrect(index)
+                                ? colors.highlight
+                                : board.lineTotal(index) != null
+                                ? colors.wrongFill
+                                : null,
+                          ),
+                          onPressed: () => onLine(index),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('$arrow ${board.targets[index]}'),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _TeachingTriangle extends CustomClipper<Path> {
+  const _TeachingTriangle(this.down);
+
+  final bool down;
+
+  @override
+  Path getClip(Size size) {
+    final base = down ? 0.0 : size.height;
+    final apex = down ? size.height : 0.0;
+    return Path()
+      ..moveTo(0, base)
+      ..lineTo(size.width / 2, apex)
+      ..lineTo(size.width, base)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_TeachingTriangle oldClipper) => down != oldClipper.down;
+}
+
+class _TeachingTriangleBorder extends CustomPainter {
+  const _TeachingTriangleBorder(this.clip, this.color, this.width);
+
+  final _TeachingTriangle clip;
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      clip.getClip(size),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TeachingTriangleBorder oldDelegate) =>
       clip.down != oldDelegate.clip.down ||
       color != oldDelegate.color ||
       width != oldDelegate.width;

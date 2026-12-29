@@ -55,7 +55,7 @@ function evalAfter(text, marker) {
 
 const table = evalAfter(src, 'export const HUB_CONTENTS');
 const out = { hubs: {}, meta: {}, source: 'frontend/src/constants/hubContents.ts' };
-out.nestedGameOwners = evalAfter(src, 'export const NESTED_GAME_OWNERS');
+out.nestedGameOwners = evalAfter(src, 'const BASE_NESTED_GAME_OWNERS');
 out.movedOwners = JSON.parse(readFileSync(join(dirname(SRC), 'movedPuzzleHubs.json'), 'utf8'));
 for (const [game, owner] of Object.entries(out.movedOwners)) {
   const hubs = Object.entries(table).filter(([, cards]) => cards.some((card) => card.route === game));
@@ -105,6 +105,13 @@ out.layouts = {};
 // Карточки, которых нет в заводском реестре (режимы Тэтхэма, разнесённые по
 // развилкам). Общая таблица на все профили: карточка одна, профилей тринадцать.
 out.extra = {};
+for (const {parent, ...card} of JSON.parse(
+  readFileSync(join(dirname(SRC), 'nativeNestedModes.json'), 'utf8'),
+)) {
+  if (out.nestedGameOwners[card.route]) throw new Error('Duplicate mode: ' + card.route);
+  out.nestedGameOwners[card.route] = parent;
+  out.extra[card.route] = {...card, type: null};
+}
 // The Word hub already supplies this native card with a language-specific
 // progress key. Index it for global search without adding a second hub card.
 out.extra['/games/word-connections'] = {

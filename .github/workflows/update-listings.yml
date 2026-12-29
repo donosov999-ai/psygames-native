@@ -1,10 +1,9 @@
 name: Update Play Store Listings
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'store/google-play/listing-*.md'
+  # Только руками: число игр в описании не должно обгонять версию в магазине.
+  # Запускать после выхода выпуска в production.
+  workflow_dispatch:
 
 jobs:
   update:

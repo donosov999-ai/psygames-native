@@ -17,6 +17,8 @@ class SpatialTrailProgress
     required this.playedLevel,
     this.replay = false,
     this.scored = false,
+    this.isEnabled,
+    this.hasUnfinishedAttempt,
   });
 
   final SharedState state;
@@ -25,6 +27,8 @@ class SpatialTrailProgress
   final int playedLevel;
   final bool replay;
   final bool scored;
+  final bool Function(String)? isEnabled;
+  final bool Function(String)? hasUnfinishedAttempt;
 
   static String key(String profile) =>
       SharedState.gamePreferenceKey('spatial_trail');
@@ -101,6 +105,8 @@ class SpatialTrailProgress
       saved.stars,
       activeId: saved.current,
       after: playedLevel - 1,
+      isEnabled: isEnabled,
+      hasUnfinishedAttempt: hasUnfinishedAttempt,
     );
     return next < 0 ? null : next + 1;
   }
@@ -138,6 +144,8 @@ class SpatialTrailProgress
             taskIds,
             saved.stars,
             after: playedLevel - 1,
+            isEnabled: isEnabled,
+            hasUnfinishedAttempt: hasUnfinishedAttempt,
           )
         : -1;
     await _write(

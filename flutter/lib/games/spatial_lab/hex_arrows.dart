@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -11,6 +13,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/hex_playfield.dart';
 import '../spatial_hub/native_lesson.dart';
 
 const hexArrowsRoute = '/games/spatial-hex-arrows';
@@ -94,48 +97,48 @@ class HexArrowsField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
+    final grid = SpatialHexGrid(board.width, board.height, unit);
     final selected = pivot == null ? const <int>[] : arrowRing(board, pivot!)!;
     return SizedBox(
-      width: (board.width + (board.height - 1) / 2) * unit,
-      height: (1 + (board.height - 1) * .87) * unit,
+      width: grid.size.width,
+      height: grid.size.height,
       child: Stack(
         children: [
           for (var cell = 0; cell < arrows.length; cell++)
-            Positioned(
-              left: (cell % board.width + cell ~/ board.width / 2) * unit,
-              top: (cell ~/ board.width) * .87 * unit,
-              width: unit,
-              height: unit,
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: ClipPath(
-                  clipper: const _HexTileClip(),
-                  child: Material(
-                    color: cell == pivot
-                        ? theme.primary
-                        : selected.contains(cell)
-                        ? theme.primaryContainer
-                        : arrowRing(board, cell) == null
-                        ? theme.surfaceContainerHighest
-                        : theme.secondaryContainer,
-                    child: InkWell(
-                      key: ValueKey('hex-arrows-$cell'),
-                      onTap: onPick == null || arrowRing(board, cell) == null
-                          ? null
-                          : () => onPick!(cell),
-                      child: Center(
-                        child: Transform.rotate(
-                          angle: int.parse(arrows[cell]) * math.pi / 3,
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            size: unit * .41,
-                            color: cell == pivot
-                                ? theme.onPrimary
-                                : theme.onSurface,
-                          ),
-                        ),
-                      ),
+            Positioned.fromRect(
+              rect: grid.at(cell),
+              child: Semantics(
+                selected: cell == pivot,
+                label:
+                    '${cell ~/ board.width + 1}, ${cell % board.width + 1} · ${int.parse(arrows[cell]) * 60}°',
+                child: SpatialHexTile(
+                  tapKey: ValueKey('hex-arrows-$cell'),
+                  fill: cell == pivot
+                      ? colors.selected
+                      : selected.contains(cell)
+                      ? Color.alphaBlend(
+                          colors.highlight.withValues(alpha: .19),
+                          colors.cell,
+                        )
+                      : arrowRing(board, cell) == null
+                      ? colors.cellAlt
+                      : colors.cell,
+                  edge: cell == pivot
+                      ? colors.selected
+                      : selected.contains(cell)
+                      ? colors.highlight
+                      : colors.boardLine,
+                  highlighted: selected.contains(cell) || cell == pivot,
+                  onTap: onPick == null || arrowRing(board, cell) == null
+                      ? null
+                      : () => onPick!(cell),
+                  child: Transform.rotate(
+                    angle: int.parse(arrows[cell]) * math.pi / 3,
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: unit * .45,
+                      color: cell == pivot ? colors.onStrong : colors.onCell,
                     ),
                   ),
                 ),
@@ -180,7 +183,11 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
   int? _pivot;
   late String _arrows;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   bool get _won => hexArrowsAligned(_arrows);
 
   @override
@@ -225,9 +232,11 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
     setState(() {
       _history.add(_arrows);
       _arrows = next;
-      _completion.editAccepted();
     });
-    if (!_won) return;
+    if (!_won) {
+      _completion.editAccepted();
+      return;
+    }
     await _completion.saveInlineWin(
       stars: _history.length == hexArrowBoards[_index!].minimum ? 3 : 2,
     );
@@ -249,6 +258,11 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
     final won = index != null && _won;
     return GameShell(
       title: L.t('spatialHexArrows'),
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialHexArrows'),
+        ruleKey: 'spatialHexArrowsRules',
+      ),
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -269,6 +283,7 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final board = hexArrowBoards[index];
+        final colors = GamePlaySurface.boardOf(context);
         return LayoutBuilder(
           builder: (context, constraints) {
             const rowSpacing = .87;
@@ -314,6 +329,7 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
                               : () => _turn(angle),
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 5),
+                            foregroundColor: colors.selected,
                           ),
                           child: Text('${angle * 60}°'),
                         ),
@@ -350,21 +366,4 @@ class _HexArrowsScreenState extends State<HexArrowsScreen> {
             ),
     );
   }
-}
-
-class _HexTileClip extends CustomClipper<Path> {
-  const _HexTileClip();
-
-  @override
-  Path getClip(Size size) => Path()
-    ..moveTo(size.width / 2, 0)
-    ..lineTo(size.width, size.height / 4)
-    ..lineTo(size.width, size.height * 3 / 4)
-    ..lineTo(size.width / 2, size.height)
-    ..lineTo(0, size.height * 3 / 4)
-    ..lineTo(0, size.height / 4)
-    ..close();
-
-  @override
-  bool shouldReclip(_HexTileClip oldClipper) => false;
 }

@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'growth_grid.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class GrowthGridScreen extends StatefulWidget {
   const GrowthGridScreen({super.key});
@@ -66,6 +71,7 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
     final active = _drafts[_selected];
     final game = GameShell(
       title: GrowthGridScreen.title,
+      hud: [courseLevelHud],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
@@ -77,7 +83,8 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(L.t('diogenUiCounterGrowthGridScreenEachRowAndColumnMust')),
@@ -150,7 +157,20 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: 320,
+            child: _GrowthField(board: board, drafts: List.of(_drafts)),
+          ),
+        ),
+        lesson: growthGridLesson,
+      ),
+    );
   }
 
   Widget _clue(String value, ThemeData theme) => Expanded(
@@ -199,6 +219,121 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(given?.toString() ?? (draft.isEmpty ? '·' : draft)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson growthGridLesson() {
+  final board = GrowthGrid.stages.first;
+  return NativeSpatialLesson([
+    for (final (value, explanation) in [
+      ('46', L.t('diogenTeachGrowthPrefix')),
+      ('460', L.t('diogenTeachGrowthZero')),
+    ])
+      (
+        explanation: explanation,
+        field: (_, side) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: side.clamp(280.0, 375.0),
+            child: _GrowthField(
+              board: board,
+              drafts: List.generate(
+                16,
+                (index) => switch (index) {
+                  1 => '15',
+                  2 => value,
+                  _ => '',
+                },
+              ),
+              selected: 2,
+            ),
+          ),
+        ),
+      ),
+  ]);
+}
+
+class _GrowthField extends StatelessWidget {
+  const _GrowthField({
+    required this.board,
+    required this.drafts,
+    this.selected,
+  });
+
+  final GrowthGrid board;
+  final List<String> drafts;
+  final int? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              for (final total in board.columnTotals) _clue('$total', theme),
+              _clue('', theme),
+            ],
+          ),
+          for (var row = 0; row < GrowthGrid.size; row++)
+            Row(
+              children: [
+                for (var column = 0; column < GrowthGrid.size; column++)
+                  _cell(row * GrowthGrid.size + column, colors),
+                _clue('${board.rowTotals[row]}', theme),
+              ],
+            ),
+          Text(
+            '↘ ${board.diagonalTotals[0]}      ↙ ${board.diagonalTotals[1]}',
+            style: theme.textTheme.titleMedium,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _clue(String value, ThemeData theme) => Expanded(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(value, style: theme.textTheme.labelLarge),
+      ),
+    ),
+  );
+
+  Widget _cell(int index, GameColors colors) {
+    final given = board.givens[index];
+    final draft = drafts[index];
+    final selected = index == this.selected;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Semantics(
+          selected: selected,
+          child: Container(
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? colors.highlight : null,
+              border: Border.all(
+                color: selected ? colors.selected : colors.boardLine,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            padding: const EdgeInsets.all(3),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(given?.toString() ?? (draft.isEmpty ? '·' : draft)),

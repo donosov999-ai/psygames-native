@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:psygames_flutter/games/runner/hearing_road.dart';
 import 'package:psygames_flutter/games/runner/hearing_road_hud.dart';
-import 'package:psygames_flutter/shell/l10n.dart';
 
 import '../test/runner_hearing_road_test.dart' show dictationInput;
 import 'runner_followup_ios_test.dart' show drive, result, seek;
@@ -93,10 +92,10 @@ void main() {
         await tester.tap(key('runner-rhythm-tap').hitTestable());
       }
       expect(run.taps, run.round.beatCount);
-      await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-      await until(tester, key('runner-pilot-start').hitTestable());
+      await tester.tap(key('field-only-pause'));
+      await until(tester, key('pause-resume').hitTestable());
       await tester.pump(const Duration(milliseconds: 240));
-      await tester.tap(key('runner-pilot-start').hitTestable());
+      await tester.tap(key('pause-resume').hitTestable());
       await heard(tester, run);
       expect(
         run.taps,

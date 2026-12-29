@@ -92,7 +92,7 @@ const spatialDiogenGames = <shared.HubCard>[
   shared.HubCard(
     route: fewestCutsRoute,
     icon: 'cut',
-    nameKey: 'spatialCutFamily',
+    nameKey: 'spatialFewestCuts',
     descKey: 'spatialFewestCutsRules',
     type: null,
     levelKey: fewestCutsLevelKey,
@@ -107,7 +107,7 @@ const spatialDiogenGames = <shared.HubCard>[
   ),
   shared.HubCard(
     route: fourWindsRoute,
-    icon: 'git-network',
+    icon: 'wind',
     nameKey: 'spatialFourWinds',
     descKey: 'spatialFourWindsRules',
     type: null,

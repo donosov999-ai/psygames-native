@@ -616,6 +616,61 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Rectangles: last legacy victory opens the shaped course',
+    skip: !enabled,
+    (t) async {
+      t.view.physicalSize = const Size(430, 932);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+
+      const mode = 'Rectangles';
+      final config = PuzzleModes.all[mode]!;
+      final levelKey = 'psygames_${config.levelKey}_level___shared__';
+      final steps = resolveSteps(config, oracle, oracle.indexOf(mode));
+      final finalLegacy = steps.last;
+      final map = puzzleOneMap(mode, steps);
+      final firstShaped = map.indexWhere((step) => step.step is ShikakuStep);
+      expect(firstShaped, greaterThan(0));
+      expect(map[firstShaped - 1].level, steps.length);
+      expect(map[firstShaped].level, steps.length + 1);
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': _profile,
+        levelKey: '${steps.length}',
+      });
+      final state = await SharedState.open();
+      final moves = _solveAsMoves(
+        oracle,
+        mode,
+        finalLegacy.params,
+        finalLegacy.seed!,
+      );
+      await _open(
+        t,
+        state,
+        mode,
+        library.path,
+        params: HubModeHome.quickParams(_modeHome(config), state),
+        seed: null,
+      );
+      expect(LevelLadder.current!.level, firstShaped);
+      await _play(t, mode, moves);
+      expect(PuzzlesScreen.debugEngine!.status, 1);
+      final next = find.byKey(const Key('next'));
+      await _waitFor(t, () => next.evaluate().isNotEmpty);
+      final stars = await SharedLevelStore(state, profile: _profile)
+          .readStars(config.levelKey);
+      expect(stars[steps.length], greaterThan(0));
+      expect(state.get(levelKey), '${steps.length + 1}');
+      await t.tap(next);
+      await t.pump();
+      final shapedBoard = find.byKey(const Key('shikaku-board'));
+      await _waitFor(t, () => shapedBoard.evaluate().isNotEmpty);
+      expect(LevelLadder.current!.level, firstShaped + 1);
+      expect(shapedBoard, findsOneWidget);
+    },
+  );
+
   const trailStarts = {
     'Tents': 102,
     'Rectangles': 154,
@@ -664,16 +719,23 @@ void main() {
         params: HubModeHome.quickParams(_modeHome(config), state),
         seed: null,
       );
-      final last = puzzleOneMap(mode, steps).length;
-      expect(LevelLadder.current!.maxLevel, last);
-      expect(LevelLadder.current!.level, last - 1);
+      final map = puzzleOneMap(mode, steps);
+      int mapPosition(int regularLevel) => map.indexWhere(
+        (step) => (step.size ? step.twin : step.level) == regularLevel,
+      ) + 1;
+      final start = mapPosition(11);
+      final following = mapPosition(12);
+      expect(start, greaterThan(0));
+      expect(following, start + 1);
+      expect(LevelLadder.current!.maxLevel, map.length);
+      expect(LevelLadder.current!.level, start);
       await _play(t, mode, moves11);
       expect(PuzzlesScreen.debugEngine!.status, 1);
       final next = find.byKey(const Key('next'));
       await _waitFor(t, () => next.evaluate().isNotEmpty);
       expect(state.get(levelKey), '12');
       await _continueToBoard(t, next);
-      expect(LevelLadder.current!.level, last);
+      expect(LevelLadder.current!.level, following);
       final previous = PuzzlesScreen.debugEngine!.statePos;
       await _play(t, mode, moves12, firstOnly: true);
       expect(PuzzlesScreen.debugEngine!.statePos, greaterThan(previous));

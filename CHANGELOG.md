@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.20] — 2026-12-29
+
+- New games: Block Puzzles, Falling Blocks, Number Chains, Number Shift, Arrow clearance and FreeCell.
+- Battleship: play a bot or a friend. Goods sorting has a Daily order and a Workshop, and dot connecting has two new modes.
+- Sudoku: after Skip, a win takes you forward instead of back to an earlier level, and the board you started is kept.
+- 3D Runners now have the shared results screen with stars and a level map. 31 puzzles have step-by-step lessons, and many Space games look new.
+
 ## [2.75.19] — 2026-12-27
 
 - 74 new puzzles and modes: number, word, Sudoku, domino, map, chess and spatial challenges. Each one comes with a rules guide.

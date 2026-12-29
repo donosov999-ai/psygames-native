@@ -13,11 +13,11 @@
  * Сторож расхождения: `src/__tests__/flutter-pilot-levels-match-generator.test.ts`.
  */
 import { generateDotsPuzzle, generateDotsTrainingPuzzle } from '@/src/games/dots-connect/core/generator';
-import { generateOneLinePuzzle } from '@/src/games/one-line/core/generator';
+import { generateOneLineCoursePuzzle, ONE_LINE_COURSE_LEVELS } from '@/src/games/one-line/core/generator';
 
 export const PILOT_SEED = 'flutter-pilot';
 export const DOTS_LEVELS = 40;
-export const ONE_LINE_LEVELS = 30;
+export const ONE_LINE_LEVELS = ONE_LINE_COURSE_LEVELS;
 /** Дата выгрузки в файле. Меняется только вместе с содержимым — иначе пересборка шумит. */
 export const DOTS_EXPORTED_AT = '2026-09-23';
 
@@ -35,6 +35,6 @@ export function pilotOneLine() {
   return {
     generator: 'one-line',
     seed: PILOT_SEED,
-    levels: Array.from({ length: ONE_LINE_LEVELS }, (_, i) => generateOneLinePuzzle(PILOT_SEED, i + 1)),
+    levels: Array.from({ length: ONE_LINE_LEVELS }, (_, i) => generateOneLineCoursePuzzle(PILOT_SEED, i + 1)),
   };
 }

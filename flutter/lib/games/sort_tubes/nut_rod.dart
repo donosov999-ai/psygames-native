@@ -128,7 +128,7 @@ class NutRod extends StatelessWidget {
               bottom: g.nutBottom(k),
               width: g.nutW,
               height: g.nutH,
-              child: const _Nut(asset: null, mark: '', tint: stoneColor),
+              child: const NutPiece(asset: null, mark: '', tint: stoneColor),
             ),
           for (var k = 0; k < nuts.length; k += 1)
             Positioned(
@@ -137,14 +137,15 @@ class NutRod extends StatelessWidget {
               bottom: g.nutBottom(stones + k),
               width: g.nutW,
               height: g.nutH,
-              child: _Nut(asset: nuts[k].asset, mark: nuts[k].mark),
+              child: NutPiece(asset: nuts[k].asset, mark: nuts[k].mark),
             ),
           if (stones + nuts.length > 0)
             Positioned.fill(
               key: const ValueKey('bolt-front'),
-              child: ClipPath(
-                clipper: _AboveHole(g, boltH - g.nutBottom(stones + nuts.length - 1) - g.nutH),
-                child: bolt,
+              child: NutBoltFront(
+                geometry: g,
+                height: boltH,
+                nutTop: boltH - g.nutBottom(stones + nuts.length - 1) - g.nutH,
               ),
             ),
         ],
@@ -153,8 +154,28 @@ class NutRod extends StatelessWidget {
   }
 }
 
-class _Nut extends StatelessWidget {
-  const _Nut({required this.asset, required this.mark, this.tint = hiddenPieceColor});
+/// Shows the thread through the top nut while its front rim covers the stem.
+class NutBoltFront extends StatelessWidget {
+  const NutBoltFront({
+    super.key,
+    required this.geometry,
+    required this.height,
+    required this.nutTop,
+  });
+
+  final NutRodGeometry geometry;
+  final double height;
+  final double nutTop;
+
+  @override
+  Widget build(BuildContext context) => ClipPath(
+        clipper: _AboveHole(geometry, nutTop),
+        child: _Bolt(geometry: geometry, height: height),
+      );
+}
+
+class NutPiece extends StatelessWidget {
+  const NutPiece({super.key, required this.asset, required this.mark, this.tint = hiddenPieceColor});
 
   final String? asset;
   final String mark;

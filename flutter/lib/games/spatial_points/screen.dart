@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -11,6 +14,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../diogen/board_completion.dart';
 
 const distancesRoute = '/games/spatial-distances';
@@ -168,6 +172,7 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
   late Map<int, int> _labels;
   int? _index;
   int _mark = 1;
+  bool _settled = false;
   PointPuzzleBoard get _board => _boards[_index!];
   bool get _won => _triangle
       ? correctTriangles(_board, _labels)
@@ -194,6 +199,7 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
       _history.clear();
       _labels = Map.of(_board.givens);
       _mark = 1;
+      _settled = false;
     });
   }
 
@@ -202,6 +208,9 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
       (_triangle
           ? !_board.givens.containsKey(cell)
           : increasingPointRoute(_board, [..._route, cell]));
+
+  String get _ruleKey =>
+      _triangle ? 'spatialPointTrianglesRules' : 'spatialPointDistancesRules';
 
   Future<void> _pick(int cell) async {
     if (!_canPick(cell)) return;
@@ -224,9 +233,9 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
     final next = await _completion.win(context);
     if (!mounted) return;
     if (next) {
-      _start(_ladder.level - 1);
+      _start(_completion.playingLevel - 1);
     } else {
-      setState(() {});
+      setState(() => _settled = true);
     }
   }
 
@@ -243,6 +252,7 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
         _labels[cell] = previous;
       }
     });
+    _completion.editAccepted();
   }
 
   @override
@@ -258,6 +268,7 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
     rule: _triangle
         ? L.t('spatialPointTrianglesRules')
         : L.t('spatialPointDistancesRules'),
+    route: _triangle ? trianglesRoute : distancesRoute,
     prepare: (level) => _start(level - 1),
     game: _game(context),
     nativeLesson: _triangle ? _triangleLesson : _distanceLesson,
@@ -266,6 +277,9 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
   GameShell _game(BuildContext context) {
     final index = _index;
     final won = index != null && _won;
+    final title = _triangle
+        ? L.t('spatialPointTriangles')
+        : L.t('spatialPointDistances');
     return GameShell(
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
@@ -276,73 +290,92 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
               (level) => _start(level - 1),
             )
           : null,
-      title: _triangle
-          ? L.t('spatialPointTriangles')
-          : L.t('spatialPointDistances'),
+      title: title,
+      onRules: () => showGameRules(context, title: title, ruleKey: _ruleKey),
       toolbar: won ? _completion.guestResult(context) : null,
+      hud: [
+        if (index != null) ...[
+          spatialLevelHud(index, _boards.length),
+          HudItem(
+            label: L.t('spatialPointMarked'),
+            value:
+                '${_triangle ? _labels.length : _route.length}/${_board.points.length}',
+            widthSample: '${_board.points.length}/${_board.points.length}',
+            icon: Icons.adjust_rounded,
+          ),
+        ],
+      ],
       field: (context, height) {
         if (index == null) {
           return const Center(child: CircularProgressIndicator());
         }
         final board = _board;
+        final roles = GamePlaySurface.boardOf(context);
+        final available = board.points.where(_canPick).toSet();
+        final hasWrongGroup =
+            _triangle &&
+            {for (final tag in _labels.values) tag}.any((tag) {
+              final marked = _labels.entries
+                  .where((e) => e.value == tag)
+                  .map((e) => e.key)
+                  .toList();
+              return marked.length >= 3 && !rightIsosceles(board.width, marked);
+            });
+        final hint = _triangle
+            ? hasWrongGroup
+                  ? L.t('spatialTriangleAdjust')
+                  : L.t('spatialTrianglePlace')
+            : _route.isEmpty
+            ? L.t('spatialDistanceStart')
+            : available.isEmpty && !won
+            ? L.t('spatialPointDeadEnd')
+            : L.t('spatialDistanceNext');
         return LayoutBuilder(
           builder: (context, constraints) {
             final step = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / board.width,
-                (height - 155) / board.height,
+                (constraints.maxWidth - 20) / board.width,
+                (height - (_triangle ? 156 : 64)) / board.height,
               ),
             );
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      _triangle
-                          ? L.t('spatialPointTrianglesRules')
-                          : L.t('spatialPointDistancesRules'),
-                      textAlign: TextAlign.center,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PointPuzzleField(
+                      board: board,
+                      cellSize: step,
+                      triangle: _triangle,
+                      route: _route,
+                      labels: _labels,
+                      activeGroup: _triangle ? _mark : null,
+                      canPick: available.contains,
+                      onPick: _pick,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  PointPuzzleField(
-                    board: board,
-                    cellSize: step,
-                    triangle: _triangle,
-                    route: _route,
-                    labels: _labels,
-                    canPick: _canPick,
-                    onPick: _pick,
-                  ),
-                  if (_triangle)
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 3,
-                      children: [
-                        for (
-                          var group = 1;
-                          group <= board.points.length ~/ 3;
-                          group++
-                        )
-                          ChoiceChip(
-                            key: ValueKey('spatial-point-label-$group'),
-                            label: Text('$group'),
-                            selected: _mark == group,
-                            onSelected: won
-                                ? null
-                                : (_) => setState(() => _mark = group),
-                          ),
-                      ],
+                    if (_triangle) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 3,
+                        children: [
+                          for (
+                            var group = 1;
+                            group <= board.points.length ~/ 3;
+                            group++
+                          )
+                            _tagChoice(board, roles, group, won),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(hint, textAlign: TextAlign.center),
                     ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${_boards.length} · '
-                    '${_triangle ? _labels.length : _route.length}/${board.points.length}',
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -353,6 +386,7 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
           : AuxBar(
               children: [
                 AuxAction(
+                  key: const Key('spatial-point-undo'),
                   icon: Icons.undo,
                   label: L.t('btn_undo'),
                   onPressed:
@@ -364,13 +398,50 @@ class _PointPuzzleScreenState extends State<PointPuzzleScreen> {
                   inPause: true,
                   icon: Icons.refresh,
                   label: L.t('restart'),
-                  onPressed: won ? null : () => _start(index),
+                  onPressed: won && !_settled ? null : () => _start(index),
                 ),
               ],
             ),
     );
   }
+
+  Widget _tagChoice(
+    PointPuzzleBoard board,
+    GameColors roles,
+    int group,
+    bool won,
+  ) {
+    final points = _labels.entries
+        .where((e) => e.value == group)
+        .map((e) => e.key)
+        .toList();
+    final wrong = points.length >= 3 && !rightIsosceles(board.width, points);
+    final ink = wrong ? roles.wrong : _tagInk(roles, group);
+    return ChoiceChip(
+      key: ValueKey('spatial-point-label-$group'),
+      label: Text(
+        '$group · ${points.length}/3',
+        style: TextStyle(color: roles.onCell),
+      ),
+      selected: _mark == group,
+      selectedColor: Color.alphaBlend(ink.withValues(alpha: .24), roles.cell),
+      backgroundColor: roles.cell,
+      side: BorderSide(
+        color: _mark == group || wrong ? ink : roles.boardLine,
+        width: _mark == group ? 1.8 : 1,
+      ),
+      onSelected: won ? null : (_) => setState(() => _mark = group),
+    );
+  }
 }
+
+Color _tagInk(GameColors roles, int tag) => [
+  roles.link,
+  roles.highlight,
+  roles.correct,
+  roles.notesInk,
+  roles.warning,
+][(tag - 1) % 5];
 
 class PointPuzzleField extends StatelessWidget {
   const PointPuzzleField({
@@ -382,6 +453,7 @@ class PointPuzzleField extends StatelessWidget {
     this.labels = const {},
     this.outline = const [],
     this.focus = const {},
+    this.activeGroup,
     this.canPick,
     this.onPick,
   });
@@ -392,25 +464,28 @@ class PointPuzzleField extends StatelessWidget {
   final List<int> route, outline;
   final Map<int, int> labels;
   final Set<int> focus;
+  final int? activeGroup;
   final bool Function(int)? canPick;
   final ValueChanged<int>? onPick;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
-    final line = triangle ? outline : route;
+    if (cellSize <= 0) return const SizedBox.shrink();
+    final roles = GamePlaySurface.boardOf(context);
     return SizedBox(
       width: cellSize * board.width,
       height: cellSize * board.height,
       child: CustomPaint(
-        foregroundPainter: line.length < 2
-            ? null
-            : _RouteLines(
-                List.of(line),
-                board.width,
-                cellSize,
-                theme.primary.withValues(alpha: .55),
-              ),
+        painter: _PointDiagram(
+          board,
+          cellSize,
+          roles,
+          triangle,
+          List.of(route),
+          Map.of(labels),
+          List.of(outline),
+          activeGroup,
+        ),
         child: GridView.builder(
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
@@ -428,26 +503,82 @@ class PointPuzzleField extends StatelessWidget {
                 : order + 1;
             final picked = focus.contains(cell);
             final enabled = canPick?.call(cell) ?? false;
-            return Padding(
-              padding: const EdgeInsets.all(2),
-              child: OutlinedButton(
-                key: ValueKey('spatial-point-$cell'),
-                style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  side: picked
-                      ? BorderSide(width: 3, color: theme.tertiary)
+            final last = !triangle && order >= 0 && order == route.length - 1;
+            final locked = triangle && board.givens.containsKey(cell);
+            final active = triangle && label != null && label == activeGroup;
+            final accent = triangle && label != null
+                ? _tagInk(roles, label)
+                : roles.link;
+            final edge = picked
+                ? roles.hint
+                : label != null
+                ? accent
+                : enabled
+                ? roles.link
+                : roles.boardLine;
+            final fill = last
+                ? roles.link
+                : active || label != null
+                ? Color.alphaBlend(
+                    accent.withValues(alpha: active ? .25 : .14),
+                    roles.cell,
+                  )
+                : roles.cell;
+            final ink = last ? roles.onStrong : roles.onCell;
+            final diameter = (cellSize * .73).clamp(0.0, 67.0);
+            return Center(
+              child: SizedBox.square(
+                dimension: diameter,
+                child: OutlinedButton(
+                  key: ValueKey('spatial-point-$cell'),
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    side: BorderSide(
+                      width: picked || active || enabled ? 2 : 1,
+                      color: edge,
+                    ),
+                    backgroundColor: fill,
+                    disabledBackgroundColor: fill,
+                    foregroundColor: ink,
+                    disabledForegroundColor: ink,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: const CircleBorder(),
+                  ),
+                  onPressed: enabled && onPick != null
+                      ? () => onPick!(cell)
                       : null,
-                  backgroundColor: theme.surface,
-                  disabledBackgroundColor: label != null
-                      ? theme.primaryContainer
-                      : theme.surfaceContainerHighest,
-                  disabledForegroundColor: theme.onPrimaryContainer,
-                  shape: const CircleBorder(),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Center(
+                        child: label == null
+                            ? Icon(
+                                Icons.circle,
+                                size: diameter * (enabled ? .20 : .13),
+                                color: enabled ? roles.link : roles.notesInk,
+                              )
+                            : Text(
+                                '$label',
+                                style: TextStyle(
+                                  fontSize: diameter * .43,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                      ),
+                      if (locked)
+                        PositionedDirectional(
+                          top: diameter * .12,
+                          end: diameter * .14,
+                          child: Icon(
+                            Icons.lock_rounded,
+                            size: diameter * .19,
+                            semanticLabel: L.t('spatialPointFixed'),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                onPressed: enabled && onPick != null
-                    ? () => onPick!(cell)
-                    : null,
-                child: Text(label?.toString() ?? '·'),
               ),
             );
           },
@@ -518,32 +649,140 @@ NativeSpatialLesson _triangleLesson() {
   ]);
 }
 
-class _RouteLines extends CustomPainter {
-  const _RouteLines(this.cells, this.width, this.step, this.color);
-  final List<int> cells;
-  final int width;
+class _PointDiagram extends CustomPainter {
+  const _PointDiagram(
+    this.board,
+    this.step,
+    this.roles,
+    this.triangle,
+    this.route,
+    this.labels,
+    this.outline,
+    this.active,
+  );
+  final PointPuzzleBoard board;
   final double step;
-  final Color color;
+  final GameColors roles;
+  final bool triangle;
+  final List<int> route, outline;
+  final Map<int, int> labels;
+  final int? active;
+
+  Offset _point(int cell) => Offset(
+    (cell % board.width + .5) * step,
+    (cell ~/ board.width + .5) * step,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2;
-    for (var i = 1; i < cells.length; i++) {
-      Offset point(int cell) =>
-          Offset((cell % width + .5) * step, (cell ~/ width + .5) * step);
-      final a = point(cells[i - 1]), b = point(cells[i]);
-      final fraction = .3 * step / (b - a).distance;
-      canvas.drawLine(
-        Offset.lerp(a, b, fraction)!,
-        Offset.lerp(b, a, fraction)!,
-        paint,
+    final panel = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(.7),
+      const Radius.circular(14),
+    );
+    canvas.drawRRect(panel, Paint()..color = roles.cell);
+    canvas.drawRRect(
+      panel,
+      Paint()
+        ..color = roles.boardLine
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3,
+    );
+    final grid = Paint()..color = roles.boardLineStrong.withValues(alpha: .28);
+    for (var c = 0; c < board.width * board.height; c++) {
+      canvas.drawCircle(_point(c), (step * .023).clamp(1, 2), grid);
+    }
+    if (!triangle) {
+      for (var i = 1; i < route.length; i++) {
+        final a = _point(route[i - 1]), b = _point(route[i]);
+        final latest = i == route.length - 1;
+        final pen = Paint()
+          ..color = roles.link.withValues(alpha: latest ? 1 : .58)
+          ..strokeWidth = (step * (latest ? .054 : .034)).clamp(1.5, 4.5)
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(a, b, pen);
+        final d = (b - a) / (b - a).distance, center = (a + b) / 2;
+        final perpendicular = Offset(-d.dy, d.dx);
+        final back = center - d * (step * .10);
+        for (final sign in [-1, 1]) {
+          canvas.drawLine(
+            center + d * (step * .055),
+            back + perpendicular * (step * .083 * sign),
+            pen,
+          );
+        }
+      }
+      return;
+    }
+
+    final groups = <int, List<int>>{};
+    for (final entry in labels.entries) {
+      groups.putIfAbsent(entry.value, () => []).add(entry.key);
+    }
+    for (final entry in groups.entries) {
+      final group = entry.key, cells = entry.value;
+      if (cells.length < 2) continue;
+      final points = cells.map(_point).toList();
+      final valid = rightIsosceles(board.width, cells);
+      final wrong = cells.length >= 3 && !valid;
+      final ink = wrong ? roles.wrong : _tagInk(roles, group);
+      final path = Path()..addPolygon(points, cells.length >= 3);
+      final stroke = Paint()
+        ..color = ink.withValues(alpha: group == active || wrong ? .95 : .62)
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = (step * .036).clamp(1.6, 3.6);
+      if (valid) {
+        canvas.drawPath(path, Paint()..color = ink.withValues(alpha: .10));
+        canvas.drawPath(path, stroke);
+        _rightAngle(canvas, points, stroke);
+      } else {
+        for (final metric in path.computeMetrics()) {
+          final interval = (step * .17).clamp(4.5, 13);
+          for (var x = 0.0; x < metric.length; x += interval) {
+            canvas.drawPath(
+              metric.extractPath(
+                x,
+                math.min(x + interval * .62, metric.length),
+              ),
+              stroke,
+            );
+          }
+        }
+      }
+    }
+    if (outline.isNotEmpty && groups.isEmpty) {
+      canvas.drawPath(
+        Path()..addPolygon(outline.map(_point).toList(), false),
+        Paint()
+          ..color = roles.link
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
       );
     }
   }
 
+  void _rightAngle(Canvas canvas, List<Offset> points, Paint stroke) {
+    for (var i = 0; i < points.length; i++) {
+      final o = points[i],
+          u = points[(i + 1) % 3] - o,
+          v = points[(i + 2) % 3] - o;
+      if ((u.dx * v.dx + u.dy * v.dy).abs() > .01) continue;
+      final d = math.min(step * .43, math.min(u.distance, v.distance) * .46);
+      final a = u / u.distance * d, b = v / v.distance * d;
+      canvas.drawLine(o + a, o + a + b, stroke);
+      canvas.drawLine(o + a + b, o + b, stroke);
+      break;
+    }
+  }
+
   @override
-  bool shouldRepaint(_RouteLines old) =>
-      old.cells != cells || old.step != step || old.color != color;
+  bool shouldRepaint(_PointDiagram old) =>
+      old.board != board ||
+      old.step != step ||
+      old.roles != roles ||
+      old.route != route ||
+      old.labels != labels ||
+      old.outline != outline ||
+      old.active != active ||
+      old.triangle != triangle;
 }

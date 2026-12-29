@@ -20,6 +20,7 @@ import '../sorting_hub/trail_source_credit.dart';
 import 'board.dart';
 import 'level_bank.dart';
 import 'model.dart';
+import 'water_pour.dart';
 import 'starter.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
@@ -66,8 +67,37 @@ class _Snapshot {
 }
 
 class _SortTubesScreenState extends State<SortTubesScreen>
-    with WidgetsBindingObserver, AuthoredAttempt<SortTubesScreen> {
+    with
+        WidgetsBindingObserver,
+        SingleTickerProviderStateMixin,
+        AuthoredAttempt<SortTubesScreen> {
+  late final _pourAnimation = AnimationController(
+    vsync: this,
+    duration: TubeTransfer.duration,
+  )..addStatusListener(_pourStatus);
+  TubeTransfer? _transfer;
+
+  void _pourStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted || _transfer == null) {
+      return;
+    }
+    setState(() => _transfer = null);
+    _completePourFeedback();
+  }
+
+  void _cancelPour() {
+    if (_transfer == null) return;
+    _pourAnimation.stop();
+    _transfer = null;
+  }
+
+  void _completePourFeedback() {
+    unawaited(_answerFeedback.show('board', 'board'));
+    if (_won) _scheduleNext();
+  }
+
   late final _answerFeedback = AnswerFeedback(widget.state);
+
   /// 🔴 СЛЕДУЮЩИЙ УРОВЕНЬ ЕДЕТ САМ (Денис 24.09.2026: «не переходит на
   /// следующий уровень сам»).
   ///
@@ -118,13 +148,18 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   void initState() {
     super.initState();
     watchAuthoredAttempt(widget.state);
-    _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state, profile: _creditProfile));
+    _ladder = LevelLadder(
+      onEarnedVictoryCue: _answerFeedback.victory,
+      gameId: widget.gameId,
+      store: SharedLevelStore(widget.state, profile: _creditProfile),
+    );
     _boot();
   }
 
   @override
   void dispose() {
     closeAuthoredAttempt();
+    if (widget.skin != TubeSkin.balls) _pourAnimation.dispose();
     _cancelNext();
     // ⚠️ Открытый таймер после ухода с экрана валит весь прогон проб молча —
     // записано в памяти раздела отдельным уроком.
@@ -134,9 +169,14 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   }
 
   Future<void> _boot() async {
-    final assets = await loadTubeLevelBank();
+    final assets = await loadTubeLevelBank(skin: widget.skin);
     await _ladder.load();
-    await recoverSortingPersonalLevel(widget.state, _creditProfile, _creditBank, _ladder);
+    await recoverSortingPersonalLevel(
+      widget.state,
+      _creditProfile,
+      _creditBank,
+      _ladder,
+    );
     if (!mounted) return;
     setState(() {
       _palette = assets.palette;
@@ -147,6 +187,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   }
 
   void _start(TubeLevel level) {
+    _cancelPour();
     _cancelNext();
     _answerFeedback.clear();
     _deal += 1;
@@ -164,26 +205,38 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   }
 
   @override
-  Map<String, Object?>? authoredSnapshot() => _field == null || _won ? null : {
-    'field': _encodeTube(_Snapshot(_field!, _hidden, _moves, _errors)),
-    'history': _history.map(_encodeTube).toList(),
-    'selected': ?_sel,
-  };
+  Map<String, Object?>? authoredSnapshot() => _field == null || _won
+      ? null
+      : {
+          'field': _encodeTube(_Snapshot(_field!, _hidden, _moves, _errors)),
+          'history': _history.map(_encodeTube).toList(),
+          'selected': ?_sel,
+        };
 
   Map<String, Object?> _encodeTube(_Snapshot s) => {
-    'board': s.field.toJson(), 'hidden': s.hidden.toList(),
-    'moves': s.moves, 'errors': s.errors,
+    'board': s.field.toJson(),
+    'hidden': s.hidden.toList(),
+    'moves': s.moves,
+    'errors': s.errors,
   };
 
   _Snapshot _decodeTube(Object? raw) {
     final data = raw as Map;
-    final field = TubeField.fromJson((data['board'] as Map).cast<String, dynamic>());
+    final field = TubeField.fromJson(
+      (data['board'] as Map).cast<String, dynamic>(),
+    );
     final moves = data['moves'] as int, errors = data['errors'] as int;
-    if (moves < 0 || errors < 0 ||
+    if (moves < 0 ||
+        errors < 0 ||
         field.tubes.indexed.any((e) => e.$2.length > field.capOf(e.$1))) {
       throw const FormatException('Invalid tube checkpoint');
     }
-    return _Snapshot(field, (data['hidden'] as List).cast<int>().toSet(), moves, errors);
+    return _Snapshot(
+      field,
+      (data['hidden'] as List).cast<int>().toSet(),
+      moves,
+      errors,
+    );
   }
 
   void _restoreAttempt() {
@@ -218,11 +271,12 @@ class _SortTubesScreenState extends State<SortTubesScreen>
 
   String get _moveScore => '${L.t('hud_moves')}: $_moves';
 
-  SavedLevelWin? get _guestBoardWin => _won ? LevelResult.authoredBoardWin(context, _ladder) : null;
+  SavedLevelWin? get _guestBoardWin =>
+      _won ? LevelResult.authoredBoardWin(context, _ladder) : null;
   bool get _confirmedGuestWin => _guestBoardWin != null;
 
   Future<void> _next() async {
-    if (!_won || _nextPending) return;
+    if (!_won || _nextPending || _transfer != null) return;
     final deal = _deal;
     _cancelNext();
     setState(() => _nextPending = true);
@@ -230,14 +284,20 @@ class _SortTubesScreenState extends State<SortTubesScreen>
       // Undo may review the same board; only _start creates a fresh claim.
       final counted = await (_resultFuture ??= _ladder.win(
         onConfirmedVictory: captureSortingVictory(
-          context, state: widget.state, profile: _creditProfile,
-          bank: _creditBank, actualLevel: _level!.level,
+          context,
+          state: widget.state,
+          profile: _creditProfile,
+          bank: _creditBank,
+          actualLevel: _level!.level,
         ),
       ));
       if (!mounted || deal != _deal || !_won) return;
       clearAuthoredAttempt();
       final mayContinue = await LevelResult.presentSavedBoardWin(
-        context, _ladder, counted: counted, score: _moveScore,
+        context,
+        _ladder,
+        counted: counted,
+        score: _moveScore,
       );
       if (!mayContinue) return;
       if (!mounted || deal != _deal || !_won) return;
@@ -257,7 +317,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   }
 
   void _tap(int i) {
-    if (_won) return;
+    if (_won || _transfer != null) return;
     final field = _field!;
     setState(() {
       if (_sel == null) {
@@ -285,6 +345,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   /// могу со второго шурупа снять гайки, никуда не хотят сходить, и так и сяк
   /// кликаю» — ход был запрещён правилами, а игра только снимала выбор.
   void _pour(int from, int to) {
+    if (_won || _transfer != null) return;
     final field = _field!;
     final after = pour(field, from, to);
     if (after == null) {
@@ -298,14 +359,30 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     _moves += 1;
     // Отъезд собранного живёт в игровом слое, а не внутри хода: собранный сосуд
     // инертен, и решателю его моделировать незачем (разбор в `pour`).
+    final animate =
+        widget.skin != TubeSkin.balls &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.accessibleNavigationOf(context);
+    if (animate) {
+      _answerFeedback.clear();
+      _transfer = TubeTransfer(
+        from: from,
+        to: to,
+        before: field,
+        after: after,
+        hidden: _hidden,
+        progress: _pourAnimation,
+      );
+    }
     final sealed = sealDone(after);
     _field = sealed.field;
     if (sealed.sealed > 0) _hidden = _shiftHidden(_hidden, after, sealed.field);
     _refusal = null;
-    unawaited(_answerFeedback.show('board', 'board'));
-    if (_field!.isSolved) {
-      _won = true;
-      _scheduleNext();
+    _won = _field!.isSolved;
+    if (animate) {
+      _pourAnimation.forward(from: 0);
+    } else {
+      _completePourFeedback();
     }
     saveAuthoredAttempt();
   }
@@ -323,7 +400,9 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     for (final key in keys) {
       final tube = key ~/ 100;
       final depth = key % 100;
-      if (drop.contains(tube)) continue;   // сосуд уехал вместе со своей скрытостью
+      if (drop.contains(tube)) {
+        continue; // сосуд уехал вместе со своей скрытостью
+      }
       var shifted = tube;
       for (final d in drop) {
         if (d < tube) shifted -= 1;
@@ -339,6 +418,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     if (_history.isEmpty) return;
     final s = _history.removeLast();
     setState(() {
+      _cancelPour();
       _field = s.field;
       _hidden = s.hidden;
       _moves = s.moves;
@@ -386,28 +466,31 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     final steps = await BoardLesson(const TubePuzzle(), from).steps();
     if (!mounted || steps.isEmpty) return;
     LessonUsed.mark();
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => LessonPlayerScreen(
-        title: widget.title,
-        steps: steps,
-        board: (context, side, shown) {
-          final at = shown == 0
-              ? from
-              : (steps[(shown - 1).clamp(0, steps.length - 1)].payload
-                  as ({TubeMove move, TubeField after})).after;
-          return TubesField(
-            field: at,
-            fieldHeight: side,
-            skin: widget.skin,
-            palette: _palette,
-            hidden: const {},
-            selected: null,
-            onTapTube: (_) {},
-            onPourTo: (_, _) {},
-          );
-        },
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: widget.title,
+          steps: steps,
+          board: (context, side, shown) {
+            final at = shown == 0
+                ? from
+                : (steps[(shown - 1).clamp(0, steps.length - 1)].payload
+                          as ({TubeMove move, TubeField after}))
+                      .after;
+            return TubesField(
+              field: at,
+              fieldHeight: side,
+              skin: widget.skin,
+              palette: _palette,
+              hidden: const {},
+              selected: null,
+              onTapTube: (_) {},
+              onPourTo: (_, _) {},
+            );
+          },
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -418,13 +501,21 @@ class _SortTubesScreenState extends State<SortTubesScreen>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final collected = field.doneCount();
-    final showStarter = widget.skin != TubeSkin.nuts &&
-        _ladder.level == 1 && _ladder.best == 1 &&
-        !GamePreset.isWarmup && !GamePreset.isTransit;
+    final showStarter =
+        widget.skin != TubeSkin.nuts &&
+        _ladder.level == 1 &&
+        _ladder.best == 1 &&
+        !GamePreset.isWarmup &&
+        !GamePreset.isTransit;
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
-      levelRule: LevelRuleSpot(gameId: widget.gameId, level: _ladder.level, state: widget.state, calm: _moves == 0 || _won),
+      levelRule: LevelRuleSpot(
+        gameId: widget.gameId,
+        level: _ladder.level,
+        state: widget.state,
+        calm: _moves == 0 || _won,
+      ),
       title: widget.title,
       // Разбор — общим решателем каркаса. Колбы устроены иначе, чем стопки: за ход
       // переливается сразу несколько шариков, и договор это выдерживает.
@@ -434,13 +525,22 @@ class _SortTubesScreenState extends State<SortTubesScreen>
         // (правило каркаса), и число рядом с партией читалось бы как обещание
         // её засчитать. Так же сделано в вебе — `goods-sort.tsx:2994` и родня.
         if (!GamePreset.isPreset)
-          HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+          HudItem(
+            label: L.t('level'),
+            value: '${_ladder.level}',
+            icon: Icons.flag_outlined,
+          ),
         HudItem(
           label: L.t('hud_moves'),
           value: level.moveLimit > 0 ? '$_moves/${level.moveLimit}' : '$_moves',
           icon: Icons.swap_horiz,
         ),
-        HudItem(label: L.t('hud_sorted'), value: '$collected/${level.colors}', icon: Icons.task_alt),
+        HudItem(
+          label: L.t('hud_sorted'),
+          value: '$collected/${level.colors}',
+          widthSample: '${level.colors}/${level.colors}',
+          icon: Icons.task_alt,
+        ),
       ],
       field: (context, h) => Column(
         children: [
@@ -460,14 +560,20 @@ class _SortTubesScreenState extends State<SortTubesScreen>
             child: Center(
               child: Text(
                 _refusal == null
-                    ? (level.hiddenLevel ? L.t('waterSortHiddenHint') : L.t('sortGoalOneColour'))
+                    ? (level.hiddenLevel
+                          ? L.t('waterSortHiddenHint')
+                          : L.t('sortGoalOneColour'))
                     : _refusalText(_refusal!),
                 key: const ValueKey('tubes-caption'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: _refusal == null ? FontWeight.w400 : FontWeight.w700,
-                  color: _refusal == null ? const Color(0xFF8A8F98) : const Color(0xFFD9534F),
+                  fontWeight: _refusal == null
+                      ? FontWeight.w400
+                      : FontWeight.w700,
+                  color: _refusal == null
+                      ? const Color(0xFF8A8F98)
+                      : const Color(0xFFD9534F),
                 ),
               ),
             ),
@@ -477,10 +583,13 @@ class _SortTubesScreenState extends State<SortTubesScreen>
               key: const Key('tube-first-rounds'),
               icon: const Icon(Icons.play_circle_outline),
               label: Text(L.t('sudokuPracticeExample')),
-              onPressed: _won ? null : () => showDialog<void>(
-                context: context,
-                builder: (_) => TubeStarter(skin: widget.skin, palette: _palette),
-              ),
+              onPressed: _won || _transfer != null
+                  ? null
+                  : () => showDialog<void>(
+                      context: context,
+                      builder: (_) =>
+                          TubeStarter(skin: widget.skin, palette: _palette),
+                    ),
             ),
           Expanded(
             child: LayoutBuilder(
@@ -494,6 +603,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
                   palette: _palette,
                   hidden: _hidden,
                   selected: _sel,
+                  transfer: _transfer,
                   onTapTube: _tap,
                   onPourTo: (from, to) => setState(() {
                     _sel = null;
@@ -505,12 +615,23 @@ class _SortTubesScreenState extends State<SortTubesScreen>
           ),
         ],
       ),
-      auxRow: AuxBar(children: [
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty || _confirmedGuestWin ? null : _undo),
-        if (!_confirmedGuestWin)
-          AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
-      ]),
-      toolbar: _won
+      auxRow: AuxBar(
+        children: [
+          AuxAction(
+            icon: Icons.undo,
+            label: L.t('btn_undo'),
+            onPressed: _history.isEmpty || _confirmedGuestWin ? null : _undo,
+          ),
+          if (!_confirmedGuestWin)
+            AuxAction(
+              inPause: true,
+              icon: Icons.refresh,
+              label: L.t('restart'),
+              onPressed: _restart,
+            ),
+        ],
+      ),
+      toolbar: _won && _transfer == null
           ? LevelResult.pendingBoard(
               score: _moveScore,
               confirm: _nextPending ? null : _next,
@@ -519,9 +640,17 @@ class _SortTubesScreenState extends State<SortTubesScreen>
           : null,
       pauseActions: [
         if (!_confirmedGuestWin)
-          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+          PauseAction(
+            label: L.t('restart'),
+            icon: Icons.refresh,
+            onPressed: _restart,
+          ),
         if (_history.isNotEmpty && !_confirmedGuestWin)
-          PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
+          PauseAction(
+            label: L.t('btn_undo'),
+            icon: Icons.undo,
+            onPressed: _undo,
+          ),
       ],
     );
   }

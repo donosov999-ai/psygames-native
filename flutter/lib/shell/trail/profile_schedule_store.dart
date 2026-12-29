@@ -34,10 +34,11 @@ class TrailProfileScheduleState {
   TrailProfileScheduleState withChoices({
     required Iterable<String>? selectedGames,
     required int? levelsPerGame,
+    Iterable<String>? protectedPrefix,
   }) => TrailProfileScheduleState(
     selectedGames: selectedGames,
     levelsPerGame: levelsPerGame,
-    protectedPrefix: protectedPrefix,
+    protectedPrefix: protectedPrefix ?? this.protectedPrefix,
   );
 
   /// Pin positions by ID before launching an attempt. Replays don't shrink
@@ -120,6 +121,22 @@ class TrailProfileScheduleStore {
     final previous = read(profile);
     if (previous != null && !previous._keepsPrefix(value.protectedPrefix)) {
       throw StateError('Cannot replace or shorten the reached trail route');
+    }
+    await state.set(_key(profile), value._encode());
+    return true;
+  }
+
+  /// Reconcile only the snapshot the settings screen actually read. The
+  /// controller decides which reached-but-unplayed slots can be unpinned.
+  Future<bool> reconcile(
+    String profile,
+    TrailProfileScheduleState previous,
+    TrailProfileScheduleState value,
+  ) async {
+    if (state.activeProfile != profile) return false;
+    final stored = read(profile);
+    if (stored != null && stored._encode() != previous._encode()) {
+      throw StateError('The trail changed before its settings were saved');
     }
     await state.set(_key(profile), value._encode());
     return true;

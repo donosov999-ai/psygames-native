@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/runner_hubs.dart';
 import 'package:psygames_flutter/games/runner/runner_result.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -25,8 +26,13 @@ class _Run implements PilotRun {
 
 void main() {
   test('в приложении все 122 забега из описи и «Орбита», каждый открывается по адресу', () {
-    final inventory = jsonDecode(File('lib/games/runner/rollout_inventory.json').readAsStringSync()) as Map;
-    final expected = {for (final p in inventory['playablePilots'] as List) (p as Map)['entry'] as String};
+    final inventory = jsonDecode(
+      File('lib/games/runner/rollout_inventory.json').readAsStringSync(),
+    ) as Map;
+    final expected = {
+      for (final p in inventory['playablePilots'] as List)
+        (p as Map)['entry'] as String,
+    };
     final routes = [for (final e in runnerCatalogue) e.route];
     expect(routes.toSet(), expected);
     expect(routes.length, 123, reason: 'без повторов');
@@ -47,10 +53,32 @@ void main() {
   });
 
   test('каждая подпись забега и карточки есть во всех словарях приложения', () {
-    final keys = {...runnerHubKeys, for (final e in runnerCatalogue) ...[e.titleKey, e.descKey]};
-    for (final lang in ['ru', 'en', 'es', 'de', 'zh', 'hi', 'pt', 'fr', 'it', 'ja', 'ko', 'ar', 'tr']) {
-      final words = jsonDecode(File('assets/l10n/$lang.json').readAsStringSync()) as Map;
-      expect(keys.where((k) => (words[k] as String? ?? '').isEmpty), isEmpty, reason: lang);
+    final keys = {
+      ...runnerHubKeys,
+      for (final e in runnerCatalogue) ...[e.titleKey, e.descKey],
+    };
+    for (final lang in [
+      'ru',
+      'en',
+      'es',
+      'de',
+      'zh',
+      'hi',
+      'pt',
+      'fr',
+      'it',
+      'ja',
+      'ko',
+      'ar',
+      'tr',
+    ]) {
+      final words =
+          jsonDecode(File('assets/l10n/$lang.json').readAsStringSync()) as Map;
+      expect(
+        keys.where((k) => (words[k] as String? ?? '').isEmpty),
+        isEmpty,
+        reason: lang,
+      );
     }
   });
 
@@ -62,18 +90,26 @@ void main() {
         m[1]!,
     };
     final literals = <String>{
-      for (final f in Directory('lib/games/runner').listSync().whereType<File>())
+      for (final f in Directory(
+        'lib/games/runner',
+      ).listSync().whereType<File>())
         if (f.path.endsWith('.dart'))
-          for (final m in RegExp(r"'([a-z]\w*[A-Z_]\w*)'").allMatches(
-            f.readAsStringSync().replaceAll(RegExp(r'//.*'), ''),
-          ))
+          for (final m in RegExp(
+            r"'([a-z]\w*[A-Z_]\w*)'",
+          ).allMatches(f.readAsStringSync().replaceAll(RegExp(r'//.*'), '')))
             m[1]!,
     };
-    final words = jsonDecode(File('assets/l10n/ru.json').readAsStringSync()) as Map;
+    final words =
+        jsonDecode(File('assets/l10n/ru.json').readAsStringSync()) as Map;
     final keys = literals.intersection(base);
     expect(keys.length, greaterThan(400));
     expect(keys.where((k) => !words.containsKey(k)), isEmpty);
-    expect(literals.where((k) => k.startsWith(RegExp('runner[A-Z]')) && !base.contains(k)), isEmpty);
+    expect(
+      literals.where(
+        (k) => k.startsWith(RegExp('runner[A-Z]')) && !base.contains(k),
+      ),
+      isEmpty,
+    );
   });
 
   test('ключи звёзд не сталкиваются', () {
@@ -87,58 +123,126 @@ void main() {
     expect(runnerStars(_Run(4, 2, 4)), 3);
   });
 
-  testWidgets('победа сохраняется, худший повтор её не портит, проигрыш не пишется', (tester) async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    final state = await SharedState.open();
-    late BuildContext inside;
-    await tester.pumpWidget(
-      RunnerResultScope(
-        onPassed: (stars) => saveRunnerStars(state, 'runner_probe', stars),
-        child: Builder(builder: (context) {
-          inside = context;
-          return const SizedBox();
-        }),
-      ),
-    );
-    Future<int?> after(PilotRun run) async {
-      RunnerResultScope.report(inside, run);
+  testWidgets(
+    'победа сохраняется, худший повтор её не портит, проигрыш не пишется',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'ru'});
+      final state = await SharedState.open();
+      late BuildContext inside;
+      await tester.pumpWidget(
+        RunnerResultScope(
+          onPassed: (stars) => saveRunnerStars(state, 'runner_probe', stars),
+          child: Builder(
+            builder: (context) {
+              inside = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      Future<int?> after(PilotRun run) async {
+        await RunnerResultScope.report(inside, run);
+        await tester.pump();
+        return (await SharedLevelStore(state).readStars('runner_probe'))[1];
+      }
+
+      expect(await after(_Run(1, 2, 4, RunnerPhase.missed)), isNull);
+      expect(await after(_Run(3, 2, 4)), 2);
+      expect(await after(_Run(2, 2, 4)), 2);
+      expect(await after(_Run(4, 2, 4)), 3);
+    },
+  );
+
+  testWidgets(
+    'общая лестница читает старые звёзды и сохраняет именно сыгранный забег',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'ru'});
+      final state = await SharedState.open();
+      final ids = [
+        'runner_first_probe',
+        'runner_second_probe',
+        'runner_third_probe',
+      ];
+      await saveRunnerStars(state, ids.first, 3);
+      LevelLadder.newScreen();
+      late BuildContext inside;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RunnerProgress(
+            state: state,
+            gameId: ids[1],
+            gameIds: ids,
+            level: 2,
+            child: Builder(
+              builder: (context) {
+                inside = context;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scope = RunnerResultScope.of(inside)!;
+      final ladder = scope.ladder!;
+      expect(LevelLadder.current, same(ladder));
+      expect(ladder.level, 2);
+      expect(await ladder.stars(), {1: 3});
+      await RunnerResultScope.report(inside, _Run(1, 2, 4, RunnerPhase.missed));
+      expect(await ladder.stars(), {1: 3});
+      await RunnerResultScope.report(inside, _Run(3, 2, 4));
+      expect(ladder.lastSavedWin?.level, 2);
+      expect(ladder.lastSavedWin?.stars, 2);
+      expect(await ladder.stars(), {1: 3, 2: 2});
+      await RunnerResultScope.report(inside, _Run(2, 2, 4));
+      expect(await ladder.stars(), {1: 3, 2: 2});
+      final store = SharedLevelStore(state);
+      expect(await store.readStars(ids.first), {1: 3});
+      expect(await store.readStars(ids[1]), {1: 2});
+      expect(await store.readStars(ids.last), isEmpty);
+      expect(await store.readInt('${ids[1]}.level'), isNull);
+    },
+  );
+
+  testWidgets(
+    'игра хаба открывается на первом непройденном забеге; уровни выбираются номером',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'ru'});
+      await L.load('ru');
+      final state = await SharedState.open();
+      final hub = RunnerHub.counting;
+      final entries = runnersOf(hub);
+      expect(runnerLevelOf(state, hub), 1);
+      await saveRunnerStars(state, entries.first.gameId, 2);
+      expect(runnerCardLevel(state, runnerListRoute(hub)), 2);
+      expect(runnerCardLevel(state, '/games/schulte'), isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RunnerJourneyScreen(state: state, hub: hub),
+        ),
+      );
       await tester.pump();
-      return (await SharedLevelStore(state).readStars('runner_probe'))[1];
-    }
-
-    expect(await after(_Run(1, 2, 4, RunnerPhase.missed)), isNull);
-    expect(await after(_Run(3, 2, 4)), 2);
-    expect(await after(_Run(2, 2, 4)), 2);
-    expect(await after(_Run(4, 2, 4)), 3);
-  });
-
-  testWidgets('игра хаба открывается на первом непройденном забеге; уровни выбираются номером', (tester) async {
-    SharedPreferences.setMockInitialValues({'language': 'ru'});
-    await L.load('ru');
-    final state = await SharedState.open();
-    final hub = RunnerHub.counting;
-    final entries = runnersOf(hub);
-    expect(runnerLevelOf(state, hub), 1);
-    await saveRunnerStars(state, entries.first.gameId, 2);
-    expect(runnerCardLevel(state, runnerListRoute(hub)), 2);
-    expect(runnerCardLevel(state, '/games/schulte'), isNull);
-
-    await tester.pumpWidget(MaterialApp(home: RunnerJourneyScreen(state: state, hub: hub)));
-    await tester.pump();
-    expect(find.text(L.t(entries[1].titleKey)), findsWidgets);
-    await tester.tap(find.byKey(const Key('runner-pilot-levels')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
-    await tester.tap(find.byKey(const ValueKey('runner-level-1')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text(L.t(entries.first.titleKey)), findsWidgets);
-    for (final e in entries) {
-      await saveRunnerStars(state, e.gameId, 1);
-    }
-    expect(runnerLevelOf(state, hub), entries.length);
-  });
+      expect(find.text(L.t(entries[1].titleKey)), findsWidgets);
+      await tester.tap(find.byKey(const Key('field-only-pause')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(L.t('levelMap')).hitTestable().last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('level-map')), findsOneWidget);
+      expect(find.byKey(const Key('level-stars-1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('level-node-1')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(L.t(entries.first.titleKey)), findsWidgets);
+      expect(LevelLadder.current?.level, 1);
+      expect(runnerLevelOf(state, hub), 2);
+      for (final e in entries) {
+        await saveRunnerStars(state, e.gameId, 1);
+      }
+      expect(runnerLevelOf(state, hub), entries.length);
+    },
+  );
 
   test('у каждого хаба своя обложка забегов, и она лежит в сборке', () {
     final seen = <String>{};
@@ -147,11 +251,18 @@ void main() {
       expect(tile, endsWith('/${hub.id}.webp'));
       final bytes = File(tile).readAsBytesSync();
       expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WEBP', reason: tile);
-      expect(seen.add('${bytes.length}:${Object.hashAll(bytes)}'), isTrue, reason: '$tile — копия другой');
+      expect(
+        seen.add('${bytes.length}:${Object.hashAll(bytes)}'),
+        isTrue,
+        reason: '$tile — копия другой',
+      );
       for (final card in runnerCardsOf('/games/${hub.id}')) {
         expect(card.coverAsset, tile);
       }
     }
-    expect(File('pubspec.yaml').readAsStringSync(), contains('- assets/runner_pilot/tiles/'));
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains('- assets/runner_pilot/tiles/'),
+    );
   });
 }

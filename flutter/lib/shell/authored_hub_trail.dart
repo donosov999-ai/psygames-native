@@ -114,6 +114,7 @@ class AuthoredTrailProgress
     this.played, {
     this.sourceStars,
     this.hasUnfinishedAttempt,
+    this.isEnabled,
     this.adaptiveNext,
   }) : assert(played >= 1 && played <= ids.length);
 
@@ -124,6 +125,7 @@ class AuthoredTrailProgress
   final int played;
   final Map<String, int> Function()? sourceStars;
   final bool Function(String)? hasUnfinishedAttempt;
+  final bool Function(String)? isEnabled;
 
   /// Единое решение адаптивной тропы о следующем шаге: считается один раз
   /// в [nextJourneyPosition] и доезжает до продолжения без второго выбора.
@@ -178,6 +180,7 @@ class AuthoredTrailProgress
     ids,
     stars,
     hasUnfinishedAttempt: hasUnfinishedAttempt,
+    isEnabled: isEnabled,
   );
 
   @override
@@ -333,6 +336,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           widget.state, _profile, widget.host, ids, index + 1,
           sourceStars: _credited,
           hasUnfinishedAttempt: _hasAttempt,
+          isEnabled: schedule.isEnabledTask,
         ),
         maxLevel: route.length + 1,
         lastLevel: route.length,
@@ -451,7 +455,11 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         legacyReached: () => _legacyReached(steps),
         mastery: _adaptive?.mastery,
         locomotive: _adaptive?.locomotive,
+        keepDisabledTask: (step, _) =>
+            _stars().containsKey(step.id) || _savedAttempt(step.id) ||
+            (_adaptive?.hasOpenedTask(step.id) ?? false),
       );
+      await _schedule!.reconcileReached();
       _adaptive?.useTaskIds(_schedule!.route.map((step) => step.id).toList());
     }
     return steps;
@@ -501,7 +509,11 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       (_credit != null || _schedule != null) && _savedAttempt(id);
 
   int _next(List<String> ids, Map<String, int> stars) =>
-      TrailStepAccess.nextIndex(ids, stars, hasUnfinishedAttempt: _hasAttempt);
+      TrailStepAccess.nextIndex(
+        ids, stars,
+        hasUnfinishedAttempt: _hasAttempt,
+        isEnabled: _schedule?.isEnabledTask,
+      );
 
   int _setupNext(List<String> ids, Map<String, int> stars) {
     final authored = _next(ids, stars);
@@ -589,6 +601,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     if (_running || _editing || !_ownsRoute) return;
     final ids = steps.map((s) => s.id).toList(growable: false);
     final stars = _stars();
+    if (!(_schedule?.isEnabledTask(ids[position]) ?? true) &&
+        !_hasAttempt(ids[position]) && !stars.containsKey(ids[position])) {
+      return;
+    }
     final next = _setupNext(ids, stars);
     if (!allowQueued &&
         !TrailStepAccess.canOpen(
@@ -621,6 +637,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           at + 1,
           sourceStars: _credited,
           hasUnfinishedAttempt: _hasAttempt,
+          isEnabled: _schedule?.isEnabledTask,
           adaptiveNext: adaptive == null
               ? null
               : (stars, mapNext) =>

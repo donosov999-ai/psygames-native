@@ -81,12 +81,12 @@ void main() {
       expect(_score('0/4'), findsOneWidget);
       expect(key('runner-pilot-lane-1'), findsNothing);
       await until(tester, key('runner-breath-exhale'));
-      await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-      await until(tester, key('runner-pilot-start'));
-      expect(_score('0/4'), findsOneWidget);
+      await tester.tap(key('field-only-pause'));
+      await until(tester, key('pause-resume'));
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.tap(key('runner-pilot-start'));
+      await tester.tap(key('pause-resume'));
       await until(tester, key('runner-breath-exhale'));
+      expect(_score('0/4'), findsOneWidget);
       for (var cycle = 1; cycle <= 4; cycle++) {
         await until(tester, _score('$cycle/4'));
         if (cycle < 4) {

@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/spatial_unique_route/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/ui_kit/aurora_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Fixture paths are sampled when authoring the fields; the application
@@ -122,6 +123,68 @@ int maximumNumberCube(LoopEditorBoard board) {
 }
 
 void main() {
+  testWidgets(
+    'section snake marks only an attempted closure and credits the valid loop',
+    (t) async {
+      await _mount(t, sectionSnakeRoute);
+      final state = await SharedState.open();
+      const start = 'loop-editor-cell-0';
+      final hint = find.byKey(const ValueKey('loop-editor-inline-rule'));
+      Finder cue(String key) =>
+          find.descendant(of: hint, matching: find.text(L.t(key)));
+      await _tap(t, start);
+      expect(
+        t.widget<OutlinedButton>(find.byKey(const ValueKey(start))).onPressed,
+        isNull,
+      );
+      expect(cue('spatialCutCheckFailed'), findsNothing);
+      for (final cell in [1, 6, 5]) {
+        await _tap(t, 'loop-editor-cell-$cell');
+      }
+      expect(cue('spatialSnakeClose'), findsOneWidget);
+      await _tap(t, start);
+      expect(cue('spatialCutCheckFailed'), findsOneWidget);
+      expect(
+        state.get('psygames_${sectionSnakeKey}_level___shared__'),
+        isNot('2'),
+      );
+      await t.tap(find.byIcon(Icons.undo));
+      await t.pumpAndSettle();
+      expect(cue('spatialCutCheckFailed'), findsNothing);
+      for (var i = 0; i < 3; i++) {
+        await t.tap(find.byIcon(Icons.undo));
+        await t.pumpAndSettle();
+      }
+      const solution = [
+        0,
+        1,
+        2,
+        3,
+        8,
+        9,
+        14,
+        19,
+        24,
+        23,
+        22,
+        17,
+        16,
+        11,
+        10,
+        5,
+      ];
+      for (final cell in solution) {
+        await _tap(t, 'loop-editor-cell-$cell');
+      }
+      expect(
+        state.get('psygames_${sectionSnakeKey}_level___shared__'),
+        isNot('2'),
+      );
+      await _tap(t, start);
+      expect(state.get('psygames_${sectionSnakeKey}_level___shared__'), '2');
+    },
+  );
+
   for (final (mode, route, key, boards, offset) in [
     (
       TriangleCutMode.areas,
@@ -157,14 +220,26 @@ void main() {
       tester,
     ) async {
       await _mount(tester, route);
+      final state = await SharedState.open();
+      final progressKey = 'psygames_${key}_level___shared__';
+      expect(find.byKey(const ValueKey('tri-cut-check')), findsNothing);
+      expect(
+        tester
+            .widget<AuroraButton>(find.byKey(const ValueKey('tri-cut-apply')))
+            .onTap,
+        isNull,
+      );
       for (final (axis, pos) in _trianglePaths[offset]) {
         await _tap(tester, 'tri-cut-axis-$axis');
         await _tap(tester, 'tri-cut-pos-$pos');
+        expect(
+          state.get(progressKey),
+          isNull,
+          reason: 'A preview is not a cut',
+        );
         await _tap(tester, 'tri-cut-apply');
       }
-      await _tap(tester, 'tri-cut-check');
-      final state = await SharedState.open();
-      expect(state.get('psygames_${key}_level___shared__'), '2');
+      expect(state.get(progressKey), '2');
     });
   }
 
@@ -212,16 +287,42 @@ void main() {
       tester,
     ) async {
       await _mount(tester, route);
-      for (final cell in _hexPaths[offset]) {
-        if (!boards.first.clues.containsKey(cell)) {
-          await _tap(tester, 'hex-loop-$cell');
-        }
-      }
-      await _tap(tester, 'hex-loop-check');
       final state = await SharedState.open();
-      expect(state.get('psygames_${key}_level___shared__'), '2');
+      final progress = 'psygames_${key}_level___shared__';
+      expect(find.byKey(const ValueKey('hex-loop-check')), findsNothing);
+      final move = _hexPaths[offset]
+          .where((cell) => !boards.first.clues.containsKey(cell))
+          .toList();
+      for (final cell in move) {
+        expect(state.get(progress), isNull);
+        await _tap(tester, 'hex-loop-$cell');
+      }
+      expect(state.get(progress), '2');
     });
   }
+
+  testWidgets(
+    '074 keeps an open edge neutral and marks a branch at a fixed number',
+    (t) async {
+      await _mount(t, markedHexLoopRoute);
+      final error = find.text(L.t('spatialCutCheckFailed')).hitTestable();
+      const start = 9;
+      await _tap(t, 'hex-loop-$start');
+      expect(error, findsNothing);
+      final state = await SharedState.open();
+      const progress = 'psygames_${markedHexLoopKey}_level___shared__';
+      expect(state.get(progress), isNull);
+      const wrong = 3;
+      final tile = find.byKey(ValueKey('hex-loop-$wrong'));
+      final before = t.getCenter(tile);
+      await _tap(t, 'hex-loop-$wrong');
+      expect(error, findsOneWidget);
+      expect(t.getCenter(tile), before);
+      expect(state.get(progress), isNull);
+      await _tap(t, 'hex-loop-$wrong');
+      expect(error, findsNothing);
+    },
+  );
 
   for (final (mode, route, key, boards, offset) in [
     (LoopEditorMode.city, cityWallRoute, cityWallKey, cityWallBoards, 0),
@@ -325,24 +426,46 @@ void main() {
     expect(countUniqueRoutes(uniqueRouteBoards[5], {}, 0, 1).count, 2);
   });
 
-  testWidgets('080 endpoint choice and a unique route count as a win', (
+  testWidgets('080 commits only a unique route without a check button', (
     tester,
   ) async {
     await _mount(tester, uniqueRoute);
-    await _tap(tester, 'unique-route-cell-0');
-    await _tap(tester, 'unique-route-cell-1');
-    await _tap(tester, 'unique-route-check');
     final state = await SharedState.open();
-    expect(state.get('psygames_${uniqueRouteLevelKey}_level___shared__'), '2');
+    final level = 'psygames_${uniqueRouteLevelKey}_level___shared__';
+    await _tap(tester, 'unique-route-cell-0');
+    expect(state.get(level), isNull);
+    await _tap(tester, 'unique-route-cell-3');
+    expect(state.get(level), isNull);
+    expect(find.byKey(const Key('unique-route-check')), findsNothing);
+    await _tap(tester, 'unique-route-tool-end');
+    await _tap(tester, 'unique-route-cell-1');
+    expect(state.get(level), '2');
+  });
+
+  testWidgets('080 a required blocked cell can be the winning edit', (
+    tester,
+  ) async {
+    const level = 'psygames_${uniqueRouteLevelKey}_level___shared__';
+    await _mount(tester, uniqueRoute, prefs: {level: '4'});
+    final state = await SharedState.open();
+    await _tap(tester, 'unique-route-cell-1');
+    await _tap(tester, 'unique-route-cell-2');
+    expect(state.get(level), '4');
+    await _tap(tester, 'unique-route-cell-0');
+    expect(state.get(level), '5');
   });
 }
 
-Future<void> _mount(WidgetTester tester, String route) async {
+Future<void> _mount(
+  WidgetTester tester,
+  String route, {
+  Map<String, Object> prefs = const {},
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(312, 680);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(prefs);
   L.useForTest('en', {
     'spatialCutAreas': 'Areas',
     'spatialUniqueStart': 'Start',

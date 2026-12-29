@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -88,7 +89,7 @@ void main() {
     final sorting = LearningStore(state, now: () => today);
     await sorting.setStart('es', 0);
     final offered = sorting.select('es', catalog);
-    expect(offered, hasLength(5));
+    expect(offered, hasLength(min(dailyWordLimit, catalog.length)));
     for (final id in offered) {
       expect(await sorting.show((lang: 'es', id: id)), isTrue);
     }
@@ -102,7 +103,7 @@ void main() {
     );
     await cloze.answer(house, WordEvidence.recognition, false);
     expect(cloze.select('es', catalog).first, isIn(offered));
-    expect(cloze.read('es').availableNew(today), 0);
+    expect(cloze.read('es').availableNew(today), dailyWordLimit - offered.length);
     expect(cloze.read('es').words[house.id]!.recognized, isTrue);
     expect(cloze.read('en').words, isEmpty);
     expect(cloze.read('ru').startGroup, isNull);
@@ -113,9 +114,9 @@ void main() {
     () {
       final profile = LanguageLearning();
       for (var i = 0; i < activeWordLimit; i++) {
-        expect(profile.show('$i', today.add(Duration(days: i ~/ 5))), isTrue);
+        expect(profile.show('$i', today.add(Duration(days: i ~/ dailyWordLimit))), isTrue);
       }
-      final day5 = today.add(const Duration(days: 4));
+      final day5 = today.add(const Duration(days: activeWordLimit ~/ dailyWordLimit));
       expect(profile.show('extra', day5), isFalse);
       profile.answer('0', day5, WordEvidence.recognition, true);
       profile.answer('0', day5, WordEvidence.recall, true);
@@ -166,7 +167,7 @@ void main() {
       await store.setStart('es', 0);
       await store.setStart('es', 0);
       expect(store.read('es').words.keys, ['v:house']);
-      expect(store.read('es').availableNew(today), 5);
+      expect(store.read('es').availableNew(today), dailyWordLimit);
       expect(state.get(key), legacy);
     },
   );
@@ -273,8 +274,8 @@ void main() {
 
       final sorting = LearningStore(state, now: () => today);
       final run = step(0, 'first');
-      expect(sorting.newWordLimit(2, 0, run), 3);
-      expect(sorting.newWordLimit(2, 1, run), 2);
+      expect(sorting.newWordLimit(2, 0, run), dailyWordLimit ~/ 2);
+      expect(sorting.newWordLimit(2, 1, run), dailyWordLimit ~/ 2);
       expect(
         await sorting.show((lang: 'es', id: 'v:house'), runId: run),
         isTrue,
@@ -286,12 +287,13 @@ void main() {
 
       final srs = LearningStore(state, now: () => today);
       expect(step(1, 'second'), run);
-      expect(srs.newWordLimit(2, 0, run), 2);
-      expect(srs.newWordLimit(2, 1, run), 1);
+      expect(srs.newWordLimit(2, 0, run), (dailyWordLimit - 1) ~/ 2);
+      expect(srs.newWordLimit(2, 1, run), (dailyWordLimit - 2) ~/ 2);
       for (final word in [
         (lang: 'es', id: 'v:water'),
         (lang: 'es', id: 'v:bread'),
         (lang: 'en', id: 'v:dog'),
+        for (var i = 5; i < dailyWordLimit; i++) (lang: 'en', id: 'own:ru:$i'),
       ]) {
         expect(await srs.show(word, runId: run), isTrue);
       }
@@ -305,7 +307,25 @@ void main() {
         await cloze.show((lang: 'es', id: 'v:book'), runId: 'next'),
         isTrue,
       );
-      expect(cloze.read('es').availableNew(today), 1);
+      expect(cloze.read('es').availableNew(today), dailyWordLimit - 4);
     },
   );
+
+  test('слово, узнанное в трёх повторах, освобождает место для новых', () {
+    final profile = LanguageLearning();
+    for (var i = 0; i < activeWordLimit; i++) {
+      profile.show('$i', today.add(Duration(days: i ~/ dailyWordLimit)));
+    }
+    var now = today.add(const Duration(days: activeWordLimit ~/ dailyWordLimit));
+    for (var review = 1; review <= settledReviews; review++) {
+      expect(profile.show('extra', now), isFalse, reason: 'повтор $review');
+      profile.answer('0', now, WordEvidence.recognition, true);
+      // Второй ответ в тот же день расписание не двигает.
+      profile.answer('0', now, WordEvidence.recognition, true);
+      expect(profile.words['0']!.reviews, review);
+      now = now.add(const Duration(days: 30));
+    }
+    expect(profile.words['0']!.mastered, isFalse);
+    expect(profile.show('extra', now), isTrue);
+  });
 }

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'bracket_extrema.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class BracketExtremaScreen extends StatefulWidget {
   const BracketExtremaScreen({super.key});
@@ -20,7 +24,8 @@ class BracketExtremaScreen extends StatefulWidget {
   State<BracketExtremaScreen> createState() => _BracketExtremaScreenState();
 }
 
-class _BracketExtremaScreenState extends State<BracketExtremaScreen> with DiogenModalCourse<BracketExtremaScreen> {
+class _BracketExtremaScreenState extends State<BracketExtremaScreen>
+    with DiogenModalCourse<BracketExtremaScreen> {
   @override
   String get courseId => 'bracket_extrema';
 
@@ -56,15 +61,21 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> with Diogen
     final result = round.result;
 
     final game = GameShell(
+      hud: [courseLevelHud],
       title: BracketExtremaScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(
@@ -200,6 +211,83 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> with Diogen
         ],
       ),
     );
-    return courseShell(context, game, rule: [L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake'), L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake2')].join(' '));
+    return courseShell(
+      context,
+      game,
+      rule: [
+        L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake'),
+        L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake2'),
+      ].join(' '),
+      teaching: DiogenModeTeaching(
+        preview: Center(child: _BracketField(expression: round.expression)),
+        lesson: bracketExtremaLesson,
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson bracketExtremaLesson() {
+  final round = BracketRound(BracketPuzzle.boards.first, BracketGoal.minimum);
+  final before = round.expression;
+  final choice = round.choice(1);
+  round.group(1);
+  final after = round.expression;
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachBracketsChoose'),
+      field: (_, _) => Center(
+        child: _BracketField(expression: before, highlighted: choice),
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachBracketsPlaced'),
+      field: (_, _) => Center(
+        child: _BracketField(expression: after, highlighted: choice),
+      ),
+    ),
+  ]);
+}
+
+class _BracketField extends StatelessWidget {
+  const _BracketField({required this.expression, this.highlighted});
+  final String expression;
+  final String? highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
+    final value = highlighted;
+    final start = value == null ? -1 : expression.indexOf(value);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.cellAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text.rich(
+          TextSpan(
+            text: start < 0 ? expression : expression.substring(0, start),
+            children: [
+              if (start >= 0) ...[
+                TextSpan(
+                  text: value,
+                  style: TextStyle(
+                    color: colors.onCell,
+                    backgroundColor: colors.highlight,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                TextSpan(text: expression.substring(start + value!.length)),
+              ],
+            ],
+          ),
+          textDirection: TextDirection.ltr,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall,
+        ),
+      ),
+    );
   }
 }

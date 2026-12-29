@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -387,6 +388,7 @@ class _NumberTripletsScreenState extends State<NumberTripletsScreen> {
   }) {
     final digit = values[cell];
     final selected = interactive && _first == cell;
+    final colors = GamePlaySurface.boardOf(context);
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.all(1.5),
@@ -397,16 +399,14 @@ class _NumberTripletsScreenState extends State<NumberTripletsScreen> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 43),
               padding: const EdgeInsets.all(2),
-              backgroundColor: selected || digit != null
-                  ? theme.colorScheme.primaryContainer
-                  : theme.colorScheme.surfaceContainerLow,
-              foregroundColor: digit != null
-                  ? theme.colorScheme.onPrimaryContainer
-                  : null,
+              backgroundColor: selected
+                  ? colors.selected
+                  : digit != null
+                  ? colors.cellAlt
+                  : colors.cell,
+              foregroundColor: selected ? colors.onStrong : colors.onCell,
               side: BorderSide(
-                color: selected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outlineVariant,
+                color: selected ? colors.selected : colors.boardLine,
                 width: selected ? 2 : 1,
               ),
               shape: RoundedRectangleBorder(
@@ -414,7 +414,12 @@ class _NumberTripletsScreenState extends State<NumberTripletsScreen> {
               ),
             ),
             onPressed: interactive ? () => _tap(board, cell) : null,
-            child: Text(digit?.toString() ?? '·'),
+            child: Text(
+              digit?.toString() ?? '·',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: digit != null ? FontWeight.w700 : FontWeight.normal,
+              ),
+            ),
           ),
         ),
       ),

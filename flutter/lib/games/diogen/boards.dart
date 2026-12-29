@@ -20,9 +20,11 @@ class DiogenGrid extends StatelessWidget {
     this.label,
     this.cellIcon,
     this.cellArt,
+    this.cellArtScale = .62,
     this.polish = false,
     this.clueTextDirection,
     this.mistakeAt,
+    this.clueLineColors,
   });
 
   final int n, selected;
@@ -34,9 +36,11 @@ class DiogenGrid extends StatelessWidget {
   final Border? Function(int, ColorScheme)? border;
   final IconData? Function(int)? cellIcon;
   final Widget? Function(int, double)? cellArt;
+  final double cellArtScale;
   final bool polish;
   final TextDirection? clueTextDirection;
   final bool Function(int)? mistakeAt;
+  final List<Color>? clueLineColors;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +59,18 @@ class DiogenGrid extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: cell * .08),
-                child: Text(
-                  text,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      for (final (i, line) in text.split('\n').indexed)
+                        TextSpan(
+                          text: i == 0 ? line : '\n$line',
+                          style: i < (clueLineColors?.length ?? 0)
+                              ? TextStyle(color: clueLineColors![i])
+                              : null,
+                        ),
+                    ],
+                  ),
                   textAlign: TextAlign.center,
                   textDirection: clueTextDirection,
                   style: TextStyle(
@@ -93,7 +107,7 @@ class DiogenGrid extends StatelessWidget {
                           final text = tile(index);
                           final icon = cellIcon?.call(index);
                           final art =
-                              cellArt?.call(index, cell * .62) ??
+                              cellArt?.call(index, cell * cellArtScale) ??
                               (icon == null
                                   ? null
                                   : Icon(icon, size: cell * .48));
@@ -197,9 +211,10 @@ class DiogenGrid extends StatelessWidget {
 }
 
 class SegmentDigit extends StatelessWidget {
-  const SegmentDigit(this.mask, {super.key});
+  const SegmentDigit(this.mask, {super.key, this.ink, this.inactive});
 
   final int mask;
+  final Color? ink, inactive;
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +223,11 @@ class SegmentDigit extends StatelessWidget {
       width: 26,
       height: 40,
       child: CustomPaint(
-        painter: _SegmentPainter(mask, scheme.primary, scheme.outlineVariant),
+        painter: _SegmentPainter(
+          mask,
+          ink ?? scheme.primary,
+          inactive ?? scheme.outlineVariant,
+        ),
       ),
     );
   }

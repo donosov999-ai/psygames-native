@@ -1,5 +1,206 @@
 import 'package:flutter/material.dart';
 
+/// Printed signs and physical pole colours, shared by both Magnets modes.
+/// The saturated fills keep white glyphs legible on light and night boards.
+abstract final class MagnetPolePalette {
+  static const positive = Color(0xFFA72C40);
+  static const negative = Color(0xFF235D99);
+  static const neutral = Color(0xFF4E5B6B);
+  static const signInk = Color(0xFFFCFDFF);
+  static const conflictSignInk = Color(0xFFFFD978);
+  static const exclusionInk = Color(0xFF57426F);
+
+  static Color? charge(int value) => switch (value) {
+    1 => positive,
+    2 => negative,
+    _ => null,
+  };
+}
+
+/// Gem tones are shared by the three available shapes and their placed copies.
+abstract final class MagicPuzzlePalette {
+  static const _gems = [
+    Color(0xFF8248C9),
+    Color(0xFF0089AA),
+    Color(0xFFD18417),
+  ];
+
+  static Color gem(int kind) => _gems[kind % _gems.length];
+
+  static Color fill(GameColors roles, int kind, {required bool placed}) =>
+      Color.lerp(roles.cell, gem(kind), placed ? .39 : .19)!;
+
+  static Color stroke(GameColors roles, int kind) =>
+      Color.lerp(roles.onCell, gem(kind), .68)!;
+}
+
+/// Wood, block pieces and the contrasting clearing guide.
+abstract final class BlockMaterialPalette {
+  static const classicPieces = [
+    Color(0xFF278DAD),
+    Color(0xFF8C5DC1),
+    Color(0xFF478B45),
+    Color(0xFFC36538),
+    Color(0xFFB14F74),
+    Color(0xFF4D6AB8),
+  ];
+  static const challengePieces = [
+    Color(0xFF297C91),
+    Color(0xFF946096),
+    Color(0xFFB66744),
+  ];
+  static const boardWood = Color(0xFFC8874B);
+  static const warmTargetLight = Color(0xFFE3A368);
+  static const warmTargetDark = Color(0xFFB06B3E);
+  static const clearInkOnDark = Color(0xFF80EFCD);
+  static const clearInkOnLight = Color(0xFF126850);
+}
+
+/// Categorical sand and number-piece tints.
+abstract final class FallingPiecePalette {
+  static const sand = [
+    Color(0xFF18C6E7),
+    Color(0xFFFFC348),
+    Color(0xFFA97AF1),
+    Color(0xFFF35F85),
+  ];
+  static const numbers = [
+    Color(0xFF296A8B),
+    Color(0xFF8970B8),
+    Color(0xFFAE604A),
+    Color(0xFF357969),
+  ];
+}
+
+/// Number tile tints blended with the active scheme surface.
+abstract final class NumberTilePalette {
+  static const chains = [
+    Color(0xff549e90),
+    Color(0xffc89152),
+    Color(0xff6e85d4),
+    Color(0xffbd7596),
+    Color(0xff879d58),
+    Color(0xff9481c1),
+    Color(0xff518ba9),
+  ];
+  static const slide = [
+    Color(0xff4ca997),
+    Color(0xff7799cc),
+    Color(0xffb58bd2),
+    Color(0xffda9b62),
+    Color(0xffc2798e),
+    Color(0xff97a94f),
+  ];
+  static const slideMax = Color(0xffd7ad58);
+}
+
+/// Alternate fills distinguish touching solution regions.
+abstract final class RegionMarkPalette {
+  static const distinct = [
+    Color(0xFF26CFE7),
+    Color(0xFFFF971F),
+    Color(0xFFAE74FF),
+    Color(0xFF7ADB43),
+    Color(0xFFFA4296),
+    Color(0xFF6798FF),
+    Color(0xFFFFCC19),
+    Color(0xFF22D4A0),
+  ];
+}
+
+/// Graphite, laser and print materials shared by the stencil and its illustrations.
+abstract final class StencilMaterialPalette {
+  static const illustrationOpacity = Color(0x92000000);
+  static const cutBacking = Color(0xFF12181D);
+  static const laser = Color(0xFFFF7B36);
+  static const laserCore = Color(0xFFFFF5D3);
+  static const copper = Color(0xFFC77C4D);
+  static const startMark = Color(0xFFFFD687);
+  static const shadow = Color(0xFF151B20);
+  static const plateEdge = Color(0xFF384149);
+  static const faceLight = Color(0xFF9DA7AE);
+  static const faceMid = Color(0xFF737E86);
+  static const faceDark = Color(0xFF555F66);
+  static const bevel = Color(0xFFAEBAC2);
+  static const groove = Color(0xFF434C53);
+  static const rim = Color(0xFFD0D8DD);
+  static const brushLight = Color(0x1DDAE3E9);
+  static const brushDark = Color(0x16242E37);
+  static const engraving = Color(0xFF694332);
+  static const laserHaloCore = Color(0xCFFF9A40);
+  static const laserHalo = Color(0x8CFF481D);
+  static const clearHalo = Color(0x00FF481D);
+  static const markerOutline = Color(0xFFA4B3BC);
+  static const kitePaperOnLight = Color(0xFF6943B8);
+  static const kitePaperOnDark = Color(0xFFD2B9FF);
+  static const letterPaperOnLight = Color(0xFF166D69);
+  static const letterPaperOnDark = Color(0xFF7FE0CD);
+  static const foxPaperOnLight = Color(0xFFA44521);
+  static const foxPaperOnDark = Color(0xFFFFAE75);
+  static const lighthousePaperOnLight = Color(0xFF9C493A);
+  static const lighthousePaperOnDark = Color(0xFFFFAE99);
+  static const anchorPaperOnLight = Color(0xFF395DB0);
+  static const anchorPaperOnDark = Color(0xFFABC3FF);
+  static const paperBoatPaperOnLight = Color(0xFF186F89);
+  static const paperBoatPaperOnDark = Color(0xFF89DDEA);
+  static const whalePaperOnLight = Color(0xFF28669D);
+  static const whalePaperOnDark = Color(0xFF90CDFF);
+  static const cottagePaperOnLight = Color(0xFFAA533A);
+  static const cottagePaperOnDark = Color(0xFFFFBA94);
+  static const starPaperOnLight = Color(0xFF805514);
+  static const starPaperOnDark = Color(0xFFFFD274);
+  static const hourglassPaperOnLight = Color(0xFF82592D);
+  static const hourglassPaperOnDark = Color(0xFFF5CD92);
+  static const fishPaperOnLight = Color(0xFF9D4620);
+  static const fishPaperOnDark = Color(0xFFFFB582);
+  static const tentPaperOnLight = Color(0xFF376C4B);
+  static const tentPaperOnDark = Color(0xFFABDDB1);
+  static const butterflyPaperOnLight = Color(0xFF894B9B);
+  static const butterflyPaperOnDark = Color(0xFFEBB4FC);
+  static const snowflakePaperOnLight = Color(0xFF33618D);
+  static const snowflakePaperOnDark = Color(0xFF9ED5FF);
+  static const sailboatPaperOnLight = Color(0xFF186F89);
+  static const sailboatPaperOnDark = Color(0xFF89DDEA);
+  static const shieldPaperOnLight = Color(0xFF6654A2);
+  static const shieldPaperOnDark = Color(0xFFC6BBFF);
+  static const flowerPaperOnLight = Color(0xFF9A4367);
+  static const flowerPaperOnDark = Color(0xFFFBB1CD);
+  static const owlPaperOnLight = Color(0xFF854B27);
+  static const owlPaperOnDark = Color(0xFFFFB97A);
+  static const mushroomPaperOnLight = Color(0xFFA52D44);
+  static const mushroomPaperOnDark = Color(0xFFFF93A6);
+  static const balloonPaperOnLight = Color(0xFF355DAB);
+  static const balloonPaperOnDark = Color(0xFF9CC4FF);
+  static const rabbitPaperOnLight = Color(0xFF80508F);
+  static const rabbitPaperOnDark = Color(0xFFEDBAF3);
+  static const guitarPaperOnLight = Color(0xFFA96B24);
+  static const guitarPaperOnDark = Color(0xFFFFC478);
+  static const turtlePaperOnLight = Color(0xFF1B795F);
+  static const turtlePaperOnDark = Color(0xFF8AE4B4);
+  static const kettlePaperOnLight = Color(0xFF287FA2);
+  static const kettlePaperOnDark = Color(0xFF92DCEF);
+  static const trainPaperOnLight = Color(0xFF9E4C31);
+  static const trainPaperOnDark = Color(0xFFFFAA83);
+  static const paperDetail1 = Color(0xFFE6A333);
+  static const paperDetail2 = Color(0xFFE6A333);
+  static const paperDetail3 = Color(0xFFDF9B22);
+  static const paperDetail4 = Color(0xFFE6A637);
+  static const paperDetail5 = Color(0xEBD9B887);
+  static const paperDetail6 = Color(0xFF342921);
+  static const paperDetail7 = Color(0xFFE7A64C);
+  static const paperDetail8 = Color(0xFFF5CD91);
+  static const paperDetail9 = Color(0xAAF8E6D4);
+  static const paperDetail10 = Color(0xFFE3A358);
+  static const paperDetail11 = Color(0x3DC2EAFE);
+  static const paperDetail12 = Color(0xAEEBD7F0);
+  static const paperDetail13 = Color(0xB04C2A26);
+  static const paperDetail14 = Color(0xADEDD7AA);
+  static const paperDetail15 = Color(0x63D7F1FC);
+  static const paperDetail16 = Color(0xFFB48A5E);
+  static const paperDetail17 = Color(0xFFB48A5E);
+  static const paperDetail18 = Color(0xB1C1DCE7);
+}
+
 /// Fixed materials for the warehouse puzzle skin. Cargo colours identify the
 /// pieces; they are independent of the shell theme and feedback colours.
 abstract final class WarehousePuzzlePalette {
@@ -121,6 +322,12 @@ class GameColors extends ThemeExtension<GameColors> {
   static const rankBronze = Color(0xFFB8733A);
   static const rankTab = Color(0xFFFFD54A);
   static const onRankTab = Color(0xFF2B2100);
+
+  /// A snake stimulus, independent of the win and error colors.
+  static Color snakeTrail(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFF9BDC70)
+      : const Color(0xFF306D27);
 
   /// A player's position on a scale: warm badge and high-contrast digits,
   /// with a pin that stands out from the field in either theme. This is not

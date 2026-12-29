@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'increasing_walk.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class IncreasingWalkScreen extends StatefulWidget {
   const IncreasingWalkScreen({super.key});
@@ -51,6 +56,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
     final path = _round.path;
     final numbers = _round.numbers;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: IncreasingWalkScreen.title,
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
@@ -63,7 +69,8 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
           onPressed: restartCourse,
         ),
       ],
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(L.t('diogenUiPatternIncreasingWalkScreenFillTheGridWithDigits')),
@@ -162,7 +169,14 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: Builder(builder: (context) => _walkField(context, _round)),
+        lesson: increasingWalkLesson,
+      ),
+    );
   }
 
   Widget _buildCell(ThemeData theme, int cell, int? digit, List<int> path) {
@@ -204,4 +218,90 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
       ),
     );
   }
+}
+
+NativeSpatialLesson increasingWalkLesson() {
+  IncreasingWalk at(List<int> steps) {
+    final round = IncreasingWalk(2, 11);
+    for (var i = 0; i < 4; i++) {
+      round.setDigit(i, i);
+    }
+    for (final cell in steps) {
+      if (!round.step(cell)) throw StateError('Invalid walk lesson step');
+    }
+    return round;
+  }
+
+  final before = at([0, 0]);
+  final after = at([0, 0, 0, 1]);
+  Widget diagram(BuildContext context, IncreasingWalk round) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _walkField(context, round),
+        Text(
+          round.numbers.map((n) => n.toString().padLeft(2, '0')).join('  →  '),
+          textDirection: TextDirection.ltr,
+        ),
+      ],
+    ),
+  );
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachWalkRepeat'),
+      field: (context, _) => diagram(context, before),
+    ),
+    (
+      explanation: L.t('diogenTeachWalkIncrease'),
+      field: (context, _) => diagram(context, after),
+    ),
+  ]);
+}
+
+Widget _walkField(BuildContext context, IncreasingWalk round) {
+  final path = round.path;
+  final theme = Theme.of(context);
+  final colors = GamePlaySurface.boardOf(context);
+  return Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 255),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: round.size,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+          children: [
+            for (final (cell, digit) in round.digits.indexed)
+              _walkCell(theme, colors, digit, path.lastOrNull == cell),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _walkCell(
+  ThemeData theme,
+  GameColors colors,
+  int? digit,
+  bool selected,
+) {
+  final label = Text(
+    digit?.toString() ?? '·',
+    style: theme.textTheme.titleLarge,
+  );
+  return Semantics(
+    selected: selected,
+    child: Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? colors.highlight : colors.cell,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: label,
+    ),
+  );
 }

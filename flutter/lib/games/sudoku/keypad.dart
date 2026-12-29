@@ -6,6 +6,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/design_template.dart';
 import '../../shell/aurora_glass.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import 'marks.dart';
 
@@ -63,6 +64,9 @@ class SudokuKeys extends StatelessWidget {
     this.enabled = true,
     this.maxRows,
     this.firstRowCount,
+    this.selectedValues = const {},
+    this.eraseSelected = false,
+    this.canUse,
   });
 
   /// Сколько цифр `v` осталось поставить (помощники); `null` — счётчика нет.
@@ -85,6 +89,11 @@ class SudokuKeys extends StatelessWidget {
   final Key Function(int)? digitKey;
   final Key eraseKey;
   final bool enabled;
+
+  /// A persistent tool selection, for modes where a key picks a brush.
+  final Set<int> selectedValues;
+  final bool eraseSelected;
+  final bool Function(int)? canUse;
   final int? maxRows;
 
   /// A fixed split for modes that put 0 and erase at the end of row two.
@@ -144,6 +153,17 @@ class SudokuKeys extends StatelessWidget {
       final f = feedback;
       if (f == null) return child;
       return AnswerMark(feedback: f, value: value, radius: 10, child: child);
+    }
+
+    ButtonStyle? selectedStyle(BuildContext context, bool selected) {
+      if (!selected) return _auroraKeyStyle(context);
+      final colors = GamePlaySurface.boardOf(context);
+      return FilledButton.styleFrom(
+        padding: EdgeInsets.zero,
+        backgroundColor: colors.selected,
+        foregroundColor: colors.onStrong,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      );
     }
 
     return LayoutBuilder(
@@ -232,21 +252,29 @@ class SudokuKeys extends StatelessWidget {
               child: marked(
                 v,
                 keySurface(
-                  FilledButton(
-                    key: digitKey?.call(v) ?? Key('digit$v'),
-                    onPressed: !enabled || left?.call(v) == 0
+                  Semantics(
+                    selected: selectedValues.isEmpty
                         ? null
-                        : () => onDigit(v),
-                    style:
-                        _auroraKeyStyle(context) ??
-                        FilledButton.styleFrom(padding: EdgeInsets.zero),
-                    child: _counted(
-                      v,
-                      icon?.call(v) ??
-                          Text(
-                            label?.call(v) ?? '$v',
-                            style: const TextStyle(fontSize: 20),
-                          ),
+                        : selectedValues.contains(v),
+                    child: FilledButton(
+                      key: digitKey?.call(v) ?? Key('digit$v'),
+                      onPressed:
+                          !enabled ||
+                              left?.call(v) == 0 ||
+                              canUse?.call(v) == false
+                          ? null
+                          : () => onDigit(v),
+                      style:
+                          selectedStyle(context, selectedValues.contains(v)) ??
+                          FilledButton.styleFrom(padding: EdgeInsets.zero),
+                      child: _counted(
+                        v,
+                        icon?.call(v) ??
+                            Text(
+                              label?.call(v) ?? '$v',
+                              style: const TextStyle(fontSize: 20),
+                            ),
+                      ),
                     ),
                   ),
                 ),
@@ -277,16 +305,19 @@ class SudokuKeys extends StatelessWidget {
               child: marked(
                 0,
                 keySurface(
-                  OutlinedButton(
-                    key: eraseKey,
-                    onPressed: enabled ? onErase : null,
-                    style:
-                        _auroraKeyStyle(context) ??
-                        OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                    child: Icon(
-                      Icons.backspace_outlined,
-                      size: 18,
-                      semanticLabel: L.t('puzzleSecondErase'),
+                  Semantics(
+                    selected: eraseSelected ? true : null,
+                    child: OutlinedButton(
+                      key: eraseKey,
+                      onPressed: enabled ? onErase : null,
+                      style:
+                          selectedStyle(context, eraseSelected) ??
+                          OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                      child: Icon(
+                        Icons.backspace_outlined,
+                        size: 18,
+                        semanticLabel: L.t('puzzleSecondErase'),
+                      ),
                     ),
                   ),
                 ),

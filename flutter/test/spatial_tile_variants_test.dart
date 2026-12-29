@@ -91,6 +91,29 @@ void main() {
       await tester.tap(find.byKey(const Key('game-start')));
       await tester.pumpAndSettle();
       final board = boards.first;
+      if (variant == TileVariant.keypad) {
+        final field = find.byKey(const ValueKey('keypad-field'));
+        final hint = find.byKey(const ValueKey('keypad-inline-rule'));
+        final first = find.byKey(const ValueKey('tile-variant-0'));
+        final invalid = find.byKey(const ValueKey('tile-variant-1'));
+        expect(tester.getSize(field).width, 246);
+        expect(tester.getCenter(field).dx, closeTo(156, 1));
+        expect(
+          tester.getRect(hint).top,
+          greaterThanOrEqualTo(tester.getRect(field).bottom),
+        );
+        await tester.tap(first);
+        await tester.pump();
+        await tester.tap(invalid);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TileVariantField>(field).tiles, board.initial);
+        expect(tester.widget<TileVariantField>(field).selected, 0);
+        expect(tester.widget<TileVariantField>(field).rejected, 1);
+        expect(state.get('psygames_${lane}_level___shared__'), isNot('2'));
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TileVariantField>(field).rejected, isNull);
+      }
       var tiles = board.initial;
       for (final (a, b) in tileSolution(variant, board)!) {
         final taps = variant == TileVariant.pipe

@@ -203,26 +203,22 @@ void main() {
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     final target = find.byKey(const ValueKey('fleet-0-0'));
+    final hull = find.byKey(const ValueKey('fleet-hull-0-0'));
     await tester.tap(target);
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: target, matching: find.text('A')),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: target, matching: hull), findsOneWidget);
     await tester.tap(find.byType(DropdownButton<FleetMode>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Distances').last);
     await tester.pumpAndSettle();
     expect(find.descendant(of: target, matching: find.text('A')), findsNothing);
+    expect(hull, findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await tester.pumpWidget(game());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: target, matching: find.text('A')),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: target, matching: hull), findsOneWidget);
   });
 }

@@ -167,7 +167,7 @@ void main() {
           await t.tap(move);
           await t.pumpAndSettle();
           if (id == '028') {
-            final choice = find.text('4 · Ы').last;
+            final choice = find.byKey(const ValueKey('connections-letter-Ы'));
             await t.ensureVisible(choice);
             await t.tap(choice);
           }

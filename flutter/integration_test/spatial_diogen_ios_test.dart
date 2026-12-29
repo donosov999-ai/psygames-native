@@ -17,6 +17,7 @@ import 'package:psygames_flutter/games/spatial_lab/tile_variants.dart';
 import 'package:psygames_flutter/games/spatial_lamps/screen.dart';
 import 'package:psygames_flutter/games/spatial_points/screen.dart';
 import 'package:psygames_flutter/games/spatial_snakes/screen.dart';
+import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_winds/screen.dart';
 import 'package:psygames_flutter/games/spatial_cuts/screen.dart';
 import 'package:psygames_flutter/games/spatial_cuts/hex_reassembly.dart';
@@ -66,6 +67,17 @@ Future<void> see(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);
 }
 
+Future<void> acknowledgeRules(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 350));
+  for (final id in ['game-rules-close', 'level-rule-ok']) {
+    final dismiss = key(id).hitTestable();
+    if (dismiss.evaluate().length == 1) {
+      await tester.tap(dismiss);
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+  }
+}
+
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await see(tester, finder);
   final target = finder.hitTestable();
@@ -97,6 +109,14 @@ void main() {
         'psygames_sound_enabled': 'false',
       });
       await app.main();
+      await tapVisible(tester, key('native-tab-/games'));
+      final search = key('catalog-search');
+      await tapVisible(tester, search);
+      await tester.enterText(search, '/games/spatial-hub');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tapVisible(tester, key('catalog-row-/games/spatial-hub'));
+      await tester.pump(const Duration(milliseconds: 450));
       const scenarios =
           <
             ({
@@ -221,21 +241,21 @@ void main() {
             ),
             (
               id: '005',
-              group: '/games/puzzles?mode=Loopy',
+              group: spatialSnakeFamilyRoute,
               route: hiddenSnakeRoute,
               moves: ['spatial-snake-14'],
               finish: [],
             ),
             (
               id: '070',
-              group: '/games/puzzles?mode=Loopy',
+              group: spatialSnakeFamilyRoute,
               route: stripedSnakeRoute,
               moves: ['spatial-snake-12'],
               finish: [],
             ),
             (
               id: '131',
-              group: '/games/puzzles?mode=Loopy',
+              group: spatialSnakeFamilyRoute,
               route: countedLoopRoute,
               moves: ['spatial-snake-8', 'spatial-snake-4'],
               finish: [],
@@ -258,14 +278,14 @@ void main() {
               id: '017',
               group: '/games/spatial-fewest-cuts',
               route: fewestCutsRoute,
-              moves: ['spatial-cut-check'],
-              finish: [],
+              moves: ['spatial-cut-13'],
+              finish: ['spatial-cut-18'],
             ),
             (
               id: '023',
               group: '/games/spatial-fewest-cuts',
               route: cornerCutsRoute,
-              moves: ['spatial-cut-check'],
+              moves: ['spatial-cut-0', 'spatial-cut-1'],
               finish: [],
             ),
             (
@@ -279,7 +299,7 @@ void main() {
               id: '094',
               group: '/games/spatial-fewest-cuts',
               route: tenCutsRoute,
-              moves: ['spatial-cut-check'],
+              moves: ['spatial-cut-4', 'spatial-cut-10'],
               finish: [],
             ),
             (
@@ -326,7 +346,7 @@ void main() {
             ),
             (
               id: '045',
-              group: '/games/puzzles?mode=Loopy',
+              group: spatialSnakeFamilyRoute,
               route: sectionSnakeRoute,
               moves: ['loop-editor-cell-0'],
               finish: [],
@@ -368,7 +388,7 @@ void main() {
             ),
             (
               id: '024',
-              group: '/games/puzzles?mode=Loopy',
+              group: spatialSnakeFamilyRoute,
               route: primeSnakesRoute,
               moves: ['spatial-prime-snake-0'],
               finish: [],
@@ -382,7 +402,7 @@ void main() {
             ),
             (
               id: '118',
-              group: '/games/puzzles?mode=Loopy',
+              group: spatialSnakeFamilyRoute,
               route: cuboidSnakesRoute,
               moves: ['cuboid-snakes-board'],
               finish: [],
@@ -423,6 +443,7 @@ void main() {
         if (group == null) await capture(tester, '${scenario.id}-entry');
         await tapVisible(tester, card);
         await tester.pump(const Duration(milliseconds: 400));
+        await acknowledgeRules(tester);
         if (group != null) {
           final mode = key('hub-mode-${scenario.route}');
           await see(tester, mode);
@@ -431,8 +452,25 @@ void main() {
           await tapVisible(tester, mode);
           await capture(tester, '${scenario.id}-entry');
           await tapVisible(tester, key('hub-mode-play'));
+          await acknowledgeRules(tester);
         }
         final firstControl = key(scenario.moves.first);
+        if (group == null) {
+          // A direct hub card can land on the course setup; quick Play from
+          // a family picker already opens the selected board.
+          final entry = find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget.key == ValueKey(scenario.moves.first) ||
+                    widget.key == const Key('game-start'),
+              )
+              .hitTestable();
+          await see(tester, entry);
+          if (key('game-start').hitTestable().evaluate().isNotEmpty) {
+            await tapVisible(tester, key('game-start'));
+            await acknowledgeRules(tester);
+          }
+        }
         await see(tester, firstControl);
         final game = Navigator.of(tester.element(firstControl));
         await tester.pump(const Duration(milliseconds: 450));
@@ -462,16 +500,22 @@ void main() {
         }
         await capture(tester, '${scenario.id}-play');
         if (scenario.id == '054') {
-          await tapVisible(tester, find.text('2003'));
-          await see(tester, key('digit-reassembly-target-0'));
+          await tapVisible(tester, key('digit-reassembly-assemble'));
+          await see(
+            tester,
+            key(
+              'digit-reassembly-target-${digitReassemblyBoards.first.targetCells.first}',
+            ),
+          );
           await capture(tester, '${scenario.id}-target');
         }
+        expect(find.text(L.t('check')).hitTestable(), findsNothing);
         if (scenario.finish.isNotEmpty) {
           for (final control in scenario.finish) {
             await tapVisible(tester, key(control));
             await tester.pump(const Duration(milliseconds: 300));
           }
-          await see(tester, find.text(L.t('nextLabel')));
+          await see(tester, key('level-result-next'));
           await capture(tester, '${scenario.id}-win');
         }
         expect(tester.takeException(), isNull);

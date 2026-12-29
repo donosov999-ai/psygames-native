@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -11,6 +13,7 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/shared_level_store.dart';
 import '../diogen/ranked_board.dart';
+import '../spatial_hub/spatial_hud.dart';
 import 'model.dart';
 
 class MobileBalanceScreen extends StatefulWidget {
@@ -172,6 +175,7 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
     }
     return GameShell(
       title: L.t('mobileBalance'),
+      hud: [spatialLevelHud(_level - 1, _course.ladder.maxLevel)],
       onLesson: _lesson,
       pauseActions: [
         PauseAction(
@@ -181,12 +185,12 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
         ),
       ],
       toolbar: _mobile.solved ? _course.completion.guestResult(context) : null,
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(L.t('mobileBalancePlaceRule')),
+          Text(L.t('mobileBalancePlaceRule'), textAlign: TextAlign.center),
           const SizedBox(height: 8),
-          Text(L.t('mobileBalanceTorqueRule')),
+          Text(L.t('mobileBalanceTorqueRule'), textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Center(
             child: ConstrainedBox(
@@ -195,12 +199,23 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
             ),
           ),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 8,
             children: [
               for (final value in _mobile.weights)
                 ChoiceChip(
+                  key: ValueKey('mobile-stock-$value'),
                   selected: value == _selected,
-                  label: Text('$value'),
+                  showCheckmark: false,
+                  label: SizedBox(
+                    width: 33,
+                    height: 32,
+                    child: _massFace(
+                      GamePlaySurface.boardOf(context),
+                      value,
+                      highlighted: value == _selected,
+                    ),
+                  ),
                   onSelected: !_mobile.solved && _mobile.isUnused(value)
                       ? (selected) =>
                             setState(() => _selected = selected ? value : null)
@@ -247,7 +262,7 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
       }
 
       allocate(0, 0, width, 0);
-      final colors = Theme.of(context).colorScheme;
+      final colors = GamePlaySurface.boardOf(context);
       final height =
           positions.values.map((p) => p.dy).reduce((a, b) => a > b ? a : b) +
           28;
@@ -272,7 +287,14 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
                       10,
                   top: positions[entry.key]!.dy + 35,
                   width: 20,
-                  child: Text('$arm', textAlign: TextAlign.center),
+                  child: Text(
+                    '$arm',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: colors.onCell,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
             for (final entry in positions.entries)
               Positioned(
@@ -294,7 +316,7 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
   Widget _weight(
     MobileBalance board,
     int node,
-    ColorScheme colors, {
+    GameColors colors, {
     required bool interactive,
   }) {
     final fixed = board.given.containsKey(node);
@@ -303,29 +325,100 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
       button: interactive && !fixed,
       label: L.f('mobileBalanceWeight', {'n': '${node + 1}'}),
       child: Material(
-        color: fixed
-            ? colors.tertiaryContainer
-            : value != null
-            ? colors.primaryContainer
-            : colors.surfaceContainerHighest,
-        shape: CircleBorder(side: BorderSide(color: colors.outline)),
+        type: MaterialType.transparency,
         child: InkWell(
           key: ValueKey(
             interactive ? 'mobile-weight-$node' : 'mobile-demo-$node',
           ),
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(8),
           onTap: !interactive || fixed || board.solved
               ? null
               : () => _place(node),
           child: SizedBox(
             width: 44,
             height: 44,
-            child: Center(child: Text(value?.toString() ?? '·')),
+            child: _massFace(colors, value, highlighted: fixed),
           ),
         ),
       ),
     );
   }
+}
+
+Widget _massFace(GameColors colors, int? value, {required bool highlighted}) =>
+    CustomPaint(
+      painter: _MassShape(colors, value != null, highlighted),
+      child: value == null
+          ? const SizedBox.expand()
+          : Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Center(
+                child: Text(
+                  '$value',
+                  style: TextStyle(
+                    color: colors.onCell,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+    );
+
+class _MassShape extends CustomPainter {
+  const _MassShape(this.colors, this.filled, this.highlighted);
+
+  final GameColors colors;
+  final bool filled, highlighted;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final rim = highlighted ? colors.selected : colors.boardLineStrong;
+    final mass = Path()
+      ..addPolygon([
+        Offset(w * .31, h * .24),
+        Offset(w * .69, h * .24),
+        Offset(w * .91, h * .86),
+        Offset(w * .84, h * .94),
+        Offset(w * .16, h * .94),
+        Offset(w * .09, h * .86),
+      ], true);
+    final hatch = Rect.fromLTWH(w * .36, h * .04, w * .28, h * .24);
+    final pen = Paint()
+      ..color = rim
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    canvas.drawOval(hatch, pen);
+    if (filled) {
+      canvas.drawPath(
+        mass,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(colors.cell, colors.reward, .30)!,
+              Color.lerp(colors.cell, colors.reward, .68)!,
+            ],
+          ).createShader(Offset.zero & size),
+      );
+      canvas.drawPath(mass, pen);
+    } else {
+      canvas.drawPath(mass, Paint()..color = colors.cell);
+      canvas.drawPath(mass, pen..color = colors.boardLine);
+      canvas.drawCircle(
+        Offset(w / 2, h * .60),
+        h * .045,
+        Paint()..color = colors.notesInk,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MassShape old) =>
+      old.colors != colors ||
+      old.filled != filled ||
+      old.highlighted != highlighted;
 }
 
 class _LeverLines extends CustomPainter {
@@ -336,7 +429,7 @@ class _LeverLines extends CustomPainter {
 
   final Map<int, Offset> positions;
   final MobileBalance mobile;
-  final ColorScheme colors;
+  final GameColors colors;
   final Map<int, bool?> states;
 
   @override
@@ -347,14 +440,27 @@ class _LeverLines extends CustomPainter {
       final right = positions[entry.value.right]!;
       final beam = pivot.dy + 34;
       final paint = Paint()
-        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.5
         ..color = switch (states[entry.key]) {
-          true => colors.primary,
-          false => colors.error,
-          null => colors.outline,
+          true => colors.correct,
+          false => colors.wrong,
+          null => colors.boardLineStrong,
         };
       canvas.drawLine(pivot, Offset(pivot.dx, beam), paint);
-      canvas.drawLine(Offset(left.dx, beam), Offset(right.dx, beam), paint);
+      canvas.drawLine(
+        Offset(left.dx, beam),
+        Offset(right.dx, beam),
+        paint..strokeWidth = 5,
+      );
+      canvas.drawLine(
+        Offset(left.dx, beam - 1.5),
+        Offset(right.dx, beam - 1.5),
+        Paint()
+          ..color = colors.cell.withValues(alpha: .58)
+          ..strokeWidth = 1,
+      );
+      paint.strokeWidth = 1.5;
       canvas.drawLine(Offset(left.dx, beam), left, paint);
       canvas.drawLine(Offset(right.dx, beam), right, paint);
     }

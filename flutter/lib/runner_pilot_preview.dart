@@ -7,6 +7,7 @@ import 'games/runner/lab_runner_kind.dart';
 import 'games/runner/native_board_runner.dart';
 import 'games/runner/pilot_screen.dart';
 import 'games/runner/tube_runner_mode.dart';
+import 'shell/app_theme.dart';
 import 'shell/l10n.dart';
 import 'shell/shared_state.dart';
 
@@ -30,7 +31,7 @@ class RunnerPilotPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xff087c70)),
+    theme: classicShellTheme(Brightness.light),
     home: _Picker(state: state),
   );
 }

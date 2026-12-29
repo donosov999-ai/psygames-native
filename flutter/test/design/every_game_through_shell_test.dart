@@ -16,10 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// «Пауза» рядом с жёлтой паузой каркаса — две паузы на экране; убрана тем же PR.
 ///
 /// Сторож держит это состояние: новый экран со своей шапкой, панелью или паузой — красный CI.
-// Решение Дениса 26.12.2026: 3D-забеги выпускаются со своей рамкой, общий каркас — следующей сборкой
-// (TeamOps 218a08f0). Переведёшь на GameShell — удали строку: проба ниже покраснеет, если забудешь.
-const _ownFrameForNow = 'lib/games/runner/pilot_screen.dart';
-
 void main() {
   // Хабы — меню раздела, не игра: список игр со своей шапкой раздела.
   bool isHub(String path) => RegExp(r'lib/games/\w+_hub/').hasMatch(path);
@@ -27,8 +23,7 @@ void main() {
   List<(String, String)> gameFiles() => [
         for (final f in Directory('lib/games').listSync(recursive: true).whereType<File>())
           if (f.path.endsWith('.dart') &&
-              !isHub(f.path.replaceAll(r'\', '/')) &&
-              f.path.replaceAll(r'\', '/') != _ownFrameForNow)
+              !isHub(f.path.replaceAll(r'\', '/')))
             (f.path.replaceAll(r'\', '/'), f.readAsStringSync()),
       ];
 
@@ -40,10 +35,6 @@ void main() {
       text.contains('GameShell(') ||
       (text.contains("shell/hub_trail_setup.dart'") &&
           text.contains('HubTrailSetup('));
-
-  test('временное исключение не протухло: забеги ещё без GameShell', () {
-    expect(usesShell(File(_ownFrameForNow).readAsStringSync()), isFalse, reason: 'забеги на каркасе — удали _ownFrameForNow');
-  });
 
   test('каждый экран игры собран на GameShell', () {
     final missing = [

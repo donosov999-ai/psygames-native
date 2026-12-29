@@ -8,17 +8,22 @@ import '../../shell/authored_attempt.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
+import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/seeded_random.dart';
+import '../sorting_hub/procedural_course.dart';
 import 'model.dart';
+import 'duel_model.dart';
 
 part 'sea_board.dart';
+part 'duel_screen.dart';
 
 /// «Морской бой» — развилка «Поиск глазами», движок MindLab `submarinos/sea.py`.
 ///

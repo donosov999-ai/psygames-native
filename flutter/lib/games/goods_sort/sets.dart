@@ -114,7 +114,7 @@ class GoodsSets {
   }
 
   static Future<GoodsSets> load([AssetBundle? bundle]) async =>
-      GoodsSets.fromJsonString(await (bundle ?? rootBundle).loadString(asset));
+      GoodsSets.fromJsonString(await (bundle ?? rootBundle).loadString(asset, cache: false));
 
   final List<GoodsSet> sets;
   final Map<String, String> byProfile;
@@ -132,6 +132,15 @@ class GoodsSets {
   /// выше. `granted` — набор уже начатой партии, его не отбирают никогда.
   bool available(String key, int reached, {String? granted}) =>
       key == granted || reached >= byKey(key).unlockLevel;
+
+  String selectedFor(SharedState state, int reached) {
+    final remembered = state.get(goodsSetKey(state));
+    return remembered != null &&
+            sets.any((set) => set.key == remembered) &&
+            available(remembered, reached)
+        ? remembered
+        : defaultFor(state.activeProfile, reached);
+  }
 
   /// Набор, с которого игра открывается у этого профиля на этом уровне.
   ///

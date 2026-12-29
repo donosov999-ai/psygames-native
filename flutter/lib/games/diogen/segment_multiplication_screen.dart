@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
@@ -8,6 +10,8 @@ import 'modal_course.dart';
 import 'robot_calculator.dart' show sevenSegments;
 import 'segment_multiplication.dart';
 import 'modal_routes.dart';
+import 'modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class SegmentMultiplicationScreen extends StatefulWidget {
   const SegmentMultiplicationScreen({super.key});
@@ -79,6 +83,7 @@ class _SegmentMultiplicationScreenState
     final theme = Theme.of(context);
     final game = GameShell(
       title: SegmentMultiplicationScreen.title,
+      hud: [courseLevelHud],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
@@ -90,7 +95,8 @@ class _SegmentMultiplicationScreenState
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(
@@ -170,7 +176,14 @@ class _SegmentMultiplicationScreenState
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _fitSegments(_SegmentField(board: board, digits: _digits)),
+        lesson: segmentMultiplicationLesson,
+      ),
+    );
   }
 
   Widget _cell(SegmentMultiplication board, ThemeData theme, int row, int col) {
@@ -209,6 +222,137 @@ class _SegmentMultiplicationScreenState
                   digit?.toString() ?? '·',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: matches ? colors.onSurface : colors.error,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _fitSegments(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 330, child: field),
+);
+
+NativeSpatialLesson segmentMultiplicationLesson() {
+  final board = SegmentMultiplication.puzzles.first;
+  return NativeSpatialLesson([
+    for (final (digit, explanation) in <(int?, String)>[
+      (null, L.t('diogenTeachSegmentsRead')),
+      (8, L.t('diogenTeachSegmentsFill')),
+    ])
+      (
+        explanation: explanation,
+        field: (_, _) => _fitSegments(
+          _SegmentField(
+            board: board,
+            digits: [
+              for (final (row, line) in board.clues.indexed)
+                [
+                  for (var col = 0; col < line.length; col++)
+                    if (row == 0 && col == 1) digit else null,
+                ],
+            ],
+            active: (0, 1),
+          ),
+        ),
+      ),
+  ]);
+}
+
+class _SegmentField extends StatelessWidget {
+  const _SegmentField({required this.board, required this.digits, this.active});
+
+  final SegmentMultiplication board;
+  final List<List<int?>> digits;
+  final (int, int)? active;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: 38.0 * board.clues.last.length + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final (row, line) in board.clues.indexed) ...[
+                  if (row == 2 || row == board.clues.length - 1)
+                    SizedBox(
+                      width: 38.0 * board.clues.last.length + 24,
+                      child: const Divider(),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      right:
+                          38.0 *
+                          (row >= 2 && row < board.clues.length - 1
+                              ? row - 2
+                              : 0),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (row == 1)
+                          const SizedBox(width: 24, child: Text('×')),
+                        for (var col = 0; col < line.length; col++)
+                          _cell(theme, colors, row, col),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(ThemeData theme, GameColors colors, int row, int col) {
+    final digit = digits[row][col];
+    final active = this.active == (row, col);
+    final clue = board.clues[row][col];
+    final matches = digit == null || board.fits(row, col, digit);
+    return Semantics(
+      selected: active,
+      label: L.f('diogenUiDiogenSegmentMultiplicationScreenRowDigit', {
+        'v0': '${row + 1}',
+        'v1': '${col + 1}',
+      }),
+      child: Material(
+        color: active ? colors.highlight : colors.cell,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: active ? colors.selected : colors.boardLine),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: InkWell(
+          key: ValueKey('segment-times-cell-$row-$col'),
+          child: SizedBox(
+            width: 38,
+            height: 58,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SegmentDigit(
+                  digit != null && matches ? sevenSegments[digit] : clue,
+                ),
+                Text(
+                  digit?.toString() ?? '·',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: matches ? colors.onCell : colors.wrongInk,
                   ),
                 ),
               ],

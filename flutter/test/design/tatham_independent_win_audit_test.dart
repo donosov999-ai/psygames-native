@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -484,6 +486,13 @@ void main() {
         final index = oracle.indexOf(mode);
         final steps = resolveSteps(config, oracle, index);
         expect(steps.length, greaterThan(1));
+        final map = puzzleSizeLadder(mode).isEmpty ? const <PuzzleMapStep>[] : puzzleOneMap(mode, steps);
+        // The legacy lane still saves ordinary board 1. Its node on the
+        // merged ladder may follow one or more introductory small boards.
+        final playedPosition = map.isEmpty ? 1 : map.indexWhere(
+          (entry) => entry.size ? entry.twin == 1 : entry.level == 1,
+        ) + 1;
+        expect(playedPosition, greaterThan(0));
         expect(oracle.start(index, steps.first.params, _seed), isTrue);
         final initial = oracle.draw();
         final before = PuzzleFrame.parse(initial);
@@ -555,8 +564,8 @@ void main() {
         }
         expect(moves.isNotEmpty || directions.isNotEmpty, isTrue);
 
-        final levelKey = 'psygames_${config.levelKey}_level_nzt48';
-        final starsKey = 'psygames_${config.levelKey}_stars_nzt48';
+        final levelKey = SharedState.gamePreferenceKey('${config.levelKey}_level');
+        final starsKey = SharedState.gamePreferenceKey('${config.levelKey}_stars');
         final reports = <Map<String, dynamic>>[];
         final saved = Completer<void>();
         SessionReport.sink = (body) async {
@@ -569,9 +578,9 @@ void main() {
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
           levelKey: replay ? '2' : '1',
-          if (replay) 'psygames_${config.levelKey}_best_nzt48': '2',
+          if (replay) SharedState.gamePreferenceKey('${config.levelKey}_best'): '2',
         });
-        if (replay) GamePreset.set({'menuReplayLevel': '1'});
+        if (replay) GamePreset.set({'menuReplayLevel': '$playedPosition'});
         final state = await SharedState.open();
         final previousClock = gameWallMs;
         gameWallMs = () => t.binding.clock.now().millisecondsSinceEpoch;
@@ -705,6 +714,9 @@ void main() {
         final reopenedState = await SharedState.open();
         expect(reopenedState.get(levelKey), '2');
         expect(jsonDecode(reopenedState.get(starsKey)!), {'1': 3});
+        if (!replay) {
+          expect(LevelLadder.current?.lastUnlock, (from: playedPosition, to: playedPosition + 1, stars: 3));
+        }
         expect(
           trail,
           findsNothing,
@@ -721,7 +733,12 @@ void main() {
         } else {
           await _eventually(t, () => trail.evaluate().isNotEmpty);
           expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
-          expect(find.byKey(const Key('level-stars-1')), findsOneWidget);
+          final earned = find.byKey(Key('level-stars-$playedPosition'));
+          await _eventually(t, () => earned.evaluate().isNotEmpty);
+          expect(
+            find.descendant(of: earned, matching: find.byIcon(Icons.star_rounded)),
+            findsNWidgets(3),
+          );
         }
         await _eventually(
           t,

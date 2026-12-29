@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -65,6 +69,21 @@ List<int> snakePrimes(int area) => [
     ).any((divisor) => n % divisor == 0))
       n,
 ];
+
+// This board bank uses lengths up to 19. Keep a length's color stable even
+// when a smaller board offers fewer lengths in its picker.
+final _primeColors = {
+  for (final (index, prime) in snakePrimes(20).indexed)
+    prime: RegionMarkPalette.distinct[index],
+};
+
+Color _paintedCell(GameColors colors, int prime) =>
+    Color.lerp(colors.cell, _primeColors[prime], .82)!;
+
+Color _inkOn(Color fill) =>
+    ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
+    ? Colors.white
+    : Colors.black;
 
 bool primeSnakesSolved(PrimeSnakeBoard board, List<int> cells) {
   final total = board.width * board.height;
@@ -129,10 +148,13 @@ Widget _primeSnakeField(
   List<int> cells, {
   ValueChanged<int>? onTap,
 }) {
-  final theme = Theme.of(context).colorScheme;
+  final colors = GamePlaySurface.boardOf(context);
+  final theme = Theme.of(context);
+  final trail = GameColors.snakeTrail(theme.brightness);
   final columns = board.width + 2, rows = board.height + 2;
   final half = board.width + board.height;
   return SizedBox(
+    key: const Key('prime-snakes-board'),
     width: columns * side,
     height: rows * side,
     child: GridView.builder(
@@ -150,20 +172,69 @@ Widget _primeSnakeField(
           final clue = inX
               ? board.height + x + (y < 0 ? 0 : half)
               : y + (x < 0 ? 0 : half);
-          return Center(child: Text('${board.clues[clue]}'));
+          return Center(
+            child: Text(
+              '${board.clues[clue]}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: colors.onCell,
+              ),
+            ),
+          );
         }
         final cell = y * board.width + x;
         final value = cells[cell];
+        final pigment = _primeColors[value];
+        final fill = pigment == null
+            ? colors.cell
+            : Color.alphaBlend(pigment.withValues(alpha: .24), colors.cell);
+        bool matches(int dx, int dy) =>
+            value != 0 &&
+            x + dx >= 0 &&
+            x + dx < board.width &&
+            y + dy >= 0 &&
+            y + dy < board.height &&
+            cells[cell + dx + dy * board.width] == value;
         return Padding(
-          padding: const EdgeInsets.all(1),
+          padding: EdgeInsets.all(side * .035),
           child: Material(
-            color: value == 0
-                ? theme.surfaceContainerHighest
-                : theme.primaryContainer,
+            color: fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(side * .13),
+              side: BorderSide(color: colors.boardLine),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: ValueKey('spatial-prime-snake-$cell'),
               onTap: onTap == null ? null : () => onTap(cell),
-              child: Center(child: Text(value == 0 ? '' : '$value')),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (pigment != null)
+                    CustomPaint(
+                      painter: _PrimeTrack([
+                        for (final (dx, dy) in const [
+                          (0, -1),
+                          (1, 0),
+                          (0, 1),
+                          (-1, 0),
+                        ])
+                          if (matches(dx, dy))
+                            Offset(dx.toDouble(), dy.toDouble()),
+                      ], Color.lerp(trail, pigment, .24)!),
+                    ),
+                  if (value != 0)
+                    Center(
+                      child: Text(
+                        '$value',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.onStrong,
+                          fontSize: (side * .30).clamp(10.0, 21.0),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -172,7 +243,33 @@ Widget _primeSnakeField(
   );
 }
 
-NativeSpatialLesson _primeSnakeLesson() {
+class _PrimeTrack extends CustomPainter {
+  const _PrimeTrack(this.directions, this.ink);
+  final List<Offset> directions;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final stroke = Paint()
+      ..color = ink
+      ..strokeWidth = size.shortestSide * .25;
+    for (final delta in directions) {
+      canvas.drawLine(
+        center,
+        center + Offset(delta.dx * size.width / 2, delta.dy * size.height / 2),
+        stroke,
+      );
+    }
+    canvas.drawCircle(center, size.shortestSide * .27, stroke);
+  }
+
+  @override
+  bool shouldRepaint(_PrimeTrack oldDelegate) =>
+      oldDelegate.directions != directions || oldDelegate.ink != ink;
+}
+
+NativeSpatialLesson primeSnakeLesson() {
   const board = (
     width: 5,
     height: 2,
@@ -203,7 +300,11 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: primeSnakeBoards.length,
   );
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   int? _index;
   int _prime = 2;
   late List<int> _cells;
@@ -234,8 +335,21 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
     });
   }
 
-  Future<void> _check(PrimeSnakeBoard board) async {
-    if (_won || _completion.checking) return;
+  void _paint(PrimeSnakeBoard board, int cell) {
+    if (_won) return;
+    setState(() {
+      _cells[cell] = _cells[cell] == _prime ? 0 : _prime;
+      _wrong = false;
+    });
+    if (_cells.contains(0)) {
+      _completion.editAccepted();
+    } else {
+      unawaited(_finishBoard(board));
+    }
+  }
+
+  Future<void> _finishBoard(PrimeSnakeBoard board) async {
+    if (_won) return;
     setState(() {
       _won = primeSnakesSolved(board, _cells);
       _wrong = !_won;
@@ -264,10 +378,73 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialPrimeSnakesRules'),
-    nativeLesson: _primeSnakeLesson,
+    nativeLesson: primeSnakeLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
+
+  Widget _lengthPicker(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(L.t('lengthLabel'), style: theme.textTheme.labelLarge),
+          SingleChildScrollView(
+            key: const Key('prime-snakes-lengths'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final prime in snakePrimes(_cells.length))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: ChoiceChip(
+                      key: ValueKey('prime-snakes-length-$prime'),
+                      label: Text('$prime'),
+                      showCheckmark: false,
+                      selected: _prime == prime,
+                      labelStyle: theme.textTheme.titleMedium?.copyWith(
+                        color: _inkOn(_paintedCell(colors, prime)),
+                        fontWeight: FontWeight.w700,
+                      ),
+                      backgroundColor: _paintedCell(colors, prime),
+                      selectedColor: _paintedCell(colors, prime),
+                      side: BorderSide(
+                        color: _prime == prime
+                            ? colors.selected
+                            : colors.boardLine,
+                        width: _prime == prime ? 2 : 1,
+                      ),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      onSelected: (_) => setState(() => _prime = prime),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Visibility(
+            visible: _wrong,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: Semantics(
+              key: const Key('prime-snakes-error'),
+              liveRegion: true,
+              child: Text(
+                L.t('spatialPuzzleIncorrect'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.wrong),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   GameShell _game(BuildContext context) => GameShell(
     levelMap: SpatialCourse.personal,
@@ -280,81 +457,61 @@ class _PrimeSnakesScreenState extends State<PrimeSnakesScreen> {
           )
         : null,
     title: L.t('spatialPrimeSnakes'),
-    toolbar: _won ? _completion.guestResult(context) : null,
+    onRules: () => showGameRules(
+      context,
+      title: L.t('spatialPrimeSnakes'),
+      ruleKey: 'spatialPrimeSnakesRules',
+    ),
+    hud: [
+      if (_index case final index?) ...[
+        HudItem(
+          label: L.t('level'),
+          value: '${index + 1}/${primeSnakeBoards.length}',
+          widthSample: '88/88',
+          meaning: HudMeaning.level,
+        ),
+        HudItem(
+          label: L.t('navigatorHexCells'),
+          value:
+              '${_cells.where((value) => value != 0).length}/${_cells.length}',
+          widthSample: '88/88',
+          icon: Icons.grid_4x4,
+        ),
+      ],
+    ],
+    toolbar: _index == null
+        ? null
+        : _won
+        ? _completion.guestResult(context)
+        : Builder(builder: _lengthPicker),
     field: (context, height) {
       final index = _index;
       if (index == null) {
         return const Center(child: CircularProgressIndicator());
       }
       final board = primeSnakeBoards[index];
-      final theme = Theme.of(context).colorScheme;
-      final primes = snakePrimes(_cells.length);
       final columns = board.width + 2;
       final rows = board.height + 2;
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          final side = math.max(
-            0.0,
-            math.min(
-              (constraints.maxWidth - 8) / columns,
-              (height - 205) / rows,
-            ),
-          );
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              children: [
-                Text(
-                  L.t('spatialPrimeSnakesRules'),
-                  textAlign: TextAlign.center,
-                ),
-                _primeSnakeField(
-                  context,
-                  board,
-                  side,
-                  _cells,
-                  onTap: _won
-                      ? null
-                      : (cell) {
-                          setState(() {
-                            _cells[cell] = _cells[cell] == _prime ? 0 : _prime;
-                            _wrong = false;
-                          });
-                          _completion.editAccepted();
-                        },
-                ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final prime in primes)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: ChoiceChip(
-                            label: Text('$prime'),
-                            selected: _prime == prime,
-                            onSelected: _won
-                                ? null
-                                : (_) => setState(() => _prime = prime),
-                          ),
-                        ),
-                    ],
+          final side = math
+              .min(
+                (constraints.maxWidth - 16) / columns,
+                (math.min(constraints.maxHeight, height) - 16) / rows,
+              )
+              .clamp(0.0, 64.0)
+              .toDouble();
+          return Center(
+            child: side <= 0
+                ? null
+                : _primeSnakeField(
+                    context,
+                    board,
+                    side,
+                    _cells,
+                    onTap: _won ? null : (cell) => _paint(board, cell),
                   ),
-                ),
-                if (_wrong)
-                  Text(
-                    L.t('spatialPuzzleIncorrect'),
-                    style: TextStyle(color: theme.error),
-                  ),
-                if (!_won)
-                  FilledButton(
-                    onPressed: () => _check(board),
-                    child: Text(L.t('check')),
-                  ),
-              ],
-            ),
           );
         },
       );

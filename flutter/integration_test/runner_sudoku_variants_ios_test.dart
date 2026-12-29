@@ -6,7 +6,6 @@ import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/road_theme.dart';
 import 'package:psygames_flutter/games/runner/sudoku_variant_road.dart';
 import 'package:psygames_flutter/games/runner/sudoku_variant_road_hud.dart';
-import 'package:psygames_flutter/shell/l10n.dart';
 
 import '../test/runner_sudoku_variants_test.dart'
     show blankCells, sudokuVariants, verifyExtraRule;
@@ -104,13 +103,15 @@ void main() {
         final wrong = value % run.board.n + 1;
         await prepare(cell, wrong);
         expect(run.moves, 0);
-        await tester.tap(find.byTooltip(L.t('runnerPilotPause')).hitTestable());
+        await tester.tap(key('field-only-pause').hitTestable());
         // The renderer still schedules display frames while the game's
         // position is frozen. Wait for the pause control, not for zero frames.
-        await until(tester, key('runner-pilot-start').hitTestable());
-        expect(run.phase, RunnerPhase.paused);
+        await until(tester, key('pause-resume').hitTestable());
+        final roadPosition = run.road.z;
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(run.road.z, roadPosition);
         expect(run.moves, 0);
-        await press(tester, 'runner-pilot-start');
+        await press(tester, 'pause-resume');
         await until(tester, key('runner-pilot-steering'));
         await drive(tester, run, cell.c % 3, realtime: true);
         expect(run.grid[cell.r][cell.c], wrong);

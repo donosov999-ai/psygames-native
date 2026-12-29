@@ -102,10 +102,10 @@ class _RenderSortingSections extends RenderBox
     final content =
         header.size.height + board.size.height + controls.size.height;
     size = constraints.constrain(Size(width, max(_minimumHeight, content)));
-    final boardTop = ((size.height - board.size.height) / 2).clamp(
-      header.size.height,
-      size.height - board.size.height - controls.size.height,
-    );
+    final spare = max(0.0, size.height - content);
+    final idealOffset =
+        (size.height - board.size.height) / 2 - header.size.height;
+    final boardTop = header.size.height + idealOffset.clamp(0.0, spare);
     (header.parentData! as _SortingParentData).offset = Offset(
       0,
       boardTop - header.size.height,

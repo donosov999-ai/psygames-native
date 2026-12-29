@@ -35,12 +35,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(run.moves, 0);
       expect(run.road.nextRow, 0);
-      await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-      await until(tester, find.text(L.t('runnerPilotResume')));
+      await tester.tap(key('field-only-pause'));
+      await until(tester, key('pause-resume'));
       await tester.pump(const Duration(seconds: 1));
       expect(run.moves, 0);
       expect(run.cells, initial);
-      await tester.tap(key('runner-pilot-start'));
+      await tester.tap(key('pause-resume'));
       await until(tester, key('runner-native-board'));
       if (kind.usesRows) {
         expect(

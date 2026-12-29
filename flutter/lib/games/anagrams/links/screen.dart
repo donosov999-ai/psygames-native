@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../../shell/app_haptics.dart';
+import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/l10n.dart';
@@ -70,6 +71,7 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
         _restore();
         ready = true;
       });
+      if (started && _personal) _finishRestoredDraft();
     } on Exception {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -158,26 +160,46 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
         placed[empty] = word;
       }
     });
-    unawaited(_haptics.hit());
+    if (puzzle.accepts(placed)) {
+      await _win();
+      return;
+    }
+    unawaited(placed.contains(null) ? _haptics.hit() : _haptics.miss());
     if (!_personal) return;
     await widget.state.set(draftKey, jsonEncode(placed));
   }
 
-  Future<void> _submit() async {
-    if (busy || !puzzle.accepts(placed)) return;
+  Future<void> _win() async {
     setState(() => busy = true);
-    final played = currentLevel;
-    final savedDraftKey = draftKey;
-    final won = await ladder.win(stars: 3, mode: 'links');
-    unawaited(_haptics.win());
-    if (_personal) await widget.state.set(savedDraftKey, '');
-    if (mounted) {
-      setState(() {
-        counted = won;
-        completed = played;
-        busy = false;
-      });
+    try {
+      final played = currentLevel;
+      final savedDraftKey = draftKey;
+      final won = await ladder.win(stars: 3, mode: 'links');
+      unawaited(_haptics.win());
+      if (_personal) await widget.state.set(savedDraftKey, '');
+      if (mounted) {
+        setState(() {
+          counted = won;
+          completed = played;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
+  }
+
+  void _finishRestoredDraft() {
+    if (!busy &&
+        completed == null &&
+        puzzle.words.length > puzzle.clueCount &&
+        puzzle.accepts(placed)) {
+      unawaited(_win());
+    }
+  }
+
+  void _start() {
+    setState(() => started = true);
+    _finishRestoredDraft();
   }
 
   void _next() {
@@ -206,16 +228,23 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final guestWin = LevelResult.authoredBoardWin(context, ladder);
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
+    final wrongInk = colors.wrongInk;
+    final full = !placed.contains(null);
+    bool brokenLink(int i) =>
+        full &&
+        !wordLinkMatches(
+          placed[i - 1]!,
+          placed[i]!,
+          i.isOdd ? WordLink.anagram : WordLink.substitution,
+        );
     return GameShell(
       title: L.t('anagramLinksTitle'),
       allowPause: started,
       onLesson: _lesson,
       setupLadder: started ? null : ladder,
       onSetupLevelChanged: started ? null : () => setState(_readSetupLevel),
-      startAction: started
-          ? null
-          : GameStartAction(onTap: () => setState(() => started = true)),
+      startAction: started ? null : GameStartAction(onTap: _start),
       hud: [
         HudItem(
           label: L.t('level'),
@@ -242,85 +271,130 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                 Text(L.t('anagramLinksRules'), textAlign: TextAlign.center),
               ],
             )
-          : Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(L.t('anagramLinksRules'), textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < puzzle.words.length; i++) ...[
-                      if (i > 0)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                i.isEven ? Icons.edit_outlined : Icons.shuffle,
-                                size: 16,
-                                color: i.isEven
-                                    ? colors.tertiary
-                                    : colors.primary,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                L.t(
-                                  i.isEven
-                                      ? 'anagramLinksReplace'
-                                      : 'anagramLinksSame',
+          : CenteredGameField(
+              padding: const EdgeInsets.all(12),
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.cellAlt,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: colors.boardLine),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < puzzle.words.length; i++) ...[
+                        if (i > 0)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  brokenLink(i)
+                                      ? Icons.error_outline
+                                      : i.isEven
+                                      ? Icons.edit_outlined
+                                      : Icons.shuffle,
+                                  size: 16,
+                                  color: brokenLink(i)
+                                      ? wrongInk
+                                      : i.isEven
+                                      ? colors.highlight
+                                      : colors.inkPlaced,
                                 ),
-                                style: Theme.of(context).textTheme.labelMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                      OutlinedButton(
-                        key: ValueKey('links-slot-$i'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(146, 48),
-                          disabledForegroundColor: colors.onSurface,
-                          disabledBackgroundColor: i < puzzle.clueCount
-                              ? colors.secondaryContainer
-                              : colors.surfaceContainerLow,
-                          backgroundColor: colors.primaryContainer,
-                          foregroundColor: colors.onPrimaryContainer,
-                          side: BorderSide(
-                            color: i == placed.indexOf(null)
-                                ? colors.primary
-                                : colors.outlineVariant,
-                            width: i == placed.indexOf(null) ? 2 : 1,
-                          ),
-                        ),
-                        onPressed:
-                            started &&
-                                i >= puzzle.clueCount &&
-                                placed[i] != null
-                            ? () => _choose(placed[i]!)
-                            : null,
-                        child: Text(placed[i] ?? '────'),
-                      ),
-                    ],
-                    if (started)
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        children: [
-                          for (final word
-                              in puzzle.words
-                                  .skip(puzzle.clueCount)
-                                  .toList()
-                                  .reversed)
-                            ActionChip(
-                              key: ValueKey('links-word-$word'),
-                              label: Text(word),
-                              onPressed: placed.contains(word)
-                                  ? null
-                                  : () => _choose(word),
+                                const SizedBox(width: 7),
+                                Text(
+                                  L.t(
+                                    i.isEven
+                                        ? 'anagramLinksReplace'
+                                        : 'anagramLinksSame',
+                                  ),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: brokenLink(i)
+                                            ? wrongInk
+                                            : colors.notesInk,
+                                      ),
+                                ),
+                              ],
                             ),
-                        ],
-                      ),
-                  ],
+                          ),
+                        OutlinedButton(
+                          key: ValueKey('links-slot-$i'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(200, 48),
+                            disabledForegroundColor: colors.onCell,
+                            disabledBackgroundColor: i < puzzle.clueCount
+                                ? Color.lerp(colors.cell, colors.link, .15)
+                                : colors.cell,
+                            backgroundColor: colors.cell,
+                            foregroundColor: colors.inkPlaced,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            side: BorderSide(
+                              color: i == placed.indexOf(null)
+                                  ? colors.inkPlaced
+                                  : colors.boardLine,
+                              width: i == placed.indexOf(null) ? 2 : 1,
+                            ),
+                          ),
+                          onPressed:
+                              started &&
+                                  i >= puzzle.clueCount &&
+                                  placed[i] != null
+                              ? () => _choose(placed[i]!)
+                              : null,
+                          child: Text(
+                            placed[i] ?? '────',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: i < puzzle.clueCount
+                                      ? colors.onCell
+                                      : colors.inkPlaced,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ),
+                      ],
+                      if (started) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          children: [
+                            for (final word
+                                in puzzle.words
+                                    .skip(puzzle.clueCount)
+                                    .toList()
+                                    .reversed)
+                              ActionChip(
+                                key: ValueKey('links-word-$word'),
+                                label: Text(word),
+                                backgroundColor: colors.cell,
+                                labelStyle: TextStyle(
+                                  color: colors.inkPlaced,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                side: BorderSide(color: colors.boardLineStrong),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                onPressed: placed.contains(word)
+                                    ? null
+                                    : () => _choose(word),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -339,15 +413,6 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                     nextLabel: completed == puzzles.length ? L.t('done') : null,
                     next: _next,
                   )
-          : started
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton(
-                key: const Key('links-check'),
-                onPressed: !busy && puzzle.accepts(placed) ? _submit : null,
-                child: Text(L.t('check')),
-              ),
-            )
           : null,
     );
   }

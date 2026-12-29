@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/aurora_glass.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -10,6 +14,7 @@ import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 
 const diceRoute = '/games/navigator-dice-route';
 const diceRouteLevelKey = 'navigator_dice_route';
@@ -174,50 +179,167 @@ String _delta(int value) => switch (value) {
   _ => '−${value.abs()}',
 };
 
-Widget _diceField(BuildContext context, DiceBoard board, int current) {
-  final theme = Theme.of(context).colorScheme;
+Widget _diceField(
+  BuildContext context,
+  DiceBoard board,
+  int current, {
+  Set<int> prior = const {},
+  Set<int> recent = const {},
+}) {
+  final colors = GamePlaySurface.boardOf(context);
   return GridView.builder(
     shrinkWrap: true,
     padding: EdgeInsets.zero,
     physics: const NeverScrollableScrollPhysics(),
     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 6,
-      childAspectRatio: 1.25,
-      crossAxisSpacing: 3,
-      mainAxisSpacing: 3,
+      childAspectRatio: 1.12,
+      crossAxisSpacing: 4,
+      mainAxisSpacing: 4,
     ),
     itemCount: board.finish + 1,
     itemBuilder: (context, cell) {
       final penalty = board.penalties.contains(cell);
       final jump = board.jumps[cell];
-      return DecoratedBox(
+      final active = current == cell;
+      final marker = cell == 0
+          ? Icons.play_arrow_rounded
+          : cell == board.finish
+          ? Icons.flag_outlined
+          : penalty
+          ? Icons.more_time
+          : jump == null
+          ? null
+          : jump.isNegative
+          ? Icons.arrow_back_rounded
+          : Icons.arrow_forward_rounded;
+      final cue = penalty
+          ? colors.wrong
+          : jump != null && jump.isNegative
+          ? colors.highlight
+          : colors.link;
+      return Container(
+        key: ValueKey('dice-route-cell-$cell'),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          color: current == cell
-              ? theme.primary
-              : penalty
-              ? theme.errorContainer
-              : theme.surfaceContainerHighest,
-        ),
-        child: Center(
-          child: Text(
-            cell == 0
-                ? 'S'
-                : cell == board.finish
-                ? 'F'
-                : penalty
-                ? '!$cell'
-                : jump == null
-                ? '$cell'
-                : _delta(jump),
-            style: TextStyle(
-              color: current == cell ? theme.onPrimary : theme.onSurface,
-            ),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active || recent.contains(cell)
+                ? colors.link
+                : colors.boardLine,
+            width: active || recent.contains(cell) ? 2 : 1,
           ),
+          color: active
+              ? colors.selected
+              : recent.contains(cell)
+              ? Color.lerp(colors.cell, colors.link, .22)
+              : prior.contains(cell)
+              ? Color.lerp(colors.cell, colors.link, .10)
+              : penalty
+              ? Color.lerp(colors.cell, colors.wrong, .12)
+              : colors.cell,
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final compact = box.maxWidth < 47;
+            final scale = compact ? .86 : 1.0;
+            final ink = active ? colors.onStrong : colors.onCell;
+            if (marker == null) {
+              return Center(
+                child: Text(
+                  '$cell',
+                  style: TextStyle(
+                    fontSize: 16 * scale,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+              );
+            }
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '$cell',
+                  style: TextStyle(
+                    fontSize: 12 * scale,
+                    height: 1,
+                    color: ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(marker, color: active ? ink : cue, size: 15 * scale),
+                      if (jump != null || penalty)
+                        Text(
+                          penalty ? '! +1' : _delta(jump!),
+                          style: TextStyle(
+                            fontSize: 13 * scale,
+                            height: 1,
+                            color: ink,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       );
     },
   );
+}
+
+class _DieFace extends StatelessWidget {
+  const _DieFace(this.value, this.active);
+  final int value;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    const pips = [
+      [4],
+      [0, 8],
+      [0, 4, 8],
+      [0, 2, 6, 8],
+      [0, 2, 4, 6, 8],
+      [0, 2, 3, 5, 6, 8],
+    ];
+    return SizedBox.square(
+      dimension: 26,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          color: active ? colors.selected : colors.cell,
+          border: Border.all(color: active ? colors.link : colors.boardLine),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Stack(
+            children: [
+              for (final pip in pips[value - 1])
+                Align(
+                  alignment: Alignment(pip % 3 - 1.0, pip ~/ 3 - 1.0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: active ? colors.onStrong : colors.onCell,
+                    ),
+                    child: const SizedBox.square(dimension: 3.5),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 NativeSpatialLesson _diceLesson() {
@@ -229,7 +351,12 @@ NativeSpatialLesson _diceLesson() {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _diceField(context, board, turns[i].stops.last),
+          _diceField(
+            context,
+            board,
+            turns[i].stops.last,
+            recent: turns[i].stops.toSet(),
+          ),
           const SizedBox(height: 8),
           Text(
             i == 0
@@ -265,7 +392,11 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
   int? _index;
   int _shown = 0;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
 
   DiceBoard get _board => diceBoards[_index!];
   bool get _won =>
@@ -285,7 +416,7 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_ladder.level - 1);
+    if (mounted) _start(_completion.playingLevel - 1);
   }
 
   void _start(int level) {
@@ -302,20 +433,24 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
 
   Future<void> _advance() async {
     if (_won) return;
+    final was = _shown;
     setState(() {
       _preview ??= runDiceRoute(_board, _rolls);
       if (_shown < _preview!.turns.length) {
         _shown++;
-        _completion.editAccepted();
       }
     });
-    if (!_won) return;
+    if (!_won) {
+      if (_shown > was) _completion.editAccepted();
+      return;
+    }
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
 
   @override
   Widget build(BuildContext context) => SpatialCourse(
+    route: diceRoute,
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('navigatorDiceRouteRules'),
@@ -332,8 +467,28 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
         ? 0
         : shown.last.stops.last.clamp(0, _board.finish);
     final ended = _preview != null && _shown == _preview!.turns.length;
+    final score = shown.fold(0, (sum, turn) => sum + turn.cost);
+    final title = L.t('navigatorDiceRoute');
+    final nextSlot = _shown % _rolls.length;
     return GameShell(
-      title: L.t('navigatorDiceRoute'),
+      title: title,
+      onRules: () => showGameRules(
+        context,
+        title: title,
+        ruleKey: 'navigatorDiceRouteRules',
+      ),
+      hud: ready
+          ? [
+              spatialLevelHud(_index!, diceBoards.length),
+              HudItem(
+                key: const ValueKey('dice-route-cost'),
+                label: L.t('trafficJamMoves'),
+                value: '$score/${_board.target}',
+                widthSample: '88/88',
+                icon: Icons.timer_outlined,
+              ),
+            ]
+          : const [],
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -352,63 +507,159 @@ class _DiceRouteScreenState extends State<DiceRouteScreen> {
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
         final board = _board;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: Text(
-                  L.t('navigatorDiceRouteRules'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (var slot = 0; slot < _rolls.length; slot++)
-                    DropdownButton<int>(
-                      key: ValueKey('dice-route-roll-$slot'),
-                      value: _rolls[slot],
-                      items: [
-                        for (var value = 1; value <= 6; value++)
-                          DropdownMenuItem(
-                            value: value,
-                            child: Text('${'ABC'[slot]}: $value'),
-                          ),
-                      ],
-                      onChanged: _preview != null && !ended || won
-                          ? null
-                          : (value) {
-                              if (value == null) return;
-                              setState(() {
-                                _rolls[slot] = value;
-                                _preview = null;
-                                _shown = 0;
-                              });
-                            },
-                    ),
-                ],
-              ),
-              _diceField(context, board, current),
-              const SizedBox(height: 6),
-              Text(
-                '${L.t('trafficJamMoves')} '
-                '${shown.fold(0, (sum, turn) => sum + turn.cost)}/${board.target} · '
-                '${L.t('level')} ${_index! + 1}/${diceBoards.length}',
-              ),
-              if (shown.isNotEmpty) Text(shown.last.stops.join(' → ')),
-              if (ended && _preview?.cost == null)
-                Text(L.t('navigatorDiceLoop')),
-              if (!ended)
-                FilledButton(
-                  key: const ValueKey('dice-route-turn'),
-                  onPressed: _advance,
-                  child: Text(
-                    _preview == null ? L.t('start') : L.t('navigatorDiceTurn'),
+        final from = shown.length < 2 ? 0 : shown[shown.length - 2].stops.last;
+        final colors = GamePlaySurface.boardOf(context);
+        final aurora = GamePlaySurface.usesCrystal(context);
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        final action = FilledButton.icon(
+          key: const ValueKey('dice-route-turn'),
+          onPressed: _advance,
+          style: FilledButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            backgroundColor: aurora ? Colors.transparent : colors.selected,
+            foregroundColor: aurora
+                ? ChromePalette.of(dark).onPrimary
+                : colors.onStrong,
+            shadowColor: Colors.transparent,
+          ),
+          icon: const Icon(Icons.casino_outlined),
+          label: Text('${L.t('navigatorDiceTurn')} · ${'ABC'[nextSlot]}'),
+        );
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_preview == null)
+                  Text(
+                    L.t('navigatorDicePickRolls'),
+                    textAlign: TextAlign.center,
                   ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (var slot = 0; slot < _rolls.length; slot++)
+                      Expanded(
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            key: ValueKey('dice-route-roll-$slot'),
+                            value: _rolls[slot],
+                            isExpanded: true,
+                            iconSize: 18,
+                            selectedItemBuilder: (context) => [
+                              for (var value = 1; value <= 6; value++)
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _DieFace(
+                                        value,
+                                        !ended && nextSlot == slot,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${'ABC'[slot]}: $value',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                            items: [
+                              for (var value = 1; value <= 6; value++)
+                                DropdownMenuItem(
+                                  value: value,
+                                  child: Text('${'ABC'[slot]}: $value'),
+                                ),
+                            ],
+                            onChanged: _preview != null && !ended || won
+                                ? null
+                                : (value) {
+                                    if (value == null ||
+                                        value == _rolls[slot]) {
+                                      return;
+                                    }
+                                    setState(() {
+                                      _rolls[slot] = value;
+                                      _preview = null;
+                                      _shown = 0;
+                                    });
+                                    _completion.editAccepted();
+                                  },
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
+                _diceField(
+                  context,
+                  board,
+                  current,
+                  prior: {for (final turn in shown) ...turn.stops},
+                  recent: shown.isEmpty
+                      ? const {}
+                      : {from, ...shown.last.stops},
+                ),
+                const SizedBox(height: 8),
+                if (shown.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.cell,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colors.boardLine),
+                    ),
+                    child: Text(
+                      <int>[
+                            from,
+                            ...shown.last.stops.map(
+                              (cell) => cell.clamp(0, board.finish),
+                            ),
+                          ].join(' → ') +
+                          (shown.last.cost == 2 ? '  ·  +1 !' : ''),
+                      key: const ValueKey('dice-route-trace'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: colors.onCell,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                if (ended && !won)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      _preview!.cost == null
+                          ? L.t('navigatorDiceLoop')
+                          : L.t('navigatorDiceSlower'),
+                      key: const ValueKey('dice-route-incomplete'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                if (!ended) ...[
+                  const SizedBox(height: 8),
+                  if (aurora)
+                    DecoratedBox(
+                      decoration: AuroraGlass.primary(dark, radius: 14),
+                      child: action,
+                    )
+                  else
+                    action,
+                ],
+              ],
+            ),
           ),
         );
       },

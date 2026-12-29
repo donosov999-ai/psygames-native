@@ -67,11 +67,11 @@ void main() {
     final preview = key('runner-digit-stimulus');
     await until(tester, preview);
     expect(_lane(0), findsNothing);
-    await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-    await until(tester, key('runner-pilot-start'));
+    await tester.tap(key('field-only-pause'));
+    await until(tester, key('pause-resume'));
     expect(preview, findsNothing);
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(key('runner-pilot-start'));
+    await tester.tap(key('pause-resume'));
     for (var row = 0; row < 3; row++) {
       final digits = model.visibleDigits;
       try {

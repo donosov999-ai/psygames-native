@@ -207,7 +207,7 @@ void main() {
         seed: (state) async {
           final store = LearningStore(state, now: DateTime.now);
           await store.setStart('es', 0);
-          for (final id in ['v:water', 'own:1', 'own:2', 'own:3', 'own:4']) {
+          for (final id in ['v:water', for (var i = 1; i < dailyWordLimit; i++) 'own:$i']) {
             expect(await store.show((lang: 'es', id: id)), isTrue);
           }
         },
@@ -224,7 +224,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       final profile = store.read('es');
-      expect(profile.words.length, 5);
+      expect(profile.words.length, dailyWordLimit);
       expect(profile.words['v:water']!.heard, isTrue);
       expect(profile.words['v:water']!.recallDays, isEmpty);
       expect(profile.words['v:water']!.mastered, isFalse);

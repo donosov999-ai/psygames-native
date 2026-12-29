@@ -109,7 +109,7 @@
 - **Кто спрятался?** — `/games/hidden-character`
 - **Логический морской бой** — `/games/logical-fleet`
 
-### Сортировка · `/games/sorting-hub` — 16
+### Сортировка · `/games/sorting-hub` — 20
 
 - **Сортировка товаров** — `/games/goods-sort`
 - **Пробирки** — `/games/water-sort`
@@ -127,6 +127,10 @@
 - **Снос групп** — `/games/puzzles` `?mode=Same Game`
 - **Карточные раскладки** — `/games/card-layout`
 - **Раскладка пентамино** — `/games/pentomino`
+- **Блок-пазлы** — `/games/block-puzzles`
+- **Падающие блоки** — `/games/falling-blocks`
+- **Цепочки чисел** — `/games/number-chains`
+- **Сдвиг чисел** — `/games/number-slide`
 
 ### Объём памяти · `/games/span` — 9 карточек · 12 экранов
 
@@ -142,7 +146,7 @@
 - **OSpan: счёт+память** — `/games/ospan`
 - **Мнемоника: порядок** — `/games/mnemonics`
 
-### Пространство · `/games/spatial-hub` — 27
+### Пространство · `/games/spatial-hub` — 28
 
 - **Ментальная ротация** — `/games/mental-rotation`
 - **Пространственная лаборатория** — `/games/spatial-lab` `?mode=twiddle`
@@ -171,6 +175,7 @@
 - **Чёрный ящик** — `/games/puzzles` `?mode=Black Box`
 - **Программируемый робот** — `/games/program-robot`
 - **Катящийся лабиринт** — `/games/rolling-maze`
+- **Выход стрелок** — `/games/arrow-clearance`
 
 ### Судоку и логика · `/games/sudoku-hub` — 29
 

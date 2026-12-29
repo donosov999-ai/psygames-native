@@ -10,16 +10,25 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_state.dart';
 
-/// Shared feedback and finish flow for checked Diogen boards. A legal edit
-/// always feels the same; only an explicit board check can reveal correctness.
+/// Shared feedback and finish flow for Diogen boards. Non-final edits use
+/// the same cue; a solved board uses the separate victory cue once.
 final class DiogenBoardCompletion {
-  DiogenBoardCompletion(SharedState state, this.ladder)
+  DiogenBoardCompletion(SharedState state, this.ladder, {this.playVictorySound = false})
     : _haptics = AppHaptics(state),
       _answer = AnswerFeedback(state);
 
   final LevelLadder ladder;
+  final bool playVictorySound;
   final AppHaptics _haptics;
   final AnswerFeedback _answer;
+
+  void _victoryCue() {
+    if (playVictorySound) {
+      _answer.victory();
+    } else {
+      unawaited(_haptics.win());
+    }
+  }
   bool _completed = false;
   bool _disposed = false;
   int _attempt = 0;
@@ -68,7 +77,7 @@ final class DiogenBoardCompletion {
     _completed = true;
     final attempt = _attempt;
     final level = ladder.level;
-    unawaited(_haptics.win());
+    _victoryCue();
     final counted = await ladder.win(stars: stars);
     if (_disposed || attempt != _attempt) return;
     if (!counted && !GamePreset.isTransit && !GamePreset.isWarmup) return;
@@ -110,7 +119,7 @@ final class DiogenBoardCompletion {
     _completed = true;
     final attempt = _attempt;
     final inHost = GamePreset.isTransit || GamePreset.isWarmup;
-    unawaited(_haptics.win());
+    _victoryCue();
     final counted = await ladder.win(stars: 3);
     if (_disposed || attempt != _attempt || !context.mounted) return false;
     final next = await LevelResult.presentSavedBoardWin(

@@ -13,6 +13,7 @@
  * правило для шага серии, одно на всех, кто называет шаг.
  * ⚠️ Склеивать ключ из режима (`puzzles${mode}`) нельзя: у «Train Tracks» ключ `puzzlesTracks`.
  */
+import { familyNameKey } from '@/src/services/workoutRepeats';
 import { GAMES } from '@/src/constants/games';
 import { NATIVE_ONLY_GAMES } from '@/src/constants/nativeOnlyGames';
 import { HELP_MAP } from '@/src/constants/helpMap';
@@ -33,7 +34,7 @@ export function ключИмениШага(шаг: ШагСИменем): string
   const запись = режим && точныйМаршрут ? HELP_MAP[точныйМаршрут] : undefined;
   const нативная = NATIVE_ONLY_GAMES.find(game => game.route === точныйМаршрут)
     ?? (игра ? undefined : NATIVE_ONLY_GAMES.find(game => game.route === маршрут));
-  return запись?.nameKey ?? нативная?.nameKey ?? игра?.nameKey ?? null;
+  return запись?.nameKey ?? (маршрут ? familyNameKey({ game_route: маршрут, mode: режим }) : undefined) ?? нативная?.nameKey ?? игра?.nameKey ?? null;
 }
 
 /** Имя шага на языке человека; незнакомый шаг называется своим `game_id`, как было. */

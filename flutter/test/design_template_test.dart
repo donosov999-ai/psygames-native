@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_colors.dart';
 
 double contrast(Color foreground, Color background) {
   final a = foreground.computeLuminance();
@@ -96,31 +97,56 @@ void main() {
         expect(base.colorScheme.onPrimary, isNot(theme.colorScheme.onPrimary));
       });
 
-      test('all existing extensions and non-surface color roles survive', () {
-        const game = _GameColors(Color(0xFF224466));
-        const other = _OtherExtension();
-        final base = baseTheme().copyWith(extensions: [game, other]);
-        final theme = applyUiTemplate(base, UiTemplate.aurora);
-        expect(theme.extension<_GameColors>(), same(game));
-        expect(theme.extension<_OtherExtension>(), same(other));
-        // +2: метка шаблона и смысловые цвета игр «Авроры» (GameColors).
-        expect(theme.extensions.length, base.extensions.length + 2);
-        expect(theme.extension<UiTemplateTheme>()?.template, UiTemplate.aurora);
-        expect(theme.colorScheme.primary, base.colorScheme.primary);
-        expect(
-          theme.colorScheme.primaryContainer,
-          base.colorScheme.primaryContainer,
-        );
-        expect(theme.colorScheme.secondary, base.colorScheme.secondary);
-        expect(theme.colorScheme.onSecondary, base.colorScheme.onSecondary);
-        expect(
-          theme.colorScheme.secondaryContainer,
-          base.colorScheme.secondaryContainer,
-        );
-        expect(theme.colorScheme.tertiary, base.colorScheme.tertiary);
-        expect(theme.colorScheme.error, base.colorScheme.error);
-        expect(theme.colorScheme.onError, base.colorScheme.onError);
-      });
+      test(
+        'extensions survive and Aurora semantic roles ignore the base seed',
+        () {
+          const game = _GameColors(Color(0xFF224466));
+          const other = _OtherExtension();
+          final base = baseTheme().copyWith(extensions: [game, other]);
+          final theme = applyUiTemplate(base, UiTemplate.aurora);
+          final palette = GameColors.aurora(brightness);
+          final scheme = theme.colorScheme;
+          final swappedSeed = base.copyWith(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFFD50BB4),
+              brightness: brightness,
+            ).copyWith(primary: base.colorScheme.primary),
+          );
+          expect(
+            swappedSeed.colorScheme.secondaryContainer,
+            isNot(base.colorScheme.secondaryContainer),
+          );
+          expect(
+            applyUiTemplate(swappedSeed, UiTemplate.aurora).colorScheme,
+            scheme,
+          );
+          expect(theme.extension<_GameColors>(), same(game));
+          expect(theme.extension<_OtherExtension>(), same(other));
+          // +2: метка шаблона и смысловые цвета игр «Авроры» (GameColors).
+          expect(theme.extensions.length, base.extensions.length + 2);
+          expect(
+            theme.extension<UiTemplateTheme>()?.template,
+            UiTemplate.aurora,
+          );
+          expect(scheme.primary, base.colorScheme.primary);
+          expect(scheme.secondary, palette.selected);
+          expect(scheme.tertiary, palette.highlight);
+          expect(scheme.error, palette.wrong);
+          expect(scheme.errorContainer, palette.wrongFill);
+          expect(scheme.onErrorContainer, palette.wrongInk);
+          for (final (ink, fill) in [
+            (scheme.onPrimaryContainer, scheme.primaryContainer),
+            (scheme.onSecondaryContainer, scheme.secondaryContainer),
+            (scheme.onTertiaryContainer, scheme.tertiaryContainer),
+            (scheme.onSecondary, scheme.secondary),
+            (scheme.onTertiary, scheme.tertiary),
+            (scheme.onError, scheme.error),
+            (scheme.onErrorContainer, scheme.errorContainer),
+          ]) {
+            expect(contrast(ink, fill), greaterThanOrEqualTo(4.5));
+          }
+        },
+      );
 
       for (final accent in [
         Colors.black,
@@ -209,11 +235,11 @@ void main() {
           );
           expect(
             theme.checkboxTheme.fillColor!.resolve({WidgetState.error}),
-            base.colorScheme.error,
+            GameColors.aurora(brightness).wrong,
           );
           expect(
             theme.checkboxTheme.checkColor!.resolve({WidgetState.error}),
-            base.colorScheme.onError,
+            GameColors.aurora(brightness).onStrong,
           );
           expect(
             theme.radioTheme.fillColor!.resolve(selected),

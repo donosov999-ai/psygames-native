@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -189,12 +192,13 @@ Widget _cuboidField(
   painter: _CuboidPainter(
     picture,
     marked,
-    Theme.of(context).colorScheme,
+    GamePlaySurface.boardOf(context),
+    GameColors.snakeTrail(Theme.of(context).brightness),
     DefaultTextStyle.of(context).style,
   ),
 );
 
-NativeSpatialLesson _cuboidLesson() {
+NativeSpatialLesson cuboidLesson() {
   const board = (
     w: 4,
     h: 4,
@@ -239,7 +243,11 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
   bool _won = false;
   bool _wrong = false;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
 
   @override
   void initState() {
@@ -268,12 +276,22 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
     });
   }
 
-  Future<void> _check(CuboidBoard board) async {
+  Future<void> _toggle(CuboidBoard board, int square) async {
+    if (_won) return;
     setState(() {
-      _won = cuboidSnakesSolved(board, _marked);
-      _wrong = !_won;
+      if (!_marked.add(square)) _marked.remove(square);
+      final full = _marked.length >= 3 * board.length;
+      _won = full && cuboidSnakesSolved(board, _marked);
+      _wrong = full && !_won;
     });
-    if (!_won) return;
+    if (!_won) {
+      if (_wrong) {
+        await _completion.rejectBoard();
+      } else {
+        _completion.editAccepted();
+      }
+      return;
+    }
     await _completion.saveInlineWin(stars: 3);
     if (mounted) setState(() => _settled = true);
   }
@@ -283,13 +301,18 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialCuboidSnakesRules'),
-    nativeLesson: _cuboidLesson,
+    nativeLesson: cuboidLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
 
   GameShell _game(BuildContext context) => GameShell(
     title: L.t('spatialCuboidSnakes'),
+    onRules: () => showGameRules(
+      context,
+      title: L.t('spatialCuboidSnakes'),
+      ruleKey: 'spatialCuboidSnakesRules',
+    ),
     levelMap: SpatialCourse.personal,
     playLevel: SpatialCourse.personal
         ? (n) => SpatialCourse.play(
@@ -311,7 +334,7 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
         return const Center(child: CircularProgressIndicator());
       }
       final board = cuboidSnakeBoards[index];
-      final theme = Theme.of(context).colorScheme;
+      final colors = GamePlaySurface.boardOf(context);
       return LayoutBuilder(
         builder: (context, constraints) {
           final unit = math.max(
@@ -341,27 +364,25 @@ class _CuboidSnakesScreenState extends State<CuboidSnakesScreen> {
                             final square = picture.polygons.indexWhere(
                               (p) => p.contains(tap.localPosition),
                             );
-                            if (square < 0) return;
-                            setState(() {
-                              if (!_marked.add(square)) _marked.remove(square);
-                              _completion.editAccepted();
-                              _wrong = false;
-                            });
+                            if (square >= 0) _toggle(board, square);
                           },
                     child: _cuboidField(context, picture, {..._marked}),
                   ),
                   Text(
-                    '${L.t('spatialCuboidSnakes')} · 3 × ${board.length} · ${_marked.length}/${3 * board.length}',
+                    '3 × ${board.length} · ${_marked.length}/${3 * board.length}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onCell,
+                    ),
                   ),
                   if (_wrong)
-                    Text(
-                      L.t('spatialPuzzleIncorrect'),
-                      style: TextStyle(color: theme.error),
-                    ),
-                  if (!_won)
-                    FilledButton(
-                      onPressed: () => _check(board),
-                      child: Text(L.t('check')),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        L.t('spatialPuzzleIncorrect'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: colors.wrong),
+                      ),
                     ),
                 ],
               ),
@@ -412,10 +433,17 @@ class _CuboidLayout {
 }
 
 class _CuboidPainter extends CustomPainter {
-  const _CuboidPainter(this.picture, this.marked, this.theme, this.clueStyle);
+  const _CuboidPainter(
+    this.picture,
+    this.marked,
+    this.theme,
+    this.trail,
+    this.clueStyle,
+  );
   final _CuboidLayout picture;
   final Set<int> marked;
-  final ColorScheme theme;
+  final GameColors theme;
+  final Color trail;
   final TextStyle clueStyle;
 
   @override
@@ -423,19 +451,43 @@ class _CuboidPainter extends CustomPainter {
     final board = picture.board;
     final fill = Paint();
     final outline = Paint()
-      ..color = theme.outline
+      ..color = theme.boardLineStrong
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     for (final (i, polygon) in picture.polygons.indexed) {
-      fill.color = marked.contains(i)
-          ? theme.primary
-          : i < board.w * board.d
-          ? theme.surfaceContainerHigh
+      final face = i < board.w * board.d
+          ? Color.alphaBlend(theme.highlight.withValues(alpha: .11), theme.cell)
           : i < board.w * (board.d + board.h)
-          ? theme.surface
-          : theme.surfaceContainerHighest;
+          ? theme.cell
+          : theme.cellAlt;
+      fill.color = marked.contains(i)
+          ? Color.alphaBlend(trail.withValues(alpha: .26), face)
+          : face;
       canvas.drawPath(polygon, fill);
       canvas.drawPath(polygon, outline);
+    }
+    final squares = cuboidSquares(board);
+    Offset vertex(Corner p) =>
+        picture.at(p.$1.toDouble(), p.$2.toDouble(), p.$3.toDouble());
+    Offset center(FaceSquare square) =>
+        square.corners.map(vertex).reduce((a, b) => a + b) / 4;
+    final stroke = Paint()
+      ..color = trail
+      ..strokeWidth = picture.unit * .17
+      ..strokeCap = StrokeCap.round;
+    for (final i in marked) {
+      final from = center(squares[i]);
+      for (final j in marked.where((j) => j > i)) {
+        final seam = squares[i].corners
+            .where(squares[j].corners.contains)
+            .map(vertex)
+            .toList();
+        if (seam.length != 2) continue;
+        final fold = (seam.first + seam.last) / 2;
+        canvas.drawLine(from, fold, stroke);
+        canvas.drawLine(fold, center(squares[j]), stroke);
+      }
+      canvas.drawCircle(from, picture.unit * .10, stroke);
     }
     void clue(int value, Offset center) {
       final text = TextPainter(
@@ -443,7 +495,8 @@ class _CuboidPainter extends CustomPainter {
           text: '$value',
           style: clueStyle.copyWith(
             fontSize: math.min(17.0, picture.unit * .41),
-            color: theme.onSurface,
+            color: theme.onCell,
+            fontWeight: FontWeight.w700,
           ),
         ),
         textDirection: TextDirection.ltr,

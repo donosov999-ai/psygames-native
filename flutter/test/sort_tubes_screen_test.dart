@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/layout.dart';
 import 'package:psygames_flutter/games/sort_tubes/screen.dart';
+import 'package:psygames_flutter/games/sort_tubes/water_pour.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,12 +19,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// левую гайку на верхний ряд… гайка не двигается» (17.09.2026) и «не могу со
 /// второго шурупа снять гайки, никуда не хотят сходить, и так и сяк кликаю»
 /// (10.09.2026). Первый — про перетаскивание, второй — про молчащий отказ.
-Future<void> _boot(WidgetTester tester, SharedState state, TubeSkin skin, String gameId) async {
+Future<void> _boot(WidgetTester tester, SharedState state, TubeSkin skin, String gameId, {bool reducedMotion = false}) async {
   tester.view.physicalSize = const Size(780, 1688);   // телефон 390×844
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.runAsync(() async {
     await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
+        child: child!,
+      ),
       home: SortTubesScreen(state: state, gameId: gameId, title: 'Проба', skin: skin),
     ));
     for (var i = 0; i < 40; i++) {
@@ -74,10 +79,65 @@ void main() {
     await _boot(tester, state, TubeSkin.water, 'water_sort');
     expect(tester.widget<TubesField>(find.byType(TubesField)).field.tubes[3], isEmpty);
     await _tapPour(tester, 0, 3);            // верхняя «1» из первого в пустой
+    await tester.pump(TubeTransfer.duration + const Duration(milliseconds: 20));
     expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
     final f = tester.widget<TubesField>(find.byType(TubesField)).field;
     expect(f.tubes[3], [1], reason: 'товар обязан оказаться в сосуде-цели');
     expect(f.tubes[0], [2, 0, 2], reason: 'и уйти из источника');
+  });
+
+  testWidgets('water animates a legal transfer exactly once and Undo cancels it', (tester) async {
+    await _boot(tester, state, TubeSkin.water, 'water_sort');
+    TubesField board() => tester.widget<TubesField>(find.byType(TubesField));
+    final initial = board().field.fieldKey();
+    await _tapPour(tester, 2, 4);
+    expect(board().transfer!.amount, 2);
+    expect(board().field.tubes[4], [0, 0]);
+    await tester.pump(const Duration(milliseconds: 290));
+    expect(find.byKey(const ValueKey('tube-pour-stream')), findsOneWidget);
+    expect(board().transfer!.transferred, inExclusiveRange(0, 2));
+    expect(find.byKey(const ValueKey('tube-pour-source')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tube-1')));
+    await tester.pump();
+    expect(board().selected, isNull);
+    await tester.tap(find.bySemanticsLabel('Отменить'));
+    await tester.pumpAndSettle();
+    expect(board().transfer, isNull);
+    expect(board().field.fieldKey(), initial);
+    expect(find.byKey(const ValueKey('tube-pour-stream')), findsNothing);
+  });
+
+  testWidgets('nut groups lift, cross and seat on the target bolt', (tester) async {
+    await _boot(tester, state, TubeSkin.nuts, 'nut_sort');
+    const source = ValueKey('tube-2');
+    const target = ValueKey('tube-4');
+    final sourceCenter = tester.getCenter(find.byKey(source));
+    final targetCenter = tester.getCenter(find.byKey(target));
+    final flying = find.byKey(const ValueKey('nut-transfer'));
+    await _tapPour(tester, 2, 4);
+    expect(flying, findsOneWidget);
+    expect(tester.widget<TubesField>(find.byType(TubesField)).transfer!.amount, 2);
+    await tester.pump(const Duration(milliseconds: 280));
+    final above = tester.getCenter(flying);
+    expect(above.dx, closeTo((sourceCenter.dx + targetCenter.dx) / 2, 1));
+    expect(above.dy, lessThan(tester.getTopLeft(find.byKey(target)).dy));
+    final thread = find.byKey(const ValueKey('nut-transfer-thread'));
+    expect(thread, findsNothing);
+    await tester.pump(const Duration(milliseconds: 185));
+    expect(thread, findsOneWidget);
+    expect(tester.getCenter(thread).dx, closeTo(targetCenter.dx, 1));
+    await tester.pumpAndSettle();
+    expect(flying, findsNothing);
+    expect(tester.widget<TubesField>(find.byType(TubesField)).field.tubes[4], [0, 0]);
+  });
+
+  testWidgets('reduced motion applies water moves immediately', (tester) async {
+    await _boot(tester, state, TubeSkin.water, 'water_sort', reducedMotion: true);
+    await _tapPour(tester, 2, 4);
+    final board = tester.widget<TubesField>(find.byType(TubesField));
+    expect(board.transfer, isNull);
+    expect(board.field.tubes[4], [0, 0]);
+    expect(find.byKey(const ValueKey('tube-pour-stream')), findsNothing);
   });
 
   testWidgets('🔴 ход засчитывается ПЕРЕТАСКИВАНИЕМ — жалоба «гайка не двигается»', (tester) async {
@@ -229,7 +289,11 @@ void main() {
       // шкурки различаются на поле, помимо формы порции.
       final glass = find.byWidgetPredicate((w) =>
           w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.contains('tube-glass'));
-      if (skin == TubeSkin.nuts) {
+      final waterGlass = find.byKey(const ValueKey('water-glass'));
+      if (skin == TubeSkin.water) {
+        expect(waterGlass, findsWidgets);
+      } else if (skin == TubeSkin.nuts) {
+        expect(waterGlass, findsNothing);
         expect(glass, findsNothing, reason: 'у гаек стекла нет — блик поверх металла читался бы как грязь');
       } else {
         expect(glass, findsWidgets, reason: 'стекло поверх содержимого');

@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/puzzle_solution_preview.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -22,7 +24,13 @@ import 'model.dart';
 
 /// Экран «Соедини точки» на общем каркасе — пилотная игра переезда на Flutter.
 class DotsConnectScreen extends StatefulWidget {
-  const DotsConnectScreen({super.key, required this.state});
+  const DotsConnectScreen({
+    super.key,
+    required this.state,
+    this.mode = DotsMode.classic,
+  });
+
+  final DotsMode mode;
 
   final SharedState state;
 
@@ -33,6 +41,7 @@ class DotsConnectScreen extends StatefulWidget {
 class _DotsConnectScreenState extends State<DotsConnectScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   SpatialTrailCheckpoint? _trailCheckpoint;
+  ResumeStore? _personalCheckpoint;
   DotsLevelSet? _set;
   late LevelLadder _ladder;
 
@@ -53,12 +62,34 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   void initState() {
     super.initState();
     _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
-    _ladder = LevelLadder(gameId: 'dots_connect', store: SharedLevelStore(widget.state));
+    if (widget.mode.fillsFromStarts &&
+        !GamePreset.isTransit &&
+        !GamePreset.isWarmup &&
+        GamePreset.str('level').isEmpty &&
+        GamePreset.str('menuReplayLevel').isEmpty) {
+      _personalCheckpoint = ResumeStore(
+        widget.state,
+        widget.mode.levelKey,
+        1,
+        profile: widget.state.activeProfile,
+      );
+    }
     _boot();
   }
 
   Future<void> _boot() async {
-    final set = await loadDotsLevelBank();
+    final set = await loadDotsLevelBank(widget.mode);
+    if (!mounted) return;
+    _ladder = LevelLadder(
+      onEarnedVictoryCue: _answerFeedback.victory,
+      gameId: widget.mode.levelKey,
+      store: SharedLevelStore(widget.state),
+      maxLevel: widget.mode.fillsFromStarts ? set.levels.length : 999,
+      sessionType: DotsMode.classic.levelKey,
+      sessionMode: widget.mode.fillsFromStarts
+          ? Uri.parse(widget.mode.route).queryParameters['mode']
+          : null,
+    );
     await _ladder.load();
     final strings = await ModuleStrings.load('dots-connect');
     if (!mounted) return;
@@ -66,24 +97,24 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
       _strings = strings;
       _set = set;
       final board = set.byLevel(_playLevel);
-      final snapshot = _trailCheckpoint?.read();
+      final snapshot = _trailCheckpoint?.read() ?? _personalCheckpoint?.peek();
       final resumed = DotsGame.fromCheckpoint(board, snapshot);
-      if (resumed == null) _trailCheckpoint?.clear();
+      if (snapshot != null && resumed == null) _clearCheckpoint();
       if (resumed != null && snapshot?['lesson'] == true) LessonUsed.mark();
       _game = resumed ?? DotsGame(board);
     });
   }
 
   void _restart() => setState(() {
-        LessonUsed.reset();
-        _ladder.startIndependentAttempt();
-        _trailCheckpoint?.clear();
-        _countedWin = null;
-        _playedAt = null;
-        _game = DotsGame(_set!.byLevel(_playLevel));
-        _solutionPreview = null;
-        _won = false;
-      });
+    LessonUsed.reset();
+    _ladder.startIndependentAttempt();
+    _clearCheckpoint();
+    _countedWin = null;
+    _playedAt = null;
+    _game = DotsGame(_set!.byLevel(_playLevel));
+    _solutionPreview = null;
+    _won = false;
+  });
 
   Future<void> _finish(DotsGame game, Future<void> feedback) async {
     final counted = await _ladder.win();
@@ -95,7 +126,12 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
 
   void _showSolution() {
     final level = _game?.level;
-    if (_won || _solutionPreview != null || level == null || level.solution.isEmpty) return;
+    if (_won ||
+        _solutionPreview != null ||
+        level == null ||
+        level.solution.isEmpty) {
+      return;
+    }
     final preview = DotsGame(level);
     for (final e in level.solution.entries) {
       preview.drawPath(e.key, e.value);
@@ -109,27 +145,54 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
     final game = _game;
     if (_solutionPreview != null || game == null || _won) return;
     if (game.isWon) {
-      _trailCheckpoint?.clear();
+      _clearCheckpoint();
       setState(() {
         _playedAt = _playLevel;
         _won = true;
       });
       unawaited(_finish(game, _answerFeedback.show('answer', 'answer')));
     } else {
+      setState(() {});
       _saveTrail();
+    }
+  }
+
+  void _undo() {
+    final game = _game!;
+    setState(() => game.clearPath(game.paths.keys.last));
+    _saveTrail();
+  }
+
+  void _clearCheckpoint() {
+    _trailCheckpoint?.clear();
+    final personal = _personalCheckpoint;
+    if (personal?.peek() != null) {
+      unawaited(personal!.clear().onError((Object _, StackTrace _) {}));
     }
   }
 
   void _saveTrail({bool assisted = false}) {
     final game = _game;
     if (game != null && !game.isWon) {
-      _trailCheckpoint?.write(game.checkpoint(), assisted: assisted);
+      final snapshot = game.checkpoint();
+      _trailCheckpoint?.write(snapshot, assisted: assisted);
+      final personal = _personalCheckpoint;
+      if (personal == null) return;
+      if (game.paths.isEmpty && !assisted && !LessonUsed.inRound) {
+        _clearCheckpoint();
+      } else {
+        unawaited(
+          personal
+              .save({...snapshot, 'lesson': assisted || LessonUsed.inRound})
+              .onError((Object _, StackTrace _) {}),
+        );
+      }
     }
   }
 
   /// ⚠️ Название одной строкой: второй литерал — второе место переводить.
   /// Подписи каркаса — из общего с вебом словаря (`L.t`): зашитый текст знал бы один язык из двенадцати.
-  String get _title => L.t('dotsConnect');
+  String get _title => L.t(widget.mode.titleKey);
 
   /*
    * 🔴 РАЗБОР БЕРЁТ ГОТОВОЕ РЕШЕНИЕ, А НЕ ИЩЕТ СВОЁ.
@@ -143,6 +206,39 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
     final lvl = _game?.level;
     if (lvl == null || lvl.solution.isEmpty) return;
     final order = lvl.pairs.map((p) => p.id).where(lvl.solution.containsKey).toList();
+    if (widget.mode.fillsFromStarts && order.isNotEmpty) {
+      LessonUsed.mark();
+      _saveTrail();
+      final first = lvl.solution[order.first]!;
+      final single = order.length == 1;
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: _title,
+          rule: L.t(widget.mode.rulesKey),
+          steps: [
+            LessonStep(text: L.t('dotsFillTeachStart')),
+            LessonStep(text: L.t('dotsFillTeachExtend')),
+            for (var index = 1; index < order.length; index++)
+              LessonStep(text: L.t('dotsFillTeachNext')),
+            LessonStep(text: L.t('dotsFillTeachDone')),
+          ],
+          board: (context, side, shown) {
+            final g = DotsGame(lvl);
+            if (shown == 0 || (single && shown == 1)) {
+              final length = shown == 0 ? 2 : (first.length + 1) ~/ 2;
+              g.drawPath(order.first, first.take(length).toList());
+            } else {
+              final visible = single ? 1 : (shown == 1 ? 1 : shown);
+              for (final id in order.take(visible)) {
+                g.drawPath(id, lvl.solution[id]!);
+              }
+            }
+            return DotsBoard(level: lvl, game: g, fieldHeight: side, onChanged: () {});
+          },
+        ),
+      ));
+      return;
+    }
     final steps = [for (final id in order) LessonStep(payload: id)];
     if (steps.isEmpty) return;
     LessonUsed.mark();
@@ -183,15 +279,29 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
     final canShowSolution = !_won && preview == null && level.solution.isNotEmpty;
     return GameShell(
       title: _title,
+      onRules: () => showGameRules(
+        context,
+        title: _title,
+        ruleKey: widget.mode.rulesKey,
+      ),
       // Разбор — из ЭТАЛОННОГО решения уровня: генератор посчитал его, когда
       // собирал уровень, и искать заново нечего.
       onLesson: level.solution.isEmpty ? null : _openLesson,
       hud: [
-        HudItem(label: L.t('level'), value: '${_playedAt ?? _playLevel}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
+        HudItem(
+          label: L.t('level'),
+          value: widget.mode.fillsFromStarts
+              ? '${_playedAt ?? _playLevel}/${set.levels.length}'
+              : '${_playedAt ?? _playLevel}',
+          widthSample: widget.mode.fillsFromStarts
+              ? '${set.levels.length}/${set.levels.length}'
+              : '${_ladder.maxLevel}',
+          meaning: HudMeaning.level,
+        ),
         HudItem(
             label: strings.t('hudCoverage'),
             value: '${(preview ?? game).filledCells}/${level.playableCells}',
+            widthSample: level.playableCells < 10 ? '8/8' : '88/88',
             icon: Icons.grid_4x4),
       ],
       // Victory is recorded before presenting Next; the shared shell owns the trail.
@@ -241,9 +351,8 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
           label: L.t('btn_undo'),
           onPressed: _won || preview != null || game.paths.isEmpty
               ? null
-              : () => setState(() => game.clearPath(game.paths.keys.last)),
+              : _undo,
         ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
         AuxAction(
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),

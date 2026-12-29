@@ -58,12 +58,32 @@ List<TrailRow> spatialTrailRows(
         opening: (inventory['opening'] as List).cast<String>(),
         published: published,
       );
-  return [
+  final rows = [
     for (final step in placed)
       if (step.band == null)
         step.task
       else
         {...step.task, 'round': step.round, 'band': step.band},
+  ];
+  if (published.isEmpty) return rows;
+  final byId = {for (final row in rows) row['id']: row};
+  final known = published.map((row) => row['id']).toSet();
+  final lastRound = published.fold<int>(0, (last, row) {
+    final round = row['round'];
+    return round is int && round > last ? round : last;
+  });
+  final added = rows.where((row) => !known.contains(row['id'])).toList();
+  // Difficulty bands arrange the unplayed additions, never move a task that
+  // already has a player-visible position. Pin the old headings as well.
+  return [
+    for (final old in published)
+      {
+        ...byId[old['id']]!,
+        if (old.containsKey('round')) 'round': old['round'],
+        if (old.containsKey('band')) 'band': old['band'],
+      },
+    for (final (i, row) in added.indexed)
+      {...row, 'round': lastRound + 1 + i ~/ 8, 'band': 4},
   ];
 }
 

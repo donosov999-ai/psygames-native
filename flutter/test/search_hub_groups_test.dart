@@ -20,7 +20,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   tearDown(GamePreset.clear);
   const hub = '/games/search-hub';
-  final modes = searchModeGroups.single.routes;
+  final modes = searchModeGroups
+      .singleWhere((group) => group.routes.first == '/games/monster-traits')
+      .routes;
   late Set<String> originalRoutes;
   setUpAll(() async {
     await L.load('ru');

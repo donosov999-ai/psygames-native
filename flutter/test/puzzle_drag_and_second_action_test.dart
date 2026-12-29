@@ -9,6 +9,8 @@ import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,6 +86,41 @@ void main() {
     final viewport = PuzzleViewport.fit(box.size, paint.engineSize, paint.viewport);
     return (x, y) => box.topLeft + viewport.origin + Offset(x.toDouble(), y.toDouble()) * viewport.scale;
   }
+
+  testWidgets('Loopy training offers its solver without recording a win', (tester) async {
+    tester.view.physicalSize = const Size(312, 710);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final previous = SessionReport.observer;
+    final reports = <Map<String, Object?>>[];
+    SessionReport.observer = reports.add;
+    addTearDown(() => SessionReport.observer = previous);
+    await boot(tester, 'Loopy');
+    final levelKey = PuzzleModes.all['Loopy']!.levelKey;
+    final store = SharedLevelStore(state);
+    final started = await store.readInt('$levelKey.level');
+    final stars = await store.readStars(levelKey);
+    int drawnEdges() => painterOf(tester).frame.ops
+        .whereType<OpLine>()
+        .where((line) => line.colour == 1)
+        .length;
+    final solve = find.byKey(const Key('puzzle-show-solution')).hitTestable();
+    expect(solve, findsOneWidget);
+    final before = drawnEdges();
+    await tester.tap(solve);
+    await tester.pumpAndSettle();
+    final retry = find.byKey(const Key('puzzle-solution-retry')).hitTestable();
+    expect(retry, findsOneWidget);
+    expect(drawnEdges(), greaterThan(before));
+    expect(reports, isEmpty);
+    expect(await store.readInt('$levelKey.level'), started);
+    expect(await store.readStars(levelKey), stars);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(solve, findsOneWidget);
+    expect(find.byKey(const Key('soft-entry-practice-caption')), findsOneWidget);
+    expect(drawnEdges(), before);
+  });
 
   testWidgets('🔴 «Колышки»: протяжка колышка через соседа в пустую лунку — это ход', (tester) async {
     await boot(tester, 'Pegs');

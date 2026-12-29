@@ -221,6 +221,28 @@ const base = evalObjectAfter(
   'const translations: Translations = {',
 );
 for (const k of runnerLiterals) if (base[k]) used.add(k);
+// These existing play states and catalogue hints use conditional/generated
+// lookups rather than a direct L.t('literal'). Keep them in the Flutter
+// dictionaries when adding the authored Diogen lessons.
+for (const key of [
+  'diogenUiCounterShootingGalleryScreenBestPossibleTotalFound',
+  'diogenUiCounterShootingGalleryScreenTryToGetCloser',
+  'diogenUiMathSliderPairedExpressionsScreenBothLinesAreCorrect',
+  'diogenUiMathSliderPairedExpressionsScreenBothResultsMatchFindA',
+  'diogenUiPuzzlesDominoBalanceHorizontal',
+  'diogenUiPuzzlesDominoBalanceVertical',
+  'diogenUiPuzzlesDominoSumsPickADominoAndTap',
+  'diogenUiPuzzlesDominoSumsPickADominoThenTwo',
+  'letterGridRetry',
+]) {
+  used.add(key);
+}
+// The game families also select labels by mode, lesson step and fruit kind.
+for (const key of Object.keys(base)) {
+  if (/^(block(?:Mode_|Rule_|Teach|Daily)|fall(?:Mode_|Rule_|Teach)|fruitKind_)/.test(key)) {
+    used.add(key);
+  }
+}
 const overlays = Object.fromEntries(
   [...OVERLAY, ...BETA].map((loc) => [
     loc,

@@ -1,4 +1,8 @@
 {
+  "/games/block-puzzles": [
+    "Блоки",
+    "Block Puzzle"
+  ],
   "/games/puzzles?mode=Pearl": [
     "Масю",
     "Мася",
@@ -29,7 +33,9 @@
     "Magnets"
   ],
   "/games/puzzles?mode=Rectangles": [
-    "Rectangles"
+    "Rectangles",
+    "Shikaku",
+    "Шикаку"
   ],
   "/games/puzzles?mode=Signpost": [
     "Signpost",

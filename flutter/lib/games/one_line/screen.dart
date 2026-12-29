@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -8,9 +9,11 @@ import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
@@ -38,6 +41,8 @@ class OneLineScreen extends StatefulWidget {
 class _OneLineScreenState extends State<OneLineScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   SpatialTrailCheckpoint? _trailCheckpoint;
+  ResumeStore? _personalCheckpoint;
+  Future<void> _draftWrite = Future.value();
   OneLineLevelSet? _set;
   late LevelLadder _ladder;
 
@@ -57,13 +62,24 @@ class _OneLineScreenState extends State<OneLineScreen> {
   void initState() {
     super.initState();
     _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
+    if (!GamePreset.isTransit && !GamePreset.isWarmup &&
+        GamePreset.str('level').isEmpty &&
+        GamePreset.str('menuReplayLevel').isEmpty) {
+      _personalCheckpoint = ResumeStore(widget.state, 'one_line', 1);
+    }
     _boot();
   }
 
   Future<void> _boot() async {
-    final set = OneLineLevelSet.fromJsonString(await rootBundle.loadString('assets/levels/one_line.json'));
+    final set = await rootBundle.loadStructuredBinaryData<OneLineLevelSet>(
+      'assets/levels/one_line.json',
+      (bytes) async => OneLineLevelSet.fromJsonString(utf8.decode(
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+      )),
+    );
     if (!mounted) return;
     _ladder = LevelLadder(
+      onEarnedVictoryCue: _answerFeedback.victory,
       gameId: 'one_line', store: SharedLevelStore(widget.state), maxLevel: set.levels.length,
     );
     await _ladder.load();
@@ -82,7 +98,11 @@ class _OneLineScreenState extends State<OneLineScreen> {
     _answerFeedback.clear();
     _deal += 1;
     final board = _set!.byLevel(level);
-    final snapshot = restore ? _trailCheckpoint?.read() : null;
+    final personal = _personalCheckpoint?.peek();
+    final snapshot = restore
+        ? _trailCheckpoint?.read() ??
+            (personal?['boardId'] == board.id ? personal : null)
+        : null;
     final resumed = OneLineGame.fromCheckpoint(board, snapshot);
     if (resumed == null) _trailCheckpoint?.clear();
     if (resumed != null && snapshot?['lesson'] == true) LessonUsed.mark();
@@ -95,12 +115,34 @@ class _OneLineScreenState extends State<OneLineScreen> {
     _countedWin = false;
   }
 
-  void _restart() => setState(() => _dealAt(_game!.level.level));
+  void _restart() {
+    _writePersonal(null);
+    setState(() => _dealAt(_game!.level.level));
+  }
+
+  void _writePersonal(Map<String, Object?>? snapshot) {
+    final store = _personalCheckpoint;
+    if (store == null) return;
+    _draftWrite = _draftWrite.then((_) async {
+      if (snapshot == null) {
+        await store.clear();
+      } else {
+        await store.save(snapshot);
+      }
+    }).catchError((Object error) {
+      debugPrint('One Line draft: ${error.runtimeType}');
+    });
+  }
 
   void _saveTrail({bool assisted = false}) {
     final game = _game;
     if (game != null && !game.isWon) {
       _trailCheckpoint?.write(game.checkpoint(), assisted: assisted);
+      _writePersonal({
+        ...game.checkpoint(),
+        'boardId': game.level.id,
+        'lesson': assisted || LessonUsed.inRound,
+      });
     }
   }
 
@@ -136,6 +178,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
     if (_solutionPreview != null || _claimed || isGameHeld()) return;
     if (!_game!.isWon) {
       _saveTrail();
+      setState(() {});
       return;
     }
     _trailCheckpoint?.clear();
@@ -145,6 +188,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
     setState(() => _won = true);
     final counted = await _ladder.win();
     if (!mounted || _deal != deal) return;
+    _writePersonal(null);
     setState(() {
       _countedWin = counted;
       _settled = true;
@@ -204,7 +248,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
       allowPause: false,
       startAction: GameStartAction(onTap: () => setState(() {
         if (active == null) {
-          _dealAt(level);
+          _dealAt(level, restore: true);
         } else {
           _setupOpen = false;
         }
@@ -315,7 +359,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
         AuxAction(
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
-          tint: const Color(0xFFB45309),
+          tint: GameColors.of(context).hint,
           onPressed: canShowSolution ? _showSolution : null,
         ),
       ]),

@@ -132,6 +132,11 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         gameOf: playable.gameOf,
         games: playable.games,
         defaultGames: playable.defaultGames,
+        positionalProgress: true,
+        keepDisabledTask: (step, index) => (_stars[index + 1] ?? 0) > 0 ||
+            spanCreditedTrailStars(widget.state, _profile).containsKey(step.id) ||
+            _hasAttempt(step.id) ||
+            (_adaptive?.hasOpenedTask(step.id) ?? false),
         legacyReached: () {
           int saved(String key) =>
               int.tryParse(
@@ -167,6 +172,9 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         enabledGames: () => schedule.enabledGames,
       );
       await _adaptive!.load();
+      _stars = await _store.readStars(spanCreditHub);
+      await schedule.reconcileReached();
+      _adaptive!.useTaskIds(schedule.route.map((step) => step.id).toList());
     }
     _ladder = _makeLadder();
     await _ladder.load();
@@ -196,12 +204,22 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
               ).peek() !=
               null);
 
+  bool _canContinue(SpanTrailStep step) {
+    final schedule = _schedule;
+    return schedule == null ||
+        schedule.enabledGames.contains(schedule.gameOf(step)) ||
+        _hasAttempt(step.id);
+  }
+
   int? _nextPlayable(int from) {
     final steps = _steps;
     final credited = spanCreditedTrailStars(widget.state, _profile);
     for (var at = from - 1; at < steps.length; at++) {
       final id = steps[at].id;
-      if (!credited.containsKey(id) || _hasAttempt(id)) return at + 1;
+      if (_canContinue(steps[at]) &&
+          (!credited.containsKey(id) || _hasAttempt(id))) {
+        return at + 1;
+      }
     }
     return null;
   }
@@ -285,6 +303,10 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
 
   Future<void> _open(int position, {bool allowQueued = false}) async {
     if (_opening || _editing || widget.state.activeProfile != _profile) return;
+    if (position < 1 || position > _steps.length) return;
+    if (!_canContinue(_steps[position - 1]) && (_stars[position] ?? 0) == 0) {
+      return;
+    }
     setState(() => _opening = true);
     var ladder = _ladder;
     try {

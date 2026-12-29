@@ -1,5 +1,7 @@
 import '../../shell/hub_screen.dart';
-import '../cube_route/screen.dart';
+import '../cube_route/mode.dart';
+import '../cube_route/screen.dart' show markedCubeBoards, numberedCubeBoards;
+import '../dots_connect/level_bank.dart';
 import '../flip/switch_panel.dart';
 import '../navigator/cardinal_routes.dart';
 import '../navigator/dice_route.dart';
@@ -7,9 +9,11 @@ import '../navigator/hex_routes.dart';
 import '../navigator/jump_sums.dart';
 import '../spatial_lab/hex_arrows.dart';
 import '../spatial_cuts/screen.dart';
+import '../spatial_cuts/grid_cuts.dart';
 import '../spatial_cuts/hex_reassembly.dart';
 import '../spatial_cuts/digit_reassembly.dart';
 import '../spatial_cuts/triangular_screen.dart';
+import '../spatial_cuts/triangular_cuts.dart';
 import '../spatial_lab/tile_variants.dart';
 import '../spatial_snakes/screen.dart';
 import '../spatial_hex_loops/screen.dart';
@@ -19,10 +23,60 @@ import '../spatial_prime_snakes/screen.dart';
 import '../spatial_arrow_loop/screen.dart';
 import '../spatial_cuboid_snakes/screen.dart';
 import '../spatial_unique_route/screen.dart';
+import 'loop_family_previews.dart';
+
+const _cubePickerRoutes = [
+  classicCubeRoute,
+  markedCubeRoute,
+  numberedCubeRoute,
+];
+
+// Keep the existing card anchor so saved hub entry points still resolve.
+const spatialSnakeFamilyRoute = '/games/dots-connect';
+
+// Titles and rule keys read through mode metadata must survive dictionary
+// regeneration just like direct L.t calls.
+const spatialModeCatalogKeys = <String>[
+  'navigatorColumnMaze',
+  'navigatorColumnMazeRules',
+  'navigatorHexCycle',
+  'navigatorHexCycleRules',
+  'navigatorHexRally',
+  'navigatorHexRallyRules',
+  'navigatorStoneRoute',
+  'navigatorStoneRouteRules',
+  'spatialArithmeticCuts',
+  'spatialArithmeticCutsRules',
+  'spatialCornerCutsRules',
+  'spatialCountedLoopRules',
+  'spatialFewestCutsRules',
+  'spatialHiddenSnakeRules',
+  'spatialHoneycombLoops',
+  'spatialHoneycombLoopsRules',
+  'spatialMarkedHexLoop',
+  'spatialMarkedHexLoopRules',
+  'spatialSimilarCuts',
+  'spatialSimilarCutsRules',
+  'spatialStripedSnakeRules',
+  'spatialTenCutsRules',
+];
+
+const _snakeRoutes = [
+  hiddenSnakeRoute,
+  stripedSnakeRoute,
+  primeSnakesRoute,
+  cuboidSnakesRoute,
+  sectionSnakeRoute,
+  countedLoopRoute,
+];
+final spatialSnakeFamilyOrder = List<String>.unmodifiable([
+  ..._snakeRoutes,
+  for (final mode in DotsMode.progression) mode.route,
+]);
 
 /// Presentation only. The original routes still own their boards and saves.
 /// Order follows the numbered review sheet approved for «Пространство».
-const spatialModeGroups = [
+final spatialModeGroups = <HubModeGroup>[
   HubModeGroup(
     'puzzlesNet',
     [
@@ -76,7 +130,7 @@ const spatialModeGroups = [
     extras: [
       HubCard(
         route: hexArrowsRoute,
-        icon: 'refresh',
+        icon: 'repeat',
         nameKey: 'spatialHexArrows',
         descKey: 'spatialHexArrowsRules',
         type: null,
@@ -117,25 +171,30 @@ const spatialModeGroups = [
   ),
   HubModeGroup(
     'puzzlesCube',
-    ['/games/puzzles?mode=Cube', markedCubeRoute, numberedCubeRoute],
+    _cubePickerRoutes,
+    pickerProgression: _cubePickerRoutes,
+    previewAboveModes: true,
+    modeExamples: cubeModeExamples,
+    setupLevelLimits: {
+      classicCubeRoute: 20, // The picker resolves the authored Tatham ladder.
+      markedCubeRoute: markedCubeBoards.length,
+      numberedCubeRoute: numberedCubeBoards.length,
+    },
+    art: const {
+      markedCubeRoute: 'assets/game_icons/cube-route-dots.png',
+      numberedCubeRoute: 'assets/game_icons/cube-route-numbers.png',
+    },
     nativeHomeRoutes: {markedCubeRoute, numberedCubeRoute},
     extras: [
-      HubCard(
-        route: markedCubeRoute,
-        icon: 'cube',
-        nameKey: 'cubeMarkedRoute',
-        descKey: 'cubeMarkedRouteRules',
-        type: null,
-        levelKey: markedCubeLevelKey,
-      ),
-      HubCard(
-        route: numberedCubeRoute,
-        icon: 'cube',
-        nameKey: 'cubeFaceRoute',
-        descKey: 'cubeFaceRouteRules',
-        type: null,
-        levelKey: numberedCubeLevelKey,
-      ),
+      for (final mode in CubeRouteMode.values)
+        HubCard(
+          route: mode.route,
+          icon: mode.icon,
+          nameKey: mode.titleKey,
+          descKey: mode.ruleKey,
+          type: null,
+          levelKey: mode.gameId,
+        ),
     ],
   ),
   HubModeGroup(
@@ -161,7 +220,7 @@ const spatialModeGroups = [
     extras: [
       HubCard(
         route: stoneRoute,
-        icon: 'map',
+        icon: 'diamond',
         nameKey: 'navigatorStoneRoute',
         descKey: 'navigatorStoneRouteRules',
         type: null,
@@ -169,7 +228,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: columnMazeRoute,
-        icon: 'map',
+        icon: 'maze',
         nameKey: 'navigatorColumnMaze',
         descKey: 'navigatorColumnMazeRules',
         type: null,
@@ -185,7 +244,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: hexCycleRoute,
-        icon: 'map',
+        icon: 'numeric',
         nameKey: 'navigatorHexCycle',
         descKey: 'navigatorHexCycleRules',
         type: null,
@@ -193,7 +252,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: hexRallyRoute,
-        icon: 'map',
+        icon: 'flag',
         nameKey: 'navigatorHexRally',
         descKey: 'navigatorHexRallyRules',
         type: null,
@@ -220,6 +279,17 @@ const spatialModeGroups = [
       hexReassemblyRoute,
       digitReassemblyRoute,
     ],
+    previewAboveModes: true,
+    modeExamples: cutModeExamples,
+    setupLevelLimits: {
+      fewestCutsRoute: fewestCutBoards.length,
+      tenCutsRoute: tenCutBoards.length,
+      cornerCutsRoute: cornerCutBoards.length,
+      arithmeticCutsRoute: arithmeticTriangleBoards.length,
+      similarCutsRoute: similarTriangleBoards.length,
+      hexReassemblyRoute: hexReassemblyBoards.length,
+      digitReassemblyRoute: digitReassemblyBoards.length,
+    },
     nativeHomeRoutes: {
       fewestCutsRoute,
       tenCutsRoute,
@@ -232,7 +302,7 @@ const spatialModeGroups = [
     extras: [
       HubCard(
         route: arithmeticCutsRoute,
-        icon: 'cut',
+        icon: 'triangle',
         nameKey: 'spatialArithmeticCuts',
         descKey: 'spatialArithmeticCutsRules',
         type: null,
@@ -240,7 +310,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: digitReassemblyRoute,
-        icon: 'cut',
+        icon: 'numeric',
         nameKey: 'spatialDigitReassembly',
         descKey: 'spatialDigitReassemblyRules',
         type: null,
@@ -248,7 +318,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: hexReassemblyRoute,
-        icon: 'cut',
+        icon: 'hexagon',
         nameKey: 'spatialHexReassembly',
         descKey: 'spatialHexReassemblyRules',
         type: null,
@@ -256,7 +326,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: similarCutsRoute,
-        icon: 'cut',
+        icon: 'layers',
         nameKey: 'spatialSimilarCuts',
         descKey: 'spatialSimilarCutsRules',
         type: null,
@@ -264,7 +334,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: fewestCutsRoute,
-        icon: 'cut',
+        icon: 'git-compare',
         nameKey: 'spatialFewestCuts',
         descKey: 'spatialFewestCutsRules',
         type: null,
@@ -272,7 +342,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: tenCutsRoute,
-        icon: 'cut',
+        icon: 'grid',
         nameKey: 'spatialTenCuts',
         descKey: 'spatialTenCutsRules',
         type: null,
@@ -280,7 +350,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: cornerCutsRoute,
-        icon: 'cut',
+        icon: 'polygon',
         nameKey: 'spatialCornerCuts',
         descKey: 'spatialCornerCutsRules',
         type: null,
@@ -293,32 +363,33 @@ const spatialModeGroups = [
     [
       '/games/puzzles?mode=Loopy', // 11
       '/games/puzzles?mode=Pearl', // 12
-      hiddenSnakeRoute,
-      primeSnakesRoute,
-      cuboidSnakesRoute,
       arrowLoopRoute,
-      stripedSnakeRoute,
-      countedLoopRoute,
       honeycombLoopsRoute,
       markedHexLoopRoute,
       cityWallRoute,
       robotLoopRoute,
-      sectionSnakeRoute,
       symmetricLineRoute,
       cubeNumberLoopRoute,
     ],
+    previewAboveModes: true,
+    modeExamples: loopModeExamples,
+    setupLevelLimits: {
+      '/games/puzzles?mode=Loopy': 20,
+      '/games/puzzles?mode=Pearl': 20,
+      arrowLoopRoute: arrowLoopBoards.length,
+      honeycombLoopsRoute: honeycombLoopBoards.length,
+      markedHexLoopRoute: markedLoopBoards.length,
+      cityWallRoute: cityWallBoards.length,
+      robotLoopRoute: robotLoopBoards.length,
+      symmetricLineRoute: symmetryBoards.length,
+      cubeNumberLoopRoute: numberCubeBoards.length,
+    },
     nativeHomeRoutes: {
-      hiddenSnakeRoute,
-      primeSnakesRoute,
-      cuboidSnakesRoute,
       arrowLoopRoute,
-      stripedSnakeRoute,
-      countedLoopRoute,
       honeycombLoopsRoute,
       markedHexLoopRoute,
       cityWallRoute,
       robotLoopRoute,
-      sectionSnakeRoute,
       symmetricLineRoute,
       cubeNumberLoopRoute,
     },
@@ -332,16 +403,8 @@ const spatialModeGroups = [
         levelKey: symmetricLineKey,
       ),
       HubCard(
-        route: sectionSnakeRoute,
-        icon: 'git-network',
-        nameKey: 'spatialSectionSnake',
-        descKey: 'spatialSectionSnakeRules',
-        type: null,
-        levelKey: sectionSnakeKey,
-      ),
-      HubCard(
         route: cubeNumberLoopRoute,
-        icon: 'git-network',
+        icon: 'layers',
         nameKey: 'spatialCubeNumberLoop',
         descKey: 'spatialCubeNumberLoopRules',
         type: null,
@@ -349,7 +412,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: robotLoopRoute,
-        icon: 'git-network',
+        icon: 'robot',
         nameKey: 'spatialRobotLoop',
         descKey: 'spatialRobotLoopRules',
         type: null,
@@ -357,7 +420,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: cityWallRoute,
-        icon: 'git-network',
+        icon: 'shield',
         nameKey: 'spatialCityWall',
         descKey: 'spatialCityWallRules',
         type: null,
@@ -365,7 +428,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: markedHexLoopRoute,
-        icon: 'git-network',
+        icon: 'hexagon',
         nameKey: 'spatialMarkedHexLoop',
         descKey: 'spatialMarkedHexLoopRules',
         type: null,
@@ -373,7 +436,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: honeycombLoopsRoute,
-        icon: 'git-network',
+        icon: 'ellipse-outline',
         nameKey: 'spatialHoneycombLoops',
         descKey: 'spatialHoneycombLoopsRules',
         type: null,
@@ -381,12 +444,43 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: arrowLoopRoute,
-        icon: 'arrow-forward',
+        icon: 'arrow-loop',
         nameKey: 'spatialArrowLoop',
         descKey: 'spatialArrowLoopRules',
         type: null,
         levelKey: arrowLoopKey,
       ),
+    ],
+  ),
+  HubModeGroup(
+    'spatialSnakeLinesFamily',
+    [
+      spatialSnakeFamilyRoute,
+      ...spatialSnakeFamilyOrder.where(
+        (route) => route != spatialSnakeFamilyRoute,
+      ),
+    ],
+    pickerProgression: spatialSnakeFamilyOrder,
+    nativeHomeRoutes: {..._snakeRoutes},
+    modeDetails: {
+      for (final mode in DotsMode.progression) mode.route: mode.difficultyKey,
+    },
+    previewAboveModes: true,
+    modeExamples: snakeModeExamples,
+    setupOnPlayRoutes: {for (final mode in DotsMode.values) mode.route},
+    showSetupShortcut: true,
+    setupLevelLimits: {
+      hiddenSnakeRoute: hiddenSnakeBoards.length,
+      stripedSnakeRoute: stripedSnakeBoards.length,
+      primeSnakesRoute: primeSnakeBoards.length,
+      cuboidSnakesRoute: cuboidSnakeBoards.length,
+      sectionSnakeRoute: sectionSnakeBoards.length,
+      countedLoopRoute: countedLoopBoards.length,
+      DotsMode.classic.route: 40,
+      DotsMode.blockFill.route: 50,
+      DotsMode.multiFill.route: 50,
+    },
+    extras: [
       HubCard(
         route: cuboidSnakesRoute,
         icon: 'cube',
@@ -397,7 +491,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: primeSnakesRoute,
-        icon: 'git-network',
+        icon: 'numeric',
         nameKey: 'spatialPrimeSnakes',
         descKey: 'spatialPrimeSnakesRules',
         type: null,
@@ -405,7 +499,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: hiddenSnakeRoute,
-        icon: 'git-network',
+        icon: 'eye-off',
         nameKey: 'spatialHiddenSnake',
         descKey: 'spatialHiddenSnakeRules',
         type: null,
@@ -413,7 +507,7 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: stripedSnakeRoute,
-        icon: 'git-network',
+        icon: 'reorder-four',
         nameKey: 'spatialStripedSnake',
         descKey: 'spatialStripedSnakeRules',
         type: null,
@@ -421,12 +515,29 @@ const spatialModeGroups = [
       ),
       HubCard(
         route: countedLoopRoute,
-        icon: 'git-network',
+        icon: 'ellipse-outline',
         nameKey: 'spatialCountedLoop',
         descKey: 'spatialCountedLoopRules',
         type: null,
         levelKey: countedLoopKey,
       ),
+      HubCard(
+        route: sectionSnakeRoute,
+        icon: 'git-branch',
+        nameKey: 'spatialSectionSnake',
+        descKey: 'spatialSectionSnakeRules',
+        type: null,
+        levelKey: sectionSnakeKey,
+      ),
+      for (final mode in [DotsMode.blockFill, DotsMode.multiFill])
+        HubCard(
+          route: mode.route,
+          icon: 'ellipse',
+          nameKey: mode.titleKey,
+          descKey: mode.rulesKey,
+          type: null,
+          levelKey: mode.levelKey,
+        ),
     ],
   ),
   HubModeGroup(
@@ -436,7 +547,7 @@ const spatialModeGroups = [
     extras: [
       HubCard(
         route: uniqueRoute,
-        icon: 'git-network',
+        icon: 'arrow-forward',
         nameKey: 'spatialUniqueRoute',
         descKey: 'spatialUniqueRules',
         type: null,

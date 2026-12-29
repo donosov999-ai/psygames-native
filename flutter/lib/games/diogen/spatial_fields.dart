@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/l10n.dart';
 import '../spatial_hub/native_lesson.dart';
 import 'bank.dart';
@@ -119,7 +121,7 @@ class DiogenMazeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = GamePlaySurface.boardOf(context);
     final goals = _heights(maze.finish);
     final heights = _heights(pose);
     return LayoutBuilder(
@@ -159,8 +161,10 @@ class DiogenMazeField extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: Material(
                       color: goal == null
-                          ? scheme.surfaceContainerLow
-                          : scheme.tertiaryContainer,
+                          ? ((i ~/ maze.size + i % maze.size).isEven
+                                ? palette.cell
+                                : palette.cellAlt)
+                          : Color.lerp(palette.cell, palette.correct, .25)!,
                       child: InkWell(
                         key: Key('diogen-cell-$i'),
                         onTap: tap == null ? null : () => tap(i),
@@ -168,10 +172,10 @@ class DiogenMazeField extends StatelessWidget {
                           decoration: BoxDecoration(
                             border: Border.all(
                               color: active
-                                  ? scheme.tertiary
+                                  ? palette.selected
                                   : goal == null
-                                  ? scheme.outlineVariant
-                                  : scheme.tertiary,
+                                  ? palette.boardLine
+                                  : palette.correct,
                               width: active
                                   ? 2.5
                                   : goal == null
@@ -186,15 +190,17 @@ class DiogenMazeField extends StatelessWidget {
                                 CustomPaint(
                                   size: Size.square(cell * .75),
                                   painter: _MazeCube(
+                                    wall ? palette.muted : palette.link,
                                     wall
-                                        ? scheme.onSurfaceVariant
-                                        : scheme.primary,
+                                        ? palette.cellAlt
+                                        : Color.lerp(
+                                            palette.cell,
+                                            palette.link,
+                                            .36,
+                                          )!,
                                     wall
-                                        ? scheme.surfaceContainerHighest
-                                        : scheme.primaryContainer,
-                                    wall
-                                        ? scheme.outline
-                                        : scheme.onPrimaryContainer,
+                                        ? palette.boardLineStrong
+                                        : palette.onCell,
                                     wall,
                                   ),
                                 ),
@@ -206,7 +212,7 @@ class DiogenMazeField extends StatelessWidget {
                                     child: Text(
                                       '$level',
                                       style: TextStyle(
-                                        color: scheme.onPrimaryContainer,
+                                        color: palette.onCell,
                                         fontWeight: FontWeight.w700,
                                         fontSize: cell * .36,
                                       ),
@@ -222,14 +228,14 @@ class DiogenMazeField extends StatelessWidget {
                                         Icon(
                                           Icons.flag_outlined,
                                           size: cell * .38,
-                                          color: scheme.onTertiaryContainer,
+                                          color: palette.onCell,
                                         ),
                                         if (goal > 1)
                                           Text(
                                             '$goal',
                                             style: TextStyle(
                                               fontSize: cell * .31,
-                                              color: scheme.onTertiaryContainer,
+                                              color: palette.onCell,
                                             ),
                                           ),
                                       ],

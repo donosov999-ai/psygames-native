@@ -12,7 +12,7 @@ import {
   View,
   type AccessibilityActionEvent,
 } from 'react-native';
-import Svg, { Line, Polygon } from 'react-native-svg';
+import Svg, { Line, Path, Polygon } from 'react-native-svg';
 import { useScreenSize } from '@/src/hooks/useScreenWidth';
 import { sndPlace } from '@/src/services/feedback';
 import { БЕЗ_ЖЕСТА_ПРОКРУТКИ } from '@/src/components/GameShell';
@@ -310,15 +310,19 @@ function OneLineBoard({
    * вершина без ребра не должна попадать под палец вовсе, иначе движение по доске
    * зовёт несуществующий ход и партия засчитывает ошибку (см. `edgeTargetVertex`).
    */
-  const openNeighbours = React.useMemo(() => {
-    if (!currentId) return [] as typeof puzzle.vertices;
+  const { openNeighbours, curveControls } = React.useMemo(() => {
     const ids = new Set<string>();
-    for (const edge of puzzle.edges) {
-      if (!edgeHasUsesLeft(edge, edgeCounts)) continue;
-      if (edgeAllowsDirection(edge, currentId, edge.b) && edge.a === currentId) ids.add(edge.b);
-      else if (edgeAllowsDirection(edge, currentId, edge.a) && edge.b === currentId) ids.add(edge.a);
+    const curveControls = new Map<string, { x: number; y: number }>();
+    if (currentId) {
+      for (const edge of puzzle.edges) {
+        if (!edgeHasUsesLeft(edge, edgeCounts)) continue;
+        const target = edge.a === currentId ? edge.b : edge.b === currentId ? edge.a : null;
+        if (!target || !edgeAllowsDirection(edge, currentId, target)) continue;
+        ids.add(target);
+        if (edge.control) curveControls.set(target, edge.control);
+      }
     }
-    return puzzle.vertices.filter((vertex) => ids.has(vertex.id));
+    return { openNeighbours: puzzle.vertices.filter((vertex) => ids.has(vertex.id)), curveControls };
   }, [currentId, edgeCounts, puzzle.edges, puzzle.vertices]);
 
   /**
@@ -349,10 +353,10 @@ function OneLineBoard({
       openNeighbours,
       x / boardSize,
       y / boardSize,
-      { radius: 24 / boardSize },
+      { radius: 24 / boardSize, curveControls },
     );
     if (target) choose(target.id);
-  }, [boardSize, byId, choose, currentId, disabled, openNeighbours]);
+  }, [boardSize, byId, choose, currentId, curveControls, disabled, openNeighbours]);
 
   const selectAtPoint = React.useCallback((x: number, y: number) => {
     if (currentId) dragToPoint(x, y);
@@ -550,6 +554,20 @@ function OneLineBoard({
                   fill={closed ? theme.primary : theme.textSecondary}
                 />
               </React.Fragment>
+            );
+          }
+
+          if (edge.control) {
+            const { x, y } = edge.control;
+            return (
+              <Path
+                key={edge.id}
+                d={`M ${x1} ${y1} Q ${x * boardSize} ${y * boardSize} ${x2} ${y2}`}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={width}
+                strokeLinecap="round"
+              />
             );
           }
 

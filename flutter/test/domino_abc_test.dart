@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/abc.dart';
 import 'package:psygames_flutter/games/puzzles/domino_sums/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -144,13 +145,8 @@ void main() {
         final values = [first, second]..sort();
         final chip = keyed('tile-${values.first}-${values.last}');
         if (!tester.widget<ChoiceChip>(chip).selected) await tap(chip);
-        if (find
-            .descendant(
-              of: keyed('flip'),
-              matching: find.text('$first → $second'),
-            )
-            .evaluate()
-            .isEmpty) {
+        if (tester.widget<AuxAction>(keyed('flip')).label !=
+            '$first → $second') {
           await tap(keyed('flip'));
         }
         await tap(keyed('cell-$a'));

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f8fdff"/><stop offset="1" stop-color="#b0d7f8"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff4c8"/><stop offset="1" stop-color="#ffc75d"/></linearGradient>
+  </defs>
+  <rect width="384" height="384" fill="url(#paper)"/>
+  <rect x="25" y="72" width="336" height="256" rx="24" fill="#5285b5" opacity=".22"/>
+  <rect x="18" y="61" width="348" height="252" rx="24" fill="#f1faff" stroke="#5684ad" stroke-width="5"/>
+  <rect x="42" y="97" width="300" height="180" fill="#e5f4ff" stroke="#7ca5c6" stroke-width="2"/>
+  <path d="M102 97v180m60-180v180m60-180v180m60-180v180M42 157h300M42 217h300" stroke="#a2c4df" stroke-width="1.5"/>
+  <path d="M162 97h60v60h60v60h-60v60h-60v-60h-60v-60h60Z" fill="url(#gold)" stroke="#c18730" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M162 157h60v60h-60Z" fill="none" stroke="#ce9d52" stroke-width="1.4"/>
+  <g fill="#173e60" font-family="Arial, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">
+    <text x="72" y="135">К</text><text x="132" y="135">А</text><text x="192" y="135">Т</text><text x="252" y="135">Г</text><text x="312" y="135">И</text>
+    <text x="72" y="195">А</text><text x="132" y="195">Л</text><text x="192" y="195">Е</text><text x="252" y="195">П</text><text x="312" y="195">Н</text>
+    <text x="72" y="255">Н</text><text x="132" y="255">О</text><text x="192" y="255">М</text><text x="252" y="255">С</text><text x="312" y="255">Т</text>
+  </g>
+</svg>

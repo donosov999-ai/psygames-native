@@ -3,9 +3,52 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import 'logic_model.dart';
 import 'logic_pieces.dart';
+
+class _RoadTile extends CustomPainter {
+  const _RoadTile(this.colors, this.arms);
+
+  final GameColors colors;
+  final List<Offset> arms;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stamp = size.shortestSide;
+    final width = stamp * .34;
+    final center = size.center(Offset.zero);
+    final asphalt = Color.lerp(colors.onCell, colors.cell, .26)!;
+    final paint = Paint()
+      ..color = asphalt
+      ..strokeWidth = width;
+    canvas.drawCircle(center, width / 2, paint);
+    for (final d in arms) {
+      final length = (d.dx == 0 ? size.height : size.width) / 2;
+      canvas.drawLine(center, center + d * (length + .5), paint);
+    }
+    if (arms.isEmpty) {
+      canvas.drawCircle(center, width * .17, Paint()..color = colors.cell);
+    }
+    final stripe = Paint()
+      ..color = colors.cell
+      ..strokeWidth = stamp * .024;
+    for (final d in arms) {
+      canvas.drawLine(
+        center + d * (stamp * .20),
+        center + d * (stamp * .37),
+        stripe,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RoadTile old) =>
+      old.colors != colors ||
+      old.arms.length != arms.length ||
+      !arms.every(old.arms.contains);
+}
 
 String logicSymbol(LogicSymbols symbols, int value) {
   if (value == unentered) return '';
@@ -30,6 +73,7 @@ class LogicBoardView extends StatelessWidget {
     this.showMistakes = false,
     this.draft,
     this.pencilDraft = false,
+    this.streetMap = false,
   });
 
   final LogicPuzzle puzzle;
@@ -38,11 +82,12 @@ class LogicBoardView extends StatelessWidget {
   final ValueChanged<int> onTap;
   final bool showMistakes, pencilDraft;
   final int? draft;
+  final bool streetMap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final roles = GameColors.of(context);
+    final roles = GamePlaySurface.boardOf(context);
     final pieces = puzzle is MagicPiecesPuzzle
         ? puzzle as MagicPiecesPuzzle
         : null;
@@ -78,33 +123,55 @@ class LogicBoardView extends StatelessWidget {
           child: SizedBox(
             width: width * unit,
             height: height * unit,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (var i = 0; i < layout.cells.length; i++)
-                  _tile(
-                    i: i,
-                    layout: layout,
-                    center: local(centers[i]),
-                    unit: unit,
-                    scheme: scheme,
-                    roles: roles,
-                    regions: regionFor,
-                    badge: badges[i],
-                    pieces: pieces,
-                  ),
-                for (final clue in puzzle.clues)
-                  if (clue.kind == LogicClueKind.gap ||
-                      (!layout.hex && clue.kind == LogicClueKind.edge))
-                    _clue(clue, centers, local, unit, scheme),
-                for (final entry in hexClues.entries)
-                  _hexClueTile(
-                    entry.value,
-                    local(_point(entry.key, true)),
-                    unit,
-                    scheme,
-                  ),
-              ],
+            child: DecoratedBox(
+              decoration: pieces == null
+                  ? const BoxDecoration()
+                  : BoxDecoration(
+                      borderRadius: BorderRadius.circular(unit * .65),
+                      gradient: RadialGradient(
+                        radius: .88,
+                        colors: [
+                          Color.lerp(
+                            roles.cellAlt,
+                            MagicPuzzlePalette.gem(0),
+                            .24,
+                          )!,
+                          Color.lerp(
+                            roles.cell,
+                            MagicPuzzlePalette.gem(1),
+                            .09,
+                          )!,
+                        ],
+                      ),
+                    ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  for (var i = 0; i < layout.cells.length; i++)
+                    _tile(
+                      i: i,
+                      layout: layout,
+                      center: local(centers[i]),
+                      unit: unit,
+                      scheme: scheme,
+                      roles: roles,
+                      regions: regionFor,
+                      badge: badges[i],
+                      pieces: pieces,
+                    ),
+                  for (final clue in puzzle.clues)
+                    if (clue.kind == LogicClueKind.gap ||
+                        (!layout.hex && clue.kind == LogicClueKind.edge))
+                      _clue(clue, centers, local, unit, scheme),
+                  for (final entry in hexClues.entries)
+                    _hexClueTile(
+                      entry.value,
+                      local(_point(entry.key, true)),
+                      unit,
+                      scheme,
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -136,7 +203,18 @@ class LogicBoardView extends StatelessWidget {
         (puzzle.symbols == LogicSymbols.land && value == 0) ||
         (puzzle.symbols == LogicSymbols.clouds && value == 1);
     final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
+    final land = puzzle.symbols == LogicSymbols.land;
+    final sky = puzzle.symbols == LogicSymbols.clouds;
     final region = ribbon ? value : regions[i];
+    final gemKind = pieces == null
+        ? null
+        : value == unentered
+        ? 0
+        : value;
+    final gemStroke = gemKind == null
+        ? null
+        : MagicPuzzlePalette.stroke(roles, gemKind);
+    final planted = pieces != null && value != unentered;
     final conflict =
         pending == null &&
         value != unentered &&
@@ -144,22 +222,36 @@ class LogicBoardView extends StatelessWidget {
             ? value != puzzle.solution[index]
             : pieces != null && puzzle.conflicts(index, values));
     final color = conflict
-        ? scheme.errorContainer
+        ? roles.wrongFill
+        : gemKind != null
+        ? MagicPuzzlePalette.fill(roles, gemKind, placed: planted)
+        : streetMap && land
+        ? Color.lerp(
+            roles.cell,
+            value == 0 ? roles.reward : roles.correct,
+            value == unentered ? .09 : .23,
+          )!
+        : sky
+        ? Color.lerp(roles.cell, roles.link, shaded ? .33 : .08)!
         : shaded
-        ? scheme.inverseSurface
+        ? (land ? roles.link : scheme.inverseSurface)
+        : land && value == 1
+        ? Color.lerp(roles.cell, roles.correct, .22)!
         : region != null
         ? [
             roles.cell,
-            scheme.secondaryContainer,
-            scheme.tertiaryContainer,
+            Color.lerp(roles.cell, roles.link, .22)!,
+            Color.lerp(roles.cell, roles.highlight, .32)!,
           ][region % 3]
         : fixed
-        ? scheme.surfaceContainerHighest
+        ? roles.cellAlt
         : roles.cell;
     final ink = pending != null
         ? scheme.onSurfaceVariant
         : conflict
-        ? scheme.onErrorContainer
+        ? roles.wrongInk
+        : gemKind != null
+        ? roles.onCell
         : shaded
         ? scheme.onInverseSurface
         : fixed
@@ -175,6 +267,7 @@ class LogicBoardView extends StatelessWidget {
           regions,
           ribbon,
           roles,
+          gemStroke: gemStroke,
         ),
     ];
     final markText = marks.isEmpty || value != unentered
@@ -185,7 +278,9 @@ class LogicBoardView extends StatelessWidget {
                 logicSymbol(puzzle.symbols, digit),
           ].join(' ');
     final tileSize = Size(unit, layout.hex ? unit * 1.15 : unit);
-    final textValue = badge != null && number.isNotEmpty
+    final textValue = streetMap && value != unentered
+        ? [?badge, L.t(value == 0 ? 'diogenHouse' : 'diogenRoad')].join(', ')
+        : badge != null && number.isNotEmpty
         ? '$badge, $number'
         : badge ?? (number.isEmpty ? L.t('puzzleSecondEmpty') : number);
     final cell = Semantics(
@@ -203,6 +298,16 @@ class LogicBoardView extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: color,
+            gradient: gemKind == null || conflict
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      color,
+                      Color.lerp(color, roles.cell, planted ? .32 : .20)!,
+                    ],
+                  ),
             border: layout.hex
                 ? null
                 : Border(
@@ -214,6 +319,37 @@ class LogicBoardView extends StatelessWidget {
           ),
           child: Stack(
             children: [
+              if (streetMap && value == 1)
+                Positioned.fill(
+                  child: CustomPaint(
+                    key: ValueKey('diogen-street-road-$i'),
+                    painter: _RoadTile(roles, [
+                      for (final direction in offsets)
+                        if (layout.index[(
+                              x: p.x + direction.x,
+                              y: p.y + direction.y,
+                            )]
+                            case final index? when values[index] == 1)
+                          Offset(
+                            direction.x.toDouble(),
+                            direction.y.toDouble(),
+                          ),
+                    ]),
+                  ),
+                ),
+              if (pieces != null &&
+                  i % pieces.shape.length == 4 &&
+                  value == unentered &&
+                  number.isEmpty)
+                Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: unit * .55,
+                      color: gemStroke?.withValues(alpha: .68),
+                    ),
+                  ),
+                ),
               if (badge != null)
                 Positioned(
                   left: unit * .08,
@@ -221,55 +357,102 @@ class LogicBoardView extends StatelessWidget {
                   width: unit * .46,
                   height: unit * .30,
                   child: ExcludeSemantics(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topLeft,
-                      child: Text(
-                        badge,
-                        style: TextStyle(
-                          fontSize: math.max(8, unit * .27),
-                          fontWeight: FontWeight.w800,
-                          color: shaded ? ink : scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.only(top: badge == null ? 0 : unit * .21),
-                  child: ExcludeSemantics(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: unit * .10),
+                    child: DecoratedBox(
+                      decoration: streetMap
+                          ? BoxDecoration(
+                              color: roles.cell,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: roles.boardLine),
+                            )
+                          : const BoxDecoration(),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
+                        alignment: streetMap
+                            ? Alignment.center
+                            : Alignment.topLeft,
                         child: Text(
-                          shaded && !conflict
-                              ? ''
-                              : (number.isEmpty ? markText : number),
-                          textAlign: TextAlign.center,
+                          badge,
                           style: TextStyle(
-                            fontSize:
-                                unit *
-                                (markText.isNotEmpty ||
-                                        (pending != null && pencilDraft)
-                                    ? .21
-                                    : .48),
-                            color: ink,
-                            fontStyle: pending == null
-                                ? null
-                                : FontStyle.italic,
-                            fontWeight: fixed
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            height: 1,
+                            fontSize: math.max(8, unit * .27),
+                            fontWeight: FontWeight.w800,
+                            color: streetMap
+                                ? roles.onCell
+                                : shaded
+                                ? ink
+                                : scheme.onSurface,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              if (streetMap && value == 0)
+                Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      key: ValueKey('diogen-street-house-$i'),
+                      Icons.home_rounded,
+                      size: unit * .68,
+                      color: conflict
+                          ? roles.wrongInk
+                          : StonePuzzlePalette.pitEdge,
+                    ),
+                  ),
+                )
+              else if (streetMap && value == 1)
+                const SizedBox.shrink()
+              else if (sky && value != unentered)
+                Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      shaded ? Icons.cloud_rounded : Icons.wb_sunny_outlined,
+                      size: unit * (shaded ? .75 : .38),
+                      color: conflict
+                          ? roles.wrongInk
+                          : shaded
+                          ? roles.onCell
+                          : roles.notesInk,
+                    ),
+                  ),
+                )
+              else
+                Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: badge == null ? 0 : unit * .21,
+                    ),
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: unit * .10),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            shaded && !conflict
+                                ? ''
+                                : (number.isEmpty ? markText : number),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize:
+                                  unit *
+                                  (markText.isNotEmpty ||
+                                          (pending != null && pencilDraft)
+                                      ? .21
+                                      : .48),
+                              color: ink,
+                              fontStyle: pending == null
+                                  ? null
+                                  : FontStyle.italic,
+                              fontWeight: fixed
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (active || conflict)
                 Positioned.fill(
                   child: IgnorePointer(
@@ -282,7 +465,9 @@ class LogicBoardView extends StatelessWidget {
                         : DecoratedBox(
                             decoration: BoxDecoration(
                               border: Border.all(
-                                color: conflict ? scheme.error : roles.selected,
+                                color: conflict
+                                    ? scheme.error
+                                    : gemStroke ?? roles.selected,
                                 width: 2,
                               ),
                             ),
@@ -319,8 +504,9 @@ class LogicBoardView extends StatelessWidget {
     int? region,
     Map<int, int> regions,
     bool ribbon,
-    GameColors roles,
-  ) {
+    GameColors roles, {
+    Color? gemStroke,
+  }) {
     final peer = neighbor == null
         ? null
         : ribbon
@@ -330,7 +516,9 @@ class LogicBoardView extends StatelessWidget {
     final outline = neighbor == null || (region != null && !same);
     return BorderSide(
       width: outline ? 1.35 : .65,
-      color: outline ? roles.boardLineStrong : roles.boardLine,
+      color: outline
+          ? gemStroke ?? roles.boardLineStrong
+          : gemStroke?.withValues(alpha: .43) ?? roles.boardLine,
     );
   }
 

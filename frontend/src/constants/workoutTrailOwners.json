@@ -1,0 +1,1102 @@
+{
+ "/games/abc-diagonal": [
+  "/games/sudoku",
+  "/games/abc-diagonal"
+ ],
+ "/games/abc-hexagon": [
+  "/games/sudoku",
+  "/games/abc-hexagon"
+ ],
+ "/games/abc-second": [
+  "/games/sudoku",
+  "/games/abc-second"
+ ],
+ "/games/anagrams": [
+  "languages_hub_trail",
+  "/games/anagrams"
+ ],
+ "/games/animal-queue": [
+  "sorting_hub_trail",
+  "/games/animal-queue"
+ ],
+ "/games/ant": [
+  "attention_trail",
+  "/games/flanker"
+ ],
+ "/games/arrow-clearance": [
+  "spatial_rotation_trail",
+  "/games/arrow-clearance"
+ ],
+ "/games/ball-sort": [
+  "sorting_hub_trail",
+  "/games/ball-sort"
+ ],
+ "/games/bart": [
+  "attention_trail",
+  "/games/prl"
+ ],
+ "/games/block-puzzles": [
+  "sorting_hub_trail",
+  "/games/block-puzzles"
+ ],
+ "/games/block-puzzles?mode=challenge": [
+  "sorting_hub_trail",
+  "/games/block-puzzles"
+ ],
+ "/games/block-puzzles?mode=daily": [
+  "sorting_hub_trail",
+  "/games/block-puzzles"
+ ],
+ "/games/block-puzzles?mode=rotate": [
+  "sorting_hub_trail",
+  "/games/block-puzzles"
+ ],
+ "/games/block-puzzles?mode=squares": [
+  "sorting_hub_trail",
+  "/games/block-puzzles"
+ ],
+ "/games/block-puzzles?mode=wide": [
+  "sorting_hub_trail",
+  "/games/block-puzzles"
+ ],
+ "/games/breathing": [
+  "relaxation_trail",
+  "/games/breathing"
+ ],
+ "/games/broken-calculator": [
+  "counting_hub_trail",
+  "/games/broken-calculator"
+ ],
+ "/games/broken-calculator?mode=segment-multiplication": [
+  "counting_hub_trail",
+  "/games/broken-calculator"
+ ],
+ "/games/cake-place": [
+  "sorting_hub_trail",
+  "/games/cake-place"
+ ],
+ "/games/cake-sort": [
+  "sorting_hub_trail",
+  "/games/cake-sort"
+ ],
+ "/games/card-layout": [
+  "sorting_hub_trail",
+  "/games/card-layout"
+ ],
+ "/games/card-layout?mode=neighbors": [
+  "sorting_hub_trail",
+  "/games/card-layout?mode=neighbors"
+ ],
+ "/games/card-layout?mode=poker": [
+  "sorting_hub_trail",
+  "/games/card-layout?mode=poker"
+ ],
+ "/games/card-layout?mode=snake": [
+  "sorting_hub_trail",
+  "/games/card-layout?mode=snake"
+ ],
+ "/games/card-solitaire": [
+  "sorting_hub_trail",
+  "/games/card-solitaire"
+ ],
+ "/games/card-solitaire?mode=freecell": [
+  "sorting_hub_trail",
+  "/games/card-solitaire"
+ ],
+ "/games/cats": [
+  "/games/sudoku",
+  "/games/cats"
+ ],
+ "/games/chess-blind": [
+  "chess_hub_trail",
+  "/games/chess-blind"
+ ],
+ "/games/chinese-tones": [
+  "hearing_trail",
+  "/games/chinese-tones"
+ ],
+ "/games/choice-rt": [
+  "attention_trail",
+  "/games/flanker"
+ ],
+ "/games/cloze": [
+  "languages_hub_trail",
+  "/games/cloze"
+ ],
+ "/games/colored-mines": [
+  "counting_hub_trail",
+  "/games/puzzles?mode=Mines"
+ ],
+ "/games/corsi": [
+  "span_grid_trail",
+  "/games/memory-matrix"
+ ],
+ "/games/counter": [
+  "counting_hub_trail",
+  "/games/counter"
+ ],
+ "/games/counter?mode=growth-grid": [
+  "counting_hub_trail",
+  "/games/counter"
+ ],
+ "/games/counter?mode=mixed": [
+  "counting_hub_trail",
+  "/games/counter?mode=mixed"
+ ],
+ "/games/counter?mode=number-groups-hex": [
+  "counting_hub_trail",
+  "/games/counter"
+ ],
+ "/games/counter?mode=number-groups-polygons": [
+  "counting_hub_trail",
+  "/games/counter"
+ ],
+ "/games/counter?mode=number-star": [
+  "counting_hub_trail",
+  "/games/counter"
+ ],
+ "/games/counter?mode=shooting-gallery": [
+  "counting_hub_trail",
+  "/games/counter"
+ ],
+ "/games/counting-circles": [
+  "/games/sudoku",
+  "/games/counting-circles"
+ ],
+ "/games/cpt": [
+  "attention_trail",
+  "/games/cpt"
+ ],
+ "/games/cube-face-route": [
+  "spatial_rotation_trail",
+  "/games/cube-face-route"
+ ],
+ "/games/cube-marked-route": [
+  "spatial_rotation_trail",
+  "/games/cube-marked-route"
+ ],
+ "/games/dictation": [
+  "hearing_trail",
+  "/games/dictation"
+ ],
+ "/games/digit-span": [
+  "span_grid_trail",
+  "/games/digit-span"
+ ],
+ "/games/dots-connect": [
+  "spatial_rotation_trail",
+  "/games/dots-connect"
+ ],
+ "/games/dots-connect?mode=block-fill": [
+  "spatial_rotation_trail",
+  "/games/dots-connect?mode=block-fill"
+ ],
+ "/games/dots-connect?mode=multi-fill": [
+  "spatial_rotation_trail",
+  "/games/dots-connect?mode=multi-fill"
+ ],
+ "/games/exact-differences": [
+  "/games/sudoku",
+  "/games/exact-differences"
+ ],
+ "/games/eye-gym": [
+  "relaxation_trail",
+  "/games/eye-gym"
+ ],
+ "/games/faces-names": [
+  "mnemonics_trail",
+  "/games/faces-names"
+ ],
+ "/games/falling-blocks": [
+  "sorting_hub_trail",
+  "/games/falling-blocks"
+ ],
+ "/games/falling-blocks?mode=fruit": [
+  "sorting_hub_trail",
+  "/games/falling-blocks"
+ ],
+ "/games/falling-blocks?mode=sand": [
+  "sorting_hub_trail",
+  "/games/falling-blocks"
+ ],
+ "/games/figure-differences": [
+  "/games/sudoku",
+  "/games/figure-differences"
+ ],
+ "/games/find-differences": [
+  "search_hub_trail",
+  "/games/find-differences"
+ ],
+ "/games/find-move": [
+  "chess_hub_trail",
+  "/games/find-move"
+ ],
+ "/games/find-move?mode=chess-diogen-044": [
+  "chess_hub_trail",
+  "/games/find-move"
+ ],
+ "/games/find-move?mode=chess-diogen-044-challenge": [
+  "chess_hub_trail",
+  "/games/find-move"
+ ],
+ "/games/flanker": [
+  "attention_trail",
+  "/games/flanker"
+ ],
+ "/games/flip-switch-panel": [
+  "spatial_rotation_trail",
+  "/games/flip-switch-panel"
+ ],
+ "/games/go-no-go": [
+  "attention_trail",
+  "/games/inhibition"
+ ],
+ "/games/goods-sort": [
+  "sorting_hub_trail",
+  "/games/goods-sort"
+ ],
+ "/games/goods-sort-daily": [
+  "sorting_hub_trail",
+  "/games/goods-sort"
+ ],
+ "/games/goods-sort-workshop": [
+  "sorting_hub_trail",
+  "/games/goods-sort"
+ ],
+ "/games/grid-ribbons": [
+  "/games/sudoku",
+  "/games/grid-ribbons"
+ ],
+ "/games/hanoi": [
+  "sorting_hub_trail",
+  "/games/hanoi"
+ ],
+ "/games/hex-kakuro": [
+  "/games/sudoku",
+  "/games/hex-kakuro"
+ ],
+ "/games/hidden-character": [
+  "search_hub_trail",
+  "/games/hidden-character"
+ ],
+ "/games/honeycomb-differences": [
+  "/games/sudoku",
+  "/games/honeycomb-differences"
+ ],
+ "/games/inhibition": [
+  "attention_trail",
+  "/games/inhibition"
+ ],
+ "/games/iowa": [
+  "attention_trail",
+  "/games/prl"
+ ],
+ "/games/kids-find": [
+  "search_hub_trail",
+  "/games/kids-find"
+ ],
+ "/games/kids-sort": [
+  "sorting_hub_trail",
+  "/games/kids-sort"
+ ],
+ "/games/knights-queens": [
+  "chess_hub_trail",
+  "/games/knights-queens"
+ ],
+ "/games/knights-queens?mode=chess-diogen-018": [
+  "chess_hub_trail",
+  "/games/knights-queens"
+ ],
+ "/games/knights-queens?mode=chess-diogen-071": [
+  "chess_hub_trail",
+  "/games/knights-queens"
+ ],
+ "/games/letter-kakuro": [
+  "/games/sudoku",
+  "/games/letter-kakuro"
+ ],
+ "/games/lexical-decision": [
+  "languages_hub_trail",
+  "/games/lexical-decision"
+ ],
+ "/games/listening-span": [
+  "span_grid_trail",
+  "/games/listening-span"
+ ],
+ "/games/logical-fleet": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/mahjong": [
+  "search_hub_trail",
+  "/games/mahjong"
+ ],
+ "/games/matchstick-math": [
+  "counting_hub_trail",
+  "/games/matchstick-math"
+ ],
+ "/games/matchstick-math?mode=roman": [
+  "counting_hub_trail",
+  "/games/matchstick-math?mode=roman"
+ ],
+ "/games/math-slider": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=approximate-pi": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=arithmetic-grid": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=arithmetic-target": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=bracket-extrema": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=equal-expression-strips": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=expression-strips": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=optic-glasses": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=paired-expressions": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-slider?mode=prime-combinations": [
+  "counting_hub_trail",
+  "/games/math-slider"
+ ],
+ "/games/math-sprint": [
+  "counting_hub_trail",
+  "/games/math-sprint"
+ ],
+ "/games/memory-matrix": [
+  "span_grid_trail",
+  "/games/memory-matrix"
+ ],
+ "/games/memory-palace": [
+  "mnemonics_trail",
+  "/games/memory-palace"
+ ],
+ "/games/mental-rotation": [
+  "spatial_rotation_trail",
+  "/games/mental-rotation"
+ ],
+ "/games/mnemonics": [
+  "span_grid_trail",
+  "/games/mnemonics"
+ ],
+ "/games/mobile-balance": [
+  "counting_hub_trail",
+  "/games/mobile-balance"
+ ],
+ "/games/monster-traits": [
+  "search_hub_trail",
+  "/games/monster-traits"
+ ],
+ "/games/monster-traits?mode=missing": [
+  "search_hub_trail",
+  "/games/monster-traits"
+ ],
+ "/games/n-back": [
+  "span_grid_trail",
+  "/games/n-back"
+ ],
+ "/games/navigator": [
+  "spatial_rotation_trail",
+  "/games/navigator"
+ ],
+ "/games/navigator-column-maze": [
+  "spatial_rotation_trail",
+  "/games/navigator-column-maze"
+ ],
+ "/games/navigator-dice-route": [
+  "spatial_rotation_trail",
+  "/games/navigator-dice-route"
+ ],
+ "/games/navigator-hex-cycle": [
+  "spatial_rotation_trail",
+  "/games/navigator-hex-cycle"
+ ],
+ "/games/navigator-hex-rally": [
+  "spatial_rotation_trail",
+  "/games/navigator-hex-rally"
+ ],
+ "/games/navigator-jump-sums": [
+  "spatial_rotation_trail",
+  "/games/navigator-jump-sums"
+ ],
+ "/games/navigator-stone-route": [
+  "spatial_rotation_trail",
+  "/games/navigator-stone-route"
+ ],
+ "/games/number-bonds": [
+  "counting_hub_trail",
+  "/games/number-bonds"
+ ],
+ "/games/number-chains": [
+  "sorting_hub_trail",
+  "/games/number-chains"
+ ],
+ "/games/number-chains?mode=easy": [
+  "sorting_hub_trail",
+  "/games/number-chains"
+ ],
+ "/games/number-chains?mode=hard": [
+  "sorting_hub_trail",
+  "/games/number-chains"
+ ],
+ "/games/number-slide": [
+  "sorting_hub_trail",
+  "/games/number-slide"
+ ],
+ "/games/number-slide?mode=easy": [
+  "sorting_hub_trail",
+  "/games/number-slide"
+ ],
+ "/games/number-slide?mode=hard": [
+  "sorting_hub_trail",
+  "/games/number-slide"
+ ],
+ "/games/number-triplets": [
+  "counting_hub_trail",
+  "/games/number-triplets"
+ ],
+ "/games/nurikabe": [
+  "/games/sudoku",
+  "/games/nurikabe"
+ ],
+ "/games/nut-sort": [
+  "sorting_hub_trail",
+  "/games/nut-sort"
+ ],
+ "/games/object-tracker": [
+  "search_hub_trail",
+  "/games/object-tracker"
+ ],
+ "/games/one-line": [
+  "spatial_rotation_trail",
+  "/games/one-line"
+ ],
+ "/games/ospan": [
+  "span_grid_trail",
+  "/games/ospan"
+ ],
+ "/games/pattern": [
+  "counting_hub_trail",
+  "/games/pattern"
+ ],
+ "/games/pattern?mode=increasing-walk": [
+  "counting_hub_trail",
+  "/games/pattern"
+ ],
+ "/games/pause": [
+  "relaxation_trail",
+  "/games/pause"
+ ],
+ "/games/pentomino": [
+  "sorting_hub_trail",
+  "/games/pentomino"
+ ],
+ "/games/pentomino?mode=alphabet": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=alphabet"
+ ],
+ "/games/pentomino?mode=diogen": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=diogen"
+ ],
+ "/games/pentomino?mode=drop": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=drop"
+ ],
+ "/games/pentomino?mode=halves": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=halves"
+ ],
+ "/games/pentomino?mode=letters": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=letters"
+ ],
+ "/games/pentomino?mode=packing": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=packing"
+ ],
+ "/games/pentomino?mode=rhombi": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=rhombi"
+ ],
+ "/games/pentomino?mode=sieve": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=sieve"
+ ],
+ "/games/pentomino?mode=snake": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=snake"
+ ],
+ "/games/pentomino?mode=sums": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=sums"
+ ],
+ "/games/phoneme-pairs": [
+  "hearing_trail",
+  "/games/phoneme-pairs"
+ ],
+ "/games/phonemic-fluency": [
+  "languages_hub_trail",
+  "/games/phonemic-fluency"
+ ],
+ "/games/picture-pairs": [
+  "span_grid_trail",
+  "/games/picture-pairs"
+ ],
+ "/games/pizza-sort": [
+  "sorting_hub_trail",
+  "/games/pizza-sort"
+ ],
+ "/games/posner": [
+  "attention_trail",
+  "/games/posner"
+ ],
+ "/games/prl": [
+  "attention_trail",
+  "/games/prl"
+ ],
+ "/games/product-search": [
+  "/games/sudoku",
+  "/games/product-search"
+ ],
+ "/games/program-robot": [
+  "spatial_rotation_trail",
+  "/games/program-robot"
+ ],
+ "/games/proofreading": [
+  "search_hub_trail",
+  "/games/proofreading"
+ ],
+ "/games/pseudoword-echo": [
+  "hearing_trail",
+  "/games/pseudoword-echo"
+ ],
+ "/games/puzzles?mode=Black%20Box": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Black%20Box"
+ ],
+ "/games/puzzles?mode=Bridges": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Bridges"
+ ],
+ "/games/puzzles?mode=Cube": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Cube"
+ ],
+ "/games/puzzles?mode=Dominosa": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/puzzles?mode=Dominosa&variant=domino-abc": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/puzzles?mode=Dominosa&variant=domino-balance": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/puzzles?mode=Dominosa&variant=domino-equations": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/puzzles?mode=Dominosa&variant=domino-loop": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/puzzles?mode=Dominosa&variant=domino-sums": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/puzzles?mode=Fifteen": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Fifteen"
+ ],
+ "/games/puzzles?mode=Filling": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Filling"
+ ],
+ "/games/puzzles?mode=Flip": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Flip"
+ ],
+ "/games/puzzles?mode=Flood": [
+  "sorting_hub_trail",
+  "/games/puzzles?mode=Flood"
+ ],
+ "/games/puzzles?mode=Galaxies": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Galaxies"
+ ],
+ "/games/puzzles?mode=Guess": [
+  "counting_hub_trail",
+  "/games/puzzles?mode=Guess"
+ ],
+ "/games/puzzles?mode=Inertia": [
+  "chess_hub_trail",
+  "/games/puzzles?mode=Inertia"
+ ],
+ "/games/puzzles?mode=Keen": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Keen"
+ ],
+ "/games/puzzles?mode=Light%20Up": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Light%20Up"
+ ],
+ "/games/puzzles?mode=Loopy": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Loopy"
+ ],
+ "/games/puzzles?mode=Magnets": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Magnets"
+ ],
+ "/games/puzzles?mode=Map": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Map"
+ ],
+ "/games/puzzles?mode=Map&variant=inland-map": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Map"
+ ],
+ "/games/puzzles?mode=Map&variant=map-boundaries": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Map"
+ ],
+ "/games/puzzles?mode=Mines": [
+  "counting_hub_trail",
+  "/games/puzzles?mode=Mines"
+ ],
+ "/games/puzzles?mode=Mines&variant=hex-mine-loop": [
+  "counting_hub_trail",
+  "/games/puzzles?mode=Mines"
+ ],
+ "/games/puzzles?mode=Mines&variant=magic-mines": [
+  "counting_hub_trail",
+  "/games/puzzles?mode=Mines"
+ ],
+ "/games/puzzles?mode=Mines&variant=number-neighbors": [
+  "counting_hub_trail",
+  "/games/puzzles?mode=Mines"
+ ],
+ "/games/puzzles?mode=Mosaic": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Mosaic"
+ ],
+ "/games/puzzles?mode=Net": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Net"
+ ],
+ "/games/puzzles?mode=Netslide": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Netslide"
+ ],
+ "/games/puzzles?mode=Palisade": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Palisade"
+ ],
+ "/games/puzzles?mode=Pattern": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Pattern"
+ ],
+ "/games/puzzles?mode=Pearl": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Pearl"
+ ],
+ "/games/puzzles?mode=Pegs": [
+  "chess_hub_trail",
+  "/games/puzzles?mode=Pegs"
+ ],
+ "/games/puzzles?mode=Range": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Range"
+ ],
+ "/games/puzzles?mode=Rectangles": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Rectangles"
+ ],
+ "/games/puzzles?mode=Same%20Game": [
+  "sorting_hub_trail",
+  "/games/puzzles?mode=Same%20Game"
+ ],
+ "/games/puzzles?mode=Signpost": [
+  "chess_hub_trail",
+  "/games/puzzles?mode=Signpost"
+ ],
+ "/games/puzzles?mode=Signpost&variant=chess-diogen-111": [
+  "chess_hub_trail",
+  "/games/puzzles?mode=Signpost"
+ ],
+ "/games/puzzles?mode=Singles": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Singles"
+ ],
+ "/games/puzzles?mode=Sixteen": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Sixteen"
+ ],
+ "/games/puzzles?mode=Slant": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Slant"
+ ],
+ "/games/puzzles?mode=Slide": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Slide"
+ ],
+ "/games/puzzles?mode=Sokoban": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Sokoban"
+ ],
+ "/games/puzzles?mode=Solo": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Solo"
+ ],
+ "/games/puzzles?mode=Tents": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Tents"
+ ],
+ "/games/puzzles?mode=Towers": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Towers"
+ ],
+ "/games/puzzles?mode=Train%20Tracks": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Train%20Tracks"
+ ],
+ "/games/puzzles?mode=Twiddle": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Twiddle"
+ ],
+ "/games/puzzles?mode=Undead": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Undead"
+ ],
+ "/games/puzzles?mode=Unequal": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Unequal"
+ ],
+ "/games/puzzles?mode=Unruly": [
+  "/games/sudoku",
+  "/games/puzzles?mode=Unruly"
+ ],
+ "/games/puzzles?mode=Untangle": [
+  "spatial_rotation_trail",
+  "/games/puzzles?mode=Untangle"
+ ],
+ "/games/rain-clouds": [
+  "/games/sudoku",
+  "/games/rain-clouds"
+ ],
+ "/games/reading-span": [
+  "span_grid_trail",
+  "/games/reading-span"
+ ],
+ "/games/rhythm-pitch": [
+  "hearing_trail",
+  "/games/rhythm-pitch"
+ ],
+ "/games/rmet": [
+  "mnemonics_trail",
+  "/games/rmet"
+ ],
+ "/games/roll-and-bank": [
+  "attention_trail",
+  "/games/roll-and-bank"
+ ],
+ "/games/rolling-maze": [
+  "spatial_rotation_trail",
+  "/games/rolling-maze"
+ ],
+ "/games/scholars-mate": [
+  "chess_hub_trail",
+  "/games/scholars-mate"
+ ],
+ "/games/schulte": [
+  "search_hub_trail",
+  "/games/schulte"
+ ],
+ "/games/sdmt": [
+  "search_hub_trail",
+  "/games/sdmt"
+ ],
+ "/games/semantic-sort": [
+  "languages_hub_trail",
+  "/games/semantic-sort"
+ ],
+ "/games/set-game": [
+  "search_hub_trail",
+  "/games/set-game"
+ ],
+ "/games/simon": [
+  "attention_trail",
+  "/games/flanker"
+ ],
+ "/games/solitaire-chess": [
+  "chess_hub_trail",
+  "/games/solitaire-chess"
+ ],
+ "/games/spatial-arrow-loop": [
+  "spatial_rotation_trail",
+  "/games/spatial-arrow-loop"
+ ],
+ "/games/spatial-city-wall": [
+  "spatial_rotation_trail",
+  "/games/spatial-city-wall"
+ ],
+ "/games/spatial-counted-loop": [
+  "spatial_rotation_trail",
+  "/games/spatial-counted-loop"
+ ],
+ "/games/spatial-cube-number-loop": [
+  "spatial_rotation_trail",
+  "/games/spatial-cube-number-loop"
+ ],
+ "/games/spatial-cuboid-snakes": [
+  "spatial_rotation_trail",
+  "/games/spatial-cuboid-snakes"
+ ],
+ "/games/spatial-digit-reassembly": [
+  "spatial_rotation_trail",
+  "/games/spatial-digit-reassembly"
+ ],
+ "/games/spatial-fewest-cuts": [
+  "spatial_rotation_trail",
+  "/games/spatial-fewest-cuts"
+ ],
+ "/games/spatial-hex-arrows": [
+  "spatial_rotation_trail",
+  "/games/spatial-hex-arrows"
+ ],
+ "/games/spatial-hex-reassembly": [
+  "spatial_rotation_trail",
+  "/games/spatial-hex-reassembly"
+ ],
+ "/games/spatial-hidden-snake": [
+  "spatial_rotation_trail",
+  "/games/spatial-hidden-snake"
+ ],
+ "/games/spatial-honeycomb-loops": [
+  "spatial_rotation_trail",
+  "/games/spatial-honeycomb-loops"
+ ],
+ "/games/spatial-keypad-swap": [
+  "spatial_rotation_trail",
+  "/games/spatial-keypad-swap"
+ ],
+ "/games/spatial-lab?mode=net": [
+  "spatial_rotation_trail",
+  "/games/spatial-lab?mode=net"
+ ],
+ "/games/spatial-lab?mode=netslide": [
+  "spatial_rotation_trail",
+  "/games/spatial-lab?mode=netslide"
+ ],
+ "/games/spatial-lab?mode=sixteen": [
+  "spatial_rotation_trail",
+  "/games/spatial-lab?mode=sixteen"
+ ],
+ "/games/spatial-lab?mode=twiddle": [
+  "spatial_rotation_trail",
+  "/games/spatial-lab?mode=twiddle"
+ ],
+ "/games/spatial-marked-hex-loop": [
+  "spatial_rotation_trail",
+  "/games/spatial-marked-hex-loop"
+ ],
+ "/games/spatial-polygon-corners": [
+  "spatial_rotation_trail",
+  "/games/spatial-polygon-corners"
+ ],
+ "/games/spatial-prime-snakes": [
+  "spatial_rotation_trail",
+  "/games/spatial-prime-snakes"
+ ],
+ "/games/spatial-robot-loop": [
+  "spatial_rotation_trail",
+  "/games/spatial-robot-loop"
+ ],
+ "/games/spatial-section-snake": [
+  "spatial_rotation_trail",
+  "/games/spatial-section-snake"
+ ],
+ "/games/spatial-similar-cuts": [
+  "spatial_rotation_trail",
+  "/games/spatial-similar-cuts"
+ ],
+ "/games/spatial-slide-pipe": [
+  "spatial_rotation_trail",
+  "/games/spatial-slide-pipe"
+ ],
+ "/games/spatial-span": [
+  "span_grid_trail",
+  "/games/memory-matrix"
+ ],
+ "/games/spatial-striped-snake": [
+  "spatial_rotation_trail",
+  "/games/spatial-striped-snake"
+ ],
+ "/games/spatial-symmetric-line": [
+  "spatial_rotation_trail",
+  "/games/spatial-symmetric-line"
+ ],
+ "/games/spatial-ten-pieces": [
+  "spatial_rotation_trail",
+  "/games/spatial-ten-pieces"
+ ],
+ "/games/spatial-triangle-cuts": [
+  "spatial_rotation_trail",
+  "/games/spatial-triangle-cuts"
+ ],
+ "/games/spatial-unique-route": [
+  "spatial_rotation_trail",
+  "/games/spatial-unique-route"
+ ],
+ "/games/square-differences": [
+  "/games/sudoku",
+  "/games/square-differences"
+ ],
+ "/games/square-gardens": [
+  "/games/sudoku",
+  "/games/square-gardens"
+ ],
+ "/games/stop-signal": [
+  "attention_trail",
+  "/games/inhibition"
+ ],
+ "/games/story-recall": [
+  "languages_hub_trail",
+  "/games/story-recall"
+ ],
+ "/games/street-map": [
+  "/games/sudoku",
+  "/games/street-map"
+ ],
+ "/games/strip-magnets": [
+  "/games/sudoku",
+  "/games/strip-magnets"
+ ],
+ "/games/stroop": [
+  "attention_trail",
+  "/games/stroop"
+ ],
+ "/games/stroop-emotional": [
+  "attention_trail",
+  "/games/stroop"
+ ],
+ "/games/submarines": [
+  "search_hub_trail",
+  "/games/submarines"
+ ],
+ "/games/submarines?duel=bot": [
+  "search_hub_trail",
+  "/games/submarines"
+ ],
+ "/games/submarines?duel=friend": [
+  "search_hub_trail",
+  "/games/submarines"
+ ],
+ "/games/sudoku": [
+  "/games/sudoku",
+  "/games/sudoku-classic"
+ ],
+ "/games/sudoku-fractal": [
+  "/games/sudoku",
+  "/games/sudoku-fractal"
+ ],
+ "/games/sudoku-samurai": [
+  "/games/sudoku",
+  "/games/sudoku-samurai"
+ ],
+ "/games/sudoku?mode=free": [
+  "/games/sudoku",
+  "/games/sudoku?mode=free"
+ ],
+ "/games/sudoku?mode=junior": [
+  "/games/sudoku",
+  "/games/sudoku?mode=junior"
+ ],
+ "/games/sudoku?mode=killer": [
+  "/games/sudoku",
+  "/games/sudoku?mode=killer"
+ ],
+ "/games/sudoku?mode=towers": [
+  "/games/sudoku",
+  "/games/sudoku?mode=towers"
+ ],
+ "/games/sudoku?mode=unequal": [
+  "/games/sudoku",
+  "/games/sudoku?mode=unequal"
+ ],
+ "/games/switching-task": [
+  "attention_trail",
+  "/games/cpt"
+ ],
+ "/games/targets": [
+  "span_grid_trail",
+  "/games/targets"
+ ],
+ "/games/tent-pairs": [
+  "/games/sudoku",
+  "/games/tent-pairs"
+ ],
+ "/games/tower-london": [
+  "sorting_hub_trail",
+  "/games/tower-london"
+ ],
+ "/games/tower-minimax": [
+  "/games/sudoku",
+  "/games/tower-minimax"
+ ],
+ "/games/tower-product": [
+  "/games/sudoku",
+  "/games/tower-product"
+ ],
+ "/games/traffic-jam": [
+  "spatial_rotation_trail",
+  "/games/traffic-jam"
+ ],
+ "/games/trail-making": [
+  "spatial_rotation_trail",
+  "/games/trail-making"
+ ],
+ "/games/visual-search": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
+ "/games/vocab-srs": [
+  "languages_hub_trail",
+  "/games/vocab-srs"
+ ],
+ "/games/water-sort": [
+  "sorting_hub_trail",
+  "/games/water-sort"
+ ],
+ "/games/wcst": [
+  "attention_trail",
+  "/games/wcst"
+ ],
+ "/games/word-pairs": [
+  "mnemonics_trail",
+  "/games/word-pairs"
+ ]
+}

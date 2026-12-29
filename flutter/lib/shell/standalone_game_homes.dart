@@ -11,12 +11,16 @@ abstract final class StandaloneGameHomes {
   static const search = {
     '/games/visual-search',
     '/games/submarines',
+    '/games/submarines?duel=bot',
+    '/games/submarines?duel=friend',
     '/games/puzzles?mode=Map',
     '/games/puzzles?mode=Dominosa',
   };
 
   static const spatial = {
     '/games/dots-connect',
+    '/games/dots-connect?mode=block-fill',
+    '/games/dots-connect?mode=multi-fill',
     '/games/puzzles?mode=Sokoban',
     '/games/puzzles?mode=Galaxies',
     '/games/puzzles?mode=Slant',
@@ -54,13 +58,30 @@ abstract final class StandaloneGameHomes {
   };
 
   static const sorting = {
+    '/games/number-slide',
+    '/games/number-slide?mode=easy',
+    '/games/number-slide?mode=hard',
+    '/games/number-chains',
+    '/games/number-chains?mode=easy',
+    '/games/number-chains?mode=hard',
     '/games/goods-sort',
+    '/games/goods-sort-daily',
+    '/games/goods-sort-workshop',
     '/games/water-sort',
     '/games/ball-sort',
     '/games/nut-sort',
     '/games/cake-sort',
     '/games/pizza-sort',
     '/games/cake-place',
+    '/games/falling-blocks',
+    '/games/falling-blocks?mode=sand',
+    '/games/falling-blocks?mode=fruit',
+    '/games/block-puzzles',
+    '/games/block-puzzles?mode=squares',
+    '/games/block-puzzles?mode=wide',
+    '/games/block-puzzles?mode=challenge',
+    '/games/block-puzzles?mode=rotate',
+    '/games/block-puzzles?mode=daily',
     '/games/hanoi',
     '/games/tower-london',
     '/games/puzzles?mode=Flood',
@@ -68,6 +89,12 @@ abstract final class StandaloneGameHomes {
     '/games/animal-queue',
     '/games/kids-sort',
     '/games/card-solitaire',
+    '/games/card-solitaire?mode=freecell',
+  };
+
+  static const unranked = {
+    '/games/block-puzzles?mode=daily',
+    '/games/goods-sort-daily',
   };
 
   static const all = {
@@ -111,6 +138,25 @@ abstract final class StandaloneGameHomes {
     final mode = puzzleMode(route);
     if (mode != null) {
       return 'puzzles_${mode.toLowerCase().replaceAll(RegExp(r'\s+'), '_')}';
+    }
+    final variant = uri.queryParameters['mode'];
+    switch (uri.path) {
+      case '/games/number-slide':
+        return 'number_slide_${variant ?? 'medium'}';
+      case '/games/number-chains':
+        return 'number_chains_${variant ?? 'medium'}';
+      case '/games/falling-blocks':
+        return 'falling_blocks_${variant ?? 'numbers'}';
+      case '/games/block-puzzles':
+        return 'block_puzzles_${variant ?? 'classic'}';
+      case '/games/dots-connect':
+        if (variant != null) return 'dots_${variant.replaceAll('-', '_')}';
+      case '/games/card-solitaire':
+        if (variant == 'freecell') return 'freecell';
+      case '/games/submarines':
+        if (uri.queryParameters['duel'] case final opponent?) {
+          return 'submarines_duel_$opponent';
+        }
     }
     return uri.pathSegments.last.replaceAll('-', '_');
   }

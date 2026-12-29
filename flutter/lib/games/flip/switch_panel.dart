@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
@@ -9,6 +14,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/hinted_board.dart';
 import '../spatial_hub/native_lesson.dart';
 
 const switchPanelRoute = '/games/flip-switch-panel';
@@ -89,7 +95,13 @@ class SwitchPanelField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final glass = ChromePalette.of(dark);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+    final glyphSize = (side / size * .40).clamp(17.0, 32.0).toDouble();
     return SizedBox.square(
       dimension: side,
       child: GridView.builder(
@@ -116,22 +128,16 @@ class SwitchPanelField extends StatelessWidget {
               key: ValueKey('switch-panel-$index'),
               style: OutlinedButton.styleFrom(
                 padding: EdgeInsets.zero,
-                backgroundColor: lit
-                    ? colors.primaryContainer
-                    : colors.surfaceContainerHighest,
-                disabledBackgroundColor: lit
-                    ? colors.primaryContainer
-                    : colors.surfaceContainerHighest,
-                foregroundColor: lit
-                    ? colors.onPrimaryContainer
-                    : colors.onSurfaceVariant,
-                disabledForegroundColor: lit
-                    ? colors.onPrimaryContainer
-                    : colors.onSurfaceVariant,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: colors.cellAlt,
+                disabledBackgroundColor: colors.cellAlt,
+                foregroundColor: colors.notesInk,
+                disabledForegroundColor: colors.notesInk,
                 side: BorderSide(
                   color: active || endpoint || focus
-                      ? colors.primary
-                      : colors.outlineVariant,
+                      ? colors.selected
+                      : colors.boardLine,
                   width: active
                       ? 3
                       : endpoint || focus
@@ -139,17 +145,136 @@ class SwitchPanelField extends StatelessWidget {
                       : 1,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
               onPressed: onTap == null ? null : () => onTap!(index),
-              child: Icon(lit ? Icons.lightbulb : Icons.lightbulb_outline),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: lit ? 1 : 0),
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                builder: (context, strength, _) => SizedBox.expand(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    fit: StackFit.expand,
+                    children: [
+                      Opacity(
+                        key: ValueKey('switch-panel-glow-$index'),
+                        opacity: strength,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            gradient: RadialGradient(
+                              center: const Alignment(0, -.12),
+                              radius: .67,
+                              colors: [
+                                glass.goldSoft.withValues(
+                                  alpha: dark ? .62 : .82,
+                                ),
+                                glass.gold.withValues(alpha: dark ? .22 : .28),
+                                glass.gold.withValues(alpha: 0),
+                              ],
+                              stops: const [0, .55, 1],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Center(
+                        child: SizedBox.square(
+                          dimension: glyphSize,
+                          child: CustomPaint(
+                            painter: _BulbPainter(
+                              strength: strength,
+                              stroke: Color.lerp(
+                                colors.notesInk,
+                                dark
+                                    ? glass.goldSoft
+                                    : ChromePilot.victorySparkEdge,
+                                strength,
+                              )!,
+                              center: dark
+                                  ? ChromePilot.victorySparkGlint
+                                  : glass.ringFillTop,
+                              gold: glass.gold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           );
         },
       ),
     );
   }
+}
+
+class _BulbPainter extends CustomPainter {
+  const _BulbPainter({
+    required this.strength,
+    required this.stroke,
+    required this.center,
+    required this.gold,
+  });
+
+  final double strength;
+  final Color stroke, center, gold;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 28, size.height / 28);
+    final glass = Path()
+      ..moveTo(10.5, 20)
+      ..lineTo(10.5, 18)
+      ..cubicTo(10.5, 16, 6.5, 14.5, 6.5, 10)
+      ..cubicTo(6.5, .8, 21.5, .8, 21.5, 10)
+      ..cubicTo(21.5, 14.5, 17.5, 16, 17.5, 18)
+      ..lineTo(17.5, 20)
+      ..close();
+    if (strength > 0) {
+      canvas.drawPath(
+        glass,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              center.withValues(alpha: strength),
+              gold.withValues(alpha: strength),
+            ],
+          ).createShader(const Rect.fromLTWH(5, 2, 18, 17)),
+      );
+    }
+    final ink = Paint()
+      ..color = stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(glass, ink);
+    canvas.drawLine(const Offset(10.8, 23), const Offset(17.2, 23), ink);
+    canvas.drawLine(const Offset(12, 26), const Offset(16, 26), ink);
+    if (strength > 0) {
+      final filament = Path()
+        ..moveTo(11.8, 15)
+        ..lineTo(13, 12)
+        ..lineTo(15, 12)
+        ..lineTo(16.2, 15);
+      ink.color = stroke.withValues(alpha: .85 * strength);
+      ink.strokeWidth = 1.2;
+      canvas.drawPath(filament, ink);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BulbPainter old) =>
+      old.strength != strength ||
+      old.stroke != stroke ||
+      old.center != center ||
+      old.gold != gold;
 }
 
 NativeSpatialLesson _switchLesson() {
@@ -261,6 +386,28 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
   GameShell _game(BuildContext context) {
     return GameShell(
       title: L.t('flipSwitchPanel'),
+      auroraTransparentField: true,
+      onRules: () => showGameRules(
+        context,
+        title: L.t('flipSwitchPanel'),
+        ruleKey: 'flipSwitchPanelRules',
+      ),
+      hud: [
+        if (_ready) ...[
+          HudItem(
+            label: L.t('level'),
+            value: '${_level + 1}/${switchPanelLevels.length}',
+            icon: Icons.stacked_bar_chart,
+            meaning: HudMeaning.level,
+          ),
+          HudItem(
+            label: L.t('trafficJamMoves'),
+            value: '${_history.length}/${_spec.minimum}',
+            icon: Icons.swap_horiz,
+            widthSample: '888/88',
+          ),
+        ],
+      ],
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -281,38 +428,20 @@ class _SwitchPanelScreenState extends State<SwitchPanelScreen> {
         final size = _spec.size;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final side = (height - 132)
-                .clamp(
-                  0.0,
-                  constraints.maxWidth > 8 ? constraints.maxWidth - 8 : 0.0,
-                )
-                .toDouble();
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    child: Text(
-                      L.t('flipSwitchPanelRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  SwitchPanelField(
-                    size: size,
-                    bits: _bits,
-                    selected: _from,
-                    side: side,
-                    onTap: _won ? null : _press,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${_level + 1}/${switchPanelLevels.length} · ${_history.length}/${_spec.minimum}',
-                  ),
-                ],
+            final side = math.max(
+              0.0,
+              math.min(size == 3 ? 246.0 : 340.0, constraints.maxWidth - 24),
+            );
+            return SpatialHintedBoard(
+              hint: L.t('flipSwitchPanelHint'),
+              hintKey: const ValueKey('switch-panel-inline-rule'),
+              board: SwitchPanelField(
+                key: const ValueKey('switch-panel-field'),
+                size: size,
+                bits: _bits,
+                selected: _from,
+                side: side,
+                onTap: _won ? null : _press,
               ),
             );
           },

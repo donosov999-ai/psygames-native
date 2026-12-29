@@ -72,7 +72,7 @@ void main() {
             target: target,
             count: 8,
           );
-          expect(pairs, hasLength(dailyWordLimit), reason: reason);
+          expect(pairs, hasLength(8), reason: reason);
           expect(pairs.map((pair) => pair.left.toLowerCase()).toSet(),
               hasLength(pairs.length), reason: reason);
           expect(pairs.map((pair) => pair.right.toLowerCase()).toSet(),
@@ -94,7 +94,7 @@ void main() {
     final store = LearningStore(state, now: DateTime.now);
     await store.setStart('ru', 0);
     await state.set(learningAnchorKey(state), 'en');
-    for (final id in ['v:water', 'v:book', 'own:1', 'own:2', 'own:3']) {
+    for (final id in ['v:water', 'v:book', for (var i = 1; i <= dailyWordLimit - 2; i++) 'own:$i']) {
       expect(await store.show((lang: 'ru', id: id)), isTrue);
     }
     final reports = <String>[];

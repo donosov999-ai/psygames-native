@@ -148,31 +148,33 @@ void main() {
       for (final lang in L.locales) {
         for (var group = 0; group < 3; group++) {
           await store.setStart(lang, group);
+          // Длина уровня: половина проб — слова, и дневной лимит её больше не режет.
+          const count = 14;
           final trials = buildLearningLexicalTrials(
             store: store,
             vocabulary: vocabulary,
             letters: letters,
             languages: [lang],
-            count: 14,
+            count: count,
             runId: null,
             random: Random(210).nextDouble,
           );
-          expect(trials, hasLength(10), reason: '$lang group $group');
+          expect(trials, hasLength(count), reason: '$lang group $group');
           final words = trials.where((trial) => trial.isWord).toList();
           final decoys = trials.where((trial) => !trial.isWord).toList();
           final known = ldRealWords(
             vocabulary,
             lang,
           ).map((word) => word.toLowerCase()).toSet();
-          expect(words, hasLength(5));
-          expect(decoys, hasLength(5));
-          expect(words.map((trial) => trial.wordId).toSet(), hasLength(5));
+          expect(words, hasLength(count ~/ 2));
+          expect(decoys, hasLength(count ~/ 2));
+          expect(words.map((trial) => trial.wordId).toSet(), hasLength(count ~/ 2));
           expect(
             words.where(
               (trial) =>
                   store.course.bands[lang]![group].contains(trial.wordId),
             ),
-            hasLength(greaterThanOrEqualTo(group == 0 ? 5 : 4)),
+            hasLength(greaterThanOrEqualTo(group == 0 ? count ~/ 2 : count ~/ 2 - 2)),
             reason: '$lang group $group',
           );
           expect(
@@ -189,7 +191,7 @@ void main() {
 
       for (final (count, expected) in [
         (5, [2, 2]),
-        (14, [6, 4]),
+        (14, [8, 6]),
       ]) {
         final bilingual = buildLearningLexicalTrials(
           store: store,
@@ -234,13 +236,13 @@ void main() {
           wordThemes: const {},
           runId: null,
         );
-        expect(result, hasLength(5), reason: '$lang group $group');
+        expect(result, hasLength(dailyWordLimit), reason: '$lang group $group');
         expect(result.map((item) => item.id).toSet(), hasLength(result.length));
         expect(
           result.where(
             (item) => store.course.bands[lang]![group].contains(item.id),
           ),
-          hasLength(greaterThanOrEqualTo(group == 0 ? 5 : 4)),
+          hasLength(greaterThanOrEqualTo(group == 0 ? dailyWordLimit : dailyWordLimit - 2)),
           reason: '$lang group $group',
         );
         for (final item in result) {
@@ -268,16 +270,11 @@ void main() {
       runId: 'warmup',
     );
     expect(rounds.map((item) => item.lang), [
-      'ru',
-      'ja',
-      'ar',
-      'ru',
-      'ja',
-      'ar',
+      for (var i = 0; i < 4; i++) ...['ru', 'ja', 'ar'],
     ]);
     expect(rounds.take(3).map((item) => item.id).toSet(), hasLength(1));
-    expect(rounds.skip(3).map((item) => item.id).toSet(), hasLength(1));
-    expect(rounds.map((item) => item.id).toSet(), hasLength(2));
+    expect(rounds.skip(3).take(3).map((item) => item.id).toSet(), hasLength(1));
+    expect(rounds.map((item) => item.id).toSet(), hasLength(4));
     expect(
       shuffleLearningAnagram('नमस्ते', Random(4)),
       unorderedEquals(['न', 'म', 'स्ते']),

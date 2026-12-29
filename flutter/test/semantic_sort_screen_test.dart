@@ -68,7 +68,7 @@ void main() {
     ),
   );
 
-  final partyLength = languageLearningPilot ? dailyWordLimit : vocab.length;
+  final partyLength = vocab.length;
 
   String catOf(String word) =>
       vocab.firstWhere((w) => w.values.contains(word))['cat']!;

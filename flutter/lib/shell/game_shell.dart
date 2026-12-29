@@ -95,6 +95,7 @@ class GameShell extends StatelessWidget {
     this.onLesson,
     this.pauseActions = const [],
     this.directionControls,
+    this.pauseSettings,
     this.profilePlaySurface = false,
     this.levelMap = true,
     this.intermission = false,
@@ -186,6 +187,9 @@ class GameShell extends StatelessWidget {
 
   /// Optional settings for games with on-screen directional input.
   final DirectionControlsPreference? directionControls;
+
+  /// Optional game-local choices in the shared Settings section of Pause.
+  final Widget? pauseSettings;
 
   /// Use the profile surface behind the board. Independent of input: a game
   /// played entirely by touch can share the same backdrop.
@@ -1030,6 +1034,7 @@ class GameShell extends StatelessWidget {
           hud: _effectiveHud,
           actions: actions,
           directionControls: directionControls,
+          pauseSettings: pauseSettings,
           onLeave: () => _leave(context),
           frame: auroraFrameOf(context),
         ),
@@ -1064,6 +1069,7 @@ class _PauseScreen extends StatelessWidget {
     required this.hud,
     required this.actions,
     this.directionControls,
+    this.pauseSettings,
     required this.onLeave,
     this.frame,
   });
@@ -1077,13 +1083,23 @@ class _PauseScreen extends StatelessWidget {
   final List<HudItem> hud;
   final List<PauseAction> actions;
   final DirectionControlsPreference? directionControls;
+  final Widget? pauseSettings;
   final VoidCallback onLeave;
+
+  bool get _hasGameSettings => directionControls != null || pauseSettings != null;
 
   Widget _gameSettings() => ExpansionTile(
         key: const Key('pause-game-settings'),
         leading: const Icon(Icons.settings_outlined),
         title: Text(L.t('settings')),
-        children: [directionControls!.checkbox()],
+        children: [
+          if (directionControls case final input?) input.checkbox(),
+          if (pauseSettings case final settings?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+              child: settings,
+            ),
+        ],
       );
 
   /// Тема «Авроры» — пауза по листу 15; null — Classic.
@@ -1173,7 +1189,7 @@ class _PauseScreen extends StatelessWidget {
                       button(L.t('exitConfirmStay'), Icons.play_arrow,
                           () => Navigator.of(context).pop(),
                           primary: true, key: const Key('pause-resume')),
-                      if (directionControls != null) _gameSettings(),
+                      if (_hasGameSettings) _gameSettings(),
                       if (GameExit.feedback != null)
                         button(L.t('feedbackFabLabel'), Icons.bug_report_outlined,
                             GameExit.feedback!, key: const Key('pause-feedback')),
@@ -1437,7 +1453,7 @@ extension on _PauseScreen {
                   ),
                 ),
               ]),
-              if (directionControls != null)
+              if (_hasGameSettings)
                 Padding(
                   padding: EdgeInsets.only(top: gap),
                   child: DecoratedBox(

@@ -25,6 +25,30 @@ void main() {
   }
 
   for (final b in Brightness.values) {
+    test('${b.name}: кнопки и чипы Авроры не наследуют контейнеры Material', () {
+      final base = classicShellTheme(b);
+      final sentinel = base.copyWith(
+        colorScheme: base.colorScheme.copyWith(
+          primaryContainer: Colors.purple,
+          secondaryContainer: Colors.purple,
+          tertiaryContainer: Colors.purple,
+          errorContainer: Colors.purple,
+        ),
+      );
+      final scheme = applyUiTemplate(sentinel, UiTemplate.aurora).colorScheme;
+      final game = GameColors.aurora(b);
+      expect(scheme.primary, sentinel.colorScheme.primary);
+      expect(scheme.secondary, game.selected);
+      expect(scheme.tertiary, game.highlight);
+      expect(scheme.errorContainer, game.wrongFill);
+      expect([
+        scheme.primaryContainer,
+        scheme.secondaryContainer,
+        scheme.tertiaryContainer,
+      ], isNot(contains(Colors.purple)));
+      expect(applyUiTemplate(sentinel, UiTemplate.classic), same(sentinel));
+    });
+
     testWidgets('${b.name}: тема «Аврора» — цвета игр «Авроры»', (t) async {
       final theme = applyUiTemplate(classicShellTheme(b), UiTemplate.aurora);
       expect(await colorsIn(t, theme), same(GameColors.aurora(b)));

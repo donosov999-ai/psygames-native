@@ -53,8 +53,8 @@ void main() {
           random: Random(23).nextDouble,
         )!;
         final reason = '$language set $group';
-        expect(round.spoken, hasLength(dailyWordLimit), reason: reason);
-        expect(round.grid.toSet(), hasLength(dailyWordLimit * 2), reason: reason);
+        expect(round.spoken, hasLength(8), reason: reason);
+        expect(round.grid.toSet(), hasLength(16), reason: reason);
         expect(round.grid, containsAll(round.spoken), reason: reason);
         expect(round.grid, everyElement(isIn(allowedForms)), reason: reason);
         expect(round.cards.values.any(ids.contains), isTrue, reason: reason);

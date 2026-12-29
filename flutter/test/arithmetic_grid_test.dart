@@ -106,7 +106,13 @@ void main() {
     expect(find.byKey(const Key('arithmetic-grid-solved')), findsOneWidget);
     await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pumpAndSettle();
-    expect(find.text('Puzzle 2/2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('spatial-hud-level')),
+        matching: find.textContaining('2/'),
+      ),
+      findsOneWidget,
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(MathSliderScreen), findsOneWidget);

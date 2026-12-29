@@ -22,7 +22,7 @@ describe('уровни пилота Flutter = генератор веба', () =
     expect(file.levels).toHaveLength(now.levels.length);
   }, 300_000);
 
-  it('«Одной линией»: 30 уровней', () => {
+  it('«Одной линией»: 30 прежних и 100 новых уровней', () => {
     const file = read('one_line.json');
     const now = pilotOneLine();
     now.levels.forEach((l, i) => expect([i + 1, l]).toEqual([i + 1, file.levels[i]]));

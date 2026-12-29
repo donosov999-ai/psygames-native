@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -88,7 +91,11 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
     store: SharedLevelStore(widget.state),
     maxLevel: windBoards.length,
   );
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
   final _history = <List<WindRay>>[];
   List<WindRay> _rays = [];
   int? _index;
@@ -190,6 +197,12 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
             )
           : null,
       title: L.t('spatialFourWinds'),
+      hud: ready ? [spatialLevelHud(_index!, windBoards.length)] : const [],
+      onRules: () => showGameRules(
+        context,
+        title: L.t('spatialFourWinds'),
+        ruleKey: 'spatialFourWindsRules',
+      ),
       toolbar: won ? _completion.guestResult(context) : null,
       field: (context, height) {
         if (!ready) return const Center(child: CircularProgressIndicator());
@@ -200,40 +213,28 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
             final step = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / board.width,
-                (height - 135) / board.height,
+                (constraints.maxWidth - 24) / board.width,
+                (height - 64) / board.height,
               ),
             );
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      L.t('spatialFourWindsRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  WindPuzzleField(
-                    board: board,
-                    rays: _rays,
-                    selected: _selected,
-                    step: step,
-                    canPick: (cell) =>
-                        !won &&
-                        (board.clues.containsKey(cell) ||
-                            _candidate(cell) != null),
-                    onPick: _press,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${_index! + 1}/${windBoards.length} · '
-                    '${covered.length}/${board.width * board.height - board.clues.length}',
-                  ),
-                ],
-              ),
+            return CenteredGameField.list(
+              children: [
+                WindPuzzleField(
+                  board: board,
+                  rays: _rays,
+                  selected: _selected,
+                  step: step,
+                  canPick: (cell) =>
+                      !won &&
+                      (board.clues.containsKey(cell) ||
+                          _candidate(cell) != null),
+                  onPick: _press,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${covered.length}/${board.width * board.height - board.clues.length}',
+                ),
+              ],
             );
           },
         );
@@ -281,7 +282,7 @@ class WindPuzzleField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final covered = {for (final ray in rays) ...windCells(board, ray)!};
     return SizedBox(
       width: board.width * step,
@@ -291,7 +292,9 @@ class WindPuzzleField extends StatelessWidget {
           List.of(rays),
           board.width,
           step,
-          theme.primary,
+          colors.link,
+          colors.onCell,
+          selected,
         ),
         child: GridView.builder(
           padding: EdgeInsets.zero,
@@ -305,6 +308,18 @@ class WindPuzzleField extends StatelessWidget {
           itemBuilder: (_, cell) {
             final clue = board.clues[cell];
             final focused = selected == cell;
+            final enabled = canPick?.call(cell) == true;
+            final traced = covered.contains(cell);
+            final fill = focused
+                ? colors.selected
+                : clue != null
+                ? colors.cellAlt
+                : traced
+                ? Color.lerp(colors.cell, colors.link, .20)!
+                : enabled
+                ? Color.lerp(colors.cell, colors.link, .10)!
+                : colors.cell;
+            final ink = focused ? colors.onStrong : colors.onCell;
             final spent = rays
                 .where((ray) => ray.clue == cell)
                 .fold(0, (sum, ray) => sum + windCells(board, ray)!.length);
@@ -312,33 +327,36 @@ class WindPuzzleField extends StatelessWidget {
               key: ValueKey('spatial-wind-$cell'),
               style: OutlinedButton.styleFrom(
                 padding: EdgeInsets.zero,
-                backgroundColor: focused
-                    ? theme.primaryContainer
-                    : clue != null
-                    ? theme.inverseSurface
-                    : theme.surface,
-                foregroundColor: focused
-                    ? theme.onPrimaryContainer
-                    : clue != null
-                    ? theme.onInverseSurface
-                    : theme.onSurface,
-                disabledBackgroundColor: focused
-                    ? theme.tertiaryContainer
-                    : covered.contains(cell)
-                    ? theme.secondaryContainer
-                    : theme.surfaceContainerHighest,
-                disabledForegroundColor: theme.onSurface,
-                side: focused
-                    ? BorderSide(width: 2, color: theme.tertiary)
-                    : null,
+                backgroundColor: fill,
+                foregroundColor: ink,
+                disabledBackgroundColor: fill,
+                disabledForegroundColor: ink,
+                side: BorderSide(
+                  width: focused ? 2 : 1,
+                  color: focused ? colors.link : colors.boardLine,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              onPressed: canPick?.call(cell) == true && onPick != null
-                  ? () => onPick!(cell)
-                  : null,
-              child: Text(clue == null ? '' : '$spent/$clue'),
+              onPressed: enabled && onPick != null ? () => onPick!(cell) : null,
+              child: clue == null
+                  ? enabled && !traced
+                        ? Icon(Icons.circle, size: 5, color: colors.link)
+                        : const SizedBox.shrink()
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.air_rounded,
+                          size: (step * .28).clamp(10.0, 30.0),
+                        ),
+                        Text(
+                          '$spent/$clue',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
             );
           },
         ),
@@ -372,29 +390,61 @@ NativeSpatialLesson _windLesson() {
 }
 
 class _RayPainter extends CustomPainter {
-  const _RayPainter(this.rays, this.width, this.step, this.color);
+  const _RayPainter(
+    this.rays,
+    this.width,
+    this.step,
+    this.color,
+    this.focusColor,
+    this.focus,
+  );
   final List<WindRay> rays;
   final int width;
   final double step;
   final Color color;
+  final Color focusColor;
+  final int? focus;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = (step * .06).clamp(2.0, 5.0)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
     Offset center(int cell) =>
         Offset((cell % width + .5) * step, (cell ~/ width + .5) * step);
     for (final ray in rays) {
       final from = center(ray.clue), to = center(ray.end);
-      final start = Offset.lerp(from, to, .5 * step / (to - from).distance)!;
-      canvas.drawLine(start, to, paint);
-      canvas.drawCircle(to, 3.5, paint);
+      final along = (to - from) / (to - from).distance;
+      final cross = Offset(-along.dy, along.dx);
+      final head = to + along * (step * .13);
+      final back = head - along * (step * .16);
+      final start = from + along * (step * .50);
+      paint.color = ray.clue == focus ? focusColor : color;
+      canvas.drawLine(start, head, paint);
+      canvas.drawPath(
+        Path()
+          ..moveTo(
+            (back + cross * (step * .09)).dx,
+            (back + cross * (step * .09)).dy,
+          )
+          ..lineTo(head.dx, head.dy)
+          ..lineTo(
+            (back - cross * (step * .09)).dx,
+            (back - cross * (step * .09)).dy,
+          ),
+        paint,
+      );
     }
   }
 
   @override
   bool shouldRepaint(_RayPainter old) =>
-      old.rays != rays || old.step != step || old.color != color;
+      old.rays != rays ||
+      old.width != width ||
+      old.step != step ||
+      old.color != color ||
+      old.focusColor != focusColor ||
+      old.focus != focus;
 }

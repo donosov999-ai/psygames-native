@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -11,6 +14,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
+import '../spatial_hub/hinted_board.dart';
 import '../spatial_hub/native_lesson.dart';
 
 const sectionSnakeRoute = '/games/spatial-section-snake';
@@ -39,6 +43,12 @@ enum LoopEditorMode {
     city => L.t('spatialCityWallRules'),
     robots => L.t('spatialRobotLoopRules'),
     cube => L.t('spatialCubeNumberLoopRules'),
+  };
+  String get ruleKey => switch (this) {
+    sections => 'spatialSectionSnakeRules',
+    city => 'spatialCityWallRules',
+    robots => 'spatialRobotLoopRules',
+    cube => 'spatialCubeNumberLoopRules',
   };
   String get levelKey => switch (this) {
     sections => sectionSnakeKey,
@@ -598,7 +608,7 @@ bool solvedLoopEditor(
   LoopEditorBoard board,
   List<int> path,
 ) {
-  if (path.length < 4 || !loopCellsAdjacent(board, path.first, path.last)) {
+  if (!canCloseLoopEditor(board, path)) {
     return false;
   }
   for (var i = 0; i < path.length; i++) {
@@ -688,6 +698,9 @@ bool solvedLoopEditor(
   }
 }
 
+bool canCloseLoopEditor(LoopEditorBoard board, List<int> path) =>
+    path.length >= 4 && loopCellsAdjacent(board, path.first, path.last);
+
 Widget _loopEditorField(
   BuildContext context,
   LoopEditorMode mode,
@@ -696,11 +709,181 @@ Widget _loopEditorField(
   List<int> path,
   int view, {
   ValueChanged<int>? onTap,
+  bool closed = false,
+  bool wrong = false,
 }) {
-  final theme = Theme.of(context).colorScheme;
+  final colors = GamePlaySurface.boardOf(context);
   final hasSections = mode == LoopEditorMode.sections;
+  final isWall = mode == LoopEditorMode.city;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final trailColor = isWall
+      ? Color.lerp(colors.onCell, StonePuzzlePalette.pitEdge, dark ? .35 : .72)!
+      : hasSections
+      ? GameColors.snakeTrail(Theme.of(context).brightness)
+      : colors.link;
   final isCube = mode == LoopEditorMode.cube;
   final isRobot = mode == LoopEditorMode.robots;
+  const gap = 3.0;
+  final tileSide = math.max(0.0, unit - gap);
+  if (tileSide == 0) return const SizedBox.shrink();
+  final size = board.width * board.height;
+  final layer = isCube ? view : 0;
+  final layerTint = _cubeLayerColor(colors, layer);
+  int cellAt(int tile) => tile + layer * size;
+  Offset origin(int index) => Offset(
+    (index % size % board.width) * unit,
+    (index % size ~/ board.width) * unit,
+  );
+  Offset middle(int index) =>
+      origin(index) + Offset(tileSide / 2, tileSide / 2);
+  Rect rect(int index) => origin(index) & Size.square(tileSide);
+  final links = <(int, int)>[
+    for (var i = 1; i < path.length; i++) (path[i - 1], path[i]),
+    if (closed && path.length >= 4) (path.last, path.first),
+  ];
+  final layerChanges = <int, Set<int>>{};
+  for (final (a, b) in links) {
+    if (a ~/ size == b ~/ size) continue;
+    (layerChanges[a] ??= {}).add(b ~/ size);
+    (layerChanges[b] ??= {}).add(a ~/ size);
+  }
+  final progressFill = Color.alphaBlend(
+    trailColor.withValues(alpha: hasSections || isWall ? .23 : .39),
+    colors.cell,
+  );
+  final textStyle = TextStyle(
+    color: colors.onCell,
+    fontSize: (tileSide * .28).clamp(11, 19).toDouble(),
+    fontWeight: FontWeight.w700,
+  );
+  String figure(int cell) {
+    if (isCube) return '${board.values[cell]}';
+    final robot = isRobot ? board.snapshots[view].indexOf(cell) : -1;
+    return robot >= 0 ? 'ABCDE'[robot] : '';
+  }
+
+  Widget card(int tile) {
+    final cell = cellAt(tile);
+    final selected = path.contains(cell);
+    final start = cell == path.firstOrNull;
+    final (column, row, _) = _coords(board, cell);
+    final mark = figure(cell);
+    final plaza = isWall && board.guards.contains(cell);
+    final stone = Color.lerp(colors.cell, colors.reward, plaza ? .20 : .08)!;
+    final active =
+        onTap != null &&
+        (start
+            ? canCloseLoopEditor(board, path)
+            : canContinueLoop(mode, board, path, cell));
+    return Positioned.fromRect(
+      rect: rect(tile),
+      child: Semantics(
+        label: [
+          '${row + 1}, ${column + 1}',
+          if (mark.isNotEmpty) mark,
+          if (board.guards.contains(cell)) L.t('numberRunGuard'),
+          if (start) L.t('spatialUniqueStart'),
+        ].join(', '),
+        selected: selected,
+        child: OutlinedButton(
+          key: ValueKey('loop-editor-cell-$cell'),
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            backgroundColor: start
+                ? progressFill
+                : isWall
+                ? stone
+                : colors.cell,
+            disabledBackgroundColor: selected
+                ? progressFill
+                : isWall
+                ? stone
+                : colors.cellAlt,
+            side: BorderSide(
+              color: start && wrong
+                  ? colors.wrong
+                  : start || (active && path.isNotEmpty)
+                  ? colors.selected
+                  : colors.boardLine,
+              width: start ? 2.0 : 1.0,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+            ),
+          ),
+          onPressed: active ? () => onTap(cell) : null,
+          child: isCube
+              ? CustomPaint(
+                  key: ValueKey('loop-cube-face-$cell'),
+                  painter: _CubeFace(colors, layerTint, selected),
+                  child: const SizedBox.expand(),
+                )
+              : const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+
+  Widget labelAt(int tile) {
+    final cell = cellAt(tile);
+    final selected = path.contains(cell);
+    final guard = board.guards.contains(cell);
+    final label = figure(cell);
+    final changes = layerChanges[cell];
+    return Positioned.fromRect(
+      rect: rect(tile),
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: Stack(
+            children: [
+              if (label.isNotEmpty || guard)
+                Align(
+                  alignment: selected
+                      ? const Alignment(.82, -.76)
+                      : Alignment.center,
+                  child: guard
+                      ? Icon(
+                          isWall ? Icons.castle_rounded : Icons.shield_outlined,
+                          size: tileSide * (selected ? .26 : .48),
+                          color: colors.onCell,
+                        )
+                      : isRobot
+                      ? _RobotMarker(
+                          label: label,
+                          size: tileSide * (selected ? .31 : .63),
+                          roles: colors,
+                        )
+                      : Text(
+                          label,
+                          style: selected
+                              ? textStyle.copyWith(
+                                  fontSize: textStyle.fontSize! * .81,
+                                )
+                              : textStyle,
+                        ),
+                ),
+              if (changes != null)
+                Align(
+                  alignment: const Alignment(-.68, .68),
+                  child: Icon(
+                    changes.length > 1
+                        ? Icons.layers_outlined
+                        : changes.single > layer
+                        ? Icons.arrow_upward
+                        : Icons.arrow_downward,
+                    color: colors.onCell,
+                    size: tileSide * .30,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   return Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -711,7 +894,11 @@ Widget _loopEditorField(
             for (final size in board.columns)
               SizedBox(
                 width: unit,
-                child: Text('$size', textAlign: TextAlign.center),
+                child: Text(
+                  '$size',
+                  style: textStyle,
+                  textAlign: TextAlign.center,
+                ),
               ),
             SizedBox(width: unit * .65),
           ],
@@ -722,54 +909,39 @@ Widget _loopEditorField(
           SizedBox(
             width: unit * board.width,
             height: unit * board.height,
-            child: GridView.builder(
-              padding: EdgeInsets.zero,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: board.width,
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
-              ),
-              itemCount: board.width * board.height,
-              itemBuilder: (context, tile) {
-                final cell =
-                    tile + (isCube ? view * board.width * board.height : 0);
-                final order = path.indexOf(cell);
-                final robot = isRobot
-                    ? board.snapshots[view].indexOf(cell)
-                    : -1;
-                final label = isCube
-                    ? '${board.values[cell]}'
-                    : robot >= 0
-                    ? 'ABCDE'[robot]
-                    : board.guards.contains(cell)
-                    ? '○'
-                    : order >= 0
-                    ? '${order + 1}'
-                    : '';
-                final active =
-                    onTap != null &&
-                    (cell == path.firstOrNull ||
-                        canContinueLoop(mode, board, path, cell));
-                return OutlinedButton(
-                  key: ValueKey('loop-editor-cell-$cell'),
-                  style: OutlinedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    backgroundColor: order >= 0
-                        ? theme.primaryContainer
-                        : theme.surface,
-                    disabledBackgroundColor: order >= 0
-                        ? theme.secondaryContainer
-                        : theme.surfaceContainerHighest,
-                    disabledForegroundColor: theme.onSurface,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(6)),
+            child: Stack(
+              children: [
+                for (var tile = 0; tile < size; tile++) card(tile),
+                if (path.isNotEmpty)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        key: const ValueKey('loop-editor-trail'),
+                        painter: _LoopTrailPainter(
+                          [
+                            for (final (a, b) in links)
+                              if (a ~/ size == layer && b ~/ size == layer)
+                                (middle(a), middle(b)),
+                          ],
+                          path.first ~/ size == layer
+                              ? middle(path.first)
+                              : null,
+                          trailColor,
+                          colors.onStrong,
+                          tileSide * .23,
+                          masonry: isWall,
+                          head: hasSections && !closed && path.length > 1
+                              ? (
+                                  middle(path[path.length - 2]),
+                                  middle(path.last),
+                                )
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
-                  onPressed: active ? () => onTap(cell) : null,
-                  child: Text(label),
-                );
-              },
+                for (var tile = 0; tile < size; tile++) labelAt(tile),
+              ],
             ),
           ),
           if (hasSections)
@@ -779,7 +951,7 @@ Widget _loopEditorField(
                   SizedBox(
                     width: unit * .65,
                     height: unit,
-                    child: Center(child: Text('$size')),
+                    child: Center(child: Text('$size', style: textStyle)),
                   ),
               ],
             ),
@@ -789,7 +961,360 @@ Widget _loopEditorField(
   );
 }
 
-NativeSpatialLesson _loopEditorLesson(LoopEditorMode mode) {
+Color _cubeLayerColor(GameColors colors, int layer) =>
+    [colors.link, colors.reward, colors.correct, colors.hint][layer % 4];
+
+class _CubeFace extends CustomPainter {
+  const _CubeFace(this.colors, this.tint, this.selected);
+
+  final GameColors colors;
+  final Color tint;
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final rim = (w * .13).clamp(2.0, 9.0);
+    final front = Rect.fromLTRB(2, 2, w - rim, h - rim);
+    final brush = Paint();
+    canvas.drawPath(
+      Path()
+        ..moveTo(front.right, front.top)
+        ..lineTo(w - 2, front.top + rim - 2)
+        ..lineTo(w - 2, h - 2)
+        ..lineTo(front.right, front.bottom)
+        ..close(),
+      brush..color = Color.lerp(colors.cellAlt, tint, selected ? .66 : .45)!,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(front.left, front.bottom)
+        ..lineTo(front.right, front.bottom)
+        ..lineTo(w - 2, h - 2)
+        ..lineTo(front.left + rim, h - 2)
+        ..close(),
+      brush..color = Color.lerp(colors.cellAlt, tint, .55)!,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(front, const Radius.circular(4)),
+      brush..color = Color.lerp(colors.cell, tint, selected ? .26 : .13)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CubeFace old) =>
+      old.colors != colors || old.tint != tint || old.selected != selected;
+}
+
+/// A layer key shows the same stack of horizontal faces; it does not reveal
+/// a solution or alter how the player moves across a seam.
+class _CubeLayerIcon extends CustomPainter {
+  const _CubeLayerIcon(this.colors, this.depth, this.active);
+
+  final GameColors colors;
+  final int depth, active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = (size.height * .48) / depth;
+    for (var i = 0; i < depth; i++) {
+      final y = size.height * .64 - step * i;
+      final face = Path()
+        ..moveTo(1, y)
+        ..lineTo(size.width / 2, y - size.height * .18)
+        ..lineTo(size.width - 1, y)
+        ..lineTo(size.width / 2, y + size.height * .18)
+        ..close();
+      canvas.drawPath(
+        face,
+        Paint()
+          ..color = Color.lerp(
+            colors.cell,
+            _cubeLayerColor(colors, i),
+            i == active ? .75 : .25,
+          )!,
+      );
+      canvas.drawPath(
+        face,
+        Paint()
+          ..color = i == active ? colors.onCell : colors.boardLineStrong
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i == active ? 1.5 : .8,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CubeLayerIcon old) =>
+      old.colors != colors || old.depth != depth || old.active != active;
+}
+
+class _CubeRoutePreview extends CustomPainter {
+  const _CubeRoutePreview(this.board, this.active, this.path, this.colors);
+
+  final LoopEditorBoard board;
+  final int active;
+  final List<int> path;
+  final GameColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = board.width, h = board.height, depth = board.depth;
+    final top = (depth - 1) * .92;
+    final spanX = (w + h) * .68, spanY = (w + h) * .34 + top;
+    final scale = math.min(
+      (size.width - 16) / spanX,
+      (size.height - 14) / spanY,
+    );
+    final pad = Offset(
+      (size.width - spanX * scale) / 2,
+      (size.height - spanY * scale) / 2,
+    );
+    Offset p(double x, double y, int layer) =>
+        pad +
+        Offset(
+          ((x - y + h) * .68) * scale,
+          ((x + y) * .34 + top - layer * .92) * scale,
+        );
+    final ink = Paint()..strokeWidth = 1;
+    for (final (x, y) in [
+      (0.0, 0.0),
+      (w.toDouble(), 0.0),
+      (0.0, h.toDouble()),
+      (w.toDouble(), h.toDouble()),
+    ]) {
+      canvas.drawLine(
+        p(x, y, 0),
+        p(x, y, depth - 1),
+        ink..color = colors.boardLineStrong,
+      );
+    }
+    for (var z = 0; z < depth; z++) {
+      final corners = [
+        p(0, 0, z),
+        p(w.toDouble(), 0, z),
+        p(w.toDouble(), h.toDouble(), z),
+        p(0, h.toDouble(), z),
+      ];
+      final plane = Path()..addPolygon(corners, true);
+      final tint = _cubeLayerColor(colors, z);
+      canvas.drawPath(
+        plane,
+        ink
+          ..style = PaintingStyle.fill
+          ..color = Color.lerp(
+            colors.cell,
+            tint,
+            z == active ? .42 : .16,
+          )!.withValues(alpha: z == active ? .94 : .67),
+      );
+      canvas.drawPath(
+        plane,
+        ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = z == active ? 2 : 1
+          ..color = z == active ? tint : colors.boardLineStrong,
+      );
+      ink
+        ..color = colors.boardLineStrong.withValues(alpha: .53)
+        ..strokeWidth = .75;
+      for (var x = 1; x < w; x++) {
+        canvas.drawLine(
+          p(x.toDouble(), 0, z),
+          p(x.toDouble(), h.toDouble(), z),
+          ink,
+        );
+      }
+      for (var y = 1; y < h; y++) {
+        canvas.drawLine(
+          p(0, y.toDouble(), z),
+          p(w.toDouble(), y.toDouble(), z),
+          ink,
+        );
+      }
+    }
+    Offset center(int index) {
+      final (x, y, z) = _coords(board, index);
+      return p(x + .5, y + .5, z);
+    }
+
+    for (var i = 1; i < path.length; i++) {
+      final a = center(path[i - 1]), b = center(path[i]);
+      canvas.drawLine(
+        a,
+        b,
+        ink
+          ..color = colors.cell
+          ..strokeWidth = 5,
+      );
+      canvas.drawLine(
+        a,
+        b,
+        ink
+          ..color = colors.selected
+          ..strokeWidth = 2.8,
+      );
+    }
+    for (final index in path) {
+      canvas.drawCircle(
+        center(index),
+        3.2,
+        ink
+          ..color = colors.selected
+          ..style = PaintingStyle.fill,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CubeRoutePreview old) =>
+      old.board != board ||
+      old.active != active ||
+      old.path != path ||
+      old.colors != colors;
+}
+
+class _RobotMarker extends StatelessWidget {
+  const _RobotMarker({
+    required this.label,
+    required this.size,
+    required this.roles,
+  });
+
+  final String label;
+  final double size;
+  final GameColors roles;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = [
+      roles.link,
+      roles.correct,
+      roles.hint,
+      roles.reward,
+      roles.wrong,
+    ];
+    final accent = accents['ABCDE'.indexOf(label)];
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * .22),
+        border: Border.all(color: accent),
+        color: Color.lerp(roles.cell, accent, .23),
+      ),
+      // На крошечном превью строка текста выше клетки на пиксель: вид тот же, без ошибки раскладки.
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        maxHeight: double.infinity,
+        child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.smart_toy_rounded, size: size * .48, color: roles.onCell),
+          Text(
+            label,
+            style: TextStyle(
+              color: roles.onCell,
+              fontWeight: FontWeight.w900,
+              fontSize: size * .29,
+              height: 1,
+            ),
+          ),
+        ],
+      )),
+    );
+  }
+}
+
+class _LoopTrailPainter extends CustomPainter {
+  const _LoopTrailPainter(
+    this.segments,
+    this.start,
+    this.color,
+    this.center,
+    this.width, {
+    this.head,
+    this.masonry = false,
+  });
+  final List<(Offset, Offset)> segments;
+  final Offset? start;
+  final Color color, center;
+  final double width;
+  final (Offset, Offset)? head;
+  final bool masonry;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final brush = Paint()
+      ..color = color
+      ..strokeWidth = masonry ? width * 1.33 : width
+      ..strokeCap = masonry ? StrokeCap.square : StrokeCap.round;
+    for (final (from, to) in segments) {
+      canvas.drawLine(from, to, brush);
+    }
+    if (masonry) {
+      final mortar = Paint()
+        ..color = center.withValues(alpha: .65)
+        ..strokeWidth = width * .085;
+      for (final (from, to) in segments) {
+        final toward = (to - from) / (to - from).distance;
+        final across = Offset(-toward.dy, toward.dx) * (width * .61);
+        canvas.drawLine(from, to, mortar);
+        for (final (along, side) in [(.22, 1), (.52, -1), (.82, 1)]) {
+          final joint = Offset.lerp(from, to, along)!;
+          canvas.drawLine(joint, joint + across * side.toDouble(), mortar);
+        }
+      }
+    }
+    if (start case final dot?) {
+      if (masonry) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: dot,
+              width: width * 1.6,
+              height: width * 1.6,
+            ),
+            Radius.circular(width * .20),
+          ),
+          brush,
+        );
+      } else {
+        canvas.drawCircle(dot, width * .86, brush);
+      }
+      canvas.drawCircle(dot, width * .32, Paint()..color = center);
+    }
+    if (head case (final previous, final tip)) {
+      final look = (tip - previous) / (tip - previous).distance;
+      final across = Offset(-look.dy, look.dx);
+      canvas.drawOval(
+        Rect.fromCenter(center: tip, width: width * 1.28, height: width * 1.28),
+        brush,
+      );
+      final eye = Paint()..color = center;
+      for (final side in [-1, 1]) {
+        canvas.drawCircle(
+          tip + look * (width * .19) + across * (side * width * .24),
+          width * .12,
+          eye,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LoopTrailPainter old) =>
+      old.segments != segments ||
+      old.start != start ||
+      old.head != head ||
+      old.masonry != masonry ||
+      old.color != color ||
+      old.center != center ||
+      old.width != width;
+}
+
+NativeSpatialLesson loopEditorLesson(LoopEditorMode mode) {
   const sections = (
     width: 4,
     height: 4,
@@ -915,7 +1440,11 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
   bool _wrong = false;
   bool _won = false;
   bool _settled = false;
-  late final _completion = DiogenBoardCompletion(widget.state, _ladder);
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: widget.mode == LoopEditorMode.sections,
+  );
   LoopEditorBoard get _board => _boards[_index!];
 
   @override
@@ -951,6 +1480,7 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
   Future<void> _tap(int cell) async {
     if (_won) return;
     if (_path.isNotEmpty && cell == _path.first) {
+      if (!canCloseLoopEditor(_board, _path)) return;
       setState(() {
         _won = solvedLoopEditor(widget.mode, _board, _path);
         _wrong = !_won;
@@ -958,6 +1488,8 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
       if (_won) {
         await _completion.saveInlineWin(stars: 3);
         if (mounted) setState(() => _settled = true);
+      } else {
+        await _completion.rejectBoard();
       }
     } else if (canContinueLoop(widget.mode, _board, _path, cell)) {
       setState(() {
@@ -974,17 +1506,41 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
     ready: _index != null,
     rule: widget.mode.description,
     prepare: (level) => _restart(level - 1),
-    nativeLesson: () => _loopEditorLesson(widget.mode),
+    nativeLesson: () => loopEditorLesson(widget.mode),
     game: _game(context),
   );
 
   GameShell _game(BuildContext context) {
     final index = _index;
     final hasSections = widget.mode == LoopEditorMode.sections;
+    final isWall = widget.mode == LoopEditorMode.city;
     final isCube = widget.mode == LoopEditorMode.cube;
     final isRobot = widget.mode == LoopEditorMode.robots;
     return GameShell(
       title: widget.mode.title,
+      auroraTransparentField: true,
+      onRules: () => showGameRules(
+        context,
+        title: widget.mode.title,
+        ruleKey: widget.mode.ruleKey,
+      ),
+      hud: [
+        if (index != null) ...[
+          HudItem(
+            label: L.t('level'),
+            value: '${index + 1}/${_boards.length}',
+            icon: Icons.stacked_bar_chart,
+            meaning: HudMeaning.level,
+          ),
+          HudItem(
+            label: L.t('navigatorHexCells'),
+            value:
+                '${_path.length}${_board.target > 0 ? '/${_board.target}' : ''}',
+            widthSample: '88/88',
+            icon: Icons.grid_on,
+          ),
+        ],
+      ],
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
           ? (n) => SpatialCourse.play(
@@ -1007,68 +1563,105 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
         final board = _board;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final unit = math.max(
-              0.0,
+            final unit = math.min(
+              board.width <= 3 || isWall || isRobot || isCube ? 82.0 : 66.0,
               math.min(
-                (constraints.maxWidth - 8) /
+                (constraints.maxWidth - 24) /
                     (board.width + (hasSections ? .65 : 0)),
-                (height - 173) / board.height,
+                math.max(
+                  40.0,
+                  (height -
+                          (isCube
+                              ? 195
+                              : isRobot
+                              ? 96
+                              : 60)) /
+                      board.height,
+                ),
               ),
             );
-            return Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        widget.mode.description,
-                        textAlign: TextAlign.center,
+            final colors = GamePlaySurface.boardOf(context);
+            final hint = _wrong
+                ? L.t('spatialCutCheckFailed')
+                : !_won && canCloseLoopEditor(board, _path)
+                ? L.t('spatialSnakeClose')
+                : hasSections
+                ? L.t('spatialSectionSnakeHint')
+                : L.t('spatialLoopEditorDrawHint');
+            return SpatialHintedBoard(
+              hint: hint,
+              hintKey: const ValueKey('loop-editor-inline-rule'),
+              board: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isCube)
+                    ExcludeSemantics(
+                      child: CustomPaint(
+                        key: const ValueKey('loop-cube-overview'),
+                        size: const Size(150, 92),
+                        painter: _CubeRoutePreview(
+                          board,
+                          _view,
+                          List.of(_path),
+                          colors,
+                        ),
                       ),
                     ),
-                    if (isCube || isRobot)
-                      Wrap(
-                        spacing: 4,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          for (
-                            var i = 0;
-                            i < (isCube ? board.depth : board.snapshots.length);
-                            i++
-                          )
-                            ChoiceChip(
-                              key: ValueKey('loop-editor-view-$i'),
-                              label: Text(
-                                isCube
-                                    ? '${L.t('spatialCubeLayer')} ${i + 1}'
-                                    : '${i * 5}',
-                              ),
-                              selected: _view == i,
-                              onSelected: (_) => setState(() => _view = i),
+                  if (isCube || isRobot)
+                    Wrap(
+                      spacing: 4,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (
+                          var i = 0;
+                          i < (isCube ? board.depth : board.snapshots.length);
+                          i++
+                        )
+                          ChoiceChip(
+                            key: ValueKey('loop-editor-view-$i'),
+                            avatar: isCube
+                                ? SizedBox.square(
+                                    dimension: 21,
+                                    child: CustomPaint(
+                                      painter: _CubeLayerIcon(
+                                        colors,
+                                        board.depth,
+                                        i,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            label: Text(
+                              isCube
+                                  ? '${L.t('spatialCubeLayer')} ${i + 1}'
+                                  : '${i * 5}',
                             ),
-                        ],
-                      ),
-                    const SizedBox(height: 5),
-                    _loopEditorField(
-                      context,
-                      widget.mode,
-                      board,
-                      unit,
-                      _path,
-                      _view,
-                      onTap: _won ? null : _tap,
+                            backgroundColor: colors.cell,
+                            selectedColor: colors.cellAlt,
+                            labelStyle: TextStyle(color: colors.onCell),
+                            side: BorderSide(
+                              color: _view == i
+                                  ? colors.selected
+                                  : colors.boardLine,
+                            ),
+                            selected: _view == i,
+                            onSelected: (_) => setState(() => _view = i),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${L.t('level')} ${index + 1}/${_boards.length} · '
-                      '${_path.length}${board.target > 0 ? '/${board.target}' : ''}',
-                    ),
-                    if (_path.length >= 4 && !_won && !_wrong)
-                      Text(L.t('spatialSnakeClose')),
-                    if (_wrong) Text(L.t('spatialCutCheckFailed')),
-                  ],
-                ),
+                  if (isCube || isRobot) const SizedBox(height: 8),
+                  _loopEditorField(
+                    context,
+                    widget.mode,
+                    board,
+                    unit,
+                    _path,
+                    _view,
+                    onTap: _won ? null : _tap,
+                    closed: _won,
+                    wrong: _wrong,
+                  ),
+                ],
               ),
             );
           },

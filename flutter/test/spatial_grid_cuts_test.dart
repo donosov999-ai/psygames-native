@@ -103,9 +103,16 @@ void main() {
       await tester.tap(find.byKey(const Key('game-start')));
       await tester.pumpAndSettle();
       final check = find.byKey(const ValueKey('spatial-cut-check'));
-      await tester.tap(check);
-      await tester.pumpAndSettle();
-      expect(find.text('Try another cut'), findsOneWidget);
+      expect(check, findsNothing);
+      if (mode == GridCutMode.fewest) {
+        await tester.tap(find.byKey(const ValueKey('spatial-cut-8')));
+        await tester.tap(find.byKey(const ValueKey('spatial-cut-13')));
+        await tester.pumpAndSettle();
+        expect(find.text('Try another cut'), findsNothing);
+        expect(state.get('psygames_${gameId}_level___shared__'), isNull);
+        await tester.tap(find.byTooltip(L.t('btn_undo')));
+        await tester.pumpAndSettle();
+      }
       final cuts = cutsFor(boards.first, _layouts[mode]!.first);
       int? selected;
       for (final (a, b) in cuts) {
@@ -118,12 +125,11 @@ void main() {
           await tester.tap(find.byKey(ValueKey('spatial-cut-$a')));
           await tester.pumpAndSettle();
         }
+        expect(state.get('psygames_${gameId}_level___shared__'), isNull);
         await tester.tap(find.byKey(ValueKey('spatial-cut-$b')));
         await tester.pumpAndSettle();
         selected = b;
       }
-      await tester.tap(check);
-      await tester.pumpAndSettle();
       expect(state.get('psygames_${gameId}_level___shared__'), '2');
     });
   }

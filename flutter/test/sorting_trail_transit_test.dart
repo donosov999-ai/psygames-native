@@ -29,6 +29,7 @@ import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/level_bank.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
 import 'package:psygames_flutter/games/sort_tubes/screen.dart';
+import 'package:psygames_flutter/games/sort_tubes/water_pour.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_siblings.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_credit.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_task.dart';
@@ -151,6 +152,11 @@ Future<void> _tap(WidgetTester t, String from, String to) async {
   await t.pump();
   await t.tap(find.byKey(ValueKey(to)));
   await t.pump();
+  if (from.startsWith('tube-') &&
+      find.byType(TubesField).evaluate().length == 1 &&
+      t.widget<TubesField>(find.byType(TubesField)).transfer != null) {
+    await t.pump(TubeTransfer.duration + const Duration(milliseconds: 20));
+  }
 }
 
 List<TubeMove> _solution(TubeField field) {

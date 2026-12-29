@@ -544,10 +544,10 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       if (s.details?.warmup_owner === undefined) {
         // Ordinary ownerless WEB saves remain ordinary. Missing native launch
         // owner on the active native warmup step must not receive credit.
-        return !(cur.active && step && партияЗаШаг(step.game_id, s) && isHostSession(s) && hostRendersNatively(step.game_route));
+        return !(cur.active && step && партияЗаШаг(step, s) && isHostSession(s) && hostRendersNatively(step.game_route));
       }
       if (!expected || !s.id || !cur.active || !step || cur.localSpatial
-        || !sameWarmupOwner(cur.attemptOwner, expected) || !партияЗаШаг(step.game_id, s)
+        || !sameWarmupOwner(cur.attemptOwner, expected) || !партияЗаШаг(step, s)
         || (hostRendersNatively(step.game_route) && !isHostSession(s))) return false;
       // An explicit solution preview is not a workout attempt. Reject it
       // before reserving the step or recording its stable attempt ID:
@@ -574,7 +574,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       if (!expected || !sameWarmupOwner(cur.attemptOwner, expected) || !s.id
         || !sameWarmupOwner(acceptedSessionsRef.current.get(s.id), expected) || recordedSessionsRef.current.has(s.id)) return;
       // Не та игра. Сверка по корзине экрана, а не по имени в каталоге — см. `партияЗаШаг`.
-      if (!партияЗаШаг(step.game_id, s)) return;
+      if (!партияЗаШаг(step, s)) return;
       /**
        * 🔴 ШАГ РИСУЕТ ОБОЛОЧКА — ЗАСЧИТЫВАЕТСЯ ТОЛЬКО ЕЁ ПАРТИЯ.
        * Под нативным экраном живёт веб-копия той же игры; SDMT при `wu=1` стартует

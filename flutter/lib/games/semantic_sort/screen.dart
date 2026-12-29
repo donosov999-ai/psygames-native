@@ -62,6 +62,9 @@ String semanticCategoryName(String cat) => switch (cat) {
   _ => cat,
 };
 
+/// Короче этого раунд уровня не даёт.
+const _minLevelRounds = 5;
+
 class SemanticSortScreen extends StatefulWidget {
   const SemanticSortScreen({
     super.key,
@@ -351,7 +354,8 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
         eligible: eligible,
         newLimit: _learning.newWordLimit(langs.length, index, _learningRun),
       );
-      byLang[lang] = [for (final id in ids) lookup[id]!];
+      final round = {...ids, ..._learning.known(lang, eligible)};
+      byLang[lang] = [for (final id in round) lookup[id]!];
     }
     final ordered = langs.length == 1
         ? [
@@ -528,6 +532,8 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     var counted = false;
     if (passed) {
       counted = await _ladder.win(
+        // Раунд из пары слов — повторение, а не уровень.
+        advance: !_pilot || total >= _minLevelRounds,
         score: args.score,
         timeSeconds: args.timeSeconds,
         errors: args.errors,

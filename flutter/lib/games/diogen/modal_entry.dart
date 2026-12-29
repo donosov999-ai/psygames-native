@@ -2,12 +2,20 @@ import 'package:flutter/widgets.dart';
 
 import '../../shell/game_shell.dart';
 import '../../shell/game_rules.dart';
-import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import 'modal_catalog.dart';
+
+/// Authored read-only teaching. The preview displays just the board; the
+/// lesson may show marked moves in a separate, immutable example position.
+class DiogenModeTeaching {
+  const DiogenModeTeaching({required this.preview, required this.lesson});
+
+  final Widget preview;
+  final NativeSpatialLesson Function() lesson;
+}
 
 /// Distinguishes a catalogue launch from an old contextual shortcut.
 class DiogenModeScope extends InheritedWidget {
@@ -36,75 +44,31 @@ Widget diogenModeEntry(
   required GameShell game,
   required ValueChanged<int> prepare,
   String? rule,
+  required DiogenModeTeaching teaching,
 }) {
   final mode = DiogenModeScope.of(context);
   if (mode == null || mode.id != id || ladder == null) return game;
   final instructions = rule ?? mode.rule;
-  final steps = <String>[];
-  final clauses = instructions.split(RegExp(r'(?<=[.!?])\s+|(?<=[。！？])\s*'));
-  String pending = '';
-  for (final clause in clauses) {
-    final step = '$pending $clause'.trim();
-    // Keep abbreviated targets (such as "π") with their instruction.
-    if (RegExp(r'\p{L}{3,}', unicode: true).allMatches(step).length < 2) {
-      pending = step;
-    } else {
-      steps.add(step);
-      pending = '';
-    }
-  }
-  if (steps.isEmpty) {
-    steps.add(instructions);
-  } else if (pending.isNotEmpty) {
-    steps.last = '${steps.last} $pending';
-  }
-  final hint = mode.hintKey;
-  if (hint != null) {
-    final text = L.t(hint);
-    if (!instructions.contains(text) && !text.contains('{')) {
-      steps.add(text);
-    }
-  }
-  return GameRuleText(
-    text: instructions,
-    child: SpatialCourse(
-      ladder: ladder,
-      ready: true,
-      rule: instructions,
-      prepare: prepare,
-      game: game,
-      route: mode.route,
-      preview: _BoardPreview(field: game.field),
-      nativeLesson: () => NativeSpatialLesson([
-        for (final explanation in steps)
-          (
-            explanation: explanation,
-            field: (_, _) => _BoardPreview(field: game.field),
-          ),
-      ]),
-    ),
-  );
+  return _course(mode, ladder, game, prepare, instructions, teaching);
 }
 
-/// Render the mode's own field without mounting another game or changing the
-/// idea of the current attempt. Use play-screen constraints rather than
-/// clipping the top of a ListView to the much smaller preview rectangle.
-class _BoardPreview extends StatelessWidget {
-  const _BoardPreview({required this.field});
-
-  final Widget Function(BuildContext, double) field;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: IgnorePointer(
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: SizedBox(
-          width: 390,
-          height: 530,
-          child: PrimaryScrollController.none(child: field(context, 530)),
-        ),
-      ),
-    ),
-  );
-}
+Widget _course(
+  DiogenMode mode,
+  LevelLadder ladder,
+  GameShell game,
+  ValueChanged<int> prepare,
+  String instructions,
+  DiogenModeTeaching teaching,
+) => GameRuleText(
+  text: instructions,
+  child: SpatialCourse(
+    ladder: ladder,
+    ready: true,
+    rule: instructions,
+    prepare: prepare,
+    game: game,
+    route: mode.route,
+    preview: teaching.preview,
+    nativeLesson: teaching.lesson,
+  ),
+);

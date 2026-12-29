@@ -20,6 +20,7 @@ class SpatialCourseSetup extends StatelessWidget {
     this.onRules,
     this.onLesson,
     this.preview,
+    this.settings,
   });
 
   final String title, route, rule;
@@ -30,6 +31,7 @@ class SpatialCourseSetup extends StatelessWidget {
   final VoidCallback onStart;
   final VoidCallback? onRules, onLesson;
   final Widget? preview;
+  final Widget? settings;
 
   @override
   Widget build(BuildContext context) => GameShell(
@@ -58,6 +60,10 @@ class SpatialCourseSetup extends StatelessWidget {
                   onPick: onPick,
                 ),
               ),
+              if (settings case final controls?) ...[
+                controls,
+                const SizedBox(height: 12),
+              ],
               Text(rule, textAlign: TextAlign.center),
             ],
           ),

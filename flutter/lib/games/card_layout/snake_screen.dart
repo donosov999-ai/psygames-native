@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
@@ -11,6 +13,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
+import '../spatial_hub/spatial_hud.dart';
 import 'model.dart';
 import 'snake.dart';
 
@@ -203,6 +206,9 @@ class _CardSnakeExerciseState extends State<CardSnakeExercise> {
     final solved = _board.solved;
     return GameShell(
       title: L.t('layoutSnake'),
+      hud: [spatialLevelHud(_index, cardSnakeCourse.length)],
+      onRules: () =>
+          showGameRules(context, title: L.t('layoutSnake'), ruleText: _rules),
       onLesson: _lesson,
       toolbar: solved ? _course.completion.guestResult(context) : null,
       auxRow: AuxBar(
@@ -234,7 +240,6 @@ class _CardSnakeExerciseState extends State<CardSnakeExercise> {
         header: Column(
           children: [
             if (_course.personal) widget.modePicker,
-            Text(L.t('layoutSnakeRule'), textAlign: TextAlign.center),
             const SizedBox(height: 8),
           ],
         ),
@@ -285,15 +290,15 @@ class _CardSnakeExerciseState extends State<CardSnakeExercise> {
   Widget _grid(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final level = _board.level;
-      final cellSize = min(52.0, box.maxWidth / (level.width + 2));
+      final cellSize = min(66.0, box.maxWidth / (level.width + 2));
       final owners = _board.owners;
-      final colors = Theme.of(context).colorScheme;
+      final colors = GamePlaySurface.boardOf(context);
       Widget metric(int? value, [bool ok = false]) => SizedBox.square(
         dimension: cellSize,
         child: Center(
           child: Text(
             value == null ? '' : '$value',
-            style: TextStyle(color: ok ? colors.primary : colors.onSurface),
+            style: TextStyle(color: ok ? colors.correct : colors.onCell),
           ),
         ),
       );
@@ -345,13 +350,13 @@ class _CardSnakeExerciseState extends State<CardSnakeExercise> {
   ) {
     final id = owners[cell];
     final move = id == null ? null : _board.moves[id];
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final color = id == null
-        ? colors.surfaceContainerHighest
+        ? colors.cell
         : [
-            colors.primaryContainer,
-            colors.secondaryContainer,
-            colors.tertiaryContainer,
+            Color.lerp(colors.cell, colors.correct, .23)!,
+            Color.lerp(colors.cell, colors.correct, .36)!,
+            Color.lerp(colors.cell, colors.correct, .49)!,
           ][id % 3];
     bool joined(SnakeCell d) => id != null && owners[cell + d] == id;
     final fixed = id != null && id < _board.level.givens;

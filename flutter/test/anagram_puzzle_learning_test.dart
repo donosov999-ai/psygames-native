@@ -221,7 +221,8 @@ void main() {
         next.ring.words
             .where((word) => !introduced.containsKey(ids[word]))
             .length,
-        lessThanOrEqualTo(1),
+        // Незнакомых слов — не больше, чем осталось от дневной порции.
+        lessThanOrEqualTo(dailyWordLimit - introduced.length),
       );
     }, skip: !languageLearningPilot);
   }

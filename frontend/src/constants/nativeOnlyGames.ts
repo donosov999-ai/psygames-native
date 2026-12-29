@@ -62,6 +62,10 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/pentomino', nameKey: 'pentomino', descKey: 'pentominoDesc' },
   { route: '/games/card-solitaire', nameKey: 'cardSolitaire', descKey: 'cardSolitaireDesc' },
   // «Расстановка» (раздел «Сортировка», 24.12.2026): экран только нативный.
+  { route: '/games/block-puzzles', nameKey: 'blockPuzzles', descKey: 'blockPuzzlesDesc' },
+  { route: '/games/falling-blocks', nameKey: 'fallFamily', descKey: 'fallRule_numbers' },
+  { route: '/games/number-chains', nameKey: 'numberChains', descKey: 'numberChainsRule' },
+  { route: '/games/number-slide', nameKey: 'numberSlide', descKey: 'numberSlideRule' },
   { route: '/games/cake-place', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
   { route: '/games/counting-circles', nameKey: 'diogenCircles', descKey: 'diogenCirclesRule' },
   // Top-level cards of the generated Flutter logic catalog. Children stay modes.
@@ -70,6 +74,7 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/nurikabe', nameKey: 'diogenNurikabe', descKey: 'diogenNurikabeRule' },
   { route: '/games/broken-calculator', nameKey: 'diogenCalculator', descKey: 'diogenCalculatorRule' },
   { route: '/games/program-robot', nameKey: 'diogenRobot', descKey: 'diogenRobotRule' },
+  { route: '/games/arrow-clearance', nameKey: 'arrowClearanceTitle', descKey: 'arrowClearanceRules' },
   { route: '/games/rolling-maze', nameKey: 'diogenRollingMaze', descKey: 'diogenRollingMazeRule' },
 ];
 

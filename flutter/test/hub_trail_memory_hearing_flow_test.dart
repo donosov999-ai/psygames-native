@@ -600,10 +600,13 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    Future<void> applyChoices() async {
+    final pausePreview = find.byKey(
+      const ValueKey('hub-trail-preview-task-pause/solo/1'),
+    );
+    Future<void> applyChoices(Finder next) async {
       await t.tap(apply);
       await t.pumpAndSettle();
-      await _ready(t, preview);
+      await _ready(t, next);
     }
 
     Future<void> startEye() async {
@@ -618,7 +621,7 @@ void main() {
     await choose();
     await toggle('/games/breathing');
     await toggle('/games/pause');
-    await applyChoices();
+    await applyChoices(preview);
     expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).last, 15);
     expect(eye, findsNothing);
     await startEye();
@@ -627,7 +630,8 @@ void main() {
     await choose();
     await toggle('/games/pause');
     await toggle('/games/eye-gym');
-    await applyChoices();
+    // Открыл и вышел без попытки, потом выключил игру: дальше идёт включённая.
+    await applyChoices(pausePreview);
     expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).last, 2);
     expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), isEmpty);
 
@@ -635,7 +639,11 @@ void main() {
     await t.pumpAndSettle();
     state = await SharedState.open();
     await openCard();
-    expect(preview, findsOneWidget);
+    expect(preview, findsNothing);
+    expect(pausePreview, findsOneWidget);
+    await choose();
+    await toggle('/games/eye-gym');
+    await applyChoices(preview);
     await startEye();
     now += const Duration(hours: 1).inMilliseconds;
     await t.pump(const Duration(milliseconds: 16));

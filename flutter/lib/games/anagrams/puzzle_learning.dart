@@ -99,7 +99,7 @@ class PuzzleLearning {
     final eligible = ids.values.expand((ids) => ids).toSet();
     final order = _store
         .select(language, _catalog, eligible: eligible)
-        .take(activeWordLimit)
+        .take(20) // вес — сдвиг бит, длиннее незачем
         .toList();
     int score(Set<String> ids) {
       var result = 0;
