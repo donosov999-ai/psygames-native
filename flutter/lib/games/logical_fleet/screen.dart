@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -23,6 +22,7 @@ import '../spatial_hub/native_lesson.dart';
 import '../spatial_hub/spatial_hud.dart';
 import '../sudoku/keypad.dart';
 import 'deals.dart';
+import 'fleet_art.dart';
 import 'model.dart';
 import 'observer_board.dart';
 
@@ -506,31 +506,79 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   Widget _photoPicker() {
     final photos = _round.puzzle.photos;
     final selected = _photo == null ? null : photos[_photo!];
+    final colors = GamePlaySurface.boardOf(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 8,
+          spacing: 5,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
           children: [
             for (final (i, photo) in photos.indexed)
-              ChoiceChip(
-                key: ValueKey('fleet-photo-${photo.label}'),
-                label: Text(photo.label),
-                selected: _photo == i,
-                onSelected:
-                    _round.photoPlacements.containsKey(i) || _round.solved
-                    ? null
-                    : (chosen) => setState(() {
-                        _clearPhoto();
-                        if (chosen) _photo = i;
-                      }),
+              Builder(
+                builder: (context) {
+                  final used = _round.photoPlacements.containsKey(i);
+                  final active = _photo == i;
+                  return OutlinedButton(
+                    key: ValueKey('fleet-photo-${photo.label}'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(42, 55),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 3,
+                      ),
+                      backgroundColor: active ? colors.cellAlt : colors.cell,
+                      side: BorderSide(
+                        color: active
+                            ? colors.selected
+                            : colors.boardLineStrong,
+                        width: active ? 2 : 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                    ),
+                    onPressed: used || _round.solved
+                        ? null
+                        : () => setState(() {
+                            _clearPhoto();
+                            if (!active) _photo = i;
+                          }),
+                    child: Opacity(
+                      opacity: used ? .45 : 1,
+                      child: Semantics(
+                        selected: active,
+                        label: photo.label,
+                        excludeSemantics: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _photoImage(photo.rows, colors, 10),
+                            Text(
+                              used ? '${photo.label} ✓' : photo.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onCell,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
           ],
         ),
         if (selected != null) ...[
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _photoPreview(selected),
+              KeyedSubtree(
+                key: const Key('fleet-photo-preview'),
+                child: _photoImage(selected.atTurns(_turns), colors, 23),
+              ),
               const SizedBox(width: 8),
               Flexible(
                 child: OutlinedButton.icon(
@@ -555,31 +603,51 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     );
   }
 
-  Widget _photoPreview(FleetPhoto photo) {
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      key: const Key('fleet-photo-preview'),
-      children: [
-        for (final row in photo.atTurns(_turns))
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final value in row.split(''))
-                Container(
-                  width: 21,
-                  height: 21,
-                  margin: const EdgeInsets.all(1),
-                  color: value == '1'
-                      ? colors.primaryContainer
-                      : colors.surfaceContainerHighest,
-                  alignment: Alignment.center,
-                  child: Text(value == '1' ? '●' : '·'),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
+  Widget _photoImage(List<String> rows, GameColors colors, double side) =>
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (row, cells) in rows.indexed)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var col = 0; col < cells.length; col++)
+                    SizedBox.square(
+                      dimension: side,
+                      child: ColoredBox(
+                        color: fleetOcean(colors, (row: row, column: col)),
+                        child: cells[col] == '1'
+                            ? CustomPaint(
+                                painter: FleetHullPainter(
+                                  joins: {
+                                    for (final d in FleetHeading.values)
+                                      if (row + d.dr >= 0 &&
+                                          row + d.dr < rows.length &&
+                                          col + d.dc >= 0 &&
+                                          col + d.dc < cells.length &&
+                                          rows[row + d.dr][col + d.dc] == '1')
+                                        d,
+                                  },
+                                  body: colors.selected,
+                                  light: colors.cell,
+                                ),
+                              )
+                            : Center(
+                                child: Icon(
+                                  Icons.waves_rounded,
+                                  size: side * .44,
+                                  color: colors.inkPlaced,
+                                ),
+                              ),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => SpatialCourse(
@@ -605,6 +673,10 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     final boarding = _mode == FleetMode.boarding;
     final classic = _mode == FleetMode.classic;
     final seaBoard = classic || boarding;
+    final useNavalKeys =
+        puzzle.chessGoal == null &&
+        puzzle.photos.isEmpty &&
+        round.observerFleet == null;
     final chessGoal = puzzle.chessGoal;
     final positions = chessGoal == null
         ? const <FleetCell, int>{}
@@ -674,9 +746,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                       final palette = GamePlaySurface.boardOf(context);
                       return DecoratedBox(
                         decoration: BoxDecoration(
-                          color: seaBoard
-                              ? _seaHull(palette, i + 1)
-                              : _shipFill(i + 1, palette),
+                          color: _seaHull(palette, i + 1, mode: _mode),
                           border: Border.all(color: palette.boardLine),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -688,9 +758,9 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                           child: Text(
                             '${String.fromCharCode(65 + i)}: ${lengths.reversed.join(' · ')}',
                             style: TextStyle(
-                              color: seaBoard
-                                  ? palette.onStrong
-                                  : palette.onCell,
+                              color: _mode == FleetMode.colored && i == 1
+                                  ? palette.onCell
+                                  : palette.onStrong,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -736,32 +806,18 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
           if (chessGoal != null) _chessPalette(),
           if (puzzle.photos.isNotEmpty)
             _photoPicker()
-          else if (round.observerFleet == null && !seaBoard)
+          else if (useNavalKeys && !seaBoard && !done)
+            _seaKeys(round, boarding: false)
+          else if (chessGoal != null)
             Wrap(
               spacing: 8,
               children: [
-                for (var color = 1; color <= puzzle.fleets.length; color++)
-                  ChoiceChip(
-                    label: Text(
-                      chessGoal != null
-                          ? (L.t('diogenUiLogicalFleetShip'))
-                          : '${L.t('subFleet')} ${String.fromCharCode(64 + color)}',
-                    ),
-                    selected: _heading == null && _ink == color,
-                    onSelected: (_) => setState(() {
-                      _ink = color;
-                      _heading = null;
-                    }),
-                  ),
-                if (chessGoal == null)
-                  ChoiceChip(
-                    label: Text(L.t('diogenUiLogicalFleetWater')),
-                    selected: _heading == null && _ink == round.water,
-                    onSelected: (_) => setState(() {
-                      _ink = round.water;
-                      _heading = null;
-                    }),
-                  ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.directions_boat_filled),
+                  label: Text(L.t('diogenUiLogicalFleetShip')),
+                  selected: _ink == 1,
+                  onSelected: (_) => setState(() => _ink = 1),
+                ),
                 ChoiceChip(
                   label: Text(L.t('a11yErase')),
                   selected: _heading == null && _ink == 0,
@@ -770,20 +826,6 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                     _heading = null;
                   }),
                 ),
-              ],
-            ),
-          if (_mode == FleetMode.aiming)
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final direction in FleetHeading.values)
-                  ChoiceChip(
-                    key: ValueKey('fleet-heading-${direction.name}'),
-                    label: Text(direction.symbol),
-                    selected: _heading == direction,
-                    onSelected: (selected) =>
-                        setState(() => _heading = selected ? direction : null),
-                  ),
               ],
             ),
           if (_saveFailed)
@@ -877,30 +919,61 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     );
   }
 
-  Color _shipFill(int fleet, GameColors palette) =>
-      Color.lerp(palette.cell, switch (fleet) {
-        2 => palette.highlight,
+  Color _seaHull(GameColors palette, int fleet, {FleetMode? mode}) =>
+      switch (fleet) {
+        2 =>
+          mode == FleetMode.colored
+              ? Color.lerp(palette.cell, palette.reward, .77)!
+              : palette.wrong,
         3 => palette.correct,
-        _ => palette.inkPlaced,
-      }, .28)!;
+        _ => palette.selected,
+      };
 
-  Color _seaHull(GameColors palette, int fleet) =>
-      fleet == 1 ? palette.selected : palette.wrong;
+  IconData _arrowIcon(FleetHeading direction) => switch (direction) {
+    FleetHeading.up => Icons.arrow_upward_rounded,
+    FleetHeading.right => Icons.arrow_forward_rounded,
+    FleetHeading.down => Icons.arrow_downward_rounded,
+    FleetHeading.left => Icons.arrow_back_rounded,
+  };
 
   Widget _seaKeys(FleetRound round, {required bool boarding}) => Builder(
     builder: (context) => Theme(
       data: AuroraFrame.of(context) ?? Theme.of(context),
       child: SudokuKeys(
-        values: [1, if (boarding) 2, round.water],
-        selectedValues: {_ink},
-        eraseSelected: _ink == 0,
-        digitKey: (value) =>
-            ValueKey('${boarding ? 'boarding' : 'fleet'}-tool-$value'),
+        values: [
+          if (round.puzzle.mode == FleetMode.aiming)
+            for (final direction in FleetHeading.values) -1 - direction.index,
+          for (var i = 1; i <= round.puzzle.fleets.length; i++) i,
+          round.water,
+        ],
+        firstRowCount: round.puzzle.mode == FleetMode.aiming ? 4 : null,
+        selectedValues: {
+          if (_heading case final direction?) -1 - direction.index else _ink,
+        },
+        eraseSelected: _ink == 0 && _heading == null,
+        digitKey: (value) => value < 0
+            ? ValueKey('fleet-heading-${FleetHeading.values[-value - 1].name}')
+            : ValueKey('${boarding ? 'boarding' : 'fleet'}-tool-$value'),
         eraseKey: ValueKey(boarding ? 'boarding-erase' : 'fleet-erase'),
         onPaint: (_) {},
-        onDigit: (value) => setState(() => _ink = value),
-        onErase: () => setState(() => _ink = 0),
+        onDigit: (value) => setState(() {
+          if (value < 0) {
+            final direction = FleetHeading.values[-value - 1];
+            _heading = direction == _heading ? null : direction;
+          } else {
+            _ink = value;
+            _heading = null;
+          }
+        }),
+        onErase: () => setState(() {
+          _ink = 0;
+          _heading = null;
+        }),
         icon: (value) {
+          if (value < 0) {
+            final direction = FleetHeading.values[-value - 1];
+            return Icon(_arrowIcon(direction), semanticLabel: direction.symbol);
+          }
           if (value == round.water) {
             return Icon(
               Icons.waves_rounded,
@@ -908,18 +981,22 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
             );
           }
           final colors = GamePlaySurface.boardOf(context);
-          if (!boarding) {
+          if (round.puzzle.fleets.length == 1) {
             return Icon(
               Icons.directions_boat_filled,
               semanticLabel: L.t('diogenUiLogicalFleetShip'),
             );
           }
           final fleet = String.fromCharCode(64 + value);
+          final mode = round.puzzle.mode;
+          final ink = mode == FleetMode.colored && value == 2
+              ? colors.onCell
+              : colors.onStrong;
           return Tooltip(
             message: '${L.t('subFleet')} $fleet',
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: _seaHull(colors, value),
+                color: _seaHull(colors, value, mode: mode),
                 border: Border.all(color: colors.cell.withValues(alpha: .8)),
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -928,18 +1005,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.directions_boat_filled,
-                      size: 13,
-                      color: colors.onStrong,
-                    ),
+                    Icon(Icons.directions_boat_filled, size: 13, color: ink),
                     const SizedBox(width: 2),
                     Text(
                       fleet,
-                      style: TextStyle(
-                        color: colors.onStrong,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
@@ -964,11 +1034,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     final hull = value >= 1 && !water;
     final contact = puzzle.crosses.contains(point);
     final hullColor = _seaHull(colors, value);
-    final ocean = Color.lerp(
-      colors.cell,
-      colors.link,
-      (point.row + point.column).isEven ? .13 : .21,
-    )!;
+    final ocean = fleetOcean(colors, point);
     bool connected(FleetHeading heading) {
       final near = (
         row: point.row + heading.dr,
@@ -1001,11 +1067,13 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                   IgnorePointer(
                     child: CustomPaint(
                       key: ValueKey('fleet-hull-${point.row}-${point.column}'),
-                      painter: _DeckHull(
-                        joinedLeft: left,
-                        joinedRight: right,
-                        joinedUp: up,
-                        joinedDown: down,
+                      painter: FleetHullPainter(
+                        joins: {
+                          if (left) FleetHeading.left,
+                          if (right) FleetHeading.right,
+                          if (up) FleetHeading.up,
+                          if (down) FleetHeading.down,
+                        },
                         body: hullColor,
                         light: colors.cell,
                       ),
@@ -1102,156 +1170,180 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     final piece = chess ? FleetChessPiece.fromInk(value) : null;
     final underAttack = attacked.contains(cell);
     final conflict = underAttack && value != 0;
-    final symbol =
-        piece?.symbol ??
-        (chess && underAttack && value == 0
-            ? '·'
-            : chess && value == 1
-            ? '■'
-            : distance != null
-            ? '$distance'
-            : puzzle.crosses.contains(cell)
-            ? '×'
-            : arrow != null
-            ? arrow.symbol
-            : photo != null
-            ? '${value == 1 ? '●' : '·'}${puzzle.photos[photo].label}'
-            : water
-            ? '·'
-            : value == 0
-            ? ''
-            : String.fromCharCode(64 + value));
+    FleetCell neighbor(FleetHeading d) =>
+        (row: cell.row + d.dr, column: cell.column + d.dc);
+    final hull = value > 0 && value <= puzzle.fleets.length;
+    final joins = {
+      for (final d in FleetHeading.values)
+        if (hull &&
+            puzzle.contains(neighbor(d)) &&
+            round.cells[round.index(neighbor(d))] == value)
+          d,
+    };
+    final hullInk = puzzle.mode == FleetMode.colored && value == 2
+        ? colors.onCell
+        : colors.onStrong;
+    final ocean = fleetOcean(colors, cell);
     final bg = conflict
         ? colors.wrongFill
-        : chess && value == 0
+        : chess
         ? (cell.row + cell.column).isEven
               ? colors.cell
               : Color.lerp(colors.cellAlt, colors.link, .17)!
-        : distance != null
-        ? Color.lerp(colors.cell, colors.highlight, .22)!
         : photo != null
-        ? value == 1
-              ? _shipFill(1, colors)
-              : colors.cellAlt
-        : water
-        ? Color.lerp(colors.cell, colors.link, .10)!
-        : value >= 1 && value <= puzzle.fleets.length
-        ? _shipFill(value, colors)
-        : colors.cellAlt;
-    return Padding(
-      padding: const EdgeInsets.all(1),
-      child: Material(
-        color: bg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(chess ? 0 : 4),
-          side: BorderSide(color: colors.boardLine),
-        ),
-        child: InkWell(
-          key: ValueKey('fleet-${cell.row}-${cell.column}'),
-          onTap: done
-              ? null
-              : puzzle.photos.isNotEmpty
-              ? () => _photoTap(cell)
-              : locked && _heading == null
-              ? null
-              : () => _paint(cell),
-          child: Center(
-            child: piece != null
-                ? LayoutBuilder(
-                    builder: (_, box) =>
-                        _piece(piece, box.biggest.shortestSide * .76),
+        ? Color.lerp(ocean, colors.highlight, .19)!
+        : ocean;
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.boardLine, width: .6),
+      ),
+      child: InkWell(
+        key: ValueKey('fleet-${cell.row}-${cell.column}'),
+        onTap: done
+            ? null
+            : puzzle.photos.isNotEmpty
+            ? () => _photoTap(cell)
+            : locked && _heading == null
+            ? null
+            : () => _paint(cell),
+        child: LayoutBuilder(
+          builder: (_, box) {
+            final side = box.biggest.shortestSide;
+            if (piece != null) return Center(child: _piece(piece, side * .76));
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hull)
+                  CustomPaint(
+                    key: ValueKey('fleet-hull-${cell.row}-${cell.column}'),
+                    painter: FleetHullPainter(
+                      joins: joins,
+                      body: _seaHull(colors, value, mode: puzzle.mode),
+                      light: colors.cell,
+                    ),
+                    child: Semantics(label: L.t('diogenUiLogicalFleetShip')),
+                  ),
+                if (arrow != null)
+                  Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.cell,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: colors.boardLineStrong),
+                      ),
+                      child: SizedBox.square(
+                        dimension: side * .57,
+                        child: Icon(
+                          _arrowIcon(arrow),
+                          semanticLabel: arrow.symbol,
+                          size: side * .46,
+                          color: colors.onCell,
+                        ),
+                      ),
+                    ),
                   )
-                : Text(
-                    symbol,
-                    style: TextStyle(
-                      fontWeight: locked ? FontWeight.bold : null,
-                      color: conflict
-                          ? colors.wrongInk
-                          : water
-                          ? colors.inkPlaced
-                          : colors.onCell,
+                else if (hull && puzzle.fleets.length > 1)
+                  Center(
+                    child: Text(
+                      String.fromCharCode(64 + value),
+                      style: TextStyle(
+                        color: hullInk,
+                        fontSize: side * .29,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
-          ),
+                if (distance != null)
+                  Center(
+                    child: Container(
+                      key: ValueKey(
+                        'fleet-distance-${cell.row}-${cell.column}',
+                      ),
+                      width: side * .70,
+                      height: side * .70,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: colors.cell,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: colors.reward, width: 1.5),
+                      ),
+                      child: Text(
+                        '$distance',
+                        style: TextStyle(
+                          color: colors.onCell,
+                          fontSize: side * .38,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  )
+                else if (water)
+                  Icon(
+                    Icons.waves_rounded,
+                    size: side * .38,
+                    color: colors.inkPlaced,
+                    semanticLabel: L.t('diogenUiLogicalFleetWater'),
+                  ),
+                if (chess && underAttack && value == 0)
+                  Icon(
+                    Icons.circle,
+                    size: side * .15,
+                    color: colors.boardLineStrong,
+                  ),
+                if (photo != null) ...[
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: _photoBorder(
+                            colors,
+                            photo,
+                            round.photoAt(neighbor(FleetHeading.up)),
+                          ),
+                          right: _photoBorder(
+                            colors,
+                            photo,
+                            round.photoAt(neighbor(FleetHeading.right)),
+                          ),
+                          bottom: _photoBorder(
+                            colors,
+                            photo,
+                            round.photoAt(neighbor(FleetHeading.down)),
+                          ),
+                          left: _photoBorder(
+                            colors,
+                            photo,
+                            round.photoAt(neighbor(FleetHeading.left)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 2,
+                    right: 3,
+                    child: Text(
+                      puzzle.photos[photo].label,
+                      style: TextStyle(
+                        color: colors.onCell,
+                        height: 1,
+                        fontSize: side * .23,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
   }
-}
 
-/// Only joins segments actually present on the player's board. The painted
-/// bow is an illustration; its direction does not encode a rule or a guess.
-class _DeckHull extends CustomPainter {
-  const _DeckHull({
-    required this.joinedLeft,
-    required this.joinedRight,
-    required this.joinedUp,
-    required this.joinedDown,
-    required this.body,
-    required this.light,
-  });
-
-  final bool joinedLeft, joinedRight, joinedUp, joinedDown;
-  final Color body, light;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final edge = size.shortestSide;
-    if (edge <= 0) return;
-    final vertical = (joinedUp || joinedDown) && !joinedLeft && !joinedRight;
-    final sternJoint = vertical ? joinedDown : joinedLeft;
-    final bowJoint = vertical ? joinedUp : joinedRight;
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    if (vertical) canvas.rotate(-math.pi / 2);
-    canvas.scale(edge, edge);
-    canvas.translate(-.5, -.5);
-    final stern = sternJoint ? 0.0 : .13;
-    final bow = bowJoint ? 1.0 : .93;
-    final hull = Path()
-      ..moveTo(stern, .28)
-      ..lineTo(bowJoint ? 1 : .68, .28);
-    if (bowJoint) {
-      hull.lineTo(1, .72);
-    } else {
-      hull.quadraticBezierTo(.85, .30, bow, .50);
-      hull.quadraticBezierTo(.85, .70, .68, .72);
-    }
-    hull
-      ..lineTo(stern, .72)
-      ..quadraticBezierTo(sternJoint ? stern : .07, .50, stern, .28)
-      ..close();
-    canvas.drawPath(hull, Paint()..color = body);
-    canvas.save();
-    canvas.clipPath(hull);
-    final ink = Paint()..color = light.withValues(alpha: .45);
-    canvas.drawLine(
-      Offset(stern, .38),
-      Offset(bow, .38),
-      ink..strokeWidth = .023,
-    );
-    canvas.drawLine(Offset(stern, .62), Offset(bow, .62), ink);
-    if (!sternJoint) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(.23, .42, .24, .16),
-          const Radius.circular(.035),
-        ),
-        ink..color = light.withValues(alpha: .84),
-      );
-    } else {
-      canvas.drawCircle(const Offset(.54, .50), .045, ink);
-    }
-    canvas.restore();
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_DeckHull oldDelegate) =>
-      body != oldDelegate.body ||
-      light != oldDelegate.light ||
-      joinedLeft != oldDelegate.joinedLeft ||
-      joinedRight != oldDelegate.joinedRight ||
-      joinedUp != oldDelegate.joinedUp ||
-      joinedDown != oldDelegate.joinedDown;
+  BorderSide _photoBorder(GameColors colors, int current, int? next) =>
+      next == current
+      ? BorderSide.none
+      : BorderSide(color: colors.selected, width: 1.4);
 }

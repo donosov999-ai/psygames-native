@@ -6,6 +6,7 @@ import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
 
+import 'fleet_art.dart';
 import 'model.dart';
 
 class ObserverFleetBoard extends StatefulWidget {
@@ -198,112 +199,100 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
     final label = observerIndex >= 0
         ? String.fromCharCode(65 + observerIndex)
         : null;
-    final ink = visible ? colors.wrongInk : colors.inkPlaced;
     final background = observerIndex >= 0
         ? selectedObserver
               ? Color.lerp(colors.cell, colors.highlight, .55)
               : Color.lerp(colors.cell, colors.highlight, .28)
-        : ship != null
-        ? Color.lerp(colors.cell, visible ? colors.wrong : colors.link, .24)
-        : (point.row + point.column).isEven
-        ? colors.cell
-        : colors.cellAlt;
+        : fleetOcean(colors, point);
 
-    return Padding(
-      padding: const EdgeInsets.all(1),
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: Material(
-          color: background,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
-            side: BorderSide(
-              color: selectedObserver ? colors.selected : colors.boardLine,
-              width: selectedObserver ? 2 : 1,
-            ),
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: selectedObserver ? colors.selected : colors.boardLine,
+            width: selectedObserver ? 2 : .6,
           ),
-          child: InkWell(
-            key: ValueKey('observer-point-${point.row}-${point.column}'),
-            onTap: fleet.solved && label == null
-                ? null
-                : () => _tap(point, sizes),
-            child: CustomPaint(
-              painter: ship == null
-                  ? null
-                  : _ObserverConnections(ink, [
-                      for (final direction in FleetHeading.values)
-                        if (ship.cells.contains((
-                          row: point.row + direction.dr,
-                          column: point.column + direction.dc,
-                        )))
-                          direction,
-                    ]),
-              child: Center(
-                child: Text(
-                  label ??
-                      (ship == null
-                          ? '·'
+        ),
+        child: InkWell(
+          key: ValueKey('observer-point-${point.row}-${point.column}'),
+          onTap: fleet.solved && label == null
+              ? null
+              : () => _tap(point, sizes),
+          child: LayoutBuilder(
+            builder: (_, bounds) {
+              final edge = bounds.biggest.shortestSide;
+              return Semantics(
+                label: label == null
+                    ? ship == null
+                          ? L.t('diogenUiLogicalFleetObserverBoardEmptyPoint')
                           : visible
-                          ? '●'
-                          : '○'),
-                  style: TextStyle(
-                    color: ship == null ? colors.onCell : ink,
-                    fontWeight: label == null
-                        ? FontWeight.normal
-                        : FontWeight.bold,
-                    fontSize: 19,
-                  ),
-                  semanticsLabel: label == null
-                      ? ship == null
-                            ? L.t('diogenUiLogicalFleetObserverBoardEmptyPoint')
-                            : visible
-                            ? L.t(
-                                'diogenUiLogicalFleetObserverBoardVisiblePoint',
-                              )
-                            : L.t(
-                                'diogenUiLogicalFleetObserverBoardHiddenPoint',
-                              )
-                      : L.f('diogenUiLogicalFleetObserverBoardObserver', {
-                          'v0': label,
-                        }),
+                          ? L.t('diogenUiLogicalFleetObserverBoardVisiblePoint')
+                          : L.t('diogenUiLogicalFleetObserverBoardHiddenPoint')
+                    : L.f('diogenUiLogicalFleetObserverBoardObserver', {
+                        'v0': label,
+                      }),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (ship != null) ...[
+                      CustomPaint(
+                        key: ValueKey(
+                          'observer-hull-${point.row}-${point.column}',
+                        ),
+                        painter: FleetHullPainter(
+                          joins: {
+                            for (final d in FleetHeading.values)
+                              if (ship.cells.contains((
+                                row: point.row + d.dr,
+                                column: point.column + d.dc,
+                              )))
+                                d,
+                          },
+                          body: visible ? colors.wrong : colors.selected,
+                          light: colors.cell,
+                        ),
+                      ),
+                      if (visible)
+                        Align(
+                          alignment: const Alignment(.59, -.72),
+                          child: Icon(
+                            Icons.visibility_rounded,
+                            size: edge * .27,
+                            color: colors.wrongInk,
+                          ),
+                        ),
+                    ],
+                    if (label != null)
+                      ExcludeSemantics(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.visibility_outlined,
+                              size: edge * .42,
+                              color: colors.onCell,
+                            ),
+                            Text(
+                              label,
+                              style: TextStyle(
+                                color: colors.onCell,
+                                fontWeight: FontWeight.w900,
+                                fontSize: edge * .28,
+                                height: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
     );
   }
-}
-
-class _ObserverConnections extends CustomPainter {
-  const _ObserverConnections(this.color, this.directions);
-
-  final Color color;
-  final List<FleetHeading> directions;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2.5;
-    for (final direction in directions) {
-      canvas.drawLine(
-        center,
-        center +
-            Offset(
-              direction.dc * (size.width / 2 + 1),
-              direction.dr * (size.height / 2 + 1),
-            ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ObserverConnections oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.directions.length != directions.length ||
-      !oldDelegate.directions.every(directions.contains);
 }

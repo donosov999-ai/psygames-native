@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../shell/puzzle_cover_art.dart';
 
+import '../../../shell/aux_action.dart';
+import '../../../shell/game_colors.dart';
+import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import '../domino_balance/screen.dart';
+import '../domino_face.dart';
 import '../domino_layout.dart' show DominoLayout;
 import 'abc.dart';
 import 'equations.dart';
@@ -155,7 +159,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final abc = _board is DominoAbc ? _board as DominoAbc : null;
     final loop = _board is DominoLoop ? _board as DominoLoop : null;
     final equations = _board is DominoEquations
@@ -168,6 +172,19 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
+      auxRow: AuxBar(
+        children: [
+          AuxAction(
+            key: ValueKey('$_prefix-flip'),
+            icon: Icons.swap_horiz_rounded,
+            label: _flipLabel,
+            active: _tile != null && _reverse,
+            onPressed: _tile == null || _tile!.first == _tile!.second
+                ? null
+                : () => setState(() => _reverse = !_reverse),
+          ),
+        ],
+      ),
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
@@ -191,12 +208,21 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
             textDirection: TextDirection.ltr,
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: BoxConstraints(
+                  maxWidth: _board.width <= 5 ? _board.width * 68.0 : 420,
+                ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final height = loop == null
-                        ? (abc != null ? 40.0 : 44.0)
-                        : (constraints.maxWidth / loop.width).clamp(0.0, 48.0);
+                    final inset = abc != null
+                        ? 48
+                        : equations != null
+                        ? 32
+                        : 0;
+                    final height =
+                        ((constraints.maxWidth - inset) / _board.width).clamp(
+                          0.0,
+                          68.0,
+                        );
                     final board = Table(
                       defaultVerticalAlignment:
                           TableCellVerticalAlignment.middle,
@@ -271,7 +297,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
             if (_slotRejected)
               Text(
                 L.t('diogenUiPuzzlesDominoSumsThisDominoDoesNotFit'),
-                style: TextStyle(color: colors.error),
+                style: TextStyle(color: colors.wrongInk),
               ),
             if (solved)
               Text(
@@ -280,36 +306,24 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
                 ),
               ),
           ],
-          if (equations != null) _tileControls(),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final entry in _board.remaining.entries)
-                ChoiceChip(
-                  key: ValueKey(
-                    '$_prefix-tile-${entry.key.first}-${entry.key.second}',
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final entry in _board.remaining.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 5),
+                    child: _stockCard(
+                      entry.key,
+                      entry.value,
+                      colors,
+                      equations != null,
+                    ),
                   ),
-                  selected: _tile == entry.key,
-                  backgroundColor:
-                      equations != null &&
-                          DominoEquations.specialTiles.contains(entry.key)
-                      ? colors.tertiaryContainer
-                      : null,
-                  label: Text(
-                    '${entry.key.first}|${entry.key.second} ×${entry.value}',
-                  ),
-                  onSelected: entry.value == 0
-                      ? null
-                      : (selected) => setState(() {
-                          _tile = selected ? entry.key : null;
-                          _first = null;
-                          _reverse = false;
-                          _slotRejected = false;
-                        }),
-                ),
-            ],
+              ],
+            ),
           ),
-          if (equations == null) _tileControls(),
           if (loop != null && loop.stockPlaced && !solved)
             Text(
               loop.validLoop
@@ -349,24 +363,97 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
     );
   }
 
-  Widget _tileControls() => Wrap(
-    spacing: 8,
-    children: [
-      OutlinedButton(
-        key: ValueKey('$_prefix-flip'),
-        onPressed: _tile == null || _tile!.first == _tile!.second
-            ? null
-            : () => setState(() => _reverse = !_reverse),
-        child: Text(
-          _tile == null
-              ? (L.t('diogenUiPuzzlesDominoBalanceSwapEnds'))
-              : _reverse
-              ? '${_tile!.second} → ${_tile!.first}'
-              : '${_tile!.first} → ${_tile!.second}',
+  String get _flipLabel => _tile == null
+      ? L.t('diogenUiPuzzlesDominoBalanceSwapEnds')
+      : _reverse
+      ? '${_tile!.second} → ${_tile!.first}'
+      : '${_tile!.first} → ${_tile!.second}';
+
+  Widget _stockCard(
+    DominoPips tile,
+    int count,
+    GameColors colors,
+    bool equations,
+  ) {
+    final active = _tile == tile;
+    final special = equations && DominoEquations.specialTiles.contains(tile);
+    final ends = active && _reverse
+        ? [tile.second, tile.first]
+        : [tile.first, tile.second];
+    return ChoiceChip(
+      key: ValueKey('$_prefix-tile-${tile.first}-${tile.second}'),
+      selected: active,
+      showCheckmark: false,
+      labelPadding: EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      selectedColor: colors.cellAlt,
+      backgroundColor: colors.cellAlt,
+      side: BorderSide(
+        color: active ? colors.selected : colors.boardLine,
+        width: active ? 2 : 1,
+      ),
+      label: Opacity(
+        opacity: count == 0 ? .44 : 1,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: special
+                    ? Color.lerp(colors.cell, colors.reward, .30)
+                    : colors.cell,
+                border: Border.all(color: colors.boardLineStrong),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: 22,
+                    child: DominoFace(
+                      value: ends[0],
+                      colors: colors,
+                      asDigit: equations,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 1,
+                    height: 22,
+                    child: ColoredBox(color: colors.boardLineStrong),
+                  ),
+                  SizedBox.square(
+                    dimension: 22,
+                    child: DominoFace(
+                      value: ends[1],
+                      colors: colors,
+                      asDigit: equations,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 3),
+            Text(
+              '×$count',
+              style: TextStyle(
+                color: colors.onCell,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ),
-    ],
-  );
+      onSelected: count == 0
+          ? null
+          : (selected) => setState(() {
+              _tile = selected ? tile : null;
+              _first = null;
+              _reverse = false;
+              _slotRejected = false;
+            }),
+    );
+  }
 
   String _equationLabel(int index, bool vertical) =>
       vertical ? String.fromCharCode(65 + index) : '${index + 1}';
@@ -374,7 +461,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
   Widget _equationHeader(
     DominoEquations board,
     int index,
-    ColorScheme colors, {
+    GameColors colors, {
     required bool vertical,
   }) {
     final selected = index == (vertical ? _column : _row);
@@ -387,8 +474,8 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
       style: TextButton.styleFrom(
         padding: EdgeInsets.zero,
         minimumSize: const Size(24, 36),
-        foregroundColor: status == false ? colors.error : colors.onSurface,
-        backgroundColor: selected ? colors.secondaryContainer : null,
+        foregroundColor: status == false ? colors.wrongInk : colors.onCell,
+        backgroundColor: selected ? colors.cellAlt : null,
       ),
       onPressed: () => setState(() {
         if (vertical) {
@@ -404,7 +491,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
   Widget _equationLine(
     DominoEquations board,
     int index,
-    ColorScheme colors, {
+    GameColors colors, {
     required bool vertical,
   }) {
     final status = board.lineCorrect(index, vertical: vertical);
@@ -412,14 +499,16 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
     return Text(
       '${_equationLabel(index, vertical)}   $clue${status == true ? '  ✓' : ''}',
       key: ValueKey('domino-equations-line-${vertical ? 'column' : 'row'}'),
-      style: TextStyle(color: status == false ? colors.error : null),
+      style: TextStyle(
+        color: status == false ? colors.wrongInk : colors.onCell,
+      ),
       textDirection: TextDirection.ltr,
     );
   }
 
   TableRow _columnClues(
     DominoAbc board,
-    ColorScheme colors, {
+    GameColors colors, {
     required bool top,
   }) {
     final clues = top ? board.top : board.bottom;
@@ -433,19 +522,19 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
     );
   }
 
-  Widget _edge(int digit, bool? correct, ColorScheme colors) => Center(
+  Widget _edge(int digit, bool? correct, GameColors colors) => Center(
     child: Text(
       '$digit',
       style: TextStyle(
         fontWeight: FontWeight.w600,
-        color: correct == false ? colors.error : null,
+        color: correct == false ? colors.wrongInk : colors.onCell,
       ),
     ),
   );
 
   Widget _cell(
     int cell,
-    ColorScheme colors, {
+    GameColors colors, {
     required bool solved,
     required double height,
   }) {
@@ -458,19 +547,38 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
     final status = board is DominoSums && clue != null
         ? board.clueCorrect(cell)
         : null;
+    final special = board is DominoEquations && board.specialSlot(cell);
+    final slot = partner != null;
+    final picked = _first == cell;
+    final fixed = board.locked(cell);
     final bg = clue != null
         ? status == false
-              ? colors.errorContainer
-              : colors.tertiaryContainer
-        : _first == cell
-        ? colors.secondaryContainer
-        : board is DominoEquations && board.specialSlot(cell)
-        ? colors.tertiaryContainer
+              ? colors.wrongFill
+              : Color.lerp(colors.cellAlt, colors.link, .29)
+        : picked
+        ? Color.lerp(colors.cell, colors.selected, .30)
+        : special
+        ? Color.lerp(colors.cell, colors.reward, .33)
         : value != null
-        ? board.locked(cell)
-              ? colors.tertiaryContainer
-              : colors.primaryContainer
-        : colors.surfaceContainerHighest;
+        ? fixed
+              ? Color.lerp(colors.cell, colors.link, .22)
+              : colors.cell
+        : slot
+        ? Color.lerp(colors.cell, colors.cellAlt, .42)
+        : colors.cellAlt;
+    final outside = BorderSide(
+      color: picked
+          ? colors.selected
+          : slot
+          ? colors.boardLineStrong
+          : colors.boardLine,
+      width: picked
+          ? 1.5
+          : slot
+          ? 1
+          : .45,
+    );
+    final seam = BorderSide(color: colors.boardLine, width: .65);
     return Material(
       color: bg,
       child: InkWell(
@@ -483,33 +591,51 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
           alignment: Alignment.center,
           decoration: BoxDecoration(
             border: Border(
-              right: BorderSide(
-                color:
-                    partner == cell + 1 &&
-                        cell % _board.width != _board.width - 1
-                    ? Colors.transparent
-                    : colors.outlineVariant,
-              ),
-              bottom: BorderSide(
-                color: partner == cell + _board.width
-                    ? Colors.transparent
-                    : colors.outlineVariant,
-              ),
+              left: partner == cell - 1 ? BorderSide.none : outside,
+              top: partner == cell - board.width ? BorderSide.none : outside,
+              right: partner == cell + 1 ? seam : outside,
+              bottom: partner == cell + board.width ? seam : outside,
             ),
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              clue == null
-                  ? value?.toString() ?? '·'
-                  : '$clue${status == true ? ' ✓' : ''}',
-              style: TextStyle(
-                fontWeight: clue == null && board.locked(cell)
-                    ? FontWeight.bold
-                    : null,
-              ),
-            ),
-          ),
+          child: clue != null
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$clue${status == true ? ' ✓' : ''}',
+                    style: TextStyle(
+                      color: status == false ? colors.wrongInk : colors.onCell,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                )
+              : value != null
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DominoFace(
+                      value: value,
+                      colors: colors,
+                      asDigit: board is DominoEquations,
+                    ),
+                    if (board is DominoLoop)
+                      Positioned(
+                        right: 2,
+                        top: 1,
+                        child: ExcludeSemantics(
+                          child: Text(
+                            '$value',
+                            style: TextStyle(
+                              color: colors.onCell,
+                              fontWeight: FontWeight.w700,
+                              fontSize: height.clamp(0, 36) * .27,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                )
+              : Icon(Icons.circle, size: 3, color: colors.boardLineStrong),
         ),
       ),
     );

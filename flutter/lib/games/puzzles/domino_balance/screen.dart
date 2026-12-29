@@ -6,6 +6,7 @@ import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
+import '../domino_face.dart';
 import 'model.dart';
 import '../../diogen/modal_routes.dart';
 
@@ -215,7 +216,7 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen>
                                                       : edge,
                                                 ),
                                         ),
-                                        child: _DominoPips(
+                                        child: DominoFace(
                                           value: values[cell],
                                           colors: colors,
                                         ),
@@ -293,48 +294,4 @@ class _Total extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _DominoPips extends StatelessWidget {
-  const _DominoPips({required this.value, required this.colors});
-  final int? value;
-  final GameColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final points = switch (value) {
-      1 => const [Alignment.center],
-      2 => const [Alignment(-.52, -.52), Alignment(.52, .52)],
-      4 => const [
-        Alignment(-.52, -.52),
-        Alignment(.52, -.52),
-        Alignment(-.52, .52),
-        Alignment(.52, .52),
-      ],
-      _ => const <Alignment>[],
-    };
-    return value == null
-        ? Icon(Icons.add, size: 14, color: colors.muted)
-        : Semantics(
-            label: '$value',
-            child: LayoutBuilder(
-              builder: (context, bounds) => Stack(
-                children: [
-                  for (final point in points)
-                    Align(
-                      alignment: point,
-                      child: Container(
-                        width: bounds.biggest.shortestSide * .16,
-                        height: bounds.biggest.shortestSide * .16,
-                        decoration: BoxDecoration(
-                          color: colors.onCell,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-  }
 }

@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/logical_fleet/deals.dart';
 import 'package:psygames_flutter/games/logical_fleet/model.dart';
+import 'package:psygames_flutter/games/puzzles/domino_face.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/diogen/logic_view.dart';
@@ -109,6 +111,18 @@ void main() {
         '099',
         '105',
         '117',
+        '014',
+        '031',
+        '065',
+        '072',
+        '078',
+        '108',
+        '120',
+        '133',
+        '026',
+        '073',
+        '087',
+        '116',
       }.contains(id)) {
         expect(find.text('Проверить'), findsNothing);
       }
@@ -130,6 +144,118 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (const {'014', '065', '072', '108', '120'}.contains(id)) {
+        final mode = FleetMode.values.firstWhere((mode) => mode.id == id);
+        final puzzle = fleetDeals(mode).first;
+        final marks = switch (id) {
+          '014' => [
+            (0, 0, 1),
+            (0, 1, 1),
+            (0, 2, 1),
+            (0, 4, 2),
+            (1, 4, 2),
+            (2, 4, 2),
+          ],
+          '065' => [
+            (6, 4, 1),
+            (6, 5, 1),
+            (6, 6, 1),
+            (3, 6, 2),
+            (4, 6, 2),
+            (5, 6, 2),
+            (4, 0, 3),
+            (4, 1, 3),
+            (4, 2, 3),
+          ],
+          _ => [(0, 0, 1), (0, 1, 1), if (id != '120') (0, 2, 1)],
+        };
+        for (final (row, col, color) in marks) {
+          if (!puzzle.locked((row: row, column: col))) {
+            await capture.tap('fleet-tool-$color');
+            await capture.tap('fleet-$row-$col');
+          }
+          expect(find.byKey(ValueKey('fleet-hull-$row-$col')), findsOneWidget);
+        }
+        if (id == '120') {
+          await capture.tap('fleet-heading-right');
+          await capture.tap('fleet-0-1');
+          final cell = find.byKey(const ValueKey('fleet-0-1'));
+          expect(
+            find.descendant(
+              of: cell,
+              matching: find.byIcon(Icons.arrow_forward_rounded),
+            ),
+            findsOneWidget,
+          );
+        }
+        if (id == '108') {
+          final cell = puzzle.distances.keys.first;
+          expect(
+            find.byKey(ValueKey('fleet-distance-${cell.row}-${cell.column}')),
+            findsOneWidget,
+          );
+        }
+        await capture.tap('fleet-tool-${puzzle.fleets.length + 1}');
+        const water = (row: 1, column: 0);
+        if (!puzzle.locked(water)) await capture.tap('fleet-1-0');
+        await capture.save('$id-naval');
+      }
+      if (id == '031') {
+        for (final key in ['fleet-0-0', 'fleet-0-1', 'fleet-0-2']) {
+          await capture.tap(key);
+        }
+        await capture.tap('fleet-chess-rook');
+        await capture.tap('fleet-6-6');
+        expect(find.byKey(const ValueKey('fleet-hull-0-1')), findsOneWidget);
+        await capture.save('$id-naval');
+      }
+      if (id == '078') {
+        for (final (row, col, heading, length) in [
+          (0, 1, 'down', 3),
+          (0, 3, 'down', 2),
+        ]) {
+          await capture.tap('observer-length-$length');
+          await capture.tap('observer-heading-$heading');
+          await capture.tap('observer-point-$row-$col');
+        }
+        final observer = fleetDeals(FleetMode.observers).first.observers.first;
+        await capture.tap('observer-point-${observer.row}-${observer.column}');
+        expect(find.byKey(const ValueKey('observer-hull-1-1')), findsOneWidget);
+        expect(find.byIcon(Icons.visibility_outlined), findsWidgets);
+        await capture.save('$id-naval');
+      }
+      if (id == '133') {
+        await capture.tap('fleet-photo-A');
+        expect(find.byKey(const Key('fleet-photo-preview')), findsOneWidget);
+        await capture.tap('fleet-2-3');
+        expect(find.byKey(const Key('fleet-photo-preview')), findsNothing);
+        await capture.tap('fleet-photo-B');
+        await capture.tap('fleet-rotate-photo');
+        await capture.save('$id-photo');
+        await capture.tap('fleet-0-0');
+        expect(find.byKey(const Key('fleet-photo-preview')), findsNothing);
+        await capture.save('$id-naval');
+      }
+      if (const {'026', '073', '087', '116'}.contains(id)) {
+        final (mode, tile, a, b) = switch (id) {
+          '026' => ('equations', '4-7', 0, 8),
+          '073' => ('abc', '1-5', 1, 2),
+          '087' => ('sums', '0-1', 0, 1),
+          _ => ('loop', '1-2', 0, 1),
+        };
+        await capture.tap('domino-$mode-tile-$tile');
+        if (id == '026') await capture.tap('domino-$mode-flip');
+        await capture.tap('domino-$mode-cell-$a');
+        if (id != '026') await capture.tap('domino-$mode-cell-$b');
+        for (final i in [a, b]) {
+          final half = find.descendant(
+            of: find.byKey(ValueKey('domino-$mode-cell-$i')),
+            matching: find.byType(DominoFace),
+          );
+          expect(tester.widget<DominoFace>(half).asDigit, id == '026');
+        }
+        await capture.save('$id-tiles');
+      }
       if (id == '008') {
         expect(find.byIcon(Icons.calculate_outlined), findsOneWidget);
         expect(find.byIcon(Icons.phone_android_rounded), findsOneWidget);
@@ -455,20 +581,6 @@ void main() {
         await tester.pumpAndSettle();
         await capture.tap('digit1');
         expect(find.byKey(const Key('marks_0_0')), findsOneWidget);
-        await capture.save('$id-active');
-      }
-      if (id == '078') {
-        for (final key in [
-          'observer-length-3',
-          'observer-heading-right',
-          'observer-heading-down',
-        ]) {
-          expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
-        }
-        await capture.tap('observer-length-3');
-        await capture.tap('observer-heading-down');
-        await capture.tap('observer-point-0-1');
-        await capture.tap('observer-point-0-4');
         await capture.save('$id-active');
       }
       if (id == '079' || id == '139') {
