@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/sudoku/symbols.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,4 +150,73 @@ void main() {
     await settle(tester);
     await survivesRestart(tester, 96);
   });
+
+  /// Телефон с 2.75.19, 29.12.2026: личный уровень 92, за ранние ступени звёзд нет (пройдены до
+  /// их появления), был пропуск, очередь кончилась. Карта открывалась на уровне 1.
+  for (final firstStar in [1, 2, 40]) {
+    testWidgets('после пропуска тропа не возвращает на первый уровень, звёзды с $firstStar', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_sudoku_level___shared__': '92',
+        'psygames_sudoku_stars___shared__': jsonEncode({for (var n = firstStar; n < 92; n++) '$n': 3}),
+      });
+      final queueKey = AdaptiveTrailController.storageKey('nzt48', 'sudoku-authored');
+      late List<String> ids;
+      Future<void> open() async {
+        await tester.runAsync(() async {
+          await tester.pumpWidget(MaterialApp(
+            key: UniqueKey(),
+            home: SudokuScreen(state: state, useAuthoredTrail: true, showLevelSetup: true),
+          ));
+          for (var i = 0; i < 80; i++) {
+            await tester.pump(const Duration(milliseconds: 50));
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            if (find.byType(LevelSetupTrail).evaluate().isNotEmpty) break;
+          }
+        });
+        await tester.pump();
+      }
+      int shown() => tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current;
+      await tester.runAsync(() async {
+        state = await SharedState.open();
+        await TrailProfileScheduleStore(state, hub: '/games/sudoku')
+            .save('nzt48', TrailProfileScheduleState(selectedGames: [classic]));
+        final trail = (await openSudokuTrail(state, await SudokuLevels.load()))!;
+        ids = [
+          for (var p = 1; p <= trail.levels.lastStep; p++)
+            SudokuTrailStep.fromJson(trail.levels.transitRow(p)!).taskId,
+        ];
+        // Очередь, уже испорченная прежней версией: первый уровень впереди.
+        await state.set(queueKey, jsonEncode({
+          'events': [
+            {'task_id': ids[93], 'kind': 'skipped'},
+            {'task_id': ids[0], 'kind': 'shown'},
+          ],
+          'queue': firstStar == 1 ? <String>[] : [ids[0], ...ids.skip(91)],
+          'deferred': <String>[],
+          'round': 2,
+        }));
+      });
+      await open();
+      expect(shown(), 92);
+      await tester.runAsync(() async {
+        await tester.tap(find.text(L.t('start')).first, warnIfMissed: false);
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
+      final before = sudokuFromSnapshot(stored())!;
+      expect(before.level, 92);
+      await leave(tester);
+      await open();
+      expect(shown(), 92);
+      expect(sudokuFromSnapshot(stored())!.puzzle, before.puzzle);
+      await leave(tester);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 }

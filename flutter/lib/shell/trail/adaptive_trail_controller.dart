@@ -83,6 +83,7 @@ class AdaptiveTrailController {
     required this.taskIds,
     required this.gameOf,
     this.enabledGames,
+    this.earnedSteps,
     this.pilotThreshold = 5,
   });
 
@@ -98,6 +99,10 @@ class AdaptiveTrailController {
   final Set<String> Function()? enabledGames;
 
   bool _enabled(String taskId) => enabledGames?.call().contains(gameOf(taskId)) ?? true;
+
+  /// Сколько первых ступеней уже позади по сохранённому личному уровню. Даёт только тропа со
+  /// своей лестницей: у остальных пройденное видно лишь по звёздам.
+  final int Function()? earnedSteps;
 
   /// Порог частоты показов для сводки разработчика.
   final int pilotThreshold;
@@ -327,6 +332,7 @@ class AdaptiveTrailController {
     required Map<String, int> stars,
     required int nextIndex,
   }) {
+    _markBehind(earnedSteps?.call() ?? 0);
     _pruneCompleted(stars);
     _ensureQueue(stars);
 
@@ -345,7 +351,7 @@ class AdaptiveTrailController {
       for (final id in taskIds) {
         if (gameOf(id) == gameId &&
             _gameLevelOf(id) == level &&
-            (stars[id] ?? 0) == 0) {
+            !_done(id, stars)) {
           replacement = id;
           break;
         }
@@ -376,13 +382,40 @@ class AdaptiveTrailController {
     return 0;
   }
 
+  /// Ступени, пройденные до появления звёзд: личный уровень уже дальше, а звезды нет.
+  /// Без этого после «Пропустить» очередь тянула давнего игрока на первый уровень.
+  /// Дырой от пропуска считаем только ступени игры с её первого пропуска и дальше.
+  Set<String> _behind = const {};
+
+  void _markBehind(int earned) {
+    if (earned <= 0) {
+      _behind = const {};
+      return;
+    }
+    final position = {for (final (i, id) in taskIds.indexed) id: i};
+    final firstSkip = <String, int>{};
+    for (final event in _events) {
+      final at = position[event.taskId];
+      if (event.kind != AdaptiveTrailEventKind.skipped || at == null) continue;
+      final game = gameOf(event.taskId);
+      if (at < (firstSkip[game] ?? taskIds.length)) firstSkip[game] = at;
+    }
+    _behind = {
+      for (final (i, id) in taskIds.indexed)
+        if (i < earned && i < (firstSkip[gameOf(id)] ?? taskIds.length)) id,
+    };
+  }
+
+  bool _done(String id, Map<String, int> stars) =>
+      (stars[id] ?? 0) > 0 || _behind.contains(id);
+
   /// Убрать зачтённые задания из текущего круга и отложенных.
   void _pruneCompleted(Map<String, int> stars) {
     // Settings can remove routes after the queue was saved. Prune before
     // gameOf resolves IDs against the current playlist, not the old one.
     final visible = taskIds.toSet();
     bool unavailable(String id) =>
-        !visible.contains(id) || (stars[id] ?? 0) > 0 || !_enabled(id);
+        !visible.contains(id) || _done(id, stars) || !_enabled(id);
     _roundQueue.removeWhere(unavailable);
     _deferred.removeWhere(unavailable);
   }
@@ -398,7 +431,7 @@ class AdaptiveTrailController {
     final deferredGames = _deferred.map(gameOf).toSet();
     final remaining = <String>[
       for (final id in taskIds)
-        if ((stars[id] ?? 0) == 0 &&
+        if (!_done(id, stars) &&
             _enabled(id) &&
             !_deferred.contains(id) &&
             !deferredGames.contains(gameOf(id))) id,
@@ -408,7 +441,7 @@ class AdaptiveTrailController {
     } else {
       _roundQueue = <String>[
         for (final id in _deferred)
-          if ((stars[id] ?? 0) == 0 && taskIds.contains(id) && _enabled(id)) id,
+          if (!_done(id, stars) && taskIds.contains(id) && _enabled(id)) id,
         ...remaining,
       ];
       _deferred = [];

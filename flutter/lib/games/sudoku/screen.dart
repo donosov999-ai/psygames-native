@@ -700,6 +700,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         taskIds: steps.map((step) => step.taskId).toList(),
         gameOf: playable.gameOfId,
         enabledGames: () => trail!.enabledGames,
+        earnedSteps: () => _ladder.best - 1,
       );
       await adaptive.load();
     }
