@@ -1204,20 +1204,22 @@ class _RobotMarker extends StatelessWidget {
         border: Border.all(color: accent),
         color: Color.lerp(roles.cell, accent, .23),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.smart_toy_rounded, size: size * .48, color: roles.onCell),
-          Text(
-            label,
-            style: TextStyle(
-              color: roles.onCell,
-              fontWeight: FontWeight.w900,
-              fontSize: size * .29,
-              height: 1,
+      child: FittedBox(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.smart_toy_rounded, size: size * .48, color: roles.onCell),
+            Text(
+              label,
+              style: TextStyle(
+                color: roles.onCell,
+                fontWeight: FontWeight.w900,
+                fontSize: size * .29,
+                height: 1,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

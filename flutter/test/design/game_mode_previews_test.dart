@@ -82,6 +82,18 @@ void main() {
           final row = key('hub-mode-$route');
           if (route != first) await tap(row);
           final board = key('hub-mode-field-$route');
+          final family = key('hub-family-setup-scroll');
+          if (family.evaluate().isNotEmpty) {
+            t
+                .state<ScrollableState>(
+                  find
+                      .descendant(of: family, matching: find.byType(Scrollable))
+                      .first,
+                )
+                .position
+                .jumpTo(0);
+            await t.pump();
+          }
           await waitFor(board);
           final viewport = key('hub-mode-preview');
           final scroll = find

@@ -143,8 +143,8 @@ import 'word_pairs_runner.dart';
 
 /// Зерно забега — 31 бит: миллисекунды целиком (больше 2³²) роняли четыре игры «Пространства».
 int runnerSeed() =>
-    DateTime.now().millisecondsSinceEpoch %
-    0x7fffffff; // wall-clock: зерно забега
+    DateTime.now().millisecondsSinceEpoch % // wall-clock: зерно забега
+    0x7fffffff;
 const runnerPilotEnabled = bool.fromEnvironment(
   'PSYGAMES_RUNNER_PILOT',
   defaultValue: true,
@@ -273,7 +273,7 @@ class RunnerPilotScreen extends StatefulWidget {
   RunnerPilotScreen.visual({super.key, this.sharedState, String? seed})
     : boardRun = (() => VisualRunner(
         seed ??
-            DateTime.now().millisecondsSinceEpoch
+            DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
                 .toString(), // wall-clock: зерно забега
       )),
       gates = null,
@@ -360,7 +360,7 @@ class RunnerPilotScreen extends StatefulWidget {
   }) : boardRun = (() => ScholarsRunner(
          corpus,
          seed ??
-             DateTime.now().millisecondsSinceEpoch %
+             DateTime.now().millisecondsSinceEpoch % // wall-clock: зерно забега
                  100000, // wall-clock: зерно забега
        )),
        gates = null,
@@ -375,7 +375,7 @@ class RunnerPilotScreen extends StatefulWidget {
   RunnerPilotScreen.pattern({super.key, this.sharedState, String? seed})
     : boardRun = (() => PatternRunner(
         seed ??
-            DateTime.now().millisecondsSinceEpoch
+            DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
                 .toString(), // wall-clock: зерно забега
       )),
       gates = null,
@@ -531,7 +531,7 @@ class RunnerPilotScreen extends StatefulWidget {
     level: buildRotationFlight(
       seed:
           seed ??
-          DateTime.now().millisecondsSinceEpoch
+          DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
               .toString(), // wall-clock: зерно забега
     ),
     title: L.t('runnerRotationFlight'),
@@ -543,7 +543,7 @@ class RunnerPilotScreen extends StatefulWidget {
       RunnerPilotScreen.gates(
         lesson: makeSprintRunner(
           seed:
-              DateTime.now().millisecondsSinceEpoch %
+              DateTime.now().millisecondsSinceEpoch % // wall-clock: зерно забега
               1000000, // wall-clock: зерно забега
         ),
         theme: sprintRoadTheme,
@@ -2501,7 +2501,7 @@ class SemanticRunnerEntry extends StatefulWidget {
 class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
   late final _rounds = SemanticRunner.loadRounds(
     widget.seed ??
-        DateTime.now().millisecondsSinceEpoch
+        DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
             .toString(), // wall-clock: зерно забега
   );
 
@@ -2701,7 +2701,7 @@ class LexicalRunnerEntry extends StatefulWidget {
 class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
   late final _trials = LexicalRunner.loadTrials(
     widget.seed ??
-        DateTime.now().millisecondsSinceEpoch
+        DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
             .toString(), // wall-clock: зерно забега
   );
 

@@ -54,8 +54,7 @@
     "lib/games/rmet/screen.dart"
   ],
   "своя тропа уровней": [
-    "lib/games/rhythm_pitch/screen.dart",
-    "lib/games/runner/catalogue.dart"
+    "lib/games/rhythm_pitch/screen.dart"
   ],
   "свой ввод чисел": [
     "lib/games/deep/screen.dart",
@@ -269,8 +268,6 @@
     "lib/games/rmet/screen.dart#1",
     "lib/games/rmet/screen.dart#2",
     "lib/games/roll_and_bank/screen.dart#1",
-    "lib/games/runner/catalogue.dart#1",
-    "lib/games/runner/catalogue.dart#2",
     "lib/games/runner/counting_road_hud.dart#1",
     "lib/games/runner/counting_road_hud.dart#2",
     "lib/games/runner/linked_grid_road_hud.dart#1",
