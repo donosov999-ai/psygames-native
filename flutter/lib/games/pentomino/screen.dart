@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/puzzle_cover_art.dart';
@@ -20,6 +21,7 @@ import 'course.dart';
 import 'alphabet_screen.dart';
 import 'model.dart';
 import 'letter_tiles.dart';
+import 'piece_art.dart';
 
 String _name(PlacementGoal goal) => switch (goal) {
   PlacementGoal.maximal => L.t('pentomino'),
@@ -314,9 +316,29 @@ class _PentominoScreenState extends State<PentominoScreen> {
         lesson: _lesson,
       );
     }
+    final puzzle = _board.puzzle;
+    final scored = switch (_goal) {
+      PlacementGoal.maximal ||
+      PlacementGoal.sieve ||
+      PlacementGoal.letters ||
+      PlacementGoal.packing ||
+      PlacementGoal.drop => puzzle.target > 0,
+      _ => false,
+    };
     return GameShell(
       title: _name(_goal),
-      hud: [spatialLevelHud(_level, _levels.length)],
+      hud: [
+        spatialLevelHud(_level, _levels.length),
+        if (scored)
+          HudItem(
+            label: L.t('goalLabel'),
+            value: '${_board.score}/${puzzle.target}',
+            widthSample: '88/88',
+            icon: _goal == PlacementGoal.drop
+                ? Icons.layers_outlined
+                : Icons.grid_on,
+          ),
+      ],
       onRules: () =>
           showGameRules(context, title: _name(_goal), ruleText: _instruction()),
       allowFavorite: false,
@@ -325,21 +347,29 @@ class _PentominoScreenState extends State<PentominoScreen> {
       auxRow: AuxBar(
         children: [
           AuxAction(
+            key: const ValueKey('pento-rotate'),
             icon: Icons.rotate_right,
             label: L.t('pentoRotate'),
             onPressed: _selected == null || _board.solved
                 ? null
-                : () => setState(
-                    () => _turns = (_turns + 1) % (_board.puzzle.hex ? 6 : 4),
-                  ),
+                : () => setState(() {
+                    _turns = (_turns + 1) % (_board.puzzle.hex ? 6 : 4);
+                    _refused = false;
+                    _rejectedAnchor = null;
+                  }),
           ),
           if (_board.puzzle.canMirror)
             AuxAction(
+              key: const ValueKey('pento-mirror'),
               icon: Icons.flip,
               label: L.t('pentoMirror'),
               onPressed: _selected == null || _board.solved
                   ? null
-                  : () => setState(() => _mirror = !_mirror),
+                  : () => setState(() {
+                      _mirror = !_mirror;
+                      _refused = false;
+                      _rejectedAnchor = null;
+                    }),
             ),
           AuxAction(
             icon: Icons.undo,
@@ -373,19 +403,57 @@ class _PentominoScreenState extends State<PentominoScreen> {
         board: LayoutBuilder(
           builder: (context, box) {
             final puzzle = _board.puzzle;
+            final roles = GamePlaySurface.boardOf(context);
             final width =
                 puzzle.width +
                 (puzzle.hasProjections ? 1 : 0) +
+                (puzzle.split ? -.55 : 0) +
                 (puzzle.hex ? (puzzle.height - 1) / 2 : 0);
             final size = min(
               box.maxWidth / width,
-              (height * .66).clamp(200.0, 520.0) /
-                  (puzzle.height + (puzzle.hasProjections ? 1 : 0)),
+              (height - 122).clamp(148.0, 530.0) /
+                  (puzzle.height +
+                      (puzzle.hasProjections || _goal == PlacementGoal.drop
+                          ? .52
+                          : 0)),
             );
             final solved = _board.solved;
             final counts = _letterShapes ? _board.projections : null;
+            final owners = {
+              for (final entry in _board.placed.entries)
+                for (final cell in entry.value) cell: entry.key,
+            };
+            final values = puzzle.hasWeights
+                ? _board.values
+                : const <Cell, int>{};
+            final frame =
+                _goal == PlacementGoal.sieve || _goal == PlacementGoal.packing
+                ? _board.occupiedRectangle
+                : null;
             return Column(
               children: [
+                if (_goal == PlacementGoal.drop)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var x = 0; x < puzzle.width; x++)
+                        SizedBox(
+                          width: size,
+                          height: size * .52,
+                          child: InkWell(
+                            key: ValueKey('pento-drop-column-$x'),
+                            onTap: solved || _selected == null
+                                ? null
+                                : () => _place(Cell(x, 0)),
+                            child: Icon(
+                              Icons.arrow_downward_rounded,
+                              color: roles.inkPlaced,
+                              size: size * .29,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 if (puzzle.hasProjections)
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -410,9 +478,26 @@ class _PentominoScreenState extends State<PentominoScreen> {
                       if (puzzle.hex) SizedBox(width: y * size / 2),
                       for (var x = 0; x < puzzle.width; x++)
                         if (puzzle.split && x == puzzle.divider)
-                          SizedBox(width: size)
+                          SizedBox(
+                            width: size * .45,
+                            height: size,
+                            child: Center(
+                              child: Container(
+                                width: 2,
+                                color: roles.boardLine,
+                              ),
+                            ),
+                          )
                         else
-                          _cell(context, Cell(x, y), size, solved),
+                          _cell(
+                            roles,
+                            Cell(x, y),
+                            size,
+                            solved,
+                            owners: owners,
+                            values: values,
+                            frame: frame,
+                          ),
                       if (puzzle.hex)
                         SizedBox(width: (puzzle.height - 1 - y) * size / 2),
                     ],
@@ -445,45 +530,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
             );
           },
         ),
-        controls: Column(
-          children: [
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              alignment: WrapAlignment.center,
-              children: [
-                for (var i = 0; i < _board.puzzle.pieces.length; i++)
-                  if (!_board.placed.containsKey(i) &&
-                      (_goal != PlacementGoal.drop ||
-                          i == _board.placed.length))
-                    ChoiceChip(
-                      key: ValueKey('pento-piece-$i'),
-                      label: Semantics(
-                        label: L.f('pentoPiece', {'n': '${i + 1}'}),
-                        child: _preview(i),
-                      ),
-                      selected: _selected == i,
-                      onSelected: _board.solved
-                          ? null
-                          : (_) => setState(() => _select(i)),
-                    ),
-              ],
-            ),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _board.solved
-                    ? L.t('pentoSolved')
-                    : _refused
-                    ? L.t('pentoDoesNotFit')
-                    : _goal == PlacementGoal.drop
-                    ? L.t('pentoDropAnchor')
-                    : L.t('pentoAnchor'),
-              ),
-            ),
-          ],
-        ),
+        controls: _tray(),
       ),
     );
   }
@@ -500,31 +547,100 @@ class _PentominoScreenState extends State<PentominoScreen> {
     };
   }
 
-  Color _color(int index) =>
-      [Colors.teal, Colors.deepOrange, Colors.indigo][index % 3];
+  Widget _tray() => Builder(
+    builder: (context) {
+      final roles = GamePlaySurface.boardOf(context);
+      final puzzle = _board.puzzle;
+      final stock = [
+        for (var i = 0; i < puzzle.pieces.length; i++)
+          if (!_board.placed.containsKey(i) &&
+              (_goal != PlacementGoal.drop || i == _board.placed.length))
+            i,
+      ];
+      return Column(
+        children: [
+          if (stock.isNotEmpty && !_board.solved) ...[
+            const SizedBox(height: 7),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color.lerp(
+                  roles.cellAlt,
+                  BlockMaterialPalette.boardWood,
+                  .18,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: roles.boardLineStrong),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: Wrap(
+                  spacing: 5,
+                  runSpacing: 2,
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final i in stock)
+                      ChoiceChip(
+                        key: ValueKey('pento-piece-$i'),
+                        label: Semantics(
+                          label: L.f('pentoPiece', {'n': '${i + 1}'}),
+                          child: _preview(i, roles, compact: stock.length > 4),
+                        ),
+                        showCheckmark: false,
+                        labelPadding: EdgeInsets.zero,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
+                        ),
+                        selectedColor: roles.cell,
+                        backgroundColor: roles.cellAlt,
+                        side: BorderSide(
+                          color: _selected == i
+                              ? roles.selected
+                              : roles.boardLine,
+                          width: _selected == i ? 2 : 1,
+                        ),
+                        selected: _selected == i,
+                        onSelected: (_) => setState(() => _select(i)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _board.solved
+                  ? L.t('pentoSolved')
+                  : _refused
+                  ? L.t('pentoDoesNotFit')
+                  : _goal == PlacementGoal.drop
+                  ? L.t('pentoDropAnchor')
+                  : L.t('pentoAnchor'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _refused ? roles.wrongInk : roles.onCell),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 
   Widget _clue(int value, double size, {int? current}) {
-    if (current == null) {
-      return SizedBox(
-        width: size,
-        height: size / 2,
-        child: Center(child: Text('$value')),
-      );
-    }
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final matched = current == value;
-    final exceeded = current > value;
+    final exceeded = current != null && current > value;
     return SizedBox(
       width: size,
-      height: max(24, size / 2),
+      height: max(19, size * .50),
       child: Center(
         child: Container(
           width: size - 3,
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
-            color: exceeded
-                ? colors.errorContainer
-                : colors.surfaceContainerHigh,
+            color: exceeded ? colors.wrongFill : colors.cellAlt,
             borderRadius: BorderRadius.circular(5),
           ),
           child: FittedBox(
@@ -535,7 +651,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
                 '$value',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: exceeded ? colors.onErrorContainer : colors.onSurface,
+                  color: exceeded ? colors.wrongInk : colors.onCell,
                   decoration: matched ? TextDecoration.underline : null,
                 ),
               ),
@@ -546,61 +662,18 @@ class _PentominoScreenState extends State<PentominoScreen> {
     );
   }
 
-  Color _letterShapeColor(ColorScheme colors, int index) => switch (index % 3) {
-    0 => colors.primaryContainer,
-    1 => colors.tertiaryContainer,
-    _ => colors.secondaryContainer,
-  };
-
-  Widget _letterShapeCell(
-    BuildContext context,
+  Widget _cell(
+    GameColors palette,
     Cell cell,
     double size,
-    int? piece,
-    bool solved,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    final rejected = cell == _rejectedAnchor;
-    return Semantics(
-      label: L.f('pentoCell', {'x': '${cell.x + 1}', 'y': '${cell.y + 1}'}),
-      button: true,
-      child: SizedBox.square(
-        dimension: size,
-        child: Material(
-          color: rejected
-              ? colors.errorContainer
-              : piece == null
-              ? colors.surfaceContainerLowest
-              : _letterShapeColor(colors, piece),
-          shape: RoundedRectangleBorder(
-            side: BorderSide(
-              color: rejected ? colors.error : colors.outlineVariant,
-              width: rejected ? 1.5 : 0.6,
-            ),
-            borderRadius: BorderRadius.circular(3),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
-            onTap: _selected == null || solved ? null : () => _place(cell),
-            child: rejected
-                ? Icon(
-                    Icons.close,
-                    size: size / 2,
-                    color: colors.onErrorContainer,
-                  )
-                : null,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _cell(BuildContext context, Cell cell, double size, bool solved) {
-    final palette = GamePlaySurface.boardOf(context);
-    if (!_board.puzzle.contains(cell)) {
-      // The origin of an L-shaped footprint can fall on a blocked square
-      // even when every square occupied by the piece is open.
+    bool solved, {
+    required Map<Cell, int> owners,
+    required Map<Cell, int> values,
+    required ({int left, int top, int right, int bottom})? frame,
+  }) {
+    final puzzle = _board.puzzle;
+    if (!puzzle.contains(cell)) {
+      // A footprint's origin can be blocked even if its occupied cells fit.
       final selected = _selected;
       final anchor =
           !solved &&
@@ -624,23 +697,17 @@ class _PentominoScreenState extends State<PentominoScreen> {
         ),
       );
     }
-    final box = _goal == PlacementGoal.sieve ? _board.occupiedRectangle : null;
-    final insideSieve =
-        box != null &&
-        cell.x >= box.left &&
-        cell.x <= box.right &&
-        cell.y >= box.top &&
-        cell.y <= box.bottom;
-    final index = _board.placed.entries
-        .where((piece) => piece.value.contains(cell))
-        .firstOrNull
-        ?.key;
-    if (_letterShapes) {
-      return _letterShapeCell(context, cell, size, index, solved);
-    }
-    final letters = _board.puzzle.letters;
-    final weight = _board.puzzle.hasWeights ? _board.values[cell] : null;
-    final endpoint = _board.puzzle.endpoints.contains(cell);
+    final insideFrame =
+        frame != null &&
+        cell.x >= frame.left &&
+        cell.x <= frame.right &&
+        cell.y >= frame.top &&
+        cell.y <= frame.bottom;
+    final index = owners[cell];
+    final rejected = cell == _rejectedAnchor;
+    final letters = puzzle.letters;
+    final weight = values[cell];
+    final endpoint = puzzle.endpoints.contains(cell);
     final label =
         weight?.toString() ??
         (letters.isEmpty ? (endpoint ? '●' : '') : letters[cell.y][cell.x]);
@@ -649,32 +716,112 @@ class _PentominoScreenState extends State<PentominoScreen> {
       button: true,
       child: SizedBox.square(
         dimension: size,
-        child: Padding(
-          padding: const EdgeInsets.all(1),
-          child: Material(
-            color: index == null
-                ? insideSieve
-                      ? palette.cellAlt
-                      : palette.cell
-                : _color(index),
-            clipBehavior: Clip.antiAlias,
-            shape: _board.puzzle.hex
-                ? _HexBorder(side: BorderSide(color: palette.boardLine))
-                : RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(5),
-                    side: BorderSide(color: palette.boardLine),
+        child: Material(
+          color: puzzle.hex ? null : palette.cellAlt,
+          type: puzzle.hex ? MaterialType.transparency : MaterialType.canvas,
+          child: InkWell(
+            key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
+            onTap: _selected == null || solved ? null : () => _place(cell),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (index != null)
+                  CustomPaint(
+                    key: ValueKey('pento-placed-${cell.x}-${cell.y}'),
+                    painter: PlacementFace(
+                      palette,
+                      placementPieceColor(index),
+                      joints: _joints(cell, (point) => owners[point] == index),
+                      hex: puzzle.hex,
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: EdgeInsets.all(puzzle.hex ? 0 : 1.2),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: rejected
+                            ? palette.wrongFill
+                            : Color.lerp(
+                                palette.cell,
+                                insideFrame
+                                    ? palette.reward
+                                    : puzzle.split
+                                    ? placementPieceColor(
+                                        cell.x < puzzle.divider ? 0 : 3,
+                                      )
+                                    : palette.boardLine,
+                                insideFrame ? .24 : .13,
+                              ),
+                        shape: puzzle.hex
+                            ? _HexBorder(
+                                side: BorderSide(
+                                  color: palette.boardLineStrong,
+                                ),
+                              )
+                            : RoundedRectangleBorder(
+                                side: BorderSide(
+                                  color: rejected
+                                      ? palette.wrong
+                                      : palette.boardLine,
+                                  width: rejected ? 2 : .8,
+                                ),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                      ),
+                    ),
                   ),
-            child: InkWell(
-              key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
-              onTap: _selected == null || solved ? null : () => _place(cell),
-              child: Center(
-                child: Text(
-                  label,
-                  style: index == null
-                      ? null
-                      : const TextStyle(color: Colors.white),
-                ),
-              ),
+                if (insideFrame)
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: cell.x == frame.left
+                              ? BorderSide(color: palette.hint, width: 1.4)
+                              : BorderSide.none,
+                          right: cell.x == frame.right
+                              ? BorderSide(color: palette.hint, width: 1.4)
+                              : BorderSide.none,
+                          top: cell.y == frame.top
+                              ? BorderSide(color: palette.hint, width: 1.4)
+                              : BorderSide.none,
+                          bottom: cell.y == frame.bottom
+                              ? BorderSide(color: palette.hint, width: 1.4)
+                              : BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (label.isNotEmpty)
+                  Center(
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: size * .07),
+                      decoration: index == null
+                          ? null
+                          : BoxDecoration(
+                              color: palette.cell.withValues(alpha: .89),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: palette.onCell,
+                          fontWeight: FontWeight.w800,
+                          fontSize: (size * .34).clamp(10, 24).toDouble(),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (rejected)
+                  Align(
+                    alignment: const Alignment(.88, -.88),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: size * .25,
+                      color: palette.wrongInk,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -682,62 +829,92 @@ class _PentominoScreenState extends State<PentominoScreen> {
     );
   }
 
-  Widget _preview(int index) {
+  Widget _preview(int index, GameColors roles, {required bool compact}) {
     final selected = index == _selected;
-    final colors = Theme.of(context).colorScheme;
-    final tile = !_letterShapes
-        ? _color(index)
-        : selected
-        ? colors.onSecondaryContainer
-        : switch (index % 3) {
-            0 => colors.primary,
-            1 => colors.tertiary,
-            _ => colors.secondary,
-          };
     final offsets = orient(
       _board.puzzle.pieces[index],
       turns: selected ? _turns : 0,
       mirror: selected && _mirror,
       hex: _board.puzzle.hex,
     );
-    final cells = {
-      for (final (i, cell) in offsets.indexed)
-        cell: _board.puzzle.weight(index, i),
-    };
-    final width = cells.keys.map((c) => c.x).reduce(max) + 1;
+    return _PieceSample(
+      {
+        for (final (i, cell) in offsets.indexed)
+          cell: _board.puzzle.weight(index, i),
+      },
+      roles,
+      placementPieceColor(index),
+      hex: _board.puzzle.hex,
+      weighted: _board.puzzle.hasWeights,
+      maxSide: compact ? 54 : 81,
+    );
+  }
+}
+
+int _joints(Cell point, bool Function(Cell) same) =>
+    (same(point + const Cell(0, -1)) ? pieceTop : 0) |
+    (same(point + const Cell(1, 0)) ? pieceRight : 0) |
+    (same(point + const Cell(0, 1)) ? pieceBottom : 0) |
+    (same(point + const Cell(-1, 0)) ? pieceLeft : 0);
+
+class _PieceSample extends StatelessWidget {
+  const _PieceSample(
+    this.cells,
+    this.roles,
+    this.color, {
+    this.hex = false,
+    this.weighted = false,
+    this.maxSide = 78,
+  });
+
+  final Map<Cell, int> cells;
+  final GameColors roles;
+  final Color color;
+  final bool hex, weighted;
+  final double maxSide;
+
+  @override
+  Widget build(BuildContext context) {
+    double x(Cell c) => c.x + (hex ? c.y * .5 : 0);
+    final width = cells.keys.map(x).reduce(max) + 1;
     final height = cells.keys.map((c) => c.y).reduce(max) + 1;
+    final unit = min(weighted ? 19.0 : 16.0, min(maxSide / width, 55 / height));
     return ExcludeSemantics(
-      child: Column(
-        children: [
-          for (var y = 0; y < height; y++)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var x = 0; x < width; x++)
-                  Container(
-                    width: _board.puzzle.hasWeights ? 13 : 9,
-                    height: _board.puzzle.hasWeights ? 13 : 9,
-                    margin: const EdgeInsets.all(0.5),
-                    color: cells.containsKey(Cell(x, y))
-                        ? tile
-                        : Colors.transparent,
-                    child:
-                        _board.puzzle.hasWeights &&
-                            cells.containsKey(Cell(x, y))
-                        ? Center(
-                            child: Text(
-                              '${cells[Cell(x, y)]}',
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: Colors.white,
-                              ),
-                            ),
-                          )
-                        : null,
+      child: SizedBox(
+        width: width * unit,
+        height: max(27, height * unit),
+        child: Stack(
+          children: [
+            for (final entry in cells.entries)
+              Positioned(
+                left: x(entry.key) * unit,
+                top: entry.key.y * unit + max(0, (27 - height * unit) / 2),
+                width: unit,
+                height: unit,
+                child: CustomPaint(
+                  painter: PlacementFace(
+                    roles,
+                    color,
+                    hex: hex,
+                    joints: _joints(entry.key, cells.containsKey),
                   ),
-              ],
-            ),
-        ],
+                  child: weighted
+                      ? Center(
+                          child: Text(
+                            '${entry.value}',
+                            style: TextStyle(
+                              color: roles.onCell,
+                              fontSize: unit * .65,
+                              height: 1,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.expand(),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -780,7 +957,7 @@ class PentominoPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final puzzle = placementLessons[PlacementGoal.maximal]!;
-    final colors = Theme.of(context).colorScheme;
+    final roles = GamePlaySurface.boardOf(context);
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Column(
@@ -796,7 +973,8 @@ class PentominoPreview extends StatelessWidget {
                     height: 28,
                     margin: const EdgeInsets.all(1),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest,
+                      color: roles.cellAlt,
+                      border: Border.all(color: roles.boardLine),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -806,35 +984,14 @@ class PentominoPreview extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final piece in puzzle.pieces)
+              for (final (i, piece) in puzzle.pieces.indexed)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Column(
-                    children: [
-                      for (
-                        var y = 0;
-                        y <= piece.map((c) => c.y).reduce(max);
-                        y++
-                      )
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (
-                              var x = 0;
-                              x <= piece.map((c) => c.x).reduce(max);
-                              x++
-                            )
-                              Container(
-                                width: 9,
-                                height: 9,
-                                margin: const EdgeInsets.all(.5),
-                                color: piece.contains(Cell(x, y))
-                                    ? colors.primary
-                                    : Colors.transparent,
-                              ),
-                          ],
-                        ),
-                    ],
+                  child: _PieceSample(
+                    {for (final cell in piece) cell: 1},
+                    roles,
+                    placementPieceColor(i),
+                    maxSide: 64,
                   ),
                 ),
             ],

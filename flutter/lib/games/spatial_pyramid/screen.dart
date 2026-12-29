@@ -582,7 +582,7 @@ class PyramidField extends StatelessWidget {
                         columns[bead.$3]!.length
               : left +
                     (planeX[i] - minX) / math.max(.001, maxX - minX) * usable,
-          zToRow[bead.$3] + (sideView ? 0 : bead.$2 / 12 * band * .14),
+          zToRow[bead.$3] + (sideView ? 0 : bead.$2 / 12 * band * .44),
         ),
     ];
     final degrees = rodDegrees(board, rods);
@@ -673,10 +673,35 @@ class PyramidField extends StatelessWidget {
           width: picked || extra || possible ? 2 : 1.3,
         ),
       ),
-      child: FittedBox(
-        child: Text(
-          '$have/${goal < 0 ? '?' : goal}',
-          style: TextStyle(fontSize: node * .34, fontWeight: FontWeight.w800),
+      child: DecoratedBox(
+        key: ValueKey('pyramid-bead-face-$i'),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            center: const Alignment(-.36, -.38),
+            radius: .84,
+            colors: [
+              roles.cell,
+              Color.lerp(
+                fill,
+                picked || possible ? roles.link : roles.reward,
+                .26,
+              )!,
+              fill,
+            ],
+          ),
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$have/${goal < 0 ? '?' : goal}',
+              style: TextStyle(
+                fontSize: node * .34,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -743,22 +768,53 @@ class _RodPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.3,
     );
+    if (!side && rows.length > 1) {
+      final ground = rows.first + band * .33;
+      final rise = math.min(band * .20, size.width * .09);
+      final center = (size.width + 28) / 2;
+      final apex = Offset(center, rows.last - band * .38);
+      final left = Offset(31, ground);
+      final tip = Offset(center, ground + rise);
+      final right = Offset(size.width - 9, ground);
+      final back = Offset(center, ground - rise * 1.55);
+      // A display volume, not candidate rods or a proposed solution.
+      for (final (corners, alpha) in [
+        ([left, back, right, tip], .28),
+        ([apex, left, tip], .11),
+        ([apex, tip, right], .29),
+      ]) {
+        final face = Path()..addPolygon(corners, true);
+        canvas.drawPath(
+          face,
+          Paint()..color = Color.lerp(roles.cell, roles.link, alpha)!,
+        );
+        canvas.drawPath(
+          face,
+          Paint()
+            ..color = roles.link.withValues(alpha: .37)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+      }
+    }
     for (final (z, y) in rows.indexed) {
       final ring = RRect.fromRectAndRadius(
         Rect.fromLTRB(30, y - band * .37, size.width - 8, y + band * .37),
         const Radius.circular(10),
       );
       final ids = layers[z]!;
-      canvas.drawRRect(
-        ring,
-        Paint()
-          ..color = selected != null && ids.contains(selected)
-              ? Color.alphaBlend(
-                  roles.link.withValues(alpha: .09),
-                  roles.cellAlt,
-                )
-              : roles.cellAlt.withValues(alpha: z.isEven ? .72 : .42),
-      );
+      if (side) {
+        canvas.drawRRect(
+          ring,
+          Paint()
+            ..color = selected != null && ids.contains(selected)
+                ? Color.alphaBlend(
+                    roles.link.withValues(alpha: .09),
+                    roles.cellAlt,
+                  )
+                : roles.cellAlt.withValues(alpha: z.isEven ? .72 : .42),
+        );
+      }
       if (!side && ids.length == 3) {
         final plane = Path()
           ..addPolygon(ids.map((i) => points[i]).toList(), true);

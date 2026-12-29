@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f8fdff"/><stop offset="1" stop-color="#b0d7f8"/></linearGradient>
+    <linearGradient id="blue" x2="0" y2="1"><stop stop-color="#b9f4ff"/><stop offset="1" stop-color="#458bc0"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe9aa"/><stop offset="1" stop-color="#d58b2e"/></linearGradient>
+  </defs>
+  <rect width="384" height="384" fill="url(#paper)"/>
+  <rect x="22" y="55" width="340" height="276" rx="28" fill="#5285b5" opacity=".22"/>
+  <rect x="17" y="47" width="350" height="276" rx="26" fill="#f1faff" stroke="#5684ad" stroke-width="5"/>
+  <g transform="translate(47 90)">
+    <rect width="290" height="190" fill="#dfeffa" stroke="#93b9da" stroke-width="2"/>
+    <path d="M29 0v190M58 0v190M87 0v190M116 0v190M145 0v190M174 0v190M203 0v190M232 0v190M261 0v190M0 38h290M0 76h290M0 114h290M0 152h290" fill="none" stroke="#a8c7e0"/>
+    <path d="M29 0h29v152h58v38H29Z" fill="url(#blue)" stroke="#24668c" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M174 0h87v190h-29v-76h-29v76h-29Zm29 38v38h29V38Z" fill="url(#gold)" fill-rule="evenodd" stroke="#99631d" stroke-width="4" stroke-linejoin="round"/>
+    <g fill="#285779" font-family="Arial, sans-serif" font-size="17" font-weight="bold" text-anchor="middle">
+      <text x="44" y="-10">5</text><text x="74" y="-10">1</text><text x="104" y="-10">1</text>
+      <text x="187" y="-10">5</text><text x="218" y="-10">2</text><text x="247" y="-10">5</text>
+    </g>
+  </g>
+</svg>

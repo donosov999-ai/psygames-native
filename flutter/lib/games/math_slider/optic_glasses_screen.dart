@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
@@ -173,7 +175,7 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen>
                             pairs: _pairs.toSet(),
                             fixed: board.fixedPairs,
                             ray: ray,
-                            colors: theme.colorScheme,
+                            colors: GamePlaySurface.boardOf(context),
                           ),
                         ),
                       ),
@@ -183,7 +185,11 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen>
                           top: point.dy - step * .46,
                           width: step * .92,
                           height: step * .92,
-                          child: _lens(theme, index, ray),
+                          child: _lens(
+                            GamePlaySurface.boardOf(context),
+                            index,
+                            ray,
+                          ),
                         ),
                     ],
                   ),
@@ -278,42 +284,65 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen>
     return endR > r ? (right ? '↘' : '↙') : (right ? '↗' : '↖');
   }
 
-  Widget _lens(ThemeData theme, int index, OpticRay? ray) {
-    final colors = theme.colorScheme;
+  Widget _lens(GameColors colors, int index, OpticRay? ray) {
     final token = _labels[index];
     final dark = token == OpticGlasses.dark;
     final selected = _selected == index;
     final highlighted = ray?.cells.contains(index) ?? false;
     final fixed = _board.fixedLabels.containsKey(index);
     final start = ray?.cells.first == index;
+    final rim = selected
+        ? colors.selected
+        : highlighted
+        ? colors.reward
+        : colors.link;
+    final lens = dark
+        ? Color.lerp(colors.onCell, colors.inkPlaced, .36)!
+        : Color.lerp(
+            colors.cell,
+            highlighted ? colors.reward : colors.link,
+            highlighted ? .40 : .29,
+          )!;
+    final lensInk = dark ? colors.cell : colors.onCell;
     return Semantics(
       button: true,
       selected: selected,
       label: dark ? L.t('diogenUiMathSliderOpticGlassesScreenDarkLens') : null,
       child: Material(
         shape: CircleBorder(
-          side: BorderSide(
-            color: selected || highlighted
-                ? colors.primary
-                : colors.outlineVariant,
-            width: start || selected ? 3 : 1,
-          ),
+          side: BorderSide(color: rim, width: start || selected ? 2.8 : 1.4),
         ),
-        color: dark
-            ? colors.inverseSurface
-            : highlighted
-            ? colors.primaryContainer
-            : colors.surfaceContainerHigh,
+        color: lens,
         child: InkWell(
           key: ValueKey('optics-cell-$index'),
           customBorder: const CircleBorder(),
           onTap: () => _select(index),
-          child: Center(
-            child: Text(
-              dark ? '' : token?.replaceAll('-', '−') ?? '·',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: dark ? colors.onInverseSurface : colors.onSurface,
-                fontWeight: fixed ? FontWeight.bold : FontWeight.normal,
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  center: const Alignment(-.50, -.50),
+                  colors: [
+                    Color.lerp(lens, lensInk, dark ? .31 : 0)!,
+                    lens,
+                    Color.lerp(lens, colors.link, .24)!,
+                  ],
+                ),
+                border: Border.all(color: colors.cell.withValues(alpha: .55)),
+              ),
+              child: Center(
+                child: dark
+                    ? Icon(Icons.block_outlined, size: 17, color: lensInk)
+                    : Text(
+                        token?.replaceAll('-', '−') ?? '·',
+                        style: TextStyle(
+                          color: lensInk,
+                          fontSize: 18,
+                          fontWeight: fixed ? FontWeight.w900 : FontWeight.w700,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -336,7 +365,7 @@ class _OpticLinks extends CustomPainter {
   final Set<LensPair> pairs;
   final Set<LensPair> fixed;
   final OpticRay? ray;
-  final ColorScheme colors;
+  final GameColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -347,18 +376,33 @@ class _OpticLinks extends CustomPainter {
         first,
         last,
         Paint()
-          ..color = colors.primary
-          ..strokeWidth = 2,
+          ..color = colors.reward.withValues(alpha: .35)
+          ..strokeWidth = 9,
+      );
+      canvas.drawLine(
+        first,
+        last,
+        Paint()
+          ..color = colors.reward
+          ..strokeWidth = 3,
       );
     }
     for (final (a, b) in pairs) {
+      final frame = fixed.contains((a, b)) ? colors.onCell : colors.link;
       canvas.drawLine(
         positions[a],
         positions[b],
         Paint()
-          ..color = fixed.contains((a, b)) ? colors.onSurface : colors.tertiary
-          ..strokeWidth = 4
+          ..color = frame
+          ..strokeWidth = 6
           ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        positions[a] - const Offset(0, 1),
+        positions[b] - const Offset(0, 1),
+        Paint()
+          ..color = colors.cell.withValues(alpha: .72)
+          ..strokeWidth = 1.4,
       );
     }
   }

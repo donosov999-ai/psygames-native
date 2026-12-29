@@ -767,7 +767,9 @@ class _DiogenScreenState extends State<DiogenScreen>
     onRules: _showRules,
     hud: [
       if (_ready &&
-          (game == DiogenGame.towerProduct || game == DiogenGame.stripMagnets))
+          (game == DiogenGame.towerProduct ||
+              game == DiogenGame.minimax ||
+              game == DiogenGame.stripMagnets))
         spatialLevelHud(_level - 1, _count),
       if (_ready && game == DiogenGame.stripMagnets)
         HudItem(
@@ -1131,6 +1133,7 @@ class _DiogenScreenState extends State<DiogenScreen>
         mode: SideMode.towers,
         showZeroClues: game == DiogenGame.minimax,
         polishedClues: true,
+        towerArtwork: true,
         grid: grid,
         given: given,
         marks: notes,

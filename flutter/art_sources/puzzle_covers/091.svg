@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f8fdff"/><stop offset="1" stop-color="#b0d7f8"/></linearGradient>
+    <linearGradient id="pad" x2="0" y2="1"><stop stop-color="#fff9e7"/><stop offset="1" stop-color="#ffc96b"/></linearGradient>
+    <g id="target">
+      <circle r="43" fill="url(#pad)" stroke="#9b651f" stroke-width="3"/>
+      <circle r="33" fill="none" stroke="#ce9545" stroke-width="2"/>
+      <circle r="23" fill="#fff1cd" stroke="#bb843a" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <rect width="384" height="384" fill="url(#paper)"/>
+  <rect x="21" y="79" width="343" height="244" rx="27" fill="#5285b5" opacity=".22"/>
+  <rect x="16" y="69" width="352" height="242" rx="26" fill="#eff9ff" stroke="#5684ad" stroke-width="5"/>
+  <path d="M79 129h226m-226 120h226M79 129v120m113-120v120m113-120v120" fill="none" stroke="#9ac0db" stroke-width="2" stroke-dasharray="5 5"/>
+  <use href="#target" x="79" y="129"/><use href="#target" x="192" y="129"/><use href="#target" x="305" y="129"/>
+  <use href="#target" x="79" y="249"/><use href="#target" x="192" y="249"/><use href="#target" x="305" y="249"/>
+  <circle cx="192" cy="129" r="41" fill="none" stroke="#21828c" stroke-width="5"/>
+  <circle cx="305" cy="249" r="41" fill="none" stroke="#21828c" stroke-width="5"/>
+  <g fill="#183951" font-family="Arial, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">
+    <text x="79" y="137">4</text><text x="192" y="137">6</text><text x="305" y="137">2</text>
+    <text x="79" y="257">3</text><text x="192" y="257">1</text><text x="305" y="257">5</text>
+  </g>
+</svg>

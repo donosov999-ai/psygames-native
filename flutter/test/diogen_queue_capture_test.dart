@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +8,13 @@ import 'package:psygames_flutter/games/logical_fleet/deals.dart';
 import 'package:psygames_flutter/games/logical_fleet/model.dart';
 import 'package:psygames_flutter/games/puzzles/domino_face.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
+import 'package:psygames_flutter/games/pentomino/course.dart';
+import 'package:psygames_flutter/games/pentomino/model.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/diogen/logic_view.dart';
+import 'package:psygames_flutter/games/diogen/bank.dart';
+import 'package:psygames_flutter/games/spatial_polyhedron/screen.dart';
+import 'package:psygames_flutter/games/spatial_pyramid/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -144,6 +150,91 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (uri.path == '/games/pentomino') {
+        final mode = PlacementGoal.values.byName(
+          uri.queryParameters['mode'] ?? 'maximal',
+        );
+        final level = placementCourse[mode]!.first;
+        final store = SharedLevelStore(state);
+        final key = pentominoLevelKey(mode);
+        Finder kit(String key) => find.byKey(ValueKey(key));
+        for (final (i, move) in level.solution.indexed) {
+          for (var turn = 0; turn < move.turns; turn++) {
+            await capture.tap('pento-rotate');
+          }
+          if (move.mirror) {
+            await capture.tap('pento-mirror');
+          }
+          final target = mode == PlacementGoal.drop
+              ? 'pento-drop-column-${move.cell.x}'
+              : 'pento-cell-${move.cell.x}-${move.cell.y}';
+          final anchor = kit(target);
+          await tester.ensureVisible(anchor);
+          await tester.tap(anchor.hitTestable());
+          await tester.pump();
+          if (i == 0 && level.solution.length > 1) {
+            await capture.save('$id-piece', settleArt: false);
+          }
+          await tester.pumpAndSettle();
+        }
+        expect((await store.readStars(key))[1], greaterThan(0));
+        if (level.solution.length == 1) {
+          final next = PlacementBoard(placementCourse[mode]![1].puzzle);
+          final candidates = [
+            for (final cell in next.puzzle.cells)
+              for (var turns = 0; turns < (next.puzzle.hex ? 6 : 4); turns++)
+                if (next.place(0, cell, turns: turns) case final placed?
+                    when !placed.solved)
+                  (cell, turns),
+          ];
+          expect(candidates, isNotEmpty);
+          final (cell, turns) = candidates.first;
+          for (var i = 0; i < turns; i++) {
+            await capture.tap('pento-rotate');
+          }
+          final target = mode == PlacementGoal.drop
+              ? 'pento-drop-column-${cell.x}'
+              : 'pento-cell-${cell.x}-${cell.y}';
+          await capture.tap(target);
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is CustomPaint &&
+                  w.key is ValueKey &&
+                  (w.key! as ValueKey).value.toString().startsWith(
+                    'pento-placed-',
+                  ),
+            ),
+            findsWidgets,
+          );
+          await capture.save('$id-piece');
+        }
+        if (id == '129') {
+          final alphabet = placementCourse[PlacementGoal.diogen]![9];
+          await capture.open(
+            route,
+            Brightness.light,
+            initialPrefs: {
+              ..._prefs,
+              'psygames_pentomino_diogen_level___shared__': '10',
+            },
+            create: (state) {
+              GamePreset.set({'auto': '1', ...uri.queryParameters});
+              return create!(state);
+            },
+          );
+          final move = alphabet.solution.first;
+          final anchor = kit('pento-cell-${move.cell.x}-${move.cell.y}');
+          await tester.ensureVisible(anchor);
+          await tester.tap(anchor.hitTestable());
+          await tester.pumpAndSettle();
+          expect(
+            kit('pento-placed-${move.cell.x}-${move.cell.y}'),
+            findsOneWidget,
+          );
+          await capture.save('$id-letters');
+        }
+      }
       if (id == '010') {
         for (final (from, to) in [
           ('1-2', '0-0'),
@@ -699,6 +790,95 @@ void main() {
         await capture.tap('digit1');
         expect(find.byKey(const Key('marks_0_0')), findsOneWidget);
         await capture.save('$id-active');
+        await tester.tap(notes);
+        await tester.pumpAndSettle();
+      }
+      if (id == '047' || id == '077') {
+        final puzzle = id == '047' ? minimaxTowers : multipliedTowers;
+        for (final (index, given) in puzzle.givens.indexed) {
+          if (given != 0) continue;
+          final (r, c) = (index ~/ puzzle.n, index % puzzle.n);
+          await capture.tap('cell_${r}_$c');
+          await capture.tap('digit${puzzle.solution[r][c]}');
+          if (index == 2) {
+            expect(find.byKey(Key('tower-art-${r}_$c')), findsOneWidget);
+            await capture.save('$id-object');
+          }
+        }
+        final mode = id == '047' ? 'tower_minimax' : 'tower_product';
+        expect((await SharedLevelStore(state).readStars(mode))[1], 3);
+      }
+      if (id == '107') {
+        await capture.tap('pyramid-bead-0');
+        await capture.tap('pyramid-bead-1');
+        expect(find.byKey(const Key('pyramid-bead-face-0')), findsOneWidget);
+        expect(tester.widget<PyramidField>(find.byType(PyramidField)).rods, {
+          (0, 1),
+        });
+        await capture.save('$id-object');
+        await capture.tap('pyramid-view');
+        final side = tester.widget<PyramidField>(find.byType(PyramidField));
+        expect(side.sideView, isTrue);
+        expect(side.rods, {(0, 1)});
+        await capture.save('$id-projection');
+      }
+      if (id == '119') {
+        for (final (node, weight) in [
+          (1, 8),
+          (2, 12),
+          (4, 6),
+          (5, 9),
+          (6, 3),
+        ]) {
+          await capture.tap('mobile-stock-$weight');
+          await capture.tap('mobile-weight-$node');
+          if (node == 2) await capture.save('$id-object');
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('mobile_balance'))[1],
+          3,
+        );
+      }
+      if (id == '121') {
+        for (final (lens, label) in [
+          (1, '-'),
+          (6, '+'),
+          (10, '3'),
+          (13, 's'),
+          (16, '-'),
+        ]) {
+          await capture.tap('optics-cell-$lens');
+          await capture.tap('optics-label-$label');
+        }
+        await capture.tap('optics-ray-7');
+        await capture.tap('optics-connect');
+        for (final (a, b) in [(1, 2), (6, 10), (16, 17)]) {
+          await capture.tap('optics-cell-$a');
+          await capture.tap('optics-cell-$b');
+          if (a == 1) await capture.save('$id-object');
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('optic_glasses'))[1],
+          3,
+        );
+      }
+      if (id == '137') {
+        final board = flyBoards.first;
+        const tick = .1 * math.pi / 180;
+        final delta =
+            flyAcross(board, board.criticalAngle - tick).distance >
+                flyAcross(board, board.criticalAngle + tick).distance
+            ? -.1
+            : .1;
+        await capture.tap('spatial-fly-limit');
+        await capture.tap('spatial-fly-angle-$delta');
+        await capture.save('$id-object');
+        await capture.tap('spatial-fly-length-2');
+        await capture.tap('spatial-fly-attained-false');
+        expect(
+          (await SharedLevelStore(state).readStars(polyhedronFlyKey))[1],
+          3,
+        );
       }
       if (id == '079' || id == '139') {
         final answer = id == '079' ? '(0+5)/(482-369)*71' : '-1997+1999+2003';

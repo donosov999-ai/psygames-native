@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f8fdff"/><stop offset="1" stop-color="#b0d7f8"/></linearGradient>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#baf8ea"/><stop offset="1" stop-color="#4093ad"/></linearGradient>
+  </defs>
+  <rect width="384" height="384" fill="url(#paper)"/>
+  <rect x="40" y="63" width="304" height="266" rx="27" fill="#5285b5" opacity=".22"/>
+  <rect x="33" y="53" width="316" height="267" rx="24" fill="#f1faff" stroke="#5684ad" stroke-width="5"/>
+  <rect x="83" y="104" width="228" height="171" fill="#e1eff9" stroke="#6b9fc0" stroke-width="2"/>
+  <path d="M140 104v171m57-171v171m57-171v171M83 161h228M83 218h228" stroke="#8fb2cf" stroke-width="1.5"/>
+  <path d="M83 104h171v57h-57v114h-57V161H83Z" fill="url(#glass)" stroke="#2b7186" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M140 104v57m57-57v57m-57 0h57m-57 57h57" stroke="#4d96a6" stroke-width="1.4"/>
+  <g fill="#153f60" font-family="Arial, sans-serif" font-size="23" font-weight="bold" text-anchor="middle">
+    <text x="112" y="140">1</text><text x="169" y="140">2</text><text x="226" y="140">3</text>
+    <text x="169" y="198">4</text><text x="169" y="255">5</text>
+    <text x="112" y="93" font-size="18">1</text><text x="169" y="93" font-size="18">11</text>
+    <text x="226" y="93" font-size="18">3</text><text x="283" y="93" font-size="18">0</text>
+    <text x="64" y="140" font-size="18">6</text><text x="64" y="198" font-size="18">4</text><text x="64" y="255" font-size="18">5</text>
+  </g>
+</svg>

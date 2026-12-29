@@ -497,9 +497,10 @@ class _FlyNetPainter extends CustomPainter {
     final maxX = points.map((p) => p.dx).reduce(math.max);
     final minY = points.map((p) => p.dy).reduce(math.min);
     final maxY = points.map((p) => p.dy).reduce(math.max);
+    final inset = size.shortestSide < 140 ? 16.0 : 23.0;
     final scale = math.min(
-      (size.width - 12) / (maxX - minX),
-      (size.height - 12) / (maxY - minY),
+      (size.width - inset) / (maxX - minX),
+      (size.height - inset) / (maxY - minY),
     );
     final center = Offset((minX + maxX) / 2, (minY + maxY) / 2);
     Offset at(Offset p) =>
@@ -552,17 +553,66 @@ class _FlyNetPainter extends CustomPainter {
     } else {
       canvas.drawRect(Rect.fromCenter(center: to, width: 8, height: 8), stop);
     }
-    if ((to - from).distance >= 25) {
-      final speed = (to - from) / (to - from).distance;
-      final across = Offset(-speed.dy, speed.dx);
-      final center = to - speed * 13;
-      for (final side in [-1, 1]) {
-        final wing = center - speed * 2 + across * (5.0 * side);
-        canvas.drawCircle(wing, 3.4, Paint()..color = theme.cell);
-        canvas.drawCircle(wing, 2.5, Paint()..color = theme.link);
-      }
-      canvas.drawCircle(center, 3.2, Paint()..color = theme.onCell);
+    final travel = (to - from).distance;
+    if (travel > 4) {
+      final fly = travel < 26
+          ? (from + to) / 2
+          : to - (to - from) / travel * 20;
+      _drawFly(canvas, fly, angle, size.shortestSide < 140 ? .90 : 1.25);
     }
+  }
+
+  void _drawFly(Canvas canvas, Offset at, double heading, double scale) {
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.rotate(heading);
+    canvas.scale(scale);
+    final shadow = Paint()
+      ..strokeWidth = 1.05
+      ..strokeCap = StrokeCap.round
+      ..color = theme.onCell;
+    for (final s in [-1.0, 1.0]) {
+      for (final x in [-4.0, -.7, 2.6]) {
+        canvas.drawLine(Offset(x, s * 2.4), Offset(x - 3.1, s * 6.5), shadow);
+      }
+      final wing = Path()
+        ..moveTo(2.2, s * 1.8)
+        ..quadraticBezierTo(-10.5, s * 13.0, -12.2, s * 7.8)
+        ..quadraticBezierTo(-12, s * 2.3, 2.2, s * 1.8)
+        ..close();
+      canvas.drawPath(
+        wing,
+        Paint()
+          ..color = Color.lerp(
+            theme.cell,
+            theme.link,
+            .23,
+          )!.withValues(alpha: .93),
+      );
+      canvas.drawPath(
+        wing,
+        Paint()
+          ..color = theme.inkPlaced
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .9,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(5.6, s * 1.7), width: 4.0, height: 4.2),
+        Paint()..color = theme.wrong,
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-1.5, 0), width: 10.3, height: 5.6),
+      Paint()..color = theme.onCell,
+    );
+    canvas.drawLine(
+      const Offset(-4.2, -.9),
+      const Offset(1.2, -.9),
+      Paint()
+        ..color = theme.cell.withValues(alpha: .65)
+        ..strokeWidth = .8,
+    );
+    canvas.restore();
   }
 
   @override
