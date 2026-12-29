@@ -5,6 +5,7 @@ import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'paired_expressions.dart';
 import '../diogen/modal_routes.dart';
+import '../spatial_hub/spatial_hud.dart';
 
 class PairedExpressionsScreen extends StatefulWidget {
   const PairedExpressionsScreen({super.key});
@@ -21,7 +22,8 @@ class PairedExpressionsScreen extends StatefulWidget {
       _PairedExpressionsScreenState();
 }
 
-class _PairedExpressionsScreenState extends State<PairedExpressionsScreen> with DiogenModalCourse<PairedExpressionsScreen> {
+class _PairedExpressionsScreenState extends State<PairedExpressionsScreen>
+    with DiogenModalCourse<PairedExpressionsScreen> {
   @override
   String get courseId => 'paired_expressions';
 
@@ -58,27 +60,33 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen> with 
     void change(String pattern) {
       editCourseBoard(() {
         _pattern = pattern;
-        _result = null;
+        final result = stage.result(pattern);
+        // An unfinished expression is ordinary input, not a wrong answer.
+        _result = result == PairedResult.invalid ? null : result;
       });
     }
 
     final game = GameShell(
       title: PairedExpressionsScreen.title,
+      hud: [spatialLevelHud(_stage, courseLevelCount)],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            L.f(
-              'diogenUiMathSliderPairedExpressionsScreenBuildOnePatternUsingThe',
-              {'v0': '${stage.target}'},
-            ),
+            L.f('diogenUiMathSliderPairedExpressionsScreenBothLinesMustEqual', {
+              'v0': '${stage.target}',
+            }),
           ),
           const SizedBox(height: 12),
           Text(
@@ -146,9 +154,7 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen> with 
                   child: Text(_pretty(token)),
                 ),
               IconButton(
-                tooltip: L.t(
-                  'diogenUiCounterGrowthGridScreenDeleteLastSymbol',
-                ),
+                tooltip: L.t('diogenUiCounterGrowthGridScreenDeleteLastSymbol'),
                 onPressed: _pattern.isEmpty
                     ? null
                     : () => change(_pattern.substring(0, _pattern.length - 1)),
@@ -157,46 +163,36 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen> with 
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilledButton(
-                key: const Key('paired-check'),
-                onPressed: _pattern.isEmpty
-                    ? null
-                    : () => editCourseBoard(() => _result = stage.result(_pattern)),
-                child: Text(
-                  L.t('check'),
-                ),
-              ),
-              TextButton(
-                onPressed: _pattern.isEmpty ? null : () => change(''),
-                child: Text(L.t('clear')),
-              ),
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: _pattern.isEmpty ? null : () => change(''),
+              child: Text(L.t('clear')),
+            ),
           ),
-          if (checked != null)
+          if (checked == PairedResult.overBudget ||
+              checked == PairedResult.solved)
             Semantics(
               liveRegion: true,
-              child: Text(switch (checked) {
-                PairedResult.invalid => L.t(
-                  'diogenUiMathSliderPairedExpressionsScreenCheckTheBracketsNumbersAnd',
+              child: Text(
+                L.t(
+                  checked == PairedResult.solved
+                      ? 'diogenUiMathSliderPairedExpressionsScreenBothLinesAreCorrect'
+                      : 'diogenUiMathSliderPairedExpressionsScreenBothResultsMatchFindA',
                 ),
-                PairedResult.different => L.f(
-                  'diogenUiMathSliderPairedExpressionsScreenBothLinesMustEqual',
-                  {'v0': '${stage.target}'},
-                ),
-                PairedResult.overBudget => L.t(
-                  'diogenUiMathSliderPairedExpressionsScreenBothResultsMatchFindA',
-                ),
-                PairedResult.solved => L.t(
-                  'diogenUiMathSliderPairedExpressionsScreenBothLinesAreCorrect',
-                ),
-              }, key: ValueKey('paired-${checked.name}')),
+                key: ValueKey('paired-${checked!.name}'),
+              ),
             ),
         ],
       ),
     );
-    return courseShell(context, game, rule: L.f('diogenUiMathSliderPairedExpressionsScreenBuildOnePatternUsingThe', {'v0': '${stage.target}'}));
+    return courseShell(
+      context,
+      game,
+      rule: L.f(
+        'diogenUiMathSliderPairedExpressionsScreenBuildOnePatternUsingThe',
+        {'v0': '${stage.target}'},
+      ),
+    );
   }
 }

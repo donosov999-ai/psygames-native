@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../shell/app_haptics.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/native_lesson.dart';
@@ -32,6 +34,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     maxLevel: puzzles.length,
   );
   final key = <int, String>{};
+  late final bool _personal;
   bool ready = false;
   bool playing = false;
   bool saving = false;
@@ -48,10 +51,12 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
   @override
   void initState() {
     super.initState();
+    _personal = !GamePreset.isTransit && !GamePreset.isWarmup;
     _load();
   }
 
   Future<void> _load() async {
+    final auto = GamePreset.autostart || GamePreset.isTransit;
     try {
       puzzles = await loadWordConnections(_language);
       if (!mounted) return;
@@ -62,10 +67,11 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     }
     if (!mounted) return;
     setState(() {
-      playing = GamePreset.autostart;
+      playing = auto;
       _restore();
       ready = true;
     });
+    if (playing && _personal) _finishRestoredDraft();
   }
 
   void _restore() {
@@ -73,7 +79,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     key
       ..clear()
       ..addAll(puzzle.clues);
-    final raw = widget.state.get(draftKey);
+    final raw = _personal ? widget.state.get(draftKey) : null;
     if (raw == null || raw.isEmpty) return;
     try {
       final entries = jsonDecode(raw) as Map;
@@ -109,36 +115,51 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
       return;
     }
     setState(() {
-      incorrect = false;
       key.removeWhere((_, letter) => letter == value);
       key[index] = value;
+      incorrect = key.length == puzzle.symbols.length && !puzzle.accepts(key);
     });
-    unawaited(AppHaptics(widget.state).hit());
+    if (puzzle.accepts(key)) {
+      await _win();
+      return;
+    }
+    final haptics = AppHaptics(widget.state);
+    unawaited(incorrect ? haptics.miss() : haptics.hit());
+    if (!_personal) return;
     await widget.state.set(
       draftKey,
       jsonEncode(key.map((i, c) => MapEntry('$i', c))),
     );
   }
 
-  Future<void> _check() async {
-    if (saving || won != null) return;
-    if (!puzzle.accepts(key)) {
-      unawaited(AppHaptics(widget.state).miss());
-      setState(() => incorrect = true);
-      return;
-    }
+  Future<void> _win() async {
     setState(() => saving = true);
     unawaited(AppHaptics(widget.state).win());
     try {
       final counted = await ladder.win(stars: 3);
-      await widget.state.set(draftKey, '');
+      if (_personal) await widget.state.set(draftKey, '');
       if (mounted) setState(() => won = counted);
     } finally {
       if (mounted) setState(() => saving = false);
     }
   }
 
+  void _finishRestoredDraft() {
+    if (!saving &&
+        won == null &&
+        key.length > puzzle.clues.length &&
+        puzzle.accepts(key)) {
+      unawaited(_win());
+    }
+  }
+
+  void _start() {
+    setState(() => playing = true);
+    _finishRestoredDraft();
+  }
+
   void _next() {
+    if (!_personal) return;
     if (level == puzzles.length) {
       GameShell.leaveFrom(context);
       return;
@@ -269,13 +290,14 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
       );
     }
     final options = [...puzzle.symbols]..sort();
+    final guestWin = LevelResult.authoredBoardWin(context, ladder);
     return GameShell(
       title: L.t('wordConnectionsTitle'),
       onLesson: _lesson,
       allowPause: playing,
-      startAction: playing
-          ? null
-          : GameStartAction(onTap: () => setState(() => playing = true)),
+      setupLadder: playing ? null : ladder,
+      onSetupLevelChanged: playing ? null : () => setState(_restore),
+      startAction: playing ? null : GameStartAction(onTap: _start),
       hud: [
         HudItem(
           label: L.t('level'),
@@ -283,82 +305,104 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
           icon: Icons.flag_outlined,
         ),
       ],
-      field: (_, _) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Text(L.t('wordConnectionsRules'), textAlign: TextAlign.center),
-              if (playing) ...[
-                const SizedBox(height: 12),
-                Text((puzzle.roots.toList()..sort()).join('  ·  ')),
-                const SizedBox(height: 12),
-                for (final root in puzzle.roots.reversed)
-                  _codedPair(context, root),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 12,
+      field: (_, height) => !playing
+          ? SetupScroll(
+              height: height,
+              shellOwnsStart: true,
+              onStart: null,
+              children: [
+                GameSetupLead.ranked(
+                  slug: ladder.gameId,
+                  icon: Icons.link,
+                  preview: CompactGameExample(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final root in puzzle.roots.take(2))
+                          _codedPair(context, root),
+                      ],
+                    ),
+                  ),
+                  ladder: ladder,
+                  onPick: (step) => setState(() {
+                    ladder.selectForSetup(step);
+                    _restore();
+                  }),
+                ),
+                Text(L.t('wordConnectionsRules'), textAlign: TextAlign.center),
+              ],
+            )
+          : Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                   children: [
-                    for (var i = 1; i <= options.length; i++)
-                      DropdownButton<String>(
-                        key: ValueKey('connections-code-$i'),
-                        itemHeight: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        borderRadius: BorderRadius.circular(10),
-                        hint: Text('$i · ?'),
-                        value: key[i],
-                        items: [
-                          for (final option in options.where(
-                            (c) =>
-                                puzzle.clues[i] == c ||
-                                !puzzle.clues.containsValue(c),
-                          ))
-                            DropdownMenuItem(
-                              value: option,
-                              child: Text('$i · $option'),
-                            ),
-                        ],
-                        onChanged:
-                            saving || won != null || puzzle.clues.containsKey(i)
-                            ? null
-                            : (value) => _choose(i, value),
+                    Text((puzzle.roots.toList()..sort()).join('  ·  ')),
+                    const SizedBox(height: 12),
+                    for (final root in puzzle.roots.reversed)
+                      _codedPair(context, root),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      children: [
+                        for (var i = 1; i <= options.length; i++)
+                          DropdownButton<String>(
+                            key: ValueKey('connections-code-$i'),
+                            itemHeight: 52,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            borderRadius: BorderRadius.circular(10),
+                            hint: Text('$i · ?'),
+                            value: key[i],
+                            items: [
+                              for (final option in options.where(
+                                (c) =>
+                                    puzzle.clues[i] == c ||
+                                    !puzzle.clues.containsValue(c),
+                              ))
+                                DropdownMenuItem(
+                                  value: option,
+                                  child: Text('$i · $option'),
+                                ),
+                            ],
+                            onChanged:
+                                saving ||
+                                    won != null ||
+                                    puzzle.clues.containsKey(i)
+                                ? null
+                                : (value) => _choose(i, value),
+                          ),
+                      ],
+                    ),
+                    if (incorrect)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          L.t('wordConnectionsRetry'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: GameColors.of(context).wrongInk,
+                          ),
+                        ),
                       ),
                   ],
                 ),
-                if (incorrect)
-                  Text(
-                    L.t('wordConnectionsRetry'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      toolbar: won != null
-          ? LevelResult.rankedRound(
-              layout: GameOutcomeLayout.inline,
-              passed: true,
-              countedWin: won!,
-              playedLevel: level,
-              ladder: ladder,
-              next: _next,
-              nextLabel: level == puzzles.length ? L.t('done') : null,
-            )
-          : playing
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton(
-                key: const Key('connections-check'),
-                onPressed: !saving && key.length == options.length
-                    ? _check
-                    : null,
-                child: Text(L.t('check')),
               ),
-            )
+            ),
+      toolbar: won != null
+          ? GamePreset.isTransit
+                ? guestWin == null
+                      ? null
+                      : LevelResult.pendingBoard(authoredWin: guestWin)
+                : LevelResult.rankedRound(
+                    layout: GameOutcomeLayout.inline,
+                    passed: true,
+                    countedWin: won!,
+                    playedLevel: level,
+                    ladder: ladder,
+                    next: _next,
+                    nextLabel: level == puzzles.length ? L.t('done') : null,
+                  )
           : null,
     );
   }

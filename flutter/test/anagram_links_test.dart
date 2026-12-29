@@ -90,9 +90,7 @@ void main() {
       );
       await t.tap(find.byKey(const Key('links-word-ICER')));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(const Key('links-check')));
-      await t.tap(find.byKey(const Key('links-check')));
-      await t.pumpAndSettle();
+      expect(find.byKey(const Key('links-check')), findsNothing);
       expect(state.get('psygames_anagrams_level___shared__'), '8');
       expect(state.get('psygames_anagrams_links_level___shared__'), '2');
 
@@ -114,9 +112,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('links-word-ИНОК')));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(const Key('links-check')));
-      await t.tap(find.byKey(const Key('links-check')));
-      await t.pumpAndSettle();
+      expect(find.byKey(const Key('links-check')), findsNothing);
       expect(state.get('psygames_anagrams_links_ru_level___shared__'), '2');
       expect(state.get('psygames_anagrams_links_level___shared__'), '2');
     },
@@ -189,7 +185,7 @@ void main() {
       );
       await touch('links-word-RICE');
       await touch('links-word-ICER');
-      await touch('links-check');
+      expect(find.byKey(const Key('links-check')), findsNothing);
       expect(outcomes, [true]);
       expect(calls, contains('HapticFeedbackType.mediumImpact'));
       expect(state.get('psygames_anagrams_links_level___shared__'), isNull);

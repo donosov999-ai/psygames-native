@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../shell/game_shell.dart';
+import '../../../shell/game_colors.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
+import '../../spatial_hub/spatial_hud.dart';
 import 'hex_mine_loop.dart';
 
 class HexMineLoopScreen extends StatefulWidget {
@@ -17,7 +19,8 @@ class HexMineLoopScreen extends StatefulWidget {
   State<HexMineLoopScreen> createState() => _HexMineLoopScreenState();
 }
 
-class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalCourse<HexMineLoopScreen> {
+class _HexMineLoopScreenState extends State<HexMineLoopScreen>
+    with DiogenModalCourse<HexMineLoopScreen> {
   @override
   String get courseId => 'hex_mine_loop';
 
@@ -44,36 +47,50 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
 
   void _edit(VoidCallback change) => editCourseBoard(() {
     change();
-    _checked = null;
+    final board = HexMineLoop.boards[_board];
+    // Leave open paths neutral: the player is still drawing.
+    _checked = _mines.isNotEmpty && board.isSingleLoop(_loop)
+        ? board.solves(_mines, _loop)
+        : null;
   });
 
   @override
   Widget build(BuildContext context) {
     final board = HexMineLoop.boards[_board];
     final theme = Theme.of(context);
+    final palette = GameColors.of(context);
     final check = _checked;
     final game = GameShell(
       title: HexMineLoopScreen.title,
+      hud: [spatialLevelHud(_board, courseLevelCount)],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            L.t(
-              'diogenUiPuzzlesMineVariantsHexMineLoopScreenEachClueCountsBothAdjacent',
-            ),
-          ),
-          const SizedBox(height: 8),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 8,
             children: [
               ChoiceChip(
+                selectedColor: palette.selected,
+                labelStyle: TextStyle(
+                  color: _drawLoop ? palette.onCell : palette.onStrong,
+                ),
+                avatar: Icon(
+                  Icons.flag_outlined,
+                  color: _drawLoop ? palette.onCell : palette.onStrong,
+                ),
+                showCheckmark: false,
                 label: Text(
                   L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines'),
                 ),
@@ -82,6 +99,15 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
               ),
               ChoiceChip(
                 key: const Key('hex-mines-edge-mode'),
+                selectedColor: palette.selected,
+                labelStyle: TextStyle(
+                  color: _drawLoop ? palette.onStrong : palette.onCell,
+                ),
+                avatar: Icon(
+                  Icons.timeline,
+                  color: _drawLoop ? palette.onStrong : palette.onCell,
+                ),
+                showCheckmark: false,
                 label: Text(
                   L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges'),
                 ),
@@ -123,7 +149,7 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
                         child: CustomPaint(
                           painter: _LoopPainter(
                             board,
-                            theme.colorScheme,
+                            palette,
                             position,
                             _loop.toSet(),
                           ),
@@ -147,12 +173,14 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
                           child: board.clues.containsKey(cell)
                               ? Text(
                                   '${board.clues[cell]}',
-                                  style: theme.textTheme.titleMedium,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: palette.onCell,
+                                  ),
                                 )
                               : _mines.contains(cell)
                               ? Icon(
                                   Icons.flag,
-                                  color: theme.colorScheme.error,
+                                  color: palette.highlight,
                                   size: 21,
                                 )
                               : null,
@@ -182,17 +210,10 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen> with DiogenModalC
           ),
           Text(
             '${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines')} ${_mines.length}   ·   ${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges')} ${_loop.length}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelLarge,
           ),
           const SizedBox(height: 8),
-          FilledButton(
-            key: const Key('hex-mines-check'),
-            onPressed: _mines.isEmpty || _loop.isEmpty
-                ? null
-                : () => editCourseBoard(() => _checked = board.solves(_mines, _loop)),
-            child: Text(
-              L.t('check'),
-            ),
-          ),
           if (check != null)
             Semantics(
               liveRegion: true,
@@ -246,7 +267,7 @@ class _LoopPainter extends CustomPainter {
   const _LoopPainter(this.board, this.colors, this.position, this.selected);
 
   final HexMineLoop board;
-  final ColorScheme colors;
+  final GameColors colors;
   final Offset Function(HexVertex) position;
   final Set<HexEdge> selected;
 
@@ -259,8 +280,8 @@ class _LoopPainter extends CustomPainter {
         path,
         Paint()
           ..color = board.clues.containsKey(cell)
-              ? colors.surfaceContainerHighest
-              : colors.surfaceContainerLow,
+              ? colors.cellAlt
+              : colors.cell,
       );
     }
     for (final edge in board.edges.keys) {
@@ -268,7 +289,7 @@ class _LoopPainter extends CustomPainter {
         position(edge.$1),
         position(edge.$2),
         Paint()
-          ..color = colors.outlineVariant
+          ..color = colors.boardLine
           ..strokeWidth = 1.25,
       );
     }
@@ -277,7 +298,7 @@ class _LoopPainter extends CustomPainter {
         position(edge.$1),
         position(edge.$2),
         Paint()
-          ..color = colors.primary
+          ..color = colors.inkPlaced
           ..strokeWidth = 3.5
           ..strokeCap = StrokeCap.round,
       );

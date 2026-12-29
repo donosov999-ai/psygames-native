@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../../shell/app_haptics.dart';
+import '../../../shell/game_colors.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/l10n.dart';
@@ -70,6 +71,7 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
         _restore();
         ready = true;
       });
+      if (started && _personal) _finishRestoredDraft();
     } on Exception {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -158,26 +160,46 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
         placed[empty] = word;
       }
     });
-    unawaited(_haptics.hit());
+    if (puzzle.accepts(placed)) {
+      await _win();
+      return;
+    }
+    unawaited(placed.contains(null) ? _haptics.hit() : _haptics.miss());
     if (!_personal) return;
     await widget.state.set(draftKey, jsonEncode(placed));
   }
 
-  Future<void> _submit() async {
-    if (busy || !puzzle.accepts(placed)) return;
+  Future<void> _win() async {
     setState(() => busy = true);
-    final played = currentLevel;
-    final savedDraftKey = draftKey;
-    final won = await ladder.win(stars: 3, mode: 'links');
-    unawaited(_haptics.win());
-    if (_personal) await widget.state.set(savedDraftKey, '');
-    if (mounted) {
-      setState(() {
-        counted = won;
-        completed = played;
-        busy = false;
-      });
+    try {
+      final played = currentLevel;
+      final savedDraftKey = draftKey;
+      final won = await ladder.win(stars: 3, mode: 'links');
+      unawaited(_haptics.win());
+      if (_personal) await widget.state.set(savedDraftKey, '');
+      if (mounted) {
+        setState(() {
+          counted = won;
+          completed = played;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
+  }
+
+  void _finishRestoredDraft() {
+    if (!busy &&
+        completed == null &&
+        puzzle.words.length > puzzle.clueCount &&
+        puzzle.accepts(placed)) {
+      unawaited(_win());
+    }
+  }
+
+  void _start() {
+    setState(() => started = true);
+    _finishRestoredDraft();
   }
 
   void _next() {
@@ -207,15 +229,22 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
     }
     final guestWin = LevelResult.authoredBoardWin(context, ladder);
     final colors = Theme.of(context).colorScheme;
+    final wrongInk = GameColors.of(context).wrongInk;
+    final full = !placed.contains(null);
+    bool brokenLink(int i) =>
+        full &&
+        !wordLinkMatches(
+          placed[i - 1]!,
+          placed[i]!,
+          i.isOdd ? WordLink.anagram : WordLink.substitution,
+        );
     return GameShell(
       title: L.t('anagramLinksTitle'),
       allowPause: started,
       onLesson: _lesson,
       setupLadder: started ? null : ladder,
       onSetupLevelChanged: started ? null : () => setState(_readSetupLevel),
-      startAction: started
-          ? null
-          : GameStartAction(onTap: () => setState(() => started = true)),
+      startAction: started ? null : GameStartAction(onTap: _start),
       hud: [
         HudItem(
           label: L.t('level'),
@@ -247,8 +276,6 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(L.t('anagramLinksRules'), textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
                     for (var i = 0; i < puzzle.words.length; i++) ...[
                       if (i > 0)
                         Padding(
@@ -257,9 +284,15 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                i.isEven ? Icons.edit_outlined : Icons.shuffle,
+                                brokenLink(i)
+                                    ? Icons.error_outline
+                                    : i.isEven
+                                    ? Icons.edit_outlined
+                                    : Icons.shuffle,
                                 size: 16,
-                                color: i.isEven
+                                color: brokenLink(i)
+                                    ? wrongInk
+                                    : i.isEven
                                     ? colors.tertiary
                                     : colors.primary,
                               ),
@@ -270,7 +303,10 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                                       ? 'anagramLinksReplace'
                                       : 'anagramLinksSame',
                                 ),
-                                style: Theme.of(context).textTheme.labelMedium,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: brokenLink(i) ? wrongInk : null,
+                                    ),
                               ),
                             ],
                           ),
@@ -339,15 +375,6 @@ class _WordLinksScreenState extends State<WordLinksScreen> {
                     nextLabel: completed == puzzles.length ? L.t('done') : null,
                     next: _next,
                   )
-          : started
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton(
-                key: const Key('links-check'),
-                onPressed: !busy && puzzle.accepts(placed) ? _submit : null,
-                child: Text(L.t('check')),
-              ),
-            )
           : null,
     );
   }

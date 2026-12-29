@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../shell/app_haptics.dart';
+import '../../../shell/game_colors.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
@@ -93,6 +94,7 @@ class _LetterGridState extends State<LetterGridScreen> {
         started = auto;
         ready = true;
       });
+      if (started && _personal) _finishRestoredDraft();
     } on Exception {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -130,14 +132,20 @@ class _LetterGridState extends State<LetterGridScreen> {
     final cell = selected;
     if (cell == null || busy || won != null || letters[cell] == value) return;
     setState(() {
-      wrong = false;
       if (value == null) {
         letters.remove(cell);
       } else {
         letters[cell] = value;
       }
+      wrong =
+          letters.length == puzzle.cells.length &&
+          !puzzle.accepts(letters, widget.mode);
     });
-    unawaited(_haptics.hit());
+    if (puzzle.accepts(letters, widget.mode)) {
+      await _win();
+      return;
+    }
+    unawaited(wrong ? _haptics.miss() : _haptics.hit());
     if (!_personal) return;
     await widget.state.set(
       draft,
@@ -148,13 +156,7 @@ class _LetterGridState extends State<LetterGridScreen> {
     );
   }
 
-  Future<void> _check() async {
-    if (busy || won != null) return;
-    if (!puzzle.accepts(letters, widget.mode)) {
-      setState(() => wrong = true);
-      unawaited(_haptics.miss());
-      return;
-    }
+  Future<void> _win() async {
     setState(() => busy = true);
     try {
       final counted = await ladder.win(stars: 3);
@@ -164,6 +166,20 @@ class _LetterGridState extends State<LetterGridScreen> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  void _finishRestoredDraft() {
+    if (!busy &&
+        won == null &&
+        letters.length > puzzle.givens.length &&
+        puzzle.accepts(letters, widget.mode)) {
+      unawaited(_win());
+    }
+  }
+
+  void _start() {
+    setState(() => started = true);
+    _finishRestoredDraft();
   }
 
   void _next() {
@@ -388,9 +404,7 @@ class _LetterGridState extends State<LetterGridScreen> {
           icon: Icons.flag_outlined,
         ),
       ],
-      startAction: started
-          ? null
-          : GameStartAction(onTap: () => setState(() => started = true)),
+      startAction: started ? null : GameStartAction(onTap: _start),
       field: (_, height) => !started
           ? SetupScroll(
               height: height,
@@ -415,8 +429,6 @@ class _LetterGridState extends State<LetterGridScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    Text(_rule, textAlign: TextAlign.center),
-                    const SizedBox(height: 10),
                     Text(
                       (puzzle.words.toList()..sort()).join(' · '),
                       textAlign: TextAlign.center,
@@ -443,7 +455,17 @@ class _LetterGridState extends State<LetterGridScreen> {
                           ),
                         ],
                       ),
-                    if (wrong) Text(L.t('letterGridRetry')),
+                    if (wrong)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          L.t(linked ? 'letterGridRetry' : 'incorrect'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: GameColors.of(context).wrongInk,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -462,17 +484,6 @@ class _LetterGridState extends State<LetterGridScreen> {
                     next: _next,
                     nextLabel: level == boards.length ? L.t('done') : null,
                   )
-          : started
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton(
-                key: const Key('letter-grid-check'),
-                onPressed: !busy && letters.length >= puzzle.cells.length
-                    ? _check
-                    : null,
-                child: Text(L.t('check')),
-              ),
-            )
           : null,
     );
   }

@@ -242,15 +242,15 @@ void registerWordScenarios({
             case '052':
               final puzzle = (await AuthoredAnagramBank.load(language))
                   .links[level - 1];
-              final choices = puzzle.words.skip(puzzle.clueCount);
+              final choices = puzzle.words.skip(puzzle.clueCount).toList();
               if (level == 1) {
                 await capture('$capturePrefix-$language-$id-game');
               }
-              for (final word in choices) {
+              for (final (i, word) in choices.indexed) {
+                if (i == choices.length - 1) await reopenGame();
                 await tap(t, 'links-word-$word');
               }
-              await reopenGame();
-              await tap(t, 'links-check');
+              expect(find.byKey(const Key('links-check')), findsNothing);
               gameId = 'anagrams_links';
             case '039':
               final glyphs = await loadOddWordGlyphs();
@@ -282,8 +282,12 @@ void registerWordScenarios({
               if (level == 1) {
                 await capture('$capturePrefix-$language-$id-game');
               }
-              for (var i = 1; i <= puzzle.symbols.length; i++) {
-                if (puzzle.clues.containsKey(i)) continue;
+              final codes = [
+                for (var i = 1; i <= puzzle.symbols.length; i++)
+                  if (!puzzle.clues.containsKey(i)) i,
+              ];
+              for (final i in codes) {
+                if (i == codes.last) await reopenGame();
                 await tap(t, 'connections-code-$i');
                 final option = find.text('$i · ${puzzle.symbols[i - 1]}');
                 if (option.evaluate().isEmpty) {
@@ -298,8 +302,7 @@ void registerWordScenarios({
                 await t.tap(option.last);
                 await t.pumpAndSettle();
               }
-              await reopenGame();
-              await tap(t, 'connections-check');
+              expect(find.byKey(const Key('connections-check')), findsNothing);
               gameId = 'word_connections';
             default:
               final mode = id == '110'
@@ -319,17 +322,19 @@ void registerWordScenarios({
               if (level == 1) {
                 await capture('$capturePrefix-$language-$id-game');
               }
-              for (final entry in placement.entries) {
+              final moves = placement.entries
+                  .where((entry) => !puzzle.givens.containsKey(entry.key))
+                  .toList();
+              for (final (i, entry) in moves.indexed) {
+                if (i == moves.length - 1) await reopenGame();
                 final cell = entry.key;
-                if (puzzle.givens.containsKey(cell)) continue;
                 await tap(t, 'letter-grid-${cell.x}-${cell.y}');
                 final tile = find.widgetWithText(ActionChip, entry.value);
                 await t.ensureVisible(tile);
                 await t.tap(tile);
                 await t.pumpAndSettle();
               }
-              await reopenGame();
-              await tap(t, 'letter-grid-check');
+              expect(find.byKey(const Key('letter-grid-check')), findsNothing);
               gameId = mode == LetterGridMode.linked
                   ? 'anagrams_linked_grid'
                   : 'anagrams_honeycomb';

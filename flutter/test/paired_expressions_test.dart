@@ -108,7 +108,7 @@ void main() {
           token == '?' ? 'paired-next-digit' : 'paired-symbol-$token',
         );
       }
-      await tapKey('paired-check');
+      expect(find.byKey(const Key('paired-check')), findsNothing);
       expect(find.text('Both lines are correct'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
