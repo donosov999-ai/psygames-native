@@ -17,17 +17,38 @@ abstract final class MagnetPolePalette {
   };
 }
 
+/// Gem tones are shared by the three available shapes and their placed copies.
+abstract final class MagicPuzzlePalette {
+  static const _gems = [
+    Color(0xFF8248C9),
+    Color(0xFF0089AA),
+    Color(0xFFD18417),
+  ];
+
+  static Color gem(int kind) => _gems[kind % _gems.length];
+
+  static Color fill(GameColors roles, int kind, {required bool placed}) =>
+      Color.lerp(roles.cell, gem(kind), placed ? .39 : .19)!;
+
+  static Color stroke(GameColors roles, int kind) =>
+      Color.lerp(roles.onCell, gem(kind), .68)!;
+}
+
 /// Wood, block pieces and the contrasting clearing guide.
 abstract final class BlockMaterialPalette {
   static const classicPieces = [
-  Color(0xFF278DAD),
-  Color(0xFF8C5DC1),
-  Color(0xFF478B45),
-  Color(0xFFC36538),
-  Color(0xFFB14F74),
-  Color(0xFF4D6AB8),
-];
-  static const challengePieces = [Color(0xFF297C91), Color(0xFF946096), Color(0xFFB66744)];
+    Color(0xFF278DAD),
+    Color(0xFF8C5DC1),
+    Color(0xFF478B45),
+    Color(0xFFC36538),
+    Color(0xFFB14F74),
+    Color(0xFF4D6AB8),
+  ];
+  static const challengePieces = [
+    Color(0xFF297C91),
+    Color(0xFF946096),
+    Color(0xFFB66744),
+  ];
   static const boardWood = Color(0xFFC8874B);
   static const warmTargetLight = Color(0xFFE3A368);
   static const warmTargetDark = Color(0xFFB06B3E);
@@ -38,37 +59,37 @@ abstract final class BlockMaterialPalette {
 /// Categorical sand and number-piece tints.
 abstract final class FallingPiecePalette {
   static const sand = [
-  Color(0xFF18C6E7),
-  Color(0xFFFFC348),
-  Color(0xFFA97AF1),
-  Color(0xFFF35F85),
-];
+    Color(0xFF18C6E7),
+    Color(0xFFFFC348),
+    Color(0xFFA97AF1),
+    Color(0xFFF35F85),
+  ];
   static const numbers = [
-  Color(0xFF296A8B),
-  Color(0xFF8970B8),
-  Color(0xFFAE604A),
-  Color(0xFF357969),
-];
+    Color(0xFF296A8B),
+    Color(0xFF8970B8),
+    Color(0xFFAE604A),
+    Color(0xFF357969),
+  ];
 }
 
 /// Number tile tints blended with the active scheme surface.
 abstract final class NumberTilePalette {
   static const chains = [
-  Color(0xff549e90),
-  Color(0xffc89152),
-  Color(0xff6e85d4),
-  Color(0xffbd7596),
-  Color(0xff879d58),
-  Color(0xff9481c1),
-  Color(0xff518ba9),
+    Color(0xff549e90),
+    Color(0xffc89152),
+    Color(0xff6e85d4),
+    Color(0xffbd7596),
+    Color(0xff879d58),
+    Color(0xff9481c1),
+    Color(0xff518ba9),
   ];
   static const slide = [
-  Color(0xff4ca997),
-  Color(0xff7799cc),
-  Color(0xffb58bd2),
-  Color(0xffda9b62),
-  Color(0xffc2798e),
-  Color(0xff97a94f),
+    Color(0xff4ca997),
+    Color(0xff7799cc),
+    Color(0xffb58bd2),
+    Color(0xffda9b62),
+    Color(0xffc2798e),
+    Color(0xff97a94f),
   ];
   static const slideMax = Color(0xffd7ad58);
 }
@@ -76,14 +97,14 @@ abstract final class NumberTilePalette {
 /// Alternate fills distinguish touching solution regions.
 abstract final class RegionMarkPalette {
   static const distinct = [
-  Color(0xFF26CFE7),
-  Color(0xFFFF971F),
-  Color(0xFFAE74FF),
-  Color(0xFF7ADB43),
-  Color(0xFFFA4296),
-  Color(0xFF6798FF),
-  Color(0xFFFFCC19),
-  Color(0xFF22D4A0),
+    Color(0xFF26CFE7),
+    Color(0xFFFF971F),
+    Color(0xFFAE74FF),
+    Color(0xFF7ADB43),
+    Color(0xFFFA4296),
+    Color(0xFF6798FF),
+    Color(0xFFFFCC19),
+    Color(0xFF22D4A0),
   ];
 }
 

@@ -81,33 +81,55 @@ class LogicBoardView extends StatelessWidget {
           child: SizedBox(
             width: width * unit,
             height: height * unit,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (var i = 0; i < layout.cells.length; i++)
-                  _tile(
-                    i: i,
-                    layout: layout,
-                    center: local(centers[i]),
-                    unit: unit,
-                    scheme: scheme,
-                    roles: roles,
-                    regions: regionFor,
-                    badge: badges[i],
-                    pieces: pieces,
-                  ),
-                for (final clue in puzzle.clues)
-                  if (clue.kind == LogicClueKind.gap ||
-                      (!layout.hex && clue.kind == LogicClueKind.edge))
-                    _clue(clue, centers, local, unit, scheme),
-                for (final entry in hexClues.entries)
-                  _hexClueTile(
-                    entry.value,
-                    local(_point(entry.key, true)),
-                    unit,
-                    scheme,
-                  ),
-              ],
+            child: DecoratedBox(
+              decoration: pieces == null
+                  ? const BoxDecoration()
+                  : BoxDecoration(
+                      borderRadius: BorderRadius.circular(unit * .65),
+                      gradient: RadialGradient(
+                        radius: .88,
+                        colors: [
+                          Color.lerp(
+                            roles.cellAlt,
+                            MagicPuzzlePalette.gem(0),
+                            .24,
+                          )!,
+                          Color.lerp(
+                            roles.cell,
+                            MagicPuzzlePalette.gem(1),
+                            .09,
+                          )!,
+                        ],
+                      ),
+                    ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  for (var i = 0; i < layout.cells.length; i++)
+                    _tile(
+                      i: i,
+                      layout: layout,
+                      center: local(centers[i]),
+                      unit: unit,
+                      scheme: scheme,
+                      roles: roles,
+                      regions: regionFor,
+                      badge: badges[i],
+                      pieces: pieces,
+                    ),
+                  for (final clue in puzzle.clues)
+                    if (clue.kind == LogicClueKind.gap ||
+                        (!layout.hex && clue.kind == LogicClueKind.edge))
+                      _clue(clue, centers, local, unit, scheme),
+                  for (final entry in hexClues.entries)
+                    _hexClueTile(
+                      entry.value,
+                      local(_point(entry.key, true)),
+                      unit,
+                      scheme,
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -141,6 +163,15 @@ class LogicBoardView extends StatelessWidget {
     final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
     final land = puzzle.symbols == LogicSymbols.land;
     final region = ribbon ? value : regions[i];
+    final gemKind = pieces == null
+        ? null
+        : value == unentered
+        ? 0
+        : value;
+    final gemStroke = gemKind == null
+        ? null
+        : MagicPuzzlePalette.stroke(roles, gemKind);
+    final planted = pieces != null && value != unentered;
     final conflict =
         pending == null &&
         value != unentered &&
@@ -149,6 +180,8 @@ class LogicBoardView extends StatelessWidget {
             : pieces != null && puzzle.conflicts(index, values));
     final color = conflict
         ? roles.wrongFill
+        : gemKind != null
+        ? MagicPuzzlePalette.fill(roles, gemKind, placed: planted)
         : shaded
         ? (land && !streetMap ? roles.link : scheme.inverseSurface)
         : land && value == 1
@@ -168,6 +201,8 @@ class LogicBoardView extends StatelessWidget {
         ? scheme.onSurfaceVariant
         : conflict
         ? roles.wrongInk
+        : gemKind != null
+        ? roles.onCell
         : shaded
         ? scheme.onInverseSurface
         : fixed
@@ -183,6 +218,7 @@ class LogicBoardView extends StatelessWidget {
           regions,
           ribbon,
           roles,
+          gemStroke: gemStroke,
         ),
     ];
     final markText = marks.isEmpty || value != unentered
@@ -211,6 +247,16 @@ class LogicBoardView extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: color,
+            gradient: gemKind == null || conflict
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      color,
+                      Color.lerp(color, roles.cell, planted ? .32 : .20)!,
+                    ],
+                  ),
             border: layout.hex
                 ? null
                 : Border(
@@ -222,6 +268,19 @@ class LogicBoardView extends StatelessWidget {
           ),
           child: Stack(
             children: [
+              if (pieces != null &&
+                  i % pieces.shape.length == 4 &&
+                  value == unentered &&
+                  number.isEmpty)
+                Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: unit * .55,
+                      color: gemStroke?.withValues(alpha: .68),
+                    ),
+                  ),
+                ),
               if (badge != null)
                 Positioned(
                   left: unit * .08,
@@ -290,7 +349,9 @@ class LogicBoardView extends StatelessWidget {
                         : DecoratedBox(
                             decoration: BoxDecoration(
                               border: Border.all(
-                                color: conflict ? scheme.error : roles.selected,
+                                color: conflict
+                                    ? scheme.error
+                                    : gemStroke ?? roles.selected,
                                 width: 2,
                               ),
                             ),
@@ -327,8 +388,9 @@ class LogicBoardView extends StatelessWidget {
     int? region,
     Map<int, int> regions,
     bool ribbon,
-    GameColors roles,
-  ) {
+    GameColors roles, {
+    Color? gemStroke,
+  }) {
     final peer = neighbor == null
         ? null
         : ribbon
@@ -338,7 +400,9 @@ class LogicBoardView extends StatelessWidget {
     final outline = neighbor == null || (region != null && !same);
     return BorderSide(
       width: outline ? 1.35 : .65,
-      color: outline ? roles.boardLineStrong : roles.boardLine,
+      color: outline
+          ? gemStroke ?? roles.boardLineStrong
+          : gemStroke?.withValues(alpha: .43) ?? roles.boardLine,
     );
   }
 

@@ -70,7 +70,7 @@ void main() {
       final uri = Uri.parse(route);
       final create = HybridApp.native[route] ?? HybridApp.native[uri.path];
       expect(create, isNotNull);
-      await capture.open(
+      final state = await capture.open(
         route,
         Brightness.light,
         initialPrefs: _prefs,
@@ -99,6 +99,16 @@ void main() {
       }
       expect(find.byType(GameShell), findsWidgets);
       expect(tester.takeException(), isNull);
+      if (id == '097' || id == '108') {
+        expect(
+          find.text('Логический морской бой').hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find.text(id == '097' ? 'Абордаж' : 'Расстояния').hitTestable(),
+          findsOneWidget,
+        );
+      }
       if (id == '079' || id == '139') {
         expect(find.text('Проверить'), findsNothing);
         expect(
@@ -107,6 +117,88 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (id == '097') {
+        final water = find.byKey(const ValueKey('boarding-tool-3'));
+        expect(water.hitTestable(), findsOneWidget);
+        await capture.tap('boarding-tool-1');
+        await capture.tap('fleet-0-0');
+        await capture.tap('fleet-0-1');
+        await capture.tap('boarding-tool-2');
+        await capture.tap('fleet-1-2');
+        await capture.tap('fleet-2-2');
+        await capture.tap('boarding-tool-3');
+        await capture.tap('fleet-0-6');
+        expect(find.byIcon(Icons.waves_rounded), findsWidgets);
+        await capture.save('$id-active');
+        await capture.tap('boarding-tool-1');
+        await capture.tap('fleet-3-1');
+        await capture.tap('boarding-tool-2');
+        for (final key in [
+          'fleet-3-2',
+          'fleet-4-0',
+          'fleet-5-0',
+          'fleet-6-6',
+        ]) {
+          await capture.tap(key);
+        }
+        expect(find.byKey(const ValueKey('boarding-tool-3')), findsNothing);
+        await capture.save('$id-won');
+      }
+      if (id == '106') {
+        await capture.tap('diogen-cell-2');
+        await capture.tap('diogen-cell-3');
+        await capture.tap('diogen-mark-2');
+        await capture.tap('diogen-cell-2');
+        await capture.tap('diogen-mark-1');
+        await capture.tap('diogen-cell-3');
+        expect(
+          find.byKey(const ValueKey('strip-magnet-sign-2')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('strip-magnet-sign-3')),
+          findsOneWidget,
+        );
+        await capture.save('$id-active');
+      }
+      if (id == '109') {
+        for (final (cell, card) in [(0, 0), (1, 1), (3, 2), (5, 3)]) {
+          await capture.tap('layout-deck-$card');
+          if (cell == 1) await capture.save('$id-active');
+          await capture.tap('layout-cell-$cell');
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('card_layout_neighbors'))[1],
+          greaterThan(0),
+        );
+      }
+      if (id == '124') {
+        for (final (cell, piece) in [(0, 0), (9, 1), (18, 2)]) {
+          await capture.tap('diogen-logic-cell-$cell');
+          await capture.tap('diogen-logic-value-$piece');
+        }
+        await capture.save('$id-active');
+      }
+      if (id == '091') {
+        final first = find.byKey(const ValueKey('gallery-cell-1'));
+        final sameRow = find.byKey(const ValueKey('gallery-cell-2'));
+        final sameColumn = find.byKey(const ValueKey('gallery-cell-5'));
+        expect(first.hitTestable(), findsOneWidget);
+        await capture.tap('gallery-cell-1');
+        expect(tester.widget<TextButton>(sameRow).onPressed, isNull);
+        expect(tester.widget<TextButton>(sameColumn).onPressed, isNull);
+        await capture.tap('gallery-cell-7');
+        await capture.save('$id-active');
+        await capture.tap('gallery-clear');
+        expect(tester.widget<TextButton>(sameRow).onPressed, isNotNull);
+        for (final index in [1, 7, 10]) {
+          await capture.tap('gallery-cell-$index');
+          expect(find.byKey(const ValueKey('gallery-solved')), findsNothing);
+        }
+        await capture.tap('gallery-cell-12');
+        expect(find.byKey(const ValueKey('gallery-solved')), findsOneWidget);
+        await capture.save('$id-won');
+      }
       if (id == '066') {
         final zero = find.byKey(const ValueKey('number-neighbors-digit-0'));
         final erase = find.byKey(const ValueKey('number-neighbors-erase'));

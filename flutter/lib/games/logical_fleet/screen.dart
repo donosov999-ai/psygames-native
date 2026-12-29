@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/aurora_scope.dart';
 import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
@@ -19,6 +20,7 @@ import '../chess_common/board.dart' show ChessPieceImage;
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import '../spatial_hub/spatial_hud.dart';
+import '../sudoku/keypad.dart';
 import 'deals.dart';
 import 'model.dart';
 import 'observer_board.dart';
@@ -599,6 +601,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     final puzzle = round.puzzle;
     final deals = fleetDeals(_mode);
     final done = round.solved;
+    final boarding = _mode == FleetMode.boarding;
     final chessGoal = puzzle.chessGoal;
     final positions = chessGoal == null
         ? const <FleetCell, int>{}
@@ -607,7 +610,9 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         ? const <FleetCell>{}
         : puzzle.attacked(positions);
     return GameShell(
-      title: _title(_mode),
+      title: !_hosted && (boarding || _mode == FleetMode.distance)
+          ? L.t('logicalFleet')
+          : _title(_mode),
       hud: [spatialLevelHud(_level, deals.length)],
       onRules: () =>
           showGameRules(context, title: _title(_mode), ruleText: _rules(_mode)),
@@ -615,7 +620,8 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
       playLevel: _hosted ? null : _playLevel,
       toolbar: _mode == FleetMode.classic && done && _hosted
           ? _classicCompletion.guestResult(context)
-          : _completion.inlineResult(context, playNext: _playNext),
+          : _completion.inlineResult(context, playNext: _playNext) ??
+                (boarding && !done ? _boardingKeys(round) : null),
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
@@ -662,7 +668,9 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                       final palette = GamePlaySurface.boardOf(context);
                       return DecoratedBox(
                         decoration: BoxDecoration(
-                          color: _shipFill(i + 1, palette),
+                          color: boarding
+                              ? _boardingHull(palette, i + 1)
+                              : _shipFill(i + 1, palette),
                           border: Border.all(color: palette.boardLine),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -674,7 +682,9 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                           child: Text(
                             '${String.fromCharCode(65 + i)}: ${lengths.reversed.join(' · ')}',
                             style: TextStyle(
-                              color: palette.onCell,
+                              color: boarding
+                                  ? palette.onStrong
+                                  : palette.onCell,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -720,7 +730,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
           if (chessGoal != null) _chessPalette(),
           if (puzzle.photos.isNotEmpty)
             _photoPicker()
-          else if (round.observerFleet == null)
+          else if (round.observerFleet == null && !boarding)
             Wrap(
               spacing: 8,
               children: [
@@ -868,6 +878,173 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         _ => palette.inkPlaced,
       }, .28)!;
 
+  Color _boardingHull(GameColors palette, int fleet) =>
+      fleet == 1 ? palette.selected : palette.wrong;
+
+  Widget _boardingKeys(FleetRound round) => Builder(
+    builder: (context) => Theme(
+      data: AuroraFrame.of(context) ?? Theme.of(context),
+      child: SudokuKeys(
+        values: [1, 2, round.water],
+        selectedValues: {_ink},
+        eraseSelected: _ink == 0,
+        digitKey: (value) => ValueKey('boarding-tool-$value'),
+        eraseKey: const ValueKey('boarding-erase'),
+        onPaint: (_) {},
+        onDigit: (value) => setState(() => _ink = value),
+        onErase: () => setState(() => _ink = 0),
+        icon: (value) {
+          if (value == round.water) {
+            return Icon(
+              Icons.waves_rounded,
+              semanticLabel: L.t('diogenUiLogicalFleetWater'),
+            );
+          }
+          final colors = GamePlaySurface.boardOf(context);
+          final fleet = String.fromCharCode(64 + value);
+          return Tooltip(
+            message: '${L.t('subFleet')} $fleet',
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: _boardingHull(colors, value),
+                border: Border.all(color: colors.cell.withValues(alpha: .8)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.directions_boat_filled,
+                      size: 13,
+                      color: colors.onStrong,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      fleet,
+                      style: TextStyle(
+                        color: colors.onStrong,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _boardingCell(
+    FleetCell point,
+    GameColors colors,
+    FleetRound round,
+    bool done,
+  ) {
+    final puzzle = round.puzzle;
+    final value = round.cells[round.index(point)];
+    final hull = value == 1 || value == 2;
+    final water = value == round.water;
+    final contact = puzzle.crosses.contains(point);
+    final hullColor = _boardingHull(colors, value);
+    final ocean = Color.lerp(
+      colors.cell,
+      colors.link,
+      (point.row + point.column).isEven ? .13 : .21,
+    )!;
+    bool connected(FleetHeading heading) {
+      final near = (
+        row: point.row + heading.dr,
+        column: point.column + heading.dc,
+      );
+      return puzzle.contains(near) && round.cells[round.index(near)] == value;
+    }
+
+    return Material(
+      color: ocean,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.boardLine, width: .6),
+      ),
+      child: InkWell(
+        key: ValueKey('fleet-${point.row}-${point.column}'),
+        onTap: done || puzzle.locked(point) ? null : () => _paint(point),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final edge = bounds.biggest.shortestSide;
+            final inset = edge * .19;
+            final radius = Radius.circular(edge * .23);
+            final left = hull && connected(FleetHeading.left);
+            final right = hull && connected(FleetHeading.right);
+            final up = hull && connected(FleetHeading.up);
+            final down = hull && connected(FleetHeading.down);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hull)
+                  Positioned(
+                    left: left ? 0 : inset,
+                    right: right ? 0 : inset,
+                    top: up ? 0 : inset,
+                    bottom: down ? 0 : inset,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color.lerp(hullColor, colors.cell, .17)!,
+                            hullColor,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.only(
+                          topLeft: left || up ? Radius.zero : radius,
+                          topRight: right || up ? Radius.zero : radius,
+                          bottomLeft: left || down ? Radius.zero : radius,
+                          bottomRight: right || down ? Radius.zero : radius,
+                        ),
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: contact
+                      ? Icon(
+                          Icons.close_rounded,
+                          size: edge * .38,
+                          color: colors.onStrong,
+                        )
+                      : hull
+                      ? Text(
+                          String.fromCharCode(64 + value),
+                          style: TextStyle(
+                            color: colors.onStrong,
+                            fontSize: edge * .28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        )
+                      : water
+                      ? Icon(
+                          Icons.waves_rounded,
+                          size: edge * .43,
+                          color: colors.inkPlaced,
+                          semanticLabel: L.t('diogenUiLogicalFleetWater'),
+                        )
+                      : Icon(
+                          Icons.circle,
+                          size: edge * .085,
+                          color: colors.boardLine,
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _cell(
     FleetCell cell,
     GameColors colors,
@@ -876,6 +1053,9 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     required Set<FleetCell> attacked,
   }) {
     final puzzle = round.puzzle;
+    if (puzzle.mode == FleetMode.boarding) {
+      return _boardingCell(cell, colors, round, done);
+    }
     final value = round.cells[round.index(cell)];
     final locked = puzzle.locked(cell);
     final distance = puzzle.distances[cell];

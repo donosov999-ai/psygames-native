@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/game_play_surface.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_rules.dart';
 import '../spatial_hub/spatial_hud.dart';
 
@@ -15,6 +16,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
+import '../card_solitaire/klondike.dart' show PlayingCard, Suit;
+import '../card_solitaire/screen.dart' show CardFace;
 import 'course.dart';
 import 'model.dart';
 import 'snake_screen.dart';
@@ -194,6 +197,48 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
     });
   }
 
+  PlayingCard _playingCard(LayoutCard card) => PlayingCard(
+    const [Suit.spades, Suit.diamonds, Suit.clubs, Suit.hearts][card.suit - 1],
+    card.rank == 14 ? 1 : card.rank,
+  );
+
+  Widget _felt(BuildContext context, Widget board) {
+    if (_mode != CardLayoutMode.neighbors) return board;
+    final colors = GamePlaySurface.boardOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(19),
+        color: Color.lerp(colors.cellAlt, colors.correct, .34),
+        border: Border.all(color: colors.correct),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: colors.onCell, fontWeight: FontWeight.w700),
+          child: board,
+        ),
+      ),
+    );
+  }
+
+  Widget _deckCard(int index, LayoutCard card) => Semantics(
+    selected: index == _picked,
+    button: true,
+    child: InkWell(
+      key: ValueKey('layout-deck-$index'),
+      borderRadius: BorderRadius.circular(7),
+      onTap: _board.solved
+          ? null
+          : () => setState(() => _picked = _picked == index ? null : index),
+      child: CardFace(
+        card: _playingCard(card),
+        width: 44,
+        height: 62,
+        glow: index == _picked,
+      ),
+    ),
+  );
+
   void _undo() => setState(() {
     _board = _history.removeLast();
     _picked = null;
@@ -300,70 +345,75 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
             const SizedBox(height: 12),
           ],
         ),
-        board: Column(
-          children: [
-            if (puzzle.fullPoker)
-              Wrap(
-                spacing: 16,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final line in puzzle.handColumns)
-                    Text(
-                      L.f('layoutPokerColumn', {
-                        'n': '${line.column + 1}',
-                        'length': '${line.length}',
-                        'hand': _handName(line.hand),
-                      }),
-                    ),
-                ],
-              ),
-            if (hasVisible)
-              Row(
-                children: [
-                  const SizedBox(width: 28),
-                  for (final rank in puzzle.visibleColumns)
-                    Expanded(child: Center(child: Text(_rank(rank)))),
-                ],
-              ),
-            if (hasFilters)
-              Row(
-                children: [
-                  const SizedBox(width: 48),
-                  for (final suits in puzzle.columnSuits)
-                    Expanded(
-                      child: Center(
-                        child: Text(
-                          suits.map((suit) => _suits[suit]).join(' '),
+        board: _felt(
+          context,
+          Column(
+            children: [
+              if (puzzle.fullPoker)
+                Wrap(
+                  spacing: 16,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final line in puzzle.handColumns)
+                      Text(
+                        L.f('layoutPokerColumn', {
+                          'n': '${line.column + 1}',
+                          'length': '${line.length}',
+                          'hand': _handName(line.hand),
+                        }),
+                      ),
+                  ],
+                ),
+              if (hasVisible)
+                Row(
+                  children: [
+                    const SizedBox(width: 28),
+                    for (final rank in puzzle.visibleColumns)
+                      Expanded(child: Center(child: Text(_rank(rank)))),
+                  ],
+                ),
+              if (hasFilters)
+                Row(
+                  children: [
+                    const SizedBox(width: 48),
+                    for (final suits in puzzle.columnSuits)
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            suits.map((suit) => _suits[suit]).join(' '),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            for (var y = 0; y < puzzle.height; y++)
-              Row(
-                children: [
-                  if (_mode == CardLayoutMode.poker && _level > 0)
-                    SizedBox(
-                      width: 88,
-                      child: Text(_handName(puzzle.hands[y]), maxLines: 2),
-                    ),
-                  if (hasVisible)
-                    SizedBox(
-                      width: 28,
-                      child: Center(child: Text(_rank(puzzle.visibleRows[y]))),
-                    ),
-                  if (hasFilters)
-                    SizedBox(
-                      width: 48,
-                      child: Center(
-                        child: Text(puzzle.rowRanks[y].map(_rank).join(' ')),
+                  ],
+                ),
+              for (var y = 0; y < puzzle.height; y++)
+                Row(
+                  children: [
+                    if (_mode == CardLayoutMode.poker && _level > 0)
+                      SizedBox(
+                        width: 88,
+                        child: Text(_handName(puzzle.hands[y]), maxLines: 2),
                       ),
-                    ),
-                  for (var x = 0; x < puzzle.width; x++)
-                    Expanded(child: _cell(context, y * puzzle.width + x)),
-                ],
-              ),
-          ],
+                    if (hasVisible)
+                      SizedBox(
+                        width: 28,
+                        child: Center(
+                          child: Text(_rank(puzzle.visibleRows[y])),
+                        ),
+                      ),
+                    if (hasFilters)
+                      SizedBox(
+                        width: 48,
+                        child: Center(
+                          child: Text(puzzle.rowRanks[y].map(_rank).join(' ')),
+                        ),
+                      ),
+                    for (var x = 0; x < puzzle.width; x++)
+                      Expanded(child: _cell(context, y * puzzle.width + x)),
+                  ],
+                ),
+            ],
+          ),
         ),
         controls: Column(
           children: [
@@ -386,15 +436,18 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
                                 entry.$2 == card &&
                                 !_board.placed.containsValue(entry.$1),
                           ))
-                    ChoiceChip(
-                      key: ValueKey('layout-deck-$i'),
-                      label: Text(_card(card)),
-                      selected: i == _picked,
-                      onSelected: _board.solved
-                          ? null
-                          : (selected) =>
-                                setState(() => _picked = selected ? i : null),
-                    ),
+                    if (_mode == CardLayoutMode.neighbors)
+                      _deckCard(i, card)
+                    else
+                      ChoiceChip(
+                        key: ValueKey('layout-deck-$i'),
+                        label: Text(_card(card)),
+                        selected: i == _picked,
+                        onSelected: _board.solved
+                            ? null
+                            : (selected) =>
+                                  setState(() => _picked = selected ? i : null),
+                      ),
               ],
             ),
             Semantics(
@@ -431,6 +484,9 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
       _ => open ? colors.cell : colors.cellAlt,
     };
     final visibleSuit = card?.suit ?? suit;
+    if (_mode == CardLayoutMode.neighbors) {
+      return _neighborsCell(index, card, open, label, colors);
+    }
     final ink = visibleSuit == 2 || visibleSuit == 4
         ? colors.wrongInk
         : colors.onCell;
@@ -465,6 +521,69 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
       ),
     );
   }
+
+  Widget _neighborsCell(
+    int index,
+    LayoutCard? card,
+    bool open,
+    String label,
+    GameColors colors,
+  ) => Padding(
+    padding: const EdgeInsets.all(3),
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final width = bounds.maxWidth.clamp(26.0, 70.0);
+        final height = width * 1.16;
+        return Center(
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: InkWell(
+              key: ValueKey('layout-cell-$index'),
+              borderRadius: BorderRadius.circular(7),
+              onTap: open && !_board.solved ? () => _tap(index) : null,
+              child: card != null
+                  ? CardFace(
+                      card: _playingCard(card),
+                      width: width,
+                      height: height,
+                    )
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: open
+                            ? colors.cell.withValues(alpha: .65)
+                            : colors.cellAlt,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: open && _picked != null
+                              ? colors.selected
+                              : colors.boardLine,
+                          width: open && _picked != null ? 1.8 : 1,
+                        ),
+                      ),
+                      child: Center(
+                        child: label.isNotEmpty
+                            ? Text(
+                                label,
+                                style: TextStyle(
+                                  color: colors.onCell,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              )
+                            : Icon(
+                                Icons.style_outlined,
+                                color: colors.onCell.withValues(alpha: .43),
+                                size: 20,
+                              ),
+                      ),
+                    ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 String _handName(LayoutHand hand) => switch (hand) {

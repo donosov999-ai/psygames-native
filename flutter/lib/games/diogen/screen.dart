@@ -6,6 +6,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/app_haptics.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/aurora_scope.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
@@ -964,47 +965,94 @@ class _DiogenScreenState extends State<DiogenScreen>
           Color.lerp(colors.onCell, MagnetPolePalette.negative, .55)!,
         ],
         tile: (i) => ['', '×', '+', '−'][_values[i] + 1],
-        color: (i, _) =>
-            MagnetPolePalette.charge(_values[i]) ??
-            (i == _magnet.givenNeutral || _mates[i] >= 0
-                ? colors.cellAlt
-                : colors.cell),
+        color: (i, _) => _magnet.strip(i).isEven ? colors.cell : colors.cellAlt,
+        cellArtScale: 1,
         cellArt: (i, size) {
           final value = _values[i];
-          if (value < 0) return null;
+          final mate = _mates[i];
+          if (value < 0 && mate < 0) return null;
           final charged = value > 0;
           final mistake = _magnet.conflictsAt(i, _values, _mates);
+          final shell =
+              MagnetPolePalette.charge(value) ??
+              Color.lerp(colors.cell, colors.muted, .16)!;
           final ink = mistake
               ? (charged ? MagnetPolePalette.conflictSignInk : colors.wrongInk)
               : (charged ? MagnetPolePalette.signInk : colors.onCell);
+          final left = mate >= 0 && mate == i - 1;
+          final right = mate >= 0 && mate == i + 1;
+          final up = mate >= 0 && mate == i - _magnet.n;
+          final down = mate >= 0 && mate == i + _magnet.n;
+          final vertical = up || down;
+          final radius = Radius.circular(size * .19);
+          final shape = BorderRadius.only(
+            topLeft: left || up ? Radius.zero : radius,
+            topRight: right || up ? Radius.zero : radius,
+            bottomLeft: left || down ? Radius.zero : radius,
+            bottomRight: right || down ? Radius.zero : radius,
+          );
           return SizedBox.square(
-            key: ValueKey('strip-magnet-sign-$i'),
             dimension: size,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  switch (value) {
-                    1 => Icons.add_rounded,
-                    2 => Icons.remove_rounded,
-                    _ => Icons.close_rounded,
-                  },
-                  color: ink,
-                  size: size * .86,
-                ),
-                if (i == _magnet.givenNeutral || mistake)
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Icon(
-                      mistake
-                          ? Icons.error_outline_rounded
-                          : Icons.lock_outline,
-                      color: ink,
-                      size: size * .33,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                left ? 0 : size * (vertical ? .20 : .13),
+                up ? 0 : size * (vertical ? .13 : .20),
+                right ? 0 : size * (vertical ? .20 : .13),
+                down ? 0 : size * (vertical ? .13 : .20),
+              ),
+              child: Material(
+                color: shell,
+                borderRadius: shape,
+                clipBehavior: Clip.antiAlias,
+                child: DecoratedBox(
+                  key: ValueKey('strip-magnet-sign-$i'),
+                  decoration: BoxDecoration(
+                    borderRadius: shape,
+                    gradient: LinearGradient(
+                      begin: vertical
+                          ? Alignment.centerLeft
+                          : Alignment.topCenter,
+                      end: vertical
+                          ? Alignment.centerRight
+                          : Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: charged ? .25 : .31),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: .16),
+                      ],
                     ),
                   ),
-              ],
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (value >= 0)
+                        Center(
+                          child: Icon(
+                            switch (value) {
+                              1 => Icons.add_rounded,
+                              2 => Icons.remove_rounded,
+                              _ => Icons.close_rounded,
+                            },
+                            color: ink,
+                            size: size * .45,
+                          ),
+                        ),
+                      if (i == _magnet.givenNeutral || mistake)
+                        Positioned(
+                          bottom: 2,
+                          right: 2,
+                          child: Icon(
+                            mistake
+                                ? Icons.error_outline_rounded
+                                : Icons.lock_outline,
+                            color: ink,
+                            size: size * .22,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           );
         },
@@ -1276,6 +1324,7 @@ class _DiogenScreenState extends State<DiogenScreen>
         onPaint: (_) {},
       );
     }
+    if (game == DiogenGame.stripMagnets) return _stripMagnetControls();
     final controls = switch (game) {
       DiogenGame.tentPairs => [
         _choice(1, L.t('runnerTentsTent'), pictogram: _tentArt(32)),
@@ -1289,21 +1338,6 @@ class _DiogenScreenState extends State<DiogenScreen>
         _choice(1, '▲'),
         _choice(2, '◆'),
         _choice(3, '×'),
-      ],
-      DiogenGame.stripMagnets => [
-        ChoiceChip(
-          label: const Icon(Icons.link_rounded),
-          tooltip: L.t('diogenPair'),
-          selected: _pairing,
-          key: const Key('diogen-pair'),
-          onSelected: (on) => setState(() {
-            _pairing = on;
-            _selected = -1;
-          }),
-        ),
-        _choice(1, '+', pictogram: _poleChip(1, '+')),
-        _choice(2, '−', pictogram: _poleChip(2, '−')),
-        _choice(0, '×'),
       ],
       DiogenGame.robot => [
         for (final (i, move) in RobotMove.values.indexed)
@@ -1466,14 +1500,26 @@ class _DiogenScreenState extends State<DiogenScreen>
                 height: 13,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
+                    color: MagicPuzzlePalette.fill(
+                      GamePlaySurface.boardOf(context),
+                      value,
+                      placed: true,
+                    ),
                     border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
+                      color: MagicPuzzlePalette.stroke(
+                        GamePlaySurface.boardOf(context),
+                        value,
+                      ),
                     ),
                   ),
                   child: Center(
                     child: Text(
                       '${puzzle.pieces[value][i]}',
-                      style: const TextStyle(fontSize: 10),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: GamePlaySurface.boardOf(context).onCell,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -1500,6 +1546,63 @@ class _DiogenScreenState extends State<DiogenScreen>
         fontSize: 17,
         fontWeight: FontWeight.w800,
         height: 1,
+      ),
+    ),
+  );
+
+  Widget _stripMagnetControls() => Builder(
+    builder: (context) => Theme(
+      data: AuroraFrame.of(context) ?? Theme.of(context),
+      child: SudokuKeys(
+        values: const [-1, 1, 2, 0],
+        selectedValues: {_pairing ? -1 : _mark},
+        digitKey: (value) =>
+            Key(value == -1 ? 'diogen-pair' : 'diogen-mark-$value'),
+        onErase: null,
+        onPaint: (_) {},
+        onDigit: (value) => setState(() {
+          _pairing = value == -1 ? !_pairing : false;
+          if (value >= 0) _mark = value;
+          _selected = -1;
+        }),
+        icon: (value) => switch (value) {
+          -1 => Tooltip(
+            message: L.t('diogenPair'),
+            child: SizedBox(
+              width: 32,
+              height: 17,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Row(
+                  children: [
+                    for (final (sign, charge) in [
+                      ('+', MagnetPolePalette.positive),
+                      ('−', MagnetPolePalette.negative),
+                    ])
+                      Expanded(
+                        child: ColoredBox(
+                          color: charge,
+                          child: Center(
+                            child: Text(
+                              sign,
+                              style: const TextStyle(
+                                color: MagnetPolePalette.signInk,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          1 => _poleChip(1, '+'),
+          2 => _poleChip(2, '−'),
+          _ => const Icon(Icons.close_rounded),
+        },
       ),
     ),
   );

@@ -20,6 +20,7 @@ class DiogenGrid extends StatelessWidget {
     this.label,
     this.cellIcon,
     this.cellArt,
+    this.cellArtScale = .62,
     this.polish = false,
     this.clueTextDirection,
     this.mistakeAt,
@@ -35,6 +36,7 @@ class DiogenGrid extends StatelessWidget {
   final Border? Function(int, ColorScheme)? border;
   final IconData? Function(int)? cellIcon;
   final Widget? Function(int, double)? cellArt;
+  final double cellArtScale;
   final bool polish;
   final TextDirection? clueTextDirection;
   final bool Function(int)? mistakeAt;
@@ -105,7 +107,7 @@ class DiogenGrid extends StatelessWidget {
                           final text = tile(index);
                           final icon = cellIcon?.call(index);
                           final art =
-                              cellArt?.call(index, cell * .62) ??
+                              cellArt?.call(index, cell * cellArtScale) ??
                               (icon == null
                                   ? null
                                   : Icon(icon, size: cell * .48));
