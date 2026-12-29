@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_controller.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -103,4 +104,91 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  for (final (hub, positional) in [
+    ('authored', false),
+    ('spatial_rotation_trail', false),
+    ('span_grid_trail', true),
+    ('attention_trail', true),
+  ]) {
+    test('$hub drops unplayed disabled steps after Skip and restart', () async {
+      const catalog = ['A1', 'B1', 'A2', 'B2', 'C1', 'B3', 'A3', 'C2', 'C3'];
+      const stars = '{"B2":3}';
+      const attempt = '{"id":"C1","moves":[1]}';
+      SharedPreferences.setMockInitialValues({
+        'trail_test_stars': stars,
+        'trail_test_attempt': attempt,
+      });
+      var state = await SharedState.open();
+      final profile = state.activeProfile;
+      TrailProfileScheduleController<String> controller() =>
+          TrailProfileScheduleController(
+            store: TrailProfileScheduleStore(state, hub: hub),
+            profile: profile,
+            catalog: catalog,
+            idOf: (id) => id,
+            gameOf: (id) => id[0],
+            games: [
+              for (final id in ['A', 'B', 'C']) (id: id, label: id),
+            ],
+            defaultGames: ['A', 'B', 'C'],
+            defaultLevelsPerGame: null,
+            positionalProgress: positional,
+            keepDisabledTask: (task, _) => const {'B2', 'C1'}.contains(task),
+          );
+      final first = controller();
+      // Skip ahead; reaching A3 says nothing about an earlier B1 or B3.
+      expect(await first.reach(first.route, 6), isTrue);
+      final choice = TrailProfileScheduleState(selectedGames: ['A', 'C']);
+      expect(await first.apply(choice), isTrue);
+      final next = [for (final task in first.route) task];
+      expect(next, isNot(contains('B1')));
+      expect(next, isNot(contains('B3')));
+      expect(next, containsAll(['A3', 'B2', 'C1']));
+      if (positional) {
+        expect(next[3], 'B2', reason: 'stars are stored at position 4');
+        expect(next[4], 'C1', reason: 'the saved attempt is at position 5');
+      }
+      state = await SharedState.open();
+      final reopened = controller();
+      expect(await reopened.reconcileReached(), isTrue);
+      expect(reopened.route, next);
+      expect(
+        await reopened.reach(reopened.route, reopened.route.length - 1),
+        isTrue,
+      );
+      expect(state.get('trail_test_stars'), stars);
+      expect(state.get('trail_test_attempt'), attempt);
+    });
+  }
+
+  test(
+    'first open repairs already-disabled slots saved by the old version',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      final profile = state.activeProfile;
+      final store = TrailProfileScheduleStore(state, hub: 'legacy');
+      await store.save(
+        profile,
+        TrailProfileScheduleState(
+          selectedGames: ['A'],
+          protectedPrefix: ['A1', 'B1', 'B2'],
+        ),
+      );
+      final controller = TrailProfileScheduleController(
+        store: store,
+        profile: profile,
+        catalog: const ['A1', 'B1', 'B2', 'A2'],
+        idOf: (String id) => id,
+        gameOf: (id) => id[0],
+        games: const [(id: 'A', label: 'A'), (id: 'B', label: 'B')],
+        defaultGames: ['A', 'B'],
+        keepDisabledTask: (task, _) => task == 'B2',
+      );
+      expect(await controller.reconcileReached(), isTrue);
+      expect(controller.route, ['A1', 'B2', 'A2']);
+      expect(store.read(profile)!.protectedPrefix, ['A1', 'B2']);
+    },
+  );
 }

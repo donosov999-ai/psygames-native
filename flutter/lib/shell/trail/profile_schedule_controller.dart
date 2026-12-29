@@ -20,6 +20,8 @@ class TrailProfileScheduleController<T> {
     this.locomotive,
     this.introLevelsPerGame = 1,
     this.locomotiveBatch = 1,
+    this.keepDisabledTask,
+    this.positionalProgress = false,
   }) : catalog = List.unmodifiable(catalog),
        games = List.unmodifiable(games),
        defaultGames = Set.unmodifiable(defaultGames),
@@ -49,14 +51,23 @@ class TrailProfileScheduleController<T> {
   final String? locomotive;
   final int introLevelsPerGame;
   final int locomotiveBatch;
+
+  /// True for real progress or an unfinished attempt, not just a skipped
+  /// slot before the farthest reached position.
+  final bool Function(T task, int index)? keepDisabledTask;
+  final bool positionalProgress;
   TrailProfileScheduleState _saved;
 
   TrailProfileScheduleState get saved => _saved;
   List<T> get route => _project(_saved);
+  late final _taskGames = {for (final task in catalog) idOf(task): gameOf(task)};
 
   /// Игры, из которых сейчас собирается тропа: выбор игрока, без него — начальный список.
-  Set<String> get enabledGames {
-    final own = _saved.selectedGames?.intersection({
+  Set<String> get enabledGames => _enabledGames(_saved);
+  bool isEnabledTask(String id) => enabledGames.contains(_taskGames[id]);
+
+  Set<String> _enabledGames(TrailProfileScheduleState state) {
+    final own = state.selectedGames?.intersection({
       for (final game in games) game.id,
     });
     return own == null || own.isEmpty ? defaultGames : own;
@@ -81,17 +92,80 @@ class TrailProfileScheduleController<T> {
       mastery: mastery,
       locomotive: locomotive,
       preferredFirst: preferredFirst,
-      introLevelsPerGame: (value.levelsPerGame ?? defaultLevelsPerGame) ?? introLevelsPerGame,
+      introLevelsPerGame:
+          (value.levelsPerGame ?? defaultLevelsPerGame) ?? introLevelsPerGame,
       locomotiveBatch: locomotiveBatch,
     );
   }
 
-  Future<bool> apply(TrailProfileScheduleState choices) => _commit(
-    _saved.withChoices(
+  /// Old installs may already have disabled games inside a pinned prefix.
+  Future<bool> reconcileReached() async {
+    final next = _reconcile(_saved);
+    if (identical(next, _saved)) return true;
+    return _replace(next);
+  }
+
+  Future<bool> apply(TrailProfileScheduleState choices) async {
+    final next = _saved.withChoices(
       selectedGames: choices.selectedGames,
       levelsPerGame: choices.levelsPerGame,
-    ),
-  );
+    );
+    final projected = _reconcile(next);
+    return identical(projected, next) ? _commit(next) : _replace(projected);
+  }
+
+  TrailProfileScheduleState _reconcile(TrailProfileScheduleState state) {
+    final keep = keepDisabledTask;
+    if (keep == null || state.selectedGames == null) return state;
+    final enabled = _enabledGames(state);
+    final route = _project(state);
+    final prefixLength = state.protectedPrefix.length;
+    final dropped = {
+      for (var i = 0; i < prefixLength; i++)
+        if (!enabled.contains(gameOf(route[i])) && !keep(route[i], i)) i,
+    };
+    if (dropped.isEmpty) return state;
+    final prefix = <String>[];
+    if (positionalProgress) {
+      // Fill holes without moving a later earned or started slot. If there
+      // are too few eligible tasks, a gap before a fixed slot stays locked.
+      var replacement = prefixLength;
+      var lastKept = -1;
+      for (var i = 0; i < prefixLength; i++) {
+        if (!dropped.contains(i)) {
+          prefix.add(idOf(route[i]));
+          lastKept = i;
+        } else if (replacement < route.length) {
+          prefix.add(idOf(route[replacement++]));
+          lastKept = i;
+        } else {
+          prefix.add(idOf(route[i]));
+        }
+      }
+      prefix.length = lastKept + 1;
+    } else {
+      for (var i = 0; i < prefixLength; i++) {
+        if (!dropped.contains(i)) prefix.add(idOf(route[i]));
+      }
+    }
+    if (prefix.length == prefixLength &&
+        Iterable<int>.generate(prefixLength)
+            .every((i) => prefix[i] == state.protectedPrefix[i])) {
+      return state;
+    }
+    return state.withChoices(
+      selectedGames: state.selectedGames,
+      levelsPerGame: state.levelsPerGame,
+      protectedPrefix: prefix,
+    );
+  }
+
+  Future<bool> _replace(TrailProfileScheduleState next) async {
+    _project(next);
+    if (!await store.reconcile(profile, _saved, next)) return false;
+    _saved = next;
+    return true;
+  }
 
   /// Await before sending a guest to its task, even on automatic continuation.
   Future<bool> reach(List<T> currentRoute, int position) =>

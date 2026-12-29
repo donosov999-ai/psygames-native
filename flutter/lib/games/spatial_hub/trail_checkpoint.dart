@@ -25,13 +25,23 @@ class SpatialTrailCheckpoint {
         id.length > 200) {
       return null;
     }
-    final encoded = base64Url.encode(utf8.encode(id)).replaceAll('=', '');
     return SpatialTrailCheckpoint._(
       state,
       state.activeProfile,
-      ResumeStore(state, 'spatial_guest_$encoded', 1),
+      _storeFor(state, state.activeProfile, id, 'spatial_guest'),
     );
   }
+
+  static ResumeStore _storeFor(
+    SharedState state, String profile, String id, String game,
+  ) {
+    final encoded = base64Url.encode(utf8.encode(id)).replaceAll('=', '');
+    return ResumeStore(state, '${game}_$encoded', 1, profile: profile);
+  }
+
+  static bool has(SharedState state, String profile, String id) =>
+      _storeFor(state, profile, id, 'spatial_guest').peek() != null ||
+      _storeFor(state, profile, id, 'puzzles_spatial').peek() != null;
 
   bool get _active => state.activeProfile == profile;
 

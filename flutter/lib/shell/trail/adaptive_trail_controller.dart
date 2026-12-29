@@ -279,6 +279,11 @@ class AdaptiveTrailController {
     _loaded = true;
   }
 
+  /// A launch is not implied by a slot's position before the skip target.
+  bool hasOpenedTask(String id) => _events.any(
+    (event) => event.taskId == id && event.kind == AdaptiveTrailEventKind.shown,
+  );
+
   void _resetState() {
     _events = [];
     _roundQueue = [];

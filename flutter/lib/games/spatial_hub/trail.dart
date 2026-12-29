@@ -25,6 +25,7 @@ import '../puzzles/ladder.dart';
 import '../puzzles/screen.dart';
 import 'groups.dart';
 import 'screen.dart' show spatialDiogenGames;
+import 'trail_checkpoint.dart';
 import 'trail_progress.dart';
 
 class _SpatialTask {
@@ -276,6 +277,12 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         games: playable.games,
         defaultGames: playable.defaultGames,
         preferredFirst: '/games/mental-rotation',
+        keepDisabledTask: (task, _) {
+          final saved = SpatialTrailProgress.read(widget.state, profile);
+          return saved.stars.containsKey(task.id) ||
+              SpatialTrailCheckpoint.has(widget.state, profile, task.id) ||
+              (_adaptive?.hasOpenedTask(task.id) ?? false);
+        },
         legacyReached: () => tasks
             .take(_lastReached(tasks, profile) + 1)
             .map((task) => task.id)
@@ -291,6 +298,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         enabledGames: () => _schedule!.enabledGames,
       );
       await _adaptive!.load();
+      await _schedule!.reconcileReached();
+      _adaptive!.useTaskIds(_schedule!.route.map((task) => task.id).toList());
     }
     return tasks;
   }
@@ -352,10 +361,18 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
     final saved = SpatialTrailProgress.read(widget.state, profile);
     final scored = widget.includeTatham;
     final ids = [for (final task in tasks) task.id];
+    final isEnabled = _schedule?.isEnabledTask;
+    bool hasAttempt(String id) => SpatialTrailCheckpoint.has(widget.state, profile, id);
+    if (!(isEnabled?.call(entry.id) ?? true) &&
+        !hasAttempt(entry.id) && !saved.stars.containsKey(entry.id)) {
+      return;
+    }
     final next = TrailStepAccess.nextIndex(
       ids,
       saved.stars,
       activeId: saved.current,
+      isEnabled: isEnabled,
+      hasUnfinishedAttempt: hasAttempt,
     );
     if (scored &&
         !allowQueued &&
@@ -379,6 +396,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           playedLevel: index + 1,
           replay: scored && replay,
           scored: scored,
+          isEnabled: isEnabled,
+          hasUnfinishedAttempt: hasAttempt,
         );
         final host = LevelLadder(
           gameId: _host,
@@ -442,6 +461,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             ids,
             fresh.stars,
             activeId: fresh.current,
+            isEnabled: isEnabled,
+            hasUnfinishedAttempt: hasAttempt,
           );
           if (next >= 0) {
             final pick = adaptive.pickNext(stars: fresh.stars, nextIndex: next);
@@ -463,6 +484,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           ids,
           fresh.stars,
           activeId: fresh.current,
+          isEnabled: isEnabled,
+          hasUnfinishedAttempt: hasAttempt,
         );
       }
     } finally {
@@ -500,6 +523,9 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         [for (final task in tasks) task.id],
         saved.stars,
         activeId: saved.current,
+        isEnabled: schedule?.isEnabledTask,
+        hasUnfinishedAttempt: (id) =>
+            SpatialTrailCheckpoint.has(widget.state, widget.state.activeProfile, id),
       );
       return HubTrailSetup(
         title: L.t('spatialGroup'),
