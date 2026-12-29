@@ -63,12 +63,6 @@ void main() {
     await tester.pump();
   }
 
-  int digitAt(WidgetTester tester, int r, int c) {
-    final text = find.descendant(of: find.byKey(Key('cell_${r}_$c')), matching: find.byType(Text));
-    if (text.evaluate().isEmpty) return 0;
-    return int.tryParse(tester.widget<Text>(text.first).data ?? '') ?? 0;
-  }
-
   Future<void> tap(WidgetTester tester, Finder f) async {
     await tester.tap(f, warnIfMissed: false);
     await tester.pump();
