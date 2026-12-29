@@ -2460,7 +2460,7 @@ class _VocabularyRunnerEntryState extends State<VocabularyRunnerEntry> {
   Future<GateLesson> _load() async => vocabularyLesson(
     [
       for (final e
-          in await loadJsonAsset('assets/vocab/translation-vocab.json') as List)
+          in await loadJsonListAsset('assets/vocab/translation-vocab.json'))
         (e as Map).map((key, value) => MapEntry('$key', '$value')),
     ],
     L.locale,
