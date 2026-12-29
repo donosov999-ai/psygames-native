@@ -27,9 +27,18 @@ class SpatialFrameCapture {
     await tester.runAsync(() async {
       final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
       await (FontLoader('MaterialIcons')..addFont(Future.value(icons))).load();
-      final arial = File('/System/Library/Fonts/Supplemental/Arial.ttf');
-      if (!arial.existsSync()) return;
-      final data = arial.readAsBytesSync().buffer.asByteData();
+      // Без настоящего шрифта (Linux в CI) буквы — квадраты Ahem, и проверка
+      // «текст помещается» меряет не то. Там берём Roboto из самого Flutter.
+      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+      final font = [
+        File('/System/Library/Fonts/Supplemental/Arial.ttf'),
+        if (flutterRoot != null)
+          File(
+            '$flutterRoot/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+          ),
+      ].where((file) => file.existsSync()).firstOrNull;
+      if (font == null) return;
+      final data = font.readAsBytesSync().buffer.asByteData();
       for (final family in [
         'Ahem',
         'Roboto',
