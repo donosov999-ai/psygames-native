@@ -10,6 +10,8 @@ import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import 'model.dart';
 import '../../diogen/modal_routes.dart';
+import '../../diogen/modal_entry.dart';
+import '../../spatial_hub/native_lesson.dart';
 
 class MapBoundariesScreen extends StatefulWidget {
   const MapBoundariesScreen({super.key, this.inland = false});
@@ -172,20 +174,14 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen>
         ],
       ),
     );
-    return courseShell(context, game);
-  }
-
-  Color _land(GameColors colors, int label) {
-    final accent = switch (label) {
-      0 => StonePuzzlePalette.target,
-      1 => colors.link,
-      2 => colors.reward,
-      3 => colors.hint,
-      4 => colors.wrong,
-      5 => colors.selected,
-      _ => null,
-    };
-    return accent == null ? colors.cell : Color.lerp(colors.cell, accent, .36)!;
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _fitMap(_BoundaryBoard(map: _map)),
+        lesson: () => mapBoundariesLesson(widget.inland),
+      ),
+    );
   }
 
   Widget _clue(int cell, GameColors colors, {required bool vertical}) => Center(
@@ -225,90 +221,192 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen>
     );
   }
 
-  Widget _countryCell(int i, GameColors colors, {required bool solved}) {
-    final country = _map.cells[i];
-    final capital = _map.capitals.contains(i);
-    final side = _map.side;
-    BorderSide edge(int? other) {
-      if (other != null && country >= 0 && _map.cells[other] == country) {
-        return BorderSide.none;
-      }
-      final border = other == null || country >= 0 && _map.cells[other] >= 0;
-      return BorderSide(
-        width: border ? 1.3 : .55,
-        color: border ? colors.boardLineStrong : colors.boardLine,
-      );
-    }
-
-    return Material(
-      color: _land(colors, country),
-      child: InkWell(
-        key: ValueKey('map-boundaries-cell-$i'),
-        onTap: solved || capital
+  Widget _countryCell(int i, GameColors colors, {required bool solved}) =>
+      _mapCell(
+        _map,
+        i,
+        colors,
+        onTap: solved
             ? null
             : () => editCourseBoard(() => _map.label(i, _country)),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: edge(i < side ? null : i - side),
-                left: edge(i % side == 0 ? null : i - 1),
-                right: edge(i % side == side - 1 ? null : i + 1),
-                bottom: edge(i >= _map.cells.length - side ? null : i + side),
-              ),
+      );
+}
+
+Color _land(GameColors colors, int label) {
+  final accent = switch (label) {
+    0 => StonePuzzlePalette.target,
+    1 => colors.link,
+    2 => colors.reward,
+    3 => colors.hint,
+    4 => colors.wrong,
+    5 => colors.selected,
+    _ => null,
+  };
+  return accent == null ? colors.cell : Color.lerp(colors.cell, accent, .36)!;
+}
+
+Widget _mapCell(
+  BoundaryMap map,
+  int i,
+  GameColors colors, {
+  VoidCallback? onTap,
+  bool marked = false,
+}) {
+  final country = map.cells[i];
+  final capital = map.capitals.contains(i);
+  final side = map.side;
+  BorderSide edge(int? other) {
+    if (other != null && country >= 0 && map.cells[other] == country) {
+      return BorderSide.none;
+    }
+    final border = other == null || country >= 0 && map.cells[other] >= 0;
+    return BorderSide(
+      width: border ? 1.3 : .55,
+      color: border ? colors.boardLineStrong : colors.boardLine,
+    );
+  }
+
+  return Material(
+    color: marked
+        ? Color.lerp(_land(colors, country), colors.highlight, .55)
+        : _land(colors, country),
+    child: InkWell(
+      key: ValueKey('map-boundaries-cell-$i'),
+      onTap: capital ? null : onTap,
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: edge(i < side ? null : i - side),
+              left: edge(i % side == 0 ? null : i - 1),
+              right: edge(i % side == side - 1 ? null : i + 1),
+              bottom: edge(i >= map.cells.length - side ? null : i + side),
             ),
-            child: LayoutBuilder(
-              builder: (context, bounds) {
-                final width = bounds.biggest.shortestSide;
-                final label = country < 0 ? '·' : _letter(country);
-                return Center(
-                  child: capital
-                      ? Container(
-                          key: ValueKey('map-capital-$i'),
-                          width: width * .76,
-                          height: width * .76,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.cell,
-                            border: Border.all(color: colors.boardLineStrong),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: width * .30,
-                                color: colors.inkPlaced,
-                              ),
-                              Text(
-                                label,
-                                style: TextStyle(
-                                  height: 1,
-                                  fontSize: width * .28,
-                                  color: colors.onCell,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : Text(
-                          label,
-                          style: TextStyle(
-                            color: country < 0
-                                ? colors.notesInk
-                                : colors.onCell,
-                            fontSize: width * .34,
-                            fontWeight: FontWeight.w700,
-                          ),
+          ),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final width = bounds.biggest.shortestSide;
+              final label = country < 0 ? '·' : _mapLetter(country);
+              return Center(
+                child: capital
+                    ? Container(
+                        key: ValueKey('map-capital-$i'),
+                        width: width * .76,
+                        height: width * .76,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.cell,
+                          border: Border.all(color: colors.boardLineStrong),
                         ),
-                );
-              },
-            ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: width * .30,
+                              color: colors.inkPlaced,
+                            ),
+                            Text(
+                              label,
+                              style: TextStyle(
+                                height: 1,
+                                fontSize: width * .28,
+                                color: colors.onCell,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Text(
+                        label,
+                        style: TextStyle(
+                          color: country < 0 ? colors.notesInk : colors.onCell,
+                          fontSize: width * .34,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              );
+            },
           ),
         ),
       ),
+    ),
+  );
+}
+
+String _mapLetter(int country) => String.fromCharCode(65 + country);
+
+Widget _fitMap(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 330, child: field),
+);
+
+NativeSpatialLesson mapBoundariesLesson(bool inland) {
+  BoundaryMap sample() =>
+      inland ? BoundaryMap.inlandMap() : BoundaryMap.levels().first;
+  final before = sample();
+  final after = sample()..label(1, 0);
+  return NativeSpatialLesson([
+    (
+      explanation: inland
+          ? L.t('diogenTeachMapInland')
+          : L.t('diogenTeachMapEdge'),
+      field: (_, _) =>
+          _fitMap(_BoundaryBoard(map: before, marked: inland ? {12} : {0, 1})),
+    ),
+    (
+      explanation: L.t('diogenTeachMapExtend'),
+      field: (_, _) => _fitMap(_BoundaryBoard(map: after, marked: {0, 1})),
+    ),
+  ]);
+}
+
+class _BoundaryBoard extends StatelessWidget {
+  const _BoundaryBoard({required this.map, this.marked = const {}});
+  final BoundaryMap map;
+  final Set<int> marked;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Table(
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            _coastRow(0),
+            for (var row = 0; row < map.side; row++) _boardRow(context, row),
+            _coastRow(map.cells.length - map.side),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _clue(int cell, {required bool vertical}) =>
+      Center(child: Text('${map.clue(cell, vertical: vertical)}'));
+
+  TableRow _coastRow(int start) => TableRow(
+    children: [
+      const SizedBox(height: 36),
+      for (var i = 0; i < map.side; i++) _clue(start + i, vertical: true),
+      const SizedBox.shrink(),
+    ],
+  );
+
+  TableRow _boardRow(BuildContext context, int row) {
+    final start = row * map.side;
+    final colors = GamePlaySurface.boardOf(context);
+    return TableRow(
+      children: [
+        _clue(start, vertical: false),
+        for (var i = start; i < start + map.side; i++)
+          _mapCell(map, i, colors, marked: marked.contains(i)),
+        _clue(start + map.side - 1, vertical: false),
+      ],
     );
   }
 }

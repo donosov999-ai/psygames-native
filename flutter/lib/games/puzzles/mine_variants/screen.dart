@@ -13,6 +13,8 @@ import '../../sudoku/keypad.dart';
 import 'hex_mine_loop_screen.dart';
 import 'model.dart';
 import '../../diogen/modal_routes.dart';
+import '../../diogen/modal_entry.dart';
+import '../../spatial_hub/native_lesson.dart';
 
 class MineVariantScreen extends StatefulWidget {
   const MineVariantScreen({super.key, required this.magic});
@@ -218,6 +220,115 @@ class _MineVariantScreenState extends State<MineVariantScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _fitMineField(
+          _MineVariantField(
+            side: side,
+            cells: cells,
+            labels: labels,
+            clueAt: magic ? _magic.clue : null,
+          ),
+        ),
+        lesson: () => mineVariantLesson(magic),
+      ),
+    );
+  }
+}
+
+Widget _fitMineField(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 330, child: field),
+);
+
+NativeSpatialLesson mineVariantLesson(bool magic) {
+  final side = magic ? MagicMines.side : NumberNeighbors.side;
+  final initial = magic
+      ? (MagicMines()..place(1, 0)).cells
+      : (NumberNeighbors().cells..[0] = 0);
+  final updated = [...initial];
+  if (magic) {
+    updated[5] = 1;
+  } else {
+    updated[0] = 1;
+    updated[5] = 1;
+  }
+  final captions = magic
+      ? [L.t('diogenTeachMagicCorner'), L.t('diogenTeachMagicNeighbor')]
+      : [L.t('diogenTeachNeighborsAlone'), L.t('diogenTeachNeighborsTwo')];
+  return NativeSpatialLesson([
+    for (final (i, cells) in [initial, updated].indexed)
+      (
+        explanation: captions[i],
+        field: (_, _) => _fitMineField(
+          _MineVariantField(
+            side: side,
+            cells: cells,
+            labels: magic ? MagicMines.symbols : List.generate(9, (n) => '$n'),
+            clueAt: magic ? MagicMines().clue : null,
+            marked: magic ? {0, 1, 5} : {0, 5},
+          ),
+        ),
+      ),
+  ]);
+}
+
+class _MineVariantField extends StatelessWidget {
+  const _MineVariantField({
+    required this.side,
+    required this.cells,
+    required this.labels,
+    this.clueAt,
+    this.marked = const {},
+  });
+  final int side;
+  final List<int> cells;
+  final List<String> labels;
+  final int? Function(int)? clueAt;
+  final Set<int> marked;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: side,
+            mainAxisSpacing: 3,
+            crossAxisSpacing: 3,
+          ),
+          itemCount: cells.length,
+          itemBuilder: (context, cell) {
+            final clue = clueAt?.call(cell);
+            final value = cells[cell];
+            return Material(
+              color: marked.contains(cell)
+                  ? colors.highlight
+                  : clue == null
+                  ? colors.cellAlt
+                  : colors.cellAlt,
+              child: InkWell(
+                child: Center(
+                  child: Text(
+                    clue != null
+                        ? '$clue'
+                        : value < 0
+                        ? '·'
+                        : labels[value],
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }

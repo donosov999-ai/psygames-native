@@ -19,6 +19,7 @@ import '../scholars_mate/screen.dart'
 import 'chain_challenge.dart';
 import 'course_progress.dart';
 import '../diogen/modal_routes.dart';
+import '../spatial_hub/native_lesson.dart';
 
 String chainChallengeTitle() =>
     L.t('diogenUiChessDiogenChainChallengeScreenAttackChainMaximum');
@@ -352,8 +353,52 @@ class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
         _completion!.reset();
         _load(level - 1);
       },
-      rule: L.f('diogenUiChessDiogenChainChallengeScreenPlayBothSidesUsingLegal', {'v0': '$max'}),
+      rule: L.f(
+        'diogenUiChessDiogenChainChallengeScreenPlayBothSidesUsingLegal',
+        {'v0': '$max'},
+      ),
       game: game,
+      teaching: DiogenModeTeaching(
+        preview: LayoutBuilder(
+          builder: (_, constraints) => ChessBoardView(
+            pieces: round.pieces,
+            side: math.min(constraints.maxWidth, constraints.maxHeight),
+            keyPrefix: 'chain-preview-cell',
+          ),
+        ),
+        lesson: chainChallengeLesson,
+      ),
     );
   }
+}
+
+NativeSpatialLesson chainChallengeLesson() {
+  // Show just the first legal move of a two-move field.
+  final round = ChainChallengeRound(chainChallenges[1]);
+  final before = round.pieces;
+  final from = scholarsSquareIndex('d1', whiteBottom: true);
+  final to = scholarsSquareIndex('e2', whiteBottom: true);
+  if (!round.play('d1e2')) throw StateError('Invalid chain lesson move');
+  final after = round.pieces;
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachChainLegal'),
+      field: (_, side) => ChessBoardView(
+        pieces: before,
+        side: side,
+        selected: from,
+        targets: {to},
+        keyPrefix: 'chain-lesson-cell',
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachChainOtherSide'),
+      field: (_, side) => ChessBoardView(
+        pieces: after,
+        side: side,
+        selected: to,
+        keyPrefix: 'chain-lesson-cell',
+      ),
+    ),
+  ]);
 }

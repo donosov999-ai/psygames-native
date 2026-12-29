@@ -11,6 +11,8 @@ import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'shooting_gallery.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class ShootingGalleryScreen extends StatefulWidget {
   const ShootingGalleryScreen({super.key});
@@ -172,7 +174,15 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen>
         );
       },
     );
-    return courseShell(context, game, rule: rules);
+    return courseShell(
+      context,
+      game,
+      rule: rules,
+      teaching: DiogenModeTeaching(
+        preview: _galleryPreview(board: board, shots: Set.of(_shots)),
+        lesson: shootingGalleryLesson,
+      ),
+    );
   }
 
   Widget _cell(
@@ -362,6 +372,154 @@ class _ScorePanel extends StatelessWidget {
             ),
             metric(L.t('runnerCounterSum'), total),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+NativeSpatialLesson shootingGalleryLesson() {
+  final board = ShootingGallery.stages.first;
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachGallerySelect'),
+      field: (_, _) => _galleryPreview(
+        board: board,
+        shots: const {1},
+        focus: 1,
+        showTotal: true,
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachGalleryConflict'),
+      field: (_, _) => _galleryPreview(
+        board: board,
+        shots: const {1},
+        focus: 2,
+        rejected: true,
+        showTotal: true,
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachGalleryAdd'),
+      field: (_, _) => _galleryPreview(
+        board: board,
+        shots: const {1, 6},
+        focus: 6,
+        showTotal: true,
+      ),
+    ),
+  ]);
+}
+
+Widget _galleryPreview({
+  required ShootingGallery board,
+  required Set<int> shots,
+  int? focus,
+  bool rejected = false,
+  bool showTotal = false,
+}) => Center(
+  child: FittedBox(
+    fit: BoxFit.scaleDown,
+    child: SizedBox(
+      width: 300,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _GalleryBoard(
+            board: board,
+            shots: shots,
+            focus: focus,
+            rejected: rejected,
+          ),
+          if (showTotal)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                '${L.t('runnerCounterSum')} ${board.total(shots)} / ${board.target}',
+                key: const Key('gallery-example-total'),
+              ),
+            ),
+        ],
+      ),
+    ),
+  ),
+);
+
+class _GalleryBoard extends StatelessWidget {
+  const _GalleryBoard({
+    required this.board,
+    required this.shots,
+    this.focus,
+    this.rejected = false,
+  });
+
+  final ShootingGallery board;
+  final Set<int> shots;
+  final int? focus;
+  final bool rejected;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final theme = Theme.of(context);
+      final colors = GamePlaySurface.boardOf(context);
+      final width = math.min(490.0, constraints.maxWidth);
+      final cellWidth = (width - (board.size - 1) * 3) / board.size;
+      return Align(
+        child: SizedBox(
+          width: width,
+          child: GridView.count(
+            crossAxisCount: board.size,
+            mainAxisSpacing: 3,
+            crossAxisSpacing: 3,
+            childAspectRatio: cellWidth / math.max(44, cellWidth),
+            physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true,
+            children: [
+              for (final (index, number) in board.values.indexed)
+                _cell(index, number, theme, colors),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _cell(int index, int number, ThemeData theme, GameColors colors) {
+    final selected = shots.contains(index);
+    final highlight = index == focus;
+    final struck = highlight && rejected;
+    final ring = struck
+        ? colors.wrong
+        : highlight || selected
+        ? colors.selected
+        : colors.boardLineStrong;
+    final paper = struck
+        ? colors.wrongFill
+        : selected
+        ? Color.lerp(colors.cell, colors.selected, .24)!
+        : colors.cell;
+    return DecoratedBox(
+      key: ValueKey('gallery-example-cell-$index'),
+      decoration: BoxDecoration(
+        color: paper,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: highlight || selected ? ring : colors.boardLine,
+          width: highlight ? 2.5 : 1,
+        ),
+      ),
+      child: CustomPaint(
+        painter: _TargetRings(ring.withValues(alpha: .72), paper),
+        child: Center(
+          child: Text(
+            '$number',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: struck ? colors.wrongInk : colors.onCell,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
       ),
     );

@@ -7,6 +7,8 @@ import '../diogen/modal_course.dart';
 import 'paired_expressions.dart';
 import '../diogen/modal_routes.dart';
 import '../spatial_hub/spatial_hud.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class PairedExpressionsScreen extends StatefulWidget {
   const PairedExpressionsScreen({super.key});
@@ -250,6 +252,72 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen>
         'diogenUiMathSliderPairedExpressionsScreenBuildOnePatternUsingThe',
         {'v0': '${stage.target}'},
       ),
+      teaching: DiogenModeTeaching(
+        preview: Center(
+          child: Builder(
+            builder: (context) => _pairedField(context, _pattern, stage),
+          ),
+        ),
+        lesson: pairedExpressionsLesson,
+      ),
     );
   }
+}
+
+String _pairedPretty(String expression) =>
+    expression.replaceAll('-', '−').replaceAll('*', '×').replaceAll('/', '÷');
+
+Widget _pairedField(
+  BuildContext context,
+  String pattern,
+  PairedExpressions stage, {
+  bool evaluated = false,
+}) {
+  final colors = GamePlaySurface.boardOf(context);
+  final textTheme = Theme.of(context).textTheme;
+  final values = evaluated ? stage.evaluate(pattern) : null;
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.cellAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (name, digits, answer) in [
+              ('π', PairedExpressions.pi, values?.pi),
+              ('e', PairedExpressions.e, values?.e),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  '$name   ${pattern.isEmpty ? '·' : _pairedPretty(PairedExpressions.spell(pattern, digits))}'
+                  '${answer == null ? '' : ' = $answer'}',
+                  style: textTheme.titleLarge,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+NativeSpatialLesson pairedExpressionsLesson() {
+  final stage = PairedExpressions.stages.first;
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachPairedDigits'),
+      field: (context, _) => Center(child: _pairedField(context, '?', stage)),
+    ),
+    (
+      explanation: L.t('diogenTeachPairedDifferent'),
+      field: (context, _) =>
+          Center(child: _pairedField(context, '?+?', stage, evaluated: true)),
+    ),
+  ]);
 }

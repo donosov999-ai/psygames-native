@@ -16,6 +16,8 @@ import 'equations.dart';
 import 'loop.dart';
 import 'model.dart';
 import '../../diogen/modal_routes.dart';
+import '../../diogen/modal_entry.dart';
+import '../../spatial_hub/native_lesson.dart';
 
 enum DominoPlacementMode { sums, abc, loop, equations }
 
@@ -366,6 +368,10 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
               : 'diogenUiPuzzlesDominoSumsPickADominoThenTwo',
         ),
       ].join('\n\n'),
+      teaching: DiogenModeTeaching(
+        preview: _fitDomino(_DominoField(board: _board, prefix: _prefix)),
+        lesson: () => dominoPlacementLesson(widget.mode),
+      ),
     );
   }
 
@@ -642,6 +648,286 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
                   ],
                 )
               : Icon(Icons.circle, size: 3, color: colors.boardLineStrong),
+        ),
+      ),
+    );
+  }
+}
+
+String _equationLabel(int index, bool vertical) =>
+    vertical ? String.fromCharCode(65 + index) : '${index + 1}';
+
+Widget _fitDomino(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 360, child: field),
+);
+
+NativeSpatialLesson dominoPlacementLesson(DominoPlacementMode mode) {
+  DominoLayout fresh() => switch (mode) {
+    DominoPlacementMode.sums => DominoSums.levels().first,
+    DominoPlacementMode.abc => DominoAbc.level(),
+    DominoPlacementMode.loop => DominoLoop.levels().first,
+    DominoPlacementMode.equations => DominoEquations(),
+  };
+  void put(DominoLayout board, (int, int, int, int) move) {
+    final (a, b, x, y) = move;
+    if (!board.place(a, b, (
+      first: x <= y ? x : y,
+      second: x <= y ? y : x,
+    ), reverse: x > y)) {
+      throw StateError('Invalid domino lesson move: $mode');
+    }
+  }
+
+  final (base, addition, marked, captions) = switch (mode) {
+    DominoPlacementMode.sums => (
+      [(0, 1, 0, 1)],
+      (4, 8, 0, 0),
+      {1, 4, 5, 8},
+      [L.t('diogenTeachDominoSumRead'), L.t('diogenTeachDominoSumMove')],
+    ),
+    DominoPlacementMode.abc => (
+      <(int, int, int, int)>[],
+      (4, 12, 4, 5),
+      {0, 4, 8, 12},
+      [L.t('diogenTeachDominoAbcRead'), L.t('diogenTeachDominoAbcMove')],
+    ),
+    DominoPlacementMode.loop => (
+      [(0, 1, 2, 1)],
+      (2, 3, 1, 1),
+      {1, 2, 3},
+      [L.t('diogenTeachDominoLoopRead'), L.t('diogenTeachDominoLoopMove')],
+    ),
+    DominoPlacementMode.equations => (
+      <(int, int, int, int)>[],
+      (0, 8, 7, 4),
+      {0, 8},
+      [
+        L.t('diogenTeachDominoEquationRead'),
+        L.t('diogenTeachDominoEquationMove'),
+      ],
+    ),
+  };
+  DominoLayout snapshot(bool placed) {
+    final board = fresh();
+    for (final move in base) {
+      put(board, move);
+    }
+    if (placed) put(board, addition);
+    return board;
+  }
+
+  return NativeSpatialLesson([
+    for (final (i, board) in [snapshot(false), snapshot(true)].indexed)
+      (
+        explanation: captions[i],
+        field: (_, _) => _fitDomino(
+          _DominoField(
+            board: board,
+            prefix: 'domino-${mode.name}',
+            marked: marked,
+          ),
+        ),
+      ),
+  ]);
+}
+
+class _DominoField extends StatelessWidget {
+  const _DominoField({
+    required this.board,
+    required this.prefix,
+    this.marked = const {},
+  });
+  final DominoLayout board;
+  final String prefix;
+  final Set<int> marked;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    final abc = board is DominoAbc ? board as DominoAbc : null;
+    final loop = board is DominoLoop ? board as DominoLoop : null;
+    final equations = board is DominoEquations
+        ? board as DominoEquations
+        : null;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final height = loop == null
+                  ? (abc != null ? 40.0 : 44.0)
+                  : (constraints.maxWidth / loop.width).clamp(0.0, 48.0);
+              final table = Table(
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                columnWidths: {
+                  if (equations != null) 0: const FixedColumnWidth(32),
+                  if (abc != null) ...{
+                    0: const FixedColumnWidth(24),
+                    board.width + 1: const FixedColumnWidth(24),
+                  },
+                },
+                children: [
+                  if (abc != null) _columnClues(abc, colors, top: true),
+                  if (equations != null)
+                    TableRow(
+                      children: [
+                        const SizedBox(height: 36),
+                        for (var col = 0; col < equations.width; col++)
+                          _equationHeader(
+                            equations,
+                            col,
+                            colors,
+                            vertical: true,
+                          ),
+                      ],
+                    ),
+                  for (var row = 0; row < board.height; row++)
+                    TableRow(
+                      children: [
+                        if (equations != null)
+                          _equationHeader(
+                            equations,
+                            row,
+                            colors,
+                            vertical: false,
+                          ),
+                        if (abc != null)
+                          _edge(
+                            abc.left[row],
+                            abc.lineCorrect(row, vertical: false),
+                            colors,
+                          ),
+                        for (var col = 0; col < board.width; col++)
+                          _cell(
+                            row * board.width + col,
+                            colors,
+                            height: height,
+                          ),
+                        if (abc != null)
+                          _edge(
+                            abc.right[row],
+                            abc.lineCorrect(row, vertical: false),
+                            colors,
+                          ),
+                      ],
+                    ),
+                  if (abc != null) _columnClues(abc, colors, top: false),
+                ],
+              );
+              return table;
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _equationHeader(
+    DominoEquations board,
+    int index,
+    GameColors colors, {
+    required bool vertical,
+  }) {
+    final label = _equationLabel(index, vertical);
+    final correct = board.lineCorrect(index, vertical: vertical);
+    return Center(
+      child: Text(
+        label,
+        style: TextStyle(
+          color: correct == false ? colors.wrongInk : colors.onCell,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  TableRow _columnClues(
+    DominoAbc board,
+    GameColors colors, {
+    required bool top,
+  }) {
+    final clues = top ? board.top : board.bottom;
+    return TableRow(
+      children: [
+        const SizedBox(height: 28),
+        for (final (index, clue) in clues.indexed)
+          _edge(clue, board.lineCorrect(index, vertical: true), colors),
+        const SizedBox(height: 28),
+      ],
+    );
+  }
+
+  Widget _edge(int digit, bool? correct, GameColors colors) => Center(
+    child: Text(
+      '$digit',
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: correct == false ? colors.wrongInk : null,
+      ),
+    ),
+  );
+
+  Widget _cell(int cell, GameColors colors, {required double height}) {
+    final board = this.board;
+    final clue = board is DominoSums ? board.clues[cell] : null;
+    final partner = board is DominoEquations
+        ? board.slotPartner(cell)
+        : board.partnerAt(cell);
+    final value = board.pipAt(cell);
+    final status = board is DominoSums && clue != null
+        ? board.clueCorrect(cell)
+        : null;
+    final bg = clue != null
+        ? status == false
+              ? colors.wrongFill
+              : colors.cellAlt
+        : marked.contains(cell)
+        ? colors.highlight
+        : board is DominoEquations && board.specialSlot(cell)
+        ? colors.cellAlt
+        : value != null
+        ? board.locked(cell)
+              ? colors.cellAlt
+              : colors.highlight
+        : colors.cellAlt;
+    return Material(
+      color: bg,
+      child: InkWell(
+        key: ValueKey('$prefix-cell-$cell'),
+        child: Container(
+          height: height,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border(
+              right: BorderSide(
+                color:
+                    partner == cell + 1 && cell % board.width != board.width - 1
+                    ? Colors.transparent
+                    : colors.boardLine,
+              ),
+              bottom: BorderSide(
+                color: partner == cell + board.width
+                    ? Colors.transparent
+                    : colors.boardLine,
+              ),
+            ),
+          ),
+          child: clue != null
+              ? Text(
+                  '$clue${status == true ? ' ✓' : ''}',
+                  style: TextStyle(color: colors.onCell),
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: DominoFace(
+                    value: value,
+                    colors: colors,
+                    asDigit: board is DominoEquations || board is DominoAbc,
+                  ),
+                ),
         ),
       ),
     );

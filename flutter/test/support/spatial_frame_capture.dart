@@ -53,12 +53,17 @@ class SpatialFrameCapture {
     Brightness brightness, {
     Widget Function(SharedState)? create,
     Map<String, Object> initialPrefs = const {},
+    bool autoStart = true,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     SharedPreferences.setMockInitialValues(initialPrefs);
     final state = await SharedState.open();
-    GamePreset.set({'auto': '1'});
+    if (autoStart) {
+      GamePreset.set({'auto': '1'});
+    } else {
+      GamePreset.clear();
+    }
     await tester.pumpWidget(
       RepaintBoundary(
         key: _frame,

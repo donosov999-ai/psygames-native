@@ -6,6 +6,8 @@ import '../sudoku/keypad.dart';
 import '../diogen/modal_course.dart';
 import 'prime_combinations.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class PrimeCombinationsScreen extends StatefulWidget {
   const PrimeCombinationsScreen({super.key});
@@ -158,6 +160,57 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: Center(child: _primeEntries(_entries)),
+        lesson: primeCombinationsLesson,
+      ),
+    );
   }
 }
+
+Widget _primeEntries(
+  List<String> entries, {
+  int? active,
+  ValueChanged<int>? onCell,
+}) => Wrap(
+  spacing: 8,
+  runSpacing: 4,
+  children: [
+    for (final (index, entry) in entries.indexed)
+      if (onCell != null)
+        ChoiceChip(
+          key: ValueKey('prime-combinations-slot-$index'),
+          label: Text(entry.isEmpty ? '—' : entry.replaceAll('-', '−')),
+          selected: index == active,
+          onSelected: (_) => onCell(index),
+        )
+      else
+        Chip(label: Text(entry.isEmpty ? '—' : entry.replaceAll('-', '−'))),
+  ],
+);
+
+NativeSpatialLesson primeCombinationsLesson() => NativeSpatialLesson([
+  (
+    explanation: L.t('diogenTeachPrimeEntries'),
+    field: (_, _) => Center(child: _primeEntries(['2', '4', '7', ''])),
+  ),
+  (
+    explanation: L.t('diogenTeachPrimeDistinct'),
+    field: (_, _) => Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _primeEntries(['2', '4', '7', '10']),
+          const Text('2 + 7 − 4 = 5', textDirection: TextDirection.ltr),
+          Text(
+            PrimeCombinations.generate([2, 4, 7, 10]).join('  ·  '),
+            textDirection: TextDirection.ltr,
+          ),
+        ],
+      ),
+    ),
+  ),
+]);

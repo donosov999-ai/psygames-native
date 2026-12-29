@@ -2,11 +2,15 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'expression_strips.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class ExpressionStripsScreen extends StatefulWidget {
   const ExpressionStripsScreen({super.key});
@@ -168,6 +172,83 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen>
             ? 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown'
             : 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown2',
       ),
+      teaching: DiogenModeTeaching(
+        preview: Center(
+          child: Builder(builder: (context) => _stripsField(context, _deal)),
+        ),
+        lesson: expressionStripsLesson,
+      ),
     );
   }
+}
+
+Widget _stripsField(
+  BuildContext context,
+  ExpressionStrips deal, {
+  void Function(int, int)? onShift,
+  int? highlighted,
+}) {
+  final colors = GamePlaySurface.boardOf(context);
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: Row(
+      children: List.generate(ExpressionStrips.columns, (column) {
+        Widget button(int step) {
+          final up = step > 0;
+          final direction = up ? L.t('a11yUp') : L.t('a11yDown');
+          return IconButton(
+            padding: EdgeInsets.zero,
+            tooltip: '$direction · ${column + 1}',
+            onPressed: onShift == null || deal.solved || !deal.canShift(column)
+                ? null
+                : () => onShift(column, step),
+            icon: Icon(
+              up ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+            ),
+          );
+        }
+
+        return Expanded(
+          child: Column(
+            children: [
+              if (onShift != null) button(1),
+              for (var row = 0; row < deal.rows; row++)
+                Container(
+                  height: 44,
+                  margin: const EdgeInsets.all(1),
+                  alignment: Alignment.center,
+                  color: column == highlighted
+                      ? colors.cellAlt
+                      : deal.correct(row)
+                      ? colors.highlight
+                      : colors.cellAlt,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(deal.symbol(row, column)),
+                  ),
+                ),
+              if (onShift != null) button(-1),
+            ],
+          ),
+        );
+      }),
+    ),
+  );
+}
+
+NativeSpatialLesson expressionStripsLesson() {
+  final before = ExpressionStrips.challenge();
+  final after = ExpressionStrips.challenge()..shift(0, -1);
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachStripsRead'),
+      field: (context, _) =>
+          Center(child: _stripsField(context, before, highlighted: 0)),
+    ),
+    (
+      explanation: L.t('diogenTeachStripsShift'),
+      field: (context, _) =>
+          Center(child: _stripsField(context, after, highlighted: 0)),
+    ),
+  ]);
 }

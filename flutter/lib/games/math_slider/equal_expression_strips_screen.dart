@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 
 import '../../shell/game_shell.dart';
@@ -7,6 +8,8 @@ import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'equal_expression_strips.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 String _symbol(String token) =>
     token.replaceAll('-', '−').replaceAll('*', '×').replaceAll('/', '÷');
@@ -203,7 +206,20 @@ class _EqualExpressionStripsScreenState
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _fitEqualStrips(
+          _EqualStripsField(
+            board: board,
+            bands: _bands,
+            replacements: _replacements,
+          ),
+        ),
+        lesson: equalExpressionStripsLesson,
+      ),
+    );
   }
 
   Widget _cell(int index, EqualExpressionStrips board, ThemeData theme) {
@@ -245,6 +261,91 @@ class _EqualExpressionStripsScreenState
           ],
         ),
       ),
+    );
+  }
+}
+
+Widget _fitEqualStrips(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 280, child: field),
+);
+
+NativeSpatialLesson equalExpressionStripsLesson() {
+  final board = EqualExpressionStrips.boards.first;
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachEqualFirst'),
+      field: (_, _) => _fitEqualStrips(
+        _EqualStripsField(
+          board: board,
+          bands: const [
+            [0, 1, 2],
+          ],
+          replacements: const {1: '+'},
+        ),
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachEqualSecond'),
+      field: (_, _) => _fitEqualStrips(
+        _EqualStripsField(
+          board: board,
+          bands: const [
+            [0, 1, 2],
+            [3, 4, 5],
+          ],
+          replacements: const {1: '+', 4: '-'},
+        ),
+      ),
+    ),
+  ]);
+}
+
+class _EqualStripsField extends StatelessWidget {
+  const _EqualStripsField({
+    required this.board,
+    required this.bands,
+    required this.replacements,
+  });
+  final EqualExpressionStrips board;
+  final List<List<int>> bands;
+  final Map<int, String> replacements;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: GridView.count(
+            crossAxisCount: board.size,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 3,
+            mainAxisSpacing: 3,
+            children: [
+              for (var cell = 0; cell < board.digits.length; cell++)
+                _cell(cell, theme, colors),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(int index, ThemeData theme, GameColors colors) {
+    final band = bands.indexWhere((strip) => strip.contains(index));
+    final symbol = _symbol(replacements[index] ?? board.digits[index]);
+    return Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: band >= 0 ? colors.highlight : colors.cell,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(symbol, style: theme.textTheme.titleLarge),
     );
   }
 }

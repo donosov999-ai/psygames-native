@@ -9,6 +9,8 @@ import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import '../../spatial_hub/spatial_hud.dart';
 import 'hex_mine_loop.dart';
+import '../../diogen/modal_entry.dart';
+import '../../spatial_hub/native_lesson.dart';
 
 class HexMineLoopScreen extends StatefulWidget {
   const HexMineLoopScreen({super.key});
@@ -253,7 +255,16 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _fitHexMine(
+          _HexMineField(board: board, mines: _mines, edges: _loop),
+        ),
+        lesson: hexMineLoopLesson,
+      ),
+    );
   }
 
   Widget _hotspot(
@@ -353,4 +364,140 @@ class _LoopPainter extends CustomPainter {
       oldDelegate.selected != selected ||
       oldDelegate.mines != mines ||
       oldDelegate.showEdges != showEdges;
+}
+
+Widget _fitHexMine(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 320, child: field),
+);
+
+NativeSpatialLesson hexMineLoopLesson() {
+  final board = HexMineLoop.boards.first;
+  final edge = HexMineLoop.cellEdges((0, -1))
+      .singleWhere((edge) => board.edges[edge]!.contains((0, 0)));
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachHexMineNeighbor'),
+      field: (_, _) => _fitHexMine(
+        _HexMineField(board: board, mines: const {(0, 0)}, edges: const {}),
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachHexMineBorder'),
+      field: (_, _) => _fitHexMine(
+        _HexMineField(board: board, mines: const {(0, 0)}, edges: {edge}),
+      ),
+    ),
+  ]);
+}
+
+class _HexMineField extends StatelessWidget {
+  const _HexMineField({
+    required this.board,
+    required this.mines,
+    required this.edges,
+  });
+  final HexMineLoop board;
+  final Set<HexCell> mines;
+  final Set<HexEdge> edges;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final vertices = [
+          for (final cell in board.cells) ...HexMineLoop.vertices(cell),
+        ];
+        final minX = vertices.map((vertex) => vertex.$1).reduce(math.min);
+        final maxX = vertices.map((vertex) => vertex.$1).reduce(math.max);
+        final minY = vertices.map((vertex) => vertex.$2).reduce(math.min);
+        final maxY = vertices.map((vertex) => vertex.$2).reduce(math.max);
+        final unit = math.min(
+          48.0,
+          (constraints.maxWidth - 28) / (maxX - minX),
+        );
+        final yUnit = unit / math.sqrt(3);
+        const margin = 14.0;
+        final size = Size(
+          (maxX - minX) * unit + 28,
+          (maxY - minY) * yUnit + 28,
+        );
+        Offset position(HexVertex vertex) => Offset(
+          (vertex.$1 - minX) * unit + margin,
+          (vertex.$2 - minY) * yUnit + margin,
+        );
+        return Align(
+          child: SizedBox.fromSize(
+            size: size,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _LoopPainter(
+                      board,
+                      colors,
+                      position,
+                      edges,
+                      mines,
+                      showEdges: edges.isNotEmpty,
+                    ),
+                  ),
+                ),
+                for (final cell in board.cells)
+                  _hotspot(
+                    position(HexMineLoop.center(cell)),
+                    math.min(46, unit * 1.65),
+                    ValueKey('hex-mines-cell-${cell.$1}-${cell.$2}'),
+                    null,
+                    label: L.f(
+                      'diogenUiPuzzlesMineVariantsHexMineLoopScreenCell',
+                      {'v0': '${cell.$1}', 'v1': '${cell.$2}'},
+                    ),
+                    selected: mines.contains(cell),
+                    child: board.clues.containsKey(cell)
+                        ? Text(
+                            '${board.clues[cell]}',
+                            style: theme.textTheme.titleMedium,
+                          )
+                        : mines.contains(cell)
+                        ? Icon(Icons.flag, color: colors.wrong, size: 21)
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _hotspot(
+    Offset position,
+    double size,
+    Key key,
+    VoidCallback? onTap, {
+    required String label,
+    required bool selected,
+    Widget? child,
+  }) => Positioned(
+    left: position.dx - size / 2,
+    top: position.dy - size / 2,
+    width: size,
+    height: size,
+    child: Semantics(
+      label: label,
+      selected: selected,
+      button: onTap != null,
+      child: GestureDetector(
+        key: key,
+        behavior: onTap == null
+            ? HitTestBehavior.deferToChild
+            : HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(child: child),
+      ),
+    ),
+  );
 }

@@ -9,6 +9,8 @@ import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'optic_glasses.dart';
 import '../diogen/modal_routes.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class OpticGlassesScreen extends StatefulWidget {
   const OpticGlassesScreen({super.key});
@@ -273,6 +275,12 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen>
       rule: L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {
         'v0': '${board.power}',
       }),
+      teaching: DiogenModeTeaching(
+        preview: _fitOptics(
+          _OpticField(board: board, pairs: _pairs, labels: _labels),
+        ),
+        lesson: opticGlassesLesson,
+      ),
     );
   }
 
@@ -284,72 +292,89 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen>
     return endR > r ? (right ? '↘' : '↙') : (right ? '↗' : '↖');
   }
 
-  Widget _lens(GameColors colors, int index, OpticRay? ray) {
-    final token = _labels[index];
-    final dark = token == OpticGlasses.dark;
-    final selected = _selected == index;
-    final highlighted = ray?.cells.contains(index) ?? false;
-    final fixed = _board.fixedLabels.containsKey(index);
-    final start = ray?.cells.first == index;
-    final rim = selected
-        ? colors.selected
-        : highlighted
-        ? colors.reward
-        : colors.link;
-    final lens = dark
-        ? Color.lerp(colors.onCell, colors.inkPlaced, .36)!
-        : Color.lerp(
-            colors.cell,
-            highlighted ? colors.reward : colors.link,
-            highlighted ? .40 : .29,
-          )!;
-    final lensInk = dark ? colors.cell : colors.onCell;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: dark ? L.t('diogenUiMathSliderOpticGlassesScreenDarkLens') : null,
-      child: Material(
-        shape: CircleBorder(
-          side: BorderSide(color: rim, width: start || selected ? 2.8 : 1.4),
-        ),
-        color: lens,
-        child: InkWell(
-          key: ValueKey('optics-cell-$index'),
-          customBorder: const CircleBorder(),
-          onTap: () => _select(index),
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  center: const Alignment(-.50, -.50),
-                  colors: [
-                    Color.lerp(lens, lensInk, dark ? .31 : 0)!,
-                    lens,
-                    Color.lerp(lens, colors.link, .24)!,
-                  ],
-                ),
-                border: Border.all(color: colors.cell.withValues(alpha: .55)),
+  Widget _lens(GameColors colors, int index, OpticRay? ray) => _opticLens(
+    colors,
+    _board,
+    index,
+    _labels[index],
+    _selected,
+    ray,
+    onTap: () => _select(index),
+  );
+}
+
+Widget _opticLens(
+  GameColors colors,
+  OpticGlasses board,
+  int index,
+  String? token,
+  int? active,
+  OpticRay? ray, {
+  VoidCallback? onTap,
+}) {
+  final dark = token == OpticGlasses.dark;
+  final selected = active == index;
+  final highlighted = ray?.cells.contains(index) ?? false;
+  final fixed = board.fixedLabels.containsKey(index);
+  final start = ray?.cells.first == index;
+  final rim = selected
+      ? colors.selected
+      : highlighted
+      ? colors.reward
+      : colors.link;
+  final lens = dark
+      ? Color.lerp(colors.onCell, colors.inkPlaced, .36)!
+      : Color.lerp(
+          colors.cell,
+          highlighted ? colors.reward : colors.link,
+          highlighted ? .40 : .29,
+        )!;
+  final lensInk = dark ? colors.cell : colors.onCell;
+  return Semantics(
+    button: onTap != null,
+    selected: selected,
+    label: dark ? L.t('diogenUiMathSliderOpticGlassesScreenDarkLens') : null,
+    child: Material(
+      shape: CircleBorder(
+        side: BorderSide(color: rim, width: start || selected ? 2.8 : 1.4),
+      ),
+      color: lens,
+      child: InkWell(
+        key: ValueKey('optics-cell-$index'),
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                center: const Alignment(-.50, -.50),
+                colors: [
+                  Color.lerp(lens, lensInk, dark ? .31 : 0)!,
+                  lens,
+                  Color.lerp(lens, colors.link, .24)!,
+                ],
               ),
-              child: Center(
-                child: dark
-                    ? Icon(Icons.block_outlined, size: 17, color: lensInk)
-                    : Text(
-                        token?.replaceAll('-', '−') ?? '·',
-                        style: TextStyle(
-                          color: lensInk,
-                          fontSize: 18,
-                          fontWeight: fixed ? FontWeight.w900 : FontWeight.w700,
-                        ),
+              border: Border.all(color: colors.cell.withValues(alpha: .55)),
+            ),
+            child: Center(
+              child: dark
+                  ? Icon(Icons.block_outlined, size: 17, color: lensInk)
+                  : Text(
+                      token?.replaceAll('-', '−') ?? '·',
+                      style: TextStyle(
+                        color: lensInk,
+                        fontSize: 18,
+                        fontWeight: fixed ? FontWeight.w900 : FontWeight.w700,
                       ),
-              ),
+                    ),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _OpticLinks extends CustomPainter {
@@ -413,4 +438,114 @@ class _OpticLinks extends CustomPainter {
       oldDelegate.pairs != pairs ||
       oldDelegate.positions != positions ||
       oldDelegate.colors != colors;
+}
+
+Widget _fitOptics(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 340, child: field),
+);
+
+NativeSpatialLesson opticGlassesLesson() {
+  final board = OpticGlasses.boards.first;
+  final ray = board.rays.first;
+  final before = List<String?>.generate(
+    board.cells.length,
+    (i) => board.fixedLabels[i],
+  );
+  final after = [...before]..[1] = '-';
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachOpticRay'),
+      field: (_, _) => _fitOptics(
+        _OpticField(
+          board: board,
+          pairs: board.fixedPairs,
+          labels: before,
+          active: 1,
+          ray: ray,
+        ),
+      ),
+    ),
+    (
+      explanation: L.t('diogenTeachOpticSubtract'),
+      field: (_, _) => _fitOptics(
+        _OpticField(
+          board: board,
+          pairs: board.fixedPairs,
+          labels: after,
+          active: 1,
+          ray: ray,
+        ),
+      ),
+    ),
+  ]);
+}
+
+class _OpticField extends StatelessWidget {
+  const _OpticField({
+    required this.board,
+    required this.pairs,
+    required this.labels,
+    this.active,
+    this.ray,
+  });
+  final OpticGlasses board;
+  final Set<LensPair> pairs;
+  final List<String?> labels;
+  final int? active;
+  final OpticRay? ray;
+  @override
+  Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final radius = board.radius;
+        final step = math.min(58.0, constraints.maxWidth / (radius * 2 + 1));
+        final height = step * (radius * math.sqrt(3) + 1);
+        final positions = [
+          for (final (q, r) in board.cells)
+            Offset(
+              (q + r / 2 + radius + .5) * step,
+              (r * math.sqrt(3) / 2 + radius * math.sqrt(3) / 2 + .5) * step,
+            ),
+        ];
+        return Align(
+          child: SizedBox(
+            width: step * (radius * 2 + 1),
+            height: height,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _OpticLinks(
+                      positions: positions,
+                      pairs: pairs,
+                      fixed: board.fixedPairs,
+                      ray: ray,
+                      colors: colors,
+                    ),
+                  ),
+                ),
+                for (final (index, point) in positions.indexed)
+                  Positioned(
+                    left: point.dx - step * .46,
+                    top: point.dy - step * .46,
+                    width: step * .92,
+                    height: step * .92,
+                    child: _opticLens(
+                      colors,
+                      board,
+                      index,
+                      labels[index],
+                      active,
+                      ray,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

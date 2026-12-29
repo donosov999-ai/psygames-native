@@ -8,6 +8,8 @@ import 'exact_arithmetic.dart';
 import 'expression_challenges.dart';
 import '../diogen/modal_routes.dart';
 import '../sudoku/keypad.dart';
+import '../diogen/modal_entry.dart';
+import '../spatial_hub/native_lesson.dart';
 
 class ExpressionChallengesScreen extends StatefulWidget {
   const ExpressionChallengesScreen({super.key, required this.challenge});
@@ -206,7 +208,14 @@ class _ExpressionChallengesScreenState extends State<ExpressionChallengesScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _expressionPreview(isPi, _expression),
+        lesson: () => expressionChallengeLesson(widget.challenge),
+      ),
+    );
   }
 
   String _unusedTokens() {
@@ -251,4 +260,133 @@ class _ExpressionChallengesScreenState extends State<ExpressionChallengesScreen>
               'diogenUiMathSliderExpressionChallengesScreenMinimumSpreadReached',
             ),
   };
+}
+
+String _unusedTokens(String expression) {
+  final unused = '0123456789+-*/'
+      .split('')
+      .where((token) => !expression.contains(token));
+  return unused.isEmpty ? '—' : unused.map(_pretty).join('  ');
+}
+
+/// Partial examples teach the mechanic without spoiling the one playable board.
+NativeSpatialLesson expressionChallengeLesson(ExpressionChallenge challenge) {
+  final isPi = challenge == ExpressionChallenge.pi;
+  return NativeSpatialLesson(
+    isPi
+        ? [
+            (
+              explanation: L.t('diogenTeachPiStart'),
+              field: (_, _) =>
+                  _expressionPreview(true, '3', focusFrom: 0, unused: true),
+            ),
+            (
+              explanation: L.t('diogenTeachPiDivide'),
+              field: (_, _) =>
+                  _expressionPreview(true, '3+1/7', focusFrom: 2, unused: true),
+            ),
+          ]
+        : [
+            (
+              explanation: L.t('diogenTeachPrimesStart'),
+              field: (_, _) => _expressionPreview(false, '-1997', focusFrom: 1),
+            ),
+            (
+              explanation: L.t('diogenTeachPrimesNext'),
+              field: (_, _) =>
+                  _expressionPreview(false, '-1997+1999', focusFrom: 6),
+            ),
+          ],
+  );
+}
+
+Widget _expressionPreview(
+  bool isPi,
+  String expression, {
+  int? focusFrom,
+  bool unused = false,
+}) => Center(
+  child: FittedBox(
+    fit: BoxFit.scaleDown,
+    child: SizedBox(
+      width: 280,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ExpressionField(
+            isPi: isPi,
+            expression: expression,
+            focusFrom: focusFrom,
+          ),
+          if (unused)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                '${L.t('diogenUiMathSliderExpressionChallengesScreenUnused')}: ${_unusedTokens(expression)}',
+              ),
+            ),
+        ],
+      ),
+    ),
+  ),
+);
+
+class _ExpressionField extends StatelessWidget {
+  const _ExpressionField({
+    required this.isPi,
+    required this.expression,
+    this.focusFrom,
+  });
+
+  final bool isPi;
+  final String expression;
+  final int? focusFrom;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = GamePlaySurface.boardOf(context);
+    final text = expression.isEmpty ? '…' : _pretty(expression);
+    final focus = focusFrom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          isPi ? 'π ≈ 3.141592653589793' : '2005',
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 10),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.cellAlt,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: focus == null
+                ? Text(text, style: theme.textTheme.titleLarge)
+                : Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: text.substring(0, focus)),
+                        TextSpan(
+                          text: text.substring(focus),
+                          style: TextStyle(
+                            backgroundColor: colors.highlight,
+                            color: colors.onCell,
+                          ),
+                        ),
+                      ],
+                    ),
+                    key: const Key('challenge-example-expression'),
+                    style: theme.textTheme.titleLarge,
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
 }

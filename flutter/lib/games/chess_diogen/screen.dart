@@ -20,6 +20,7 @@ import '../spatial_hub/spatial_hud.dart';
 import 'board.dart';
 import 'course_progress.dart';
 import '../diogen/modal_routes.dart';
+import '../spatial_hub/native_lesson.dart';
 
 String chessDiogenTitle(ChessDiogen mode) => switch (mode) {
   ChessDiogen.knight => L.t('diogenUiChessDiogenKnightRoute'),
@@ -606,6 +607,18 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
       },
       rule: _rule(widget.mode, _board),
       game: game,
+      teaching: DiogenModeTeaching(
+        preview: Center(
+          child: _DiogenChessField(
+            board: _board,
+            mode: widget.mode,
+            moves: _moves,
+            cells: _cells,
+            legacy: _legacy,
+          ),
+        ),
+        lesson: () => chessDiogenLesson(widget.mode),
+      ),
     );
   }
 }
@@ -632,6 +645,205 @@ class _KnightLines extends CustomPainter {
 
   @override
   bool shouldRepaint(_KnightLines oldDelegate) =>
+      oldDelegate.path != path ||
+      oldDelegate.color != color ||
+      oldDelegate.size != size;
+}
+
+NativeSpatialLesson chessDiogenLesson(ChessDiogen mode) {
+  final board = mode.levels.first;
+  SpatialLessonFrame frame(
+    String explanation, {
+    List<int> moves = const [],
+    Map<int, int> cells = const {},
+    Set<int> marked = const {},
+  }) => (
+    explanation: explanation,
+    field: (_, side) => Center(
+      child: SizedBox(
+        width: side,
+        child: _DiogenChessField(
+          board: board,
+          mode: mode,
+          moves: moves,
+          cells: cells,
+          marked: marked,
+        ),
+      ),
+    ),
+  );
+  return NativeSpatialLesson(switch (mode) {
+    ChessDiogen.knight => [
+      frame(L.t('diogenTeachKnightStart'), moves: [0], marked: {0, 6}),
+      frame(L.t('diogenTeachKnightMove'), moves: [0, 6], marked: {0, 6}),
+    ],
+    ChessDiogen.queens => [
+      frame(
+        L.t('diogenTeachQueenColumn'),
+        cells: {12: 0},
+        marked: {0, 4, 8, 12},
+      ),
+      frame(
+        L.t('diogenTeachQueenDiagonal'),
+        cells: {12: 0, 15: 0},
+        marked: {0, 5, 10, 15},
+      ),
+    ],
+    ChessDiogen.chain => [
+      frame(L.t('diogenTeachChainRook'), cells: {0: 0, 1: 1}, marked: {0, 1}),
+      frame(
+        L.t('diogenTeachChainBishop'),
+        cells: {0: 0, 1: 1, 11: 2},
+        marked: {1, 6, 11},
+      ),
+    ],
+    ChessDiogen.arrows => [
+      frame(L.t('diogenTeachArrowsEdge'), cells: {3: 4}, marked: {3, 4}),
+      frame(
+        L.t('diogenTeachArrowsInward'),
+        cells: {3: 6},
+        marked: {3, ...board.arrowTargets(3, 6)},
+      ),
+    ],
+  });
+}
+
+class _DiogenChessField extends StatelessWidget {
+  const _DiogenChessField({
+    required this.board,
+    required this.mode,
+    required this.moves,
+    required this.cells,
+    this.legacy = false,
+    this.marked = const {},
+  });
+  final DiogenBoard board;
+  final ChessDiogen mode;
+  final List<int> moves;
+  final Map<int, int> cells;
+  final bool legacy;
+  final Set<int> marked;
+
+  String _cell(int index) {
+    if (board.blocked.contains(index)) {
+      return mode == ChessDiogen.arrows ? '■' : '×';
+    }
+    return switch (mode) {
+      ChessDiogen.knight =>
+        moves.contains(index)
+            ? '${moves.indexOf(index) + 1}'
+            : index == board.start
+            ? '♘'
+            : '',
+      ChessDiogen.chain =>
+        cells.containsKey(index) ? chainPieces[cells[index]!] : '',
+      ChessDiogen.queens =>
+        board.clues[index]?.toString() ?? (cells.containsKey(index) ? '♕' : ''),
+      ChessDiogen.arrows =>
+        board.clues[index]?.toString() ??
+            (cells.containsKey(index) ? arrowGlyphs[cells[index]!] : ''),
+    };
+  }
+
+  Color _background(int cell, GameColors colors) {
+    if (mode == ChessDiogen.arrows && !legacy) {
+      if (board.blocked.contains(cell)) return colors.onCell;
+      if (board.given.containsKey(cell)) return colors.highlight;
+      if (board.arrowCells.contains(cell)) return colors.cellAlt;
+      if (board.isArrowCore(cell)) return colors.highlight;
+      return colors.cellAlt;
+    }
+    if (board.given.containsKey(cell)) return colors.cellAlt;
+    final size = board.size;
+    return (cell ~/ size + cell % size).isEven
+        ? colors.cellAlt
+        : colors.highlight;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = board.size;
+    final colors = GamePlaySurface.boardOf(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: size > 6 ? 560 : 320),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GridView.count(
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: size,
+              children: [
+                for (var i = 0; i < board.cellCount; i++)
+                  Material(
+                    color: marked.contains(i)
+                        ? colors.highlight
+                        : _background(i, colors),
+                    child: InkWell(
+                      key: Key('chess-diogen-cell-$i'),
+                      child: Semantics(
+                        label:
+                            '${String.fromCharCode(97 + i % size)}${size - i ~/ size}',
+                        child: Center(
+                          child: Text(
+                            _cell(i),
+                            style: TextStyle(
+                              fontSize: size > 6 ? 18 : 25,
+                              color:
+                                  mode == ChessDiogen.arrows &&
+                                      !legacy &&
+                                      board.blocked.contains(i)
+                                  ? colors.cell
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (mode == ChessDiogen.knight && moves.length > 1)
+              IgnorePointer(
+                child: CustomPaint(
+                  painter: _TeachingKnightLines(
+                    List.of(moves),
+                    colors.selected,
+                    size,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TeachingKnightLines extends CustomPainter {
+  _TeachingKnightLines(this.path, this.color, this.size);
+  final List<int> path;
+  final Color color;
+  final int size;
+
+  @override
+  void paint(Canvas canvas, Size bounds) {
+    Offset point(int i) => Offset(
+      (i % size + .5) * bounds.width / size,
+      (i ~/ size + .5) * bounds.height / size,
+    );
+    final paint = Paint()
+      ..color = color.withValues(alpha: .55)
+      ..strokeWidth = 3;
+    for (var i = 1; i < path.length; i++) {
+      canvas.drawLine(point(path[i - 1]), point(path[i]), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TeachingKnightLines oldDelegate) =>
       oldDelegate.path != path ||
       oldDelegate.color != color ||
       oldDelegate.size != size;

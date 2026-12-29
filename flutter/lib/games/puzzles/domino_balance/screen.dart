@@ -9,6 +9,8 @@ import '../../diogen/modal_course.dart';
 import '../domino_face.dart';
 import 'model.dart';
 import '../../diogen/modal_routes.dart';
+import '../../diogen/modal_entry.dart';
+import '../../spatial_hub/native_lesson.dart';
 
 class DominoBalanceScreen extends StatefulWidget {
   const DominoBalanceScreen({super.key});
@@ -269,7 +271,14 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      teaching: DiogenModeTeaching(
+        preview: _fitBalance(_DominoBalanceField(board: _board)),
+        lesson: dominoBalanceLesson,
+      ),
+    );
   }
 }
 
@@ -294,4 +303,117 @@ class _Total extends StatelessWidget {
       ),
     ),
   );
+}
+
+Widget _fitBalance(Widget field) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: SizedBox(width: 320, child: field),
+);
+
+NativeSpatialLesson dominoBalanceLesson() {
+  final before = DominoBalance();
+  final after = DominoBalance()..relocate(4, 6, vertical: true);
+  return NativeSpatialLesson([
+    (
+      explanation: L.t('diogenTeachBalanceChoose'),
+      field: (_, _) =>
+          _fitBalance(_DominoBalanceField(board: before, selectedId: 4)),
+    ),
+    (
+      explanation: L.t('diogenTeachBalanceCompare'),
+      field: (_, _) =>
+          _fitBalance(_DominoBalanceField(board: after, selectedId: 4)),
+    ),
+  ]);
+}
+
+class _DominoBalanceField extends StatelessWidget {
+  const _DominoBalanceField({required this.board, this.selectedId});
+  final DominoBalance board;
+  final int? selectedId;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = board.lineTotals;
+    final owners = board.owners;
+    final values = board.visible;
+    final colors = GamePlaySurface.boardOf(context);
+    const side = DominoBalance.side;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Table(
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (var row = 0; row < side; row++)
+                TableRow(
+                  children: [
+                    for (var column = 0; column < side; column++)
+                      Builder(
+                        builder: (context) {
+                          final cell = row * side + column;
+                          final id = owners[cell];
+                          final selected = id != null && id == selectedId;
+                          final continuesRight =
+                              id != null &&
+                              column < side - 1 &&
+                              owners[cell + 1] == id;
+                          final continuesDown =
+                              id != null &&
+                              row < side - 1 &&
+                              owners[cell + side] == id;
+                          return Material(
+                            color: selected
+                                ? colors.highlight
+                                : id != null && id == board.moved
+                                ? colors.cellAlt
+                                : colors.cellAlt,
+                            child: InkWell(
+                              child: Container(
+                                height: 48,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    right: BorderSide(
+                                      color: continuesRight
+                                          ? Colors.transparent
+                                          : colors.boardLineStrong,
+                                    ),
+                                    bottom: BorderSide(
+                                      color: continuesDown
+                                          ? Colors.transparent
+                                          : colors.boardLineStrong,
+                                    ),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: DominoFace(
+                                    value: values[cell],
+                                    colors: colors,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    Center(child: Text('${totals[row]}')),
+                  ],
+                ),
+              TableRow(
+                children: [
+                  for (var column = 0; column < side; column++)
+                    Center(child: Text('${totals[side + column]}')),
+                  const SizedBox(height: 40),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

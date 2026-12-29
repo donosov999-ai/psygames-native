@@ -29,15 +29,20 @@ mixin DiogenModalCourse<T extends StatefulWidget> on State<T> {
       spatialLevelHud(_roundLevel - 1, courseLevelCount);
   bool get coursePersonal => !GamePreset.isTransit && !GamePreset.isWarmup;
 
-  Widget courseShell(BuildContext context, GameShell game, {String? rule}) =>
-      diogenModeEntry(
-        context,
-        id: courseId,
-        ladder: _courseLadder,
-        game: game,
-        rule: rule,
-        prepare: (level) => _dealCourse(level),
-      );
+  Widget courseShell(
+    BuildContext context,
+    GameShell game, {
+    String? rule,
+    required DiogenModeTeaching teaching,
+  }) => diogenModeEntry(
+    context,
+    id: courseId,
+    ladder: _courseLadder,
+    game: game,
+    rule: rule,
+    teaching: teaching,
+    prepare: (level) => _dealCourse(level),
+  );
 
   @override
   void initState() {

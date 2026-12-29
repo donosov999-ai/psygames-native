@@ -34,6 +34,9 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.byType(ExpressionStripsScreen), findsOneWidget);
+    expect(find.byTooltip('Up · 1'), findsNothing);
+    await tester.tap(find.byKey(const Key('game-start-face')).hitTestable());
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Up · 1'));
     await tester.pump();
     expect(tester.takeException(), isNull);
