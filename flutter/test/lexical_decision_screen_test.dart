@@ -107,7 +107,7 @@ void main() {
     await boot(tester, () => now);
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
-    final total = languageLearningPilot ? dailyWordLimit * 2 : ldLevelParams(1).trials;
+    final total = ldLevelParams(1).trials;
     expect(find.text('1/$total'), findsOneWidget);
     var words = 0;
     for (var i = 0; i < total; i += 1) {
@@ -143,7 +143,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
     final p = ldLevelParams(1);
-    final total = languageLearningPilot ? dailyWordLimit * 2 : p.trials;
+    final total = p.trials;
     var words = 0;
     for (var i = 0; i < total; i += 1) {
       if (isReal(shown(tester))) words += 1;
@@ -213,7 +213,7 @@ void main() {
     await pickTarget(tester, 'ru');
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
-    final total = languageLearningPilot ? dailyWordLimit * 2 : ldLevelParams(1).trials;
+    final total = ldLevelParams(1).trials;
     final cyrillic = RegExp('^[а-яё]+\$');
     for (var i = 0; i < total; i += 1) {
       now += 700;

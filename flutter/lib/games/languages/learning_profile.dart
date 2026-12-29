@@ -22,8 +22,14 @@ typedef WordId = ({String lang, String id});
 
 enum WordEvidence { recognition, listening, recall }
 
-const activeWordLimit = 20;
-const dailyWordLimit = 5;
+/// Слов «в изучении» сразу: четыре дня по дневной порции.
+const activeWordLimit = 40;
+const dailyWordLimit = 10;
+
+/// После стольких удачных повторов по расписанию (в разные дни) слово не занимает место в
+/// [activeWordLimit]. Освоенным ([WordLearning.mastered]) оно от этого не становится: раньше
+/// тот, кто слова узнаёт, а не вписывает, останавливался на двадцати навсегда.
+const settledReviews = 3;
 
 String studyCardId(String translationLanguage, String deckId) =>
     deckId.startsWith('v:') ? deckId : 'own:$translationLanguage:$deckId';
@@ -126,7 +132,9 @@ class LanguageLearning {
     'words': words.map((id, word) => MapEntry(id, word.toJson())),
   };
 
-  int get activeCount => words.values.where((word) => !word.mastered).length;
+  int get activeCount => words.values
+      .where((word) => !word.mastered && word.reviews < settledReviews)
+      .length;
 
   int introducedToday(DateTime now) {
     final day = _day(now);
@@ -494,6 +502,20 @@ class LearningStore {
       ...rank(lang, allowedCatalog, learning),
     ];
     return learning.pick(ranked, now(), newLimit);
+  }
+
+  /// Уже знакомые слова, которым повтор ещё не подошёл, — давно не виденные впереди.
+  /// Добор короткой партии: дневной лимит новых слов общий на все языковые игры, и без
+  /// добора последней из них доставалось одно слово на раунд.
+  List<String> known(String lang, Set<String> eligible) {
+    final words = read(lang).words;
+    return [
+      for (final id in words.keys)
+        if (eligible.contains(id)) id,
+    ]..sort((a, b) {
+      final byDate = words[a]!.dueAt.compareTo(words[b]!.dueAt);
+      return byDate == 0 ? a.compareTo(b) : byDate;
+    });
   }
 
   Future<bool> show(WordId word, {String? runId}) => _update(() async {

@@ -514,6 +514,7 @@ void main() {
         'own:ru:2',
         'own:ru:3',
         'own:ru:4',
+        for (var i = 5; i < dailyWordLimit; i++) 'own:ru:$i',
       ]) {
         expect(await store.show((lang: 'ja', id: id)), isTrue);
       }
@@ -537,7 +538,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       final course = store.read('ja');
-      expect(course.words, hasLength(5));
+      expect(course.words, hasLength(dailyWordLimit));
       final water = course.words['v:water']!;
       expect(water.formRecognized, isTrue);
       expect(water.recognized, isFalse);
@@ -547,4 +548,108 @@ void main() {
     },
     skip: !languageLearningPilot,
   );
+
+  // Отзывы 28.12.2026: «три раза подряд одно и то же, по 1 слову, и сразу новый уровень»
+  // и «по кругу ходит».
+  List<Map<String, String>> learned(int count) => [
+    for (var i = 0; i < count; i++)
+      {'en': 'en$i', 'es': 'es$i', 'ru': 'ру$i', 'cat': i.isEven ? 'food' : 'animals'},
+  ];
+
+  testWidgets('сортировка добирает раунд знакомыми словами', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'ru'});
+    final state = await SharedState.open();
+    await L.load('ru');
+    var now = DateTime(2026, 12, 1, 12);
+    final store = LearningStore(state, now: () => now);
+    final words = learned(60);
+    await store.setStart('es', 0);
+    // Четыре дня «Словарь» забирает весь дневной лимит, все слова отвечены верно.
+    for (var day = 1; day <= 4; day++) {
+      now = DateTime(2026, 12, day, 12);
+      for (final id in store.select('es', words)) {
+        await store.show((lang: 'es', id: id));
+        await store.answer((lang: 'es', id: id), WordEvidence.recall, true);
+      }
+    }
+    final introduced = store.read('es').words.length;
+    addTearDown(GamePreset.clear);
+    GamePreset.set({'targetLang': 'es', 'auto': '1', 'mode': 'single'});
+    await tester.pumpWidget(MaterialApp(home: SemanticSortScreen(
+      state: state,
+      clock: () => now.millisecondsSinceEpoch,
+      vocabOverride: words,
+      distractorsOverride: const {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('1/10'), findsOneWidget);
+    expect(store.read('es').words.length, introduced, reason: 'лимит новых не тронут');
+  }, skip: !languageLearningPilot);
+
+  testWidgets('раунд из одного слова уровня не даёт', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'ru'});
+    final state = await SharedState.open();
+    await L.load('ru');
+    final now = DateTime(2026, 12, 1, 12);
+    final store = LearningStore(state, now: () => now);
+    final words = [
+      ...learned(6),
+      for (var i = 6; i < 5 + dailyWordLimit; i++) {'en': 'en$i', 'es': 'es$i', 'ru': 'ру$i'},
+    ];
+    await store.setStart('es', 0);
+    for (final i in [0, for (var i = 6; i < 5 + dailyWordLimit; i++) i]) {
+      await store.show((lang: 'es', id: 'v:en$i'));
+    }
+    addTearDown(GamePreset.clear);
+    GamePreset.set({'targetLang': 'es', 'auto': '1', 'mode': 'single'});
+    await tester.pumpWidget(MaterialApp(home: SemanticSortScreen(
+      state: state,
+      clock: () => now.millisecondsSinceEpoch,
+      vocabOverride: words,
+      distractorsOverride: const {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1'), findsOneWidget);
+    await tester.tap(find.text(L.t('catVocab_food')).last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('semantic-word')), findsNothing);
+    expect(state.get('psygames_semantic_sort_level___shared__'), anyOf(isNull, '1'));
+  }, skip: !languageLearningPilot);
+
+  testWidgets('словарь не гоняет по кругу слово, в котором ошиблись', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'ru'});
+    final state = await SharedState.open();
+    await L.load('ru');
+    final now = DateTime(2026, 12, 1, 12);
+    await LearningStore(state, now: () => now).setStart('es', 0);
+    addTearDown(GamePreset.clear);
+    GamePreset.set({'targetLang': 'es', 'auto': '1'});
+    await tester.pumpWidget(MaterialApp(home: VocabSrsScreen(
+      state: state,
+      clock: () => now.millisecondsSinceEpoch,
+      vocabOverride: learned(20),
+    )));
+    await tester.pumpAndSettle();
+    final word = find.byKey(const Key('vocab-word'));
+    var asked = 0;
+    while (word.evaluate().isNotEmpty && asked < 20) {
+      final shown = tester.widget<Text>(word).data!;
+      final right = 'vocab-option-${shown.replaceAll('es', 'ру')}';
+      final option = shown != 'es2'
+          ? find.byKey(Key(right))
+          : find.byWidgetPredicate((w) => w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('vocab-option-') &&
+              (w.key! as ValueKey<String>).value != right).first;
+      await tester.tap(option);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      asked++;
+    }
+    expect(asked, dailyWordLimit + 1, reason: 'порция дня и один повтор ошибки');
+    expect(find.text(L.t('srsAllDone')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+  }, skip: !languageLearningPilot);
 }

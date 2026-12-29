@@ -1119,11 +1119,16 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       final played = _runs.level;
       final counted = await _recordRound(played);
       if (!mounted) return;
+      final justPlayed = {for (final card in _queue) (card.id, _langOf(card))};
       final next = await _buildSessionQueue(learningRun: _learningRun);
       if (!mounted) return;
       await _showResult(
         completedLevel: played,
-        hasNext: next.cards.isNotEmpty,
+        // Слово с ошибкой сразу снова «к повтору». Если кроме только что сыгранных карточек
+        // дать нечего, «Продолжить» гоняло бы то же слово по кругу без уровня.
+        hasNext: next.cards.any(
+          (card) => !justPlayed.contains((card.id, _langOf(card))),
+        ),
         countedWin: counted,
       );
     } finally {

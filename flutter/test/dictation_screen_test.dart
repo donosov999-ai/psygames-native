@@ -366,6 +366,7 @@ void main() {
       'own:ru:2',
       'own:ru:3',
       'own:ru:4',
+      for (var i = 5; i < dailyWordLimit; i++) 'own:ru:$i',
     ]) {
       expect(await profile.show((lang: 'es', id: id)), isTrue);
     }
@@ -381,7 +382,7 @@ void main() {
 
     final learning = profile.read('es');
     expect(learning.startGroup, 2);
-    expect(learning.words.length, 5);
+    expect(learning.words.length, dailyWordLimit);
     expect(learning.words['v:water']!.heard, isTrue);
     expect(learning.words['v:water']!.mastered, isFalse);
     expect(learning.words['v:water']!.recallDays, isEmpty);
@@ -399,6 +400,7 @@ void main() {
       'own:ru:2',
       'own:ru:3',
       'own:ru:4',
+      for (var i = 5; i < dailyWordLimit; i++) 'own:ru:$i',
     ]) {
       expect(await profile.show((lang: 'ja', id: id)), isTrue);
     }

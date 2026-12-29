@@ -99,7 +99,7 @@ void main() {
       await tester.tap(find.byKey(const Key('cloze-start')));
       await tester.pumpAndSettle();
       final total = languageLearningPilot
-          ? dailyWordLimit
+          ? vocab.length // слов в наборе меньше дневной порции
           : clozeLevelParams(1).rounds;
       expect(find.text('1/$total'), findsOneWidget);
       for (var i = 0; i < total; i += 1) {
@@ -163,7 +163,7 @@ void main() {
       await tester.tap(reviewNext);
       await tester.pump();
       final total = languageLearningPilot
-          ? dailyWordLimit
+          ? vocab.length
           : clozeLevelParams(1).rounds;
       expect(find.text('2/$total'), findsOneWidget);
     },
@@ -196,7 +196,7 @@ void main() {
     await tester.tap(reviewNext);
     await tester.pump();
     final total = languageLearningPilot
-        ? dailyWordLimit
+        ? vocab.length
         : clozeLevelParams(1).rounds;
     expect(find.text('2/$total'), findsOneWidget);
   });
