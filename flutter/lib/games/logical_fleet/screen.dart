@@ -523,6 +523,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                     key: ValueKey('fleet-photo-${photo.label}'),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(42, 55),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,
                         vertical: 3,

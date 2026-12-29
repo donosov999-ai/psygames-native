@@ -193,7 +193,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => CenteredGameField.list(
+      field: (context, availableHeight) => CenteredGameField.list(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
@@ -218,10 +218,16 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
                         : equations != null
                         ? 32
                         : 0;
+                    final cap = equations == null
+                        ? 68.0
+                        : ((availableHeight - 170) / equations.height).clamp(
+                            24.0,
+                            52.0,
+                          );
                     final height =
                         ((constraints.maxWidth - inset) / _board.width).clamp(
                           0.0,
-                          68.0,
+                          cap,
                         );
                     final board = Table(
                       defaultVerticalAlignment:
