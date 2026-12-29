@@ -99,14 +99,14 @@ void main() {
       }
       expect(find.byType(GameShell), findsWidgets);
       expect(tester.takeException(), isNull);
-      if (id == '097' || id == '108') {
+      if (id == '002' || id == '097' || id == '108') {
         expect(
-          find.text('Логический морской бой').hitTestable(),
-          findsOneWidget,
-        );
-        expect(
-          find.text(id == '097' ? 'Абордаж' : 'Расстояния').hitTestable(),
-          findsOneWidget,
+          tester.widgetList<GameShell>(find.byType(GameShell)).last.title,
+          switch (id) {
+            '097' => 'Абордаж',
+            '108' => 'Расстояния',
+            _ => 'Логический морской бой',
+          },
         );
       }
       if (id == '079' || id == '139') {
@@ -117,6 +117,52 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (id == '002') {
+        expect(find.byKey(const ValueKey('fleet-hull-0-1')), findsOneWidget);
+        await capture.tap('fleet-tool-1');
+        for (final key in [
+          'fleet-0-0',
+          'fleet-0-2',
+          'fleet-0-5',
+          'fleet-1-5',
+        ]) {
+          await capture.tap(key);
+        }
+        expect(find.byKey(const ValueKey('fleet-hull-0-2')), findsOneWidget);
+        expect(find.byKey(const ValueKey('fleet-hull-1-5')), findsOneWidget);
+        await capture.tap('fleet-tool-2');
+        await capture.tap('fleet-2-2');
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('fleet-2-2')),
+            matching: find.byIcon(Icons.waves_rounded),
+          ),
+          findsOneWidget,
+        );
+        await capture.save('$id-active');
+        await capture.tap('fleet-erase');
+        await capture.tap('fleet-2-2');
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('fleet-2-2')),
+            matching: find.byIcon(Icons.waves_rounded),
+          ),
+          findsNothing,
+        );
+        await capture.tap('fleet-tool-1');
+        for (final key in [
+          'fleet-3-1',
+          'fleet-4-1',
+          'fleet-3-4',
+          'fleet-5-5',
+        ]) {
+          await capture.tap(key);
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('logical_fleet'))[1],
+          greaterThan(0),
+        );
+      }
       if (id == '097') {
         final water = find.byKey(const ValueKey('boarding-tool-3'));
         expect(water.hitTestable(), findsOneWidget);
