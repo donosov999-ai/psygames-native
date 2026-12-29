@@ -289,18 +289,7 @@ void registerWordScenarios({
               for (final i in codes) {
                 if (i == codes.last) await reopenGame();
                 await tap(t, 'connections-code-$i');
-                final option = find.text('$i · ${puzzle.symbols[i - 1]}');
-                if (option.evaluate().isEmpty) {
-                  await t.scrollUntilVisible(
-                    option,
-                    120,
-                    scrollable: find.byType(Scrollable).last,
-                    maxScrolls: 12,
-                  );
-                }
-                await t.ensureVisible(option.last);
-                await t.tap(option.last);
-                await t.pumpAndSettle();
+                await tap(t, 'connections-letter-${puzzle.symbols[i - 1]}');
               }
               expect(find.byKey(const Key('connections-check')), findsNothing);
               gameId = 'word_connections';

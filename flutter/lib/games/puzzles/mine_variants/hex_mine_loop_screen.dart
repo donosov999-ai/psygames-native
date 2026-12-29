@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shell/game_shell.dart';
 import '../../../shell/game_colors.dart';
+import '../../../shell/game_play_surface.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
 import '../../spatial_hub/spatial_hud.dart';
@@ -58,7 +59,7 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
   Widget build(BuildContext context) {
     final board = HexMineLoop.boards[_board];
     final theme = Theme.of(context);
-    final palette = GameColors.of(context);
+    final palette = GamePlaySurface.boardOf(context);
     final check = _checked;
     final game = GameShell(
       title: HexMineLoopScreen.title,
@@ -74,8 +75,8 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
-        padding: const EdgeInsets.all(16),
+      field: (context, _) => CenteredGameField.list(
+        padding: const EdgeInsets.all(12),
         children: [
           Wrap(
             alignment: WrapAlignment.center,
@@ -92,7 +93,7 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
                 ),
                 showCheckmark: false,
                 label: Text(
-                  L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines'),
+                  '${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines')} · ${_mines.length}',
                 ),
                 selected: !_drawLoop,
                 onSelected: (_) => setState(() => _drawLoop = false),
@@ -109,7 +110,7 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
                 ),
                 showCheckmark: false,
                 label: Text(
-                  L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges'),
+                  '${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges')} · ${_loop.length}',
                 ),
                 selected: _drawLoop,
                 onSelected: (_) => setState(() => _drawLoop = true),
@@ -127,91 +128,112 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
               final minY = vertices.map((vertex) => vertex.$2).reduce(math.min);
               final maxY = vertices.map((vertex) => vertex.$2).reduce(math.max);
               final unit = math.min(
-                48.0,
-                (constraints.maxWidth - 28) / (maxX - minX),
+                78.0,
+                (constraints.maxWidth - 32) / (maxX - minX),
               );
               final yUnit = unit / math.sqrt(3);
-              const margin = 14.0;
+              const margin = 16.0;
               final size = Size(
-                (maxX - minX) * unit + 28,
-                (maxY - minY) * yUnit + 28,
+                (maxX - minX) * unit + margin * 2,
+                (maxY - minY) * yUnit + margin * 2,
               );
               Offset position(HexVertex vertex) => Offset(
                 (vertex.$1 - minX) * unit + margin,
                 (vertex.$2 - minY) * yUnit + margin,
               );
               return Align(
-                child: SizedBox.fromSize(
-                  size: size,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _LoopPainter(
-                            board,
-                            palette,
-                            position,
-                            _loop.toSet(),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: palette.cellAlt,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: palette.boardLine),
+                  ),
+                  child: SizedBox.fromSize(
+                    size: size,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _LoopPainter(
+                              board,
+                              palette,
+                              position,
+                              _loop.toSet(),
+                              _mines.toSet(),
+                              showEdges: _drawLoop,
+                            ),
                           ),
                         ),
-                      ),
-                      for (final cell in board.cells)
-                        _hotspot(
-                          position(HexMineLoop.center(cell)),
-                          math.min(46, unit * 1.65),
-                          ValueKey('hex-mines-cell-${cell.$1}-${cell.$2}'),
-                          _drawLoop || board.clues.containsKey(cell)
-                              ? null
-                              : () => _edit(() {
-                                  if (!_mines.remove(cell)) _mines.add(cell);
-                                }),
-                          label: L.f(
-                            'diogenUiPuzzlesMineVariantsHexMineLoopScreenCell',
-                            {'v0': '${cell.$1}', 'v1': '${cell.$2}'},
-                          ),
-                          selected: _mines.contains(cell),
-                          child: board.clues.containsKey(cell)
-                              ? Text(
-                                  '${board.clues[cell]}',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: palette.onCell,
-                                  ),
-                                )
-                              : _mines.contains(cell)
-                              ? Icon(
-                                  Icons.flag,
-                                  color: palette.highlight,
-                                  size: 21,
-                                )
-                              : null,
-                        ),
-                      if (_drawLoop)
-                        for (final edge in board.edges.keys)
+                        for (final cell in board.cells)
                           _hotspot(
-                            (position(edge.$1) + position(edge.$2)) / 2,
-                            math.min(28, unit * 0.95),
-                            ValueKey(
-                              'hex-mines-edge-${edge.$1.$1},${edge.$1.$2}:${edge.$2.$1},${edge.$2.$2}',
-                            ),
-                            () => _edit(() {
-                              if (!_loop.remove(edge)) _loop.add(edge);
-                            }),
+                            position(HexMineLoop.center(cell)),
+                            math.min(46, unit * 1.65),
+                            ValueKey('hex-mines-cell-${cell.$1}-${cell.$2}'),
+                            _drawLoop || board.clues.containsKey(cell)
+                                ? null
+                                : () => _edit(() {
+                                    if (!_mines.remove(cell)) _mines.add(cell);
+                                  }),
                             label: L.f(
-                              'diogenUiPuzzlesMineVariantsHexMineLoopScreenEdge',
-                              {'v0': '${edge.$1}', 'v1': '${edge.$2}'},
+                              'diogenUiPuzzlesMineVariantsHexMineLoopScreenCell',
+                              {'v0': '${cell.$1}', 'v1': '${cell.$2}'},
                             ),
-                            selected: _loop.contains(edge),
+                            selected: _mines.contains(cell),
+                            child: board.clues.containsKey(cell)
+                                ? DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: palette.cell,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: palette.boardLineStrong,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: SizedBox.square(
+                                      dimension: math.min(36, unit * .9),
+                                      child: Center(
+                                        child: Text(
+                                          '${board.clues[cell]}',
+                                          style: theme.textTheme.titleLarge
+                                              ?.copyWith(
+                                                color: palette.onCell,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : _mines.contains(cell)
+                                ? Icon(
+                                    Icons.flag,
+                                    color: palette.highlight,
+                                    size: 26,
+                                  )
+                                : null,
                           ),
-                    ],
+                        if (_drawLoop)
+                          for (final edge in board.edges.keys)
+                            _hotspot(
+                              (position(edge.$1) + position(edge.$2)) / 2,
+                              math.min(28, unit * 0.95),
+                              ValueKey(
+                                'hex-mines-edge-${edge.$1.$1},${edge.$1.$2}:${edge.$2.$1},${edge.$2.$2}',
+                              ),
+                              () => _edit(() {
+                                if (!_loop.remove(edge)) _loop.add(edge);
+                              }),
+                              label: L.f(
+                                'diogenUiPuzzlesMineVariantsHexMineLoopScreenEdge',
+                                {'v0': '${edge.$1}', 'v1': '${edge.$2}'},
+                              ),
+                              selected: _loop.contains(edge),
+                            ),
+                      ],
+                    ),
                   ),
                 ),
               );
             },
-          ),
-          Text(
-            '${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines')} ${_mines.length}   ·   ${L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenEdges')} ${_loop.length}',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelLarge,
           ),
           const SizedBox(height: 8),
           if (check != null)
@@ -264,12 +286,21 @@ class _HexMineLoopScreenState extends State<HexMineLoopScreen>
 }
 
 class _LoopPainter extends CustomPainter {
-  const _LoopPainter(this.board, this.colors, this.position, this.selected);
+  const _LoopPainter(
+    this.board,
+    this.colors,
+    this.position,
+    this.selected,
+    this.mines, {
+    required this.showEdges,
+  });
 
   final HexMineLoop board;
   final GameColors colors;
   final Offset Function(HexVertex) position;
   final Set<HexEdge> selected;
+  final Set<HexCell> mines;
+  final bool showEdges;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -280,7 +311,9 @@ class _LoopPainter extends CustomPainter {
         path,
         Paint()
           ..color = board.clues.containsKey(cell)
-              ? colors.cellAlt
+              ? Color.lerp(colors.cell, colors.link, .12)!
+              : mines.contains(cell)
+              ? Color.lerp(colors.cell, colors.highlight, .22)!
               : colors.cell,
       );
     }
@@ -290,8 +323,16 @@ class _LoopPainter extends CustomPainter {
         position(edge.$2),
         Paint()
           ..color = colors.boardLine
-          ..strokeWidth = 1.25,
+          ..strokeWidth = 1.8,
       );
+      if (showEdges && !selected.contains(edge)) {
+        final midpoint = (position(edge.$1) + position(edge.$2)) / 2;
+        canvas.drawCircle(
+          midpoint,
+          2.6,
+          Paint()..color = colors.boardLineStrong,
+        );
+      }
     }
     for (final edge in selected) {
       canvas.drawLine(
@@ -299,7 +340,7 @@ class _LoopPainter extends CustomPainter {
         position(edge.$2),
         Paint()
           ..color = colors.inkPlaced
-          ..strokeWidth = 3.5
+          ..strokeWidth = 5.5
           ..strokeCap = StrokeCap.round,
       );
     }
@@ -309,5 +350,7 @@ class _LoopPainter extends CustomPainter {
   bool shouldRepaint(covariant _LoopPainter oldDelegate) =>
       oldDelegate.board != board ||
       oldDelegate.colors != colors ||
-      oldDelegate.selected != selected;
+      oldDelegate.selected != selected ||
+      oldDelegate.mines != mines ||
+      oldDelegate.showEdges != showEdges;
 }

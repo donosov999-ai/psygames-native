@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shell/app_haptics.dart';
 import '../../../shell/game_colors.dart';
+import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_preset.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
@@ -126,6 +127,9 @@ class _LetterGridState extends State<LetterGridScreen> {
       }
     }
     letters.addAll(puzzle.givens);
+    selected =
+        editableCells.where((cell) => !letters.containsKey(cell)).firstOrNull ??
+        editableCells.firstOrNull;
   }
 
   Future<void> _letter(String? value) async {
@@ -269,10 +273,12 @@ class _LetterGridState extends State<LetterGridScreen> {
     BuildContext context, {
     LetterGridPuzzle? demo,
     Map<GridCell, String>? demoLetters,
+    double? availableWidth,
   }) {
     final board = demo ?? puzzle;
     final editable = demo?.cells ?? editableCells.toSet();
-    final scheme = Theme.of(context).colorScheme;
+    final palette = GamePlaySurface.boardOf(context);
+    final ringInk = linked ? palette.inkPlaced : palette.hint;
     final cells = [
       ...editable,
       if (!linked) ...hexCentersFor(board.paths.length),
@@ -284,7 +290,14 @@ class _LetterGridState extends State<LetterGridScreen> {
     final minY = points.values.map((p) => p.y).reduce(min);
     final maxX = points.values.map((p) => p.x).reduce(max);
     final maxY = points.values.map((p) => p.y).reduce(max);
-    const step = 42.0;
+    final gutter = linked ? 24.0 : 0.0;
+    final step = availableWidth == null
+        ? 42.0
+        : ((availableWidth - gutter) / (maxX - minX + 1))
+              .clamp(42.0, linked ? 72.0 : 94.0)
+              .toDouble();
+    final tileWidth = step - 3;
+    final tileHeight = linked ? tileWidth : tileWidth * 2 / sqrt(3);
     final activePaths = demo == null && selected != null
         ? board.paths
               .where((path) => path.contains(selected))
@@ -292,50 +305,61 @@ class _LetterGridState extends State<LetterGridScreen> {
               .toSet()
         : const <GridCell>{};
     final quotaStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: scheme.onSurface,
+      color: palette.notesInk,
       fontWeight: FontWeight.w800,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return SizedBox(
-      width: (maxX - minX + 1) * step + (linked ? 28 : 0),
-      height: (maxY - minY + 1) * step + (linked ? 28 : 0),
+      width: (maxX - minX) * step + tileWidth + gutter,
+      height: (maxY - minY) * step + tileHeight + gutter,
       child: Stack(
         children: [
           if (linked) ...[
             for (final (index, path) in board.linkedColumns.indexed)
               Positioned(
-                left: index * step + 42,
+                left: index * step + gutter + tileWidth / 2 - 5,
                 top: 0,
                 child: Text('${path.length}', style: quotaStyle),
               ),
             for (final (index, path) in board.linkedRows.indexed)
               Positioned(
                 left: 5,
-                top: index * step + 38,
+                top: index * step + gutter + tileHeight / 2 - 8,
                 child: Text('${path.length}', style: quotaStyle),
               ),
           ],
           for (final MapEntry(key: cell, value: point) in points.entries)
             Positioned(
-              left: (point.x - minX) * step + (linked ? 26 : 0),
-              top: (point.y - minY) * step + (linked ? 23 : 0),
-              child: SizedBox.square(
-                dimension: 40,
+              left: (point.x - minX) * step + gutter,
+              top: (point.y - minY) * step + gutter,
+              child: SizedBox(
+                width: tileWidth,
+                height: tileHeight,
                 child: Material(
                   color: !editable.contains(cell)
-                      ? scheme.scrim
+                      ? palette.stimulusField
                       : demo == null && selected == cell
-                      ? scheme.primary
+                      ? palette.selected
                       : board.givens.containsKey(cell)
-                      ? scheme.secondaryContainer
+                      ? Color.lerp(palette.cell, ringInk, .20)
                       : activePaths.contains(cell)
-                      ? scheme.primaryContainer
-                      : scheme.surfaceContainerHighest,
+                      ? Color.lerp(palette.cell, ringInk, .10)
+                      : palette.cell,
                   shape: linked
                       ? RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6),
+                          side: BorderSide(color: palette.boardLine),
                         )
-                      : const _HexBorder(),
+                      : _HexBorder(
+                          side: BorderSide(
+                            color:
+                                !editable.contains(cell) ||
+                                    activePaths.contains(cell)
+                                ? ringInk
+                                : palette.boardLine,
+                            width: activePaths.contains(cell) ? 1.8 : 1.2,
+                          ),
+                        ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     key: ValueKey('letter-grid-${cell.x}-${cell.y}'),
@@ -351,19 +375,18 @@ class _LetterGridState extends State<LetterGridScreen> {
                       child: !editable.contains(cell)
                           ? Icon(
                               Icons.rotate_right,
-                              size: 21,
-                              color: Colors.white,
+                              size: min(tileWidth * .53, 44),
+                              color: GameColors.auroraDark.reward,
                             )
                           : Text(
                               (demoLetters ?? letters)[cell] ?? '',
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w700,
+                                    fontSize: min(tileWidth * .48, 36),
                                     color: demo == null && selected == cell
-                                        ? scheme.onPrimary
-                                        : board.givens.containsKey(cell)
-                                        ? scheme.onSecondaryContainer
-                                        : scheme.onSurface,
+                                        ? palette.onStrong
+                                        : palette.onCell,
                                   ),
                             ),
                     ),
@@ -391,6 +414,7 @@ class _LetterGridState extends State<LetterGridScreen> {
     final alphabet = puzzle.words.expand(puzzle.tilesFor).toSet().toList()
       ..sort();
     final guestWin = LevelResult.authoredBoardWin(context, ladder);
+    final palette = GamePlaySurface.boardOf(context);
     return GameShell(
       title: _title,
       allowPause: started,
@@ -424,49 +448,79 @@ class _LetterGridState extends State<LetterGridScreen> {
                 Text(_rule, textAlign: TextAlign.center),
               ],
             )
-          : Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Text(
-                      (puzzle.words.toList()..sort()).join(' · '),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    _board(context),
-                    if (started && won == null)
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 5,
-                        children: [
-                          for (final letter in alphabet)
-                            ActionChip(
-                              label: Text(letter),
-                              onPressed: selected == null
-                                  ? null
-                                  : () => _letter(letter),
+          : CenteredGameField(
+              padding: const EdgeInsets.all(12),
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: palette.cellAlt,
+                    border: Border.all(color: palette.boardLine),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        (puzzle.words.toList()..sort()).join(' · '),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: palette.onCell,
+                              fontWeight: FontWeight.w700,
                             ),
-                          ActionChip(
-                            label: const Icon(Icons.backspace_outlined),
-                            onPressed: selected == null
-                                ? null
-                                : () => _letter(null),
-                          ),
-                        ],
                       ),
-                    if (wrong)
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          L.t(linked ? 'letterGridRetry' : 'incorrect'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: GameColors.of(context).wrongInk,
-                          ),
+                      const SizedBox(height: 12),
+                      LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: _board(context, availableWidth: box.maxWidth),
                         ),
                       ),
-                  ],
+                      const SizedBox(height: 8),
+                      if (started && won == null)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 5,
+                          children: [
+                            for (final letter in alphabet)
+                              ActionChip(
+                                label: Text(letter),
+                                backgroundColor: palette.cell,
+                                labelStyle: TextStyle(
+                                  color: palette.inkPlaced,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                side: BorderSide(color: palette.boardLine),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                onPressed: selected == null
+                                    ? null
+                                    : () => _letter(letter),
+                              ),
+                            ActionChip(
+                              label: const Icon(Icons.backspace_outlined),
+                              onPressed: selected == null
+                                  ? null
+                                  : () => _letter(null),
+                            ),
+                          ],
+                        ),
+                      if (wrong)
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            L.t(linked ? 'letterGridRetry' : 'incorrect'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: GameColors.of(context).wrongInk,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -490,7 +544,7 @@ class _LetterGridState extends State<LetterGridScreen> {
 }
 
 class _HexBorder extends OutlinedBorder {
-  const _HexBorder();
+  const _HexBorder({super.side});
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
@@ -511,9 +565,14 @@ class _HexBorder extends OutlinedBorder {
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
       getOuterPath(rect, textDirection: textDirection);
   @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none) return;
+    canvas.drawPath(getOuterPath(rect.deflate(side.width / 2)), side.toPaint());
+  }
+
   @override
-  OutlinedBorder copyWith({BorderSide? side}) => this;
+  OutlinedBorder copyWith({BorderSide? side}) =>
+      _HexBorder(side: side ?? this.side);
   @override
-  ShapeBorder scale(double t) => this;
+  ShapeBorder scale(double t) => _HexBorder(side: side.scale(t));
 }

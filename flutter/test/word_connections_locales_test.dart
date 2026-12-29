@@ -180,7 +180,9 @@ void main() {
     await t.ensureVisible(field);
     await t.tap(field);
     await t.pumpAndSettle();
-    final option = find.text('${index + 1} · ${puzzle.symbols[index]}').last;
+    final option = find.byKey(
+      ValueKey('connections-letter-${puzzle.symbols[index]}'),
+    );
     await t.ensureVisible(option);
     await t.tap(option);
     await t.pumpAndSettle();
@@ -198,8 +200,8 @@ void main() {
     await selectLanguage('tr');
     await openBoard();
     expect(
-      t.widget<DropdownButton<String>>(field).value,
-      puzzle.symbols[index],
+      t.widget<Semantics>(field).properties.label,
+      '${index + 1} · ${puzzle.symbols[index]}',
     );
     expect(state.get(turkishDraft), saved);
     expect(state.get(turkishStars), '{"1":2}');
@@ -236,7 +238,7 @@ void main() {
     }
     await t.tap(find.byKey(const Key('game-start')));
     await t.pumpAndSettle();
-    final codedPair = find.text(puzzle.code(puzzle.roots.first).join(' '));
+    final codedPair = find.byKey(const ValueKey('connections-pair-0-source'));
     expect(codedPair, findsOneWidget);
     expect(Directionality.of(t.element(codedPair)), TextDirection.rtl);
     expect(
@@ -250,13 +252,15 @@ void main() {
     await t.ensureVisible(field);
     await t.tap(field);
     await t.pumpAndSettle();
-    final option = find.text('$digit · ${puzzle.symbols[digit - 1]}').last;
+    final option = find.byKey(
+      ValueKey('connections-letter-${puzzle.symbols[digit - 1]}'),
+    );
     await t.ensureVisible(option);
     await t.tap(option);
     await t.pumpAndSettle();
     expect(
-      t.widget<DropdownButton<String>>(field).value,
-      puzzle.symbols[digit - 1],
+      t.widget<Semantics>(field).properties.label,
+      '$digit · ${puzzle.symbols[digit - 1]}',
     );
     expect(t.takeException(), isNull);
   });

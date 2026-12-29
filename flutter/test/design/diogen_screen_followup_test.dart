@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/anagrams/letter_grids/model.dart';
 import 'package:psygames_flutter/games/puzzles/mine_variants/hex_mine_loop.dart';
 import 'package:psygames_flutter/games/word_connections/model.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/centered_game_field.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
@@ -58,7 +59,7 @@ void main() {
         (i) => i + 1,
       ).firstWhere((i) => !board.clues.containsKey(i));
       final picker = find.byKey(ValueKey('connections-code-$editable'));
-      expect(t.widget<DropdownButton<String>>(picker).value, isNull);
+      expect(t.widget<Semantics>(picker).properties.label, '$editable · ?');
       expect(guest.get(stars), isNull);
       expect(guest.get(draft), saved);
 
@@ -94,6 +95,31 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(L.t('check')), findsNothing);
+        final field = find.byType(CenteredGameField);
+        expect(field, findsOneWidget);
+        final viewport = t
+            .state<ScrollableState>(
+              find
+                  .descendant(of: field, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
+        if (viewport.maxScrollExtent == 0) {
+          final content = t.widget<CenteredGameField>(field).child;
+          expect(
+            t.getCenter(find.byWidget(content)).dy,
+            closeTo(t.getCenter(field).dy, 1),
+          );
+        }
+        if (id == '134') {
+          final cell = find
+              .byWidgetPredicate(
+                (w) =>
+                    w is InkWell && w.key.toString().contains('letter-grid-'),
+              )
+              .first;
+          expect(t.getSize(cell).width, greaterThanOrEqualTo(75));
+        }
         if (_out.isNotEmpty) await shots.save('$id-play');
       },
     );
@@ -127,17 +153,7 @@ void main() {
       expect(codes.length, greaterThan(1));
       Future<void> pick(int code, int source) async {
         await shots.tap('connections-code-$code');
-        final item = find.text('$code · ${puzzle.symbols[source - 1]}');
-        if (item.evaluate().isEmpty) {
-          await t.scrollUntilVisible(
-            item,
-            100,
-            scrollable: find.byType(Scrollable).last,
-          );
-        }
-        await t.ensureVisible(item.last);
-        await t.tap(item.last);
-        await t.pumpAndSettle();
+        await shots.tap('connections-letter-${puzzle.symbols[source - 1]}');
       }
 
       for (final (index, code) in codes.indexed) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
 import 'paired_expressions.dart';
@@ -50,7 +51,7 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen>
   @override
   Widget build(BuildContext context) {
     final stage = PairedExpressions.stages[_stage];
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final textTheme = Theme.of(context).textTheme;
     final checked = _result;
     final values = checked == null ? null : stage.evaluate(_pattern);
@@ -80,44 +81,91 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            L.f('diogenUiMathSliderPairedExpressionsScreenBothLinesMustEqual', {
-              'v0': '${stage.target}',
-            }),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '${L.t('diogenUiMathSliderPairedExpressionsScreenSymbols')}: ${_pattern.length}/${stage.budget}',
-            style: textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
           Directionality(
             textDirection: TextDirection.ltr,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+                color: colors.cellAlt,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: colors.boardLine),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Text(
+                      L.f(
+                        'diogenUiMathSliderPairedExpressionsScreenBothLinesMustEqual',
+                        {'v0': '${stage.target}'},
+                      ),
+                      textAlign: TextAlign.center,
+                      style: textTheme.labelLarge?.copyWith(
+                        color: colors.onCell,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     for (final (name, digits, answer) in [
                       ('π', PairedExpressions.pi, values?.pi),
                       ('e', PairedExpressions.e, values?.e),
                     ])
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          '$name   ${_pattern.isEmpty ? '·' : _pretty(PairedExpressions.spell(_pattern, digits))}'
-                          '${answer == null ? '' : ' = $answer'}',
-                          style: textTheme.titleLarge,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.cell,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: name == 'π'
+                                        ? colors.selected
+                                        : colors.cellAlt,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    name,
+                                    style: textTheme.titleLarge?.copyWith(
+                                      color: name == 'π'
+                                          ? colors.onStrong
+                                          : colors.inkPlaced,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${_pattern.isEmpty ? '·' : _pretty(PairedExpressions.spell(_pattern, digits))}'
+                                    '${answer == null ? '' : ' = $answer'}',
+                                    style: textTheme.titleLarge?.copyWith(
+                                      color: colors.onCell,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
+                    Text(
+                      '${L.t('diogenUiMathSliderPairedExpressionsScreenSymbols')}: ${_pattern.length}/${stage.budget}',
+                      textAlign: TextAlign.end,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colors.notesInk,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -125,11 +173,17 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen>
           ),
           const SizedBox(height: 12),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 7,
             runSpacing: 4,
             children: [
-              FilledButton.tonal(
+              FilledButton(
                 key: const Key('paired-next-digit'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(74, 46),
+                  backgroundColor: colors.selected,
+                  foregroundColor: colors.onStrong,
+                ),
                 onPressed: moreDigits && _pattern.length < 96
                     ? () => change('$_pattern?')
                     : null,
@@ -147,6 +201,9 @@ class _PairedExpressionsScreenState extends State<PairedExpressionsScreen>
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(44, 44),
                     padding: const EdgeInsets.all(8),
+                    backgroundColor: colors.cell,
+                    foregroundColor: colors.onCell,
+                    side: BorderSide(color: colors.boardLine),
                   ),
                   onPressed: _pattern.length < 96
                       ? () => change('$_pattern$token')

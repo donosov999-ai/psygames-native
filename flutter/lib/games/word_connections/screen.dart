@@ -15,6 +15,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../spatial_hub/native_lesson.dart';
 import '../word_puzzles/locale.dart';
+import 'board.dart';
 import 'model.dart';
 
 class WordConnectionsScreen extends StatefulWidget {
@@ -40,6 +41,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
   bool saving = false;
   bool incorrect = false;
   bool? won;
+  int? _selected;
   int level = 1;
 
   late List<WordConnectionsPuzzle> puzzles;
@@ -76,6 +78,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
 
   void _restore() {
     level = ladder.level.clamp(1, puzzles.length);
+    _selected = null;
     key
       ..clear()
       ..addAll(puzzle.clues);
@@ -111,6 +114,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     if (saving ||
         won != null ||
         value == null ||
+        key[index] == value ||
         puzzle.clues.containsValue(value)) {
       return;
     }
@@ -118,6 +122,14 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
       key.removeWhere((_, letter) => letter == value);
       key[index] = value;
       incorrect = key.length == puzzle.symbols.length && !puzzle.accepts(key);
+      final size = puzzle.symbols.length;
+      for (var offset = 1; offset < size; offset++) {
+        final next = (index + offset - 1) % size + 1;
+        if (!key.containsKey(next)) {
+          _selected = next;
+          break;
+        }
+      }
     });
     if (puzzle.accepts(key)) {
       await _win();
@@ -238,46 +250,6 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
     );
   }
 
-  Widget _codedPair(BuildContext context, String root) {
-    final colors = Theme.of(context).colorScheme;
-    final codeDirection = _language == 'ar'
-        ? TextDirection.rtl
-        : TextDirection.ltr;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Directionality(
-        textDirection: codeDirection,
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 5,
-          children: [
-            Text(
-              puzzle.code(root).join(' '),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Icon(Icons.arrow_forward, size: 16, color: colors.primary),
-            Text(
-              puzzle.code(puzzle.plural(root)).join(' '),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!ready) {
@@ -289,7 +261,6 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
         ),
       );
     }
-    final options = [...puzzle.symbols]..sort();
     final guestWin = LevelResult.authoredBoardWin(context, ladder);
     return GameShell(
       title: L.t('wordConnectionsTitle'),
@@ -315,12 +286,16 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
                   slug: ladder.gameId,
                   icon: Icons.link,
                   preview: CompactGameExample(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final root in puzzle.roots.take(2))
-                          _codedPair(context, root),
-                      ],
+                    child: WordConnectionsBoard(
+                      puzzle: puzzle,
+                      letters: puzzle.clues,
+                      selected: null,
+                      direction: _language == 'ar'
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      onSelect: null,
+                      onLetter: null,
+                      preview: true,
                     ),
                   ),
                   ladder: ladder,
@@ -332,62 +307,50 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
                 Text(L.t('wordConnectionsRules'), textAlign: TextAlign.center),
               ],
             )
-          : Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Text((puzzle.roots.toList()..sort()).join('  ·  ')),
-                    const SizedBox(height: 12),
-                    for (final root in puzzle.roots.reversed)
-                      _codedPair(context, root),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 12,
-                      children: [
-                        for (var i = 1; i <= options.length; i++)
-                          DropdownButton<String>(
-                            key: ValueKey('connections-code-$i'),
-                            itemHeight: 52,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            borderRadius: BorderRadius.circular(10),
-                            hint: Text('$i · ?'),
-                            value: key[i],
-                            items: [
-                              for (final option in options.where(
-                                (c) =>
-                                    puzzle.clues[i] == c ||
-                                    !puzzle.clues.containsValue(c),
-                              ))
-                                DropdownMenuItem(
-                                  value: option,
-                                  child: Text('$i · $option'),
-                                ),
-                            ],
-                            onChanged:
-                                saving ||
-                                    won != null ||
-                                    puzzle.clues.containsKey(i)
-                                ? null
-                                : (value) => _choose(i, value),
-                          ),
-                      ],
-                    ),
-                    if (incorrect)
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          L.t('wordConnectionsRetry'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: GameColors.of(context).wrongInk,
-                          ),
-                        ),
-                      ),
-                  ],
+          : CenteredGameField.list(
+              padding: const EdgeInsets.all(12),
+              children: [
+                WordConnectionsBoard(
+                  puzzle: puzzle,
+                  letters: key,
+                  selected:
+                      _selected ??
+                      Iterable<int>.generate(
+                        puzzle.symbols.length,
+                        (i) => i + 1,
+                      ).where((code) => !key.containsKey(code)).firstOrNull,
+                  direction: _language == 'ar'
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
+                  onSelect: saving || won != null
+                      ? null
+                      : (code) => setState(() => _selected = code),
+                  onLetter: saving || won != null
+                      ? null
+                      : (letter) {
+                          final code =
+                              _selected ??
+                              Iterable<int>.generate(
+                                    puzzle.symbols.length,
+                                    (i) => i + 1,
+                                  )
+                                  .where((code) => !key.containsKey(code))
+                                  .firstOrNull;
+                          if (code != null) unawaited(_choose(code, letter));
+                        },
                 ),
-              ),
+                if (incorrect) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      L.t('wordConnectionsRetry'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: GameColors.of(context).wrongInk),
+                    ),
+                  ),
+                ],
+              ],
             ),
       toolbar: won != null
           ? GamePreset.isTransit
