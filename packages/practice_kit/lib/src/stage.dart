@@ -13,6 +13,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'body_motion.dart';
 import 'breath_visual.dart';
 import 'eye_geometry.dart';
 import 'eye_modes.dart';
@@ -27,6 +28,11 @@ class PracticeStage extends StatelessWidget {
   final int elapsed;
   final bool running;
   final String locale;
+
+  /// Светящееся тело в движении вместо фигуры из палочек (подвижность,
+  /// расслабление, изометрия, осознанное движение). Включает само приложение:
+  /// вид «Паузы» PsyGames решением Дениса остаётся прежним.
+  final bool bodyMotion;
   const PracticeStage({
     super.key,
     this.onEyeHit,
@@ -35,6 +41,7 @@ class PracticeStage extends StatelessWidget {
     required this.elapsed,
     this.running = true,
     this.locale = 'ru',
+    this.bodyMotion = false,
   });
   @override
   Widget build(BuildContext context) {
@@ -93,8 +100,8 @@ class PracticeStage extends StatelessWidget {
                 Positioned.fromRect(
                   rect: frame,
                   child: round
-                      ? ClipOval(child: PracticeArtwork(cue: picture))
-                      : PracticeArtwork(cue: picture),
+                      ? ClipOval(child: _artwork(picture))
+                      : _artwork(picture),
                 ),
               if (phase != null && !(massage && breath == null))
                 Positioned.fill(
@@ -223,6 +230,17 @@ class PracticeStage extends StatelessWidget {
       },
     );
   }
+
+  Widget _artwork(Json cue) =>
+      bodyMotion && bodyMotionSets.contains(cue['setId'])
+      ? BodyMotionVisual(cue: cue, durationMs: _duration(cue))
+      : PracticeArtwork(cue: cue);
+
+  int _duration(Json c) =>
+      objects(
+            engine.program(c['setId'], c['programId'])['steps'],
+          ).firstWhere((s) => s['id'] == c['stepId'])['durationMs']
+          as int;
 
   int _seconds(Json c) {
     final p = engine.program(c['setId'], c['programId']);
