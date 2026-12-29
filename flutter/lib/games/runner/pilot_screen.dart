@@ -276,8 +276,8 @@ class RunnerPilotScreen extends StatefulWidget {
   RunnerPilotScreen.visual({super.key, this.sharedState, String? seed})
     : boardRun = (() => VisualRunner(
         seed ??
-            DateTime.now()
-                .millisecondsSinceEpoch // wall-clock: зерно забега
+            DateTime.now() // wall-clock: зерно забега
+                .millisecondsSinceEpoch
                 .toString(), // wall-clock: зерно забега
       )),
       gates = null,
@@ -379,8 +379,8 @@ class RunnerPilotScreen extends StatefulWidget {
   RunnerPilotScreen.pattern({super.key, this.sharedState, String? seed})
     : boardRun = (() => PatternRunner(
         seed ??
-            DateTime.now()
-                .millisecondsSinceEpoch // wall-clock: зерно забега
+            DateTime.now() // wall-clock: зерно забега
+                .millisecondsSinceEpoch
                 .toString(), // wall-clock: зерно забега
       )),
       gates = null,
@@ -536,8 +536,8 @@ class RunnerPilotScreen extends StatefulWidget {
     level: buildRotationFlight(
       seed:
           seed ??
-          DateTime.now()
-              .millisecondsSinceEpoch // wall-clock: зерно забега
+          DateTime.now() // wall-clock: зерно забега
+              .millisecondsSinceEpoch
               .toString(), // wall-clock: зерно забега
     ),
     title: L.t('runnerRotationFlight'),
@@ -2546,8 +2546,8 @@ class SemanticRunnerEntry extends StatefulWidget {
 class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
   late final _rounds = SemanticRunner.loadRounds(
     widget.seed ??
-        DateTime.now()
-            .millisecondsSinceEpoch // wall-clock: зерно забега
+        DateTime.now() // wall-clock: зерно забега
+            .millisecondsSinceEpoch
             .toString(), // wall-clock: зерно забега
   );
 
@@ -2747,8 +2747,8 @@ class LexicalRunnerEntry extends StatefulWidget {
 class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
   late final _trials = LexicalRunner.loadTrials(
     widget.seed ??
-        DateTime.now()
-            .millisecondsSinceEpoch // wall-clock: зерно забега
+        DateTime.now() // wall-clock: зерно забега
+            .millisecondsSinceEpoch
             .toString(), // wall-clock: зерно забега
   );
 
