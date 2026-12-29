@@ -15,6 +15,7 @@ import 'support/spatial_frame_capture.dart';
 const _inventory = String.fromEnvironment('DIOGEN_QUEUE_INVENTORY');
 const _output = String.fromEnvironment('DIOGEN_QUEUE_FRAMES');
 const _selected = String.fromEnvironment('DIOGEN_QUEUE_NUMBERS');
+const _narrow = bool.fromEnvironment('DIOGEN_QUEUE_NARROW');
 const _prefs = {
   'language': 'ru',
   'psygames_first_run_done': '1',
@@ -63,6 +64,9 @@ void main() {
     testWidgets('$id ${item['title']}', (tester) async {
       final capture = SpatialFrameCapture(tester, _output);
       await capture.prepare();
+      if (_narrow) {
+        tester.view.physicalSize = const Size(312, 680);
+      }
       final uri = Uri.parse(route);
       final create = HybridApp.native[route] ?? HybridApp.native[uri.path];
       expect(create, isNotNull);
@@ -103,6 +107,86 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (id == '066') {
+        final zero = find.byKey(const ValueKey('number-neighbors-digit-0'));
+        final erase = find.byKey(const ValueKey('number-neighbors-erase'));
+        final five = find.byKey(const ValueKey('number-neighbors-digit-5'));
+        expect(zero.hitTestable(), findsOneWidget);
+        expect(erase.hitTestable(), findsOneWidget);
+        expect(tester.getCenter(zero).dy, tester.getCenter(erase).dy);
+        expect(
+          tester.getCenter(zero).dy,
+          greaterThan(tester.getCenter(five).dy),
+        );
+        await capture.tap('number_neighbors-cell-0');
+        expect(find.text('1/14'), findsOneWidget);
+        await capture.tap('number-neighbors-erase');
+        await capture.tap('number_neighbors-cell-0');
+        expect(find.text('0/14'), findsOneWidget);
+        const solution = [-1, 4, 5, 3, 4, 7, 8, 5, 5, 8, 7, 4, 3, 5, 4, -1];
+        for (final (i, value) in solution.indexed) {
+          if (value < 0) continue;
+          await capture.tap('number-neighbors-digit-$value');
+          await capture.tap('number_neighbors-cell-$i');
+        }
+        expect(
+          find.byKey(const ValueKey('number-neighbors-erase')),
+          findsNothing,
+        );
+        await capture.save('$id-won');
+      }
+      if (id == '069') {
+        await capture.tap('domino-balance-cell-12');
+        expect(
+          find.byKey(const ValueKey('domino-balance-rotate')).hitTestable(),
+          findsOneWidget,
+        );
+        await capture.tap('domino-balance-rotate');
+        await capture.tap('domino-balance-flip');
+        await capture.save('$id-active');
+        await capture.tap('domino-balance-rotate');
+        await capture.tap('domino-balance-cell-2');
+        expect(find.text('Все суммы равны'), findsOneWidget);
+        await capture.save('$id-won');
+      }
+      if (id == '077') {
+        expect(
+          find.byKey(const ValueKey('digit1')).hitTestable(),
+          findsOneWidget,
+        );
+        await capture.tap('digit1');
+        final cell = find.byKey(const Key('cell_0_0'));
+        expect(
+          find.descendant(of: cell, matching: find.text('1')),
+          findsOneWidget,
+        );
+        await capture.tap('erase');
+        expect(
+          find.descendant(of: cell, matching: find.text('1')),
+          findsNothing,
+        );
+        final notes = find.text('Пометки').hitTestable();
+        expect(notes, findsOneWidget);
+        await tester.tap(notes);
+        await tester.pumpAndSettle();
+        await capture.tap('digit1');
+        expect(find.byKey(const Key('marks_0_0')), findsOneWidget);
+        await capture.save('$id-active');
+      }
+      if (id == '078') {
+        for (final key in [
+          'observer-length-3',
+          'observer-heading-right',
+          'observer-heading-down',
+        ]) {
+          expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
+        }
+        await capture.tap('observer-length-3');
+        await capture.tap('observer-heading-down');
+        await capture.tap('observer-point-0-1');
+        await capture.tap('observer-point-0-4');
+        await capture.save('$id-active');
+      }
       if (id == '079' || id == '139') {
         final answer = id == '079' ? '(0+5)/(482-369)*71' : '-1997+1999+2003';
         await _enterSolution(tester, answer);

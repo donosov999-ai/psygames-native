@@ -650,43 +650,48 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               key: const Key('fleet-chess-goal'),
             ),
           const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 4,
-            children: [
-              for (final (i, lengths) in puzzle.fleets.indexed)
-                Builder(
-                  builder: (context) {
-                    final palette = GamePlaySurface.boardOf(context);
-                    return DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _shipFill(i + 1, palette),
-                        border: Border.all(color: palette.boardLine),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+          if (round.observerFleet == null)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                for (final (i, lengths) in puzzle.fleets.indexed)
+                  Builder(
+                    builder: (context) {
+                      final palette = GamePlaySurface.boardOf(context);
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _shipFill(i + 1, palette),
+                          border: Border.all(color: palette.boardLine),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          '${String.fromCharCode(65 + i)}: ${lengths.reversed.join(' · ')}',
-                          style: TextStyle(
-                            color: palette.onCell,
-                            fontWeight: FontWeight.w700,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            '${String.fromCharCode(65 + i)}: ${lengths.reversed.join(' · ')}',
+                            style: TextStyle(
+                              color: palette.onCell,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ),
+                      );
+                    },
+                  ),
+              ],
+            ),
           const SizedBox(height: 8),
           if (round.observerFleet case final fleet?)
             ObserverFleetBoard(
               fleet: fleet,
+              maxBoardWidth: (height - (height < 460 ? 205 : 155)).clamp(
+                fleet.puzzle.side * 27.0,
+                420.0,
+              ),
               onChanged: () {
                 setState(() {
                   if (round.solved) _completed.add(_level);

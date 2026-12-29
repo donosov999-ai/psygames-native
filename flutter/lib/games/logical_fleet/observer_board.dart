@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/aurora_scope.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
+import '../sudoku/keypad.dart';
 
 import 'model.dart';
 
@@ -9,10 +13,12 @@ class ObserverFleetBoard extends StatefulWidget {
     super.key,
     required this.fleet,
     required this.onChanged,
+    this.maxBoardWidth = 420,
   });
 
   final ObserverFleet fleet;
   final VoidCallback onChanged;
+  final double maxBoardWidth;
 
   @override
   State<ObserverFleetBoard> createState() => _ObserverFleetBoardState();
@@ -61,7 +67,7 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
     final puzzle = fleet.puzzle;
     final sizes = puzzle.fleets.single.toSet().toList();
     final selected = _length ?? sizes.last;
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final observations = {
       for (final point in puzzle.observers) point: fleet.visible(point),
     };
@@ -71,24 +77,26 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
         focused ?? observations.values.expand((points) => points).toSet();
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           '${L.t('diogenUiLogicalFleetObserverBoardVisible')}: $score'
           '  ·  ${L.t('goalLabel')}: ≤${puzzle.observerTarget}',
           key: const Key('fleet-observers-score'),
           style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
         ),
         Text(
           [
             for (final (i, cells) in observations.values.indexed)
               '${String.fromCharCode(65 + i)}: ${cells.length}',
           ].join('   ·   '),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: widget.maxBoardWidth),
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Column(
@@ -112,55 +120,72 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final size in sizes)
-              ChoiceChip(
-                key: ValueKey('observer-length-$size'),
-                label: Text('$size × ${fleet.remaining(size)}'),
-                tooltip: L.f('diogenUiLogicalFleetObserverBoardLengthLeft', {
-                  'v0': '$size',
-                  'v1': '${fleet.remaining(size)}',
-                }),
-                selected: selected == size,
-                onSelected: fleet.remaining(size) == 0
-                    ? null
-                    : (_) => setState(() {
-                        _length = size;
-                        _rejected = false;
-                      }),
-              ),
-          ],
-        ),
         if (!fleet.solved)
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final heading in [FleetHeading.right, FleetHeading.down])
-                ChoiceChip(
-                  key: ValueKey('observer-heading-${heading.name}'),
-                  label: Text(heading.symbol),
-                  selected: _heading == heading,
-                  onSelected: (_) => setState(() {
-                    _heading = heading;
-                    _rejected = false;
+          Theme(
+            data: AuroraFrame.of(context) ?? Theme.of(context),
+            child: SudokuKeys(
+              values: [...sizes, -1, -2],
+              selectedValues: {
+                selected,
+                _heading == FleetHeading.right ? -1 : -2,
+              },
+              onErase: null,
+              onPaint: (_) {},
+              canUse: (value) => value < 0 || fleet.remaining(value) > 0,
+              digitKey: (value) => ValueKey(switch (value) {
+                -1 => 'observer-heading-right',
+                -2 => 'observer-heading-down',
+                _ => 'observer-length-$value',
+              }),
+              icon: (value) {
+                if (value < 0) {
+                  return Icon(
+                    value == -1 ? Icons.arrow_forward : Icons.arrow_downward,
+                    semanticLabel: L.t(
+                      value == -1
+                          ? 'diogenUiPuzzlesDominoBalanceHorizontal'
+                          : 'diogenUiPuzzlesDominoBalanceVertical',
+                    ),
+                  );
+                }
+                return Tooltip(
+                  message: L.f('diogenUiLogicalFleetObserverBoardLengthLeft', {
+                    'v0': '$value',
+                    'v1': '${fleet.remaining(value)}',
                   }),
-                ),
-            ],
+                  child: Text(
+                    '$value × ${fleet.remaining(value)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                );
+              },
+              onDigit: (value) => setState(() {
+                if (value < 0) {
+                  _heading = value == -1
+                      ? FleetHeading.right
+                      : FleetHeading.down;
+                } else {
+                  _length = value;
+                }
+                _rejected = false;
+              }),
+            ),
           ),
         if (_rejected)
           Text(
             L.t('diogenUiLogicalFleetObserverBoardThisShipDoesNotFit'),
-            style: TextStyle(color: colors.error),
+            style: TextStyle(color: colors.wrongInk),
+            textAlign: TextAlign.center,
           ),
       ],
     );
   }
 
   Widget _pointCell(
-    ColorScheme colors,
+    GameColors colors,
     FleetCell point,
     Set<FleetCell> seen,
     List<int> sizes,
@@ -173,14 +198,16 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
     final label = observerIndex >= 0
         ? String.fromCharCode(65 + observerIndex)
         : null;
-    final ink = visible ? colors.error : colors.primary;
+    final ink = visible ? colors.wrongInk : colors.inkPlaced;
     final background = observerIndex >= 0
         ? selectedObserver
-              ? colors.tertiaryContainer
-              : colors.secondaryContainer
+              ? Color.lerp(colors.cell, colors.highlight, .55)
+              : Color.lerp(colors.cell, colors.highlight, .28)
+        : ship != null
+        ? Color.lerp(colors.cell, visible ? colors.wrong : colors.link, .24)
         : (point.row + point.column).isEven
-        ? colors.surfaceContainerLow
-        : colors.surfaceContainerHighest;
+        ? colors.cell
+        : colors.cellAlt;
 
     return Padding(
       padding: const EdgeInsets.all(1),
@@ -188,7 +215,13 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
         aspectRatio: 1,
         child: Material(
           color: background,
-          borderRadius: BorderRadius.circular(3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(5),
+            side: BorderSide(
+              color: selectedObserver ? colors.selected : colors.boardLine,
+              width: selectedObserver ? 2 : 1,
+            ),
+          ),
           child: InkWell(
             key: ValueKey('observer-point-${point.row}-${point.column}'),
             onTap: fleet.solved && label == null
@@ -214,7 +247,7 @@ class _ObserverFleetBoardState extends State<ObserverFleetBoard> {
                           ? '●'
                           : '○'),
                   style: TextStyle(
-                    color: ship == null ? colors.onSurface : ink,
+                    color: ship == null ? colors.onCell : ink,
                     fontWeight: label == null
                         ? FontWeight.normal
                         : FontWeight.bold,

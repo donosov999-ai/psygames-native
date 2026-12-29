@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../shell/aux_action.dart';
+import '../../../shell/game_colors.dart';
+import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
@@ -75,7 +78,9 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen>
     final totals = _board.lineTotals;
     final owners = _board.owners;
     final values = _board.visible;
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
+    final solved = _board.solved;
+    final canTurn = _selected != null && !solved;
     const side = DominoBalance.side;
     final game = GameShell(
       hud: [courseLevelHud],
@@ -90,19 +95,39 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen>
           onPressed: restartCourse,
         ),
       ],
+      auxRow: AuxBar(
+        children: [
+          AuxAction(
+            key: const ValueKey('domino-balance-rotate'),
+            icon: Icons.rotate_right,
+            label: L.t('pentoRotate'),
+            active: _vertical && canTurn,
+            onPressed: canTurn
+                ? () => setState(() {
+                    _vertical = !_vertical;
+                    _outside = false;
+                  })
+                : null,
+          ),
+          AuxAction(
+            key: const ValueKey('domino-balance-flip'),
+            icon: Icons.swap_horiz,
+            label: L.t('diogenUiPuzzlesDominoBalanceSwapEnds'),
+            active: _reverse && canTurn,
+            onPressed: canTurn
+                ? () => setState(() {
+                    _reverse = !_reverse;
+                    _outside = false;
+                  })
+                : null,
+          ),
+        ],
+      ),
       onBack: () => Navigator.of(context).pop(),
       field: (context, _) => CenteredGameField.list(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(L.t('diogenUiPuzzlesDominoBalanceMoveOneDominoSoAll')),
-          Text(
-            _selected == null
-                ? (L.t('diogenUiPuzzlesDominoBalanceSelectADomino'))
-                : (L.t('diogenUiPuzzlesDominoBalanceSelectTheLeftOrTop')),
-          ),
-          if (_outside)
-            Text(L.t('diogenUiPuzzlesDominoBalanceTheDominoExtendsPastThe')),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Center(
@@ -128,46 +153,93 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen>
                                     id != null &&
                                     row < side - 1 &&
                                     owners[cell + side] == id;
-                                return Material(
+                                final continuesLeft =
+                                    id != null &&
+                                    column > 0 &&
+                                    owners[cell - 1] == id;
+                                final continuesUp =
+                                    id != null &&
+                                    row > 0 &&
+                                    owners[cell - side] == id;
+                                final edge = BorderSide(
                                   color: selected
-                                      ? colors.primaryContainer
-                                      : id != null && id == _board.moved
-                                      ? colors.tertiaryContainer
-                                      : colors.surfaceContainerHighest,
+                                      ? colors.selected
+                                      : colors.boardLineStrong,
+                                  width: selected ? 2 : 1,
+                                );
+                                return Material(
+                                  color: id == null
+                                      ? colors.cellAlt
+                                      : selected
+                                      ? Color.lerp(
+                                          colors.cell,
+                                          colors.selected,
+                                          .27,
+                                        )
+                                      : id == _board.moved
+                                      ? Color.lerp(
+                                          colors.cell,
+                                          colors.highlight,
+                                          .33,
+                                        )
+                                      : colors.cell,
                                   child: InkWell(
-                                    onTap: () => _tap(cell),
-                                    child: Container(
-                                      height: 48,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                          right: BorderSide(
-                                            color: continuesRight
-                                                ? Colors.transparent
-                                                : colors.outline,
-                                          ),
-                                          bottom: BorderSide(
-                                            color: continuesDown
-                                                ? Colors.transparent
-                                                : colors.outline,
-                                          ),
+                                    key: ValueKey('domino-balance-cell-$cell'),
+                                    onTap: solved ? null : () => _tap(cell),
+                                    child: AspectRatio(
+                                      aspectRatio: 1,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          border: id == null
+                                              ? Border.all(
+                                                  color: colors.boardLine,
+                                                )
+                                              : Border(
+                                                  left: continuesLeft
+                                                      ? BorderSide.none
+                                                      : edge,
+                                                  top: continuesUp
+                                                      ? BorderSide.none
+                                                      : edge,
+                                                  right: continuesRight
+                                                      ? BorderSide(
+                                                          color:
+                                                              colors.boardLine,
+                                                        )
+                                                      : edge,
+                                                  bottom: continuesDown
+                                                      ? BorderSide(
+                                                          color:
+                                                              colors.boardLine,
+                                                        )
+                                                      : edge,
+                                                ),
                                         ),
-                                      ),
-                                      child: Text(
-                                        values[cell]?.toString() ?? '·',
+                                        child: _DominoPips(
+                                          value: values[cell],
+                                          colors: colors,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 );
                               },
                             ),
-                          Center(child: Text('${totals[row]}')),
+                          _Total(
+                            value: totals[row],
+                            colors: colors,
+                            solved: solved,
+                          ),
                         ],
                       ),
                     TableRow(
                       children: [
                         for (var column = 0; column < side; column++)
-                          Center(child: Text('${totals[side + column]}')),
+                          _Total(
+                            value: totals[side + column],
+                            colors: colors,
+                            solved: solved,
+                          ),
                         const SizedBox(height: 40),
                       ],
                     ),
@@ -176,32 +248,93 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen>
               ),
             ),
           ),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: _selected == null
-                    ? null
-                    : () => setState(() => _vertical = !_vertical),
-                child: Text(
-                  _vertical
-                      ? (L.t('diogenUiPuzzlesDominoBalanceVertical'))
-                      : (L.t('diogenUiPuzzlesDominoBalanceHorizontal')),
-                ),
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              solved
+                  ? L.t('diogenUiPuzzlesDominoBalanceAllTotalsAreEqual')
+                  : _outside
+                  ? L.t('diogenUiPuzzlesDominoBalanceTheDominoExtendsPastThe')
+                  : _selected == null
+                  ? L.t('diogenUiPuzzlesDominoBalanceSelectADomino')
+                  : L.t('diogenUiPuzzlesDominoBalanceSelectTheLeftOrTop'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _outside ? colors.wrongInk : colors.onCell,
               ),
-              OutlinedButton(
-                onPressed: _selected == null
-                    ? null
-                    : () => setState(() => _reverse = !_reverse),
-                child: Text(L.t('diogenUiPuzzlesDominoBalanceSwapEnds')),
-              ),
-            ],
+            ),
           ),
-          if (_board.solved)
-            Text(L.t('diogenUiPuzzlesDominoBalanceAllTotalsAreEqual')),
         ],
       ),
     );
     return courseShell(context, game);
+  }
+}
+
+class _Total extends StatelessWidget {
+  const _Total({
+    required this.value,
+    required this.colors,
+    required this.solved,
+  });
+  final int value;
+  final GameColors colors;
+  final bool solved;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Text(
+      '$value',
+      style: TextStyle(
+        color: solved ? colors.correct : colors.onCell,
+        fontSize: 19,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+class _DominoPips extends StatelessWidget {
+  const _DominoPips({required this.value, required this.colors});
+  final int? value;
+  final GameColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final points = switch (value) {
+      1 => const [Alignment.center],
+      2 => const [Alignment(-.52, -.52), Alignment(.52, .52)],
+      4 => const [
+        Alignment(-.52, -.52),
+        Alignment(.52, -.52),
+        Alignment(-.52, .52),
+        Alignment(.52, .52),
+      ],
+      _ => const <Alignment>[],
+    };
+    return value == null
+        ? Icon(Icons.add, size: 14, color: colors.muted)
+        : Semantics(
+            label: '$value',
+            child: LayoutBuilder(
+              builder: (context, bounds) => Stack(
+                children: [
+                  for (final point in points)
+                    Align(
+                      alignment: point,
+                      child: Container(
+                        width: bounds.biggest.shortestSide * .16,
+                        height: bounds.biggest.shortestSide * .16,
+                        decoration: BoxDecoration(
+                          color: colors.onCell,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
   }
 }

@@ -181,7 +181,11 @@ class _DiogenScreenState extends State<DiogenScreen>
     _marks = List.filled(_pencilSize == 0 ? 0 : _values.length, 0);
     _undos.clear();
     _logicNumberDraft = null;
-    _selected = game == DiogenGame.calculator ? 0 : -1;
+    _selected = switch (game) {
+      DiogenGame.calculator => 0,
+      DiogenGame.towerProduct => _values.indexOf(0),
+      _ => -1,
+    };
     _mark = 1;
     _robotFrame = _mazeFrame = 0;
     _mazePath = null;
@@ -761,8 +765,10 @@ class _DiogenScreenState extends State<DiogenScreen>
     title: L.t(_nameKey),
     onRules: _showRules,
     hud: [
-      if (_ready && game == DiogenGame.stripMagnets) ...[
+      if (_ready &&
+          (game == DiogenGame.towerProduct || game == DiogenGame.stripMagnets))
         spatialLevelHud(_level - 1, _count),
+      if (_ready && game == DiogenGame.stripMagnets)
         HudItem(
           key: const ValueKey('strip-magnets-pairs'),
           label: L.t('diogenPair'),
@@ -771,7 +777,6 @@ class _DiogenScreenState extends State<DiogenScreen>
           widthSample: '88/88',
           icon: Icons.link_rounded,
         ),
-      ],
     ],
     onLesson: _hasEntryLesson || game?.hasNativeLesson == true
         ? null
@@ -1258,10 +1263,14 @@ class _DiogenScreenState extends State<DiogenScreen>
         onPaint: (_) {},
       );
     }
-    if (_numbers case final game?) {
+    if (_numbers case final numbers?) {
+      final towerProduct = game == DiogenGame.towerProduct;
       return SudokuKeys(
-        n: game.n,
+        n: numbers.n,
         maxRows: 2,
+        enabled:
+            !towerProduct ||
+            (_selected >= 0 && numbers.givens[_selected] == 0 && !_writingWin),
         onDigit: _digit,
         onErase: () => _digit(0),
         onPaint: (_) {},

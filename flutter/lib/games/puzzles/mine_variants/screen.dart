@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shell/aurora_scope.dart';
 import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_rules.dart';
 
@@ -8,6 +9,7 @@ import '../../../shell/puzzle_cover_art.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../diogen/modal_course.dart';
+import '../../sudoku/keypad.dart';
 import 'hex_mine_loop_screen.dart';
 import 'model.dart';
 import '../../diogen/modal_routes.dart';
@@ -86,7 +88,9 @@ class _MineVariantScreenState extends State<MineVariantScreen>
     final side = magic ? MagicMines.side : NumberNeighbors.side;
     final cells = magic ? _magic.cells : _neighbors.cells;
     final won = magic ? _magic.solved : _neighbors.solved;
-    final labels = magic ? MagicMines.symbols : List.generate(9, (i) => '$i');
+    final labels = magic
+        ? MagicMines.symbols
+        : const ['0', '1', '2', '3', '4', '5', '6', '7', '8'];
     final colors = GamePlaySurface.boardOf(context);
     final rules = magic
         ? (L.t('diogenUiPuzzlesMineVariantsPlaceOneOfEachSymbol'))
@@ -101,7 +105,26 @@ class _MineVariantScreenState extends State<MineVariantScreen>
       ),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
-      toolbar: courseResult(context),
+      toolbar:
+          courseResult(context) ??
+          (!magic && !won
+              ? Builder(
+                  builder: (context) => Theme(
+                    data: AuroraFrame.of(context) ?? Theme.of(context),
+                    child: SudokuKeys(
+                      values: const [1, 2, 3, 4, 5, 6, 7, 8, 0],
+                      firstRowCount: 5,
+                      selectedValues: _selected < 0 ? const {} : {_selected},
+                      eraseSelected: _selected < 0,
+                      digitKey: sudokuDigitKeys('number-neighbors'),
+                      eraseKey: const ValueKey('number-neighbors-erase'),
+                      onDigit: (value) => setState(() => _selected = value),
+                      onErase: () => setState(() => _selected = -1),
+                      onPaint: (_) {},
+                    ),
+                  ),
+                )
+              : null),
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
@@ -137,13 +160,16 @@ class _MineVariantScreenState extends State<MineVariantScreen>
                   final value = cells[cell];
                   return Material(
                     color: clue == null
-                        ? colors.cell
+                        ? value >= 0
+                              ? colors.cellAlt
+                              : colors.cell
                         : Color.lerp(colors.cell, colors.highlight, .28),
                     shape: RoundedRectangleBorder(
                       side: BorderSide(color: colors.boardLine),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: InkWell(
+                      key: ValueKey('$courseId-cell-$cell'),
                       onTap: won || clue != null
                           ? null
                           : () => editCourseBoard(() {
@@ -170,23 +196,24 @@ class _MineVariantScreenState extends State<MineVariantScreen>
               ),
             ),
           ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            children: [
-              for (var i = 0; i < labels.length; i++)
+          if (magic)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  ChoiceChip(
+                    label: Text(labels[i]),
+                    selected: _selected == i,
+                    onSelected: (_) => setState(() => _selected = i),
+                  ),
                 ChoiceChip(
-                  label: Text(labels[i]),
-                  selected: _selected == i,
-                  onSelected: (_) => setState(() => _selected = i),
+                  label: Text(L.t('a11yErase')),
+                  selected: _selected == -1,
+                  onSelected: (_) => setState(() => _selected = -1),
                 ),
-              ChoiceChip(
-                label: Text(L.t('a11yErase')),
-                selected: _selected == -1,
-                onSelected: (_) => setState(() => _selected = -1),
-              ),
-            ],
-          ),
+              ],
+            ),
           if (won) Text(L.t('pentoSolved')),
         ],
       ),
