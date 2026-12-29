@@ -119,7 +119,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
     ready: _index != null,
     rule: L.t(_ruleKey),
     prepare: (level) => _start(level - 1),
-    nativeLesson: () => _triangleLesson(widget.mode),
+    nativeLesson: () => triangleCutLesson(widget.mode),
     game: _game(context),
   );
 
@@ -320,7 +320,7 @@ class _TriangleCutScreenState extends State<TriangleCutScreen> {
   }
 }
 
-NativeSpatialLesson _triangleLesson(TriangleCutMode mode) {
+NativeSpatialLesson triangleCutLesson(TriangleCutMode mode) {
   const arithmetic = (
     width: 3,
     height: 2,

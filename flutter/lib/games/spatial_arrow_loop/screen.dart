@@ -486,7 +486,9 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
           label: L.t('spatialArrowLoopPath'),
           value: '${_path.length}/${arrowLoopBoards[index].arrows.length}',
           widthSample: '88/88',
-          icon: Icons.route_outlined,
+          icon: _arrowPathClosed(arrowLoopBoards[index], _path)
+              ? Icons.task_alt
+              : Icons.route_outlined,
         ),
         HudItem(
           key: const ValueKey('arrow-loop-digit-counter'),
@@ -573,9 +575,7 @@ class _ArrowLoopScreenState extends State<ArrowLoopScreen> {
                     _EditorMode(
                       key: const ValueKey('arrow-loop-path-mode'),
                       label: L.t('spatialArrowLoopPath'),
-                      icon: closed
-                          ? Icons.check_circle_outline
-                          : Icons.route_outlined,
+                      icon: Icons.route_outlined,
                       selected: !_digitMode,
                       onSelected: _won
                           ? null

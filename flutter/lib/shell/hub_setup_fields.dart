@@ -190,11 +190,15 @@ Future<HubSetupField?> loadHubSetupField(String path, {SharedState? state}) asyn
           final puzzle = bank.byLevel(level);
           return Semantics(
             label: '${L.t(mode.titleKey)} · ${puzzle.playableCells}',
-            child: DotsBoard(
-              key: ValueKey('dots-preview-$level'),
-              level: puzzle,
-              game: DotsGame(puzzle),
-              fieldHeight: GameSetupPreview.height,
+            child: LayoutBuilder(
+              builder: (_, bounds) => DotsBoard(
+                key: ValueKey('dots-preview-$level'),
+                level: puzzle,
+                game: DotsGame(puzzle),
+                fieldHeight: bounds.hasBoundedHeight
+                    ? bounds.maxHeight
+                    : GameSetupPreview.height,
+              ),
             ),
           );
         },

@@ -1227,7 +1227,7 @@ class _DigitCutTiles extends CustomPainter {
       old.roles != roles;
 }
 
-NativeSpatialLesson _digitReassemblyLesson() {
+NativeSpatialLesson digitReassemblyLesson() {
   SpatialLessonFrame frame(
     String explanation,
     int width,
@@ -1360,7 +1360,7 @@ class _DigitReassemblyScreenState extends State<DigitReassemblyScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialDigitReassemblyRules'),
-    nativeLesson: _digitReassemblyLesson,
+    nativeLesson: digitReassemblyLesson,
     route: digitReassemblyRoute,
     prepare: (level) => _start(level - 1),
     game: _game(context),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
@@ -173,34 +174,24 @@ Widget _symmetryField(
           final picked = touched.contains(point);
           final close = active && path.firstOrNull == point;
           final focused = point == path.lastOrNull || close;
+          final size = unit *
+              (given ? .57 : picked ? .40 : active && path.isNotEmpty ? .24 : .14);
           return InkResponse(
             key: ValueKey('symmetry-point-$point'),
             onTap: active ? () => onTap(point) : null,
             child: Center(
               child: Container(
-                width:
-                    unit *
-                    (given || picked
-                        ? .40
-                        : active
-                        ? .26
-                        : .16),
-                height:
-                    unit *
-                    (given || picked
-                        ? .40
-                        : active
-                        ? .26
-                        : .16),
+                width: size,
+                height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: picked
                       ? colors.link
                       : given
                       ? colors.cell
-                      : active
+                      : active && path.isNotEmpty
                       ? colors.link
-                      : colors.boardLineStrong,
+                      : colors.muted,
                   border: focused || given
                       ? Border.all(
                           color: focused
@@ -208,7 +199,7 @@ Widget _symmetryField(
                               : picked
                               ? colors.cell
                               : colors.hint,
-                          width: focused ? 2 : 1.5,
+                          width: focused ? 2.8 : 2.3,
                         )
                       : null,
                 ),
@@ -396,30 +387,12 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
                     onTap: _won ? null : _tap,
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 5,
-                    runSpacing: 5,
-                    children: [
-                      for (final MapEntry(key: length, value: left)
-                          in remaining.entries)
-                        Container(
-                          key: ValueKey('symmetry-length-$length'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: left == 0 ? colors.cellAlt : colors.cell,
-                            border: Border.all(color: colors.boardLine),
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                          child: Text(
-                            '$length × $left',
-                            style: TextStyle(color: colors.onCell),
-                          ),
-                        ),
-                    ],
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: _SegmentInventory(remaining: remaining, colors: colors),
+                    ),
                   ),
                 ],
               ),
@@ -449,6 +422,49 @@ class _SymmetricLineScreenState extends State<SymmetricLineScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// These counts are a legend, not buttons for choosing the next segment.
+class _SegmentInventory extends StatelessWidget {
+  const _SegmentInventory({required this.remaining, required this.colors});
+
+  final Map<int, int> remaining;
+  final GameColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Table(
+      key: const ValueKey('symmetry-inventory'),
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      columnWidths: const {0: FlexColumnWidth(3)},
+      children: [
+        TableRow(
+          children: [
+            Text(L.t('lengthLabel'), style: style),
+            for (final length in remaining.keys)
+              Center(child: Text('$length', style: style)),
+          ],
+        ),
+        TableRow(
+          children: [
+            Text(L.t('hcLeft'), style: style),
+            for (final MapEntry(key: length, value: left) in remaining.entries)
+              Center(
+                key: ValueKey('symmetry-length-$length'),
+                child: Text(
+                  '$left',
+                  style: style?.copyWith(
+                    color: left == 0 ? colors.muted : colors.onCell,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

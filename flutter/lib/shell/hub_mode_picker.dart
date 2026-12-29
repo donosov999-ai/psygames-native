@@ -319,10 +319,13 @@ class _HubModePickerState extends State<HubModePicker> {
       () => _readProgress(option, last),
     );
     return FutureBuilder<_ModeLevelProgress>(
-      key: ValueKey(option.route),
       future: progress,
       builder: (context, snapshot) {
-        final data = snapshot.data;
+        // Keep the list's scroll position when switching modes. A FutureBuilder
+        // retains its old data while waiting; never show or start the old map.
+        final data = snapshot.connectionState == ConnectionState.done
+            ? snapshot.data
+            : null;
         final selectedLevel = _selectedLevels[option.route];
         final current = selectedLevel ?? data?.current ?? option.level ?? 1;
         final example = widget.examples[option.route];
@@ -357,16 +360,28 @@ class _HubModePickerState extends State<HubModePicker> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: ListView(
+                  key: const Key('hub-family-setup-scroll'),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: [
                     GameSetupPreview(
                       key: const Key('hub-mode-preview'),
                       art: example == null ? option.art : null,
+                      previewHeight: height < 540
+                          ? 108
+                          : GameSetupPreview.height,
                       fallback: IgnorePointer(
                         child: example ?? Icon(option.icon, size: 44),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    Text(
+                      option.name,
+                      key: const Key('hub-mode-active-label'),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     if (data != null)
                       LevelSetupTrail(
                         key: ValueKey('hub-family-trail-${option.route}'),

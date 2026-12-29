@@ -190,7 +190,7 @@ class GridCutField extends StatelessWidget {
   }
 }
 
-NativeSpatialLesson _gridCutLesson(GridCutMode mode) {
+NativeSpatialLesson gridCutLesson(GridCutMode mode) {
   const fewest = (
     width: 4,
     height: 3,
@@ -367,7 +367,7 @@ class _GridCutScreenState extends State<GridCutScreen> {
     rule: _rules,
     prepare: (level) => _start(level - 1),
     game: _game(context),
-    nativeLesson: () => _gridCutLesson(widget.mode),
+    nativeLesson: () => gridCutLesson(widget.mode),
   );
 
   GameShell _game(BuildContext context) {

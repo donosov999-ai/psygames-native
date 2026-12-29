@@ -1,5 +1,6 @@
 import '../../shell/hub_screen.dart';
 import '../cube_route/mode.dart';
+import '../cube_route/screen.dart' show markedCubeBoards, numberedCubeBoards;
 import '../dots_connect/level_bank.dart';
 import '../flip/switch_panel.dart';
 import '../navigator/cardinal_routes.dart';
@@ -8,9 +9,11 @@ import '../navigator/hex_routes.dart';
 import '../navigator/jump_sums.dart';
 import '../spatial_lab/hex_arrows.dart';
 import '../spatial_cuts/screen.dart';
+import '../spatial_cuts/grid_cuts.dart';
 import '../spatial_cuts/hex_reassembly.dart';
 import '../spatial_cuts/digit_reassembly.dart';
 import '../spatial_cuts/triangular_screen.dart';
+import '../spatial_cuts/triangular_cuts.dart';
 import '../spatial_lab/tile_variants.dart';
 import '../spatial_snakes/screen.dart';
 import '../spatial_hex_loops/screen.dart';
@@ -170,6 +173,13 @@ final spatialModeGroups = <HubModeGroup>[
     'puzzlesCube',
     _cubePickerRoutes,
     pickerProgression: _cubePickerRoutes,
+    previewAboveModes: true,
+    modeExamples: cubeModeExamples,
+    setupLevelLimits: {
+      classicCubeRoute: 20, // The picker resolves the authored Tatham ladder.
+      markedCubeRoute: markedCubeBoards.length,
+      numberedCubeRoute: numberedCubeBoards.length,
+    },
     art: const {
       markedCubeRoute: 'assets/game_icons/cube-route-dots.png',
       numberedCubeRoute: 'assets/game_icons/cube-route-numbers.png',
@@ -269,6 +279,17 @@ final spatialModeGroups = <HubModeGroup>[
       hexReassemblyRoute,
       digitReassemblyRoute,
     ],
+    previewAboveModes: true,
+    modeExamples: cutModeExamples,
+    setupLevelLimits: {
+      fewestCutsRoute: fewestCutBoards.length,
+      tenCutsRoute: tenCutBoards.length,
+      cornerCutsRoute: cornerCutBoards.length,
+      arithmeticCutsRoute: arithmeticTriangleBoards.length,
+      similarCutsRoute: similarTriangleBoards.length,
+      hexReassemblyRoute: hexReassemblyBoards.length,
+      digitReassemblyRoute: digitReassemblyBoards.length,
+    },
     nativeHomeRoutes: {
       fewestCutsRoute,
       tenCutsRoute,

@@ -161,6 +161,14 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         final mode = find.byKey(Key('hub-mode-$route'));
+        if (route == '/games/spatial-fewest-cuts') {
+          expect(find.text('Разрезание фигур'), findsOneWidget, reason: 'family header');
+          expect(
+            find.descendant(of: mode, matching: find.text('Равные части')),
+            findsOneWidget,
+            reason: 'the mode keeps the name shown in the game',
+          );
+        }
         await Scrollable.ensureVisible(tester.element(mode), alignment: .5);
         await tester.pumpAndSettle();
         final gear = find.byKey(Key('hub-mode-settings-$route'));
@@ -184,6 +192,23 @@ void main() {
         await tester.tap(mode.hitTestable());
         await tester.pumpAndSettle();
         expect(opened, expected, reason: 'selection alone must not open the game');
+        if (group.setupLevelLimits.containsKey(route)) {
+          final scroll = find.descendant(
+            of: find.byKey(const Key('hub-family-setup-scroll')),
+            matching: find.byType(Scrollable),
+          ).first;
+          tester.state<ScrollableState>(scroll).position.jumpTo(0);
+          await tester.pumpAndSettle();
+          final picker = tester.widget<GameModeList>(find.byType(GameModeList));
+          final selected = picker.options.singleWhere((mode) => mode.route == route);
+          expect(picker.selectedRoute, route);
+          expect(
+            tester.widget<Text>(find.byKey(const Key('hub-mode-active-label'))).data,
+            selected.name,
+          );
+          expect(find.byKey(Key('hub-family-trail-$route')), findsOneWidget);
+          expect(find.byKey(const Key('game-start-face')).hitTestable(), findsOneWidget);
+        }
         await tester.tap(find.byKey(const Key('hub-mode-play')));
         await tester.pumpAndSettle();
         if (group.opensSetupOnPlay(route) && group.setupLevelLimits.isEmpty) {
@@ -228,6 +253,23 @@ void main() {
     final artwork = options.map((o) => o.art).whereType<String>().toSet();
     expect(artwork, hasLength(3));
     expect(artwork.every((path) => File(path).existsSync()), isTrue);
+    for (final mode in options) {
+      final row = find.byKey(Key('hub-mode-${mode.route}'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row.hitTestable());
+      await tester.pumpAndSettle();
+      final label = tester.widget<Text>(
+        find.byKey(const Key('hub-mode-active-label')),
+      );
+      final trail = tester.widget<LevelSetupTrail>(
+        find.byKey(Key('hub-family-trail-${mode.route}')),
+      );
+      expect(label.data, mode.name);
+      expect(trail.current, mode.level);
+      expect(find.byKey(Key('hub-mode-field-${mode.route}')), findsOneWidget);
+      expect(find.byKey(const Key('game-start-face')).hitTestable(), findsOneWidget);
+    }
     expect(opened, isEmpty);
     expect(state.snapshot(), before);
   });
@@ -322,8 +364,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(row.hitTestable());
       await tester.pumpAndSettle();
-      final scroll = find.ancestor(
-        of: find.byKey(const Key('hub-mode-preview')),
+      final scroll = find.descendant(
+        of: find.byKey(const Key('hub-family-setup-scroll')),
         matching: find.byType(Scrollable),
       ).first;
       tester.state<ScrollableState>(scroll).position.jumpTo(0);

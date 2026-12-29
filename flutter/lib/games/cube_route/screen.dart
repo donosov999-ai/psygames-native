@@ -419,7 +419,7 @@ class _RouteDiePainter extends CustomPainter {
   bool shouldRepaint(_RouteDiePainter old) => old.colors != colors;
 }
 
-NativeSpatialLesson _cubeLesson(CubeRouteMode mode) {
+NativeSpatialLesson cubeRouteLesson(CubeRouteMode mode) {
   final dots = mode == CubeRouteMode.dots;
   const empty = (width: 3, height: 3, clues: '.........');
   final emptyPuzzle = CubeRoutePuzzle(mode, empty);
@@ -541,7 +541,7 @@ class _CubeRouteScreenState extends State<CubeRouteScreen> {
     rule: widget.mode.rules,
     prepare: (level) => _start(level - 1),
     game: _game(context),
-    nativeLesson: () => _cubeLesson(widget.mode),
+      nativeLesson: () => cubeRouteLesson(widget.mode),
   );
 
   GameShell _game(BuildContext context) {

@@ -2,9 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../cube_route/screen.dart';
 import '../puzzles/setup_preview.dart';
 import '../spatial_arrow_loop/screen.dart';
 import '../spatial_cuboid_snakes/screen.dart';
+import '../spatial_cuts/digit_reassembly.dart';
+import '../spatial_cuts/grid_cuts.dart';
+import '../spatial_cuts/hex_reassembly.dart';
+import '../spatial_cuts/screen.dart';
+import '../spatial_cuts/triangular_cuts.dart';
+import '../spatial_cuts/triangular_screen.dart';
 import '../spatial_hex_loops/screen.dart';
 import '../spatial_loop_editor/screen.dart';
 import '../spatial_prime_snakes/screen.dart';
@@ -60,6 +67,34 @@ final loopModeExamples = <String, Widget>{
     cubeNumberLoopRoute,
     () => loopEditorLesson(LoopEditorMode.cube),
   ),
+};
+
+final cubeModeExamples = <String, Widget>{
+  classicCubeRoute: _tatham('Cube', 'c4x4'),
+  for (final mode in CubeRouteMode.values)
+    mode.route: _example(mode.route, () => cubeRouteLesson(mode)),
+};
+
+final cutModeExamples = <String, Widget>{
+  fewestCutsRoute: _example(
+    fewestCutsRoute,
+    () => gridCutLesson(GridCutMode.fewest),
+  ),
+  tenCutsRoute: _example(tenCutsRoute, () => gridCutLesson(GridCutMode.ten)),
+  cornerCutsRoute: _example(
+    cornerCutsRoute,
+    () => gridCutLesson(GridCutMode.corners),
+  ),
+  arithmeticCutsRoute: _example(
+    arithmeticCutsRoute,
+    () => triangleCutLesson(TriangleCutMode.areas),
+  ),
+  similarCutsRoute: _example(
+    similarCutsRoute,
+    () => triangleCutLesson(TriangleCutMode.similar),
+  ),
+  hexReassemblyRoute: _example(hexReassemblyRoute, hexReassemblyLesson),
+  digitReassemblyRoute: _example(digitReassemblyRoute, digitReassemblyLesson),
 };
 
 Widget _example(String route, NativeSpatialLesson Function() lesson) =>

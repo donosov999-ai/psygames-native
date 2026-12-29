@@ -69,6 +69,18 @@ void main() {
       }
 
       await tap('arrow-loop-digit-mode');
+      final pathTab = find.byKey(const Key('arrow-loop-path-mode'));
+      final digitTab = find.byKey(const Key('arrow-loop-digit-mode'));
+      expect(t.widget<ChoiceChip>(find.descendant(
+        of: pathTab, matching: find.byType(ChoiceChip),
+      )).selected, isFalse);
+      expect(t.widget<ChoiceChip>(find.descendant(
+        of: digitTab, matching: find.byType(ChoiceChip),
+      )).selected, isTrue);
+      expect(find.descendant(of: pathTab, matching: find.byIcon(Icons.route_outlined)), findsOneWidget);
+      expect(t.widget<GameHud>(find.byType(GameHud)).items.singleWhere(
+        (item) => item.key == const ValueKey('arrow-loop-route-counter'),
+      ).icon, digitsFirst ? Icons.route_outlined : Icons.task_alt);
       for (final (cell, digit) in digits.indexed) {
         await tap('spatial-arrow-loop-$cell');
         if (cell == 2) {

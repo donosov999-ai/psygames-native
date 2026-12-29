@@ -515,6 +515,12 @@ Widget _hexLoopField(
   ValueChanged<int>? onTap,
 }) {
   final colors = GamePlaySurface.boardOf(context);
+  // In this mode the numbered hexes are not playable; give them a different
+  // surface and edge, without borrowing the color of the player's loop.
+  final printedClue = Color.alphaBlend(
+    colors.hint.withValues(alpha: .24),
+    colors.cellAlt,
+  );
   final grid = SpatialHexGrid(board.width, board.height, unit);
   final count = board.width * board.height;
   return SizedBox(
@@ -538,12 +544,12 @@ Widget _hexLoopField(
                         colors.cell,
                       )
                     : board.clues.containsKey(cell)
-                    ? colors.cellAlt
+                    ? (marked ? colors.cellAlt : printedClue)
                     : colors.cell,
                 edge: conflicts.contains(cell)
                     ? colors.wrong
                     : board.clues.containsKey(cell)
-                    ? colors.boardLineStrong
+                    ? (marked ? colors.boardLineStrong : colors.hint)
                     : colors.boardLine,
                 highlighted: conflicts.contains(cell),
                 onTap: onTap == null || board.clues.containsKey(cell)
@@ -586,7 +592,7 @@ Widget _hexLoopField(
                           ? colors.wrongFill
                           : marked
                           ? colors.cell
-                          : colors.cellAlt,
+                          : printedClue,
                       borderRadius: BorderRadius.circular(unit * .18),
                       border: marked
                           ? Border.all(

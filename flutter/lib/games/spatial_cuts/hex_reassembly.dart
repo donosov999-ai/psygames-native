@@ -334,7 +334,7 @@ Widget _hexPieceField(
   ),
 );
 
-NativeSpatialLesson _hexReassemblyLesson() {
+NativeSpatialLesson hexReassemblyLesson() {
   List<Offset> cut(double y) => [Offset(-_radius(y), y), Offset(_radius(y), y)];
   final stroke = cut(-.65);
   final pair = cutPolygon(regularHexagon, stroke)!;
@@ -491,7 +491,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
     ladder: _ladder,
     ready: _index != null,
     rule: L.t('spatialHexReassemblyRules'),
-    nativeLesson: _hexReassemblyLesson,
+    nativeLesson: hexReassemblyLesson,
     prepare: (level) => _start(level - 1),
     game: _game(context),
   );
