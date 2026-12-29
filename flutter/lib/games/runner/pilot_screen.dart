@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:practice_kit/practice_kit.dart' show Practices;
 
 import '../../shell/game_clock.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
+import '../../shell/game_shell.dart';
 import '../../shell/asset_json.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/l10n.dart';
@@ -139,8 +142,13 @@ import 'water_runner_hud.dart';
 import 'word_pairs_runner.dart';
 
 /// Зерно забега — 31 бит: миллисекунды целиком (больше 2³²) роняли четыре игры «Пространства».
-int runnerSeed() => DateTime.now().millisecondsSinceEpoch % 0x7fffffff; // wall-clock: зерно забега
-const runnerPilotEnabled = bool.fromEnvironment('PSYGAMES_RUNNER_PILOT', defaultValue: true);
+int runnerSeed() =>
+    DateTime.now().millisecondsSinceEpoch %
+    0x7fffffff; // wall-clock: зерно забега
+const runnerPilotEnabled = bool.fromEnvironment(
+  'PSYGAMES_RUNNER_PILOT',
+  defaultValue: true,
+);
 const vocabularyRunnerRoute = '/games/vocabulary-runner';
 const spaceRunnerRoute = '/games/space-runner';
 const sprintRunnerRoute = '/games/math-sprint-runner';
@@ -251,18 +259,22 @@ class RunnerPilotScreen extends StatefulWidget {
       waterPalette = const [],
       tubeMode = TubeRunnerMode.water;
 
-  factory RunnerPilotScreen.vocabulary({required GateLesson lesson, SharedState? state}) =>
-      RunnerPilotScreen.gates(
-        lesson: lesson,
-        theme: vocabularyRoadTheme,
-        title: L.t('runnerPilotWords'),
-        instructions: L.t('runnerPilotWordsDesc'),
-        sharedState: state,
-      );
+  factory RunnerPilotScreen.vocabulary({
+    required GateLesson lesson,
+    SharedState? state,
+  }) => RunnerPilotScreen.gates(
+    lesson: lesson,
+    theme: vocabularyRoadTheme,
+    title: L.t('runnerPilotWords'),
+    instructions: L.t('runnerPilotWordsDesc'),
+    sharedState: state,
+  );
 
   RunnerPilotScreen.visual({super.key, this.sharedState, String? seed})
     : boardRun = (() => VisualRunner(
-        seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
+        seed ??
+            DateTime.now().millisecondsSinceEpoch
+                .toString(), // wall-clock: зерно забега
       )),
       gates = null,
       flight = null,
@@ -274,8 +286,7 @@ class RunnerPilotScreen extends StatefulWidget {
       tubeMode = TubeRunnerMode.water;
 
   RunnerPilotScreen.digitSpan({super.key, this.sharedState, int? seed})
-    : boardRun = (() =>
-          DigitSpanRunner(seed ?? runnerSeed())),
+    : boardRun = (() => DigitSpanRunner(seed ?? runnerSeed())),
       gates = null,
       flight = null,
       roadTheme = digitRoadTheme,
@@ -301,8 +312,7 @@ class RunnerPilotScreen extends StatefulWidget {
        tubeMode = TubeRunnerMode.water;
 
   RunnerPilotScreen.flanker({super.key, this.sharedState, int? seed})
-    : boardRun = (() =>
-          FlankerRunner(seed ?? runnerSeed())),
+    : boardRun = (() => FlankerRunner(seed ?? runnerSeed())),
       gates = null,
       flight = null,
       roadTheme = flankerRoadTheme,
@@ -317,11 +327,8 @@ class RunnerPilotScreen extends StatefulWidget {
     this.sharedState,
     required WordPairsContent content,
     int? seed,
-  }) : boardRun = (() => WordPairsRunner(
-         content,
-         L.locale,
-         seed ?? runnerSeed(),
-       )),
+  }) : boardRun = (() =>
+           WordPairsRunner(content, L.locale, seed ?? runnerSeed())),
        gates = null,
        flight = null,
        roadTheme = wordPairsRoadTheme,
@@ -352,7 +359,9 @@ class RunnerPilotScreen extends StatefulWidget {
     int? seed,
   }) : boardRun = (() => ScholarsRunner(
          corpus,
-         seed ?? DateTime.now().millisecondsSinceEpoch % 100000, // wall-clock: зерно забега
+         seed ??
+             DateTime.now().millisecondsSinceEpoch %
+                 100000, // wall-clock: зерно забега
        )),
        gates = null,
        flight = null,
@@ -365,7 +374,9 @@ class RunnerPilotScreen extends StatefulWidget {
 
   RunnerPilotScreen.pattern({super.key, this.sharedState, String? seed})
     : boardRun = (() => PatternRunner(
-        seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
+        seed ??
+            DateTime.now().millisecondsSinceEpoch
+                .toString(), // wall-clock: зерно забега
       )),
       gates = null,
       flight = null,
@@ -406,8 +417,7 @@ class RunnerPilotScreen extends StatefulWidget {
        tubeMode = TubeRunnerMode.water;
 
   RunnerPilotScreen.schulte({super.key, this.sharedState, int? seed})
-    : boardRun = (() =>
-          SchulteRunner(seed ?? runnerSeed())),
+    : boardRun = (() => SchulteRunner(seed ?? runnerSeed())),
       gates = null,
       flight = null,
       roadTheme = schulteRoadTheme,
@@ -418,10 +428,7 @@ class RunnerPilotScreen extends StatefulWidget {
       tubeMode = TubeRunnerMode.water;
 
   RunnerPilotScreen.stroop({super.key, this.sharedState, int? seed})
-    : boardRun = (() => StroopRunner(
-        seed ?? runnerSeed(),
-        label: stroopWord,
-      )),
+    : boardRun = (() => StroopRunner(seed ?? runnerSeed(), label: stroopWord)),
       gates = null,
       flight = null,
       roadTheme = stroopRoadTheme,
@@ -522,7 +529,10 @@ class RunnerPilotScreen extends StatefulWidget {
     String? seed,
   }) => RunnerPilotScreen.flight(
     level: buildRotationFlight(
-      seed: seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
+      seed:
+          seed ??
+          DateTime.now().millisecondsSinceEpoch
+              .toString(), // wall-clock: зерно забега
     ),
     title: L.t('runnerRotationFlight'),
     instructions: L.t('runnerRotationFlightDesc'),
@@ -532,7 +542,9 @@ class RunnerPilotScreen extends StatefulWidget {
   factory RunnerPilotScreen.sprint({SharedState? state}) =>
       RunnerPilotScreen.gates(
         lesson: makeSprintRunner(
-          seed: DateTime.now().millisecondsSinceEpoch % 1000000, // wall-clock: зерно забега
+          seed:
+              DateTime.now().millisecondsSinceEpoch %
+              1000000, // wall-clock: зерно забега
         ),
         theme: sprintRoadTheme,
         title: L.t('runnerPilotSprint'),
@@ -559,6 +571,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final PilotRun _run;
   late final Ticker _ticker;
+  late final VoidCallback _removeHoldListener;
   RunnerMediaFeedback? _feedback;
   PhonemeRunnerAudio? _phonemeAudio;
   HearingRoadAudio? _hearingAudio;
@@ -593,6 +606,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     RunnerInputGate(:final inputUnlocked) => inputUnlocked,
     _ => true,
   };
+
   /// Свой счёт звёзд есть у шести игр; у остальных — доля верных ответов.
   int? get _ownStars => switch (_run) {
     HanoiRunner(:final stars) ||
@@ -690,11 +704,27 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
         if (_run.phase == RunnerPhase.paused) _silence();
       }
     });
+    _removeHoldListener = onGameHold((held) {
+      if (!_running) return;
+      if (held) {
+        _stopTicker();
+        if (_run case final SpaceRun flight) flight.firing = false;
+        _phonemeAudio?.stop();
+        _hearingAudio?.pause();
+        unawaited(_feedback?.suspend(true));
+      } else {
+        unawaited(_feedback?.suspend(false));
+        _phonemeAudio?.sync();
+        _hearingAudio?.resume();
+        if (!_ticker.isActive) _ticker.start();
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _removeHoldListener();
     _ticker.dispose();
     _badgeTimer?.cancel();
     unawaited(_feedback?.dispose());
@@ -762,6 +792,15 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     _silence();
   }
 
+  Future<void> _showRules() async {
+    final resumeClock = holdGame();
+    try {
+      await showGameRules(context, title: _title, ruleText: _instructions);
+    } finally {
+      resumeClock();
+    }
+  }
+
   Future<void> _editDraft(OpenResponseRunner run) async {
     if (!run.canEdit || _draftRoute != null) return;
     final route = DialogRoute<String>(
@@ -793,7 +832,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (!_running) return KeyEventResult.ignored;
+    if (!_running || isGameHeld()) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final left = key == LogicalKeyboardKey.arrowLeft;
     final right = key == LogicalKeyboardKey.arrowRight;
@@ -1050,7 +1089,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
               style: TextStyle(color: ink),
             ),
           if (_run case final SpaceRun flight) ...[
-            const Icon(Icons.star_rounded, color: Color(0xffffc876), size: 17),
+            Icon(
+              Icons.star_rounded,
+              color: GamePlaySurface.boardOf(context).reward,
+              size: 17,
+            ),
             Text(
               ' ${flight.points}',
               key: const Key('orbit-points'),
@@ -1060,13 +1103,6 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
             Icon(Icons.shield_outlined, color: ink, size: 18),
             Text(' ${flight.shields}', style: TextStyle(color: ink)),
           ],
-          if (_running)
-            IconButton(
-              tooltip: L.t('teachPause'),
-              color: ink,
-              onPressed: _pause,
-              icon: const Icon(Icons.pause_rounded),
-            ),
         ],
       ),
       if (_run case final LanePilotRun gates) ...[
@@ -1422,7 +1458,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                               Icons.change_history_rounded,
                           },
                           key: ValueKey('orbit-glyph-${station.prompt.name}'),
-                          color: const Color(0xffffc876),
+                          color: GamePlaySurface.boardOf(context).reward,
                           size: 28,
                         ),
                       ],
@@ -1808,9 +1844,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
       RectangleAreaRoad() when choice == SudokuCellRoad.erase => L.t(
         'runnerRectangleClear',
       ),
-      SudokuCellRoad() when choice == SudokuCellRoad.erase => L.t(
-        'a11yErase',
-      ),
+      SudokuCellRoad() when choice == SudokuCellRoad.erase => L.t('a11yErase'),
       TentsAreaRoad() when choice == '⛺' => L.t('runnerTentsTent'),
       TentsAreaRoad() when choice == '▧' => L.t('puzzleSecondGrass'),
       RectangleAreaRoad() when choice == '▭' => L.t('runnerRectangleDraw'),
@@ -1912,10 +1946,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   }
 
   Widget _panel() {
+    final colors = Theme.of(context).colorScheme;
     final phase = _run.phase;
     final ended = phase == RunnerPhase.passed || phase == RunnerPhase.missed;
     final title = _error
-        ? L.t('runnerPilotGpuUnavailable')
+        ? _title
         : switch (phase) {
             RunnerPhase.paused => L.t('teachPause'),
             RunnerPhase.passed => L.t('runnerPilotPassed'),
@@ -1928,14 +1963,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Card(
-            color: _flight ? const Color(0xff151b38) : const Color(0xfffff4df),
+            color: colors.surface,
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: DefaultTextStyle(
-                style: TextStyle(
-                  fontSize: 15,
-                  color: _flight ? Colors.white : const Color(0xff183a40),
-                ),
+                style: TextStyle(fontSize: 15, color: colors.onSurface),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1947,6 +1979,10 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (_error) ...[
+                      const SizedBox(height: 10),
+                      Text(L.t('runnerPilotGpuUnavailable'), textAlign: TextAlign.center),
+                    ],
                     if (!_error) ...[
                       const SizedBox(height: 10),
                       if (phase == RunnerPhase.ready)
@@ -2114,7 +2150,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                         ),
                         SubmarinesRoadHud(
                           run: sea,
-                          ink: const Color(0xff183a40),
+                          ink: colors.onSurface,
                         ),
                       ],
                       if (_run case FindMoveRoad(:final source) when ended)
@@ -2286,111 +2322,122 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     final backdrop = _flight
         ? const Color(0xff090c24)
         : const Color(0xff263c44);
-    return Focus(
-      focusNode: _focus,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      onFocusChange: (hasFocus) {
-        if (!hasFocus && _run is SpaceRun) _run.firing = false;
-      },
-      child: Scaffold(
-        backgroundColor: backdrop,
-        appBar: AppBar(
-          title: Text(_title),
-          backgroundColor: backdrop,
-          foregroundColor: Colors.white,
-          // Тема приложения красит заголовок и стрелку тёмным: на тёмной шапке их не видно.
-          titleTextStyle: Theme.of(
-            context,
-          ).appBarTheme.titleTextStyle?.copyWith(color: Colors.white),
-          iconTheme: const IconThemeData(color: Colors.white),
-          automaticallyImplyLeading: false,
-          leading: Navigator.canPop(context)
-              ? IconButton(
-                  tooltip: L.t('back'),
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back),
-                )
-              : null,
-          actions: [
-            if (RunnerResultScope.of(context)?.onLevels case final levels?)
-              IconButton(
+    final levels = RunnerResultScope.of(context)?.onLevels;
+    return GameRuleText(
+      text: _instructions,
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        onFocusChange: (hasFocus) {
+          if (!hasFocus && _run is SpaceRun) _run.firing = false;
+        },
+        child: GameShell(
+          title: _title,
+          fieldOnly: true,
+          fieldOnlyPauseBottom: true,
+          levelMap: false,
+          onRules: _showRules,
+          pauseActions: [
+            if (_ready && !_error)
+              PauseAction(
+                label: L.t('restart'),
+                icon: Icons.refresh,
+                onPressed: () {
+                  _stopTicker();
+                  _run.restart();
+                  _feedback?.reset();
+                  _frameCues = const [];
+                  _badgeTimer?.cancel();
+                  _badge = null;
+                  _begin();
+                },
+              ),
+            if (levels != null)
+              PauseAction(
                 key: const Key('runner-pilot-levels'),
-                color: Colors.white,
-                tooltip: L.t('modeLevels'),
+                label: L.t('levelMap'),
+                icon: Icons.grid_view_rounded,
+                group: 'levels',
                 onPressed: () {
                   if (_running) _pause();
                   levels();
                 },
-                icon: const Icon(Icons.grid_view_rounded),
               ),
           ],
-        ),
-        body: LayoutBuilder(
-          builder: (context, bounds) => Stack(
-            fit: StackFit.expand,
-            children: [
-              RepaintBoundary(child: _scene()),
-              if (_run case EyePracticeRunner(palming: true) when _running)
-                const Positioned.fill(
-                  child: ColoredBox(color: Color(0xee0d1517)),
+          field: (_, _) => LayoutBuilder(
+            builder: (context, bounds) => Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(
+                  color: backdrop,
+                  child: RepaintBoundary(child: _scene()),
                 ),
-              _steering(bounds),
-              if (!_error && _ready)
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  top: 6,
-                  child: Material(
-                    color: backdrop.withValues(alpha: .93),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      child: _strip(Colors.white),
-                    ),
+                if (_run case EyePracticeRunner(palming: true) when _running)
+                  const Positioned.fill(
+                    child: ColoredBox(color: Color(0xee0d1517)),
                   ),
-                ),
-              if (_running)
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 6,
-                  child: SafeArea(
-                    top: false,
-                    child: switch (_run) {
-                      final ScaleRunner scale => ScaleRunnerControls(
-                        scale,
-                        onAim: (fraction) =>
-                            setState(() => scale.aim(fraction)),
-                        onDepart: () => setState(scale.depart),
-                      ),
-                      final LanePilotRun gates
-                          when gates.question != null && _inputReady =>
-                        _controls(gates, gates.question!),
-                      final SpaceRun flight when !flight.level.autoFire =>
-                        _fireControl(flight),
-                      _ => const SizedBox.shrink(),
-                    },
-                  ),
-                ),
-              if (_ready && _running)
-                if (_badge case final visible?)
+                _steering(bounds),
+                if (!_error && _ready)
                   Positioned(
-                    left: 15,
-                    right: 15,
-                    bottom: _flight ? 58 : 92,
-                    child: Center(
-                      child: RunnerCueBadge(
-                        key: ValueKey('runner-cue-${visible.kind.name}'),
-                        cue: visible,
+                    left: 10,
+                    right: 10,
+                    top: 6,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Material(
+                        color: backdrop.withValues(alpha: .93),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          child: _strip(Colors.white),
+                        ),
                       ),
                     ),
                   ),
-              if (!_running || _error) _panel(),
-            ],
+                if (_running)
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: GameShell.fieldOnlyPauseClear,
+                    child: SafeArea(
+                      top: false,
+                      child: switch (_run) {
+                        final ScaleRunner scale => ScaleRunnerControls(
+                          scale,
+                          onAim: (fraction) =>
+                              setState(() => scale.aim(fraction)),
+                          onDepart: () => setState(scale.depart),
+                        ),
+                        final LanePilotRun gates
+                            when gates.question != null && _inputReady =>
+                          _controls(gates, gates.question!),
+                        final SpaceRun flight when !flight.level.autoFire =>
+                          _fireControl(flight),
+                        _ => const SizedBox.shrink(),
+                      },
+                    ),
+                  ),
+                if (_ready && _running)
+                  if (_badge case final visible?)
+                    Positioned(
+                      left: 15,
+                      right: 15,
+                      bottom:
+                          GameShell.fieldOnlyPauseClear + (_flight ? 52 : 86),
+                      child: Center(
+                        child: RunnerCueBadge(
+                          key: ValueKey('runner-cue-${visible.kind.name}'),
+                          cue: visible,
+                        ),
+                      ),
+                    ),
+                if (!_running || _error) _panel(),
+              ],
+            ),
           ),
         ),
       ),
@@ -2412,7 +2459,8 @@ class _VocabularyRunnerEntryState extends State<VocabularyRunnerEntry> {
 
   Future<GateLesson> _load() async => vocabularyLesson(
     [
-      for (final e in await loadJsonAsset('assets/vocab/translation-vocab.json') as List)
+      for (final e
+          in await loadJsonAsset('assets/vocab/translation-vocab.json') as List)
         (e as Map).map((key, value) => MapEntry('$key', '$value')),
     ],
     L.locale,
@@ -2423,10 +2471,15 @@ class _VocabularyRunnerEntryState extends State<VocabularyRunnerEntry> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _lesson,
     builder: (_, snapshot) => switch (snapshot.data) {
-      final lesson? => RunnerPilotScreen.vocabulary(lesson: lesson, state: widget.state),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerPilotWords'))),
-        body: Center(
+      final lesson? => RunnerPilotScreen.vocabulary(
+        lesson: lesson,
+        state: widget.state,
+      ),
+      _ => GameShell(
+        title: L.t('runnerPilotWords'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerLexicalUnavailable'))
               : const CircularProgressIndicator(),
@@ -2447,7 +2500,9 @@ class SemanticRunnerEntry extends StatefulWidget {
 
 class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
   late final _rounds = SemanticRunner.loadRounds(
-    widget.seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
+    widget.seed ??
+        DateTime.now().millisecondsSinceEpoch
+            .toString(), // wall-clock: зерно забега
   );
 
   @override
@@ -2458,9 +2513,11 @@ class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
         rounds: rounds,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerSemantic'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerSemantic'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerLexicalUnavailable'))
               : const CircularProgressIndicator(),
@@ -2518,9 +2575,7 @@ class FollowupRunnerEntry extends StatefulWidget {
 }
 
 class _FollowupRunnerEntryState extends State<FollowupRunnerEntry> {
-  late final _run = widget.kind.load(
-    widget.seed ?? runnerSeed(),
-  );
+  late final _run = widget.kind.load(widget.seed ?? runnerSeed());
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -2531,9 +2586,11 @@ class _FollowupRunnerEntryState extends State<FollowupRunnerEntry> {
         kind: widget.kind,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t(widget.kind.titleKey))),
-        body: Center(
+      _ => GameShell(
+        title: L.t(widget.kind.titleKey),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.hasError
               ? Text(L.t('runnerCognitiveUnavailable'))
               : const CircularProgressIndicator(),
@@ -2558,9 +2615,11 @@ class _CognitiveRunnerEntryState extends State<CognitiveRunnerEntry> {
         kind: widget.kind,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t(widget.kind.titleKey))),
-        body: Center(
+      _ => GameShell(
+        title: L.t(widget.kind.titleKey),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.hasError
               ? Text(L.t('runnerCognitiveUnavailable'))
               : const CircularProgressIndicator(),
@@ -2586,9 +2645,11 @@ class _NativeBoardRunnerEntryState extends State<NativeBoardRunnerEntry> {
         run: run,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t(widget.kind.titleKey))),
-        body: Center(
+      _ => GameShell(
+        title: L.t(widget.kind.titleKey),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.hasError
               ? Text(L.t('runnerNativeBoardUnavailable'))
               : const CircularProgressIndicator(),
@@ -2614,9 +2675,11 @@ class _SokobanRunnerEntryState extends State<SokobanRunnerEntry> {
         run: run,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerSokoban'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerSokoban'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerSokobanUnavailable'))
               : const CircularProgressIndicator(),
@@ -2637,7 +2700,9 @@ class LexicalRunnerEntry extends StatefulWidget {
 
 class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
   late final _trials = LexicalRunner.loadTrials(
-    widget.seed ?? DateTime.now().millisecondsSinceEpoch.toString(), // wall-clock: зерно забега
+    widget.seed ??
+        DateTime.now().millisecondsSinceEpoch
+            .toString(), // wall-clock: зерно забега
   );
 
   @override
@@ -2648,9 +2713,11 @@ class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
         trials: trials,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerLexical'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerLexical'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerLexicalUnavailable'))
               : const CircularProgressIndicator(),
@@ -2682,9 +2749,11 @@ class _ScholarsRunnerEntryState extends State<ScholarsRunnerEntry> {
         seed: widget.seed,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerScholars'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerScholars'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerScholarsUnavailable'))
               : const CircularProgressIndicator(),
@@ -2714,9 +2783,11 @@ class _BreathRunnerEntryState extends State<BreathRunnerEntry> {
         practices: practices,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerBreath'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerBreath'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerBreathUnavailable'))
               : const CircularProgressIndicator(),
@@ -2748,9 +2819,11 @@ class _WordPairsRunnerEntryState extends State<WordPairsRunnerEntry> {
         seed: widget.seed,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerWordPairs'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerWordPairs'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerWordPairsUnavailable'))
               : const CircularProgressIndicator(),
@@ -2778,9 +2851,7 @@ class PhonemeRunnerEntry extends StatefulWidget {
 class _PhonemeRunnerEntryState extends State<PhonemeRunnerEntry> {
   late final _load = _loadData();
   Future<({RunnerPhonemeBank bank, VoiceLayer voice})> _loadData() async => (
-    bank: await RunnerPhonemeBank.load(
-      widget.seed ?? runnerSeed(),
-    ),
+    bank: await RunnerPhonemeBank.load(widget.seed ?? runnerSeed()),
     voice: widget.voice ?? await AudioHost.voice(widget.state),
   );
 
@@ -2793,9 +2864,11 @@ class _PhonemeRunnerEntryState extends State<PhonemeRunnerEntry> {
         voice: data.voice,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerPhoneme'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerPhoneme'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPhonemeUnavailable'))
               : const CircularProgressIndicator(),
@@ -2827,9 +2900,11 @@ class _SudokuRunnerEntryState extends State<SudokuRunnerEntry> {
         board: board,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerPilotSudoku'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerPilotSudoku'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPilotSudokuUnavailable'))
               : const CircularProgressIndicator(),
@@ -2858,9 +2933,11 @@ class _GoodsRunnerEntryState extends State<GoodsRunnerEntry> {
         level: level,
         sharedState: widget.state,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(L.t('runnerPilotGoods'))),
-        body: Center(
+      _ => GameShell(
+        title: L.t('runnerPilotGoods'),
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPilotGoodsUnavailable'))
               : const CircularProgressIndicator(),
@@ -2896,9 +2973,11 @@ class _WaterRunnerEntryState extends State<WaterRunnerEntry> {
         sharedState: widget.state,
         tubeMode: widget.mode,
       ),
-      _ => Scaffold(
-        appBar: AppBar(title: Text(widget.mode.title)),
-        body: Center(
+      _ => GameShell(
+        title: widget.mode.title,
+        allowPause: false,
+        levelMap: false,
+        field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPilotWaterUnavailable'))
               : const CircularProgressIndicator(),

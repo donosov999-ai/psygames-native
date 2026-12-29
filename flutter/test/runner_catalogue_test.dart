@@ -126,11 +126,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: RunnerJourneyScreen(state: state, hub: hub)));
     await tester.pump();
     expect(find.text(L.t(entries[1].titleKey)), findsWidgets);
+    await tester.tap(find.byKey(const Key('field-only-pause')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('runner-pilot-levels')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
-    await tester.tap(find.byKey(const ValueKey('runner-level-1')));
+    expect(find.byKey(const Key('runner-level-path')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('level-node-1')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(L.t(entries.first.titleKey)), findsWidgets);

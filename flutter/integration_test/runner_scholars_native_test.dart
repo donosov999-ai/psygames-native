@@ -33,10 +33,10 @@ void main() {
         tester.widget<OutlinedButton>(key('runner-pilot-lane-0')).onPressed,
         isNull,
       );
-      await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-      await until(tester, key('runner-pilot-start').hitTestable());
+      await tester.tap(key('field-only-pause'));
+      await until(tester, key('pause-resume').hitTestable());
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(key('runner-pilot-start').hitTestable());
+      await tester.tap(key('pause-resume').hitTestable());
       await until(tester, find.text(L.t('runnerScholarsTimeout')), seconds: 30);
       for (var i = 1; i < run.deck.length; i++) {
         await until(tester, _position(i));

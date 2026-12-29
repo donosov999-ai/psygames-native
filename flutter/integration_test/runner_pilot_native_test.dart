@@ -202,8 +202,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-    await until(tester, find.text(L.t('runnerPilotResume')));
+    await tester.tap(key('field-only-pause'));
+    await until(tester, key('pause-resume'));
     expect(tester.takeException(), isNull);
   });
 
@@ -232,11 +232,11 @@ void main() {
       await tester.tap(key('runner-pilot-lane-0'));
       await until(tester, find.text('✓ Apple'));
       expect(find.text('Книга'), findsOneWidget);
-      await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-      await until(tester, find.text(L.t('runnerPilotResume')));
-      expect(find.text('1/3'), findsOneWidget);
-      await tester.tap(key('runner-pilot-start').hitTestable());
+      await tester.tap(key('field-only-pause'));
+      await until(tester, key('pause-resume').hitTestable());
+      await tester.tap(key('pause-resume').hitTestable());
       await until(tester, key('runner-pilot-lane-1'));
+      expect(find.text('1/3'), findsOneWidget);
       await tester.tap(key('runner-pilot-lane-1'));
       await until(tester, find.text('✓ Book'));
       expect(find.text('Окно'), findsOneWidget);
@@ -245,7 +245,7 @@ void main() {
       expect(find.text('3/3'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byTooltip(L.t('back')));
+      await tester.tap(key('runner-pilot-back').hitTestable());
       await until(tester, key('preview-flight').hitTestable());
       await tester.tap(key('preview-flight'));
       await until(tester, key('runner-flight-3d'));
@@ -293,10 +293,10 @@ void main() {
       await until(tester, key('orbit-glyph-triangle'));
       expect(tester.widget<Text>(key('orbit-gate-score')).data, '2/3');
       expect(played, containsAll([GameSound.correct, GameSound.transfer]));
-      await tester.tap(find.byTooltip(L.t('runnerPilotPause')));
-      await until(tester, find.text(L.t('runnerPilotResume')));
+      await tester.tap(key('field-only-pause'));
+      await until(tester, key('pause-resume'));
 
-      await tester.tap(find.byTooltip(L.t('back')));
+      await tester.tap(key('pause-leave').hitTestable());
       await until(tester, key('preview-sprint').hitTestable());
       await tester.tap(key('preview-sprint').hitTestable());
       await until(tester, key('runner-pilot-start').hitTestable());

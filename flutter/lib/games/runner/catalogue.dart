@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart' show HubCard;
 import '../../shell/l10n.dart';
+import '../../shell/level_map.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'cognitive_runner_kind.dart';
@@ -170,38 +171,19 @@ class _RunnerJourneyScreenState extends State<RunnerJourneyScreen> {
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            alignment: WrapAlignment.center,
-            children: [
+          child: LevelSetupTrail(
+            key: const Key('runner-level-path'),
+            current: _index + 1,
+            best: _entries.length,
+            last: _entries.length,
+            // All runner scenarios were selectable before the chrome change.
+            isUnlocked: (_) => true,
+            allowPickCurrent: true,
+            stars: {
               for (final (i, entry) in _entries.indexed)
-                Tooltip(
-                  message: entry.shortTitle,
-                  child: InkWell(
-                    key: ValueKey('runner-level-${i + 1}'),
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => Navigator.pop(context, i),
-                    child: Ink(
-                      width: 72,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: i == _index
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : Theme.of(context).colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('${i + 1}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                          RunnerStars(runnerStarsOf(widget.state, entry), size: 16),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+                i + 1: runnerStarsOf(widget.state, entry),
+            },
+            onPick: (level) => Navigator.pop(context, level - 1),
           ),
         ),
       ),
