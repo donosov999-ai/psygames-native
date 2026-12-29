@@ -7,8 +7,10 @@ import 'package:practice_kit/practice_kit.dart' show Practices;
 
 import '../../shell/game_clock.dart';
 import '../../shell/game_play_surface.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/level_result.dart';
 import '../../shell/asset_json.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/l10n.dart';
@@ -28,6 +30,7 @@ import '../semantic_sort/screen.dart' show semanticCategoryName;
 import '../sort_tubes/board.dart' show PieceColor;
 import '../sort_tubes/level_bank.dart';
 import '../sort_tubes/model.dart' show TubeLevel, TubeLevelSet;
+import '../spatial_hub/spatial_hud.dart';
 import '../stroop/model.dart' show stroopLabelColor;
 import '../stroop/screen.dart' show stroopWord;
 import '../sudoku/levels.dart';
@@ -273,7 +276,8 @@ class RunnerPilotScreen extends StatefulWidget {
   RunnerPilotScreen.visual({super.key, this.sharedState, String? seed})
     : boardRun = (() => VisualRunner(
         seed ??
-            DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
+            DateTime.now()
+                .millisecondsSinceEpoch // wall-clock: зерно забега
                 .toString(), // wall-clock: зерно забега
       )),
       gates = null,
@@ -375,7 +379,8 @@ class RunnerPilotScreen extends StatefulWidget {
   RunnerPilotScreen.pattern({super.key, this.sharedState, String? seed})
     : boardRun = (() => PatternRunner(
         seed ??
-            DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
+            DateTime.now()
+                .millisecondsSinceEpoch // wall-clock: зерно забега
                 .toString(), // wall-clock: зерно забега
       )),
       gates = null,
@@ -531,7 +536,8 @@ class RunnerPilotScreen extends StatefulWidget {
     level: buildRotationFlight(
       seed:
           seed ??
-          DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
+          DateTime.now()
+              .millisecondsSinceEpoch // wall-clock: зерно забега
               .toString(), // wall-clock: зерно забега
     ),
     title: L.t('runnerRotationFlight'),
@@ -539,19 +545,20 @@ class RunnerPilotScreen extends StatefulWidget {
     sharedState: state,
   );
 
-  factory RunnerPilotScreen.sprint({SharedState? state}) =>
-      RunnerPilotScreen.gates(
-        lesson: makeSprintRunner(
-          seed:
-              DateTime.now().millisecondsSinceEpoch % // wall-clock: зерно забега
-              1000000, // wall-clock: зерно забега
-        ),
-        theme: sprintRoadTheme,
-        title: L.t('runnerPilotSprint'),
-        instructions: L.t('runnerPilotSprintDesc'),
-        hub: RunnerHub.counting,
-        sharedState: state,
-      );
+  factory RunnerPilotScreen.sprint({
+    SharedState? state,
+  }) => RunnerPilotScreen.gates(
+    lesson: makeSprintRunner(
+      seed:
+          DateTime.now().millisecondsSinceEpoch % // wall-clock: зерно забега
+          1000000, // wall-clock: зерно забега
+    ),
+    theme: sprintRoadTheme,
+    title: L.t('runnerPilotSprint'),
+    instructions: L.t('runnerPilotSprintDesc'),
+    hub: RunnerHub.counting,
+    sharedState: state,
+  );
 
   final GateLesson? gates;
   final RunnerRoadTheme? roadTheme;
@@ -583,6 +590,8 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   late bool _error;
   final _focus = FocusNode(debugLabel: 'Runner pilot controls');
   DialogRoute<String>? _draftRoute;
+  int _attempt = 0;
+  bool _outcomeReady = false;
 
   bool get _flight => widget.flight != null;
   bool get _running => _run.phase == RunnerPhase.running;
@@ -698,7 +707,10 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
       _hearingAudio?.sync();
       if (!_running) {
         _stopTicker();
-        RunnerResultScope.report(context, _run, stars: _earnedStars);
+        if (_run.phase == RunnerPhase.passed ||
+            _run.phase == RunnerPhase.missed) {
+          unawaited(_finish(_attempt));
+        }
         _dismissDraft();
         _hearingAudio?.stop();
         if (_run.phase == RunnerPhase.paused) _silence();
@@ -719,6 +731,19 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
         if (!_ticker.isActive) _ticker.start();
       }
     });
+  }
+
+  Future<void> _finish(int attempt) async {
+    try {
+      await RunnerResultScope.report(context, _run, stars: _earnedStars);
+    } catch (error) {
+      // A storage error must not leave the game stuck or show saved stars.
+      debugPrint('[Runner] Could not record result (${error.runtimeType})');
+    } finally {
+      if (mounted && _attempt == attempt) {
+        setState(() => _outcomeReady = true);
+      }
+    }
   }
 
   @override
@@ -768,11 +793,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     setState(() {
       if (_run.phase == RunnerPhase.passed ||
           _run.phase == RunnerPhase.missed) {
-        _run.restart();
-        _feedback?.reset();
-        _frameCues = const [];
-        _badgeTimer?.cancel();
-        _badge = null;
+        _restartRound();
       }
       _run.resume();
     });
@@ -781,6 +802,17 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     _phonemeAudio?.sync();
     _hearingAudio?.resume();
     if (_running && !_ticker.isActive) _ticker.start();
+  }
+
+  void _restartRound() {
+    _attempt++;
+    _outcomeReady = false;
+    RunnerResultScope.of(context)?.ladder?.startIndependentAttempt();
+    _run.restart();
+    _feedback?.reset();
+    _frameCues = const [];
+    _badgeTimer?.cancel();
+    _badge = null;
   }
 
   void _pause() {
@@ -1945,367 +1977,385 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     );
   }
 
-  Widget _panel() {
-    final colors = Theme.of(context).colorScheme;
+  Widget _outcome() {
+    if (!_outcomeReady) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final phase = _run.phase;
-    final ended = phase == RunnerPhase.passed || phase == RunnerPhase.missed;
-    final title = _error
-        ? _title
-        : switch (phase) {
-            RunnerPhase.paused => L.t('teachPause'),
-            RunnerPhase.passed => L.t('runnerPilotPassed'),
-            RunnerPhase.missed => L.t('runnerPilotMissed'),
-            _ => _title,
-          };
+    final passed = phase == RunnerPhase.passed;
+    final scope = RunnerResultScope.of(context);
+    final ledger = scope?.ladder;
+    final played = scope?.playedLevel ?? 1;
+    final saved = ledger?.lastSavedWin;
+    final personal = !GamePreset.isWarmup && !GamePreset.isTransit;
+    final status = L.t(passed ? 'runnerPilotPassed' : 'runnerPilotMissed');
+    final score =
+        '${L.t('score')}: ${_run is SpaceRun ? _run.points : _scoreText}';
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_run case final StoryRecallRoad story)
+          Text(
+            '${L.t('runnerStoryImmediate')}: ${story.immediate}/${story.details} · '
+            '${L.t('runnerStoryDelayed')}: ${story.delayed}/${story.details}',
+            key: const Key('runner-story-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final SpanRecallRoad span) _spanResult(span),
+        if (_run case final TargetsRoad game)
+          Text(
+            L.f('runnerTargetsResults', {
+              'h': '${game.hits}',
+              'b': '${game.bypasses}',
+              'w': '${game.commissions}',
+              'm': '${game.omissions}',
+              's': '${game.sourceScore}',
+            }),
+            key: const Key('runner-targets-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final MnemoOrderRoad game)
+          Text(
+            L.f('runnerMnemoResults', {
+              'e': '${game.errors}',
+              't': '${game.sourceSeconds}',
+              'p': '${game.penaltySeconds}',
+              's': '${game.sourceScore}',
+            }),
+            key: const Key('runner-mnemo-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final ListeningSpanRoad span)
+          Text(
+            L.f('runnerListeningSpanResult', {
+              'r': '${span.wonRounds}/${span.possible}',
+              'e': '${span.errors}',
+              's': '${span.sourceScore}',
+            }),
+            key: const Key('runner-listening-span-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final PicturePairsRoad pairs)
+          Text(
+            L.f('runnerPairsResult', {
+              'm': '${pairs.moves}',
+              'e': '${pairs.errors}',
+              's': '${pairs.sourceScore}',
+            }),
+            key: const Key('runner-pairs-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final PhonemicFluencyRoad fluency)
+          Text(
+            L.f('runnerFluencyResult', {
+              'a': '${fluency.summary.firstHalf}',
+              'b': '${fluency.summary.secondHalf}',
+              'r': '${fluency.summary.repetitions}',
+            }),
+            key: const Key('runner-fluency-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final DictationRoad dictation)
+          Text(
+            L.f('runnerDictationResult', {
+              'a': '${dictation.metrics.accuracy}',
+              'n': '${dictation.typos}',
+            }),
+            key: const Key('runner-dictation-result'),
+          ),
+        if (_run case HearingChoiceRoad(:final feedback?))
+          Text(feedback, key: const Key('runner-hearing-final-recap')),
+        if (phase == RunnerPhase.passed)
+          if (_run case final HanoiRunner hanoi)
+            Text(
+              '${L.t('runnerHanoiMoves')} ${hanoi.moves} · '
+              '${'★' * hanoi.stars} · ${hanoi.points}',
+              key: const Key('runner-hanoi-result'),
+            ),
+        if (phase == RunnerPhase.passed)
+          if (_run is SliceSortRoad || _run is CakePlaceRoad)
+            Text(
+              L.f('runnerCulinaryResult', switch (_run) {
+                SliceSortRoad(:final moves, :final stars) ||
+                CakePlaceRoad(
+                  :final moves,
+                  :final stars,
+                ) => {'m': '$moves', 's': '★' * stars},
+                _ => const {},
+              }),
+              key: const Key('runner-culinary-result'),
+            ),
+        if (_run case ObjectTrackerRoad(:final metrics?))
+          Text(
+            L.f(
+              phase == RunnerPhase.passed ? 'trkResultWin' : 'trkResultFail',
+              {
+                'hits': '${metrics.hits}',
+                'total': '${metrics.hits + metrics.misses}',
+                'extra': '${metrics.falseSelections}',
+              },
+            ),
+            key: const Key('runner-tracker-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case MonsterTraitRoad(:final grade?))
+          Text(
+            L.f('runnerTraitsResult', {
+              'm': '${grade.missed.length}',
+              'e': '${grade.extras.length}',
+            }),
+            key: const Key('runner-traits-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final HiddenCharacterRoad hidden)
+          Text(
+            L.f('runnerHiddenCharacterResult', {
+              's': '${hidden.stars}',
+              'q': '${hidden.deal.asked.length}',
+              'e': '${hidden.deal.mistakes}',
+              'a': HiddenCharacterRoad.suspectName(hidden.deal.target),
+            }),
+            key: const Key('runner-hidden-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final ProofreadingRoad proof)
+          Text(
+            L.f('runnerProofreadingResult', {
+              'h': '${proof.score}',
+              'n': '${proof.possible}',
+              'm': '${proof.source.omissionPct}',
+              'e': '${proof.source.errors}',
+              'a': '${proof.source.hints}',
+            }),
+            key: const Key('runner-proofreading-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final SubmarinesRoad sea) ...[
+          Text(
+            L.f('runnerSubmarinesResult', {'p': '${sea.points}'}),
+            key: const Key('runner-sea-result'),
+            textAlign: TextAlign.center,
+          ),
+          SubmarinesRoadHud(
+            run: sea,
+            ink: GamePlaySurface.boardOf(context).onCell,
+          ),
+        ],
+        if (_run case FindMoveRoad(:final source))
+          Text(
+            L.f('runnerFindMoveResult', {
+              'c': '${source.result!.clean}',
+              'n': '${source.result!.total}',
+              'h': '${source.result!.hints}',
+            }),
+            key: const Key('runner-find-move-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case SolitaireChessRoad(:final source))
+          Text(
+            L.f('runnerSolitaireResult', {
+              'c': '${source.result!.clean}',
+              's': '${source.result!.solved}',
+              'n': '${source.result!.total}',
+            }),
+            key: const Key('runner-solitaire-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case QueensPlacementRoad(:final source))
+          Text(
+            L.f('runnerSolitaireResult', {
+              'c': '${source.result!.clean}',
+              's': '${source.result!.solved}',
+              'n': '${source.result!.total}',
+            }),
+            key: const Key('runner-queens-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case ChessBlindRoad(:final source))
+          Text(
+            L.f('runnerBlindResult', {
+              'r': '${source.right}',
+              'n': '${source.total}',
+              'e': '${source.errors}',
+            }),
+            key: const Key('runner-blind-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final SetSearchRoad table)
+          Text(
+            L.f('runnerSetResult', {
+              'h': '${table.hits}',
+              'n': '${table.possible}',
+              'e': '${table.errors}',
+            }),
+            key: const Key('runner-set-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final MahjongSearchRoad board)
+          Text(
+            L.f('runnerMahjongResult', {
+              'p': '${board.score}',
+              'n': '${board.possible}',
+              'e': '${board.errors}',
+            }),
+            key: const Key('runner-mahjong-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final OddFindRoad odd)
+          Text(
+            '${L.t('errors')}: ${odd.errors}',
+            key: const Key('runner-odd-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final DifferencesRoad diff)
+          Text(
+            '${L.t('round')}: ${diff.cleared}/${diff.possible}',
+            key: const Key('runner-diff-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final KlondikeRoad cards)
+          Text(
+            L.f('runnerKlondikeResult', {
+              'm': '${cards.moves}',
+              'h': '${cards.hints}',
+              'u': '${cards.undos}',
+            }),
+            key: const Key('runner-klondike-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final LondonRoad london)
+          Text(
+            L.f('runnerLondonResult', {
+              'r': '${london.cleared}',
+              'e': '${london.extra}',
+              'w': '${london.errors}',
+              's': '★' * london.stars,
+            }),
+            key: const Key('runner-london-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final AnimalQueueRoad queue)
+          Text(
+            '${L.t('errors')}: ${queue.errors}',
+            key: const Key('runner-queue-result'),
+          ),
+        if (_run case KidsSortRoad(:final session))
+          Text(
+            '${L.t('errors')}: ${session.errors} · '
+            '${L.t('kidsSortPersev')}: ${session.perseverative} · '
+            '${'★' * session.stars}',
+            key: const Key('runner-kids-result'),
+            textAlign: TextAlign.center,
+          ),
+        if (_run case final SdmtRunner sdmt)
+          Text(
+            '${(sdmt.accuracy * 100).round()}% · ${L.t('hud_errors')}: ${sdmt.errors}',
+            key: const Key('runner-sdmt-result'),
+          ),
+        if (_run case final PrlRunner prl)
+          Text(
+            '${L.t('runnerPrlAdaptation')}: ${(prl.adaptation * 100).round()}%',
+            key: const Key('runner-prl-result'),
+          ),
+      ],
+    );
+    if (passed && personal && saved != null && saved.level == played) {
+      final next = scope?.onNext;
+      return LevelResult.adapt(
+        LevelOutcomeAdapter(
+          passed: true,
+          playedLevel: played,
+          advanceLadder: ledger,
+          earnedStars: saved.stars,
+          playNext: next ?? _begin,
+          nextLabel: L.t(next == null ? 'retry' : 'softEntryContinue'),
+          nextKey: Key(
+            next == null ? 'runner-pilot-start' : 'runner-pilot-next',
+          ),
+          auto: false,
+          settings: next == null ? null : _begin,
+          settingsLabel: L.t('retry'),
+          settingsKey: const Key('runner-pilot-start'),
+          score: score,
+          details: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [Text(status), details],
+          ),
+        ),
+      );
+    }
+    return LevelResult.adapt(
+      ReportOutcomeAdapter(
+        title: status,
+        goalMet: passed,
+        score: score,
+        details: details,
+        awardStars: ledger == null && passed ? _earnedStars : null,
+        action: GameResultAction(
+          key: const Key('runner-pilot-start'),
+          label: L.t('retry'),
+          icon: Icons.refresh,
+          onTap: _begin,
+        ),
+      ),
+    );
+  }
+
+  Widget _panel() {
+    final phase = _run.phase;
+    if (!_error &&
+        (phase == RunnerPhase.passed || phase == RunnerPhase.missed)) {
+      return _outcome();
+    }
+    final colors = GamePlaySurface.boardOf(context);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Card(
-            color: colors.surface,
+            color: colors.cell,
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: DefaultTextStyle(
-                style: TextStyle(fontSize: 15, color: colors.onSurface),
+                style: TextStyle(fontSize: 15, color: colors.onCell),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      title,
+                      !_error && phase == RunnerPhase.paused
+                          ? L.t('teachPause')
+                          : _title,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 23,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (_error) ...[
-                      const SizedBox(height: 10),
-                      Text(L.t('runnerPilotGpuUnavailable'), textAlign: TextAlign.center),
-                    ],
-                    if (!_error) ...[
-                      const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                    if (_error)
+                      Text(
+                        L.t('runnerPilotGpuUnavailable'),
+                        textAlign: TextAlign.center,
+                      )
+                    else ...[
                       if (phase == RunnerPhase.ready)
                         Text(_instructions, textAlign: TextAlign.center),
-                      if (phase == RunnerPhase.passed && _ownStars == null)
-                        RunnerStars(_earnedStars, size: 34),
-                      if (ended)
-                        Text(
-                          _run is SpaceRun
-                              ? '${L.t('score')}: ${_run.points}'
-                              : '${L.t('score')}: $_scoreText',
-                        ),
-                      if (_run case final StoryRecallRoad story when ended)
-                        Text(
-                          '${L.t('runnerStoryImmediate')}: ${story.immediate}/${story.details} · '
-                          '${L.t('runnerStoryDelayed')}: ${story.delayed}/${story.details}',
-                          key: const Key('runner-story-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final SpanRecallRoad span when ended)
-                        _spanResult(span),
-                      if (_run case final TargetsRoad game when ended)
-                        Text(
-                          L.f('runnerTargetsResults', {
-                            'h': '${game.hits}',
-                            'b': '${game.bypasses}',
-                            'w': '${game.commissions}',
-                            'm': '${game.omissions}',
-                            's': '${game.sourceScore}',
-                          }),
-                          key: const Key('runner-targets-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final MnemoOrderRoad game when ended)
-                        Text(
-                          L.f('runnerMnemoResults', {
-                            'e': '${game.errors}',
-                            't': '${game.sourceSeconds}',
-                            'p': '${game.penaltySeconds}',
-                            's': '${game.sourceScore}',
-                          }),
-                          key: const Key('runner-mnemo-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final ListeningSpanRoad span when ended)
-                        Text(
-                          L.f('runnerListeningSpanResult', {
-                            'r': '${span.wonRounds}/${span.possible}',
-                            'e': '${span.errors}',
-                            's': '${span.sourceScore}',
-                          }),
-                          key: const Key('runner-listening-span-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final PicturePairsRoad pairs when ended)
-                        Text(
-                          L.f('runnerPairsResult', {
-                            'm': '${pairs.moves}',
-                            'e': '${pairs.errors}',
-                            's': '${pairs.sourceScore}',
-                          }),
-                          key: const Key('runner-pairs-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final PhonemicFluencyRoad fluency
-                          when ended)
-                        Text(
-                          L.f('runnerFluencyResult', {
-                            'a': '${fluency.summary.firstHalf}',
-                            'b': '${fluency.summary.secondHalf}',
-                            'r': '${fluency.summary.repetitions}',
-                          }),
-                          key: const Key('runner-fluency-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final DictationRoad dictation when ended)
-                        Text(
-                          L.f('runnerDictationResult', {
-                            'a': '${dictation.metrics.accuracy}',
-                            'n': '${dictation.typos}',
-                          }),
-                          key: const Key('runner-dictation-result'),
-                        ),
-                      if (_run case HearingChoiceRoad(:final feedback?)
-                          when ended)
-                        Text(
-                          feedback,
-                          key: const Key('runner-hearing-final-recap'),
-                        ),
-                      if (phase == RunnerPhase.passed)
-                        if (_run case final HanoiRunner hanoi)
-                          Text(
-                            '${L.t('runnerHanoiMoves')} ${hanoi.moves} · '
-                            '${'★' * hanoi.stars} · ${hanoi.points}',
-                            key: const Key('runner-hanoi-result'),
-                          ),
-                      if (phase == RunnerPhase.passed)
-                        if (_run is SliceSortRoad || _run is CakePlaceRoad)
-                          Text(
-                            L.f('runnerCulinaryResult', switch (_run) {
-                              SliceSortRoad(:final moves, :final stars) ||
-                              CakePlaceRoad(
-                                :final moves,
-                                :final stars,
-                              ) => {'m': '$moves', 's': '★' * stars},
-                              _ => const {},
-                            }),
-                            key: const Key('runner-culinary-result'),
-                          ),
-                      if (_run case ObjectTrackerRoad(:final metrics?)
-                          when ended)
-                        Text(
-                          L.f(
-                            phase == RunnerPhase.passed
-                                ? 'trkResultWin'
-                                : 'trkResultFail',
-                            {
-                              'hits': '${metrics.hits}',
-                              'total': '${metrics.hits + metrics.misses}',
-                              'extra': '${metrics.falseSelections}',
-                            },
-                          ),
-                          key: const Key('runner-tracker-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case MonsterTraitRoad(:final grade?) when ended)
-                        Text(
-                          L.f('runnerTraitsResult', {
-                            'm': '${grade.missed.length}',
-                            'e': '${grade.extras.length}',
-                          }),
-                          key: const Key('runner-traits-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final HiddenCharacterRoad hidden when ended)
-                        Text(
-                          L.f('runnerHiddenCharacterResult', {
-                            's': '${hidden.stars}',
-                            'q': '${hidden.deal.asked.length}',
-                            'e': '${hidden.deal.mistakes}',
-                            'a': HiddenCharacterRoad.suspectName(
-                              hidden.deal.target,
-                            ),
-                          }),
-                          key: const Key('runner-hidden-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final ProofreadingRoad proof when ended)
-                        Text(
-                          L.f('runnerProofreadingResult', {
-                            'h': '${proof.score}',
-                            'n': '${proof.possible}',
-                            'm': '${proof.source.omissionPct}',
-                            'e': '${proof.source.errors}',
-                            'a': '${proof.source.hints}',
-                          }),
-                          key: const Key('runner-proofreading-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final SubmarinesRoad sea when ended) ...[
-                        Text(
-                          L.f('runnerSubmarinesResult', {'p': '${sea.points}'}),
-                          key: const Key('runner-sea-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                        SubmarinesRoadHud(
-                          run: sea,
-                          ink: colors.onSurface,
-                        ),
-                      ],
-                      if (_run case FindMoveRoad(:final source) when ended)
-                        Text(
-                          L.f('runnerFindMoveResult', {
-                            'c': '${source.result!.clean}',
-                            'n': '${source.result!.total}',
-                            'h': '${source.result!.hints}',
-                          }),
-                          key: const Key('runner-find-move-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case SolitaireChessRoad(:final source)
-                          when ended)
-                        Text(
-                          L.f('runnerSolitaireResult', {
-                            'c': '${source.result!.clean}',
-                            's': '${source.result!.solved}',
-                            'n': '${source.result!.total}',
-                          }),
-                          key: const Key('runner-solitaire-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case QueensPlacementRoad(:final source)
-                          when ended)
-                        Text(
-                          L.f('runnerSolitaireResult', {
-                            'c': '${source.result!.clean}',
-                            's': '${source.result!.solved}',
-                            'n': '${source.result!.total}',
-                          }),
-                          key: const Key('runner-queens-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case ChessBlindRoad(:final source) when ended)
-                        Text(
-                          L.f('runnerBlindResult', {
-                            'r': '${source.right}',
-                            'n': '${source.total}',
-                            'e': '${source.errors}',
-                          }),
-                          key: const Key('runner-blind-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final SetSearchRoad table when ended)
-                        Text(
-                          L.f('runnerSetResult', {
-                            'h': '${table.hits}',
-                            'n': '${table.possible}',
-                            'e': '${table.errors}',
-                          }),
-                          key: const Key('runner-set-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final MahjongSearchRoad board when ended)
-                        Text(
-                          L.f('runnerMahjongResult', {
-                            'p': '${board.score}',
-                            'n': '${board.possible}',
-                            'e': '${board.errors}',
-                          }),
-                          key: const Key('runner-mahjong-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final OddFindRoad odd when ended)
-                        Text(
-                          '${L.t('errors')}: ${odd.errors}',
-                          key: const Key('runner-odd-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final DifferencesRoad diff when ended)
-                        Text(
-                          '${L.t('round')}: ${diff.cleared}/${diff.possible}',
-                          key: const Key('runner-diff-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final KlondikeRoad cards when ended)
-                        Text(
-                          L.f('runnerKlondikeResult', {
-                            'm': '${cards.moves}',
-                            'h': '${cards.hints}',
-                            'u': '${cards.undos}',
-                          }),
-                          key: const Key('runner-klondike-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final LondonRoad london when ended)
-                        Text(
-                          L.f('runnerLondonResult', {
-                            'r': '${london.cleared}',
-                            'e': '${london.extra}',
-                            'w': '${london.errors}',
-                            's': '★' * london.stars,
-                          }),
-                          key: const Key('runner-london-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final AnimalQueueRoad queue when ended)
-                        Text(
-                          '${L.t('errors')}: ${queue.errors}',
-                          key: const Key('runner-queue-result'),
-                        ),
-                      if (_run case KidsSortRoad(:final session) when ended)
-                        Text(
-                          '${L.t('errors')}: ${session.errors} · '
-                          '${L.t('kidsSortPersev')}: ${session.perseverative} · '
-                          '${'★' * session.stars}',
-                          key: const Key('runner-kids-result'),
-                          textAlign: TextAlign.center,
-                        ),
-                      if (_run case final SdmtRunner sdmt when ended)
-                        Text(
-                          '${(sdmt.accuracy * 100).round()}% · ${L.t('hud_errors')}: ${sdmt.errors}',
-                          key: const Key('runner-sdmt-result'),
-                        ),
-                      if (_run case final PrlRunner prl when ended)
-                        Text(
-                          '${L.t('runnerPrlAdaptation')}: ${(prl.adaptation * 100).round()}%',
-                          key: const Key('runner-prl-result'),
-                        ),
                       const SizedBox(height: 16),
-                      if (phase == RunnerPhase.passed &&
-                          RunnerResultScope.of(context)?.onNext != null)
-                        FilledButton(
-                          key: const Key('runner-pilot-next'),
-                          onPressed: RunnerResultScope.of(context)!.onNext,
-                          child: Text(L.t('softEntryContinue')),
-                        ),
-                      if (_ready &&
-                          phase == RunnerPhase.passed &&
-                          RunnerResultScope.of(context)?.onNext != null)
-                        TextButton(
-                          key: const Key('runner-pilot-start'),
-                          onPressed: _begin,
-                          child: Text(L.t('retry')),
-                        )
-                      else if (_ready)
+                      if (_ready)
                         FilledButton(
                           key: const Key('runner-pilot-start'),
                           onPressed: _begin,
-                          child: Text(switch (phase) {
-                            RunnerPhase.paused => L.t('runnerPilotResume'),
-                            RunnerPhase.passed ||
-                            RunnerPhase.missed => L.t('retry'),
-                            _ => L.t('start'),
-                          }),
+                          child: Text(
+                            L.t(
+                              phase == RunnerPhase.paused
+                                  ? 'runnerPilotResume'
+                                  : 'start',
+                            ),
+                          ),
                         )
                       else
                         const CircularProgressIndicator(),
-                      if (ended && Navigator.canPop(context))
-                        TextButton(
-                          key: const Key('runner-pilot-back'),
-                          onPressed: () => Navigator.maybePop(context),
-                          child: Text(L.t('back')),
-                        ),
                     ],
                   ],
                 ),
@@ -2322,7 +2372,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     final backdrop = _flight
         ? const Color(0xff090c24)
         : const Color(0xff263c44);
-    final levels = RunnerResultScope.of(context)?.onLevels;
+    final journey = RunnerResultScope.of(context);
     return GameRuleText(
       text: _instructions,
       child: Focus(
@@ -2336,7 +2386,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
           title: _title,
           fieldOnly: true,
           fieldOnlyPauseBottom: true,
-          levelMap: false,
+          playLevel: _runnerLevelPicker(context),
+          hud: [
+            if (journey?.ladder case final ladder? when ladder.maxLevel > 1)
+              spatialLevelHud(journey!.playedLevel - 1, ladder.maxLevel),
+          ],
           onRules: _showRules,
           pauseActions: [
             if (_ready && !_error)
@@ -2345,23 +2399,8 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                 icon: Icons.refresh,
                 onPressed: () {
                   _stopTicker();
-                  _run.restart();
-                  _feedback?.reset();
-                  _frameCues = const [];
-                  _badgeTimer?.cancel();
-                  _badge = null;
+                  _restartRound();
                   _begin();
-                },
-              ),
-            if (levels != null)
-              PauseAction(
-                key: const Key('runner-pilot-levels'),
-                label: L.t('levelMap'),
-                icon: Icons.grid_view_rounded,
-                group: 'levels',
-                onPressed: () {
-                  if (_running) _pause();
-                  levels();
                 },
               ),
           ],
@@ -2445,6 +2484,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   }
 }
 
+Future<void> Function(int)? _runnerLevelPicker(BuildContext context) {
+  final pick = RunnerResultScope.of(context)?.onPick;
+  return pick == null ? null : (level) async => pick(level);
+}
+
 class VocabularyRunnerEntry extends StatefulWidget {
   const VocabularyRunnerEntry({super.key, this.state, this.seed});
   final SharedState? state;
@@ -2459,8 +2503,9 @@ class _VocabularyRunnerEntryState extends State<VocabularyRunnerEntry> {
 
   Future<GateLesson> _load() async => vocabularyLesson(
     [
-      for (final e
-          in await loadJsonListAsset('assets/vocab/translation-vocab.json'))
+      for (final e in await loadJsonListAsset(
+        'assets/vocab/translation-vocab.json',
+      ))
         (e as Map).map((key, value) => MapEntry('$key', '$value')),
     ],
     L.locale,
@@ -2478,7 +2523,7 @@ class _VocabularyRunnerEntryState extends State<VocabularyRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerPilotWords'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerLexicalUnavailable'))
@@ -2501,7 +2546,8 @@ class SemanticRunnerEntry extends StatefulWidget {
 class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
   late final _rounds = SemanticRunner.loadRounds(
     widget.seed ??
-        DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
+        DateTime.now()
+            .millisecondsSinceEpoch // wall-clock: зерно забега
             .toString(), // wall-clock: зерно забега
   );
 
@@ -2516,7 +2562,7 @@ class _SemanticRunnerEntryState extends State<SemanticRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerSemantic'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerLexicalUnavailable'))
@@ -2589,7 +2635,7 @@ class _FollowupRunnerEntryState extends State<FollowupRunnerEntry> {
       _ => GameShell(
         title: L.t(widget.kind.titleKey),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.hasError
               ? Text(L.t('runnerCognitiveUnavailable'))
@@ -2618,7 +2664,7 @@ class _CognitiveRunnerEntryState extends State<CognitiveRunnerEntry> {
       _ => GameShell(
         title: L.t(widget.kind.titleKey),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.hasError
               ? Text(L.t('runnerCognitiveUnavailable'))
@@ -2648,7 +2694,7 @@ class _NativeBoardRunnerEntryState extends State<NativeBoardRunnerEntry> {
       _ => GameShell(
         title: L.t(widget.kind.titleKey),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.hasError
               ? Text(L.t('runnerNativeBoardUnavailable'))
@@ -2678,7 +2724,7 @@ class _SokobanRunnerEntryState extends State<SokobanRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerSokoban'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerSokobanUnavailable'))
@@ -2701,7 +2747,8 @@ class LexicalRunnerEntry extends StatefulWidget {
 class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
   late final _trials = LexicalRunner.loadTrials(
     widget.seed ??
-        DateTime.now().millisecondsSinceEpoch // wall-clock: зерно забега
+        DateTime.now()
+            .millisecondsSinceEpoch // wall-clock: зерно забега
             .toString(), // wall-clock: зерно забега
   );
 
@@ -2716,7 +2763,7 @@ class _LexicalRunnerEntryState extends State<LexicalRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerLexical'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerLexicalUnavailable'))
@@ -2752,7 +2799,7 @@ class _ScholarsRunnerEntryState extends State<ScholarsRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerScholars'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerScholarsUnavailable'))
@@ -2786,7 +2833,7 @@ class _BreathRunnerEntryState extends State<BreathRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerBreath'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerBreathUnavailable'))
@@ -2822,7 +2869,7 @@ class _WordPairsRunnerEntryState extends State<WordPairsRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerWordPairs'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerWordPairsUnavailable'))
@@ -2867,7 +2914,7 @@ class _PhonemeRunnerEntryState extends State<PhonemeRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerPhoneme'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPhonemeUnavailable'))
@@ -2903,7 +2950,7 @@ class _SudokuRunnerEntryState extends State<SudokuRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerPilotSudoku'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPilotSudokuUnavailable'))
@@ -2936,7 +2983,7 @@ class _GoodsRunnerEntryState extends State<GoodsRunnerEntry> {
       _ => GameShell(
         title: L.t('runnerPilotGoods'),
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPilotGoodsUnavailable'))
@@ -2976,7 +3023,7 @@ class _WaterRunnerEntryState extends State<WaterRunnerEntry> {
       _ => GameShell(
         title: widget.mode.title,
         allowPause: false,
-        levelMap: false,
+        playLevel: _runnerLevelPicker(context),
         field: (_, _) => Center(
           child: snapshot.connectionState == ConnectionState.done
               ? Text(L.t('runnerPilotWaterUnavailable'))

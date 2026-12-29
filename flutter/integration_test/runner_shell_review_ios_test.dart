@@ -42,7 +42,13 @@ void main() {
         home: RunnerJourneyScreen(state: state, hub: hub),
       ),
     );
-    Future<void> shot(String name) async {
+    Future<void> shot(String name, {bool moving = false}) async {
+      if (!moving) {
+        // The drawer and the shared map are already hit-testable during their
+        // entrance, but evidence should show the completed transition.
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump();
+      }
       await binding.takeScreenshot(name);
     }
 
@@ -61,7 +67,7 @@ void main() {
     await until(t, start);
     await t.tap(start);
     await until(t, key('runner-pilot-lane-0').hitTestable());
-    await shot('runner-play');
+    await shot('runner-play', moving: true);
     await t.tap(pause);
     await until(t, resume);
     expect(isGameHeld(), isTrue);
@@ -101,10 +107,17 @@ void main() {
     expect(runnerStarsOf(state, entry), 3);
     await shot('runner-win');
     await t.tap(pause);
-    await until(t, key('runner-pilot-levels').hitTestable());
-    await t.tap(key('runner-pilot-levels').hitTestable());
-    await until(t, key('runner-level-path'));
-    expect(key('setup-level-stars-1'), findsOneWidget);
+    final map = find.text(L.t('levelMap')).hitTestable();
+    await until(t, map);
+    await t.tap(map.last);
+    await until(t, key('level-map'));
+    expect(key('level-stars-1'), findsOneWidget);
     await shot('runner-levels');
+    final next = key('level-node-2').hitTestable();
+    await until(t, next);
+    await t.tap(next);
+    await until(t, find.text(L.t(runnersOf(hub)[1].titleKey)).hitTestable());
+    expect(runnerLevelOf(state, hub), 2);
+    expect(runnerStarsOf(state, entry), 3);
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
