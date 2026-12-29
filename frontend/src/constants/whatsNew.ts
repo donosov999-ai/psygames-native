@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.20',
+    date: '2026-12-29',
+    en: [
+      'New games: Block Puzzles, Falling Blocks, Number Chains, Number Shift, Arrow clearance and FreeCell.',
+      'Battleship: play a bot or a friend. Goods sorting has a Daily order and a Workshop, and dot connecting has two new modes.',
+      'Sudoku: after Skip, a win takes you forward instead of back to an earlier level, and the board you started is kept.',
+      '3D Runners now have the shared results screen with stars and a level map. 31 puzzles have step-by-step lessons, and many Space games look new.',
+    ],
+    ru: [
+      'Новые игры: «Блок-пазлы», «Падающие блоки», «Цепочки чисел», «Сдвиг чисел», «Выход стрелок» и «Свободная ячейка».',
+      '«Морской бой» — с ботом или вдвоём. В сортировке товаров — «Заказ дня» и «Мастерская», в «Соедини точки» — два новых режима.',
+      '«Судоку»: после «Пропустить» победа ведёт дальше, а не на прежний уровень, и начатая партия не теряется.',
+      'У 3D-забегов — общий итог со звёздами и карта уровней. У 31 головоломки — пошаговые уроки, многие игры «Пространства» выглядят по-новому.',
+    ],
+  },
+  {
     version: '2.75.19',
     date: '2026-12-27',
     en: [
