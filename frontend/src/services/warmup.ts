@@ -19,6 +19,7 @@ import { заводскиеЗарядки } from '@/src/services/warmupData';
 import { resolveQuietSteps } from '@/src/services/warmupPolicy';
 import type { ProfileDef } from '@/src/constants/profiles';
 import { putFirst, rankedGames } from '@/src/constants/profileOrder';
+import { familySessionMatches, trailSwitchedOff, withoutRepeats } from '@/src/services/workoutRepeats';
 
 export const quietWarmups = заводскиеЗарядки.политика.тихо;
 
@@ -643,7 +644,28 @@ export function resolveSlotPlaylist(
   if (profile.id === 'preschool') {
     return { ...preschoolWorkout(slot, weekday, allow), slotLength: 5 };
   }
-  return { ...resolveSlot(profile, slot, weekday, duration, allow, source), slotLength: duration };
+  const meta = { ...resolveSlot(profile, slot, weekday, duration, allow, source), slotLength: duration };
+  if (meta.track !== 'training' && meta.track !== 'rest') return meta;
+  const steps = keepAllowed(withoutRepeats(
+    meta.steps, запасДляЗамен(slot, source ? source.grid : сеткаИзФайла), trailSwitchedOff(profile.id), weekday,
+  ), undefined);
+  if (steps.length === meta.steps.length && steps.every((s, i) => s.game_route === meta.steps[i]!.game_route
+    && s.mode === meta.steps[i]!.mode)) return meta;
+  const est_total_sec = sumDuration(steps);
+  return { ...meta, steps, est_total_sec, duration_min: Math.max(1, Math.round(est_total_sec / 60)) };
+}
+
+/**
+ * Откуда брать другую игру вместо повтора: сначала зарядки профиля на это же время суток,
+ * потом остальное. Ночью — только ночное и вечернее: бодрящее ночью человека разбудит.
+ */
+function запасДляЗамен(slot: WarmupSlot, grid: СеткаНаборов | null): PlaylistStep[][] {
+  const порядок: Record<WarmupSlot, WarmupSlot[]> = {
+    morning: ['morning', 'day', 'evening'], day: ['day', 'morning', 'evening', 'night'],
+    evening: ['evening', 'night'], night: ['night', 'evening'],
+  };
+  const дни = Object.values(grid ?? {});
+  return порядок[slot].map(с => дни.flatMap(день => Object.values(день?.[с] ?? {}).flat()));
 }
 
 // Approved launch variants, not the entire preschool catalogue. A game with
@@ -1615,7 +1637,9 @@ export function shouldAdvance(o: {
  * ⚠️ Прямое совпадение оставлено первым: экран, пишущий партию под `id` каталога, засчитывается
  * как раньше, даже если ему объявят `sessionType` позже.
  */
-export function партияЗаШаг(stepGameId: string, s: { game_type?: string; details?: Record<string, any> | null }): boolean {
+export function партияЗаШаг(step: PlaylistStep, s: { game_type?: string; details?: Record<string, any> | null }): boolean {
+  if (familySessionMatches(step, s.game_type)) return true;
+  const stepGameId = step.game_id;
   if (s.game_type === stepGameId) return true;
   const игра = GAMES.find((g) => g.id === stepGameId);
   return !!игра && sessionGameType(s) === sessionTypeOf(игра);
