@@ -181,12 +181,12 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
         ),
       ],
       toolbar: _mobile.solved ? _course.completion.guestResult(context) : null,
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(L.t('mobileBalancePlaceRule')),
+          Text(L.t('mobileBalancePlaceRule'), textAlign: TextAlign.center),
           const SizedBox(height: 8),
-          Text(L.t('mobileBalanceTorqueRule')),
+          Text(L.t('mobileBalanceTorqueRule'), textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Center(
             child: ConstrainedBox(
@@ -195,6 +195,7 @@ class _MobileBalanceScreenState extends State<MobileBalanceScreen> {
             ),
           ),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 8,
             children: [
               for (final value in _mobile.weights)

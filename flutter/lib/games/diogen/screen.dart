@@ -893,6 +893,7 @@ class _DiogenScreenState extends State<DiogenScreen>
       showMistakes: true,
       draft: _logicNumberDraft,
       pencilDraft: _pencil,
+      streetMap: widget.logicGame?.id == '081',
     ),
     DiogenGame.towerProduct ||
     DiogenGame.circles ||
@@ -953,6 +954,10 @@ class _DiogenScreenState extends State<DiogenScreen>
         clueTextDirection: TextDirection.ltr,
         top: (i) => '+${_magnet.plus.cols[i]}\n−${_magnet.minus.cols[i]}',
         left: (i) => '+${_magnet.plus.rows[i]}\n−${_magnet.minus.rows[i]}',
+        clueLineColors: [
+          Color.lerp(colors.onCell, MagnetPolePalette.positive, .55)!,
+          Color.lerp(colors.onCell, MagnetPolePalette.negative, .55)!,
+        ],
         tile: (i) => ['', '×', '+', '−'][_values[i] + 1],
         color: (i, _) =>
             MagnetPolePalette.charge(_values[i]) ??
@@ -1124,62 +1129,108 @@ class _DiogenScreenState extends State<DiogenScreen>
     );
   }
 
-  Widget _calculatorBoard() => Center(
-    child: SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, row) in calculators[_level - 1].rows.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(width: 20, child: Text(['', '×', '='][i])),
-                    for (final mask in row)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 1),
-                        child: SegmentDigit(mask),
+  Widget _calculatorBoard() {
+    final colors = GamePlaySurface.boardOf(context);
+    return CenteredGameField(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 448),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          decoration: BoxDecoration(
+            color: colors.cellAlt,
+            border: Border.all(color: colors.boardLineStrong),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, row) in calculators[_level - 1].rows.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 23,
+                        child: Text(
+                          ['', '×', '='][i],
+                          style: TextStyle(
+                            color: colors.onCell,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: SizedBox(
-                        width: 102,
-                        child: Semantics(
-                          selected: _selected == i,
-                          label: "${L.t('matchstickNumber')} ${i + 1}",
-                          child: OutlinedButton(
-                            key: ValueKey('diogen-calculator-row-$i'),
-                            onPressed: _won || _writingWin
-                                ? null
-                                : () => _select(i),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                      Flexible(
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final mask in row)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 1,
+                                  ),
+                                  child: SegmentDigit(
+                                    mask,
+                                    ink: colors.inkPlaced,
+                                    inactive: colors.boardLine,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 2,
+                        child: SizedBox(
+                          width: 102,
+                          child: Semantics(
+                            selected: _selected == i,
+                            label: "${L.t('matchstickNumber')} ${i + 1}",
+                            child: OutlinedButton(
+                              key: ValueKey('diogen-calculator-row-$i'),
+                              onPressed: _won || _writingWin
+                                  ? null
+                                  : () => _select(i),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                minimumSize: const Size(0, 48),
+                                foregroundColor: _selected == i
+                                    ? colors.onStrong
+                                    : colors.onCell,
+                                backgroundColor: _selected == i
+                                    ? colors.selected
+                                    : colors.cell,
+                                side: BorderSide(
+                                  color: _selected == i
+                                      ? colors.selected
+                                      : colors.boardLine,
+                                ),
                               ),
-                              backgroundColor: _selected == i
-                                  ? Theme.of(context)
-                                        .colorScheme
-                                        .primaryContainer
-                                  : null,
-                            ),
-                            child: Text(
-                              _values[i] == 0 ? '—' : '${_values[i]}',
+                              child: Text(
+                                _values[i] == 0 ? '—' : '${_values[i]}',
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _rollingBoard(double h) => DiogenMazeField(
     maze: _maze,
@@ -1200,6 +1251,7 @@ class _DiogenScreenState extends State<DiogenScreen>
     if (game == DiogenGame.calculator) {
       return SudokuKeys(
         values: sudokuDecimalDigits,
+        firstRowCount: 5,
         enabled: _selected >= 0 && !_won && !_writingWin,
         onDigit: _calculatorInput,
         onErase: () => _calculatorInput(null),

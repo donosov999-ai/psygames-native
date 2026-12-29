@@ -19,7 +19,8 @@ class DominoBalanceScreen extends StatefulWidget {
   State<DominoBalanceScreen> createState() => _DominoBalanceScreenState();
 }
 
-class _DominoBalanceScreenState extends State<DominoBalanceScreen> with DiogenModalCourse<DominoBalanceScreen> {
+class _DominoBalanceScreenState extends State<DominoBalanceScreen>
+    with DiogenModalCourse<DominoBalanceScreen> {
   @override
   String get courseId => 'domino_balance';
 
@@ -77,15 +78,21 @@ class _DominoBalanceScreenState extends State<DominoBalanceScreen> with DiogenMo
     final colors = Theme.of(context).colorScheme;
     const side = DominoBalance.side;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: DominoBalanceScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(L.t('diogenUiPuzzlesDominoBalanceMoveOneDominoSoAll')),

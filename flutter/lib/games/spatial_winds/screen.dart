@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -196,6 +197,7 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
             )
           : null,
       title: L.t('spatialFourWinds'),
+      hud: ready ? [spatialLevelHud(_index!, windBoards.length)] : const [],
       onRules: () => showGameRules(
         context,
         title: L.t('spatialFourWinds'),
@@ -211,40 +213,28 @@ class _FourWindsScreenState extends State<FourWindsScreen> {
             final step = math.max(
               0.0,
               math.min(
-                (constraints.maxWidth - 8) / board.width,
-                (height - 135) / board.height,
+                (constraints.maxWidth - 24) / board.width,
+                (height - 64) / board.height,
               ),
             );
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      L.t('spatialFourWindsRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  WindPuzzleField(
-                    board: board,
-                    rays: _rays,
-                    selected: _selected,
-                    step: step,
-                    canPick: (cell) =>
-                        !won &&
-                        (board.clues.containsKey(cell) ||
-                            _candidate(cell) != null),
-                    onPick: _press,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${_index! + 1}/${windBoards.length} · '
-                    '${covered.length}/${board.width * board.height - board.clues.length}',
-                  ),
-                ],
-              ),
+            return CenteredGameField.list(
+              children: [
+                WindPuzzleField(
+                  board: board,
+                  rays: _rays,
+                  selected: _selected,
+                  step: step,
+                  canPick: (cell) =>
+                      !won &&
+                      (board.clues.containsKey(cell) ||
+                          _candidate(cell) != null),
+                  onPick: _press,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${covered.length}/${board.width * board.height - board.clues.length}',
+                ),
+              ],
             );
           },
         );

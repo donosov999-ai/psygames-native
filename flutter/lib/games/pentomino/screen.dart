@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
@@ -13,6 +15,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
+import '../spatial_hub/spatial_hud.dart';
 import 'course.dart';
 import 'alphabet_screen.dart';
 import 'model.dart';
@@ -313,6 +316,9 @@ class _PentominoScreenState extends State<PentominoScreen> {
     }
     return GameShell(
       title: _name(_goal),
+      hud: [spatialLevelHud(_level, _levels.length)],
+      onRules: () =>
+          showGameRules(context, title: _name(_goal), ruleText: _instruction()),
       allowFavorite: false,
       onLesson: _lesson,
       toolbar: _board.solved ? course.completion.guestResult(context) : null,
@@ -361,7 +367,6 @@ class _PentominoScreenState extends State<PentominoScreen> {
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-            Text(_instruction(), textAlign: TextAlign.center),
             const SizedBox(height: 8),
           ],
         ),
@@ -372,7 +377,11 @@ class _PentominoScreenState extends State<PentominoScreen> {
                 puzzle.width +
                 (puzzle.hasProjections ? 1 : 0) +
                 (puzzle.hex ? (puzzle.height - 1) / 2 : 0);
-            final size = min(48.0, box.maxWidth / width);
+            final size = min(
+              box.maxWidth / width,
+              (height * .66).clamp(200.0, 520.0) /
+                  (puzzle.height + (puzzle.hasProjections ? 1 : 0)),
+            );
             final solved = _board.solved;
             final counts = _letterShapes ? _board.projections : null;
             return Column(
@@ -588,6 +597,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
   }
 
   Widget _cell(BuildContext context, Cell cell, double size, bool solved) {
+    final palette = GamePlaySurface.boardOf(context);
     if (!_board.puzzle.contains(cell)) {
       // The origin of an L-shaped footprint can fall on a blocked square
       // even when every square occupied by the piece is open.
@@ -596,23 +606,18 @@ class _PentominoScreenState extends State<PentominoScreen> {
           !solved &&
           selected != null &&
           _board.place(selected, cell, turns: _turns, mirror: _mirror) != null;
-      final colors = Theme.of(context).colorScheme;
       return SizedBox.square(
         dimension: size,
         child: Padding(
           padding: const EdgeInsets.all(2),
           child: Material(
-            color: colors.outlineVariant,
+            color: palette.boardLine,
             borderRadius: BorderRadius.circular(5),
             child: InkWell(
               key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
               onTap: anchor ? () => _place(cell) : null,
               child: anchor
-                  ? Icon(
-                      Icons.add,
-                      size: size / 2,
-                      color: colors.onSurfaceVariant,
-                    )
+                  ? Icon(Icons.add, size: size / 2, color: palette.onCell)
                   : null,
             ),
           ),
@@ -649,14 +654,15 @@ class _PentominoScreenState extends State<PentominoScreen> {
           child: Material(
             color: index == null
                 ? insideSieve
-                      ? Theme.of(context).colorScheme.secondaryContainer
-                      : Theme.of(context).colorScheme.surfaceContainerHighest
+                      ? palette.cellAlt
+                      : palette.cell
                 : _color(index),
             clipBehavior: Clip.antiAlias,
             shape: _board.puzzle.hex
-                ? const _HexBorder()
+                ? _HexBorder(side: BorderSide(color: palette.boardLine))
                 : RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
+                    side: BorderSide(color: palette.boardLine),
                   ),
             child: InkWell(
               key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
@@ -738,7 +744,9 @@ class _PentominoScreenState extends State<PentominoScreen> {
 }
 
 class _HexBorder extends ShapeBorder {
-  const _HexBorder();
+  const _HexBorder({required this.side});
+
+  final BorderSide side;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -758,10 +766,12 @@ class _HexBorder extends ShapeBorder {
       getOuterPath(rect);
 
   @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    canvas.drawPath(getOuterPath(rect.deflate(side.width / 2)), side.toPaint());
+  }
 
   @override
-  ShapeBorder scale(double t) => this;
+  ShapeBorder scale(double t) => _HexBorder(side: side.scale(t));
 }
 
 class PentominoPreview extends StatelessWidget {

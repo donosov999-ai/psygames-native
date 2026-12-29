@@ -163,6 +163,7 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
         : null;
     final solved = _board.solved;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: DominoSumsScreen._titleFor(widget.mode),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -175,25 +176,10 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            abc != null
-                ? L.t('diogenUiPuzzlesDominoSumsPlaceEveryDominoEachRow')
-                : loop != null
-                ? L.t('diogenUiPuzzlesDominoSumsMakeOneLoopUsingEvery')
-                : equations != null
-                ? L.t('diogenUiPuzzlesDominoSumsFillTheMarkedPairsOnly')
-                : L.t('diogenUiPuzzlesDominoSumsPlaceAllDominoesEachClue'),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            equations != null
-                ? L.t('diogenUiPuzzlesDominoSumsPickADominoAndTap')
-                : L.t('diogenUiPuzzlesDominoSumsPickADominoThenTwo'),
-          ),
-          const SizedBox(height: 12),
           if (loop != null) ...[
             Text(
               '${L.t('navigatorJumpSumsScore')}: ${loop.score}  ·  '
@@ -288,7 +274,11 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
                 style: TextStyle(color: colors.error),
               ),
             if (solved)
-              Text(L.t('diogenUiMathSliderArithmeticGridScreenAllEquationsAreCorrect')),
+              Text(
+                L.t(
+                  'diogenUiMathSliderArithmeticGridScreenAllEquationsAreCorrect',
+                ),
+              ),
           ],
           if (equations != null) _tileControls(),
           Wrap(
@@ -337,7 +327,26 @@ class _DominoSumsScreenState extends State<DominoSumsScreen>
         ],
       ),
     );
-    return courseShell(context, game);
+    return courseShell(
+      context,
+      game,
+      rule: [
+        L.t(
+          abc != null
+              ? 'diogenUiPuzzlesDominoSumsPlaceEveryDominoEachRow'
+              : loop != null
+              ? 'diogenUiPuzzlesDominoSumsMakeOneLoopUsingEvery'
+              : equations != null
+              ? 'diogenUiPuzzlesDominoSumsFillTheMarkedPairsOnly'
+              : 'diogenUiPuzzlesDominoSumsPlaceAllDominoesEachClue',
+        ),
+        L.t(
+          equations != null
+              ? 'diogenUiPuzzlesDominoSumsPickADominoAndTap'
+              : 'diogenUiPuzzlesDominoSumsPickADominoThenTwo',
+        ),
+      ].join('\n\n'),
+    );
   }
 
   Widget _tileControls() => Wrap(

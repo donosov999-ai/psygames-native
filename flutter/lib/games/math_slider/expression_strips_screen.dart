@@ -22,7 +22,8 @@ class ExpressionStripsScreen extends StatefulWidget {
   State<ExpressionStripsScreen> createState() => _ExpressionStripsScreenState();
 }
 
-class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with DiogenModalCourse<ExpressionStripsScreen> {
+class _ExpressionStripsScreenState extends State<ExpressionStripsScreen>
+    with DiogenModalCourse<ExpressionStripsScreen> {
   @override
   String get courseId => 'expression_strips';
 
@@ -52,24 +53,28 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with Di
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: ExpressionStripsScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Wrap(
             spacing: 8,
             children: [
               ChoiceChip(
-                label: Text(
-                  L.t('pgStudyPractice'),
-                ),
+                label: Text(L.t('pgStudyPractice')),
                 selected: !_challenge,
                 onSelected: (_) => setState(() => _switchStage(false)),
               ),
@@ -104,15 +109,14 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with Di
               children: List.generate(ExpressionStrips.columns, (column) {
                 Widget button(int step) {
                   final up = step > 0;
-                  final direction = up
-                      ? L.t('a11yUp')
-                      : L.t('a11yDown');
+                  final direction = up ? L.t('a11yUp') : L.t('a11yDown');
                   return IconButton(
                     padding: EdgeInsets.zero,
                     tooltip: '$direction · ${column + 1}',
                     onPressed: _deal.solved || !_deal.canShift(column)
                         ? null
-                        : () => editCourseBoard(() => _deal.shift(column, step)),
+                        : () =>
+                              editCourseBoard(() => _deal.shift(column, step)),
                     icon: Icon(
                       up ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                     ),
@@ -156,6 +160,14 @@ class _ExpressionStripsScreenState extends State<ExpressionStripsScreen> with Di
         ],
       ),
     );
-    return courseShell(context, game, rule: L.t(_challenge ? 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown' : 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown2'));
+    return courseShell(
+      context,
+      game,
+      rule: L.t(
+        _challenge
+            ? 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown'
+            : 'diogenUiMathSliderExpressionStripsScreenShiftColumnsUpOrDown2',
+      ),
+    );
   }
 }

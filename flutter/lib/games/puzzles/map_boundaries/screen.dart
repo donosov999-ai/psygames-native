@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shell/game_play_surface.dart';
+
 import '../../../shell/puzzle_cover_art.dart';
 
 import '../../../shell/game_shell.dart';
@@ -49,7 +51,8 @@ class MapBoundariesScreen extends StatefulWidget {
   State<MapBoundariesScreen> createState() => _MapBoundariesScreenState();
 }
 
-class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenModalCourse<MapBoundariesScreen> {
+class _MapBoundariesScreenState extends State<MapBoundariesScreen>
+    with DiogenModalCourse<MapBoundariesScreen> {
   @override
   String get courseId => widget.inland ? 'inland_map' : 'map_boundaries';
 
@@ -80,25 +83,25 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenMo
   @override
   Widget build(BuildContext context) {
     final game = GameShell(
+      hud: [courseLevelHud],
       title: widget.inland
           ? MapBoundariesScreen.inlandTitle
           : MapBoundariesScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            widget.inland
-                ? L.t('diogenUiPuzzlesMapBoundariesDivideTheMapIntoSix')
-                : L.t('diogenUiPuzzlesMapBoundariesAssignEveryCellToA'),
-          ),
-          const SizedBox(height: 8),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Center(
@@ -116,6 +119,7 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenMo
             ),
           ),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 8,
             children: [
               for (var i = 0; i < _map.capitals.length; i++)
@@ -153,10 +157,10 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenMo
 
   TableRow _boardRow(int row) {
     final start = row * _map.side;
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final solved = _map.solved;
     Color tint(Color accent) =>
-        Color.alphaBlend(accent.withValues(alpha: 0.26), colors.surface);
+        Color.alphaBlend(accent.withValues(alpha: 0.28), colors.cell);
     return TableRow(
       children: [
         _clue(start, vertical: false),
@@ -165,25 +169,31 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen> with DiogenMo
             padding: const EdgeInsets.all(1),
             child: Material(
               color: switch (_map.cells[i]) {
-                0 => colors.primaryContainer,
-                1 => colors.secondaryContainer,
-                2 => colors.tertiaryContainer,
-                3 => tint(Colors.orange),
-                4 => tint(Colors.teal),
-                5 => tint(Colors.blue),
-                _ => colors.surfaceContainerHighest,
+                0 => tint(colors.correct),
+                1 => tint(colors.link),
+                2 => tint(colors.highlight),
+                3 => tint(colors.warning),
+                4 => tint(colors.selected),
+                5 => tint(colors.wrong),
+                _ => colors.cellAlt,
               },
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(5),
+                side: BorderSide(color: colors.boardLine),
+              ),
               child: InkWell(
                 key: ValueKey('map-boundaries-cell-$i'),
                 onTap: solved || _map.capitals.contains(i)
                     ? null
                     : () => editCourseBoard(() => _map.label(i, _country)),
-                child: SizedBox(
-                  height: 48,
+                child: AspectRatio(
+                  aspectRatio: 1,
                   child: Center(
                     child: Text(
                       _map.cells[i] < 0 ? '·' : _letter(_map.cells[i]),
                       style: TextStyle(
+                        color: colors.onCell,
+                        fontSize: 20,
                         fontWeight: _map.capitals.contains(i)
                             ? FontWeight.bold
                             : FontWeight.normal,

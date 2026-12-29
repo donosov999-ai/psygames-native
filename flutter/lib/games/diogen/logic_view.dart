@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import 'logic_model.dart';
 import 'logic_pieces.dart';
@@ -30,6 +31,7 @@ class LogicBoardView extends StatelessWidget {
     this.showMistakes = false,
     this.draft,
     this.pencilDraft = false,
+    this.streetMap = false,
   });
 
   final LogicPuzzle puzzle;
@@ -38,11 +40,12 @@ class LogicBoardView extends StatelessWidget {
   final ValueChanged<int> onTap;
   final bool showMistakes, pencilDraft;
   final int? draft;
+  final bool streetMap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final roles = GameColors.of(context);
+    final roles = GamePlaySurface.boardOf(context);
     final pieces = puzzle is MagicPiecesPuzzle
         ? puzzle as MagicPiecesPuzzle
         : null;
@@ -136,6 +139,7 @@ class LogicBoardView extends StatelessWidget {
         (puzzle.symbols == LogicSymbols.land && value == 0) ||
         (puzzle.symbols == LogicSymbols.clouds && value == 1);
     final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
+    final land = puzzle.symbols == LogicSymbols.land;
     final region = ribbon ? value : regions[i];
     final conflict =
         pending == null &&
@@ -144,22 +148,26 @@ class LogicBoardView extends StatelessWidget {
             ? value != puzzle.solution[index]
             : pieces != null && puzzle.conflicts(index, values));
     final color = conflict
-        ? scheme.errorContainer
+        ? roles.wrongFill
         : shaded
-        ? scheme.inverseSurface
+        ? (land && !streetMap ? roles.link : scheme.inverseSurface)
+        : land && value == 1
+        ? (streetMap
+              ? Color.lerp(roles.cell, roles.muted, .20)!
+              : Color.lerp(roles.cell, roles.correct, .22)!)
         : region != null
         ? [
             roles.cell,
-            scheme.secondaryContainer,
-            scheme.tertiaryContainer,
+            Color.lerp(roles.cell, roles.link, .22)!,
+            Color.lerp(roles.cell, roles.highlight, .32)!,
           ][region % 3]
         : fixed
-        ? scheme.surfaceContainerHighest
+        ? roles.cellAlt
         : roles.cell;
     final ink = pending != null
         ? scheme.onSurfaceVariant
         : conflict
-        ? scheme.onErrorContainer
+        ? roles.wrongInk
         : shaded
         ? scheme.onInverseSurface
         : fixed

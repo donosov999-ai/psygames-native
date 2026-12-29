@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -498,6 +499,9 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
 
   GameShell _game(BuildContext context) => GameShell(
     title: L.t('spatialHexReassembly'),
+    hud: _index == null
+        ? const []
+        : [spatialLevelHud(_index!, hexReassemblyBoards.length)],
     onRules: () => showGameRules(
       context,
       title: L.t('spatialHexReassembly'),
@@ -528,7 +532,7 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
         builder: (context, box) {
           final scale = math.max(
             1.0,
-            math.min((box.maxWidth - 8) / 8, (height - 235) / 5),
+            math.min((box.maxWidth - 8) / 8, (height - 146) / 5),
           );
           final size = Size(8 * scale, 5 * scale);
           final center = Offset(size.width / 2, size.height / 2);
@@ -539,12 +543,11 @@ class _HexReassemblyScreenState extends State<HexReassemblyScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    assembly
-                        ? L.t('spatialHexReassemblyFit')
-                        : L.t('spatialHexReassemblyRules'),
-                    textAlign: TextAlign.center,
-                  ),
+                  if (assembly)
+                    Text(
+                      L.t('spatialHexReassemblyFit'),
+                      textAlign: TextAlign.center,
+                    ),
                   Listener(
                     // Flutter can end an accepted pan on pointer cancellation.
                     // Restore the preview before the gesture recognizer settles.

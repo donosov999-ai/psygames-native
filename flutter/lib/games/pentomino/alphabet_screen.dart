@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../spatial_hub/spatial_hud.dart';
+
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -201,6 +203,7 @@ class _AlphabetExerciseState extends State<AlphabetExercise> {
     final color = Theme.of(context).colorScheme;
     return GameShell(
       title: L.t('pentoAlphabet'),
+      hud: [spatialLevelHud(_index, alphabetCourse.length)],
       onLesson: _lesson,
       toolbar: solved ? _course.completion.guestResult(context) : null,
       auxRow: AuxBar(
@@ -257,7 +260,10 @@ class _AlphabetExerciseState extends State<AlphabetExercise> {
         ),
         board: LayoutBuilder(
           builder: (context, constraints) {
-            final step = min(29.0, constraints.maxWidth / (level.width + 1));
+            final step = min(
+              constraints.maxWidth / (level.width + 1),
+              (height * .70).clamp(168.0, 500.0) / (level.height + 1),
+            );
             return Center(
               child: SizedBox(
                 width: (level.width + 1) * step,

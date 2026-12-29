@@ -79,6 +79,7 @@ class _SegmentMultiplicationScreenState
     final theme = Theme.of(context);
     final game = GameShell(
       title: SegmentMultiplicationScreen.title,
+      hud: [courseLevelHud],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
@@ -90,7 +91,8 @@ class _SegmentMultiplicationScreenState
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
@@ -132,7 +134,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
     const left = 50.0;
     final step = (width - left - 6) / 6;
     final height = step * 1.7320508076;
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final textTheme = Theme.of(context).textTheme;
     final inspected = _inspectedLine;
     final solved = _board.solved;
@@ -170,14 +172,14 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                         readOnly: fixed,
                         child: Material(
                           color: _wrongCell == index
-                              ? colors.errorContainer
+                              ? colors.wrongFill
                               : selected
-                              ? colors.primaryContainer
+                              ? Color.lerp(colors.cell, colors.selected, .38)
                               : highlighted
-                              ? colors.tertiaryContainer
+                              ? Color.lerp(colors.cell, colors.highlight, .40)
                               : fixed
-                              ? colors.surfaceContainerHighest
-                              : colors.surface,
+                              ? colors.cellAlt
+                              : colors.cell,
                           child: InkWell(
                             key: ValueKey('number-star-cell-$index'),
                             onTap: solved || fixed
@@ -186,7 +188,9 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                             child: CustomPaint(
                               foregroundPainter: _TriangleBorder(
                                 _Triangle(down),
-                                selected ? colors.primary : colors.outline,
+                                selected
+                                    ? colors.selected
+                                    : colors.boardLineStrong,
                                 selected ? 3 : 1,
                               ),
                               child: Align(
@@ -196,6 +200,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                                   child: Text(
                                     value?.toString() ?? '·',
                                     style: textTheme.titleMedium?.copyWith(
+                                      color: colors.onCell,
                                       fontWeight: fixed
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -238,13 +243,13 @@ class _NumberStarScreenState extends State<NumberStarScreen>
                       key: ValueKey('number-star-line-$index'),
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        foregroundColor: colors.onSurface,
+                        foregroundColor: colors.onCell,
                         backgroundColor: inspected == index
-                            ? colors.tertiaryContainer
+                            ? Color.lerp(colors.cell, colors.highlight, .35)
                             : _board.lineCorrect(index)
-                            ? colors.primaryContainer
+                            ? Color.lerp(colors.cell, colors.correct, .35)
                             : _board.lineTotal(index) != null
-                            ? colors.errorContainer
+                            ? colors.wrongFill
                             : null,
                       ),
                       onPressed: () => setState(() {
@@ -277,6 +282,7 @@ class _NumberStarScreenState extends State<NumberStarScreen>
           ].join(' + ');
     final textTheme = Theme.of(context).textTheme;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: NumberStarScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -289,16 +295,10 @@ class _NumberStarScreenState extends State<NumberStarScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(12),
         children: [
-          Text(
-            '${L.t('hud_puzzle')} ${_index + 1}/${NumberStar.boardCount}',
-            style: textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(L.t('diogenUiCounterNumberStarScreenFillTheStarWithNumbers')),
-          const SizedBox(height: 8),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 370),

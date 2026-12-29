@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -818,6 +819,7 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
     final step = _steps.lastOrNull;
     final won = step != null && _puzzle.won(step);
     return GameShell(
+      hud: ready ? [spatialLevelHud(_index!, _boards.length)] : const [],
       title: _title,
       onRules: () => showGameRules(context, title: _title, ruleKey: _ruleKey),
       levelMap: SpatialCourse.personal,
@@ -860,53 +862,45 @@ class _HexRouteScreenState extends State<HexRouteScreen> {
               0.0,
               math.min(
                 (constraints.maxWidth - 8) / columns,
-                (height - 205) / rows,
+                (height - 105) / rows,
               ),
             );
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(L.t(_ruleKey), textAlign: TextAlign.center),
+            return CenteredGameField.list(
+              children: [
+                Text(
+                  '${_rally ? L.t('trafficJamMoves') : L.t('navigatorHexCells')} '
+                  '$score/${board.target}',
+                ),
+                Visibility(
+                  visible: step != null && !won,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: Text(
+                    step == null
+                        ? ' '
+                        : _rally && puzzle.finished(step)
+                        ? L.t('navigatorHexRallyTooSlow')
+                        : options.isEmpty
+                        ? L.t('navigatorJumpSumsDeadEnd')
+                        : _rally
+                        ? '${L.t('petSkillSpeed')} ${step.speed} · ${step.gates}/${board.gates.length}'
+                        : '${L.t('navigatorJumpSumsNext')} ${step.moves % 3 + 1}',
+                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${_rally ? L.t('trafficJamMoves') : L.t('navigatorHexCells')} '
-                    '$score/${board.target} · ${L.t('level')} ${_index! + 1}/${_boards.length}',
-                  ),
-                  Visibility(
-                    visible: step != null && !won,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: Text(
-                      step == null
-                          ? ' '
-                          : _rally && puzzle.finished(step)
-                          ? L.t('navigatorHexRallyTooSlow')
-                          : options.isEmpty
-                          ? L.t('navigatorJumpSumsDeadEnd')
-                          : _rally
-                          ? '${L.t('petSkillSpeed')} ${step.speed} · ${step.gates}/${board.gates.length}'
-                          : '${L.t('navigatorJumpSumsNext')} ${step.moves % 3 + 1}',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  _hexRouteField(
-                    context,
-                    board,
-                    unit,
-                    step,
-                    options,
-                    _rally,
-                    trail: puzzle.trace(_steps),
-                    onPlay: _play,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 6),
+                _hexRouteField(
+                  context,
+                  board,
+                  unit,
+                  step,
+                  options,
+                  _rally,
+                  trail: puzzle.trace(_steps),
+                  onPlay: _play,
+                ),
+              ],
             );
           },
         );

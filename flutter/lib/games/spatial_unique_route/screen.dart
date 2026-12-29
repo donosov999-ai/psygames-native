@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -359,6 +360,9 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
     final index = _index;
     return GameShell(
       title: L.t('spatialUniqueRoute'),
+      hud: index == null
+          ? const []
+          : [spatialLevelHud(index, uniqueRouteBoards.length)],
       onRules: () => showGameRules(
         context,
         title: L.t('spatialUniqueRoute'),
@@ -390,62 +394,52 @@ class _UniqueRouteScreenState extends State<UniqueRouteScreen> {
               0.0,
               math.min(
                 (constraints.maxWidth - 8) / board.width,
-                (height - 228) / board.height,
+                (height - 125) / board.height,
               ),
             );
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      L.t('spatialUniqueRules'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 4,
-                    children: [
-                      for (final tool in _Tool.values)
-                        ChoiceChip(
-                          key: ValueKey('unique-route-tool-${tool.name}'),
-                          label: Text(_toolName(tool)),
-                          selected: _tool == tool,
-                          onSelected: _won
-                              ? null
-                              : (_) => setState(() => _tool = tool),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  _uniqueRouteField(
-                    context,
-                    board: board,
-                    side: side,
-                    blocks: _blocked,
-                    start: _startCell,
-                    end: _endCell,
-                    path: _result?.path ?? const [],
-                    onTap: _won ? null : _paint,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${uniqueRouteBoards.length} · '
-                    '${L.t('spatialUniqueBlock')} ${_blocked.length}/${board.minimum}',
-                  ),
-                  if (_result case final result?)
-                    Text(switch (result.count) {
-                      0 => L.t('spatialUniqueNone'),
-                      1 =>
-                        _won
-                            ? L.t('spatialUniqueOne')
-                            : L.t('spatialUniqueTooManyBlocks'),
-                      _ => L.t('spatialUniqueSeveral'),
-                    }),
-                ],
-              ),
+            return CenteredGameField.list(
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: [
+                    for (final tool in _Tool.values)
+                      ChoiceChip(
+                        key: ValueKey('unique-route-tool-${tool.name}'),
+                        label: Text(_toolName(tool)),
+                        selectedColor: GamePlaySurface.boardOf(context).cellAlt,
+                        selected: _tool == tool,
+                        onSelected: _won
+                            ? null
+                            : (_) => setState(() => _tool = tool),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                _uniqueRouteField(
+                  context,
+                  board: board,
+                  side: side,
+                  blocks: _blocked,
+                  start: _startCell,
+                  end: _endCell,
+                  path: _result?.path ?? const [],
+                  onTap: _won ? null : _paint,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${L.t('spatialUniqueBlock')} ${_blocked.length}/${board.minimum}',
+                ),
+                if (_result case final result?)
+                  Text(switch (result.count) {
+                    0 => L.t('spatialUniqueNone'),
+                    1 =>
+                      _won
+                          ? L.t('spatialUniqueOne')
+                          : L.t('spatialUniqueTooManyBlocks'),
+                    _ => L.t('spatialUniqueSeveral'),
+                  }),
+              ],
             );
           },
         );

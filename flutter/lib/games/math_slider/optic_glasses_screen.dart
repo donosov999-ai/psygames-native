@@ -22,7 +22,8 @@ class OpticGlassesScreen extends StatefulWidget {
   State<OpticGlassesScreen> createState() => _OpticGlassesScreenState();
 }
 
-class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModalCourse<OpticGlassesScreen> {
+class _OpticGlassesScreenState extends State<OpticGlassesScreen>
+    with DiogenModalCourse<OpticGlassesScreen> {
   @override
   String get courseId => 'optic_glasses';
 
@@ -93,22 +94,28 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModa
     final theme = Theme.of(context);
     final game = GameShell(
       title: OpticGlassesScreen.title,
+      hud: [courseLevelHud],
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
-      field: (context, _) => ListView(
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
+      field: (context, availableHeight) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {
-              'v0': '${board.power}',
-            }),
-          ),
-          const SizedBox(height: 8),
+          if (board.power > 0)
+            Text(
+              '±${board.power}',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
           Wrap(
             spacing: 8,
             children: [
@@ -138,7 +145,10 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModa
             builder: (context, constraints) {
               final radius = board.radius;
               final step = math.min(
-                58.0,
+                ((availableHeight - 222) / (radius * math.sqrt(3) + 1)).clamp(
+                  36.0,
+                  58.0,
+                ),
                 constraints.maxWidth / (radius * 2 + 1),
               );
               final height = step * (radius * math.sqrt(3) + 1);
@@ -200,7 +210,9 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModa
                     ),
                     onPressed: _selected == null
                         ? null
-                        : () => editCourseBoard(() => _labels[_selected!] = token),
+                        : () => editCourseBoard(
+                            () => _labels[_selected!] = token,
+                          ),
                     child: Text(
                       token == OpticGlasses.dark
                           ? L.t('theme_dark')
@@ -249,7 +261,13 @@ class _OpticGlassesScreenState extends State<OpticGlassesScreen> with DiogenModa
         ],
       ),
     );
-    return courseShell(context, game, rule: L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {'v0': '${board.power}'}));
+    return courseShell(
+      context,
+      game,
+      rule: L.f('diogenUiMathSliderOpticGlassesScreenJoinAdjacentLensesASign', {
+        'v0': '${board.power}',
+      }),
+    );
   }
 
   String _arrow(OpticGlasses board, OpticRay ray) {

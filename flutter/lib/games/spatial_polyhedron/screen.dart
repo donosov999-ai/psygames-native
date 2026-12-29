@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -247,6 +248,9 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
     final index = _index;
     return GameShell(
       title: L.t('spatialPolyhedronFly'),
+      hud: index == null
+          ? const []
+          : [spatialLevelHud(index, flyBoards.length)],
       onRules: () => showGameRules(
         context,
         title: L.t('spatialPolyhedronFly'),
@@ -301,14 +305,10 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                         : L.t('spatialFlyIcosahedron'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  Text(
-                    L.t('spatialPolyhedronFlyRules'),
-                    textAlign: TextAlign.center,
-                  ),
                   PolyhedronFlyField(
                     size: Size(
                       constraints.maxWidth - 12,
-                      math.max(100, height * .30),
+                      math.max(125, height * .38),
                     ),
                     run: run,
                     angle: angle,
@@ -327,6 +327,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                         : (value) => setState(() => _angle = value),
                   ),
                   Wrap(
+                    alignment: WrapAlignment.center,
                     spacing: 5,
                     children: [
                       for (final delta in [-.1, .1])
@@ -365,6 +366,7 @@ class _PolyhedronFlyScreenState extends State<PolyhedronFlyScreen> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   Wrap(
+                    alignment: WrapAlignment.center,
                     spacing: 5,
                     children: [
                       for (final (i, value) in board.choices.indexed)

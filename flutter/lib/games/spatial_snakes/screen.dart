@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -1030,6 +1031,7 @@ class _SnakeScreenState extends State<SnakeScreen> {
   GameShell _game(BuildContext context) {
     final index = _index;
     return GameShell(
+      hud: index == null ? const [] : [spatialLevelHud(index, _boards.length)],
       title: widget.mode.title,
       onRules: () => showGameRules(
         context,
@@ -1066,43 +1068,33 @@ class _SnakeScreenState extends State<SnakeScreen> {
               math.min(
                 (constraints.maxWidth - 8) /
                     (board.width + (puzzle.hidden ? 0 : .8)),
-                (height - 160) / (board.height + (puzzle.hidden ? 0 : .6)),
+                (height - 92) / (board.height + (puzzle.hidden ? 0 : .6)),
               ),
             );
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(widget.mode.rules, textAlign: TextAlign.center),
-                  ),
-                  const SizedBox(height: 6),
-                  SnakeField(
-                    puzzle: puzzle,
-                    path: _path,
-                    side: side,
-                    closable: closable,
-                    finished: _won,
-                    onTap: _won ? null : _step,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${L.t('level')} ${index + 1}/${_boards.length} · ${_path.length}/${board.length}',
-                  ),
-                  if (closable) Text(L.t('spatialSnakeClose')),
-                  if (_wrong)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        L.t('spatialPuzzleIncorrect'),
-                        style: TextStyle(
-                          color: GamePlaySurface.boardOf(context).wrong,
-                        ),
+            return CenteredGameField.list(
+              children: [
+                SnakeField(
+                  puzzle: puzzle,
+                  path: _path,
+                  side: side,
+                  closable: closable,
+                  finished: _won,
+                  onTap: _won ? null : _step,
+                ),
+                const SizedBox(height: 6),
+                Text('${_path.length}/${board.length}'),
+                if (closable) Text(L.t('spatialSnakeClose')),
+                if (_wrong)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      L.t('spatialPuzzleIncorrect'),
+                      style: TextStyle(
+                        color: GamePlaySurface.boardOf(context).wrong,
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             );
           },
         );

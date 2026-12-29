@@ -66,6 +66,7 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
     final active = _drafts[_selected];
     final game = GameShell(
       title: GrowthGridScreen.title,
+      hud: [courseLevelHud],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
@@ -77,7 +78,8 @@ class _GrowthGridScreenState extends State<GrowthGridScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(L.t('diogenUiCounterGrowthGridScreenEachRowAndColumnMust')),

@@ -6,14 +6,19 @@ import 'package:flutter/material.dart';
 import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
+import '../chess_common/board.dart' show ChessPieceImage;
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
 import 'deals.dart';
 import 'model.dart';
 import 'observer_board.dart';
@@ -341,7 +346,23 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     FleetChessPiece.knight => L.t('cosName_avatar_knight'),
   };
 
+  Widget _piece(FleetChessPiece piece, double size) => Semantics(
+    label: _pieceName(piece),
+    child: ChessPieceImage(
+      size: size,
+      white: true,
+      type: switch (piece) {
+        FleetChessPiece.king => 'K',
+        FleetChessPiece.queen => 'Q',
+        FleetChessPiece.rook => 'R',
+        FleetChessPiece.bishop => 'B',
+        FleetChessPiece.knight => 'N',
+      },
+    ),
+  );
+
   Widget _chessPalette() => Wrap(
+    alignment: WrapAlignment.center,
     spacing: 6,
     children: [
       for (final piece in FleetChessPiece.values)
@@ -349,7 +370,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
           message: _pieceName(piece),
           child: ChoiceChip(
             key: ValueKey('fleet-chess-${piece.name}'),
-            label: Text(piece.symbol, style: const TextStyle(fontSize: 23)),
+            label: _piece(piece, 23),
             selected: _ink == piece.ink,
             onSelected: (_) => setState(() => _ink = piece.ink),
           ),
@@ -586,7 +607,10 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         ? const <FleetCell>{}
         : puzzle.attacked(positions);
     return GameShell(
-      title: L.t('logicalFleet'),
+      title: _title(_mode),
+      hud: [spatialLevelHud(_level, deals.length)],
+      onRules: () =>
+          showGameRules(context, title: _title(_mode), ruleText: _rules(_mode)),
       levelMap: !_hosted,
       playLevel: _hosted ? null : _playLevel,
       toolbar: _mode == FleetMode.classic && done && _hosted
@@ -599,7 +623,8 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
           onPressed: _restart,
         ),
       ],
-      field: (context, _) => ListView(
+      field: (context, height) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(12),
         children: [
           if (!_hosted)
@@ -617,7 +642,6 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                 if (mode != null) unawaited(_choose(mode));
               },
             ),
-          Text(_rules(_mode)),
           if (chessGoal != null)
             Text(
               '${chessGoal == FleetChessGoal.minimum ? (L.t('diogenUiLogicalFleetMinimum')) : (L.t('diogenUiLogicalFleetMaximum'))}'
@@ -626,10 +650,39 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               key: const Key('fleet-chess-goal'),
             ),
           const SizedBox(height: 8),
-          for (final (i, lengths) in puzzle.fleets.indexed)
-            Text(
-              '${String.fromCharCode(65 + i)}: ${lengths.reversed.join(' · ')}',
-            ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              for (final (i, lengths) in puzzle.fleets.indexed)
+                Builder(
+                  builder: (context) {
+                    final palette = GamePlaySurface.boardOf(context);
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: _shipFill(i + 1, palette),
+                        border: Border.all(color: palette.boardLine),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          '${String.fromCharCode(65 + i)}: ${lengths.reversed.join(' · ')}',
+                          style: TextStyle(
+                            color: palette.onCell,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           if (round.observerFleet case final fleet?)
             ObserverFleetBoard(
@@ -646,7 +699,10 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               textDirection: TextDirection.ltr,
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
+                  constraints: BoxConstraints(
+                    maxWidth: (height - (_mode == FleetMode.aiming ? 200 : 156))
+                        .clamp(round.puzzle.side * 32.0, 520.0),
+                  ),
                   child: _grid(
                     context,
                     round: round,
@@ -730,23 +786,32 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     required Set<FleetCell> attacked,
   }) {
     final puzzle = round.puzzle;
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final hasEdge =
         puzzle.mode != FleetMode.distance && puzzle.chessGoal == null;
-    Widget clue(int index, {required bool column}) {
+    Widget clue(int index, double side, {required bool column}) {
       final values = puzzle.clue(index, column: column);
       final separate =
           puzzle.mode == FleetMode.doubleFleet ||
           puzzle.mode == FleetMode.colored;
-      return Padding(
-        padding: const EdgeInsets.all(1),
+      return SizedBox(
+        height: side,
         child: FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
           child: separate
               ? Column(
                   children: [
                     for (final (i, value) in values.indexed)
-                      Text('${String.fromCharCode(65 + i)}$value'),
+                      Text(
+                        '${String.fromCharCode(65 + i)}$value',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: .98,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onCell,
+                        ),
+                      ),
                   ],
                 )
               : Text(values.isEmpty ? '–' : values.join('·')),
@@ -754,38 +819,53 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
       );
     }
 
-    return Table(
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      children: [
-        if (hasEdge)
-          TableRow(
-            children: [
-              const SizedBox(height: 30),
-              for (var col = 0; col < puzzle.side; col++)
-                clue(col, column: true),
-            ],
-          ),
-        for (var row = 0; row < puzzle.side; row++)
-          TableRow(
-            children: [
-              if (hasEdge) clue(row, column: false),
-              for (var col = 0; col < puzzle.side; col++)
-                _cell(
-                  (row: row, column: col),
-                  colors,
-                  round,
-                  done: done,
-                  attacked: attacked,
-                ),
-            ],
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final side = bounds.maxWidth / (puzzle.side + (hasEdge ? 1 : 0));
+        return Table(
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            if (hasEdge)
+              TableRow(
+                children: [
+                  const SizedBox(height: 30),
+                  for (var col = 0; col < puzzle.side; col++)
+                    clue(col, side, column: true),
+                ],
+              ),
+            for (var row = 0; row < puzzle.side; row++)
+              TableRow(
+                children: [
+                  if (hasEdge) clue(row, side, column: false),
+                  for (var col = 0; col < puzzle.side; col++)
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: _cell(
+                        (row: row, column: col),
+                        colors,
+                        round,
+                        done: done,
+                        attacked: attacked,
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
     );
   }
 
+  Color _shipFill(int fleet, GameColors palette) =>
+      Color.lerp(palette.cell, switch (fleet) {
+        2 => palette.highlight,
+        3 => palette.correct,
+        _ => palette.inkPlaced,
+      }, .28)!;
+
   Widget _cell(
     FleetCell cell,
-    ColorScheme colors,
+    GameColors colors,
     FleetRound round, {
     required bool done,
     required Set<FleetCell> attacked,
@@ -821,27 +901,30 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
             ? ''
             : String.fromCharCode(64 + value));
     final bg = conflict
-        ? colors.errorContainer
+        ? colors.wrongFill
         : chess && value == 0
         ? (cell.row + cell.column).isEven
-              ? colors.surface
-              : colors.surfaceContainerHighest
+              ? colors.cell
+              : Color.lerp(colors.cellAlt, colors.link, .17)!
         : distance != null
-        ? colors.tertiaryContainer
+        ? Color.lerp(colors.cell, colors.highlight, .22)!
         : photo != null
         ? value == 1
-              ? colors.primaryContainer
-              : colors.secondaryContainer
-        : switch (value) {
-            1 => colors.primaryContainer,
-            2 when !water => colors.secondaryContainer,
-            3 when !water => colors.tertiaryContainer,
-            _ => colors.surfaceContainerHighest,
-          };
+              ? _shipFill(1, colors)
+              : colors.cellAlt
+        : water
+        ? Color.lerp(colors.cell, colors.link, .10)!
+        : value >= 1 && value <= puzzle.fleets.length
+        ? _shipFill(value, colors)
+        : colors.cellAlt;
     return Padding(
       padding: const EdgeInsets.all(1),
       child: Material(
         color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(chess ? 0 : 4),
+          side: BorderSide(color: colors.boardLine),
+        ),
         child: InkWell(
           key: ValueKey('fleet-${cell.row}-${cell.column}'),
           onTap: done
@@ -851,19 +934,23 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               : locked && _heading == null
               ? null
               : () => _paint(cell),
-          child: SizedBox(
-            height: 39,
-            child: Center(
-              child: Text(
-                symbol,
-                semanticsLabel: piece == null ? null : _pieceName(piece),
-                style: TextStyle(
-                  fontSize: piece != null ? 22 : null,
-                  fontWeight: locked ? FontWeight.bold : null,
-                  color: conflict ? colors.onErrorContainer : null,
-                ),
-              ),
-            ),
+          child: Center(
+            child: piece != null
+                ? LayoutBuilder(
+                    builder: (_, box) =>
+                        _piece(piece, box.biggest.shortestSide * .76),
+                  )
+                : Text(
+                    symbol,
+                    style: TextStyle(
+                      fontWeight: locked ? FontWeight.bold : null,
+                      color: conflict
+                          ? colors.wrongInk
+                          : water
+                          ? colors.inkPlaced
+                          : colors.onCell,
+                    ),
+                  ),
           ),
         ),
       ),

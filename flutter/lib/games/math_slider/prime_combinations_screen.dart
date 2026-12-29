@@ -68,6 +68,7 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen>
         : current.length;
     final game = GameShell(
       title: PrimeCombinationsScreen.title,
+      hud: [courseLevelHud],
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -79,7 +80,8 @@ class _PrimeCombinationsScreenState extends State<PrimeCombinationsScreen>
           onPressed: restartCourse,
         ),
       ],
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
 import '../../shell/game_play_surface.dart';
+import '../spatial_hub/spatial_hud.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -497,6 +498,7 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
     final board = ready ? _board : null;
     return GameShell(
       title: _title,
+      hud: ready ? [spatialLevelHud(_index!, _boards.length)] : const [],
       onRules: () => showGameRules(context, title: _title, ruleKey: _ruleKey),
       levelMap: SpatialCourse.personal,
       playLevel: SpatialCourse.personal
@@ -523,7 +525,7 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
               0.0,
               math.min(
                 (constraints.maxWidth - 8) / board.width,
-                (height - 172) / board.height,
+                (height - 84) / board.height,
               ),
             );
             final legal = {
@@ -531,31 +533,23 @@ class _CardinalRouteScreenState extends State<CardinalRouteScreen> {
                 for (var cell = 0; cell < board.cellCount; cell++)
                   if (board.canAppend(_path, cell)) cell,
             };
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(L.t(_ruleKey), textAlign: TextAlign.center),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${_maze ? L.t('navigatorHexCells') : L.t('navigatorStoneScore')} '
-                    '${board.score(_path)}/${board.target} · ${L.t('level')} ${_index! + 1}/${_boards.length}',
-                  ),
-                  if (!won && legal.isEmpty)
-                    Text(L.t('navigatorJumpSumsDeadEnd')),
-                  const SizedBox(height: 6),
-                  CardinalRouteField(
-                    board: board,
-                    path: _path,
-                    side: side,
-                    legal: legal,
-                    onPick: won ? null : _play,
-                  ),
-                ],
-              ),
+            return CenteredGameField.list(
+              children: [
+                Text(
+                  '${_maze ? L.t('navigatorHexCells') : L.t('navigatorStoneScore')} '
+                  '${board.score(_path)}/${board.target}',
+                ),
+                if (!won && legal.isEmpty)
+                  Text(L.t('navigatorJumpSumsDeadEnd')),
+                const SizedBox(height: 6),
+                CardinalRouteField(
+                  board: board,
+                  path: _path,
+                  side: side,
+                  legal: legal,
+                  onPick: won ? null : _play,
+                ),
+              ],
             );
           },
         );

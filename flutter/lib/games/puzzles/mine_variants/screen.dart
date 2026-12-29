@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../shell/game_play_surface.dart';
+import '../../../shell/game_rules.dart';
+
 import '../../../shell/puzzle_cover_art.dart';
 
 import '../../../shell/game_shell.dart';
@@ -30,7 +33,10 @@ class MineVariantScreen extends StatefulWidget {
                 title: Text(title(magic)),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  openDiogenMode(context, magic ? 'magic_mines' : 'number_neighbors');
+                  openDiogenMode(
+                    context,
+                    magic ? 'magic_mines' : 'number_neighbors',
+                  );
                 },
               ),
             ListTile(
@@ -51,7 +57,8 @@ class MineVariantScreen extends StatefulWidget {
   State<MineVariantScreen> createState() => _MineVariantScreenState();
 }
 
-class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalCourse<MineVariantScreen> {
+class _MineVariantScreenState extends State<MineVariantScreen>
+    with DiogenModalCourse<MineVariantScreen> {
   @override
   String get courseId => widget.magic ? 'magic_mines' : 'number_neighbors';
 
@@ -59,7 +66,8 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
   int get courseLevelCount => 1;
 
   @override
-  bool get courseBoardSolved => widget.magic ? _magic.solved : _neighbors.solved;
+  bool get courseBoardSolved =>
+      widget.magic ? _magic.solved : _neighbors.solved;
 
   @override
   void resetCourseBoard(int index) {
@@ -79,25 +87,39 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
     final cells = magic ? _magic.cells : _neighbors.cells;
     final won = magic ? _magic.solved : _neighbors.solved;
     final labels = magic ? MagicMines.symbols : List.generate(9, (i) => '$i');
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final rules = magic
         ? (L.t('diogenUiPuzzlesMineVariantsPlaceOneOfEachSymbol'))
         : (L.t('diogenUiPuzzlesMineVariantsFillAsManyCellsAs'));
     final game = GameShell(
+      hud: [courseLevelHud],
       title: MineVariantScreen.title(magic),
+      onRules: () => showGameRules(
+        context,
+        title: MineVariantScreen.title(magic),
+        ruleText: rules,
+      ),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(rules),
-          if (!magic) Text('${_neighbors.count}/${NumberNeighbors.goal}'),
-          const SizedBox(height: 12),
+          if (!magic)
+            Text(
+              '${_neighbors.count}/${NumberNeighbors.goal}',
+              textAlign: TextAlign.center,
+            ),
+          const SizedBox(height: 8),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -115,8 +137,12 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
                   final value = cells[cell];
                   return Material(
                     color: clue == null
-                        ? colors.surfaceContainerHighest
-                        : colors.tertiaryContainer,
+                        ? colors.cell
+                        : Color.lerp(colors.cell, colors.highlight, .28),
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.boardLine),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
                     child: InkWell(
                       onTap: won || clue != null
                           ? null
@@ -134,7 +160,8 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
                               : value < 0
                               ? '·'
                               : labels[value],
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(color: colors.onCell),
                         ),
                       ),
                     ),
@@ -144,6 +171,7 @@ class _MineVariantScreenState extends State<MineVariantScreen> with DiogenModalC
             ),
           ),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 6,
             children: [
               for (var i = 0; i < labels.length; i++)

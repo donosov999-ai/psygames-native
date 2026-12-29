@@ -428,54 +428,49 @@ class _PyramidScreenState extends State<PyramidScreen> {
             final width = math.max(0.0, constraints.maxWidth - 20);
             final canvasHeight = math.max(
               0.0,
-              math.min(width * 1.1, height - 148),
+              math.min(width * .88, height - 105),
             );
-            return Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+            return CenteredGameField.list(
+              children: [
+                Text(L.t('spatialPyramidPairs')),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 5,
+                  alignment: WrapAlignment.center,
                   children: [
-                    Text(L.t('spatialPyramidPairs')),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 5,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        for (final (layer, goal) in board.sums.indexed)
-                          _sumChip(
-                            roles,
-                            layer,
-                            pairDegrees(board, degrees, layer),
-                            goal,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    PyramidField(
-                      board: board,
-                      rods: _rods,
-                      sideView: _side,
-                      width: width,
-                      height: canvasHeight,
-                      selected: _point,
-                      available: options,
-                      blocked: blocked,
-                      onTap: _won ? null : _pick,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                      child: Text(
-                        cue,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: blocked == null ? roles.onCell : roles.wrong,
-                        ),
+                    for (final (layer, goal) in board.sums.indexed)
+                      _sumChip(
+                        roles,
+                        layer,
+                        pairDegrees(board, degrees, layer),
+                        goal,
                       ),
-                    ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                PyramidField(
+                  board: board,
+                  rods: _rods,
+                  sideView: _side,
+                  width: width,
+                  height: canvasHeight,
+                  selected: _point,
+                  available: options,
+                  blocked: blocked,
+                  onTap: _won ? null : _pick,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Text(
+                    cue,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: blocked == null ? roles.onCell : roles.wrong,
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         );

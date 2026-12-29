@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../shell/l10n.dart';
+import '../../../shell/game_colors.dart';
+import '../../../shell/game_play_surface.dart';
 import '../grid_puzzles.dart';
 
 class ColoredMineBoard extends StatelessWidget {
@@ -21,7 +23,7 @@ class ColoredMineBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final roles = GamePlaySurface.boardOf(context);
     return LayoutBuilder(
       builder: (context, bounds) {
         final side = (math.min(height, bounds.maxWidth) - 16).clamp(0.0, 460.0);
@@ -37,7 +39,7 @@ class ColoredMineBoard extends StatelessWidget {
               crossAxisSpacing: gutter,
               children: [
                 for (final (index, value) in values.indexed)
-                  _cell(index, value, scheme),
+                  _cell(index, value, roles),
               ],
             ),
           ),
@@ -46,19 +48,19 @@ class ColoredMineBoard extends StatelessWidget {
     );
   }
 
-  Widget _cell(int index, int value, ColorScheme scheme) {
+  Widget _cell(int index, int value, GameColors roles) {
     final clue = deal.clues[index];
     final background = clue != null
-        ? scheme.surfaceContainerHighest
+        ? roles.cellAlt
         : switch (value) {
-            1 => scheme.tertiaryContainer,
-            2 => scheme.primaryContainer,
-            _ => scheme.surfaceContainerLow,
+            1 => Color.lerp(roles.cell, roles.warning, .28)!,
+            2 => Color.lerp(roles.cell, roles.link, .24)!,
+            _ => roles.cell,
           };
     final border = switch (value) {
-      1 => scheme.tertiary,
-      2 => scheme.primary,
-      _ => scheme.outlineVariant,
+      1 => roles.warning,
+      2 => roles.link,
+      _ => roles.boardLine,
     };
     final label = clue == null
         ? ['·', '▲', '◆', '×'][value]
@@ -95,25 +97,15 @@ class ColoredMineBoard extends StatelessWidget {
                         label,
                         style: TextStyle(
                           fontSize: 26,
-                          color: switch (value) {
-                            1 => scheme.onTertiaryContainer,
-                            2 => scheme.onPrimaryContainer,
-                            3 => scheme.onSurfaceVariant,
-                            _ => scheme.outline,
-                          },
+                          color: value == 0 ? roles.muted : roles.onCell,
                         ),
                       )
                     : Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _count(
-                            '▲',
-                            clue.a,
-                            scheme.tertiary,
-                            scheme.onSurface,
-                          ),
-                          _count('◆', clue.b, scheme.primary, scheme.onSurface),
+                          _count('▲', clue.a, roles.warning, roles.onCell),
+                          _count('◆', clue.b, roles.link, roles.onCell),
                         ],
                       ),
               ),

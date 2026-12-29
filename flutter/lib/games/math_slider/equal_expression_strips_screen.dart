@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../diogen/modal_course.dart';
@@ -25,7 +27,8 @@ class EqualExpressionStripsScreen extends StatefulWidget {
 }
 
 class _EqualExpressionStripsScreenState
-    extends State<EqualExpressionStripsScreen> with DiogenModalCourse<EqualExpressionStripsScreen> {
+    extends State<EqualExpressionStripsScreen>
+    with DiogenModalCourse<EqualExpressionStripsScreen> {
   @override
   String get courseId => 'equal_expression_strips';
 
@@ -33,7 +36,13 @@ class _EqualExpressionStripsScreenState
   int get courseLevelCount => EqualExpressionStrips.boards.length;
 
   @override
-  bool get courseBoardSolved => _bands.length == EqualExpressionStrips.boards[_stage].maximum && EqualExpressionStrips.boards[_stage].commonResult(_bands, _replacements) != null;
+  bool get courseBoardSolved =>
+      _bands.length == EqualExpressionStrips.boards[_stage].maximum &&
+      EqualExpressionStrips.boards[_stage].commonResult(
+            _bands,
+            _replacements,
+          ) !=
+          null;
 
   @override
   void resetCourseBoard(int index) {
@@ -81,23 +90,23 @@ class _EqualExpressionStripsScreenState
     final theme = Theme.of(context);
     final game = GameShell(
       title: EqualExpressionStripsScreen.title,
+      hud: [courseLevelHud],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            L.t(
-              'diogenUiMathSliderEqualExpressionStripsScreenReplaceSomeDigitsWithOperators',
-            ),
-          ),
-          const SizedBox(height: 10),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 6,
             children: [
               for (final sign in EqualExpressionStrips.operators)
@@ -200,20 +209,24 @@ class _EqualExpressionStripsScreenState
   Widget _cell(int index, EqualExpressionStrips board, ThemeData theme) {
     final band = _bands.indexWhere((strip) => strip.contains(index));
     final selected = _start == index;
-    final colors = theme.colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     return OutlinedButton(
       key: ValueKey('equal-strips-cell-$index'),
       style: OutlinedButton.styleFrom(
-        backgroundColor: selected || band >= 0
-            ? colors.primaryContainer
-            : colors.surfaceContainerLow,
-        foregroundColor: selected || band >= 0
-            ? colors.onPrimaryContainer
-            : null,
+        backgroundColor: selected
+            ? colors.selected
+            : band >= 0
+            ? Color.lerp(
+                colors.cell,
+                [colors.link, colors.correct, colors.highlight][band % 3],
+                .28,
+              )!
+            : colors.cell,
+        foregroundColor: selected ? colors.onStrong : colors.onCell,
         padding: const EdgeInsets.all(3),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
         side: BorderSide(
-          color: selected ? colors.primary : colors.outlineVariant,
+          color: selected ? colors.selected : colors.boardLine,
           width: selected ? 2 : 1,
         ),
       ),

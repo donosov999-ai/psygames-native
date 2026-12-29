@@ -51,6 +51,7 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
     final path = _round.path;
     final numbers = _round.numbers;
     final game = GameShell(
+      hud: [courseLevelHud],
       title: IncreasingWalkScreen.title,
       onBack: () => Navigator.of(context).pop(),
       levelMap: courseReady && coursePersonal,
@@ -63,7 +64,8 @@ class _IncreasingWalkScreenState extends State<IncreasingWalkScreen>
           onPressed: restartCourse,
         ),
       ],
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(L.t('diogenUiPatternIncreasingWalkScreenFillTheGridWithDigits')),

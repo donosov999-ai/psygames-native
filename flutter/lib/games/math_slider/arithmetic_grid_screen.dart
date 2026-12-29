@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../sudoku/keypad.dart';
@@ -49,7 +51,7 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final textTheme = Theme.of(context).textTheme;
     final solved = _board.solved;
     const size = ArithmeticGrid.size;
@@ -73,14 +75,14 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
         readOnly: fixed,
         child: Material(
           color: fixed
-              ? colors.surfaceContainerHighest
+              ? colors.cellAlt
               : connected
-              ? colors.primaryContainer
-              : colors.surface,
+              ? Color.lerp(colors.cell, colors.link, .20)
+              : colors.cell,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
-              color: current ? colors.primary : colors.outlineVariant,
+              color: current ? colors.selected : colors.boardLine,
               width: current ? 2 : 1,
             ),
           ),
@@ -94,6 +96,7 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
               child: Text(
                 value?.toString() ?? '·',
                 style: textTheme.titleLarge?.copyWith(
+                  color: colors.onCell,
                   fontWeight: fixed ? FontWeight.bold : FontWeight.w500,
                 ),
               ),
@@ -104,6 +107,7 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
     }
 
     final game = GameShell(
+      hud: [courseLevelHud],
       title: ArithmeticGridScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -116,18 +120,10 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            '${L.t('hud_puzzle')} ${_index + 1}/${ArithmeticGrid.boardCount}',
-            style: textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            L.t('diogenUiMathSliderArithmeticGridScreenFillTheCellsWithDigits'),
-          ),
-          const SizedBox(height: 12),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
@@ -178,6 +174,7 @@ class _ArithmeticGridScreenState extends State<ArithmeticGridScreen>
           Text(
             '${L.t('label_rows')} ${_board.score(vertical: false)}/$size'
             '   ·   ${L.t('label_columns')} ${_board.score(vertical: true)}/$size',
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           if (!solved)

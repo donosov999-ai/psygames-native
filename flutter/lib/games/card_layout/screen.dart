@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
+import '../spatial_hub/spatial_hud.dart';
+
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/puzzle_cover_art.dart';
@@ -257,8 +261,18 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
     final puzzle = _board.puzzle;
     final hasVisible = puzzle.visibleRows.isNotEmpty;
     final hasFilters = puzzle.rowRanks.isNotEmpty;
+    final instruction = puzzle.fullPoker
+        ? L.t('layoutPokerFull')
+        : _mode == CardLayoutMode.poker
+        ? (_level == 0
+              ? L.t('layoutPokerFirstLesson')
+              : L.t('layoutPokerLesson'))
+        : _rule(_mode);
     return GameShell(
       title: _name(_mode),
+      hud: [spatialLevelHud(_level, _levels.length)],
+      onRules: () =>
+          showGameRules(context, title: _name(_mode), ruleText: instruction),
       allowFavorite: false,
       onLesson: _lesson,
       toolbar: _board.solved ? course.completion.guestResult(context) : null,
@@ -283,16 +297,6 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
         header: Column(
           children: [
             if (course.personal) _modePicker(),
-            Text(
-              puzzle.fullPoker
-                  ? L.t('layoutPokerFull')
-                  : _mode == CardLayoutMode.poker
-                  ? (_level == 0
-                        ? L.t('layoutPokerFirstLesson')
-                        : L.t('layoutPokerLesson'))
-                  : _rule(_mode),
-              textAlign: TextAlign.center,
-            ),
             const SizedBox(height: 12),
           ],
         ),
@@ -415,26 +419,48 @@ class _CardLayoutScreenState extends State<CardLayoutScreen> {
         ? _card(card)
         : puzzle.counts[index]?.toString() ??
               '${rank == null ? '' : _rank(rank)}${suit == null ? '' : _suits[suit]}';
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final column = puzzle.handColumns.indexWhere(
       (line) =>
           index % puzzle.width == line.column &&
           index ~/ puzzle.width < line.length,
     );
     final color = switch (column) {
-      0 => colors.primaryContainer,
-      1 => colors.tertiaryContainer,
-      _ => open ? colors.surfaceContainerHighest : colors.surfaceContainerLow,
+      0 => Color.lerp(colors.cell, colors.link, .20)!,
+      1 => Color.lerp(colors.cell, colors.highlight, .32)!,
+      _ => open ? colors.cell : colors.cellAlt,
     };
+    final visibleSuit = card?.suit ?? suit;
+    final ink = visibleSuit == 2 || visibleSuit == 4
+        ? colors.wrongInk
+        : colors.onCell;
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(5),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(7),
+          side: BorderSide(color: colors.boardLine),
+        ),
         child: InkWell(
           key: ValueKey('layout-cell-$index'),
           onTap: open && !_board.solved ? () => _tap(index) : null,
-          child: SizedBox(height: 42, child: Center(child: Text(label))),
+          child: SizedBox(
+            height: puzzle.height > 5 ? 48 : 58,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -22,7 +22,12 @@ class NumberGroupsScreen extends StatefulWidget {
   };
 
   static void open(BuildContext context, GroupLayout layout) {
-    openDiogenMode(context, layout == GroupLayout.hexagons ? 'number_groups_hex' : 'number_groups_polygons');
+    openDiogenMode(
+      context,
+      layout == GroupLayout.hexagons
+          ? 'number_groups_hex'
+          : 'number_groups_polygons',
+    );
   }
 
   @override
@@ -66,6 +71,7 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen>
     final matches = [for (final group in board.groups) group.matches(_values)];
     final solved = board.solves(_values);
     final game = GameShell(
+      hud: [courseLevelHud],
       title: NumberGroupsScreen.title(widget.layout),
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
@@ -78,7 +84,8 @@ class _NumberGroupsScreenState extends State<NumberGroupsScreen>
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(

@@ -22,7 +22,8 @@ class ShootingGalleryScreen extends StatefulWidget {
   State<ShootingGalleryScreen> createState() => _ShootingGalleryScreenState();
 }
 
-class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> with DiogenModalCourse<ShootingGalleryScreen> {
+class _ShootingGalleryScreenState extends State<ShootingGalleryScreen>
+    with DiogenModalCourse<ShootingGalleryScreen> {
   @override
   String get courseId => 'shooting_gallery';
 
@@ -50,14 +51,20 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> with Diog
     final solved = complete && board.solves(_shots);
     final game = GameShell(
       title: ShootingGalleryScreen.title,
+      hud: [courseLevelHud],
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(
@@ -69,9 +76,7 @@ class _ShootingGalleryScreenState extends State<ShootingGalleryScreen> with Diog
             style: theme.textTheme.titleMedium,
             key: const Key('gallery-total'),
           ),
-          Text(
-            '${L.t('label_selected')} ${_shots.length}/${board.size}',
-          ),
+          Text('${L.t('label_selected')} ${_shots.length}/${board.size}'),
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {

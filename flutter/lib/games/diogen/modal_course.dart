@@ -7,6 +7,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/spatial_hud.dart';
 import 'board_completion.dart';
 import 'modal_entry.dart';
 
@@ -24,6 +25,8 @@ mixin DiogenModalCourse<T extends StatefulWidget> on State<T> {
   int _roundLevel = 1;
   bool _recorded = false;
   bool get courseReady => _courseLadder != null;
+  HudItem get courseLevelHud =>
+      spatialLevelHud(_roundLevel - 1, courseLevelCount);
   bool get coursePersonal => !GamePreset.isTransit && !GamePreset.isWarmup;
 
   Widget courseShell(BuildContext context, GameShell game, {String? rule}) =>

@@ -20,7 +20,8 @@ class BracketExtremaScreen extends StatefulWidget {
   State<BracketExtremaScreen> createState() => _BracketExtremaScreenState();
 }
 
-class _BracketExtremaScreenState extends State<BracketExtremaScreen> with DiogenModalCourse<BracketExtremaScreen> {
+class _BracketExtremaScreenState extends State<BracketExtremaScreen>
+    with DiogenModalCourse<BracketExtremaScreen> {
   @override
   String get courseId => 'bracket_extrema';
 
@@ -56,15 +57,21 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> with Diogen
     final result = round.result;
 
     final game = GameShell(
+      hud: [courseLevelHud],
       title: BracketExtremaScreen.title,
       levelMap: courseReady && coursePersonal,
       playLevel: courseReady && coursePersonal ? pickCourseLevel : null,
       toolbar: courseResult(context),
-      pauseActions: [PauseAction(
-        label: L.t('restart'), icon: Icons.refresh, onPressed: restartCourse,
-      )],
+      pauseActions: [
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: restartCourse,
+        ),
+      ],
       onBack: () => Navigator.of(context).pop(),
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           Text(
@@ -200,6 +207,13 @@ class _BracketExtremaScreenState extends State<BracketExtremaScreen> with Diogen
         ],
       ),
     );
-    return courseShell(context, game, rule: [L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake'), L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake2')].join(' '));
+    return courseShell(
+      context,
+      game,
+      rule: [
+        L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake'),
+        L.t('diogenUiMathSliderBracketExtremaScreenGroupWithBracketsToMake2'),
+      ].join(' '),
+    );
   }
 }

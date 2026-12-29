@@ -302,7 +302,8 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         ),
       ],
       toolbar: solved ? course.completion.guestResult(context) : null,
-      field: (context, _) => ListView(
+      field: (context, _) => CenteredGameField.list(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
         children: [
           if (_roman) ..._romanMode(context) else ..._equationMode(context),
