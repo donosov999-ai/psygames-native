@@ -101,6 +101,7 @@ void main() {
       final messenger = t.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'HapticFeedback.vibrate') haptics.add('${call.arguments}');
+        return null;
       });
       addTearDown(() {
         AnswerFeedback.backendFactory = oldFactory;

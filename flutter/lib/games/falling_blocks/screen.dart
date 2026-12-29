@@ -90,8 +90,9 @@ class _FallingBlocksScreenState extends State<FallingBlocksScreen>
     _course.save(
       board.toJson(),
       record: () async {
-        if (board.score > _best)
+        if (board.score > _best) {
           await widget.state.set(_recordKey, '${board.score}');
+        }
       },
     );
   }
@@ -435,13 +436,15 @@ class SandPlayback {
     double progress,
   ) {
     var time = progress * duration.inMilliseconds;
-    if (time < fallMs)
+    if (time < fallMs) {
       return (fall: time / fallMs, frame: null, clear: null, flash: 0);
+    }
     time -= fallMs;
     for (var index = 0; index < turn.settling.length; index++) {
       if (_clears[index] case final clear?) {
-        if (time < clearMs)
+        if (time < clearMs) {
           return (fall: 1, frame: index, clear: clear, flash: time / clearMs);
+        }
         time -= clearMs;
       }
       if (time < _stepMs) return (fall: 1, frame: index, clear: null, flash: 0);
@@ -564,8 +567,9 @@ abstract final class _SandTexture {
       final bottom = top + stride;
       if (i < w || !contains(i - w)) edge(top, top + 1);
       if (x == w - 1 || !contains(i + 1)) edge(top + 1, bottom + 1);
-      if (y == FallingMode.sand.height - 1 || !contains(i + w))
+      if (y == FallingMode.sand.height - 1 || !contains(i + w)) {
         edge(bottom + 1, bottom);
+      }
       if (x == 0 || !contains(i - 1)) edge(bottom, top);
     }
     int heading(int step) => step == 1

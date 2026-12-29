@@ -65,10 +65,14 @@ class SeaDuel {
     if (raw is! Map || raw['opponent'] != opponent.name ||
         raw['turn'] is! int || ![0, 1].contains(raw['turn']) ||
         raw['deploying'] is! bool || raw['handoff'] is! bool ||
-        raw['fleets'] is! List || (raw['fleets'] as List).length != 2) return null;
+        raw['fleets'] is! List || (raw['fleets'] as List).length != 2) {
+      return null;
+    }
     Cell? cell(Object? entry) {
       if (entry is! List || entry.length != 2 ||
-          entry[0] is! int || entry[1] is! int) return null;
+          entry[0] is! int || entry[1] is! int) {
+        return null;
+      }
       final pos = (entry[0] as int, entry[1] as int);
       return _inside(pos) ? pos : null;
     }

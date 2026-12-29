@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
-import '../../shell/aux_action.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
