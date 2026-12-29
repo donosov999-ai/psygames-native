@@ -16,22 +16,25 @@ class MatchGlyphs extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
+        spacing: sequence == null ? 6 : 4,
+        runSpacing: 4,
         children: [
           for (final symbol in sequence?.split('') ?? symbols.keys)
             Semantics(
               label: '$symbol: ${symbols[symbol]!.length}',
               excludeSemantics: true,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                padding: EdgeInsets.symmetric(
+                  horizontal: sequence == null ? 5 : 3,
+                  vertical: 3,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     CustomPaint(
                       size: Size(
-                        sequence == null ? 24 : 29,
-                        sequence == null ? 36 : 45,
+                        sequence == null ? 24 : 25,
+                        sequence == null ? 36 : 39,
                       ),
                       painter: _MatchGlyphPainter(symbols[symbol]!, colors),
                     ),

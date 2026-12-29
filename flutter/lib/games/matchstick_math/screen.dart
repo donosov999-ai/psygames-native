@@ -303,7 +303,11 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
           onPressed: () => _begin(restore: false),
         ),
       ],
-      toolbar: solved ? course.completion.guestResult(context) : null,
+      toolbar: solved
+          ? course.completion.guestResult(context)
+          : _roman
+          ? _romanKeys(context)
+          : null,
       field: (context, _) => CenteredGameField.list(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(16),
@@ -503,25 +507,6 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         notation.isEmpty ? null : romanMatches(notation),
         romanMatchStrokes,
       ),
-      if (!solved)
-        Theme(
-          data: AuroraFrame.of(context) ?? Theme.of(context),
-          child: SudokuKeys(
-            values: sudokuDecimalDigits,
-            firstRowCount: 5,
-            onDigit: (digit) {
-              if (_number.length < 4 && (_number.isNotEmpty || digit != 0)) {
-                _editRoman('$_number$digit');
-              }
-            },
-            onErase: () {
-              if (_number.isNotEmpty) {
-                _editRoman(_number.substring(0, _number.length - 1));
-              }
-            },
-            onPaint: (_) {},
-          ),
-        ),
       if (solved) Text(L.t('matchstickRomanSolved')),
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
@@ -535,6 +520,25 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
       ),
     ];
   }
+
+  Widget _romanKeys(BuildContext context) => Theme(
+    data: AuroraFrame.of(context) ?? Theme.of(context),
+    child: SudokuKeys(
+      values: sudokuDecimalDigits,
+      firstRowCount: 5,
+      onDigit: (digit) {
+        if (_number.length < 4 && (_number.isNotEmpty || digit != 0)) {
+          _editRoman('$_number$digit');
+        }
+      },
+      onErase: () {
+        if (_number.isNotEmpty) {
+          _editRoman(_number.substring(0, _number.length - 1));
+        }
+      },
+      onPaint: (_) {},
+    ),
+  );
 
   Widget _notation(
     BuildContext context,
@@ -558,7 +562,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
       ),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

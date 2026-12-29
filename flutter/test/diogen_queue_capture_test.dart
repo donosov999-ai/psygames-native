@@ -165,6 +165,9 @@ void main() {
           await capture.tap('digit$digit');
         }
         expect(find.text('MMCCCXC'), findsOneWidget);
+        expect(find.byKey(const Key('digit1')).hitTestable(), findsOneWidget);
+        expect(find.byKey(const Key('digit0')).hitTestable(), findsOneWidget);
+        expect(find.byKey(const Key('erase')).hitTestable(), findsOneWidget);
         await capture.save('$id-material');
         for (var i = 0; i < 4; i++) {
           await capture.tap('erase');
