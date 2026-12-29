@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#f8fdff"/><stop offset="1" stop-color="#b0d7f8"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#f9fcff"/><stop offset="1" stop-color="#cfe8ff"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff1bf"/><stop offset="1" stop-color="#fcbc50"/>
+    </linearGradient>
+    <circle id="point" r="12" fill="#f9fdff" stroke="#215782" stroke-width="4"/>
+  </defs>
+  <rect width="384" height="384" fill="url(#sky)"/>
+  <circle cx="286" cy="86" r="113" fill="#e4f6ff" opacity=".76"/>
+  <rect x="27" y="88" width="341" height="225" rx="30" fill="#265984" opacity=".21"/>
+  <rect x="17" y="77" width="350" height="224" rx="29" fill="#84b7e7" stroke="#376390" stroke-width="3"/>
+  <rect x="23" y="83" width="338" height="212" rx="25" fill="url(#glass)" stroke="#fff" stroke-width="3"/>
+  <!-- Same five adjacent square circuits and twelve vertices as level one. -->
+  <path d="M47 155h290v58H47zm58 0v58m58-58v58m58-58v58m58-58v58" fill="none" stroke="#467aa4" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M47 155h116v58h116v-58h58" fill="none" stroke="#c47e20" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M47 153h116v58h116v-58h58" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+  <use href="#point" x="47" y="155"/><use href="#point" x="105" y="155"/>
+  <use href="#point" x="163" y="155"/><use href="#point" x="221" y="155"/>
+  <use href="#point" x="279" y="155"/><use href="#point" x="337" y="155"/>
+  <use href="#point" x="47" y="213"/><use href="#point" x="105" y="213"/>
+  <use href="#point" x="163" y="213"/><use href="#point" x="221" y="213"/>
+  <use href="#point" x="279" y="213"/><use href="#point" x="337" y="213"/>
+  <circle cx="47" cy="155" r="6" fill="#f7b34a"/>
+  <circle cx="337" cy="155" r="6" fill="#f7b34a"/>
+</svg>

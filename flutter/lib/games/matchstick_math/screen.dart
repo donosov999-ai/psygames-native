@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/aurora_scope.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -314,6 +316,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
 
   List<Widget> _equationMode(BuildContext context) {
     final done = _equation.moves == MatchEquation.movesNeeded;
+    final colors = GamePlaySurface.boardOf(context);
     return [
       Text(_rule),
       const SizedBox(height: 12),
@@ -323,14 +326,29 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: Row(
-              children: [
-                _digit(context, 0),
-                const Text(' + '),
-                _digit(context, 1),
-                const Text(' = '),
-                _digit(context, 2),
-              ],
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color.lerp(colors.cell, colors.reward, .09)!,
+                    Color.lerp(colors.cell, colors.reward, .23)!,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: colors.boardLineStrong),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+                child: Row(
+                  children: [
+                    _digit(context, 0),
+                    _operator('+', colors.onCell),
+                    _digit(context, 1),
+                    _operator('=', colors.onCell),
+                    _digit(context, 2),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -340,13 +358,21 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     ];
   }
 
+  Widget _operator(String sign, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 3),
+    child: Text(
+      sign,
+      style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w700),
+    ),
+  );
+
   Widget _digit(
     BuildContext context,
     int digit, {
     MatchEquation? example,
     MatchSlot? focus,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     // Segment order follows digitSegments: top, upper right, lower right,
     // bottom, lower left, upper left, center.
     const segments = [
@@ -385,26 +411,30 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
                               : L.t('a11yEmpty'),
                         }),
                         child: GestureDetector(
+                          key: example == null
+                              ? ValueKey('match-slot-$digit-$segment')
+                              : null,
                           behavior: HitTestBehavior.opaque,
                           onTap:
                               example != null ||
                                   _equation.moves == MatchEquation.movesNeeded
                               ? null
                               : () => _tap(slot),
-                          child: FractionallySizedBox(
-                            widthFactor: area.width > area.height ? .95 : .36,
-                            heightFactor: area.width > area.height ? .33 : .95,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color:
-                                    slot ==
-                                        (example == null ? _selected : focus)
-                                    ? colors.tertiary
-                                    : filled
-                                    ? colors.primary
-                                    : colors.outlineVariant,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
+                          child: CustomPaint(
+                            painter: MatchSlotPainter(
+                              colors,
+                              vertical:
+                                  segment == 1 ||
+                                  segment == 2 ||
+                                  segment == 4 ||
+                                  segment == 5,
+                              occupied: filled,
+                              selected:
+                                  slot == (example == null ? _selected : focus),
+                              available:
+                                  !filled &&
+                                  example == null &&
+                                  _selected != null,
                             ),
                           ),
                         ),
@@ -474,19 +504,23 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
         romanMatchStrokes,
       ),
       if (!solved)
-        SudokuKeys(
-          values: sudokuDecimalDigits,
-          onDigit: (digit) {
-            if (_number.length < 4 && (_number.isNotEmpty || digit != 0)) {
-              _editRoman('$_number$digit');
-            }
-          },
-          onErase: () {
-            if (_number.isNotEmpty) {
-              _editRoman(_number.substring(0, _number.length - 1));
-            }
-          },
-          onPaint: (_) {},
+        Theme(
+          data: AuroraFrame.of(context) ?? Theme.of(context),
+          child: SudokuKeys(
+            values: sudokuDecimalDigits,
+            firstRowCount: 5,
+            onDigit: (digit) {
+              if (_number.length < 4 && (_number.isNotEmpty || digit != 0)) {
+                _editRoman('$_number$digit');
+              }
+            },
+            onErase: () {
+              if (_number.isNotEmpty) {
+                _editRoman(_number.substring(0, _number.length - 1));
+              }
+            },
+            onPaint: (_) {},
+          ),
         ),
       if (solved) Text(L.t('matchstickRomanSolved')),
       ExpansionTile(
@@ -510,10 +544,18 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
     Map<String, List<MatchStroke>> glyphs,
   ) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = GamePlaySurface.boardOf(context);
     final target = count == 22;
     return Card(
-      color: target ? colors.primaryContainer : colors.surfaceContainerHighest,
+      color: Color.lerp(
+        colors.cell,
+        target ? colors.correct : colors.reward,
+        target ? .22 : .12,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: target ? colors.correct : colors.boardLine),
+      ),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -535,8 +577,7 @@ class _MatchstickMathScreenState extends State<MatchstickMathScreen> {
                     ),
                   ),
                 ),
-                if (target)
-                  Icon(Icons.check, size: 18, color: colors.onPrimaryContainer),
+                if (target) Icon(Icons.check, size: 18, color: colors.onCell),
               ],
             ),
             if (notation.isNotEmpty) ...[

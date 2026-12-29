@@ -728,6 +728,7 @@ Widget _loopEditorField(
   if (tileSide == 0) return const SizedBox.shrink();
   final size = board.width * board.height;
   final layer = isCube ? view : 0;
+  final layerTint = _cubeLayerColor(colors, layer);
   int cellAt(int tile) => tile + layer * size;
   Offset origin(int index) => Offset(
     (index % size % board.width) * unit,
@@ -813,7 +814,13 @@ Widget _loopEditorField(
             ),
           ),
           onPressed: active ? () => onTap(cell) : null,
-          child: const SizedBox.expand(),
+          child: isCube
+              ? CustomPaint(
+                  key: ValueKey('loop-cube-face-$cell'),
+                  painter: _CubeFace(colors, layerTint, selected),
+                  child: const SizedBox.expand(),
+                )
+              : const SizedBox.expand(),
         ),
       ),
     );
@@ -952,6 +959,220 @@ Widget _loopEditorField(
       ),
     ],
   );
+}
+
+Color _cubeLayerColor(GameColors colors, int layer) =>
+    [colors.link, colors.reward, colors.correct, colors.hint][layer % 4];
+
+class _CubeFace extends CustomPainter {
+  const _CubeFace(this.colors, this.tint, this.selected);
+
+  final GameColors colors;
+  final Color tint;
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final rim = (w * .13).clamp(2.0, 9.0);
+    final front = Rect.fromLTRB(2, 2, w - rim, h - rim);
+    final brush = Paint();
+    canvas.drawPath(
+      Path()
+        ..moveTo(front.right, front.top)
+        ..lineTo(w - 2, front.top + rim - 2)
+        ..lineTo(w - 2, h - 2)
+        ..lineTo(front.right, front.bottom)
+        ..close(),
+      brush..color = Color.lerp(colors.cellAlt, tint, selected ? .66 : .45)!,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(front.left, front.bottom)
+        ..lineTo(front.right, front.bottom)
+        ..lineTo(w - 2, h - 2)
+        ..lineTo(front.left + rim, h - 2)
+        ..close(),
+      brush..color = Color.lerp(colors.cellAlt, tint, .55)!,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(front, const Radius.circular(4)),
+      brush..color = Color.lerp(colors.cell, tint, selected ? .26 : .13)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CubeFace old) =>
+      old.colors != colors || old.tint != tint || old.selected != selected;
+}
+
+/// A layer key shows the same stack of horizontal faces; it does not reveal
+/// a solution or alter how the player moves across a seam.
+class _CubeLayerIcon extends CustomPainter {
+  const _CubeLayerIcon(this.colors, this.depth, this.active);
+
+  final GameColors colors;
+  final int depth, active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = (size.height * .48) / depth;
+    for (var i = 0; i < depth; i++) {
+      final y = size.height * .64 - step * i;
+      final face = Path()
+        ..moveTo(1, y)
+        ..lineTo(size.width / 2, y - size.height * .18)
+        ..lineTo(size.width - 1, y)
+        ..lineTo(size.width / 2, y + size.height * .18)
+        ..close();
+      canvas.drawPath(
+        face,
+        Paint()
+          ..color = Color.lerp(
+            colors.cell,
+            _cubeLayerColor(colors, i),
+            i == active ? .75 : .25,
+          )!,
+      );
+      canvas.drawPath(
+        face,
+        Paint()
+          ..color = i == active ? colors.onCell : colors.boardLineStrong
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i == active ? 1.5 : .8,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CubeLayerIcon old) =>
+      old.colors != colors || old.depth != depth || old.active != active;
+}
+
+class _CubeRoutePreview extends CustomPainter {
+  const _CubeRoutePreview(this.board, this.active, this.path, this.colors);
+
+  final LoopEditorBoard board;
+  final int active;
+  final List<int> path;
+  final GameColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = board.width, h = board.height, depth = board.depth;
+    final top = (depth - 1) * .92;
+    final spanX = (w + h) * .68, spanY = (w + h) * .34 + top;
+    final scale = math.min(
+      (size.width - 16) / spanX,
+      (size.height - 14) / spanY,
+    );
+    final pad = Offset(
+      (size.width - spanX * scale) / 2,
+      (size.height - spanY * scale) / 2,
+    );
+    Offset p(double x, double y, int layer) =>
+        pad +
+        Offset(
+          ((x - y + h) * .68) * scale,
+          ((x + y) * .34 + top - layer * .92) * scale,
+        );
+    final ink = Paint()..strokeWidth = 1;
+    for (final (x, y) in [
+      (0.0, 0.0),
+      (w.toDouble(), 0.0),
+      (0.0, h.toDouble()),
+      (w.toDouble(), h.toDouble()),
+    ]) {
+      canvas.drawLine(
+        p(x, y, 0),
+        p(x, y, depth - 1),
+        ink..color = colors.boardLineStrong,
+      );
+    }
+    for (var z = 0; z < depth; z++) {
+      final corners = [
+        p(0, 0, z),
+        p(w.toDouble(), 0, z),
+        p(w.toDouble(), h.toDouble(), z),
+        p(0, h.toDouble(), z),
+      ];
+      final plane = Path()..addPolygon(corners, true);
+      final tint = _cubeLayerColor(colors, z);
+      canvas.drawPath(
+        plane,
+        ink
+          ..style = PaintingStyle.fill
+          ..color = Color.lerp(
+            colors.cell,
+            tint,
+            z == active ? .42 : .16,
+          )!.withValues(alpha: z == active ? .94 : .67),
+      );
+      canvas.drawPath(
+        plane,
+        ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = z == active ? 2 : 1
+          ..color = z == active ? tint : colors.boardLineStrong,
+      );
+      ink
+        ..color = colors.boardLineStrong.withValues(alpha: .53)
+        ..strokeWidth = .75;
+      for (var x = 1; x < w; x++) {
+        canvas.drawLine(
+          p(x.toDouble(), 0, z),
+          p(x.toDouble(), h.toDouble(), z),
+          ink,
+        );
+      }
+      for (var y = 1; y < h; y++) {
+        canvas.drawLine(
+          p(0, y.toDouble(), z),
+          p(w.toDouble(), y.toDouble(), z),
+          ink,
+        );
+      }
+    }
+    Offset center(int index) {
+      final (x, y, z) = _coords(board, index);
+      return p(x + .5, y + .5, z);
+    }
+
+    for (var i = 1; i < path.length; i++) {
+      final a = center(path[i - 1]), b = center(path[i]);
+      canvas.drawLine(
+        a,
+        b,
+        ink
+          ..color = colors.cell
+          ..strokeWidth = 5,
+      );
+      canvas.drawLine(
+        a,
+        b,
+        ink
+          ..color = colors.selected
+          ..strokeWidth = 2.8,
+      );
+    }
+    for (final index in path) {
+      canvas.drawCircle(
+        center(index),
+        3.2,
+        ink
+          ..color = colors.selected
+          ..style = PaintingStyle.fill,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CubeRoutePreview old) =>
+      old.board != board ||
+      old.active != active ||
+      old.path != path ||
+      old.colors != colors;
 }
 
 class _RobotMarker extends StatelessWidget {
@@ -1339,13 +1560,19 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final unit = math.min(
-              board.width <= 3 || isWall || isRobot ? 82.0 : 66.0,
+              board.width <= 3 || isWall || isRobot || isCube ? 82.0 : 66.0,
               math.min(
                 (constraints.maxWidth - 24) /
                     (board.width + (hasSections ? .65 : 0)),
                 math.max(
                   40.0,
-                  (height - (isCube || isRobot ? 96 : 60)) / board.height,
+                  (height -
+                          (isCube
+                              ? 195
+                              : isRobot
+                              ? 96
+                              : 60)) /
+                      board.height,
                 ),
               ),
             );
@@ -1363,6 +1590,19 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
               board: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (isCube)
+                    ExcludeSemantics(
+                      child: CustomPaint(
+                        key: const ValueKey('loop-cube-overview'),
+                        size: const Size(150, 92),
+                        painter: _CubeRoutePreview(
+                          board,
+                          _view,
+                          List.of(_path),
+                          colors,
+                        ),
+                      ),
+                    ),
                   if (isCube || isRobot)
                     Wrap(
                       spacing: 4,
@@ -1375,6 +1615,18 @@ class _LoopEditorScreenState extends State<LoopEditorScreen> {
                         )
                           ChoiceChip(
                             key: ValueKey('loop-editor-view-$i'),
+                            avatar: isCube
+                                ? SizedBox.square(
+                                    dimension: 21,
+                                    child: CustomPaint(
+                                      painter: _CubeLayerIcon(
+                                        colors,
+                                        board.depth,
+                                        i,
+                                      ),
+                                    ),
+                                  )
+                                : null,
                             label: Text(
                               isCube
                                   ? '${L.t('spatialCubeLayer')} ${i + 1}'

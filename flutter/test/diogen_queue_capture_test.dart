@@ -144,6 +144,120 @@ void main() {
         );
       }
       await capture.save('$id-play');
+      if (id == '010') {
+        for (final (from, to) in [
+          ('1-2', '0-0'),
+          ('1-5', '1-1'),
+          ('2-4', '1-4'),
+        ]) {
+          await capture.tap('match-slot-$from');
+          if (from == '1-2') await capture.save('$id-material');
+          await capture.tap('match-slot-$to');
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('matchstick_math'))[1],
+          greaterThan(0),
+        );
+        await capture.save('$id-won');
+      }
+      if (id == '021') {
+        for (final digit in ['2', '3', '9', '0']) {
+          await capture.tap('digit$digit');
+        }
+        expect(find.text('MMCCCXC'), findsOneWidget);
+        await capture.save('$id-material');
+        for (var i = 0; i < 4; i++) {
+          await capture.tap('erase');
+        }
+        for (final digit in ['2', '0', '0', '3']) {
+          await capture.tap('digit$digit');
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('matchstick_math_roman'))[1],
+          greaterThan(0),
+        );
+        await capture.save('$id-won');
+      }
+      if (id == '013' || id == '075') {
+        final (capitals, witness) = id == '013'
+            ? ([0, 8], 'AABABBAAB')
+            : ([0, 4, 11, 23, 20, 12], 'AAABBACCBBACFDDECCDDEEDDD');
+        for (final capital in capitals) {
+          expect(find.byKey(ValueKey('map-capital-$capital')), findsOneWidget);
+          final cell = find.byKey(ValueKey('map-boundaries-cell-$capital'));
+          expect(tester.widget<InkWell>(cell).onTap, isNull);
+        }
+        for (var country = 0; country < capitals.length; country++) {
+          final targets = [
+            for (final (cell, char) in witness.codeUnits.indexed)
+              if (!capitals.contains(cell) && char - 65 == country) cell,
+          ];
+          if (targets.isEmpty) continue;
+          await capture.tap('map-boundaries-country-$country');
+          for (final cell in targets) {
+            await capture.tap('map-boundaries-cell-$cell');
+          }
+          if (country == (id == '013' ? 0 : 1)) {
+            await capture.save('$id-material');
+          }
+        }
+        final game = id == '013' ? 'map_boundaries' : 'inland_map';
+        expect(
+          (await SharedLevelStore(state).readStars(game))[1],
+          greaterThan(0),
+        );
+        await capture.save('$id-won');
+      }
+      if (id == '081') {
+        final puzzle = tester
+            .widget<LogicBoardView>(find.byType(LogicBoardView))
+            .puzzle;
+        for (final (index, value) in puzzle.solution.indexed) {
+          if (puzzle.givens[index] >= 0) continue;
+          await capture.tap('diogen-logic-cell-$index');
+          await capture.tap('diogen-logic-value-$value');
+          if (index == 12) {
+            expect(
+              find.byKey(const ValueKey('diogen-street-house-1')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(const ValueKey('diogen-street-road-2')),
+              findsOneWidget,
+            );
+            await capture.save('$id-material');
+          }
+        }
+        expect(
+          (await SharedLevelStore(state).readStars('street_map'))[1],
+          greaterThan(0),
+        );
+        await capture.save('$id-won');
+      }
+      if (id == '092') {
+        await capture.tap('loop-editor-view-1');
+        for (final cell in [4, 5, 7, 6, 4]) {
+          await capture.tap('loop-editor-cell-$cell');
+        }
+        expect(
+          (await SharedLevelStore(state)
+              .readStars('spatial_cube_number_loop'))[1],
+          greaterThan(0),
+        );
+        await capture.save('$id-won');
+        await capture.tap('level-result-next');
+        await capture.tap('loop-editor-cell-0');
+        await capture.tap('loop-editor-cell-2');
+        await capture.tap('loop-editor-view-1');
+        await capture.tap('loop-editor-cell-6');
+        expect(find.byKey(const ValueKey('loop-cube-face-6')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('loop-cube-overview')),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.arrow_downward), findsWidgets);
+        await capture.save('$id-material');
+      }
       if (const {'014', '065', '072', '108', '120'}.contains(id)) {
         final mode = FleetMode.values.firstWhere((mode) => mode.id == id);
         final puzzle = fleetDeals(mode).first;

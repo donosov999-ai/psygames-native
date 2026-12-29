@@ -8,6 +8,48 @@ import '../../shell/l10n.dart';
 import 'logic_model.dart';
 import 'logic_pieces.dart';
 
+class _RoadTile extends CustomPainter {
+  const _RoadTile(this.colors, this.arms);
+
+  final GameColors colors;
+  final List<Offset> arms;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stamp = size.shortestSide;
+    final width = stamp * .34;
+    final center = size.center(Offset.zero);
+    final asphalt = Color.lerp(colors.onCell, colors.cell, .26)!;
+    final paint = Paint()
+      ..color = asphalt
+      ..strokeWidth = width;
+    canvas.drawCircle(center, width / 2, paint);
+    for (final d in arms) {
+      final length = (d.dx == 0 ? size.height : size.width) / 2;
+      canvas.drawLine(center, center + d * (length + .5), paint);
+    }
+    if (arms.isEmpty) {
+      canvas.drawCircle(center, width * .17, Paint()..color = colors.cell);
+    }
+    final stripe = Paint()
+      ..color = colors.cell
+      ..strokeWidth = stamp * .024;
+    for (final d in arms) {
+      canvas.drawLine(
+        center + d * (stamp * .20),
+        center + d * (stamp * .37),
+        stripe,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RoadTile old) =>
+      old.colors != colors ||
+      old.arms.length != arms.length ||
+      !arms.every(old.arms.contains);
+}
+
 String logicSymbol(LogicSymbols symbols, int value) {
   if (value == unentered) return '';
   return switch (symbols) {
@@ -183,14 +225,18 @@ class LogicBoardView extends StatelessWidget {
         ? roles.wrongFill
         : gemKind != null
         ? MagicPuzzlePalette.fill(roles, gemKind, placed: planted)
+        : streetMap && land
+        ? Color.lerp(
+            roles.cell,
+            value == 0 ? roles.reward : roles.correct,
+            value == unentered ? .09 : .23,
+          )!
         : sky
         ? Color.lerp(roles.cell, roles.link, shaded ? .33 : .08)!
         : shaded
-        ? (land && !streetMap ? roles.link : scheme.inverseSurface)
+        ? (land ? roles.link : scheme.inverseSurface)
         : land && value == 1
-        ? (streetMap
-              ? Color.lerp(roles.cell, roles.muted, .20)!
-              : Color.lerp(roles.cell, roles.correct, .22)!)
+        ? Color.lerp(roles.cell, roles.correct, .22)!
         : region != null
         ? [
             roles.cell,
@@ -232,7 +278,9 @@ class LogicBoardView extends StatelessWidget {
                 logicSymbol(puzzle.symbols, digit),
           ].join(' ');
     final tileSize = Size(unit, layout.hex ? unit * 1.15 : unit);
-    final textValue = badge != null && number.isNotEmpty
+    final textValue = streetMap && value != unentered
+        ? [?badge, L.t(value == 0 ? 'diogenHouse' : 'diogenRoad')].join(', ')
+        : badge != null && number.isNotEmpty
         ? '$badge, $number'
         : badge ?? (number.isEmpty ? L.t('puzzleSecondEmpty') : number);
     final cell = Semantics(
@@ -271,6 +319,24 @@ class LogicBoardView extends StatelessWidget {
           ),
           child: Stack(
             children: [
+              if (streetMap && value == 1)
+                Positioned.fill(
+                  child: CustomPaint(
+                    key: ValueKey('diogen-street-road-$i'),
+                    painter: _RoadTile(roles, [
+                      for (final direction in offsets)
+                        if (layout.index[(
+                              x: p.x + direction.x,
+                              y: p.y + direction.y,
+                            )]
+                            case final index? when values[index] == 1)
+                          Offset(
+                            direction.x.toDouble(),
+                            direction.y.toDouble(),
+                          ),
+                    ]),
+                  ),
+                ),
               if (pieces != null &&
                   i % pieces.shape.length == 4 &&
                   value == unentered &&
@@ -291,21 +357,51 @@ class LogicBoardView extends StatelessWidget {
                   width: unit * .46,
                   height: unit * .30,
                   child: ExcludeSemantics(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topLeft,
-                      child: Text(
-                        badge,
-                        style: TextStyle(
-                          fontSize: math.max(8, unit * .27),
-                          fontWeight: FontWeight.w800,
-                          color: shaded ? ink : scheme.onSurface,
+                    child: DecoratedBox(
+                      decoration: streetMap
+                          ? BoxDecoration(
+                              color: roles.cell,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: roles.boardLine),
+                            )
+                          : const BoxDecoration(),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: streetMap
+                            ? Alignment.center
+                            : Alignment.topLeft,
+                        child: Text(
+                          badge,
+                          style: TextStyle(
+                            fontSize: math.max(8, unit * .27),
+                            fontWeight: FontWeight.w800,
+                            color: streetMap
+                                ? roles.onCell
+                                : shaded
+                                ? ink
+                                : scheme.onSurface,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              if (sky && value != unentered)
+              if (streetMap && value == 0)
+                Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      key: ValueKey('diogen-street-house-$i'),
+                      Icons.home_rounded,
+                      size: unit * .68,
+                      color: conflict
+                          ? roles.wrongInk
+                          : StonePuzzlePalette.pitEdge,
+                    ),
+                  ),
+                )
+              else if (streetMap && value == 1)
+                const SizedBox.shrink()
+              else if (sky && value != unentered)
                 Center(
                   child: ExcludeSemantics(
                     child: Icon(

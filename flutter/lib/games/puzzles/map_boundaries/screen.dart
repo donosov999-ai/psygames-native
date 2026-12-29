@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shell/game_colors.dart';
 import '../../../shell/game_play_surface.dart';
 
 import '../../../shell/puzzle_cover_art.dart';
@@ -82,6 +83,7 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
     final game = GameShell(
       hud: [courseLevelHud],
       title: widget.inland
@@ -107,17 +109,33 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen>
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: Table(
-                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                  children: [
-                    _coastRow(0),
-                    for (var row = 0; row < _map.side; row++) _boardRow(row),
-                    _coastRow(_map.cells.length - _map.side),
-                  ],
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.boardLine),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.lerp(colors.cell, colors.link, .10)!,
+                        Color.lerp(colors.cell, colors.link, .24)!,
+                      ],
+                    ),
+                  ),
+                  child: Table(
+                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                    children: [
+                      _coastRow(0, colors),
+                      for (var row = 0; row < _map.side; row++)
+                        _boardRow(row, colors),
+                      _coastRow(_map.cells.length - _map.side, colors),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
+          const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 8,
@@ -125,7 +143,20 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen>
               for (var i = 0; i < _map.capitals.length; i++)
                 ChoiceChip(
                   key: ValueKey('map-boundaries-country-$i'),
-                  label: Text(_letter(i)),
+                  label: Text(
+                    _letter(i),
+                    style: TextStyle(
+                      color: colors.onCell,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  selectedColor: _land(colors, i),
+                  backgroundColor: _land(colors, i),
+                  showCheckmark: false,
+                  side: BorderSide(
+                    color: _country == i ? colors.selected : colors.boardLine,
+                    width: _country == i ? 2 : 1,
+                  ),
                   selected: _country == i,
                   onSelected: (_) => setState(() => _country = i),
                 ),
@@ -144,71 +175,140 @@ class _MapBoundariesScreenState extends State<MapBoundariesScreen>
     return courseShell(context, game);
   }
 
-  Widget _clue(int cell, {required bool vertical}) =>
-      Center(child: Text('${_map.clue(cell, vertical: vertical)}'));
+  Color _land(GameColors colors, int label) {
+    final accent = switch (label) {
+      0 => StonePuzzlePalette.target,
+      1 => colors.link,
+      2 => colors.reward,
+      3 => colors.hint,
+      4 => colors.wrong,
+      5 => colors.selected,
+      _ => null,
+    };
+    return accent == null ? colors.cell : Color.lerp(colors.cell, accent, .36)!;
+  }
 
-  TableRow _coastRow(int start) => TableRow(
+  Widget _clue(int cell, GameColors colors, {required bool vertical}) => Center(
+    child: Text(
+      '${_map.clue(cell, vertical: vertical)}',
+      style: TextStyle(color: colors.onCell, fontWeight: FontWeight.w700),
+    ),
+  );
+
+  TableRow _coastRow(int start, GameColors colors) => TableRow(
     children: [
-      const SizedBox(height: 36),
-      for (var i = 0; i < _map.side; i++) _clue(start + i, vertical: true),
-      const SizedBox.shrink(),
+      SizedBox(
+        height: 32,
+        child: start == 0
+            ? Icon(Icons.explore_outlined, size: 18, color: colors.inkPlaced)
+            : null,
+      ),
+      for (var i = 0; i < _map.side; i++)
+        _clue(start + i, colors, vertical: true),
+      if (start > 0)
+        Icon(Icons.waves_rounded, size: 18, color: colors.inkPlaced)
+      else
+        const SizedBox.shrink(),
     ],
   );
 
-  TableRow _boardRow(int row) {
+  TableRow _boardRow(int row, GameColors colors) {
     final start = row * _map.side;
-    final colors = GamePlaySurface.boardOf(context);
     final solved = _map.solved;
-    Color tint(Color accent) =>
-        Color.alphaBlend(accent.withValues(alpha: 0.28), colors.cell);
     return TableRow(
       children: [
-        _clue(start, vertical: false),
+        _clue(start, colors, vertical: false),
         for (var i = start; i < start + _map.side; i++)
-          Padding(
-            padding: const EdgeInsets.all(1),
-            child: Material(
-              color: switch (_map.cells[i]) {
-                0 => tint(colors.correct),
-                1 => tint(colors.link),
-                2 => tint(colors.highlight),
-                3 => tint(colors.warning),
-                4 => tint(colors.selected),
-                5 => tint(colors.wrong),
-                _ => colors.cellAlt,
-              },
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(5),
-                side: BorderSide(color: colors.boardLine),
-              ),
-              child: InkWell(
-                key: ValueKey('map-boundaries-cell-$i'),
-                onTap: solved || _map.capitals.contains(i)
-                    ? null
-                    : () => editCourseBoard(() => _map.label(i, _country)),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: Center(
-                    child: Text(
-                      _map.cells[i] < 0 ? '·' : _letter(_map.cells[i]),
-                      style: TextStyle(
-                        color: colors.onCell,
-                        fontSize: 20,
-                        fontWeight: _map.capitals.contains(i)
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        decoration: _map.capitals.contains(i)
-                            ? TextDecoration.underline
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
+          _countryCell(i, colors, solved: solved),
+        _clue(start + _map.side - 1, colors, vertical: false),
+      ],
+    );
+  }
+
+  Widget _countryCell(int i, GameColors colors, {required bool solved}) {
+    final country = _map.cells[i];
+    final capital = _map.capitals.contains(i);
+    final side = _map.side;
+    BorderSide edge(int? other) {
+      if (other != null && country >= 0 && _map.cells[other] == country) {
+        return BorderSide.none;
+      }
+      final border = other == null || country >= 0 && _map.cells[other] >= 0;
+      return BorderSide(
+        width: border ? 1.3 : .55,
+        color: border ? colors.boardLineStrong : colors.boardLine,
+      );
+    }
+
+    return Material(
+      color: _land(colors, country),
+      child: InkWell(
+        key: ValueKey('map-boundaries-cell-$i'),
+        onTap: solved || capital
+            ? null
+            : () => editCourseBoard(() => _map.label(i, _country)),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: edge(i < side ? null : i - side),
+                left: edge(i % side == 0 ? null : i - 1),
+                right: edge(i % side == side - 1 ? null : i + 1),
+                bottom: edge(i >= _map.cells.length - side ? null : i + side),
               ),
             ),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final width = bounds.biggest.shortestSide;
+                final label = country < 0 ? '·' : _letter(country);
+                return Center(
+                  child: capital
+                      ? Container(
+                          key: ValueKey('map-capital-$i'),
+                          width: width * .76,
+                          height: width * .76,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colors.cell,
+                            border: Border.all(color: colors.boardLineStrong),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.star_rounded,
+                                size: width * .30,
+                                color: colors.inkPlaced,
+                              ),
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  height: 1,
+                                  fontSize: width * .28,
+                                  color: colors.onCell,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Text(
+                          label,
+                          style: TextStyle(
+                            color: country < 0
+                                ? colors.notesInk
+                                : colors.onCell,
+                            fontSize: width * .34,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                );
+              },
+            ),
           ),
-        _clue(start + _map.side - 1, vertical: false),
-      ],
+        ),
+      ),
     );
   }
 }
