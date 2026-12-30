@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/games/world_loops/field.dart';
+import 'package:psygames_flutter/games/world_loops/knot.dart';
 import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
@@ -33,6 +34,8 @@ void main() {
       ...worldRectangleFamily,
       ...worldShadeFamily,
       ...worldDigitFamily,
+      ...worldRegionLogicFamily,
+      ...worldLineLogicFamily,
       ...worldSudokuFamily,
       ...worldFieldFamily,
     ];
@@ -91,6 +94,14 @@ void main() {
               mode.isSolved(b, WorldState(cells: path.sublist(0, n))),
               isFalse,
             );
+          }
+        } else if (mode is KnotRule) {
+          for (var c = 0; c < b.grid.size; c++) {
+            for (final bit in const [1, 2, 4, 8, 16]) {
+              final wrong = answer.withCell(c, answer.cells[c] ^ bit);
+              if (mode.alike(b, answer, wrong)) continue;
+              expect(mode.isSolved(b, wrong), isFalse, reason: '$c $bit');
+            }
           }
         } else {
           for (var c = 0; c < b.grid.size; c++) {

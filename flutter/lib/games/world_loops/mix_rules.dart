@@ -1225,6 +1225,151 @@ extension MixLaws on MixJudge {
         _candies();
       case MixRule.snail:
         _spiral();
+      case MixRule.starSudoku:
+        regions.forEach(_distinct);
+        for (final lane in triLanes(g)) {
+          _distinct([
+            for (final c in lane)
+              if (inside[c]) c,
+          ]);
+        }
+      case MixRule.crissCross:
+        _crossword();
+      case MixRule.doubleCross:
+        _crosses();
+      case MixRule.story:
+        _distinct(cells);
+        for (final (i, c) in b.clues.indexed) {
+          if (c.kind != 'pic') continue;
+          law(
+            [c.at],
+            (v) => v[c.at] == 0 || v[c.at] == c.n,
+            clue: i,
+            show: [c.at],
+          );
+        }
+    }
+  }
+
+  /// Каждый ряд клеток — одно число из списка, и каждое стоит один раз.
+  void _crossword() {
+    final words = [
+      for (final w in b.words.skip(1))
+        [for (final d in w.split('')) int.parse(d)],
+    ];
+    final lines = [
+      for (final r in runs())
+        if (r.length > 1) r,
+    ];
+    for (final (i, r) in lines.indexed) {
+      final fit = [
+        for (final w in words)
+          if (w.length == r.length) w,
+      ];
+      bool may(List<int> v, List<int> w) {
+        for (var k = 0; k < r.length; k++) {
+          if (v[r[k]] != 0 && v[r[k]] != w[k]) return false;
+        }
+        return true;
+      }
+
+      law(r, (v) => fit.any((w) => may(v, w)));
+      for (final z in lines.skip(i + 1)) {
+        if (z.length != r.length) continue;
+        law({...r, ...z}.toList(), (v) {
+          for (var k = 0; k < r.length; k++) {
+            if (v[r[k]] == 0 || v[r[k]] != v[z[k]]) return true;
+          }
+          return false;
+        });
+      }
+    }
+  }
+
+  /// Пары чисел крест-накрест: общая цифра — на отмеченной клетке, чужие пары
+  /// не касаются даже углом. Какая пара где стоит — скрытые величины.
+  void _crosses() {
+    final marks = [
+      for (final c in b.clues)
+        if (c.kind == 'cro') c.at,
+    ];
+    final pairs = [
+      for (final p in b.words.skip(1))
+        [
+          for (final w in p.split('x'))
+            [for (final d in w.split('')) int.parse(d)],
+        ],
+    ];
+    final hidden = <int>[];
+    final spots = <List<(int, Map<int, int>)>>[];
+    for (final m in marks) {
+      final own = <(int, Map<int, int>)>[];
+      for (final (k, p) in pairs.indexed) {
+        for (var i = 0; i < p[0].length; i++) {
+          for (var q = 0; q < p[1].length; q++) {
+            if (p[0][i] != p[1][q]) continue;
+            final x = m % w - i, y = m ~/ w - q;
+            if (x < 0 || y < 0) continue;
+            if (x + p[0].length > w || y + p[1].length > g.h) continue;
+            own.add((
+              k,
+              {
+                for (final (e, d) in p[0].indexed) m - i + e: d,
+                for (final (e, d) in p[1].indexed) m + (e - q) * w: d,
+              },
+            ));
+          }
+        }
+      }
+      spots.add(own);
+      hidden.add(hide(own.length));
+    }
+    final rest = rule.idle(b);
+    for (final (i, h) in hidden.indexed) {
+      for (final (j, z) in hidden.indexed.skip(i + 1)) {
+        final meet = [
+          for (final a in spots[i])
+            [
+              for (final c in spots[j])
+                a.$1 != c.$1 &&
+                    !a.$2.keys.any(
+                      (x) =>
+                          c.$2.containsKey(x) ||
+                          around[x].any(c.$2.containsKey),
+                    ),
+            ],
+        ];
+        law([h, z], (v) => v[h] == 0 || v[z] == 0 || meet[v[h] - 1][v[z] - 1]);
+      }
+      for (final c in cells) {
+        final want = [for (final s in spots[i]) s.$2[c] ?? 0];
+        if (want.every((d) => d == 0)) continue;
+        law([c, h], (v) {
+          if (v[c] == 0) return true;
+          if (v[h] != 0) return want[v[h] - 1] == 0 || want[v[h] - 1] == v[c];
+          return true;
+        });
+      }
+    }
+    for (final c in cells) {
+      law([c, ...hidden], (v) {
+        if (v[c] == 0 || v[c] == rest) {
+          if (v[c] == 0) return true;
+          // Пустая клетка не может лежать под числом.
+          for (final (i, h) in hidden.indexed) {
+            if (v[h] != 0 && spots[i][v[h] - 1].$2.containsKey(c)) return false;
+          }
+          return true;
+        }
+        for (final (i, h) in hidden.indexed) {
+          if (v[h] == 0) {
+            if (spots[i].any((s) => s.$2[c] == v[c])) return true;
+          } else if (spots[i][v[h] - 1].$2[c] == v[c]) {
+            return true;
+          }
+        }
+        return false;
+      });
     }
   }
 

@@ -30,6 +30,22 @@ int hexStep(LoopGrid g, int c, String way) {
   return nx < 0 || ny < 0 || nx >= g.w || ny >= g.h ? -1 : ny * g.w + nx;
 }
 
+/// Треугольник смотрит вершиной вверх.
+bool triUp(LoopGrid g, int c) => (c % g.w + c ~/ g.w).isEven;
+
+/// Сосед треугольника: по ряду и через основание.
+int triStep(LoopGrid g, int c, String way) {
+  final x = c % g.w, y = c ~/ g.w, up = triUp(g, c);
+  final (nx, ny) = switch (way) {
+    'l' => (x - 1, y),
+    'r' => (x + 1, y),
+    'u' when !up => (x, y - 1),
+    'd' when up => (x, y + 1),
+    _ => (-1, -1),
+  };
+  return nx < 0 || ny < 0 || nx >= g.w || ny >= g.h ? -1 : ny * g.w + nx;
+}
+
 /// Судья: сетка, условия и перебор скрытых величин.
 final class MixJudge {
   MixJudge(this.rule, this.b)
@@ -59,7 +75,7 @@ final class MixJudge {
         ],
     ];
     squares = [
-      if (!rule.hex)
+      if (!rule.hex && !rule.tri)
         for (final c in cells)
           if ([c, _on(c, 'r'), _on(c, 'd'), _on(c, 'b')] case final q
               when !q.contains(-1))
@@ -122,6 +138,7 @@ final class MixJudge {
 
   int step(int c, String way) {
     if (rule.hex) return hexStep(g, c, way);
+    if (rule.tri) return triStep(g, c, way);
     final (dx, dy) = mixWays[way]!;
     var x = c % w + dx;
     final y = c ~/ w + dy;
@@ -380,6 +397,7 @@ final class MixSolver {
 /// Середина клетки и размер поля в сторонах клетки.
 (double, double) mixCentre(MixRule rule, LoopGrid g, int c) {
   final x = c % g.w, y = c ~/ g.w;
+  if (rule.tri) return ((x + 1) / 2, (y + (triUp(g, c) ? 2 : 1) / 3) * _hexRow);
   return rule.hex
       ? (x + (y.isOdd ? 1.0 : .5), y * _hexRow + _hexHalf)
       : (x + .5, y + .5);
@@ -389,13 +407,63 @@ const _hexRow = .8660254, _hexHalf = .5773503;
 
 (double, double) mixExtent(MixRule rule, LoopGrid g) => rule.hex
     ? (g.w + .5, (g.h - 1) * _hexRow + 2 * _hexHalf)
+    : rule.tri
+    ? ((g.w + 1) / 2, g.h * _hexRow)
     : (g.w.toDouble(), g.h.toDouble());
 
 /// Углы клетки от её середины и сторона, на которую смотрит каждое ребро.
 const mixSquare = [
   ('u', -.5, -.5), ('r', .5, -.5), ('d', .5, .5), ('l', -.5, .5), //
 ];
+const mixTriUp = [
+  ('r', 0.0, -_hexHalf), ('d', .5, _hexHalf / 2), ('l', -.5, _hexHalf / 2), //
+];
+const mixTriDown = [
+  ('u', -.5, -_hexHalf / 2), ('r', .5, -_hexHalf / 2), ('l', 0.0, _hexHalf), //
+];
 const mixHexagon = [
   ('a', 0.0, -_hexHalf), ('r', .5, -_hexHalf / 2), ('b', .5, _hexHalf / 2), //
   ('c', 0.0, _hexHalf), ('l', -.5, _hexHalf / 2), ('e', -.5, -_hexHalf / 2),
 ];
+
+/// Ряды треугольников в трёх направлениях; пустая середина их не рвёт.
+List<List<int>> triLanes(LoopGrid g) {
+  final out = List.generate(3, (_) => <int, List<int>>{});
+  for (var c = 0; c < g.size; c++) {
+    final x = (c % g.w - g.w ~/ 2) / 2;
+    final y = c ~/ g.w + (triUp(g, c) ? 2 : 1) / 3 - g.h / 2;
+    for (final (k, at) in [
+      c ~/ g.w,
+      (x + y / 2).floor(),
+      (x - y / 2).floor(),
+    ].indexed) {
+      (out[k][at] ??= []).add(c);
+    }
+  }
+  return [for (final way in out) ...way.values];
+}
+
+/// Звезда из шести треугольников по девять клеток: рядов восемь, столбцов
+/// тринадцать, в середине пустой шестиугольник. Строка — запись областей.
+String starRegions(LoopGrid g) {
+  final out = StringBuffer();
+  for (var c = 0; c < g.size; c++) {
+    final x = (c % g.w - g.w ~/ 2) / 2;
+    final y = -(c ~/ g.w + (triUp(g, c) ? 2 : 1) / 3 - g.h / 2) * _hexRow;
+    var name = '.';
+    for (var k = 0; k < 6; k++) {
+      final a = (120 - 60 * k) * pi / 180;
+      final px = x - 2 * cos(a), py = y - 2 * sin(a);
+      // Чётные треугольники стоят вершиной вверх, нечётные — вниз.
+      final s = k.isEven ? 1 : -1;
+      if ([90, 210, 330].every((d) {
+        final n = (d + 180) * pi / 180;
+        return px * cos(n) + py * s * sin(n) < _hexRow;
+      })) {
+        name = 'ABCDEF'[k];
+      }
+    }
+    out.write(name);
+  }
+  return out.toString();
+}

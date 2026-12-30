@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
+import 'package:psygames_flutter/games/world_loops/knot.dart';
 import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
@@ -25,7 +26,7 @@ Iterable<String> check(WorldMode mode, LoopBoard b) sync* {
     yield 'играть нечего: ходов ${mode.steps(b).length}';
   if (!s.same(answer)) yield 'разбор не приходит к ответу';
   s = start;
-  for (var i = 0; i < 80 && !mode.isSolved(b, s); i++) {
+  for (var i = 0; i < 120 && !mode.isSolved(b, s); i++) {
     s = mode.hint(b, s);
   }
   if (!mode.isSolved(b, s)) yield 'подсказки не приходят к ответу';
@@ -52,6 +53,14 @@ Iterable<WorldState> spoilt(
         final (a, z) = b.grid.ends(e);
         if (owner.any((r) => r.contains(a) && r.contains(z))) continue;
         yield WorldState(edges: answer.edges ^ 1 << e);
+      }
+    case WorldInk.knot:
+      // Каждая связь и каждая пометка, снятые или добавленные.
+      for (var c = 0; c < b.grid.size; c++) {
+        for (final bit in const [1, 2, 4, 8, 16]) {
+          final next = answer.withCell(c, answer.cells[c] ^ bit);
+          if (!(mode as KnotRule).alike(b, answer, next)) yield next;
+        }
       }
     case WorldInk.trail:
       yield WorldState(cells: answer.cells.sublist(0, answer.cells.length - 1));

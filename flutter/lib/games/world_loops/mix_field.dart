@@ -7,6 +7,7 @@ import '../../shell/game_play_surface.dart';
 import 'mix.dart';
 import 'mode.dart';
 import 'model.dart';
+import 'story_pictures.dart';
 
 /// Поле гибридов: квадратные клетки, соты, связанные поля и их знаки.
 class MixField extends StatelessWidget {
@@ -139,21 +140,92 @@ class MixBank extends StatelessWidget {
 
   static bool has(MixRule rule) => const {
     MixRule.hexaIslands, MixRule.figures, MixRule.traitorFleet, //
+    MixRule.crissCross, MixRule.doubleCross,
   }.contains(rule);
 
-  static const height = 44.0;
+  /// Список чисел занимает три строки, наборы знаков — одну.
+  static bool _list(MixRule rule) =>
+      rule == MixRule.crissCross || rule == MixRule.doubleCross;
+  static double height(MixRule rule) => _list(rule) ? 72 : 44;
 
   @override
   Widget build(BuildContext context) {
     final colors = GamePlaySurface.boardOf(context);
     return SizedBox(
-      height: height,
+      height: height(rule),
       child: CustomPaint(
-        size: const Size(double.infinity, height),
-        painter: _BankPainter(rule, board, colors),
+        size: Size(double.infinity, height(rule)),
+        painter: _list(rule)
+            ? _ListPainter(
+                [for (final w in board.words.skip(1)) w.replaceAll('x', ' × ')],
+                colors,
+                DefaultTextStyle.of(context).style.fontFamily,
+              )
+            : _BankPainter(rule, board, colors),
       ),
     );
   }
+}
+
+/// Числа списка строками; размер букв подбирается под место.
+class _ListPainter extends CustomPainter {
+  _ListPainter(this.words, this.colors, this.font);
+  final List<String> words;
+  final GameColors colors;
+  final String? font;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var type = 19.0; type > 8; type--) {
+      final all = [
+        for (final w in words)
+          TextPainter(
+            text: TextSpan(
+              text: w,
+              style: TextStyle(
+                color: colors.onCell,
+                fontFamily: font,
+                fontSize: type,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+      ];
+      final gap = type * .9;
+      final lines = <List<TextPainter>>[[]];
+      var wide = 0.0;
+      for (final t in all) {
+        if (lines.last.isNotEmpty && wide + gap + t.width > size.width) {
+          lines.add([]);
+          wide = 0;
+        }
+        wide += (lines.last.isEmpty ? 0 : gap) + t.width;
+        lines.last.add(t);
+      }
+      final row = all.first.height;
+      if (row * lines.length > size.height && type > 9) continue;
+      var y = (size.height - row * lines.length) / 2;
+      for (final line in lines) {
+        var x =
+            (size.width -
+                line.fold(0.0, (s, t) => s + t.width) -
+                gap * (line.length - 1)) /
+            2;
+        for (final t in line) {
+          t.paint(canvas, Offset(x, y));
+          x += t.width + gap;
+        }
+        y += row;
+      }
+      return;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ListPainter old) =>
+      old.words.join(' ') != words.join(' ') || old.colors != colors;
 }
 
 class _BankPainter extends CustomPainter {
@@ -281,11 +353,15 @@ class _MixPainter extends CustomPainter {
     return Offset(x, y) * _u;
   }
 
-  List<(String, double, double)> get _form => rule.hex ? mixHexagon : mixSquare;
+  List<(String, double, double)> _form(int c) => rule.hex
+      ? mixHexagon
+      : rule.tri
+      ? (triUp(g, c) ? mixTriUp : mixTriDown)
+      : mixSquare;
 
   Path _shape(int c, double k) {
     final p = _at(c);
-    if (!rule.hex) {
+    if (!rule.hex && !rule.tri) {
       return Path()..addRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: p, width: _u * k, height: _u * k),
@@ -294,7 +370,7 @@ class _MixPainter extends CustomPainter {
       );
     }
     return Path()..addPolygon([
-      for (final (_, x, y) in _form) p + Offset(x, y) * (_u * k),
+      for (final (_, x, y) in _form(c)) p + Offset(x, y) * (_u * k),
     ], true);
   }
 
@@ -308,6 +384,15 @@ class _MixPainter extends CustomPainter {
     _u = size.width / mixExtent(rule, g).$1;
     for (var c = 0; c < g.size; c++) {
       if (!_void(c)) _tile(c);
+    }
+    for (final c in board.clues) {
+      if (c.kind != 'pic') continue;
+      final box = Rect.fromCenter(
+        center: _at(c.at),
+        width: _u * .86,
+        height: _u * .86,
+      );
+      StoryPainter(_c, box, colors).paint(c.text, c.n);
     }
     if (rule.ring) _seam();
     if (board.regions.isNotEmpty) _walls();
@@ -466,6 +551,22 @@ class _MixPainter extends CustomPainter {
           _u * .24,
           ink,
         );
+      case MixRule.story:
+        // Номер — на уголке: рисунок остаётся виден.
+        final at = p + Offset(_u * .3, _u * .3);
+        _c
+          ..drawCircle(at, _u * .15, Paint()..color = ink)
+          ..drawCircle(
+            at,
+            _u * .15,
+            Paint()
+              ..color = colors.cell
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5,
+          );
+        _text('$v', at, _u * .2, colors.cell);
+      case MixRule.starSudoku:
+        _text('$v', p, _u * .36, ink);
       case _ when rule.typed:
         final label = rule.label(board, v);
         _text(label, p, _u * (label.length > 1 ? .4 : .48), ink);
@@ -517,7 +618,7 @@ class _MixPainter extends CustomPainter {
   void _edges(bool Function(int c, int x) cut, Paint pen, {double inset = 0}) {
     for (var c = 0; c < g.size; c++) {
       if (!j.inside[c]) continue;
-      final p = _at(c), form = _form;
+      final p = _at(c), form = _form(c);
       for (final (i, (way, x, y)) in form.indexed) {
         final next = j.step(c, way);
         if (!cut(c, next)) continue;
@@ -745,6 +846,16 @@ class _MixPainter extends CustomPainter {
         ? colors.onStrong
         : colors.onCell;
     switch (c.kind) {
+      case 'cro':
+        // Клетка общей цифры — в кружке.
+        _c.drawCircle(
+          p,
+          _u * .39,
+          Paint()
+            ..color = bad ? colors.wrong : colors.reward
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(2, _u * .06),
+        );
       case 'tapa':
         _many(p, c.text.split('.'), ink);
       case 'pool':

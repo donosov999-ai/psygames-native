@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import 'cells.dart';
+import 'knot.dart';
+import 'knot_field.dart';
 import 'logic.dart';
 import 'mix.dart';
 import 'mix_field.dart';
@@ -108,6 +110,21 @@ class LoopField extends StatelessWidget {
         broken: broken,
         badCells: badCells,
         picked: picked,
+        won: won,
+        cue: cue,
+        onDrag: onDrag,
+        onDragEnd: onDragEnd,
+        onMark: onMark,
+      );
+    }
+    if (mode is KnotRule) {
+      return KnotField(
+        rule: mode,
+        board: board,
+        play: play,
+        marks: marks,
+        broken: broken,
+        badCells: badCells,
         won: won,
         cue: cue,
         onDrag: onDrag,

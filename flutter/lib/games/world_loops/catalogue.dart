@@ -1,4 +1,5 @@
 import 'cells.dart';
+import 'knot.dart';
 import 'logic.dart';
 import 'mix.dart';
 import 'mode.dart';
@@ -18,4 +19,5 @@ const worldModes = <WorldMode>[
   ...LogicRule.values,
   ...SudokuRule.values,
   ...MixRule.values,
+  ...KnotRule.values,
 ];

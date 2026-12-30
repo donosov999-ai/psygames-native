@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
+import 'package:psygames_flutter/games/world_loops/knot.dart';
+import 'package:psygames_flutter/games/world_loops/knot_field.dart';
+import 'package:psygames_flutter/games/world_loops/knot_rules.dart';
 import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
@@ -67,6 +70,11 @@ void main() {
       final unit = box.width / mixExtent(mix, g).$1;
       return box.topLeft + Offset(x * unit, y * unit);
     }
+    if (s.widget.rule case final KnotRule knot) {
+      final (x, y) = knotCentre(knot, g, cell);
+      final unit = box.width / knotExtent(knot, g).$1;
+      return box.topLeft + Offset(x * unit, y * unit);
+    }
     return box.topLeft +
         Offset(
           (cell % g.w + .5) * box.width / g.w,
@@ -108,6 +116,22 @@ void main() {
         final (a, b) = board.grid.ends(edge);
         wanted = WorldState(edges: 1 << edge);
         await drag(t, s, [a, b]);
+      case WorldInk.knot:
+        final knot = mode as KnotRule, at = firstChangedCell(s.play, wanted);
+        if (wanted.cells[at] & 16 != 0) {
+          await t.tapAt(centre(t, s, at));
+          await t.pumpAndSettle();
+          break;
+        }
+        final way = [
+          0,
+          1,
+          4,
+          5,
+        ].firstWhere((w) => knotLinked(knot, board.grid, wanted.cells, at, w));
+        final to = knotStep(knot, board.grid, at, way);
+        wanted = mode.drag(board, mode.start(board), at, to, null)!.$1;
+        await drag(t, s, [at, to]);
       case WorldInk.trail:
         await t.tapAt(centre(t, s, wanted.cells.last));
         await t.pumpAndSettle();
@@ -502,7 +526,11 @@ void main() {
       final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
       expect(field.left, greaterThanOrEqualTo(0));
       expect(field.right, lessThanOrEqualTo(312));
-      expect(field.width / s.board.grid.w, greaterThanOrEqualTo(28));
+      // Клетка по стороне: у треугольников столбцов вдвое больше, чем сторон.
+      expect(
+        field.width / worldExtent(mode, s.board).$1,
+        greaterThanOrEqualTo(28),
+      );
       final initial = s.play;
       final changes = await firstMove(t, mode, s);
       for (var i = 0; i < changes; i++) {

@@ -1,4 +1,5 @@
 import 'cells.dart';
+import 'knot.dart';
 import 'logic.dart';
 import 'mix.dart';
 import 'mode.dart';
@@ -55,7 +56,19 @@ final worldDigitFamily = <WorldMode>[
   for (final mode in LogicRule.values)
     if (mode.fill == LogicFill.digits) mode,
   for (final mode in MixRule.values)
-    if (mode.typed) mode,
+    if (mode.typed && mode != MixRule.starSudoku) mode,
+];
+
+/// Поле делят на области либо ставят в нём двери.
+final worldRegionLogicFamily = <WorldMode>[
+  for (final mode in KnotRule.values)
+    if (mode.fill == KnotFill.regions || mode.fill == KnotFill.walls) mode,
+];
+
+/// Петли, пути и рамки.
+final worldLineLogicFamily = <WorldMode>[
+  for (final mode in KnotRule.values)
+    if (mode.fill != KnotFill.regions && mode.fill != KnotFill.walls) mode,
 ];
 
 final worldSudokuFamily = <WorldMode>[
@@ -67,6 +80,7 @@ final worldSudokuFamily = <WorldMode>[
 final worldFieldFamily = <WorldMode>[
   for (final mode in SudokuRule.values)
     if (mode.index >= SudokuRule.toroidal.index) mode,
+  MixRule.starSudoku,
 ];
 
 String worldIcon(WorldMode mode) => switch (mode) {
@@ -305,11 +319,52 @@ String worldIcon(WorldMode mode) => switch (mode) {
   MixRule.candy => 'cafe',
   MixRule.traitorNumbers => 'skull',
   MixRule.snail => 'sync',
+  MixRule.starSudoku => 'star',
+  MixRule.crissCross => 'grid',
+  MixRule.doubleCross => 'add-circle',
+  MixRule.story => 'timer',
+  KnotRule.squareJam => 'square-outline',
+  KnotRule.quadJam => 'grid',
+  KnotRule.fiveCells => 'extension-puzzle',
+  KnotRule.fiveDeshon => 'scan',
+  KnotRule.heavyDots => 'ellipse',
+  KnotRule.boxBlob => 'albums',
+  KnotRule.ringFillomino => 'sync',
+  KnotRule.doubleFillomino => 'copy',
+  KnotRule.doubleGalaxies => 'planet',
+  KnotRule.flipShikaku => 'swap-vertical',
+  KnotRule.pentaStars => 'star',
+  KnotRule.starBuilder => 'star',
+  KnotRule.itsYours => 'git-compare',
+  KnotRule.signFour => 'diamond',
+  KnotRule.fillHitori => 'contrast',
+  KnotRule.doors => 'home',
+  KnotRule.kurarin => 'contrast',
+  KnotRule.kurarinKurotto => 'calculator',
+  KnotRule.bhaiBahan => 'link',
+  KnotRule.landSea => 'boat',
+  KnotRule.mukonn => 'navigate',
+  KnotRule.quadLoop => 'apps',
+  KnotRule.happiness => 'happy',
+  KnotRule.retsurin => 'text',
+  KnotRule.sentinels => 'eye',
+  KnotRule.bosnian => 'map',
+  KnotRule.yajilinStars => 'arrow-forward',
+  KnotRule.masyuStars => 'star',
+  KnotRule.achtel => 'shuffle',
+  KnotRule.fourWinds => 'navigate',
+  KnotRule.ringWinds => 'planet',
+  KnotRule.starWinds => 'star',
+  KnotRule.doubleRassi => 'git-branch',
+  KnotRule.yinLink => 'link',
+  KnotRule.anglers => 'water',
+  KnotRule.boxesSquare => 'copy',
+  KnotRule.boxesAny => 'layers',
   _ => _inkIcon(mode.ink),
 };
 
 String _inkIcon(WorldInk ink) => switch (ink) {
-  WorldInk.trail => 'map',
+  WorldInk.trail || WorldInk.knot => 'map',
   WorldInk.line => 'git-network',
   WorldInk.regions => 'cut',
   WorldInk.numbers => 'numeric',

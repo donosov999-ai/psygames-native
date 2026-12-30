@@ -22,6 +22,8 @@ import '../sudoku/keypad.dart';
 import 'boards.dart';
 import 'field.dart';
 import 'cells.dart';
+import 'knot.dart';
+import 'knot_field.dart';
 import 'logic.dart';
 import 'mix.dart';
 import 'mix_field.dart';
@@ -688,6 +690,96 @@ const worldLoopKeys = <String>[
   'worldMixCueTent',
   'worldMixCuePick',
   'worldMixCueFall',
+  'worldMixStarSudoku',
+  'worldMixStarSudokuRules',
+  'worldMixCrissCross',
+  'worldMixCrissCrossRules',
+  'worldMixDoubleCross',
+  'worldMixDoubleCrossRules',
+  'worldMixStory',
+  'worldMixStoryRules',
+  'worldMixCueStory',
+  'worldKnotSquareJam',
+  'worldKnotSquareJamRules',
+  'worldKnotQuadJam',
+  'worldKnotQuadJamRules',
+  'worldKnotFiveCells',
+  'worldKnotFiveCellsRules',
+  'worldKnotFiveDeshon',
+  'worldKnotFiveDeshonRules',
+  'worldKnotHeavyDots',
+  'worldKnotHeavyDotsRules',
+  'worldKnotBoxBlob',
+  'worldKnotBoxBlobRules',
+  'worldKnotRingFill',
+  'worldKnotRingFillRules',
+  'worldKnotTwoFill',
+  'worldKnotTwoFillRules',
+  'worldKnotTwoGalaxies',
+  'worldKnotTwoGalaxiesRules',
+  'worldKnotFlipShikaku',
+  'worldKnotFlipShikakuRules',
+  'worldKnotPentaStars',
+  'worldKnotPentaStarsRules',
+  'worldKnotStarBuilder',
+  'worldKnotStarBuilderRules',
+  'worldKnotItsYours',
+  'worldKnotItsYoursRules',
+  'worldKnotSignFour',
+  'worldKnotSignFourRules',
+  'worldKnotFillHitori',
+  'worldKnotFillHitoriRules',
+  'worldKnotDoors',
+  'worldKnotDoorsRules',
+  'worldKnotKurarin',
+  'worldKnotKurarinRules',
+  'worldKnotKurotto',
+  'worldKnotKurottoRules',
+  'worldKnotBhaiBahan',
+  'worldKnotBhaiBahanRules',
+  'worldKnotLandSea',
+  'worldKnotLandSeaRules',
+  'worldKnotMukonn',
+  'worldKnotMukonnRules',
+  'worldKnotQuadLoop',
+  'worldKnotQuadLoopRules',
+  'worldKnotHappiness',
+  'worldKnotHappinessRules',
+  'worldKnotRetsurin',
+  'worldKnotRetsurinRules',
+  'worldKnotSentinels',
+  'worldKnotSentinelsRules',
+  'worldKnotBosnian',
+  'worldKnotBosnianRules',
+  'worldKnotYajilinStars',
+  'worldKnotYajilinStarsRules',
+  'worldKnotMasyuStars',
+  'worldKnotMasyuStarsRules',
+  'worldKnotAchtel',
+  'worldKnotAchtelRules',
+  'worldKnotFourWinds',
+  'worldKnotFourWindsRules',
+  'worldKnotRingWinds',
+  'worldKnotRingWindsRules',
+  'worldKnotStarWinds',
+  'worldKnotStarWindsRules',
+  'worldKnotTwoRassi',
+  'worldKnotTwoRassiRules',
+  'worldKnotYinLink',
+  'worldKnotYinLinkRules',
+  'worldKnotAnglers',
+  'worldKnotAnglersRules',
+  'worldKnotSquares',
+  'worldKnotSquaresRules',
+  'worldKnotBoxes',
+  'worldKnotBoxesRules',
+  'worldKnotCueStarCut',
+  'worldKnotCueShadeCut',
+  'worldKnotCueStarLine',
+  'worldKnotCueDoor',
+  'worldKnotSides',
+  'worldRegionLogicFamily',
+  'worldLineLogicFamily',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -757,6 +849,8 @@ SignProgress _signProgress(
     ? rule.extent(board.grid)
     : rule is MixRule
     ? mixExtent(rule, board.grid)
+    : rule is KnotRule
+    ? knotExtent(rule, board.grid)
     : (board.grid.w.toDouble(), board.grid.h.toDouble());
 
 /// Поле и то, что к условию относится, но на клетки не ложится:
@@ -805,13 +899,14 @@ class _LoopStage extends StatelessWidget {
   /// Высота условия под полем шириной [width]; 0 — его нет.
   static double extra(BuildContext context, WorldMode rule, double width) {
     final bank = rule is MixRule && MixBank.has(rule)
-        ? MixBank.height + 8
+        ? MixBank.height(rule) + 8
         : 0.0;
     if (!_traitor(rule)) {
       return bank +
           switch (rule) {
             LoopRule.transporter ||
             RegionRule.deshon ||
+            KnotRule.boxesSquare ||
             CellRule.pentopia ||
             CellRule.quadPentopia =>
               MediaQuery.textScalerOf(context).scale(30) + 8,
@@ -845,6 +940,10 @@ class _LoopStage extends StatelessWidget {
       ),
       RegionRule.deshon => Text(
         '${L.t('worldRegionCount')}: ${board.number}',
+        style: style,
+      ),
+      KnotRule.boxesSquare => Text(
+        '${L.t('worldKnotSides')}: ${board.words.skip(1).join(', ')}',
         style: style,
       ),
       CellRule.pentopia || CellRule.quadPentopia => Text(

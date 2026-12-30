@@ -1452,6 +1452,9 @@ List<LoopClue>? clues(MixRule rule, Draft d, List<int> v, int s) {
       ];
     case MixRule.snail:
       return given();
+    default:
+      // Последние четыре режима делает gen_world_last.dart.
+      throw UnsupportedError(rule.slug);
   }
 }
 

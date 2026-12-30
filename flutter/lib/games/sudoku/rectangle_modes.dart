@@ -69,4 +69,6 @@ final sudokuModeGroups = <HubModeGroup>[
   _family('worldFieldFamily', worldFieldFamily),
   _family('worldLogicShadeFamily', worldShadeFamily),
   _family('worldLogicDigitFamily', worldDigitFamily),
+  _family('worldRegionLogicFamily', worldRegionLogicFamily),
+  _family('worldLineLogicFamily', worldLineLogicFamily),
 ];

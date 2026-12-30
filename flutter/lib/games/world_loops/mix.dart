@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'mode.dart';
 import 'model.dart';
 
@@ -68,7 +70,11 @@ enum MixRule implements WorldMode {
   pairsInRow('WW-117', 'from-1-to-20', 'PairsInRow', MixFill.typed),
   candy('WW-057', 'candy-crush', 'Candy', MixFill.typed),
   traitorNumbers('WW-281', 'traitor-numbers', 'TraitorNumbers', MixFill.typed),
-  snail('WW-178', 'magic-snail', 'Snail', MixFill.typed);
+  snail('WW-178', 'magic-snail', 'Snail', MixFill.typed),
+  starSudoku('WW-345', 'star-sudoku', 'StarSudoku', MixFill.typed),
+  crissCross('WW-071', 'criss-cross', 'CrissCross', MixFill.typed),
+  doubleCross('WW-091', 'double-cross', 'DoubleCross', MixFill.typed),
+  story('WW-060', 'chronological-order', 'Story', MixFill.typed);
 
   const MixRule(this.ww, this.slug, this._key, this.fill);
   @override
@@ -109,6 +115,7 @@ enum MixRule implements WorldMode {
     candy ||
     snail => 'worldMixCuePick',
     niagara => 'worldMixCueFall',
+    story => 'worldMixCueStory',
     _ when typed => 'worldCellCueNumber',
     _ => 'worldLogicCueShade',
   };
@@ -117,6 +124,9 @@ enum MixRule implements WorldMode {
   bool get hex => const {
     tawamurenga, hexaHungary, hexaIslands, hexKropki, //
   }.contains(this);
+
+  /// Клетки — треугольники: вершиной вверх и вниз через одну.
+  bool get tri => this == starSudoku;
 
   /// Левый и правый край склеены.
   bool get ring => this == ringKropki;
@@ -171,6 +181,9 @@ enum MixRule implements WorldMode {
     pairsInRow => 2 * side(b) + 1,
     candy => 4,
     snail => b.number + 1,
+    starSudoku || crissCross => 9,
+    doubleCross => 10,
+    story => b.number,
     _ => 2,
   };
 
@@ -183,6 +196,7 @@ enum MixRule implements WorldMode {
     niagara => side(b),
     pairsInRow => 2 * side(b) + 1,
     snail => b.number + 1,
+    doubleCross => 10,
     _ when typed => 0,
     _ => 2,
   };
@@ -216,7 +230,8 @@ enum MixRule implements WorldMode {
     snail => b.number,
     niagara => side(b) - 1,
     figures => side(b) - 2,
-    kakuroStars => 9,
+    kakuroStars || starSudoku || crissCross || doubleCross => 9,
+    story => b.number,
     pairsInRow => 2 * side(b),
     _ => [
       for (var c = 0; c < b.grid.size; c++)

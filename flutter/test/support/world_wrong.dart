@@ -1,3 +1,5 @@
+import 'package:psygames_flutter/games/world_loops/knot.dart';
+import 'package:psygames_flutter/games/world_loops/knot_rules.dart';
 import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
@@ -53,6 +55,8 @@ Iterable<WorldState> _tries(
           yield WorldState(edges: takeCell(g, answer.edges, c, n));
         }
       }
+    case WorldInk.knot:
+      yield* _knots(mode as KnotRule, b, answer);
     case WorldInk.trail:
       final rule = mode as TrailRule;
       // Кратчайший путь к флажку мимо условий.
@@ -113,5 +117,153 @@ Iterable<WorldState> _tries(
           }
         }
       }
+  }
+}
+
+/// Связи ответа, переложенные на соседние клетки.
+Iterable<WorldState> _knots(
+  KnotRule mode,
+  LoopBoard b,
+  WorldState answer,
+) sync* {
+  final g = b.grid, v = answer.cells;
+  int to(int c, int way) => knotStep(mode, g, c, way);
+  WorldState with_(void Function(List<int> v) edit) {
+    final next = [...v];
+    edit(next);
+    return WorldState(cells: next);
+  }
+
+  void flip(List<int> v, int a, int z) {
+    final way = knotWay(mode, g, a, z);
+    knotLink(mode, g, v, a, way, !knotLinked(mode, g, v, a, way));
+  }
+
+  // Пометка переехала на соседнюю клетку.
+  for (var c = 0; c < g.size; c++) {
+    for (var way = 0; way < 4; way++) {
+      final n = to(c, way);
+      if (n < 0 || v[c] & 16 == 0 || v[n] & 16 != 0) continue;
+      yield with_((v) {
+        v[c] ^= 16;
+        v[n] ^= 16;
+      });
+    }
+  }
+  if (mode.fill == KnotFill.regions) {
+    for (var c = 0; c < g.size; c++) {
+      for (var way = 0; way < 4; way++) {
+        final n = to(c, way);
+        if (n < 0) continue;
+        if (mode.drag(b, answer, c, n, null) case (final s, _)) yield s;
+      }
+    }
+    return;
+  }
+  final links = [
+    for (var c = 0; c < g.size; c++)
+      for (final way in const [0, 1, 4, 5])
+        if (to(c, way) >= 0 && knotLinked(mode, g, v, c, way)) (c, to(c, way)),
+  ];
+  bool near(int a, int z) {
+    final way = knotWay(mode, g, a, z);
+    return way >= 0 && (way < 4 || mode.slant);
+  }
+
+  // Четыре стороны одной клетки между узлами: петля обходит её иначе.
+  final faces = [
+    for (var c = 0; c < g.size; c++)
+      if (c % g.w + 1 < g.w && c + g.w < g.size)
+        [
+          (c, c + 1),
+          (c, c + g.w),
+          (c + 1, c + g.w + 1),
+          (c + g.w, c + g.w + 1),
+        ],
+  ];
+  for (final f in faces) {
+    yield with_((v) {
+      for (final (a, z) in f) {
+        flip(v, a, z);
+      }
+    });
+  }
+  for (final f in faces) {
+    for (final x in faces) {
+      yield with_((v) {
+        for (final (a, z) in [...f, ...x]) {
+          flip(v, a, z);
+        }
+      });
+    }
+  }
+  // Две связи меняются концами.
+  for (final (a, z) in links) {
+    for (final (c, d) in links) {
+      if ({a, z, c, d}.length < 4) continue;
+      for (final (p, q, r, s) in [(a, c, z, d), (a, d, z, c)]) {
+        if (!near(p, q) || !near(r, s)) continue;
+        yield with_((v) {
+          flip(v, a, z);
+          flip(v, c, d);
+          flip(v, p, q);
+          flip(v, r, s);
+        });
+      }
+    }
+  }
+  // Крайняя клетка пути перешла к другому соседу; дверь переехала.
+  for (final (a, z) in links) {
+    for (final c in [a, z]) {
+      for (var way = 0; way < 4; way++) {
+        final n = to(c, way);
+        if (n < 0 || knotLinked(mode, g, v, c, way)) continue;
+        yield with_((v) {
+          flip(v, a, z);
+          flip(v, c, n);
+        });
+      }
+    }
+  }
+  // Все рамки сдвинуты на шаг.
+  for (final step in const [1, -1]) {
+    final next = List.filled(g.size, 0);
+    var fits = true;
+    for (final (a, z) in links) {
+      final c = a + step, n = z + step;
+      if (c < 0 ||
+          n < 0 ||
+          c >= g.size ||
+          n >= g.size ||
+          c ~/ g.w != a ~/ g.w ||
+          n ~/ g.w != z ~/ g.w) {
+        fits = false;
+        break;
+      }
+      flip(next, c, n);
+    }
+    if (fits) yield WorldState(cells: next);
+  }
+  // Петля другого вида: по краю поля.
+  for (var x = 0; x < g.w; x++) {
+    for (var y = 0; y < g.h; y++) {
+      for (var a = x + 1; a < g.w; a++) {
+        for (var d = y + 1; d < g.h; d++) {
+          final next = List.filled(g.size, 0);
+          for (var i = x; i < a; i++) {
+            next[y * g.w + i] |= 1;
+            next[d * g.w + i] |= 1;
+          }
+          for (var j = y; j < d; j++) {
+            next[j * g.w + x] |= 2;
+            next[j * g.w + a] |= 2;
+          }
+          for (var c = 0; c < g.size; c++) {
+            next[c] |= v[c] & 16;
+          }
+          yield WorldState(cells: next);
+        }
+      }
+    }
   }
 }
