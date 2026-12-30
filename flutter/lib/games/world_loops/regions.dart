@@ -12,7 +12,9 @@ enum RegionRule with RegionMode implements WorldMode {
   deshon('WW-005', 'deshon', 'Deshon'),
   sashiganeDeshon('WW-240', 'sashigane-deshon', 'SashiganeDeshon'),
   doubleChocoDeshon('WW-089', 'double-choco-deshon', 'DoubleChocoDeshon'),
-  pentominousDeshon('WW-210', 'pentominous-deshon', 'PentominousDeshon');
+  pentominousDeshon('WW-210', 'pentominous-deshon', 'PentominousDeshon'),
+  recto('WW-021', 'recto', 'Recto'),
+  araf('WW-040', 'araf', 'Araf');
 
   const RegionRule(this.ww, this.slug, this._key);
   @override
@@ -30,7 +32,7 @@ enum RegionRule with RegionMode implements WorldMode {
   bool get choco => this == doubleChoco || this == doubleChocoDeshon;
   bool get corners => this == sashigane || this == sashiganeDeshon;
   bool get compasses => this == compass || this == singularCompass;
-  bool get outside => index >= deshon.index;
+  bool get outside => index >= deshon.index && index < recto.index;
 
   int get smallest => switch (this) {
     pentominousDeshon => 5,
@@ -43,6 +45,8 @@ enum RegionRule with RegionMode implements WorldMode {
   bool ready(LoopBoard b, int joins) => regionList(b.grid, joins).every(
     (r) =>
         r.length >= smallest &&
+        (this != araf || b.clues.where((c) => r.contains(c.at)).length > 1) &&
+        (this != recto || b.clues.any((c) => r.contains(c.at))) &&
         (!compasses || r.length > 1 || b.clues.any((c) => c.at == r.single)),
   );
 
@@ -101,6 +105,17 @@ enum RegionRule with RegionMode implements WorldMode {
         if (r.length != 5) return false;
         final shape = freeShape(g, r);
         if (clues.any((c) => pentominoNames[c.text] != shape)) return false;
+      case recto:
+        // Число — ширина плюс высота, а не площадь; оно в прямоугольнике одно.
+        final x = r.map((c) => c % g.w).toSet(),
+            y = r.map((c) => c ~/ g.w).toSet();
+        if (x.length * y.length != r.length || clues.length != 1) return false;
+        if (clues.single.n != x.length + y.length) return false;
+      case araf:
+        if (clues.length != 2) return false;
+        final (a, z) = (clues.first.n, clues.last.n);
+        if (r.length <= (a < z ? a : z) || r.length >= (a < z ? z : a))
+          return false;
       case deshon:
         break;
     }

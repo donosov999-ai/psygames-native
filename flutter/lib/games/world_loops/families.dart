@@ -45,5 +45,5 @@ String worldIcon(WorldMode mode) => switch (mode.ink) {
   WorldInk.numbers => 'numeric',
   WorldInk.dashes => 'apps',
   WorldInk.slashes => 'cut',
-  WorldInk.shade => 'contrast',
+  WorldInk.shade || WorldInk.stones => 'contrast',
 };

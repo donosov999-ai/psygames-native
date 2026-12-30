@@ -1,4 +1,5 @@
 import 'cells.dart';
+import 'logic.dart';
 import 'mode.dart';
 import 'paths.dart';
 import 'regions.dart';
@@ -12,4 +13,5 @@ const worldModes = <WorldMode>[
   ...RegionRule.values,
   ...CellRule.values,
   ...TrailRule.values,
+  ...LogicRule.values,
 ];
