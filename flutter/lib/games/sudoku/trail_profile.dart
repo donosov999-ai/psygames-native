@@ -122,7 +122,7 @@ Future<SudokuTrailProfile?> openSudokuTrail(
     hubRoute: '/games/sudoku-hub',
     trailRoute: sudokuTrailCard.route,
     additional: const [classicalSudokuCard],
-    modeGroups: const [rectangleModes],
+    modeGroups: sudokuModeGroups,
   );
   String rosterRoute(SudokuTrailStep step) =>
       step.route == SudokuTrailPlan.sudoku

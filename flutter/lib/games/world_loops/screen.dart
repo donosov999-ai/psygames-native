@@ -22,6 +22,7 @@ import '../sudoku/keypad.dart';
 import 'boards.dart';
 import 'field.dart';
 import 'cells.dart';
+import 'logic.dart';
 import 'mode.dart';
 import 'model.dart';
 import 'regions.dart';
@@ -178,6 +179,63 @@ const worldLoopKeys = <String>[
   'worldTrailNagastra',
   'worldTrailNagastraRules',
   'worldCellCueNumber',
+  'worldLogicYinYang',
+  'worldLogicYinYangRules',
+  'worldLogicTapa',
+  'worldLogicTapaRules',
+  'worldLogicHeyawake',
+  'worldLogicHeyawakeRules',
+  'worldLogicKurotto',
+  'worldLogicKurottoRules',
+  'worldLogicPhysarum',
+  'worldLogicPhysarumRules',
+  'worldLogicCave',
+  'worldLogicCaveRules',
+  'worldLogicCoral',
+  'worldLogicCoralRules',
+  'worldLogicIslandNations',
+  'worldLogicIslandNationsRules',
+  'worldLogicIslands',
+  'worldLogicIslandsRules',
+  'worldLogicLitsSize',
+  'worldLogicLitsSizeRules',
+  'worldLogicCreek',
+  'worldLogicCreekRules',
+  'worldLogicStreams',
+  'worldLogicStreamsRules',
+  'worldLogicLakes',
+  'worldLogicLakesRules',
+  'worldLogicOasis',
+  'worldLogicOasisRules',
+  'worldLogicFutari',
+  'worldLogicFutariRules',
+  'worldLogicNoFour',
+  'worldLogicNoFourRules',
+  'worldLogicStars',
+  'worldLogicStarsRules',
+  'worldLogicRipple',
+  'worldLogicRippleRules',
+  'worldLogicSuguru',
+  'worldLogicSuguruRules',
+  'worldLogicNeighbours',
+  'worldLogicNeighboursRules',
+  'worldLogicSukoro',
+  'worldLogicSukoroRules',
+  'worldLogicDoppelblock',
+  'worldLogicDoppelblockRules',
+  'worldLogicNemo',
+  'worldLogicNemoRules',
+  'worldRegionRecto',
+  'worldRegionRectoRules',
+  'worldRegionAraf',
+  'worldRegionArafRules',
+  'worldLogicCueShade',
+  'worldLogicCueStar',
+  'worldLogicCueStone',
+  'worldLogicCueArea',
+  'worldLogicCueBlock',
+  'worldLogicShadeFamily',
+  'worldLogicDigitFamily',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -595,11 +653,24 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     await _settle();
   }
 
+  /// Наибольшее число клетки; 0 — цифр в режиме не набирают.
+  int _most(LoopBoard board, int cell) => switch (_rule) {
+    final CellRule mode when mode.ink == WorldInk.numbers => mode.most(
+      board,
+      cell,
+    ),
+    final LogicRule mode when mode.typed => mode.most(board, cell),
+    _ => 0,
+  };
+  bool get _typed =>
+      _rule.ink == WorldInk.numbers &&
+      (_rule is! LogicRule || (_rule as LogicRule).typed);
+
   /// Цифра с общей клавиатуры; ноль приходит кодом 10.
   Future<void> _digit(int key) async {
     final cell = _picked;
     if (_won || cell == null) return;
-    final digit = key % 10, top = (_rule as CellRule).most(_board, cell);
+    final digit = key % 10, top = _most(_board, cell);
     final joined = _typing == cell ? _play.cells[cell] * 10 + digit : digit;
     final value = joined <= top ? joined : digit;
     if (value == 0) return;
@@ -660,10 +731,10 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     game: _game(context),
   );
 
-  Widget _keys(CellRule mode, LoopBoard board) {
+  Widget _keys(LoopBoard board) {
     var top = 0;
     for (var c = 0; c < board.grid.size; c++) {
-      top = math.max(top, mode.most(board, c));
+      if (!board.blocked.contains(c)) top = math.max(top, _most(board, c));
     }
     return SudokuKeys(
       n: math.min(9, top),
@@ -711,7 +782,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
           builder: (context, box) {
             const cue = 44.0;
             final (wide, tall) = worldExtent(_rule, board);
-            final keys = _rule.ink == WorldInk.numbers ? 124.0 : 0.0;
+            final keys = _typed ? 124.0 : 0.0;
             final signs = _LoopStage.signs(_rule, board);
             final row = signs == null
                 ? 0.0
@@ -781,8 +852,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                     ),
                   ),
                 ],
-                if (_rule case final CellRule mode when keys > 0)
-                  SizedBox(height: keys, child: _keys(mode, board)),
+                if (keys > 0) SizedBox(height: keys, child: _keys(board)),
               ],
             );
           },

@@ -1,4 +1,5 @@
 import 'cells.dart';
+import 'logic.dart';
 import 'mode.dart';
 import 'paths.dart';
 import 'regions.dart';
@@ -23,8 +24,9 @@ const worldLineFamily = <WorldMode>[
   PathRule.golemGrad,
   ...TrailRule.values,
 ];
-const worldCutFamily = <WorldMode>[
-  ...RegionRule.values,
+final worldCutFamily = <WorldMode>[
+  for (final mode in RegionRule.values)
+    if (!worldRectangleFamily.contains(mode)) mode,
   CellRule.slashPack,
   CellRule.sashikabe,
   CellRule.pentopia,
@@ -36,6 +38,19 @@ const worldNumberFamily = <WorldMode>[
   CellRule.knightHidato,
   CellRule.mathPath,
   CellRule.meandering,
+];
+
+
+/// Хаб «Судоку»: логика на клетках. Две новые семьи и прибавка к уже
+/// существующим «Прямоугольникам»; отдельных карточек нет.
+const worldRectangleFamily = <WorldMode>[RegionRule.recto, RegionRule.araf];
+final worldShadeFamily = <WorldMode>[
+  for (final mode in LogicRule.values)
+    if (mode.fill != LogicFill.digits) mode,
+];
+final worldDigitFamily = <WorldMode>[
+  for (final mode in LogicRule.values)
+    if (mode.fill == LogicFill.digits) mode,
 ];
 
 String worldIcon(WorldMode mode) => switch (mode.ink) {

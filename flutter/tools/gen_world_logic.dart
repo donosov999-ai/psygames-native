@@ -308,10 +308,21 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
   if (rule == LogicRule.stars) {
     final made = starRegions(g);
     if (made == null) return null;
-    regions = made;
+    return board(w, w, regions: made.$1, answer: made.$2);
   }
   List<int> v;
-  if (rule == LogicRule.kurotto || rule == LogicRule.lakes) {
+  if (rule == LogicRule.lakes) {
+    final made = partition(g, 2, 5);
+    if (made == null) return null;
+    v = List.filled(g.size, 2);
+    for (var c = 0; c < g.size; c++) {
+      for (final x in g.neighbours(c)) {
+        if (v[x] == 2 && made[x] != made[c] && v[c] == 2) {
+          v[rnd.nextBool() ? c : x] = 1;
+        }
+      }
+    }
+  } else if (rule == LogicRule.kurotto) {
     final p = .35 + rnd.nextDouble() * .15;
     v = [for (var c = 0; c < g.size; c++) rnd.nextDouble() < p ? 1 : 2];
   } else {
@@ -361,8 +372,7 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
   var own = <LoopClue>[];
   switch (rule) {
     case LogicRule.stars:
-      final b = make(const []);
-      return one(const []) ? b : null;
+      return null; // Собрана раньше, вместе с областями.
     case LogicRule.futari:
       own = futariNumbers(g, v, size);
       return own.isNotEmpty && one(own) ? make(own) : null;
@@ -507,7 +517,7 @@ List<LoopClue> futariNumbers(LoopGrid g, List<int> v, int size) {
 }
 
 /// Области под две звезды: звёзды ставятся первыми, поле делится между парами.
-String? starRegions(LoopGrid g) {
+(String, List<int>)? starRegions(LoopGrid g) {
   final n = g.w;
   final row = List.filled(n, 0), col = List.filled(n, 0);
   final stars = <int>[];
@@ -572,7 +582,81 @@ String? starRegions(LoopGrid g) {
     final (c, o) = grow[rnd.nextInt(grow.length)];
     owner[c] = o;
   }
-  return letters(owner);
+  // Пока есть второй ответ, одна его звезда уходит в соседнюю область.
+  for (var k = 0; k < 400; k++) {
+    final other = otherStars(g, owner, stars.toSet());
+    if (other == null) {
+      return (letters(owner), [
+        for (var c = 0; c < g.size; c++) stars.contains(c) ? 1 : 0,
+      ]);
+    }
+    final moves = [
+      for (final c in other)
+        if (!stars.contains(c))
+          for (final x in g.neighbours(c))
+            if (owner[x] != owner[c]) (c, owner[x]),
+    ]..shuffle(rnd);
+    var moved = false;
+    for (final (c, o) in moves) {
+      final was = owner[c];
+      owner[c] = o;
+      if (regionsOf(g, (x) => owner[x] == was).length == 1) {
+        moved = true;
+        break;
+      }
+      owner[c] = was;
+    }
+    if (!moved) return null;
+  }
+  return null;
+}
+
+/// Расстановка, верная для областей и отличная от [mine]; null — её нет.
+List<int>? otherStars(LoopGrid g, List<int> owner, Set<int> mine) {
+  final n = g.w;
+  final col = List.filled(n, 0), area = List.filled(n, 0);
+  final put = <int>[];
+  final last = List.filled(n, 0);
+  for (var c = 0; c < g.size; c++) {
+    if (c ~/ n > last[owner[c]]) last[owner[c]] = c ~/ n;
+  }
+  List<int>? found;
+  void go(int y) {
+    if (found != null) return;
+    if (y == n) {
+      if (!put.every(mine.contains)) found = [...put];
+      return;
+    }
+    for (var o = 0; o < n; o++) {
+      if (last[o] < y && area[o] != 2) return;
+    }
+    bool free(int x) {
+      if (col[x] > 1 || area[owner[y * n + x]] > 1) return false;
+      return !put.any((s) => s ~/ n == y - 1 && (s % n - x).abs() < 2);
+    }
+
+    void set(int x, int by) {
+      col[x] += by;
+      area[owner[y * n + x]] += by;
+    }
+
+    for (var a = 0; a < n; a++) {
+      if (!free(a)) continue;
+      set(a, 1);
+      for (var z = a + 2; z < n; z++) {
+        if (!free(z)) continue;
+        set(z, 1);
+        put.addAll([y * n + a, y * n + z]);
+        go(y + 1);
+        put.length -= 2;
+        set(z, -1);
+      }
+      set(a, -1);
+    }
+  }
+
+  go(0);
+  return found;
 }
 
 // ---- Области: «Ректо» и «Араф» -------------------------------------------
@@ -670,7 +754,7 @@ LoopBoard? regionAttempt(RegionRule rule, int size) {
       parts.add(r);
     }
   } else {
-    final made = partition(g, 3, 8);
+    final made = partition(g, 3, size + 1);
     if (made == null) return null;
     final by = <String, List<int>>{};
     for (var c = 0; c < g.size; c++) {
@@ -686,10 +770,10 @@ LoopBoard? regionAttempt(RegionRule rule, int size) {
       final w = r.map((c) => c % size).toSet().length;
       own.add(LoopClue('num', at.first, n: w + r.length ~/ w));
     } else {
-      final low = 1 + rnd.nextInt(r.length - 1);
+      final low = max(1, r.length - 1 - rnd.nextInt(2));
       own
         ..add(LoopClue('num', at[0], n: low))
-        ..add(LoopClue('num', at[1], n: r.length + 1 + rnd.nextInt(2)));
+        ..add(LoopClue('num', at[1], n: r.length + 1));
     }
   }
   final joins = parts.fold(0, (j, r) => j | joinsOf(g, r));
@@ -701,13 +785,15 @@ void main(List<String> args) {
   final slug = args.first;
   final limit = Duration(seconds: args.length > 1 ? int.parse(args[1]) : 50);
   final sizes = switch (slug) {
-    'two-stars' => [8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9],
+    'two-stars' => [8, 9, 9, 9, 9, 9, 10, 10, 10, 10],
     'cross-the-streams' || 'coral' => [4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6],
     'doppelblock' || 'nemo' => [4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6],
     'heyawake' || 'tapa' => [4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7],
+    'lakes' => [4, 5, 5, 5, 5, 5, 6, 6, 6],
+    'lits-size' || 'araf' => [4, 4, 4, 5, 5, 5, 5, 5],
     _ => [4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6],
   };
-  rnd = Random(slug.hashCode ^ 312);
+  rnd = Random(312 + (args.length > 2 ? int.parse(args[2]) : 0));
   final logic = LogicRule.values.where((r) => r.slug == slug).firstOrNull;
   final region = RegionRule.values.where((r) => r.slug == slug).firstOrNull;
   final out = <String>{};
@@ -724,12 +810,13 @@ void main(List<String> args) {
           ? regionAttempt(region, size)
           : attempt(logic!, size, i < 2 ? 4 : i < 4 ? 2 : 0);
       if (b == null || out.contains(b.encode())) continue;
+      if (logic != null && logic.steps(b).length < 5) continue;
       got++;
       if (best == null || b.clues.length < best.clues.length) best = b;
     }
     if (best != null) out.add(best.encode());
     stderr.writeln('$slug $size: попыток $tries, вышло $got');
   }
-  File('tools/world_loops/$slug.txt').writeAsStringSync('${out.join('\n')}\n');
+  File(args.length > 3 ? args[3] : 'tools/world_loops/$slug.txt').writeAsStringSync('${out.join('\n')}\n');
   print('$slug: ${out.length}');
 }

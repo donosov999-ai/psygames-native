@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
+import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
@@ -307,6 +308,38 @@ void main() {
     expect(s.won, isTrue);
     expect(unlocked(mode), '2');
   });
+
+  // Каждый ответ набирается пальцем: нажатием, протяжкой или клавишами.
+  for (final mode in LogicRule.values) {
+    testWidgets('${mode.ww} ${mode.slug}: ответ ставится пальцем', (t) async {
+      final s = await open(t, mode);
+      final b = s.board, want = mode.answer(b).cells;
+      final typed = mode.typed;
+      for (var c = 0; c < want.length; c++) {
+        if (mode.fixed(b, c) || want[c] == 0 || s.play.cells[c] == want[c])
+          continue;
+        if (typed) {
+          await t.tapAt(centre(t, s, c));
+          await t.pump(const Duration(milliseconds: 400));
+          if (want[c] == mode.black(b)) {
+            await t.tapAt(centre(t, s, c));
+          } else {
+            await t.tap(find.byKey(ValueKey('world-digit-${want[c]}')));
+          }
+          await t.pump(const Duration(milliseconds: 400));
+        } else {
+          for (var k = 0; k < want[c]; k++) {
+            await t.tapAt(centre(t, s, c));
+            await t.pump(const Duration(milliseconds: 400));
+          }
+        }
+        expect(s.play.cells[c], want[c], reason: '$c из $want');
+      }
+      await t.pumpAndSettle();
+      expect(s.won, isTrue);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   for (final mode in worldModes) {
     testWidgets('${mode.ww} ${mode.slug}: подсказки доводят до победы', (

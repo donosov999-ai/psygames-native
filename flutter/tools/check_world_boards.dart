@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
+import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
@@ -18,6 +19,8 @@ Iterable<String> check(WorldMode mode, LoopBoard b) sync* {
     if (mode.isReady(b, s)) yield 'недоделанная доска названа ошибкой';
     s = step(s);
   }
+  if (mode is LogicRule && mode.steps(b).length < 4)
+    yield 'играть нечего: ходов ${mode.steps(b).length}';
   if (!s.same(answer)) yield 'разбор не приходит к ответу';
   s = start;
   for (var i = 0; i < 80 && !mode.isSolved(b, s); i++) {

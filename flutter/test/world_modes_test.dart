@@ -26,6 +26,9 @@ void main() {
       ...worldLineFamily,
       ...worldCutFamily,
       ...worldNumberFamily,
+      ...worldRectangleFamily,
+      ...worldShadeFamily,
+      ...worldDigitFamily,
     ];
     expect(placed.toSet(), worldModes.toSet());
     expect(placed.length, worldModes.length);

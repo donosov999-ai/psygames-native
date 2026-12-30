@@ -1,3 +1,4 @@
+import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
@@ -76,7 +77,10 @@ Iterable<WorldState> _tries(
       );
     default:
       final v = answer.cells;
-      final fixed = mode.start(b).cells;
+      final fixed = [
+        for (final (c, x) in mode.start(b).cells.indexed)
+          mode is LogicRule && mode.fixed(b, c) ? 1 : x,
+      ];
       for (var a = 0; a < v.length; a++) {
         for (var z = a + 1; z < v.length; z++) {
           if (v[a] == v[z] || fixed[a] != 0 || fixed[z] != 0) continue;

@@ -596,7 +596,7 @@ class HybridApp extends StatefulWidget {
                 nameKey: 'diogenStripe', descKey: 'diogenStripeRule', type: null),
           ],
         ),
-        rectangleModes,
+        ...sudokuModeGroups,
         const HubModeGroup(
           'puzzlesTents', ['/games/puzzles?mode=Tents', '/games/tent-pairs'],
           nativeHomes: true,

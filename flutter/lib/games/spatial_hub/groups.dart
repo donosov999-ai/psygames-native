@@ -1,5 +1,3 @@
-import 'package:flutter/widgets.dart';
-
 import '../../shell/hub_screen.dart';
 import '../cube_route/mode.dart';
 import '../cube_route/screen.dart' show markedCubeBoards, numberedCubeBoards;
@@ -25,10 +23,8 @@ import '../spatial_prime_snakes/screen.dart';
 import '../spatial_arrow_loop/screen.dart';
 import '../spatial_cuboid_snakes/screen.dart';
 import '../spatial_unique_route/screen.dart';
-import '../world_loops/boards.dart';
 import '../world_loops/families.dart';
-import '../world_loops/mode.dart';
-import '../world_loops/screen.dart';
+import '../world_loops/hub_cards.dart';
 import 'loop_family_previews.dart';
 
 const _cubePickerRoutes = [
@@ -79,28 +75,6 @@ final spatialSnakeFamilyOrder = List<String>.unmodifiable([
   ..._snakeRoutes,
   for (final mode in DotsMode.progression) mode.route,
 ]);
-
-List<HubCard> _worldCards(List<WorldMode> modes) => [
-  for (final mode in modes)
-    HubCard(
-      route: mode.route,
-      icon: worldIcon(mode),
-      nameKey: mode.titleKey,
-      descKey: mode.ruleKey,
-      type: null,
-      levelKey: mode.gameId,
-    ),
-];
-Map<String, int> _worldLimits(List<WorldMode> modes) => {
-  for (final mode in modes) mode.route: worldLevels(mode),
-};
-Map<String, Widget> _worldExamples(List<WorldMode> modes) => {
-  for (final mode in modes)
-    mode.route: WorldLoopPreview(
-      mode,
-      key: ValueKey('hub-mode-field-${mode.route}'),
-    ),
-};
 
 /// Presentation only. The original routes still own their boards and saves.
 /// Order follows the numbered review sheet approved for «Пространство».
@@ -249,7 +223,7 @@ final spatialModeGroups = <HubModeGroup>[
       diceRoute,
     },
     extras: [
-      ..._worldCards(worldNumberFamily),
+      ...worldCards(worldNumberFamily),
       HubCard(
         route: stoneRoute,
         icon: 'diamond',
@@ -313,9 +287,9 @@ final spatialModeGroups = <HubModeGroup>[
       for (final mode in worldCutFamily) mode.route,
     ],
     previewAboveModes: true,
-    modeExamples: {...cutModeExamples, ..._worldExamples(worldCutFamily)},
+    modeExamples: {...cutModeExamples, ...worldExamples(worldCutFamily)},
     setupLevelLimits: {
-      ..._worldLimits(worldCutFamily),
+      ...worldLimits(worldCutFamily),
       fewestCutsRoute: fewestCutBoards.length,
       tenCutsRoute: tenCutBoards.length,
       cornerCutsRoute: cornerCutBoards.length,
@@ -336,7 +310,7 @@ final spatialModeGroups = <HubModeGroup>[
       digitReassemblyRoute,
     },
     extras: [
-      ..._worldCards(worldCutFamily),
+      ...worldCards(worldCutFamily),
       HubCard(
         route: arithmeticCutsRoute,
         icon: 'triangle',
@@ -410,9 +384,9 @@ final spatialModeGroups = <HubModeGroup>[
       for (final mode in worldLoopFamily) mode.route,
     ],
     previewAboveModes: true,
-    modeExamples: {...loopModeExamples, ..._worldExamples(worldLoopFamily)},
+    modeExamples: {...loopModeExamples, ...worldExamples(worldLoopFamily)},
     setupLevelLimits: {
-      ..._worldLimits(worldLoopFamily),
+      ...worldLimits(worldLoopFamily),
       '/games/puzzles?mode=Loopy': 20,
       '/games/puzzles?mode=Pearl': 20,
       arrowLoopRoute: arrowLoopBoards.length,
@@ -435,7 +409,7 @@ final spatialModeGroups = <HubModeGroup>[
       cubeNumberLoopRoute,
     },
     extras: [
-      ..._worldCards(worldLoopFamily),
+      ...worldCards(worldLoopFamily),
       HubCard(
         route: symmetricLineRoute,
         icon: 'git-network',
@@ -515,11 +489,11 @@ final spatialModeGroups = <HubModeGroup>[
       for (final mode in DotsMode.progression) mode.route: mode.difficultyKey,
     },
     previewAboveModes: true,
-    modeExamples: {...snakeModeExamples, ..._worldExamples(worldLineFamily)},
+    modeExamples: {...snakeModeExamples, ...worldExamples(worldLineFamily)},
     setupOnPlayRoutes: {for (final mode in DotsMode.values) mode.route},
     showSetupShortcut: true,
     setupLevelLimits: {
-      ..._worldLimits(worldLineFamily),
+      ...worldLimits(worldLineFamily),
       hiddenSnakeRoute: hiddenSnakeBoards.length,
       stripedSnakeRoute: stripedSnakeBoards.length,
       primeSnakesRoute: primeSnakeBoards.length,
@@ -531,7 +505,7 @@ final spatialModeGroups = <HubModeGroup>[
       DotsMode.multiFill.route: 50,
     },
     extras: [
-      ..._worldCards(worldLineFamily),
+      ...worldCards(worldLineFamily),
       HubCard(
         route: cuboidSnakesRoute,
         icon: 'cube',

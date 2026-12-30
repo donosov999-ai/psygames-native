@@ -138,7 +138,17 @@ enum LogicRule implements WorldMode {
 
   @override
   bool isSolved(LoopBoard b, WorldState s) =>
-      isReady(b, s) && judge(b).ok(_whole(b, s.cells));
+      isReady(b, s) && _kept(b, s) && judge(b).ok(_whole(b, s.cells));
+
+  /// Данное заранее на месте, область целиком носит одно число.
+  bool _kept(LoopBoard b, WorldState s) {
+    final from = start(b).cells;
+    for (var c = 0; c < b.grid.size; c++) {
+      if (fixed(b, c) && s.cells[c] != from[c]) return false;
+      if (s.cells[c] != s.cells[together(b, c).first]) return false;
+    }
+    return true;
+  }
 
   LogicJudge _faults(LoopBoard b, WorldState s) =>
       judge(b)..explain(isReady(b, s) ? _whole(b, s.cells) : s.cells);
@@ -763,9 +773,12 @@ final class LogicJudge {
       final x = _shift(at, dx * k, dy * k);
       if (x < 0) return false;
       final could = v[x] == dark || v[x] == 0;
+      if (here == 0) {
+        if (could) return k < dark; // Число на стрелке ещё можно подобрать.
+        continue;
+      }
       if (here == k) return could;
       if (v[x] == dark) return false; // Чёрная раньше названного места.
-      if (here == 0 && could && v[x] == 0) return true;
     }
   }
 
