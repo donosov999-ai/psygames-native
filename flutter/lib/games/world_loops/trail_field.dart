@@ -68,6 +68,7 @@ class TrailField extends StatelessWidget {
               cue,
               GamePlaySurface.boardOf(context),
               Theme.of(context).brightness == Brightness.dark,
+              DefaultTextStyle.of(context).style.fontFamily,
             ),
           );
           if (onDrag == null) return paint;
@@ -100,7 +101,9 @@ class _TrailPainter extends CustomPainter {
     this.cue,
     this.colors,
     this.dark,
+    this.font,
   );
+  final String? font;
   final TrailRule rule;
   final LoopBoard board;
   final WorldState play;
@@ -163,7 +166,8 @@ class _TrailPainter extends CustomPainter {
           (loopUp, r.topLeft, r.topRight),
         ]) {
           final n = g.step(c, side);
-          if (n < 0 || board.regions[n] != board.regions[c]) canvas.drawLine(a, b, wall);
+          if (n < 0 || board.regions[n] != board.regions[c])
+            canvas.drawLine(a, b, wall);
         }
       }
     }
@@ -186,7 +190,11 @@ class _TrailPainter extends CustomPainter {
         case 'num':
           _glyph(canvas, '${c.n}', p, u * .34, ink);
         case 'start' || 'finish':
-          canvas.drawCircle(p, u * (small ? .17 : .26), Paint()..color = colors.onCell);
+          canvas.drawCircle(
+            p,
+            u * (small ? .17 : .26),
+            Paint()..color = colors.onCell,
+          );
           _icon(
             canvas,
             c.kind == 'start' ? Icons.play_arrow_rounded : Icons.flag_rounded,
@@ -211,7 +219,14 @@ class _TrailPainter extends CustomPainter {
     }
   }
 
-  void _glyph(Canvas canvas, String s, Offset p, double size, Color ink, [IconData? icon]) {
+  void _glyph(
+    Canvas canvas,
+    String s,
+    Offset p,
+    double size,
+    Color ink, [
+    IconData? icon,
+  ]) {
     final t = TextPainter(
       text: TextSpan(
         text: s,
@@ -220,7 +235,7 @@ class _TrailPainter extends CustomPainter {
           fontSize: size,
           height: 1,
           fontWeight: FontWeight.w800,
-          fontFamily: icon?.fontFamily,
+          fontFamily: icon?.fontFamily ?? font,
           package: icon?.fontPackage,
         ),
       ),

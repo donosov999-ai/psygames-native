@@ -42,7 +42,8 @@ enum TrailRule implements WorldMode {
       WorldState(cells: b.words.first.split('.').map(int.parse).toList());
 
   // ---- Сетка ----
-  bool _inside(LoopGrid g, int x, int y) => x >= 0 && y >= 0 && x < g.w && y < g.h;
+  bool _inside(LoopGrid g, int x, int y) =>
+      x >= 0 && y >= 0 && x < g.w && y < g.h;
 
   List<int> near(LoopGrid g, int cell) {
     final x = cell % g.w, y = cell ~/ g.w;
@@ -50,7 +51,10 @@ enum TrailRule implements WorldMode {
       hexPath => [
         (1, 0),
         (-1, 0),
-        for (final dy in const [-1, 1]) ...[(y.isOdd ? 0 : -1, dy), (y.isOdd ? 1 : 0, dy)],
+        for (final dy in const [-1, 1]) ...[
+          (y.isOdd ? 0 : -1, dy),
+          (y.isOdd ? 1 : 0, dy),
+        ],
       ],
       triangleMaze => [(1, 0), (-1, 0), (0, pointsUp(g, cell) ? 1 : -1)],
       nagastra => [
@@ -80,7 +84,10 @@ enum TrailRule implements WorldMode {
     final x = cell % g.w, y = cell ~/ g.w;
     return switch (this) {
       hexPath => (x + .5 + (y.isOdd ? .5 : 0), y * _row + 1 / math.sqrt(3)),
-      triangleMaze => ((x + 1) / 2, (y + (pointsUp(g, cell) ? 2 / 3 : 1 / 3)) * _row),
+      triangleMaze => (
+        (x + 1) / 2,
+        (y + (pointsUp(g, cell) ? 2 / 3 : 1 / 3)) * _row,
+      ),
       nagastra => (x + .5, y + .5),
     };
   }
@@ -91,13 +98,25 @@ enum TrailRule implements WorldMode {
     return switch (this) {
       hexPath => [
         for (var k = 0; k < 6; k++)
-          (x + r * math.sin(k * math.pi / 3), y - r * math.cos(k * math.pi / 3)),
+          (
+            x + r * math.sin(k * math.pi / 3),
+            y - r * math.cos(k * math.pi / 3),
+          ),
       ],
       triangleMaze => () {
         final up = pointsUp(g, cell) ? 1 : -1;
-        return [(x, y - up * r), (x + .5, y + up * r / 2), (x - .5, y + up * r / 2)];
+        return [
+          (x, y - up * r),
+          (x + .5, y + up * r / 2),
+          (x - .5, y + up * r / 2),
+        ];
       }(),
-      nagastra => [(x - .5, y - .5), (x + .5, y - .5), (x + .5, y + .5), (x - .5, y + .5)],
+      nagastra => [
+        (x - .5, y - .5),
+        (x + .5, y - .5),
+        (x + .5, y + .5),
+        (x - .5, y + .5),
+      ],
     };
   }
 
@@ -105,7 +124,10 @@ enum TrailRule implements WorldMode {
   /// Можно ли продолжить путь клеткой [next]; условия, видные сразу.
   bool fits(LoopBoard b, List<int> path, int next) {
     final g = b.grid;
-    if (path.contains(next) || b.blocked.contains(next) || !near(g, path.last).contains(next)) return false;
+    if (path.contains(next) ||
+        b.blocked.contains(next) ||
+        !near(g, path.last).contains(next))
+      return false;
     if (this == nagastra && path.length > 1) {
       // Острый угол: разворот больше чем на прямой.
       final (ax, ay) = _vector(g, path[path.length - 2], path.last);
@@ -115,7 +137,8 @@ enum TrailRule implements WorldMode {
     return true;
   }
 
-  (int, int) _vector(LoopGrid g, int a, int z) => (z % g.w - a % g.w, z ~/ g.w - a ~/ g.w);
+  (int, int) _vector(LoopGrid g, int a, int z) =>
+      (z % g.w - a % g.w, z ~/ g.w - a ~/ g.w);
 
   /// Клетки, где путь касается сам себя.
   Set<int> touching(LoopBoard b, List<int> path) {
@@ -179,13 +202,20 @@ enum TrailRule implements WorldMode {
   @override
   List<int> brokenClues(LoopBoard b, WorldState s) {
     final path = s.cells;
-    final signsAt = {for (final c in b.clues) if (c.kind == 'let') c.at: c.text};
-    final met = [for (final c in path) if (signsAt[c] != null) c];
+    final signsAt = {
+      for (final c in b.clues)
+        if (c.kind == 'let') c.at: c.text,
+    };
+    final met = [
+      for (final c in path)
+        if (signsAt[c] != null) c,
+    ];
     return [
       for (final (i, c) in b.clues.indexed)
         if (switch (c.kind) {
           'let' =>
-            !met.contains(c.at) || signs[met.indexOf(c.at) % signs.length] != c.text,
+            !met.contains(c.at) ||
+                signs[met.indexOf(c.at) % signs.length] != c.text,
           'num' => near(b.grid, c.at).where(path.contains).length != c.n,
           _ => false,
         })
@@ -201,7 +231,13 @@ enum TrailRule implements WorldMode {
 
   // ---- Ходы ----
   @override
-  (WorldState, bool)? drag(LoopBoard b, WorldState s, int from, int to, bool? draw) {
+  (WorldState, bool)? drag(
+    LoopBoard b,
+    WorldState s,
+    int from,
+    int to,
+    bool? draw,
+  ) {
     final next = _go(b, s, to);
     return next == null ? null : (next, true);
   }
@@ -214,19 +250,24 @@ enum TrailRule implements WorldMode {
   WorldState? _go(LoopBoard b, WorldState s, int cell) {
     final at = s.cells.indexOf(cell);
     if (at >= 0) return WorldState(cells: s.cells.sublist(0, at + 1));
-    return fits(b, s.cells, cell) ? WorldState(cells: [...s.cells, cell]) : null;
+    return fits(b, s.cells, cell)
+        ? WorldState(cells: [...s.cells, cell])
+        : null;
   }
 
   @override
   List<WorldState Function(WorldState)> steps(LoopBoard b) => [
-    for (final c in answer(b).cells.skip(1)) (s) => WorldState(cells: [...s.cells, c]),
+    for (final c in answer(b).cells.skip(1))
+      (s) => WorldState(cells: [...s.cells, c]),
   ];
 
   @override
   WorldState hint(LoopBoard b, WorldState s) {
     final want = answer(b).cells;
     var same = 0;
-    while (same < s.cells.length && same < want.length && s.cells[same] == want[same]) {
+    while (same < s.cells.length &&
+        same < want.length &&
+        s.cells[same] == want[same]) {
       same++;
     }
     return WorldState(cells: want.sublist(0, math.min(want.length, same + 1)));

@@ -11,12 +11,14 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import '../spatial_hub/spatial_hud.dart';
+import '../sudoku/keypad.dart';
 import 'boards.dart';
 import 'field.dart';
 import 'cells.dart';
@@ -108,8 +110,6 @@ const worldLoopKeys = <String>[
   'worldRegionCue',
   'worldRegionCount',
   'worldCellFigures',
-  'worldCellCueChain',
-  'worldCellCueCycle',
   'worldCellCueDash',
   'worldCellCueSlash',
   'worldCellCueShade',
@@ -176,6 +176,7 @@ const worldLoopKeys = <String>[
   'worldTrailTriangleMazeRules',
   'worldTrailNagastra',
   'worldTrailNagastraRules',
+  'worldCellCueNumber',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -328,9 +329,14 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     playVictorySound: true,
   );
 
+  late final _resume = ResumeStore(widget.state, _rule.gameId, 1);
+
   int? _index;
   WorldState _play = const WorldState();
   int? _picked;
+
+  /// Клетка, где набрана только первая цифра двузначного числа.
+  int? _typing;
   Set<int> _bad = const {};
   Set<int> _marks = const {};
   Set<int> _broken = const {};
@@ -352,6 +358,14 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
   @visibleForTesting
   bool get won => _won;
 
+  /// Готовое положение обычным ходом — для проб и съёмки.
+  @visibleForTesting
+  Future<void> place(WorldState next) async {
+    _history.add((_play, _marks));
+    setState(() => _put(next));
+    await _settle();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -366,7 +380,43 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
 
   Future<void> _load() async {
     await _ladder.load();
-    if (mounted) _start(_completion.playingLevel - 1);
+    if (!mounted) return;
+    final index = _completion.playingLevel - 1;
+    final saved = SpatialCourse.personal ? await _resume.load() : null;
+    if (!mounted) return;
+    _start(index);
+    if (saved == null || saved['level'] != index) return;
+    // Запись чужой доски или другого вида хода молча пропускается.
+    final edges = saved['edges'],
+        cells = saved['cells'],
+        hints = saved['hints'];
+    final fresh = _rule.start(_boards[index]);
+    if (edges is! int || cells is! List || hints is! int) return;
+    if (_rule.ink != WorldInk.trail && cells.length != fresh.cells.length)
+      return;
+    final play = WorldState(edges: edges, cells: cells.cast<int>().toList());
+    if (_rule.isSolved(_boards[index], play)) return;
+    setState(() {
+      _play = play;
+      _hints = hints;
+    });
+  }
+
+  /// Начатая партия переживает выход и звонок.
+  void _keep() {
+    if (!SpatialCourse.personal || _index == null) return;
+    if (_won || _play.same(_rule.start(_board))) {
+      unawaited(_resume.clear());
+    } else {
+      unawaited(
+        _resume.save({
+          'level': _index,
+          'edges': _play.edges,
+          'cells': _play.cells,
+          'hints': _hints,
+        }),
+      );
+    }
   }
 
   void _start(int index) {
@@ -376,6 +426,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       _index = index;
       _play = _rule.start(_boards[index]);
       _picked = null;
+      _typing = null;
       _bad = const {};
       _marks = const {};
       _broken = const {};
@@ -424,6 +475,23 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
 
   /// Доска проверяется сама, как только доведена до проверяемого вида.
   Future<void> _settle() async {
+    _keep();
+    if (_typing != null && !_rule.isSolved(_board, _play)) {
+      _completion.editAccepted(); // Двузначное число ещё набирают.
+      return;
+    }
+    if (_rule.ink == WorldInk.numbers && !_rule.isReady(_board, _play)) {
+      // Повтор или разрыв счёта видны сразу, не дожидаясь полного поля.
+      final bad = _rule.brokenCells(_board, _play);
+      if (bad.isNotEmpty) {
+        setState(() {
+          _wrong = true;
+          _bad = bad;
+        });
+        await _completion.rejectBoard();
+        return;
+      }
+    }
     if (!_rule.isReady(_board, _play)) {
       _completion.editAccepted();
       return;
@@ -432,7 +500,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       setState(() {
         _won = true;
         _picked = null;
+        _typing = null;
       });
+      _keep();
       await _completion.saveInlineWin(stars: math.max(1, 3 - _hints));
       if (mounted) setState(() => _settled = true);
       return;
@@ -460,13 +530,45 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     }
     final (next, picked) = step;
     if (next.same(_play)) {
-      setState(() => _picked = picked);
+      final typed = _typing != null;
+      setState(() {
+        _picked = picked;
+        _typing = null;
+      });
+      if (typed) await _settle();
       return;
     }
     _history.add((_play, _marks));
     setState(() {
       _put(next);
       _picked = picked;
+    });
+    await _settle();
+  }
+
+  /// Цифра с общей клавиатуры; ноль приходит кодом 10.
+  Future<void> _digit(int key) async {
+    final cell = _picked;
+    if (_won || cell == null) return;
+    final digit = key % 10, top = (_rule as CellRule).most(_board, cell);
+    final joined = _typing == cell ? _play.cells[cell] * 10 + digit : digit;
+    final value = joined <= top ? joined : digit;
+    if (value == 0) return;
+    if (_typing != cell) _history.add((_play, _marks));
+    setState(() {
+      _put(_play.withCell(cell, value));
+      _typing = value * 10 <= top ? cell : null;
+    });
+    await _settle();
+  }
+
+  Future<void> _erase() async {
+    final cell = _picked;
+    if (_won || cell == null || _play.cells[cell] == 0) return;
+    if (_typing != cell) _history.add((_play, _marks));
+    setState(() {
+      _put(_play.withCell(cell, 0));
+      _typing = null;
     });
     await _settle();
   }
@@ -478,7 +580,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       _put(play);
       _marks = marks;
       _picked = null;
+      _typing = null;
     });
+    _keep();
     _completion.editAccepted();
   }
 
@@ -489,6 +593,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     _history.add((_play, _marks));
     setState(() {
       _hints++;
+      _typing = null;
       _put(next);
     });
     await _settle();
@@ -505,6 +610,25 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     preview: WorldLoopPreview(_rule, level: _index == null ? 1 : _index! + 1),
     game: _game(context),
   );
+
+  Widget _keys(CellRule mode, LoopBoard board) {
+    var top = 0;
+    for (var c = 0; c < board.grid.size; c++) {
+      top = math.max(top, mode.most(board, c));
+    }
+    return SudokuKeys(
+      n: math.min(9, top),
+      zero: top > 9,
+      firstRowCount: 5,
+      maxRows: 2,
+      enabled: _picked != null && !_won,
+      onDigit: _digit,
+      onErase: _erase,
+      onPaint: (_) {},
+      digitKey: sudokuDigitKeys('world'),
+      eraseKey: const ValueKey('world-erase'),
+    );
+  }
 
   GameShell _game(BuildContext context) {
     final index = _index;
@@ -538,7 +662,8 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
           builder: (context, box) {
             const cue = 44.0;
             final (wide, tall) = worldExtent(_rule, board);
-            final room = height - cue - _LoopStage.extra(_rule) - 8;
+            final keys = _rule.ink == WorldInk.numbers ? 124.0 : 0.0;
+            final room = height - cue - keys - _LoopStage.extra(_rule) - 8;
             final unit = math.max(
               0.0,
               math.min((box.maxWidth - 12) / wide, room / tall),
@@ -588,6 +713,8 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                     ),
                   ),
                 ),
+                if (_rule case final CellRule mode when keys > 0)
+                  SizedBox(height: keys, child: _keys(mode, board)),
               ],
             );
           },
@@ -632,7 +759,10 @@ class WorldLoopPreview extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final (wide, tall) = worldExtent(rule, board);
-        final unit = math.min(box.maxWidth / wide, box.maxHeight / tall);
+        final unit = math.min(
+          math.max(0.0, box.maxWidth - 16) / wide,
+          math.max(0.0, box.maxHeight - 16) / tall,
+        );
         return Center(
           child: SizedBox(
             width: unit * wide,

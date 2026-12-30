@@ -37,8 +37,7 @@ enum CellRule implements WorldMode {
 
   @override
   String get cueKey => switch (this) {
-    hidato || knightHidato || mathPath => 'worldCellCueChain',
-    meandering => 'worldCellCueCycle',
+    hidato || knightHidato || mathPath || meandering => 'worldCellCueNumber',
     juosan => 'worldCellCueDash',
     slashPack => 'worldCellCueSlash',
     _ => 'worldCellCueShade',
@@ -79,6 +78,10 @@ enum CellRule implements WorldMode {
         : dx <= 1 && dy <= 1 && a != z;
   }
 
+  /// Наибольшее число, которое может стоять в клетке.
+  int most(LoopBoard b, int cell) =>
+      chain ? _last(b) : b.regionCells[b.regions[cell]]!.length;
+
   int _last(LoopBoard b) => b.grid.size - b.blocked.length;
 
   @override
@@ -88,11 +91,14 @@ enum CellRule implements WorldMode {
         if (!b.blocked.contains(c)) s.cells[c],
     ].every((v) => v != 0),
     WorldInk.slashes =>
-      s.cells.any((v) => v != 0) && _looseEnds(b.grid, s.cells).isEmpty,
-    _ when this == sashikabe => _whites(
-      b,
-      s.cells,
-    ).every((r) => cornerOf(b.grid, r) != null),
+      s.cells.any((v) => v != 0) &&
+          _looseEnds(b.grid, s.cells).isEmpty &&
+          (_slashShort(b, s.cells) || brokenCells(b, s).isEmpty),
+    _ when this == sashikabe =>
+      _whites(b, s.cells).every((r) => cornerOf(b.grid, r) != null) &&
+          _blacks(b, s.cells).length == 1 &&
+          // Уголок, который ещё можно укоротить до верного, — не ошибка.
+          (brokenClues(b, s).isEmpty || !_trimmable(b, s)),
     _ => () {
       final figures = _blacks(b, s.cells);
       return figures.length == b.number && figures.every((f) => f.length == 5);
@@ -233,6 +239,26 @@ enum CellRule implements WorldMode {
     return bad;
   }
 
+  bool _trimmable(LoopBoard b, WorldState s) {
+    final wrong = {for (final i in brokenClues(b, s)) b.clues[i].at};
+    return _whites(b, s.cells).any((r) {
+      final own = b.clues.where((c) => r.contains(c.at)).toList();
+      if (!own.any((c) => wrong.contains(c.at))) return false;
+      return own.every((c) => c.kind != 'round' || c.n < 0 || r.length > c.n);
+    });
+  }
+
+  /// Есть часть, где числа не хватает: новые черты её только раздробят.
+  /// Лишние числа — ещё не ошибка, часть можно разделить дальше.
+  bool _slashShort(LoopBoard b, List<int> v) {
+    final top = b.clues.map((c) => c.n).reduce((a, z) => a > z ? a : z);
+    final numbers = {for (final c in b.clues) c.at: c.n};
+    return slashRegions(
+      b.grid,
+      v,
+    ).any((r) => {for (final c in r) ?numbers[c]}.length < top);
+  }
+
   Set<int> _pentominoClash(LoopBoard b, List<int> v) {
     final g = b.grid;
     final bad = <int>{};
@@ -317,27 +343,11 @@ enum CellRule implements WorldMode {
   (WorldState, int?)? tap(LoopBoard b, WorldState s, int cell, int? picked) {
     if (b.blocked.contains(cell)) return (s, picked);
     final now = s.cells[cell];
-    if (!chain) {
-      if (fixed(b, cell)) return (s, picked);
-      final most = switch (ink) {
-        WorldInk.numbers => b.regionCells[b.regions[cell]]!.length,
-        WorldInk.shade => 1,
-        _ => 2,
-      };
-      return (s.withCell(cell, now == most ? 0 : now + 1), null);
-    }
-    if (now != 0) {
-      if (cell != picked) return (s, cell);
-      return fixed(b, cell) ? (s, null) : (s.withCell(cell, 0), null);
-    }
-    if (picked == null || s.cells[picked] == 0) return (s, null);
-    // От выбранного числа счёт идёт вверх, а если следующее уже стоит — вниз.
-    final from = s.cells[picked];
-    for (final n in [from + 1, from - 1]) {
-      if (n >= 1 && n <= _last(b) && !s.cells.contains(n))
-        return (s.withCell(cell, n), cell);
-    }
-    return (s, picked);
+    if (fixed(b, cell)) return (s, ink == WorldInk.numbers ? null : picked);
+    // Число набирают на клавишах, нажатие только выбирает клетку.
+    if (ink == WorldInk.numbers) return (s, cell);
+    final top = ink == WorldInk.shade ? 1 : 2;
+    return (s.withCell(cell, now == top ? 0 : now + 1), null);
   }
 
   @override

@@ -72,7 +72,19 @@ enum PathRule with LineMode implements WorldMode {
       }
       return true;
     }
-    return mask.every((m) => sidesIn(m) <= 2);
+    if (!mask.every((m) => sidesIn(m) <= 2)) return false;
+    final paths = linePaths(b.grid, edges);
+    if (paths == null) return true;
+    // Куски, которым ещё есть куда соединяться, — не ошибка, а начало.
+    if (this == urumiSpirals) return paths.length <= b.clues.length;
+    if (this == snakePit) {
+      return b.clues.every(
+        (c) =>
+            c.kind != 'size' ||
+            paths.any((p) => p.contains(c.at) && p.length >= c.n),
+      );
+    }
+    return true;
   }
 
   @override

@@ -15,6 +15,7 @@ Iterable<String> check(WorldMode mode, LoopBoard b) sync* {
   var s = start;
   for (final step in mode.steps(b)) {
     if (mode.isSolved(b, s)) yield 'победа раньше ответа';
+    if (mode.isReady(b, s)) yield 'недоделанная доска названа ошибкой';
     s = step(s);
   }
   if (!s.same(answer)) yield 'разбор не приходит к ответу';
@@ -32,10 +33,16 @@ Iterable<String> check(WorldMode mode, LoopBoard b) sync* {
 }
 
 /// Все правки ответа в одном месте.
-Iterable<WorldState> spoilt(WorldMode mode, LoopBoard b, WorldState answer) sync* {
+Iterable<WorldState> spoilt(
+  WorldMode mode,
+  LoopBoard b,
+  WorldState answer,
+) sync* {
   switch (mode.ink) {
     case WorldInk.line || WorldInk.regions:
-      final owner = mode.ink == WorldInk.regions ? regionList(b.grid, answer.edges) : const <List<int>>[];
+      final owner = mode.ink == WorldInk.regions
+          ? regionList(b.grid, answer.edges)
+          : const <List<int>>[];
       for (var e = 0; e < b.grid.edgeCount; e++) {
         final (a, z) = b.grid.ends(e);
         if (owner.any((r) => r.contains(a) && r.contains(z))) continue;
@@ -46,7 +53,8 @@ Iterable<WorldState> spoilt(WorldMode mode, LoopBoard b, WorldState answer) sync
     default:
       for (var c = 0; c < b.grid.size; c++) {
         if (b.blocked.contains(c)) continue;
-        for (final v in mode.ink == WorldInk.shade ? const [0, 1] : const [0, 1, 2]) {
+        for (final v
+            in mode.ink == WorldInk.shade ? const [0, 1] : const [0, 1, 2]) {
           if (answer.cells[c] != v) yield answer.withCell(c, v);
         }
       }

@@ -101,6 +101,7 @@ class LoopField extends StatelessWidget {
             cue: cue,
             colors: GamePlaySurface.boardOf(context),
             dark: Theme.of(context).brightness == Brightness.dark,
+            font: DefaultTextStyle.of(context).style.fontFamily,
           ),
         );
         if (onDrag == null) return paint;
@@ -197,7 +198,10 @@ class _LoopPainter extends CustomPainter {
     required this.cue,
     required this.colors,
     required this.dark,
+    required this.font,
   });
+
+  final String? font;
 
   final WorldMode rule;
   final LoopBoard board;
@@ -286,14 +290,20 @@ class _LoopPainter extends CustomPainter {
       if (board.shaded.contains(i)) {
         fill = switch (_terrain) {
           (final tint, _) => Color.lerp(colors.cell, tint, dark ? .42 : .38)!,
-          _ => Color.lerp(colors.cell, colors.boardLineStrong, .45)!,
+          _ => Color.lerp(colors.cell, WorldLoopPalette.metal, .5)!,
         };
       }
       if (board.blocked.contains(i)) {
+        fill = ink == WorldInk.slashes || rule == PathRule.golemGrad
+            ? colors.cellAlt
+            : Color.lerp(colors.cell, WorldLoopPalette.metal, .62)!;
+      } else if (ink == WorldInk.shade && play.cells[i] == 1) {
+        fill = won ? colors.correct : colors.link;
+      } else if (joined != null && joined[i] != 0) {
         fill = Color.lerp(
-          colors.cell,
-          colors.boardLineStrong,
-          dark ? .5 : .62,
+          fill,
+          won ? colors.correct : colors.link,
+          dark ? .3 : .22,
         )!;
       } else if (trace != null && !trace.visits(i)) {
         fill = colors.boardLineStrong;
@@ -752,7 +762,11 @@ class _LoopPainter extends CustomPainter {
       case 'cnt':
         _corner(c.at, '${c.n}', bad);
       case 'num' || 'size':
-        _text('${c.n}', p, _u * .44, ink);
+        if (mode.ink == WorldInk.line) {
+          _disc(p, '${c.n}', bad); // Линия проходит под числом.
+        } else {
+          _text('${c.n}', p, _u * .44, ink);
+        }
       case 'let':
         _text(c.text, p, _u * .42, ink);
       case 'edge':
@@ -902,6 +916,7 @@ class _LoopPainter extends CustomPainter {
         text: s,
         style: TextStyle(
           color: ink,
+          fontFamily: font,
           fontSize: size,
           fontWeight: FontWeight.w800,
           height: 1,

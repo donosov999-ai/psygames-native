@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
@@ -8,11 +10,18 @@ import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
 import 'package:psygames_flutter/games/world_loops/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/world_wrong.dart';
+
 /// Чемпионатные режимы на настоящем экране: вход, жест, ошибка, победа.
+/// Кнопка служебного ряда: под «Авророй» вместо значка стоит картинка.
+Finder _service(IconData icon) =>
+    find.byWidgetPredicate((w) => w is AuxAction && w.icon == icon);
+
 void main() {
   late SharedState state;
 
@@ -41,7 +50,11 @@ void main() {
         );
   }
 
-  Future<void> drag(WidgetTester t, WorldLoopScreenState s, List<int> cells) async {
+  Future<void> drag(
+    WidgetTester t,
+    WorldLoopScreenState s,
+    List<int> cells,
+  ) async {
     final touch = await t.startGesture(centre(t, s, cells.first));
     for (final cell in cells.skip(1)) {
       final from = centre(t, s, cells[cells.indexOf(cell) - 1]);
@@ -58,10 +71,12 @@ void main() {
       state.get('psygames_${mode.gameId}_level___shared__');
 
   testWidgets('петля: жест рисует, повтор стирает, победа одна', (t) async {
-    const mode = LoopRule.castleWall;
+    const mode = LoopRule.balanceLoop;
     final s = await open(t, mode);
     final b = s.board;
-    final edges = [for (final bit in mode.drawing(b)) b.grid.ends(bit.bitLength - 1)];
+    final edges = [
+      for (final bit in mode.drawing(b)) b.grid.ends(bit.bitLength - 1),
+    ];
     final (a, z) = edges.first;
     await drag(t, s, [a, z]);
     expect(s.play.edges, mode.drawing(b).first);
@@ -74,10 +89,16 @@ void main() {
       for (var c = 0; c < g.size; c++)
         if (c % g.w + 1 < g.w &&
             c ~/ g.w + 1 < g.h &&
-            [c, c + 1, c + g.w, c + g.w + 1].every((x) => !b.blocked.contains(x)))
+            [
+              c,
+              c + 1,
+              c + g.w,
+              c + g.w + 1,
+            ].every((x) => !b.blocked.contains(x)))
           c,
     ];
-    if (free.isNotEmpty) {
+    expect(free, isNotEmpty);
+    {
       final c = free.first;
       await drag(t, s, [c, c + 1, c + g.w + 1, c + g.w]);
       await drag(t, s, [c + g.w, c]);
@@ -85,7 +106,7 @@ void main() {
       expect(find.text(L.t('spatialCutCheckFailed')), findsOneWidget);
       expect(unlocked(mode), isNull);
       for (var i = 0; i < 2; i++) {
-        await t.tap(find.text(L.t('btn_undo')));
+        await t.tap(_service(Icons.undo));
         await t.pumpAndSettle();
       }
       expect(s.play.edges, 0);
@@ -101,7 +122,9 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('области: палец присоединяет клетки, нажатие отделяет', (t) async {
+  testWidgets('области: палец присоединяет клетки, нажатие отделяет', (
+    t,
+  ) async {
     const mode = RegionRule.sashigane;
     final s = await open(t, mode);
     final g = s.board.grid;
@@ -114,7 +137,9 @@ void main() {
     for (final r in regions) {
       final done = {cornerOf(g, r)!};
       while (done.length < r.length) {
-        final next = r.firstWhere((c) => !done.contains(c) && g.neighbours(c).any(done.contains));
+        final next = r.firstWhere(
+          (c) => !done.contains(c) && g.neighbours(c).any(done.contains),
+        );
         await drag(t, s, [g.neighbours(next).firstWhere(done.contains), next]);
         done.add(next);
       }
@@ -123,20 +148,56 @@ void main() {
     expect(unlocked(mode), '2');
   });
 
-  testWidgets('числа: счёт идёт от выбранного, неверная цепочка видна', (t) async {
+  testWidgets('числа: общие клавиши, двузначные по цифрам, ошибка сразу', (
+    t,
+  ) async {
     const mode = CellRule.hidato;
     final s = await open(t, mode);
     final want = mode.answer(s.board).cells;
-    final order = [for (var c = 0; c < want.length; c++) c]..sort((a, z) => want[a] - want[z]);
-    await t.tapAt(centre(t, s, order.first));
-    await t.pumpAndSettle();
-    for (final c in order.skip(1)) {
-      await t.tapAt(centre(t, s, c));
+    Future<void> type(int cell, int n) async {
+      await t.tapAt(centre(t, s, cell));
       await t.pumpAndSettle();
+      for (final d in '$n'.split('')) {
+        await t.tap(find.byKey(ValueKey('world-digit-${d == '0' ? 10 : d}')));
+        await t.pumpAndSettle();
+      }
+    }
+
+    final open_ = [
+      for (var c = 0; c < want.length; c++)
+        if (!mode.fixed(s.board, c)) c,
+    ];
+    // Повтор уже стоящего числа краснеет сразу и снимается стиранием.
+    final repeat = mode.given(s.board).values.reduce((a, z) => a > z ? a : z);
+    await type(open_.first, repeat);
+    expect(find.text(L.t('spatialCutCheckFailed')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('world-erase')));
+    await t.pumpAndSettle();
+    expect(find.text(L.t('spatialCutCheckFailed')), findsNothing);
+    for (final c in open_) {
+      expect(s.won, isFalse);
+      await type(c, want[c]);
       expect(s.play.cells[c], want[c]);
     }
     expect(s.won, isTrue);
     expect(unlocked(mode), '2');
+  });
+
+  testWidgets('начатая партия ждёт возвращения', (t) async {
+    const mode = LoopRule.simpleLoop;
+    final s = await open(t, mode);
+    final (a, z) = s.board.grid.ends(mode.drawing(s.board).first.bitLength - 1);
+    await drag(t, s, [a, z]);
+    final kept = s.play.edges;
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpWidget(MaterialApp(home: HybridApp.native[mode.route]!(state)));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('game-start')));
+    await t.pumpAndSettle();
+    expect(
+      t.state<WorldLoopScreenState>(find.byType(WorldLoopScreen)).play.edges,
+      kept,
+    );
   });
 
   testWidgets('закраска: палец красит и стирает тем же движением', (t) async {
@@ -153,25 +214,42 @@ void main() {
   });
 
   for (final mode in worldModes) {
-    testWidgets('${mode.ww} ${mode.slug}: подсказки доводят до победы', (t) async {
+    testWidgets('${mode.ww} ${mode.slug}: подсказки доводят до победы', (
+      t,
+    ) async {
       final s = await open(t, mode);
       final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
       expect(field.left, greaterThanOrEqualTo(0));
       expect(field.right, lessThanOrEqualTo(312));
       expect(field.width / s.board.grid.w, greaterThanOrEqualTo(28));
+      final wrong = worldWrong(mode, s.board);
+      if (wrong != null) {
+        unawaited(s.place(wrong)); // Ответ ждёт кадров, а кадры — пробу.
+        await t.pumpAndSettle();
+        expect(s.won, isFalse);
+        expect(unlocked(mode), isNull);
+        expect(find.text(L.t('spatialCutCheckFailed')), findsOneWidget);
+      }
       for (var i = 0; !s.won && i < 80; i++) {
-        await t.tap(find.text(L.t('btn_hint')));
+        await t.tap(_service(Icons.lightbulb_outline));
         await t.pump(const Duration(milliseconds: 20));
       }
       await t.pumpAndSettle();
       expect(s.won, isTrue);
       expect(unlocked(mode), '2');
       expect(t.takeException(), isNull);
-      expect(find.textContaining('world'), findsNothing, reason: 'ключ вместо текста');
+      expect(
+        find.textContaining('world'),
+        findsNothing,
+        reason: 'ключ вместо текста',
+      );
     });
   }
 
   test('у дорожек и петель нет общего адреса', () {
-    expect(PathRule.values.map((m) => m.route).toSet().length, PathRule.values.length);
+    expect(
+      PathRule.values.map((m) => m.route).toSet().length,
+      PathRule.values.length,
+    );
   });
 }

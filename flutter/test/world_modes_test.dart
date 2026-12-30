@@ -53,6 +53,8 @@ void main() {
         var s = start;
         for (final step in mode.steps(b)) {
           expect(mode.isSolved(b, s), isFalse);
+          // Недоделанная доска не называется ошибкой.
+          expect(mode.isReady(b, s), isFalse, reason: b.encode());
           s = step(s);
         }
         expect(s.same(answer), isTrue);
@@ -76,7 +78,10 @@ void main() {
         } else if (mode.ink == WorldInk.trail) {
           final path = answer.cells;
           for (var n = 1; n < path.length; n++) {
-            expect(mode.isSolved(b, WorldState(cells: path.sublist(0, n))), isFalse);
+            expect(
+              mode.isSolved(b, WorldState(cells: path.sublist(0, n))),
+              isFalse,
+            );
           }
         } else {
           for (var c = 0; c < b.grid.size; c++) {
