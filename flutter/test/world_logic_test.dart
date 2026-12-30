@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -270,7 +271,7 @@ void main() {
                 ? v
                 : rule.fill == LogicFill.shade
                 ? 2
-                : 5,
+                : rule.blank,
         ];
         expect(judge.ok(full), isTrue, reason: '${rule.slug} ${b.encode()}');
         for (var k = 0; k < 60; k++) {
@@ -288,10 +289,77 @@ void main() {
     }
   });
 
+  test('соседнее поле с одной-двумя чужими клетками не принимается', () {
+    final log = StringBuffer(), rnd = Random(77);
+    for (final rule in LogicRule.values.skip(LogicRule.aqre.index)) {
+      for (final b in [worldLessonBoard(rule), ...worldBoards(rule)]) {
+        final full = [
+          for (final v in rule.answer(b).cells)
+            v != 0
+                ? v
+                : rule.fill == LogicFill.shade
+                ? 2
+                : rule.blank,
+        ];
+        final top = rule.fill == LogicFill.digits ? rule.most(b, 0) : 2;
+        final near = <List<int>>[full];
+        final judge = LogicJudge(rule, b);
+        List<int> change(List<int> v, int c) {
+          final values = [
+            for (var k = 1; k <= top; k++) k,
+            if (rule.blank > 0) rule.blank,
+          ]..remove(v[c]);
+          final x = values[rnd.nextInt(values.length)], next = [...v];
+          for (final z in rule.together(b, c)) {
+            next[z] = x;
+          }
+          return next;
+        }
+
+        final free = [
+          for (var c = 0; c < full.length; c++)
+            if (judge.inside[c] && !judge.fixed[c]) c,
+        ];
+        for (final c in free) {
+          near.add(change(full, c));
+          for (var k = 0; k < 3; k++) {
+            near.add(change(near[near.length - 1], free[rnd.nextInt(free.length)]));
+          }
+        }
+        for (final v in near) {
+          if (judge.ok(v) && v.join() != full.join()) {
+            fail('${rule.slug}: второй ответ ${b.encode()}');
+          }
+        }
+        // Без части подсказок верных полей больше: виден и согласный ответ.
+        for (final part in [1.0, .5, .0]) {
+          if (part < 1 && (rule.printed || rule == LogicRule.go)) continue;
+          final less = LoopBoard(
+            w: b.grid.w,
+            h: b.grid.h,
+            regions: b.regions,
+            blocked: b.blocked,
+            clues: [for (final c in b.clues) if (rnd.nextDouble() < part) c],
+          );
+          final own = LogicJudge(rule, less);
+          for (final v in near) {
+            log.writeln('${rule.slug}\t${less.encode()}\t${v.join('.')}\t${own.ok(v) ? 1 : 0}');
+          }
+        }
+      }
+    }
+    const dump = String.fromEnvironment('LOGIC_VERDICTS');
+    if (dump.isNotEmpty) File(dump).writeAsStringSync('$log');
+  });
+
   test('полный перебор малых полей даёт тот же единственный ответ', () {
     var seen = 0;
     for (final rule in LogicRule.values) {
-      if (rule.fill == LogicFill.digits) continue;
+      if (rule.fill == LogicFill.digits ||
+          rule.blank > 0 ||
+          rule == LogicRule.pavement) {
+        continue; // Здесь у клетки не два значения или решают областью.
+      }
       for (final b in [worldLessonBoard(rule), ...worldBoards(rule)]) {
         final judge = LogicJudge(rule, b), from = judge.seed();
         final free = [

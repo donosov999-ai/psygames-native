@@ -1,0 +1,8 @@
+4x4|BAAABACCBBCCBBBC|||cnt:0:6: cnt:1:3: cnt:6:2:|1.0.1.1.1.1.1.0.1.1.0.0.0.1.1.1|0|0
+5x5|AABBBCAADBCDDDDCCCEECCEEE|||cnt:0:3: cnt:2:3: cnt:5:4: cnt:8:3: cnt:18:5:|1.0.1.1.1.1.1.1.0.0.0.1.1.1.0.1.1.0.1.1.1.0.1.1.1|0|0
+5x5|CCBBBCCCABECDABEDDAAEEDAA|||cnt:0:5: cnt:2:4: cnt:8:5: cnt:10:2: cnt:12:2:|1.0.1.1.1.1.1.1.0.1.0.1.1.1.0.1.1.0.1.1.1.0.0.1.1|0|0
+5x5|AABBBAABBBAAEEECCCDECCDDD|||cnt:0:4: cnt:2:4: cnt:12:0: cnt:15:4: cnt:18:3:|1.0.1.1.1.1.1.1.0.0.0.1.0.0.0.1.1.1.0.0.1.0.1.1.1|0|0
+5x5|AABBCAAABCAECCCEECDCEEDDD|||cnt:0:3: cnt:4:6: cnt:11:0: cnt:18:1:|0.1.1.1.0.1.1.0.1.1.0.0.1.1.1.0.0.1.0.1.0.0.1.0.0|0|0
+6x6|CCFFFECCCFEEACCDDEADDDDDAAABGGAABBGG|||cnt:0:4: cnt:2:3: cnt:5:2: cnt:12:5: cnt:15:6: cnt:27:1: cnt:28:4:|1.0.1.1.1.0.1.1.1.0.1.1.1.0.0.1.1.0.0.1.1.1.0.1.1.1.0.1.1.1.1.1.0.0.1.1|0|0
+6x6|FFFHHHFFFHGHCFEEGGCAEEBDCAAABDAAABBD|||cnt:3:4: cnt:12:0: cnt:14:3: cnt:19:4: cnt:22:3: cnt:23:0:|0.1.1.1.0.1.1.1.0.1.1.1.0.1.1.0.0.1.0.0.1.1.1.0.0.1.1.0.1.0.1.1.0.0.1.0|0|0
+6x6|AAADDDJIIIIIJJHHHIGGFFHBGEFCBBEECCCB|||cnt:0:3: cnt:7:4: cnt:14:2: cnt:23:2: cnt:25:2: cnt:27:4:|1.1.1.0.0.0.1.0.1.1.1.0.1.1.0.0.1.1.0.1.0.1.1.1.1.1.0.1.0.1.1.0.1.1.1.0|0|0

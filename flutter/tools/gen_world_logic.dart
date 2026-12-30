@@ -26,12 +26,13 @@ class Solver {
     LogicFill.digits => [
       for (
         var k = 1;
-        k <= rule.most(b, c) + (rule.blocks || rule == LogicRule.sukoro ? 1 : 0);
+        k <= rule.most(b, c) + (rule.blocks ? 1 : 0);
         k++
       )
         k,
+      if (rule.blank > 0) rule.blank,
     ],
-    _ => const [1, 2],
+    _ => [1, 2, if (rule.blank > 0) rule.blank],
   };
 
   bool _set(List<int> v, int c, int x) {
@@ -103,11 +104,11 @@ class Solver {
 }
 
 String letters(List<int> owner) =>
-    owner.map((x) => String.fromCharCode(65 + x)).join();
+    owner.map((x) => x == 99 ? '.' : String.fromCharCode(65 + x)).join();
 
 /// Случайные связные области с размерами от [least] до [most].
-String? partition(LoopGrid g, int least, int most) {
-  final owner = List.filled(g.size, -1);
+String? partition(LoopGrid g, int least, int most, [Set<int> out = const {}]) {
+  final owner = [for (var c = 0; c < g.size; c++) out.contains(c) ? 99 : -1];
   var id = 0;
   while (owner.contains(-1)) {
     final free = [for (var c = 0; c < g.size; c++) if (owner[c] < 0) c];
@@ -245,6 +246,8 @@ List<LoopClue> clues(LogicRule rule, LoopBoard b, List<int> v) {
     case LogicRule.futari || LogicRule.stars:
     case LogicRule.islands || LogicRule.oasis || LogicRule.lakes:
       break;
+    default:
+      all.addAll(moreClues(rule, b, v, j));
   }
   return all;
 }
@@ -281,14 +284,268 @@ LoopBoard board(
   words: [if (answer != null) answer.join('.')],
 );
 
+/// Подсказки второй партии.
+List<LoopClue> moreClues(LogicRule rule, LoopBoard b, List<int> v, LogicJudge j) {
+  final g = b.grid, all = <LoopClue>[];
+  final w = g.w;
+  int line(Iterable<int> cells) => cells.where((c) => v[c] == 1).length;
+  Iterable<int> ray(int c, String way) sync* {
+    final (dx, dy) = logicWays[way]!;
+    for (var k = 1; ; k++) {
+      final x = c % w + dx * k, y = c ~/ w + dy * k;
+      if (x < 0 || y < 0 || x >= w || y >= g.h) return;
+      yield y * w + x;
+    }
+  }
+  if (rule.wall) {
+    for (var c = 0; c < g.size; c++) {
+      if (v[c] == 1) continue;
+      final out = rule == LogicRule.pata ? 1 : 2;
+      final ring = [for (final x in j.around[c]) x < 0 ? out : v[x]];
+      final runs = ringRuns(
+        rule == LogicRule.pata ? [for (final x in ring) 3 - x] : ring,
+      )..sort();
+      var text = runs.isEmpty ? [0] : [...runs];
+      var n = -1;
+      switch (rule) {
+        case LogicRule.knapp:
+          text = runs.isEmpty
+              ? [1]
+              : [for (final x in runs) x == 1 || rnd.nextBool() ? x + 1 : x - 1];
+        case LogicRule.elimination:
+          if (runs.isEmpty || runs.length > 3) continue;
+          text.add(1 + rnd.nextInt(4));
+        case LogicRule.tapaPossible:
+          if (runs.isEmpty || runs.length > 2) continue;
+          n = runs.length;
+          final more = [for (var k = 1; k < 6; k++) if (!runs.contains(k)) k]
+            ..shuffle(rnd);
+          text.addAll(more.take(3 - n));
+        case LogicRule.falseTapa:
+          if (runs.isEmpty) continue;
+          final other = [for (var k = 1; k < 6; k++) if (!runs.contains(k)) k];
+          final many = [1, 2, 3].where((k) => k != runs.length).toList();
+          final k = many[rnd.nextInt(many.length)];
+          other.shuffle(rnd);
+          text = other.take(k).toList();
+          if (text.length != k || text.fold(0, (s, x) => s + x) + k > 8) continue;
+        case LogicRule.arrowsTapa:
+          final fits = [
+            for (final way in ways)
+              if (line(ray(c, way)) case final n when n == 1 || n == 3) (way, n),
+          ]..shuffle(rnd);
+          if (fits.isNotEmpty && rnd.nextInt(3) > 0) {
+            all.add(LoopClue('arr', c, n: fits.first.$2, text: fits.first.$1));
+            continue;
+          }
+        default:
+          break;
+      }
+      all.add(LoopClue('tapa', c, n: n, text: (text..sort()).join('.')));
+    }
+    return all;
+  }
+  switch (rule) {
+    case LogicRule.aqre:
+      for (final r in j.regions) {
+        all.add(LoopClue('cnt', r.first, n: line(r)));
+      }
+    case LogicRule.pavement || LogicRule.archipelago || LogicRule.xSandwich:
+      for (final (i, row) in [...j.columns, ...j.rows].indexed) {
+        final n = j.columns.length;
+        final at = i < n ? i + 1 : (i - n + 1) * w;
+        final d = [for (final c in row) v[c]];
+        final sum = rule == LogicRule.xSandwich
+            ? d.sublist(1, d.lastIndexOf(d.first)).fold(0, (s, x) => s + x)
+            : line(row);
+        all.add(LoopClue('lin', at, text: '$sum', n: sum));
+      }
+    case LogicRule.mochikoro:
+      for (final p in regionsOf(g, (c) => v[c] == 2)) {
+        all.add(LoopClue('num', p[rnd.nextInt(p.length)], n: p.length));
+      }
+    case LogicRule.squareChain:
+      for (final p in regionsOf(g, (c) => v[c] == 1)) {
+        final left = p.map((c) => c % w).reduce(min), top = p.first ~/ w;
+        final wide = sqrt(p.length).round();
+        final text = [
+          for (final (way, x, y) in [
+            ('a', left + wide, top - 1),
+            ('b', left + wide, top + wide),
+            ('c', left - 1, top + wide),
+            ('e', left - 1, top - 1),
+          ])
+            if (x >= 0 && y >= 0 && x < w && y < g.h && v[y * w + x] == 1) way,
+        ].join();
+        all.add(LoopClue('arr', p[rnd.nextInt(p.length)], text: text));
+      }
+    case LogicRule.totalAkari || LogicRule.lighthouses:
+      for (final c in b.blocked) {
+        all.add(LoopClue('num', c, n: [for (final d in ways) line(ray(c, d))].fold(0, (s, x) => s + x)));
+      }
+    case LogicRule.go:
+      for (var c = 0; c < g.size; c++) {
+        final own = regionsOf(g, (x) => v[x] == v[c]).firstWhere((p) => p.contains(c));
+        final rim = {
+          for (final x in own) ...g.neighbours(x).where((z) => v[z] != v[c]),
+        };
+        all.add(LoopClue('giv', c, n: v[c], text: '${rim.length}'));
+      }
+    case LogicRule.pointNumbers:
+      for (var c = 0; c < g.size; c++) {
+        if (v[c] == rule.blank) continue;
+        all.add(LoopClue('giv', c, n: v[c]));
+        for (final way in ways) {
+          if (ray(c, way).where((x) => v[x] != rule.blank).length == v[c])
+            all.add(LoopClue('arr', c, text: way));
+        }
+      }
+      // На клетке либо число, либо стрелка: стрелка важнее.
+      all.sort((a, z) => a.kind.compareTo(z.kind));
+      final seen = <int>{};
+      all.retainWhere((c) => seen.add(c.at));
+    default:
+      break;
+  }
+  return all;
+}
+
+/// Режимы одного числа: оно стоит везде, где верно, поэтому снимать нечего.
+List<LoopClue>? singularClues(LogicRule rule, LoopBoard b, List<int> v) {
+  final g = b.grid, w = g.w, j = LogicJudge(rule, b)..v = v;
+  final values = <int, int>{};
+  switch (rule) {
+    case LogicRule.singularCave:
+      for (var c = 0; c < g.size; c++) {
+        if (v[c] == 1) continue;
+        var seen = 1;
+        for (final side in const [loopUp, loopRight, loopDown, loopLeft]) {
+          for (final x in g.ray(c, side)) {
+            if (v[x] == 1) break;
+            seen++;
+          }
+        }
+        values[c] = seen;
+      }
+    case LogicRule.singularAkari:
+      for (final c in b.blocked) {
+        values[c] = g.neighbours(c).where((x) => j.inside[x] && v[x] == 1).length;
+      }
+    default:
+      int seen(Iterable<int> line) {
+        var top = 0, n = 0;
+        for (final c in line) {
+          if (v[c] > top) {
+            top = v[c];
+            n++;
+          }
+        }
+        return n;
+      }
+      for (final (i, line) in j.columns.indexed) {
+        values[i + 1] = seen(line);
+        values[(g.h - 1) * w + i + 1] = seen(line.reversed);
+      }
+      for (final (i, line) in j.rows.indexed) {
+        values[(i + 1) * w] = seen(line);
+        values[(i + 2) * w - 1] = seen(line.reversed);
+      }
+  }
+  final many = <int, int>{};
+  for (final n in values.values) {
+    many[n] = (many[n] ?? 0) + 1;
+  }
+  final fit = [for (final e in many.entries) if (e.value > 1) e.key]..shuffle(rnd);
+  if (fit.isEmpty) return null;
+  return [
+    for (final e in values.entries)
+      if (e.value == fit.first) LoopClue('num', e.key, n: e.value),
+  ];
+}
+
+/// Числа тихого «Хитори»: светлые в ряду различаются хотя бы на два, под
+/// каждой закраской — число, которому в ряду места нет.
+List<LoopClue> quietNumbers(LoopGrid g, List<int> v, int size) {
+  final num = List.filled(g.size, 0), top = size * 2 - 2;
+  Iterable<int> line(int c) => [
+    for (var i = 0; i < size; i++) ...[c ~/ size * size + i, i * size + c % size],
+  ].where((x) => x != c && v[x] == 2 && num[x] > 0);
+  bool clash(int c, int n) => line(c).any((x) => (num[x] - n).abs() < 2);
+  var left = 4000;
+  bool go(int c) {
+    if (--left < 0) return false;
+    while (c < g.size && v[c] == 1) {
+      c++;
+    }
+    if (c >= g.size) return true;
+    for (final n in [for (var k = 1; k <= top; k++) k]..shuffle(rnd)) {
+      if (clash(c, n)) continue;
+      num[c] = n;
+      if (go(c + 1)) return true;
+      num[c] = 0;
+    }
+    return false;
+  }
+
+  if (!go(0)) return const [];
+  for (var c = 0; c < g.size; c++) {
+    if (v[c] != 1) continue;
+    final bad = [for (var k = 1; k <= top; k++) if (clash(c, k)) k];
+    if (bad.isEmpty) return const [];
+    num[c] = bad[rnd.nextInt(bad.length)];
+  }
+  return [for (var c = 0; c < g.size; c++) LoopClue('num', c, n: num[c])];
+}
+
+/// LITS: чисел нет, поэтому правятся сами области, пока ответ не один.
+LoopBoard? litsRepair(LoopGrid g, String regions, List<int> v) {
+  var owner = regions;
+  for (var k = 0; k < 60; k++) {
+    final b = board(g.w, g.h, regions: owner);
+    final got = Solver(LogicRule.lits, b, steps: 400).run(2);
+    if (got == null) return null;
+    final other = got.where((s) => [for (var c = 0; c < v.length; c++) if (s[c] != v[c]) c].isNotEmpty).firstOrNull;
+    if (other == null) {
+      return board(g.w, g.h, regions: owner, answer: [for (final x in v) x == 1 ? 1 : 0]);
+    }
+    final moves = [
+      for (var c = 0; c < g.size; c++)
+        if (v[c] == 2 && other[c] == 1)
+          for (final x in g.neighbours(c))
+            if (owner[x] != owner[c]) (c, owner[x]),
+    ]..shuffle(rnd);
+    var moved = false;
+    for (final (c, o) in moves) {
+      final next = owner.replaceRange(c, c + 1, o), was = owner[c];
+      if (regionsOf(g, (x) => next[x] == was).length != 1) continue;
+      owner = next;
+      moved = true;
+      break;
+    }
+    if (!moved) return null;
+  }
+  return null;
+}
+
 /// Одна попытка: null — не вышло, пробуем другое зерно.
 LoopBoard? attempt(LogicRule rule, int size, int spare) {
   final head = rule.header ? 1 : 0;
-  final w = size + head;
+  final w = size + (rule.frame ? 2 : head);
   final g = LoopGrid(w, w);
+  final black = switch (rule) {
+    LogicRule.totalAkari || LogicRule.singularAkari => .2,
+    LogicRule.lighthouses => .13,
+    LogicRule.dosun => .1 + rnd.nextDouble() * .15,
+    _ => 0,
+  };
   final blocked = {
-    if (head == 1)
+    if (head == 1 || rule.frame)
       for (var i = 0; i < w; i++) ...[i, i * w],
+    if (rule.frame)
+      for (var i = 0; i < w; i++) ...[(w - 1) * w + i, i * w + w - 1],
+    if (black > 0)
+      for (var c = 0; c < g.size; c++)
+        if (rnd.nextDouble() < black) c,
   };
   String regions = '';
   final area = switch (rule) {
@@ -298,10 +555,14 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
     LogicRule.ripple => (1, 5),
     LogicRule.suguru => (2, 5),
     LogicRule.neighbours => (1, 4),
+    LogicRule.aqre => (3, 7),
+    LogicRule.lits => (4, 7),
+    LogicRule.pavement => (1, 5),
+    LogicRule.dosun => (2, 5),
     _ => null,
   };
   if (area != null) {
-    final made = partition(g, area.$1, area.$2);
+    final made = partition(g, area.$1, area.$2, blocked);
     if (made == null) return null;
     regions = made;
   }
@@ -310,6 +571,12 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
     if (made == null) return null;
     return board(w, w, regions: made.$1, answer: made.$2);
   }
+  // Клетки с числами здесь — часть закраски, поэтому намечаются заранее.
+  final early = <LoopClue>[
+    if (rule == LogicRule.whitePento)
+      for (final c in ([for (var c = 0; c < g.size; c++) c]..shuffle(rnd)).take(size + rnd.nextInt(size)))
+        LoopClue('tapa', c, text: '?'),
+  ];
   List<int> v;
   if (rule == LogicRule.lakes) {
     final made = partition(g, 2, 5);
@@ -326,14 +593,17 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
     final p = .35 + rnd.nextDouble() * .15;
     v = [for (var c = 0; c < g.size; c++) rnd.nextDouble() < p ? 1 : 2];
   } else {
-    final plain = board(w, w, regions: regions, blocked: blocked);
+    final plain = board(w, w, regions: regions, blocked: blocked, clues: early);
     final got = Solver(rule, plain, draft: true, steps: 60).run(
       1,
       shuffle: true,
       dark: switch (rule) {
         LogicRule.physarum || LogicRule.creek => .4,
         LogicRule.islands => .75,
-        LogicRule.cave => .55,
+        LogicRule.cave || LogicRule.singularCave => .55,
+        LogicRule.mochikoro => .35,
+        LogicRule.squareChain => .6,
+        LogicRule.pavement => .5,
         _ => .6,
       },
     );
@@ -355,7 +625,7 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
             ? 0
             : rule.fill == LogicFill.shade
             ? (v[c] == 1 ? 1 : 0)
-            : rule == LogicRule.sukoro && v[c] == 5
+            : rule.blank > 0 && v[c] == rule.blank
             ? 0
             : v[c],
     ],
@@ -363,7 +633,7 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
   bool one(List<LoopClue> own) =>
       Solver(rule, make(own), steps: size > 6 ? 500 : 300).run(2)?.length == 1;
 
-  if (rule.fill == LogicFill.shade) {
+  if (rule.fill == LogicFill.shade && !rule.pieces) {
     final dark = v.where((x) => x == 1).length / (size * size);
     if (dark < .18 || dark > .72) {
       if (rule != LogicRule.stars) return null;
@@ -376,6 +646,33 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
     case LogicRule.futari:
       own = futariNumbers(g, v, size);
       return own.isNotEmpty && one(own) ? make(own) : null;
+    case LogicRule.quietHitori:
+      own = quietNumbers(g, v, size);
+      return own.isNotEmpty && one(own) ? make(own) : null;
+    case LogicRule.lits:
+      return litsRepair(g, regions, v);
+    case LogicRule.dosun:
+      return one(own) ? make(own) : null;
+    case LogicRule.singularCave ||
+        LogicRule.singularAkari ||
+        LogicRule.singularTowers:
+      final made = singularClues(rule, make(const []), v);
+      return made != null && one(made) ? make(made) : null;
+    case LogicRule.whitePento:
+      final all = clues(rule, make(const []), v);
+      own = [
+        for (final c in early) all.firstWhere((x) => x.at == c.at),
+      ];
+      return one(own) ? make(own) : null;
+    case LogicRule.tapaIslands:
+      final all = clues(rule, make(const []), v);
+      for (final p in regionsOf(g, (c) => v[c] == 2)) {
+        final fits = all.where(
+          (c) => p.contains(c.at) && c.text.split('.').contains('${p.length}'),
+        ).toList();
+        if (fits.isNotEmpty) own.add(fits[rnd.nextInt(fits.length)]);
+      }
+      if (!one(own)) return null;
     case LogicRule.lakes:
       for (final p in regionsOf(g, (c) => v[c] == 2)) {
         own.add(LoopClue('num', p[rnd.nextInt(p.length)], n: p.length));
@@ -422,7 +719,7 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
       if (!one(own)) return null;
   }
   own.shuffle(rnd);
-  if (rule == LogicRule.nemo)
+  if (rule == LogicRule.nemo || rule == LogicRule.pointNumbers)
     own.sort((a, z) => a.kind.compareTo(z.kind) * -1); // Сначала данные числа.
   final kept = [...own];
   for (final c in own) {
@@ -790,6 +1087,14 @@ void main(List<String> args) {
     'doppelblock' || 'nemo' => [4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6],
     'heyawake' || 'tapa' => [4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7],
     'lakes' => [4, 5, 5, 5, 5, 5, 6, 6, 6],
+    'x-sandwich' => [4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6],
+    'singular-skyscrapers' => [4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5],
+    'point-to-numbers' => [4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6],
+    'lits' => [5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6],
+    'dosun-fuwari' => [4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6],
+    'total-akari' || 'singular-akari' || 'lighthouses' ||
+    'maximal-archipelago' || 'crazy-pavement' || 'mochikoro' ||
+    'square-chain' => [5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 7],
     'lits-size' || 'araf' => [4, 4, 4, 5, 5, 5, 5, 5],
     _ => [4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6],
   };

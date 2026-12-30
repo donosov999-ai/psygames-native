@@ -313,6 +313,14 @@ class _LoopPainter extends CustomPainter {
         ? mode.traces(board, edges).firstOrNull
         : null;
     final joined = ink == WorldInk.regions ? g.masks(edges) : null;
+    // Освещённые клетки видны сразу: считать лучи глазами — не часть задачи.
+    final light = <int>{};
+    if (mode is LogicRule && mode.lamps) {
+      final judge = mode.judge(board);
+      for (final (c, v) in play.cells.indexed) {
+        if (v == 1) light.addAll([c, ...judge.lit(c)]);
+      }
+    }
     for (var i = 0; i < g.size; i++) {
       if (_header(i)) continue; // Полоса подсказок — не клетки поля.
       final rect = RRect.fromRectAndRadius(
@@ -332,6 +340,8 @@ class _LoopPainter extends CustomPainter {
             : Color.lerp(colors.cell, WorldLoopPalette.metal, .62)!;
       } else if (_dark(i)) {
         fill = won ? colors.correct : colors.link;
+      } else if (light.contains(i)) {
+        fill = Color.lerp(colors.cell, colors.reward, dark ? .3 : .32)!;
       } else if (_given(i)) {
         fill = colors.cellAlt;
       } else if (joined != null && joined[i] != 0) {
@@ -420,6 +430,8 @@ class _LoopPainter extends CustomPainter {
   bool _header(int i) => switch (rule) {
     LogicRule(header: true) ||
     SudokuRule(header: true) => i < g.w || i % g.w == 0,
+    LogicRule(frame: true) =>
+      i < g.w || i % g.w == 0 || i % g.w == g.w - 1 || i >= g.size - g.w,
     _ => false,
   };
 
@@ -731,7 +743,7 @@ class _LoopPainter extends CustomPainter {
     if (play.cells.isEmpty) return false;
     final mode = rule, v = play.cells[i];
     if (mode is LogicRule && mode.blocks) return v == mode.black(board);
-    return ink == WorldInk.shade && v == 1 && mode != LogicRule.stars;
+    return ink == WorldInk.shade && v == 1 && !(mode is LogicRule && mode.pieces);
   }
 
   /// Данное заранее: такую клетку не меняют.
@@ -781,9 +793,13 @@ class _LoopPainter extends CustomPainter {
 
   void _logicCell(LogicRule mode, int i, int v) {
     final p = _node(i);
-    if (mode == LogicRule.stars && v == 1) {
+    if (mode.pieces && v == 1) {
       _icon(
-        Icons.star_rounded,
+        mode.lamps
+            ? Icons.lightbulb_rounded
+            : mode == LogicRule.lighthouses
+            ? Icons.sailing_rounded
+            : Icons.star_rounded,
         p,
         _u * .72,
         badCells.contains(i)
@@ -1152,7 +1168,22 @@ class _LoopPainter extends CustomPainter {
   /// Подсказки дорожек, областей и клеток.
   bool _ownClue(LoopClue c, bool bad) {
     final mode = rule;
-    if (mode is LoopRule || c.kind == 'giv') return mode is! LoopRule;
+    if (mode is LoopRule) return false;
+    if (c.kind == 'giv') {
+      if (mode == LogicRule.go) {
+        _text(
+          c.text,
+          _node(c.at),
+          _u * .36,
+          bad
+              ? colors.wrong
+              : c.n == 1
+              ? WorldLoopPalette.pearlLight
+              : WorldLoopPalette.pearlDark,
+        );
+      }
+      return true;
+    }
     final at = c.at.clamp(0, g.size - 1);
     final ink = bad
         ? colors.wrong
@@ -1163,6 +1194,16 @@ class _LoopPainter extends CustomPainter {
     switch (c.kind) {
       case 'tapa':
         final part = c.text.split('.');
+        if (mode == LogicRule.tapaPossible && c.n == 2) {
+          // Два числа из трёх: клетка с подложкой, как в подписи правила.
+          _c.drawRRect(
+            RRect.fromRectAndRadius(
+              _tile(at).deflate(_u * .06),
+              Radius.circular(_u * .1),
+            ),
+            Paint()..color = Color.lerp(colors.cell, WorldLoopPalette.metal, .55)!,
+          );
+        }
         for (final (i, s) in part.indexed) {
           final d = switch (part.length) {
             1 => Offset.zero,
@@ -1208,7 +1249,26 @@ class _LoopPainter extends CustomPainter {
               ..strokeWidth = bad ? 2.4 : 1.2,
           );
         _text('${c.n}', o, _u * .27, ink);
-      case 'arr' when mode == LogicRule.nemo:
+      case 'num' when mode is LogicRule && mode.frame:
+        _text('${c.n}', p, _u * .46, ink);
+      case 'arr' when mode == LogicRule.arrowsTapa:
+        // Чёрная стрелка — одна клетка, белая — три.
+        final light = c.n == 3;
+        _pearl(p, light, .36, bad, '');
+        _icon(
+          _arrow(c.text),
+          p,
+          _u * .5,
+          light ? WorldLoopPalette.pearlDark : WorldLoopPalette.pearlLight,
+        );
+      case 'arr' when mode == LogicRule.squareChain:
+        _c.drawCircle(p, _u * .4, Paint()..color = colors.cellAlt);
+        for (final way in c.text.split('')) {
+          final sign = bad ? colors.wrong : colors.onCell;
+          _icon(_arrow(way), p + _way(way) * (_u * .2), _u * .3, sign);
+        }
+        if (c.text.isEmpty) _text('×', p, _u * .4, colors.onCell);
+      case 'arr' when mode == LogicRule.nemo || mode == LogicRule.pointNumbers:
         _icon(_arrow(c.text), p + _way(c.text) * (_u * .35), _u * .26, ink);
       case 'ring':
         _c.drawCircle(p, _u * .29, Paint()..color = colors.cellAlt);

@@ -1,6 +1,8 @@
 import 'mode.dart';
 import 'model.dart';
 
+part 'logic_conditions.dart';
+
 /// Чем заполняют поле: закраска, два вида фишек или числа.
 enum LogicFill { shade, stones, digits }
 
@@ -30,7 +32,32 @@ enum LogicRule implements WorldMode {
   neighbours('WW-077', 'different-neighbours', 'Neighbours', LogicFill.digits),
   sukoro('WW-026', 'sukoro', 'Sukoro', LogicFill.digits),
   doppelblock('WW-006', 'doppelblock', 'Doppelblock', LogicFill.digits),
-  nemo('WW-018', 'nemo', 'Nemo', LogicFill.digits);
+  nemo('WW-018', 'nemo', 'Nemo', LogicFill.digits),
+  aqre('WW-038', 'aqre', 'Aqre', LogicFill.shade),
+  lits('WW-173', 'lits', 'Lits', LogicFill.shade),
+  singularCave('WW-254', 'singular-cave', 'SingularCave', LogicFill.shade),
+  mochikoro('WW-190', 'mochikoro', 'Mochikoro', LogicFill.shade),
+  squareChain('WW-263', 'square-chain', 'SquareChain', LogicFill.shade),
+  pavement('WW-069', 'crazy-pavement', 'Pavement', LogicFill.shade),
+  archipelago('WW-184', 'maximal-archipelago', 'Archipelago', LogicFill.shade),
+  quietHitori('WW-197', 'quiet-hitori', 'QuietHitori', LogicFill.shade),
+  knapp('WW-156', 'tapa-off-by-one', 'Knapp', LogicFill.shade),
+  elimination('WW-103', 'tapa-one-extra', 'Elimination', LogicFill.shade),
+  noSquares('WW-196', 'tapa-no-squares', 'NoSquares', LogicFill.shade),
+  pata('WW-205', 'pata', 'Pata', LogicFill.shade),
+  whitePento('WW-292', 'tapa-white-fives', 'WhitePento', LogicFill.shade),
+  tapaIslands('WW-273', 'tapa-islands', 'TapaIslands', LogicFill.shade),
+  tapaPossible('WW-275', 'tapa-possible', 'TapaPossible', LogicFill.shade),
+  falseTapa('WW-280', 'tapa-all-false', 'FalseTapa', LogicFill.shade),
+  arrowsTapa('WW-043', 'tapa-arrows', 'ArrowsTapa', LogicFill.shade),
+  totalAkari('WW-279', 'total-akari', 'TotalAkari', LogicFill.shade),
+  singularAkari('WW-252', 'singular-akari', 'SingularAkari', LogicFill.shade),
+  lighthouses('WW-170', 'lighthouses', 'Lighthouses', LogicFill.shade),
+  dosun('WW-083', 'dosun-fuwari', 'Dosun', LogicFill.stones),
+  go('WW-126', 'go-stones', 'Go', LogicFill.stones),
+  xSandwich('WW-297', 'x-sandwich', 'XSandwich', LogicFill.digits),
+  singularTowers('WW-256', 'singular-skyscrapers', 'SingularTowers', LogicFill.digits),
+  pointNumbers('WW-216', 'point-to-numbers', 'PointNumbers', LogicFill.digits);
 
   const LogicRule(this.ww, this.slug, this._key, this.fill);
   @override
@@ -57,7 +84,10 @@ enum LogicRule implements WorldMode {
   @override
   String get cueKey => switch (this) {
     stars => 'worldLogicCueStar',
-    noFour || yinYang => 'worldLogicCueStone',
+    noFour || yinYang || go || dosun => 'worldLogicCueStone',
+    totalAkari || singularAkari => 'worldLogicCueLamp',
+    lighthouses => 'worldLogicCueShip',
+    pavement => 'worldLogicCuePave',
     neighbours => 'worldLogicCueArea',
     doppelblock || nemo => 'worldLogicCueBlock',
     _ when fill == LogicFill.digits => 'worldCellCueNumber',
@@ -65,20 +95,50 @@ enum LogicRule implements WorldMode {
   };
 
   /// Верхняя строка и левый столбец отданы подсказкам, играют в остальных.
-  bool get header => this == coral || this == streams || this == doppelblock;
+  bool get header => const {
+    coral, streams, doppelblock, pavement, archipelago, xSandwich, //
+  }.contains(this);
+
+  /// Подсказки стоят со всех четырёх сторон.
+  bool get frame => this == singularTowers;
+
+  /// Стена «Тапы» одна и та же, меняется лишь чтение подсказки.
+  bool get wall => const {
+    tapa, knapp, elimination, noSquares, pata, whitePento, tapaIslands, //
+    tapaPossible, falseTapa, arrowsTapa,
+  }.contains(this);
+
+  /// На клетки ставят предмет, а не закрашивают их.
+  bool get pieces => const {
+    stars, totalAkari, singularAkari, lighthouses, //
+  }.contains(this);
+  bool get lamps => this == totalAkari || this == singularAkari;
+
+  /// Число написано на каждой клетке, поэтому клетку всё равно решают.
+  bool get printed => this == futari || this == quietHitori;
+
+  /// Код «здесь пусто» у готовой доски; 0 — пустых мест в ответе нет.
+  int get blank => switch (this) {
+    sukoro => 5,
+    dosun => 3,
+    pointNumbers => 9,
+    _ => 0,
+  };
 
   /// В строке ровно две чёрные клетки, их значение — на единицу больше
   /// наибольшего числа.
   bool get blocks => this == doppelblock || this == nemo;
 
-  int side(LoopBoard b) => header ? b.grid.w - 1 : b.grid.w;
+  int side(LoopBoard b) => b.grid.w - (frame ? 2 : header ? 1 : 0);
   int black(LoopBoard b) => blocks ? side(b) - 1 : -1;
 
   /// Наибольшее значение клетки (у чисел — вместе с чёрной).
   int most(LoopBoard b, int cell) => switch (this) {
     ripple || suguru => b.regionCells[b.regions[cell]]!.length,
     neighbours || sukoro => 4,
-    doppelblock || nemo => side(b) - 2,
+    doppelblock || nemo || pointNumbers => side(b) - 2,
+    xSandwich => side(b) ~/ 2,
+    singularTowers => side(b),
     _ => 2,
   };
 
@@ -87,7 +147,9 @@ enum LogicRule implements WorldMode {
 
   /// Клетки, которые меняются вместе с этой.
   List<int> together(LoopBoard b, int cell) =>
-      this == neighbours ? b.regionCells[b.regions[cell]]! : [cell];
+      this == neighbours || this == pavement && b.regions[cell] != '.'
+      ? b.regionCells[b.regions[cell]]!
+      : [cell];
 
   static final _judges = Expando<LogicJudge>();
   LogicJudge judge(LoopBoard b) => _judges[b] ??= LogicJudge(this, b);
@@ -102,8 +164,10 @@ enum LogicRule implements WorldMode {
         }
       }
       // Число плазмодия и острова стоит на закрашенной клетке.
-      if (c.kind == 'num' && (this == physarum || this == islands))
+      if (c.kind == 'num' && (this == physarum || this == islands) ||
+          c.kind == 'arr' && this == squareChain) {
         cells[c.at] = 1;
+      }
     }
     return WorldState(cells: cells);
   }
@@ -122,7 +186,7 @@ enum LogicRule implements WorldMode {
   /// заполнены все клетки. Пустая при закраске значит «светлая».
   @override
   bool isReady(LoopBoard b, WorldState s) =>
-      fill == LogicFill.shade || this == sukoro
+      fill == LogicFill.shade || blank > 0
       ? _inked(s.cells) == _inked(answer(b).cells)
       : [
           for (var c = 0; c < b.grid.size; c++)
@@ -132,7 +196,7 @@ enum LogicRule implements WorldMode {
   /// Пустые клетки готовой доски получают своё значение.
   List<int> _whole(LoopBoard b, List<int> v) => switch (fill) {
     LogicFill.shade => [for (final x in v) x == 0 ? 2 : x],
-    _ when this == sukoro => [for (final x in v) x == 0 ? 5 : x],
+    _ when blank > 0 => [for (final x in v) x == 0 ? blank : x],
     _ => v,
   };
 
@@ -176,7 +240,7 @@ enum LogicRule implements WorldMode {
     int to,
     bool? draw,
   ) {
-    if (fill == LogicFill.digits || this == stars) return null;
+    if (fill == LogicFill.digits || pieces || this == dosun) return null;
     if (fill == LogicFill.stones) {
       // Палец тянет фишку той же стороны дальше.
       final value = s.cells[from] == 0 ? 1 : s.cells[from];
@@ -270,14 +334,14 @@ final class LogicJudge {
               case final q when !q.contains(-1))
             q,
     ];
-    final from = rule.header ? 1 : 0;
+    final from = rule.header || rule.frame ? 1 : 0, off = rule.frame ? 1 : 0;
     rows = [
-      for (var y = from; y < g.h; y++)
-        [for (var x = from; x < w; x++) y * w + x],
+      for (var y = from; y < g.h - off; y++)
+        [for (var x = from; x < w - off; x++) y * w + x],
     ];
     columns = [
-      for (var x = from; x < w; x++)
-        [for (var y = from; y < g.h; y++) y * w + x],
+      for (var x = from; x < w - off; x++)
+        [for (var y = from; y < g.h - off; y++) y * w + x],
     ];
     regions = b.regionCells.values.toList();
     owner = List.filled(n, -1);
@@ -303,7 +367,8 @@ final class LogicJudge {
       clueAt[c.at] = i;
       fixed[c.at] = switch (c.kind) {
         'giv' || 'tapa' || 'round' => true,
-        'num' => rule != LogicRule.futari,
+        'num' => !rule.printed,
+        'arr' => rule == LogicRule.arrowsTapa || rule == LogicRule.squareChain,
         _ => false,
       };
       if (c.kind == 'giv') {
@@ -432,7 +497,10 @@ final class LogicJudge {
       case LogicRule.yinYang:
         if (_noSquare(1) || _noSquare(2) || _oneArea(1)) return;
         _oneArea(2);
-      case LogicRule.tapa || LogicRule.streams:
+      case _ when rule.wall:
+        if (_noSquare(1) || _oneArea(1)) return;
+        _wallMore();
+      case LogicRule.streams:
         if (_noSquare(1)) return;
         _oneArea(1);
       case LogicRule.heyawake:
@@ -605,6 +673,8 @@ final class LogicJudge {
         }
       case LogicRule.kurotto || LogicRule.lakes:
         break;
+      default:
+        _more();
     }
   }
 
@@ -640,16 +710,25 @@ final class LogicJudge {
       (int, int)? span;
       switch (c.kind) {
         case 'tapa':
-          final key = StringBuffer(c.text)..write('/');
+          if (c.text == '?') continue; // Черновик: клетка есть, числа ещё нет.
+          final out = rule == LogicRule.pata ? 1 : 2;
+          final key = StringBuffer('${rule.index}/${c.n}/${c.text}/');
           for (final x in around[at]) {
-            key.write(x < 0 ? 2 : v[x]);
+            key.write(x < 0 ? out : v[x]);
           }
-          if (!(_tapa['$key'] ??= _ringOk(c.text, [
-                for (final x in around[at]) x < 0 ? 2 : v[x],
+          if (!(_tapa['$key'] ??= _ringOk(c, [
+                for (final x in around[at]) x < 0 ? out : v[x],
               ])) &&
               _fail(const [], i)) {
             return;
           }
+        case 'lin' when rule == LogicRule.pavement ||
+            rule == LogicRule.archipelago:
+          final line = at < w ? columns[at - 1] : rows[at ~/ w - 1];
+          span = (
+            line.where((x) => v[x] == 1).length,
+            line.where((x) => v[x] != 2).length,
+          );
         case 'lin':
           final line = at < w ? columns[at - 1] : rows[at ~/ w - 1];
           final key = '${rule.index}/${c.text}/${line.map((x) => v[x]).join()}';
@@ -676,6 +755,17 @@ final class LogicJudge {
             four.where((x) => v[x] == 1).length,
             four.where((x) => v[x] != 2).length,
           );
+        case 'arr' when rule == LogicRule.arrowsTapa ||
+            rule == LogicRule.pointNumbers:
+          span = _along(at, c.text);
+          if (rule == LogicRule.pointNumbers) {
+            final (low, high) = span;
+            final x = v[at];
+            if ((x == 0 ? high < 1 : x < low || x > high) && _fail([at], i)) return;
+            continue;
+          }
+        case 'arr' when rule == LogicRule.squareChain:
+          continue; // Проверяется вместе с самим квадратом.
         case 'arr':
           if (!_arrowOk(at, c.text) && _fail([at], i)) return;
         case 'num' || 'round':
@@ -688,7 +778,11 @@ final class LogicJudge {
               high!.firstWhere((p) => p.contains(at)).length +
                   around[at].where((x) => x >= 0 && v[x] != 2).length,
             ),
-            LogicRule.cave => (_view(at, 2), _view(at, 0)),
+            LogicRule.cave ||
+            LogicRule.singularCave => (_view(at, 2), _view(at, 0)),
+            LogicRule.mochikoro => (_box(at).length, _flood(at, (x) => v[x] != 1).length),
+            LogicRule.totalAkari || LogicRule.lighthouses => _crossed(at),
+            LogicRule.singularAkari => _beside(at),
             LogicRule.islands => (
               _flood(at, (x) => v[x] == 1 && clueAt[x] < 0).length - 1,
               _flood(at, (x) => v[x] != 2 && clueAt[x] < 0).length - 1,
@@ -799,13 +893,20 @@ final class LogicJudge {
     return false;
   }
 
-  static bool _ringOk(String text, List<int> ring) {
-    final want = text.split('.').map(int.parse).toList()..sort();
-    return _any(ring, const [1, 2], () {
-      final got = ringRuns(ring)..sort();
-      if (got.isEmpty) got.add(0);
-      return got.join('.') == want.join('.');
-    });
+  bool _ringOk(LoopClue c, List<int> ring) {
+    final want = c.text.split('.').map(int.parse).toList();
+    return _any(
+      ring,
+      const [1, 2],
+      () => wallFits(
+        rule,
+        want,
+        ringRuns(
+          rule == LogicRule.pata ? [for (final x in ring) 3 - x] : ring,
+        ),
+        c.n,
+      ),
+    );
   }
 
   bool _lineOk(String text, List<int> line) {
@@ -816,6 +917,18 @@ final class LogicJudge {
         final a = line.indexOf(dark), z = line.lastIndexOf(dark);
         if (a == z) return false;
         return line.sublist(a + 1, z).fold(0, (s, x) => s + x) == want;
+      });
+    }
+    if (rule == LogicRule.xSandwich) {
+      final top = line.length ~/ 2, want = int.parse(text);
+      return _any(line, [for (var k = 1; k <= top; k++) k], () {
+        for (var k = 1; k <= top; k++) {
+          if (line.where((x) => x == k).length != 2) return false;
+        }
+        return line
+                .sublist(1, line.lastIndexOf(line.first))
+                .fold(0, (s, x) => s + x) ==
+            want;
       });
     }
     final want = text.split('.');
