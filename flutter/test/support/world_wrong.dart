@@ -2,6 +2,7 @@ import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
+import 'package:psygames_flutter/games/world_loops/sudoku_rules.dart';
 import 'package:psygames_flutter/games/world_loops/trails.dart';
 
 /// Правдоподобный неверный ответ: доска доведена до конца, а условие нарушено.
@@ -79,7 +80,10 @@ Iterable<WorldState> _tries(
       final v = answer.cells;
       final fixed = [
         for (final (c, x) in mode.start(b).cells.indexed)
-          mode is LogicRule && mode.fixed(b, c) ? 1 : x,
+          mode is LogicRule && mode.fixed(b, c) ||
+                  mode is SudokuRule && (c >= g.size || mode.fixed(b, c))
+              ? 1
+              : x,
       ];
       for (var a = 0; a < v.length; a++) {
         for (var z = a + 1; z < v.length; z++) {

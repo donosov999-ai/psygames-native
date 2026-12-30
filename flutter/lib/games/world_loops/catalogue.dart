@@ -4,6 +4,7 @@ import 'mode.dart';
 import 'paths.dart';
 import 'regions.dart';
 import 'rules.dart';
+import 'sudoku_rules.dart';
 import 'trails.dart';
 
 /// Все чемпионатные режимы раздела, по семьям движка.
@@ -14,4 +15,5 @@ const worldModes = <WorldMode>[
   ...CellRule.values,
   ...TrailRule.values,
   ...LogicRule.values,
+  ...SudokuRule.values,
 ];

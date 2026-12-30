@@ -4,6 +4,7 @@ import 'mode.dart';
 import 'paths.dart';
 import 'regions.dart';
 import 'rules.dart';
+import 'sudoku_rules.dart';
 import 'trails.dart';
 
 /// Куда режимы встали в «Пространстве». Состав семей утверждает Денис: здесь
@@ -52,6 +53,8 @@ final worldDigitFamily = <WorldMode>[
   for (final mode in LogicRule.values)
     if (mode.fill == LogicFill.digits) mode,
 ];
+
+const worldSudokuFamily = <WorldMode>[...SudokuRule.values];
 
 String worldIcon(WorldMode mode) => switch (mode.ink) {
   WorldInk.trail => 'map',

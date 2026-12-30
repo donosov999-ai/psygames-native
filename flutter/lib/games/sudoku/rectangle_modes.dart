@@ -44,6 +44,7 @@ HubModeGroup _family(String titleKey, List<WorldMode> modes) => HubModeGroup(
 /// Семьи хаба «Судоку», которые идут и в плитки, и в тропу.
 final sudokuModeGroups = <HubModeGroup>[
   rectangleModes,
+  _family('worldSudokuFamily', worldSudokuFamily),
   _family('worldLogicShadeFamily', worldShadeFamily),
   _family('worldLogicDigitFamily', worldDigitFamily),
 ];

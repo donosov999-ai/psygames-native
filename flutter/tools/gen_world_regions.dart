@@ -384,6 +384,8 @@ class Gen {
         clues.shuffle(rng);
         clues.removeRange(clues.length ~/ 2 + 1, clues.length);
         clues.addAll(deshon(plain, regions));
+      case RegionRule.recto || RegionRule.araf:
+        return null; // Их доски строит gen_world_logic.dart.
       case RegionRule.deshon:
         final cut = carve(g, 3, g.size > 12 ? 7 : 5);
         if (cut == null) return null;

@@ -28,6 +28,7 @@ import 'model.dart';
 import 'regions.dart';
 import 'rules.dart';
 import 'sign_order.dart';
+import 'sudoku_rules.dart';
 import 'trails.dart';
 
 /// Имена и правила режимов берутся через переменную, поэтому сборщик словаря
@@ -236,6 +237,50 @@ const worldLoopKeys = <String>[
   'worldLogicCueBlock',
   'worldLogicShadeFamily',
   'worldLogicDigitFamily',
+  'worldSudokuEntropic',
+  'worldSudokuEntropicRules',
+  'worldSudokuMissingArrow',
+  'worldSudokuMissingArrowRules',
+  'worldSudokuMissingThermo',
+  'worldSudokuMissingThermoRules',
+  'worldSudokuNoThree',
+  'worldSudokuNoThreeRules',
+  'worldSudokuApartLine',
+  'worldSudokuApartLineRules',
+  'worldSudokuTunnel',
+  'worldSudokuTunnelRules',
+  'worldSudokuSlot',
+  'worldSudokuSlotRules',
+  'worldSudokuTrishula',
+  'worldSudokuTrishulaRules',
+  'worldSudokuConsecutive',
+  'worldSudokuConsecutiveRules',
+  'worldSudokuTransparent',
+  'worldSudokuTransparentRules',
+  'worldSudokuTermination',
+  'worldSudokuTerminationRules',
+  'worldSudokuSquares',
+  'worldSudokuSquaresRules',
+  'worldSudokuEnemies',
+  'worldSudokuEnemiesRules',
+  'worldSudokuFriends',
+  'worldSudokuFriendsRules',
+  'worldSudokuSameNeighbours',
+  'worldSudokuSameNeighboursRules',
+  'worldSudokuMirror',
+  'worldSudokuMirrorRules',
+  'worldSudokuEscape',
+  'worldSudokuEscapeRules',
+  'worldSudokuDiagonalApart',
+  'worldSudokuDiagonalApartRules',
+  'worldSudokuSearch6',
+  'worldSudokuSearch6Rules',
+  'worldSudokuWeighted',
+  'worldSudokuWeightedRules',
+  'worldSudokuSandwich',
+  'worldSudokuSandwichRules',
+  'worldSudokuCue',
+  'worldSudokuFamily',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -443,6 +488,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
 
   /// Клетка, где набрана только первая цифра двузначного числа.
   int? _typing;
+
+  /// Карандаш: цифры идут в пометки. Есть только у судоку.
+  bool _pencil = false;
   Set<int> _bad = const {};
   Set<int> _marks = const {};
   Set<int> _broken = const {};
@@ -660,6 +708,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       cell,
     ),
     final LogicRule mode when mode.typed => mode.most(board, cell),
+    SudokuRule() => 9,
     _ => 0,
   };
   bool get _typed =>
@@ -670,6 +719,21 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
   Future<void> _digit(int key) async {
     final cell = _picked;
     if (_won || cell == null) return;
+    if (_rule case final SudokuRule sudoku) {
+      final next = _pencil
+          ? sudoku.note(_board, _play, cell, key)
+          : sudoku.put(_board, _play, cell, key);
+      if (next.same(_play)) return;
+      _history.add((_play, _marks));
+      setState(() => _pencil ? _play = next : _put(next));
+      if (_pencil) {
+        _keep();
+        _completion.editAccepted();
+      } else {
+        await _settle();
+      }
+      return;
+    }
     final digit = key % 10, top = _most(_board, cell);
     final joined = _typing == cell ? _play.cells[cell] * 10 + digit : digit;
     final value = joined <= top ? joined : digit;
@@ -872,6 +936,17 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                   label: L.t('btn_hint'),
                   onPressed: _won ? null : _hint,
                 ),
+                if (_rule is SudokuRule)
+                  AuxAction(
+                    key: const Key('world-pencil'),
+                    icon: Icons.edit_outlined,
+                    jewelAssetId: 'notes',
+                    label: L.t('sudokuPencilMode'),
+                    active: _pencil,
+                    onPressed: _won
+                        ? null
+                        : () => setState(() => _pencil = !_pencil),
+                  ),
                 AuxAction(
                   inPause: true,
                   icon: Icons.refresh,
