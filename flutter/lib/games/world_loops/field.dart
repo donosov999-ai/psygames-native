@@ -434,9 +434,19 @@ class _LoopPainter extends CustomPainter {
 
   /// Знаки судоку ложатся под цифры: линия идёт широкой полупрозрачной лентой.
   void _sudokuSigns() {
+    if (rule == SudokuRule.antiDiagonal || rule == SudokuRule.hundredDiagonal) {
+      final pen = Paint()
+        ..color = colors.link.withValues(alpha: .5)
+        ..strokeWidth = math.max(1.5, _u * .05);
+      _c
+        ..drawLine(Offset.zero, Offset(g.w * _u, g.h * _u), pen)
+        ..drawLine(Offset(g.w * _u, 0), Offset(0, g.h * _u), pen);
+    }
     for (final (i, c) in board.clues.indexed) {
       final ink = broken.contains(i)
           ? colors.wrong
+          : rule == SudokuRule.hundredSequence
+          ? colors.link // Серая линия терялась бы на закрашенных клетках.
           : Color.lerp(colors.onCell, colors.cell, dark ? .45 : .5)!;
       final band = Paint()
         ..color = ink.withValues(alpha: .42)
@@ -496,7 +506,76 @@ class _LoopPainter extends CustomPainter {
           _c.drawCircle(p, _u * .39, thin);
         case 'cage':
           _cage(SudokuJudge.path(c.text).toSet(), thin);
+        case 'diag':
+          _c.drawPath(way(SudokuJudge.path(c.text)), thin);
+        case 'zone':
+          final cells = SudokuJudge.path(c.text).toSet();
+          for (final x in cells) {
+            _c.drawRect(
+              _tile(x).deflate(_u * .05),
+              Paint()..color = ink.withValues(alpha: .24),
+            );
+          }
+          _cage(cells, thin);
+        case 'evn' || 'odd':
+          final box = Rect.fromCircle(center: p, radius: _u * .37);
+          final fill = Paint()..color = ink.withValues(alpha: .34);
+          c.kind == 'odd' ? _c.drawOval(box, fill) : _c.drawRect(box, fill);
+        case 'sq':
+          _c.drawRRect(
+            RRect.fromRectAndRadius(
+              _tile(c.at)
+                  .expandToInclude(_tile(c.at + g.w + 1))
+                  .deflate(_u * .08),
+              Radius.circular(_u * .16),
+            ),
+            thin..strokeWidth = math.max(2, _u * .07),
+          );
       }
+    }
+  }
+
+  /// Подпись на перекрестье или границе: плашка держит её читаемой.
+  void _badge(Offset p, String label, Color ink) {
+    final size = _u * (label.length > 2 ? .31 : .35);
+    final box = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: p,
+        width: math.max(size * 1.15, size * (.62 * label.length + .3)),
+        height: size * 1.15,
+      ),
+      Radius.circular(size * .5),
+    );
+    _c
+      ..drawRRect(box, Paint()..color = colors.cellAlt)
+      ..drawRRect(
+        box,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+    _text(label, p, size, ink);
+  }
+
+  /// Подсказка за краем: число, цифры, стрелка или пара с расстоянием.
+  void _head(LoopClue c, Color ink) {
+    final p = _node(c.at), down = c.at < g.w;
+    if (rule == SudokuRule.rossini) {
+      final up = c.text == '+';
+      _icon(_arrow(down ? (up ? 'd' : 'u') : (up ? 'r' : 'l')), p, _u * .6, ink);
+      return;
+    }
+    if (rule == SudokuRule.distances || rule == SudokuRule.unordered) {
+      _text(c.text.replaceAll('.', '–'), p - Offset(0, _u * .2), _u * .36, ink);
+      _text('${c.n}', p + Offset(0, _u * .22), _u * .4, colors.link);
+      return;
+    }
+    if (c.n >= 0) return _text('${c.n}', p, _u * .46, ink);
+    final part = c.text.split('.');
+    for (final (i, d) in part.indexed) {
+      final k = (i - (part.length - 1) / 2) * _u * .4;
+      _text(d, p + (down ? Offset(0, k) : Offset(k, 0)), _u * .4, ink);
     }
   }
 
@@ -558,10 +637,80 @@ class _LoopPainter extends CustomPainter {
             );
         }
       case 'arr':
-        final p = _node(c.at) + _way(c.text) * (_u * .36);
-        _icon(_arrow(c.text), p, _u * .3, ink);
-      case 'cage':
-        _corner(c.at, '${c.n}', bad);
+        for (final way in c.text.split('')) {
+          final p = _node(c.at) + _way(way) * (_u * .36);
+          _icon(_arrow(way), p, _u * .36, ink);
+        }
+      case 'cage' || 'sum':
+        if (c.n >= 0) _corner(c.at, '${c.n}', bad);
+      case 'let':
+        _corner(c.at, c.text, bad, bad ? null : colors.link);
+      case 'head':
+        _head(c, ink);
+      case 'less':
+        final (a, z) = g.ends(c.at);
+        // Острый конец — у меньшей цифры, как в подписи правила.
+        final way = (_node(z) - _node(a)) / _u * (c.text == '<' ? 1.0 : -1.0);
+        final side = Offset(-way.dy, way.dx) * (_u * .15);
+        final tip = (_node(a) + _node(z)) / 2 - way * (_u * .1);
+        final open = tip + way * (_u * .2);
+        _c.drawPath(
+          Path()..addPolygon([open + side, tip, open - side], false),
+          Paint()
+            ..color = bad ? colors.wrong : colors.link
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(2, _u * .07)
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      case 'wall':
+        final (a, z) = g.ends(c.at);
+        _badge((_node(a) + _node(z)) / 2, '${c.n}', ink);
+      case 'bar':
+        final p = _node(c.at) + Offset(_u / 2, _u / 2);
+        final d = Offset(_u * .2, c.text == 'x' ? _u * .2 : -_u * .2);
+        _c.drawLine(
+          p - d,
+          p + d,
+          Paint()
+            ..color = bad ? colors.wrong : colors.link
+            ..strokeWidth = math.max(3, _u * .1)
+            ..strokeCap = StrokeCap.round,
+        );
+      case 'vert':
+        final p = _node(c.at) + Offset(_u / 2, _u / 2);
+        switch (rule) {
+          case SudokuRule.battenburg:
+            final q = _u * .13;
+            for (var k = 0; k < 4; k++) {
+              _c.drawRect(
+                p + Offset(k % 2 * q - q, k ~/ 2 * q - q) & Size(q, q),
+                Paint()
+                  ..color = k == 0 || k == 3
+                      ? WorldLoopPalette.pearlDark
+                      : WorldLoopPalette.pearlLight,
+              );
+            }
+            _c.drawRect(
+              Rect.fromCircle(center: p, radius: q),
+              Paint()
+                ..color = ink
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = bad ? 2.4 : 1.2,
+            );
+          case SudokuRule.dotSum:
+            _pearl(p, false, .12, bad, '');
+          default:
+            _badge(
+              p,
+              switch (c.text) {
+                'x' => '×',
+                '-' => '−',
+                final t => t,
+              },
+              ink,
+            );
+        }
       case 'list':
         final part = c.text.split('.'), down = c.at < g.w;
         final gap = math.min(.3, .92 / part.length) * _u;
@@ -1267,12 +1416,20 @@ class _LoopPainter extends CustomPainter {
     'u' => const Offset(0, -1),
     'r' => const Offset(1, 0),
     'd' => const Offset(0, 1),
+    'a' => const Offset(.85, -.85),
+    'b' => const Offset(.85, .85),
+    'c' => const Offset(-.85, .85),
+    'e' => const Offset(-.85, -.85),
     _ => const Offset(-1, 0),
   };
   IconData _arrow(String arrow) => switch (arrow) {
     'u' => Icons.arrow_upward_rounded,
     'r' => Icons.arrow_forward_rounded,
     'd' => Icons.arrow_downward_rounded,
+    'a' => Icons.north_east_rounded,
+    'b' => Icons.south_east_rounded,
+    'c' => Icons.south_west_rounded,
+    'e' => Icons.north_west_rounded,
     _ => Icons.arrow_back_rounded,
   };
 

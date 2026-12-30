@@ -1,6 +1,8 @@
 import 'mode.dart';
 import 'model.dart';
 
+part 'sudoku_conditions.dart';
+
 /// Классическое судоку 9×9 с одним условием сверху. Условие записано один раз,
 /// в [SudokuJudge]: по нему играет экран и доказывается единственность.
 ///
@@ -27,7 +29,70 @@ enum SudokuRule implements WorldMode {
   diagonalApart('WW-378', 'sudoku-diagonal-apart', 'DiagonalApart'),
   search6('WW-451', 'sudoku-search-6', 'Search6'),
   weighted('WW-356', 'sudoku-weighted', 'Weighted'),
-  sandwich('WW-389', 'sudoku-even-sandwich', 'Sandwich');
+  sandwich('WW-389', 'sudoku-even-sandwich', 'Sandwich'),
+  outside('WW-431', 'sudoku-outside', 'Outside'),
+  outside234('WW-430', 'sudoku-outside-234', 'Outside234'),
+  antiOutside('WW-364', 'sudoku-anti-outside', 'AntiOutside'),
+  firstParity('WW-393', 'sudoku-first-parity', 'FirstParity'),
+  beforeNine('WW-371', 'sudoku-before-nine', 'BeforeNine'),
+  maximin('WW-414', 'sudoku-maximin', 'Maximin'),
+  minimax('WW-415', 'sudoku-minimax', 'Minimax'),
+  nextNine('WW-421', 'sudoku-next-to-nine', 'NextNine'),
+  nextX('WW-422', 'sudoku-next-to-x', 'NextX'),
+  distances('WW-383', 'sudoku-distances', 'Distances'),
+  unordered('WW-466', 'sudoku-unordered-distances', 'Unordered'),
+  primeRun('WW-438', 'sudoku-prime-run', 'PrimeRun'),
+  indexOne('WW-400', 'sudoku-index-to-one', 'IndexOne'),
+  magicSword('WW-411', 'sudoku-magic-sword', 'MagicSword'),
+  rossini('WW-445', 'sudoku-rossini', 'Rossini'),
+  pole('WW-437', 'sudoku-pole-position', 'Pole'),
+  antiDiagonal('WW-363', 'sudoku-anti-diagonal', 'AntiDiagonal'),
+  multiDiagonal('WW-418', 'sudoku-multi-diagonal', 'MultiDiagonal'),
+  queen('WW-441', 'sudoku-queen', 'Queen'),
+  disguisedQueen('WW-381', 'sudoku-disguised-queen', 'DisguisedQueen'),
+  antiWindoku('WW-365', 'sudoku-anti-windoku', 'AntiWindoku'),
+  labyrinth('WW-427', 'sudoku-odd-labyrinth', 'Labyrinth'),
+  ticTacToe('WW-464', 'sudoku-tic-tac-toe', 'TicTacToe'),
+  fractal('WW-395', 'sudoku-fractal', 'Fractal'),
+  touchy('WW-465', 'sudoku-touchy', 'Touchy'),
+  topBottom('WW-455', 'sudoku-top-bottom', 'TopBottom'),
+  parityDomino('WW-380', 'sudoku-parity-domino', 'ParityDomino'),
+  inequality('WW-402', 'sudoku-inequality', 'Inequality'),
+  relation('WW-442', 'sudoku-relation-parity', 'Relation'),
+  repeated('WW-444', 'sudoku-repeated-neighbours', 'Repeated'),
+  battenburg('WW-370', 'sudoku-battenburg', 'Battenburg'),
+  differences('WW-379', 'sudoku-differences', 'Differences'),
+  exclusion('WW-390', 'sudoku-exclusion', 'Exclusion'),
+  equalSums('WW-388', 'sudoku-equal-sums', 'EqualSums'),
+  plusMinus('WW-339', 'sudoku-plus-minus', 'PlusMinus'),
+  dotSum('WW-386', 'sudoku-dot-sum', 'DotSum'),
+  products('WW-419', 'sudoku-multiplication', 'Products'),
+  divisor('WW-385', 'sudoku-divisor-pairs', 'Divisor'),
+  diagonalBars('WW-377', 'sudoku-diagonal-consecutive', 'DiagonalBars'),
+  sameParity('WW-360', 'sudoku-same-parity', 'SameParity'),
+  antiXv('WW-366', 'sudoku-anti-xv', 'AntiXv'),
+  fortress('WW-394', 'sudoku-fortress', 'Fortress'),
+  sameProduct('WW-448', 'sudoku-same-product', 'SameProduct'),
+  sameSum('WW-449', 'sudoku-same-sum', 'SameSum'),
+  sequences('WW-456', 'sudoku-sequences', 'Sequences'),
+  upperRight('WW-467', 'sudoku-upper-right', 'UpperRight'),
+  selfJoint('WW-453', 'sudoku-self-joint', 'SelfJoint'),
+  alive('WW-425', 'sudoku-number-five', 'Alive'),
+  disparity('WW-420', 'sudoku-disparity', 'Disparity'),
+  leader('WW-369', 'sudoku-attack-leader', 'Leader'),
+  insideTowers('WW-405', 'sudoku-inside-skyscraper', 'InsideTowers'),
+  pointing('WW-436', 'sudoku-pointing-digits', 'Pointing'),
+  pointNext('WW-435', 'sudoku-point-to-next', 'PointNext'),
+  sumDetector('WW-462', 'sudoku-sum-detector', 'SumDetector'),
+  hundred('WW-330', 'sudoku-hundred', 'Hundred'),
+  hundredDisjoint('WW-382', 'sudoku-hundred-disjoint', 'HundredDisjoint'),
+  hundredEdge('WW-387', 'sudoku-hundred-edge', 'HundredEdge'),
+  hundredDiagonal('WW-362', 'sudoku-hundred-anti-diagonal', 'HundredDiagonal'),
+  hundredOutside('WW-429', 'sudoku-hundred-outside', 'HundredOutside'),
+  hundredInequality('WW-401', 'sudoku-hundred-inequality', 'HundredInequality'),
+  hundredSequence('WW-454', 'sudoku-hundred-sequence', 'HundredSequence'),
+  hundredTowers('WW-458', 'sudoku-hundred-skyscraper', 'HundredTowers'),
+  coded('WW-374', 'sudoku-coded', 'Coded');
 
   const SudokuRule(this.ww, this.slug, this._key);
   @override
@@ -49,10 +114,24 @@ enum SudokuRule implements WorldMode {
   WorldInk get ink => WorldInk.numbers;
 
   /// Подсказки за краем занимают верхнюю строку и левый столбец.
-  bool get header => this == sandwich;
+  bool get header => const {
+    sandwich, outside, outside234, antiOutside, firstParity, beforeNine, //
+    maximin, minimax, nextNine, nextX, distances, unordered, primeRun,
+    indexOne, magicSword, rossini, hundredEdge, hundredOutside, hundredTowers,
+  }.contains(this);
+
+  bool get isHundred => index >= hundred.index && index <= hundredTowers.index;
+
+  /// Условие записано кружками на границах клеток.
+  bool get dotted => const {
+    consecutive, transparent, termination, squares, parityDomino, //
+  }.contains(this);
 
   /// Отмечены все подходящие пары, поэтому и пустая граница — условие.
-  bool get allMarked => this == termination || this == squares;
+  bool get allMarked => const {
+    termination, squares, rossini, repeated, battenburg, equalSums, //
+    diagonalBars, upperRight, selfJoint,
+  }.contains(this);
 
   static final _judges = Expando<SudokuJudge>();
   SudokuJudge judge(LoopBoard b) => _judges[b] ??= SudokuJudge(this, b);
@@ -264,7 +343,7 @@ final class SudokuJudge {
               return seen.contains(0) || seen.toSet().length < seen.length;
             }, i);
           }
-        case 'arr':
+        case 'arr' when rule == SudokuRule.search6:
           final (x, y) = _at(c.at);
           final (dx, dy) = switch (c.text) {
             'u' => (0, -1),
@@ -285,7 +364,7 @@ final class SudokuJudge {
             );
           }
           allowed[c.at] &= (1 << far + 1) - 2;
-        case 'cage':
+        case 'cage' when rule == SudokuRule.weighted:
           final cells = path(c.text);
           for (final (k, a) in cells.indexed) {
             for (final z in cells.skip(k + 1)) {
@@ -326,7 +405,7 @@ final class SudokuJudge {
         if (x + dx > 8 || y + dy > 8) continue;
         final z = _cell(x + dx, y + dy);
         final mark = marks[b.grid.between(a, z)];
-        if (mark == null && !rule.allMarked) continue;
+        if (!rule.dotted || mark == null && !rule.allMarked) continue;
         _pair(a, z, (p, q) => pairFits(rule, p, q) == (mark != null), mark ?? -1);
       }
       if (rule == SudokuRule.diagonalApart && y < 8) {
@@ -350,6 +429,7 @@ final class SudokuJudge {
       }
     }
     if (rule == SudokuRule.escape) _check([...inner], _escapes);
+    _more();
   }
 
   void _line(List<int> p, int i) {
@@ -504,7 +584,13 @@ final class SudokuJudge {
         // Без подсказки виноваты чётные цифры на пути к краю.
         badCells.addAll(
           cells.length == 81
-              ? cells.where((x) => v[x] != 0 && v[x].isEven)
+              ? cells.where(
+                  (x) =>
+                      (rule == SudokuRule.escape ||
+                          rule == SudokuRule.labyrinth) &&
+                      v[x] != 0 &&
+                      v[x].isEven,
+                )
               : cells.where((x) => v[x] != 0),
         );
       }
@@ -517,6 +603,7 @@ bool pairFits(SudokuRule rule, int a, int z) => switch (rule) {
   SudokuRule.consecutive => (a - z).abs() == 1,
   SudokuRule.transparent => (a - z).abs() == 1 || a == 2 * z || z == 2 * a,
   SudokuRule.termination => (a + z) % 10 == 0 || a * z % 10 == 0,
+  SudokuRule.parityDomino => (a + z).isOdd,
   SudokuRule.squares => squareNumbers.contains(a * 10 + z),
   _ => true,
 };

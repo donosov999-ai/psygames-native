@@ -105,6 +105,14 @@ void main() {
       case WorldInk.trail:
         await t.tapAt(centre(t, s, wanted.cells.last));
         await t.pumpAndSettle();
+      case WorldInk.numbers when mode is LogicRule && !mode.typed:
+        // Цифру области меняют нажатиями, клавиатуры нет.
+        final at = firstChangedCell(s.play, wanted);
+        changes = wanted.cells[at];
+        for (var i = 0; i < changes; i++) {
+          await t.tapAt(centre(t, s, at));
+          await t.pumpAndSettle();
+        }
       case WorldInk.numbers:
         final at = firstChangedCell(s.play, wanted);
         await t.tapAt(centre(t, s, at));
@@ -113,7 +121,10 @@ void main() {
           await t.tap(find.byKey(ValueKey('world-digit-${d == '0' ? 10 : d}')));
           await t.pumpAndSettle();
         }
-      case WorldInk.shade || WorldInk.dashes || WorldInk.slashes:
+      case WorldInk.shade ||
+          WorldInk.stones ||
+          WorldInk.dashes ||
+          WorldInk.slashes:
         final at = firstChangedCell(s.play, wanted);
         changes = wanted.cells[at];
         for (var i = 0; i < changes; i++) {

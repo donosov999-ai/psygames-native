@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -264,6 +265,38 @@ void main() {
     }
   });
 
+  test('соседнее верное судоку, где нарушено только условие, не принимается', () {
+    final log = StringBuffer();
+    for (final rule in SudokuRule.values.skip(SudokuRule.outside.index)) {
+      var refused = 0;
+      for (final b in [worldLessonBoard(rule), ...worldBoards(rule)]) {
+        final w = b.grid.w, from = w == 10 ? 1 : 0;
+        // Без заданных цифр: иначе отказ пришёл бы за них, а не за условие.
+        final open = LoopBoard(
+          w: w,
+          h: w,
+          clues: [for (final c in b.clues) if (c.kind != 'giv') c],
+          shaded: b.shaded,
+          blocked: b.blocked,
+        );
+        final judge = SudokuJudge(rule, open);
+        final plain = SudokuJudge(rule, open, plain: true);
+        // Вторая половина ответа — карандаш.
+        final full = rule.answer(b).cells.sublist(0, w * w);
+        expect(judge.ok(full), isTrue, reason: rule.slug);
+        for (final v in [full, ..._near(full, w, from)]) {
+          expect(plain.ok(v), isTrue, reason: 'судоку цело');
+          final ok = judge.ok(v);
+          if (!ok) refused++;
+          log.writeln('${rule.slug}\t${open.encode()}\t${v.join()}\t${ok ? 1 : 0}');
+        }
+      }
+      expect(refused, greaterThan(0), reason: '${rule.ww} ${rule.slug}');
+    }
+    const dump = String.fromEnvironment('SUDOKU_VERDICTS');
+    if (dump.isNotEmpty) File(dump).writeAsStringSync('$log');
+  });
+
   test('карандаш: пометка снимается той же клавишей, цифра чистит соседей', () {
     const rule = SudokuRule.entropic;
     final b = worldBoards(rule).first, n = b.grid.size;
@@ -278,6 +311,30 @@ void main() {
     s = rule.put(b, s, a, 5);
     expect(s.cells[n + z], 0);
   });
+}
+
+/// Соседние решённые поля: две цифры поменяны местами по всему полю либо две
+/// строки или два столбца одной тройки блоков.
+Iterable<List<int>> _near(List<int> v, int w, int from) sync* {
+  for (var a = 1; a < 10; a++) {
+    for (var z = a + 1; z < 10; z++) {
+      yield [for (final d in v) d == a ? z : d == z ? a : d];
+    }
+  }
+  int at(int x, int y) => (y + from) * w + x + from;
+  for (var band = 0; band < 9; band += 3) {
+    for (final (a, z) in const [(0, 1), (1, 2), (0, 2)]) {
+      final rows = [...v], columns = [...v];
+      for (var k = 0; k < 9; k++) {
+        rows[at(k, band + a)] = v[at(k, band + z)];
+        rows[at(k, band + z)] = v[at(k, band + a)];
+        columns[at(band + a, k)] = v[at(band + z, k)];
+        columns[at(band + z, k)] = v[at(band + a, k)];
+      }
+      yield rows;
+      yield columns;
+    }
+  }
 }
 
 List<int> judgeEmpty(SudokuRule rule, LoopBoard b) => [
