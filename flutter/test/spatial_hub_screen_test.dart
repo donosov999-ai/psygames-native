@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
+import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/shell/hub_mode_picker.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap, HubModeResume;
@@ -298,14 +299,18 @@ void main() {
     }
 
     final snakes = await options(spatialSnakeFamilyRoute);
-    expect(snakes.map((mode) => mode.name), names);
-    expect(snakes.map((mode) => mode.route), spatialSnakeFamilyOrder);
-    expect(snakes.map((mode) => mode.levelKey).toSet(), hasLength(9));
+    // Чемпионатные режимы стоят после девяти прежних и их не двигают.
+    expect(snakes.take(9).map((mode) => mode.name), names);
+    expect(snakes.map((mode) => mode.route), [
+      ...spatialSnakeFamilyOrder,
+      for (final mode in worldLineFamily) mode.route,
+    ]);
+    expect(snakes.map((mode) => mode.levelKey).toSet(), hasLength(9 + worldLineFamily.length));
     expect(snakes.every((mode) => mode.levelKey != null), isTrue);
     Navigator.of(tester.element(find.byType(GameModeList))).pop();
     await tester.pumpAndSettle();
     final loops = await options(loopCard);
-    expect(loops, hasLength(9));
+    expect(loops, hasLength(9 + worldLoopFamily.length));
     expect(loops.map((mode) => mode.route).toSet().intersection(spatialSnakeFamilyOrder.toSet()), isEmpty);
     expect(opened, isEmpty);
   });

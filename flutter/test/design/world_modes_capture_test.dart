@@ -57,6 +57,13 @@ void main() {
       final name = '${mode.ww.toLowerCase()}-${mode.slug}';
       await open(wide, Brightness.light, start: false);
       await shots.save('$name-1-entry-light');
+      await t.tap(find.byKey(const Key('game-help-menu')).hitTestable());
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('game-lesson')).hitTestable());
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('lesson-next')));
+      await t.pumpAndSettle();
+      await shots.save('$name-6-lesson-light');
       var s = await open(wide, Brightness.light);
       final steps = mode.steps(s.board).length;
       await hint(s, steps ~/ 2);

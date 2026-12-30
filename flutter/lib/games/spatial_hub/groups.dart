@@ -237,9 +237,6 @@ final spatialModeGroups = <HubModeGroup>[
       diceRoute,
       for (final mode in worldNumberFamily) mode.route,
     ],
-    modeExamples: _worldExamples(worldNumberFamily),
-    previewRoutes: {for (final mode in worldNumberFamily) mode.route},
-    setupLevelLimits: _worldLimits(worldNumberFamily),
     nativeHomeRoutes: {
       for (final mode in worldNumberFamily) mode.route,
 

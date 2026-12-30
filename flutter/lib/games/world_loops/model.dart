@@ -72,7 +72,8 @@ final class LoopGrid {
   }
 
   Uint8List masks(int edges) {
-    assert(edgeCount <= 62, 'рёбра такого поля не входят в одно число');
+    // Рёбра большего поля не входят в одно число.
+    assert(edgeCount <= 62);
     final masks = Uint8List(size);
     for (var rest = edges; rest != 0; rest &= rest - 1) {
       final edge = (rest & -rest).bitLength - 1;

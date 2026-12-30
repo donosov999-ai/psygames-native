@@ -187,17 +187,20 @@ NativeSpatialLesson worldLoopLesson(WorldMode rule) {
   SpatialLessonFrame frame(String text, int done, {bool won = false}) => (
     explanation: text,
     field: (context, side) => Center(
-      child: SizedBox(
-        width: side,
-        child: _LoopStage(
-          rule: rule,
-          board: board,
-          child: LoopField(
+      // Порядок знаков и список правил стоят под полем: вместе им нужен квадрат.
+      child: FittedBox(
+        child: SizedBox(
+          width: side,
+          child: _LoopStage(
             rule: rule,
             board: board,
-            play: after(done),
-            cue: won ? null : after(done + 1),
-            won: won,
+            child: LoopField(
+              rule: rule,
+              board: board,
+              play: after(done),
+              cue: won ? null : after(done + 1),
+              won: won,
+            ),
           ),
         ),
       ),

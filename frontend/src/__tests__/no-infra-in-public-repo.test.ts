@@ -138,7 +138,7 @@ describe('публичный репозиторий: инфраструктур�
    * законно (общие зависимости на девять чатов), запрещено её ОТСЛЕЖИВАТЬ.
    */
   it('🔴 в индексе нет ни одного симлинка — путь на чужой машине наружу не течёт', () => {
-    const строки = String(execSync('git ls-files -s', { cwd: ROOT, env: СРЕДА })).split('\n');
+    const строки = String(execSync('git ls-files -s', { cwd: ROOT, env: СРЕДА, maxBuffer: 64 * 1024 * 1024 })).split('\n');
     // Режим 120000 = симлинк. Их в индексе быть не должно ни одного.
     const ссылки = строки.filter((l: string) => l.startsWith('120000'))
       .map((l: string) => l.split('\t')[1]).filter(Boolean);
