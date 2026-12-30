@@ -458,6 +458,109 @@ const worldLoopKeys = <String>[
   'worldSudokuHundredTowersRules',
   'worldSudokuCoded',
   'worldSudokuCodedRules',
+  'worldSudokuParityLines',
+  'worldSudokuParityLinesRules',
+  'worldSudokuIndex258',
+  'worldSudokuIndex258Rules',
+  'worldSudokuLetterSpots',
+  'worldSudokuLetterSpotsRules',
+  'worldSudokuExtraZone',
+  'worldSudokuExtraZoneRules',
+  'worldSudokuSearchNine',
+  'worldSudokuSearchNineRules',
+  'worldSudokuThreeUp',
+  'worldSudokuThreeUpRules',
+  'worldSudokuPointingEvens',
+  'worldSudokuPointingEvensRules',
+  'worldSudokuPyramids',
+  'worldSudokuPyramidsRules',
+  'worldSudokuClocks',
+  'worldSudokuClocksRules',
+  'worldSudokuFractions',
+  'worldSudokuFractionsRules',
+  'worldSudokuNames',
+  'worldSudokuNamesRules',
+  'worldSudokuZeroDots',
+  'worldSudokuZeroDotsRules',
+  'worldSudokuZeroArrow',
+  'worldSudokuZeroArrowRules',
+  'worldSudokuShapes',
+  'worldSudokuShapesRules',
+  'worldSudokuToroidal',
+  'worldSudokuToroidalRules',
+  'worldSudokuShifted',
+  'worldSudokuShiftedRules',
+  'worldSudokuSurplus',
+  'worldSudokuSurplusRules',
+  'worldSudokuDeficit',
+  'worldSudokuDeficitRules',
+  'worldSudokuWideTiles',
+  'worldSudokuWideTilesRules',
+  'worldSudokuExpanded',
+  'worldSudokuExpandedRules',
+  'worldSudokuTenBoxes',
+  'worldSudokuTenBoxesRules',
+  'worldSudokuGreySums',
+  'worldSudokuGreySumsRules',
+  'worldSudokuEight',
+  'worldSudokuEightRules',
+  'worldSudokuEightSquares',
+  'worldSudokuEightSquaresRules',
+  'worldSudokuEightResults',
+  'worldSudokuEightResultsRules',
+  'worldSudokuEightQuotients',
+  'worldSudokuEightQuotientsRules',
+  'worldSudokuEightProducts',
+  'worldSudokuEightProductsRules',
+  'worldSudokuEightCages',
+  'worldSudokuEightCagesRules',
+  'worldSudokuPips',
+  'worldSudokuPipsRules',
+  'worldSudokuHalfCells',
+  'worldSudokuHalfCellsRules',
+  'worldSudokuHalfOutside',
+  'worldSudokuHalfOutsideRules',
+  'worldSudokuHalfThermo',
+  'worldSudokuHalfThermoRules',
+  'worldSudokuHalfCages',
+  'worldSudokuHalfCagesRules',
+  'worldSudokuFlower',
+  'worldSudokuFlowerRules',
+  'worldSudokuMastermind',
+  'worldSudokuMastermindRules',
+  'worldSudokuDiceLink',
+  'worldSudokuDiceLinkRules',
+  'worldSudokuSpotOne',
+  'worldSudokuSpotOneRules',
+  'worldSudokuLayers',
+  'worldSudokuLayersRules',
+  'worldSudokuOverlaid',
+  'worldSudokuOverlaidRules',
+  'worldSudokuSamuraiMix',
+  'worldSudokuSamuraiMixRules',
+  'worldSudokuDisjoint',
+  'worldSudokuDisjointRules',
+  'worldSudokuChain',
+  'worldSudokuChainRules',
+  'worldSudokuRing',
+  'worldSudokuRingRules',
+  'worldSudokuPatchwork',
+  'worldSudokuPatchworkRules',
+  'worldSudokuDonor',
+  'worldSudokuDonorRules',
+  'worldSudokuPieceDots',
+  'worldSudokuPieceDotsRules',
+  'worldSudokuPieceNext',
+  'worldSudokuPieceNextRules',
+  'worldSudokuPieceSquares',
+  'worldSudokuPieceSquaresRules',
+  'worldSudokuPieceCages',
+  'worldSudokuPieceCagesRules',
+  'worldSudokuPieceResults',
+  'worldSudokuPieceResultsRules',
+  'worldSudokuPieceLess',
+  'worldSudokuPieceLessRules',
+  'worldFieldFamily',
   'worldSudokuCue',
   'worldSudokuFamily',
 ];
@@ -887,7 +990,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       cell,
     ),
     final LogicRule mode when mode.typed => mode.most(board, cell),
-    SudokuRule() => 9,
+    final SudokuRule mode => mode.zero ? board.number : mode.digits(board).last,
     _ => 0,
   };
   bool get _typed =>
@@ -974,6 +1077,13 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     game: _game(context),
   );
 
+  /// Пять цифр и «стереть» помещаются в один ряд: поле получает больше места.
+  bool _oneRow(LoopBoard board) =>
+      _rule is SudokuRule &&
+      (_rule as SudokuRule).free &&
+      board.number < 6 &&
+      !(_rule as SudokuRule).zero;
+
   Widget _keys(LoopBoard board) {
     var top = 0;
     for (var c = 0; c < board.grid.size; c++) {
@@ -981,9 +1091,14 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     }
     return SudokuKeys(
       n: math.min(9, top),
-      zero: top > 9,
-      firstRowCount: 5,
-      maxRows: 2,
+      zero: top > 9 || (_rule is SudokuRule && (_rule as SudokuRule).zero),
+      label: switch (_rule) {
+        SudokuRule.fractions || SudokuRule.names =>
+          (d) => (_rule as SudokuRule).label(board, d),
+        _ => null,
+      },
+      firstRowCount: _oneRow(board) ? null : 5,
+      maxRows: _oneRow(board) ? 1 : 2,
       enabled: _picked != null && !_won,
       onDigit: _digit,
       onErase: _erase,
@@ -1025,7 +1140,11 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
           builder: (context, box) {
             const cue = 44.0;
             final (wide, tall) = worldExtent(_rule, board);
-            final keys = _typed ? 124.0 : 0.0;
+            final keys = !_typed
+                ? 0.0
+                : _oneRow(board)
+                ? 64.0
+                : 124.0;
             final signs = _LoopStage.signs(_rule, board);
             final row = signs == null
                 ? 0.0
@@ -1035,7 +1154,8 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
             final room = height - cue - keys - row - below - 8;
             final unit = math.max(
               0.0,
-              math.min((box.maxWidth - 12) / wide, room / tall),
+              // Лоскут 3×3 не растягивается на весь экран.
+              math.min(96, math.min((box.maxWidth - 12) / wide, room / tall)),
             );
             final hint = SizedBox(
               height: cue,

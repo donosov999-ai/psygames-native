@@ -33,6 +33,7 @@ void main() {
       ...worldShadeFamily,
       ...worldDigitFamily,
       ...worldSudokuFamily,
+      ...worldFieldFamily,
     ];
     expect(placed.toSet(), worldModes.toSet());
     expect(placed.length, worldModes.length);

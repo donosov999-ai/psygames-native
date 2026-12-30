@@ -1,0 +1,11 @@
+3x3|AAAAAAAAA|||giv:0:1: giv:2:8: giv:4:4: giv:7:2: giv:8:6: less:4:-1:> less:10:-1:> less:5:-1:< less:9:-1:> less:3:-1:< less:11:-1:< less:2:-1:> less:7:-1:> less:8:-1:> less:0:-1:< less:1:-1:>|198745326|9|0
+3x3|AAAAAAAAA|||giv:0:6: giv:1:9: giv:2:3: giv:3:4: giv:8:5: less:9:-1:< less:4:-1:> less:3:-1:< less:11:-1:< less:1:-1:> less:7:-1:> less:10:-1:< less:8:-1:> less:0:-1:< less:5:-1:> less:6:-1:>|693412875|9|0
+3x3|AAAAAAAAA|||giv:0:6: giv:5:7: giv:6:3: giv:8:2: less:5:-1:> less:10:-1:< less:8:-1:< less:11:-1:> less:6:-1:> less:7:-1:< less:0:-1:> less:1:-1:< less:4:-1:< less:2:-1:< less:9:-1:<|645187392|9|0
+3x3|AAAAAAAAA|||giv:0:5: giv:1:3: giv:3:1: giv:4:6: less:7:-1:< less:9:-1:< less:5:-1:> less:11:-1:< less:3:-1:> less:0:-1:> less:4:-1:> less:6:-1:> less:8:-1:< less:10:-1:< less:2:-1:<|532164987|9|0
+3x3|AAAAAAAAA|||giv:0:2: giv:2:6: giv:7:4: giv:8:9: less:0:-1:< less:8:-1:< less:9:-1:< less:2:-1:< less:3:-1:> less:4:-1:< less:5:-1:< less:1:-1:< less:11:-1:< less:6:-1:> less:7:-1:<|256187349|9|0
+3x3|AAAAAAAAA|||giv:1:2: giv:2:3: giv:8:7: less:7:-1:< less:2:-1:> less:4:-1:< less:0:-1:> less:3:-1:< less:5:-1:< less:1:-1:< less:6:-1:> less:10:-1:> less:9:-1:> less:11:-1:<|923856147|9|0
+3x3|AAAAAAAAA|||giv:0:9: giv:3:6: giv:6:4: less:2:-1:> less:8:-1:< less:4:-1:< less:7:-1:< less:10:-1:< less:5:-1:< less:6:-1:> less:3:-1:> less:1:-1:< less:11:-1:< less:0:-1:>|912653478|9|0
+3x3|AAAAAAAAA|||giv:0:6: giv:3:2: giv:8:8: less:5:-1:< less:8:-1:> less:10:-1:> less:2:-1:< less:11:-1:< less:6:-1:> less:3:-1:< less:0:-1:> less:4:-1:< less:1:-1:< less:9:-1:<|619257348|9|0
+3x3|AAAAAAAAA|||giv:6:8: giv:7:2: giv:8:5: less:7:-1:> less:8:-1:< less:3:-1:< less:9:-1:< less:11:-1:> less:5:-1:< less:4:-1:> less:0:-1:< less:6:-1:> less:1:-1:< less:10:-1:<|467319825|9|0
+3x3|AAAAAAAAA|||giv:0:5: giv:5:3: less:1:-1:< less:3:-1:> less:6:-1:> less:0:-1:< less:9:-1:> less:7:-1:> less:8:-1:> less:10:-1:> less:5:-1:> less:11:-1:< less:4:-1:<|589273164|9|0
+3x3|AAAAAAAAA|||giv:0:7: less:11:-1:< less:0:-1:> less:4:-1:> less:5:-1:> less:9:-1:> less:8:-1:< less:2:-1:> less:3:-1:< less:1:-1:< less:10:-1:< less:7:-1:>|723914865|9|0

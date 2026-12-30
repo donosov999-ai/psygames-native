@@ -256,6 +256,7 @@ void main() {
         }
         final from = rule.start(b).cells.sublist(0, b.grid.size);
         expect(_count(judge, from), 1, reason: '${rule.slug} один ответ');
+        if (rule.shapeOnly) continue;
         expect(
           _count(SudokuJudge(rule, b, plain: true), from),
           2,
@@ -267,7 +268,7 @@ void main() {
 
   test('соседнее верное судоку, где нарушено только условие, не принимается', () {
     final log = StringBuffer();
-    for (final rule in SudokuRule.values.skip(SudokuRule.outside.index)) {
+    for (final rule in SudokuRule.values.skip(SudokuRule.outside.index).where((r) => !r.free)) {
       var refused = 0;
       for (final b in [worldLessonBoard(rule), ...worldBoards(rule)]) {
         final w = b.grid.w, from = w == 10 ? 1 : 0;
@@ -295,6 +296,97 @@ void main() {
     }
     const dump = String.fromEnvironment('SUDOKU_VERDICTS');
     if (dump.isNotEmpty) File(dump).writeAsStringSync('$log');
+  });
+
+  test('свободная сетка: соседнее поле с чужими цифрами не принимается', () {
+    final log = StringBuffer(), rnd = Random(4);
+    for (final rule in SudokuRule.values.where((r) => r.free)) {
+      var refused = 0;
+      for (final b in [worldLessonBoard(rule), ...worldBoards(rule)]) {
+        LoopBoard cutTo(double part) => LoopBoard(
+          w: b.grid.w,
+          h: b.grid.h,
+          regions: b.regions,
+          shaded: b.shaded,
+          blocked: b.blocked,
+          number: b.number,
+          clues: [
+            for (final c in b.clues)
+              if (c.kind != 'giv' &&
+                  (const {'grid', 'twin', 'half', 'kind', 'stem', 'over', 'zone'}
+                          .contains(c.kind) ||
+                      rnd.nextDouble() < part))
+                c,
+          ],
+        );
+        final full = rule.answer(b).cells.sublist(0, b.grid.size);
+        final cells = rule.judge(b).inner, digits = rule.digits(b);
+        final near = [full];
+        for (var a = 0; a < digits.length; a++) {
+          for (final z in digits.skip(a + 1)) {
+            int turn(int d) {
+              final half = rule.halved && d > 10 ? 10 : 0, face = d - half;
+              return half + (face == digits[a] ? z : face == z ? digits[a] : face);
+            }
+
+            near.add([for (final d in full) d == 0 ? 0 : turn(d)]);
+          }
+        }
+        for (var t = 0; t < 40; t++) {
+          final v = [...near[rnd.nextInt(near.length)]];
+          final c = cells[rnd.nextInt(cells.length)];
+          if (t.isEven) {
+            v[c] = digits[rnd.nextInt(digits.length)];
+          } else {
+            final z = cells[rnd.nextInt(cells.length)];
+            final d = v[c];
+            v[c] = v[z];
+            v[z] = d;
+          }
+          near.add(v);
+        }
+        for (final part in [1.0, .3]) {
+          final open = cutTo(part), judge = SudokuJudge(rule, cutTo(1));
+          final own = part == 1 || rule.allMarked ? judge : SudokuJudge(rule, open);
+          for (final v in near) {
+            final ok = own.ok(v);
+            if (!ok) refused++;
+            log.writeln(
+              '${rule.slug}\t${(own == judge ? judge.b : open).encode()}'
+              '\t${v.map((d) => d.toRadixString(36)).join()}\t${ok ? 1 : 0}',
+            );
+          }
+        }
+        expect(SudokuJudge(rule, cutTo(1)).ok(full), isTrue, reason: rule.slug);
+      }
+      expect(refused, greaterThan(0), reason: '${rule.ww} ${rule.slug}');
+    }
+    const dump = String.fromEnvironment('FREE_VERDICTS');
+    if (dump.isNotEmpty) File(dump).writeAsStringSync('$log');
+  });
+
+  test('разрезанная клетка: та же клавиша переносит цифру в другую половину', () {
+    const rule = SudokuRule.halfCells;
+    final b = worldBoards(rule).first;
+    final c = b.clues
+        .where((c) => c.kind == 'half' && !rule.fixed(b, c.at))
+        .first
+        .at;
+    var s = rule.put(b, rule.start(b), c, 3);
+    expect(s.cells[c], 3);
+    s = rule.put(b, s, c, 3);
+    expect(s.cells[c], 13);
+    s = rule.put(b, s, c, 3);
+    expect(s.cells[c], 3);
+  });
+
+  test('широкая плитка: цифра встаёт сразу в обе клетки', () {
+    const rule = SudokuRule.wideTiles;
+    final b = worldBoards(rule).last;
+    final t = b.clues.firstWhere((c) => c.kind == 'twin' && !rule.fixed(b, c.at));
+    final s = rule.put(b, rule.start(b), t.n, 2);
+    expect(s.cells[t.at], 2);
+    expect(rule.put(b, s, t.at, 0).cells[t.n], 0);
   });
 
   test('карандаш: пометка снимается той же клавишей, цифра чистит соседей', () {
@@ -352,7 +444,8 @@ int _count(SudokuJudge j, List<int> from) {
     for (final c in j.inner) {
       if (v[c] != 0) continue;
       final can = <int>[];
-      for (var d = 1; d <= 9; d++) {
+      for (var d = 1; d < 20; d++) {
+        if (j.allowed[c] >> d & 1 == 0) continue;
         v[c] = d;
         if (j.fits(v, c)) can.add(d);
       }

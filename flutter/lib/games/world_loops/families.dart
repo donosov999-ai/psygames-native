@@ -54,7 +54,16 @@ final worldDigitFamily = <WorldMode>[
     if (mode.fill == LogicFill.digits) mode,
 ];
 
-const worldSudokuFamily = <WorldMode>[...SudokuRule.values];
+final worldSudokuFamily = <WorldMode>[
+  for (final mode in SudokuRule.values)
+    if (mode.index < SudokuRule.toroidal.index) mode,
+];
+
+/// Поле другой формы либо несколько полей с общей связью.
+final worldFieldFamily = <WorldMode>[
+  for (final mode in SudokuRule.values)
+    if (mode.index >= SudokuRule.toroidal.index) mode,
+];
 
 String worldIcon(WorldMode mode) => switch (mode) {
   SudokuRule.entropic => 'analytics',
@@ -163,6 +172,57 @@ String worldIcon(WorldMode mode) => switch (mode) {
   LogicRule.sukoro => 'calculator',
   LogicRule.doppelblock => 'apps',
   LogicRule.nemo => 'navigate',
+  SudokuRule.parityLines => 'grid',
+  SudokuRule.index258 => 'locate',
+  SudokuRule.letterSpots => 'text',
+  SudokuRule.extraZone => 'add-circle',
+  SudokuRule.searchNine => 'search',
+  SudokuRule.threeUp => 'trending-up',
+  SudokuRule.pointingEvens => 'navigate',
+  SudokuRule.pyramids => 'triangle',
+  SudokuRule.clocks => 'timer',
+  SudokuRule.fractions => 'calculator',
+  SudokuRule.names => 'person',
+  SudokuRule.zeroDots => 'ellipse-outline',
+  SudokuRule.zeroArrow => 'arrow-forward',
+  SudokuRule.shapes => 'extension-puzzle',
+  SudokuRule.toroidal => 'planet',
+  SudokuRule.shifted => 'swap-horizontal',
+  SudokuRule.surplus => 'albums',
+  SudokuRule.deficit => 'remove-circle',
+  SudokuRule.wideTiles => 'browsers',
+  SudokuRule.expanded => 'share-social',
+  SudokuRule.tenBoxes => 'apps',
+  SudokuRule.greySums => 'calculator',
+  SudokuRule.eight => 'pizza',
+  SudokuRule.eightSquares => 'square-outline',
+  SudokuRule.eightResults => 'git-merge',
+  SudokuRule.eightQuotients => 'git-branch',
+  SudokuRule.eightProducts => 'cube',
+  SudokuRule.eightCages => 'cube-outline',
+  SudokuRule.pips => 'dice',
+  SudokuRule.halfCells => 'contrast',
+  SudokuRule.halfOutside => 'funnel',
+  SudokuRule.halfThermo => 'flask',
+  SudokuRule.halfCages => 'layers',
+  SudokuRule.flower => 'flower-outline',
+  SudokuRule.mastermind => 'link',
+  SudokuRule.diceLink => 'git-compare',
+  SudokuRule.spotOne => 'copy',
+  SudokuRule.layers => 'layers',
+  SudokuRule.overlaid => 'copy-outline',
+  SudokuRule.samuraiMix => 'shield',
+  SudokuRule.disjoint => 'grid-outline',
+  SudokuRule.chain => 'git-network',
+  SudokuRule.ring => 'sync',
+  SudokuRule.patchwork => 'color-palette',
+  SudokuRule.donor => 'share-social',
+  SudokuRule.pieceDots => 'ellipse',
+  SudokuRule.pieceNext => 'navigate',
+  SudokuRule.pieceSquares => 'square-outline',
+  SudokuRule.pieceCages => 'cube-outline',
+  SudokuRule.pieceResults => 'calculator',
+  SudokuRule.pieceLess => 'swap-vertical',
   LogicRule.aqre => 'reorder-four',
   LogicRule.lits => 'extension-puzzle',
   LogicRule.singularCave => 'eye',

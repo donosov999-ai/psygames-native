@@ -1,0 +1,11 @@
+3x3|AAAAAAAAA|||giv:1:9: giv:3:7: giv:6:3: giv:7:2: giv:8:6: op:5:3: op:11:30: op:7:13: op:6:6:|198745326|9|0
+3x3|AAAAAAAAA|||giv:3:8: giv:4:5: giv:6:6: giv:7:1: giv:8:4: op:0:3: op:1:21: op:8:9: op:5:3:|937852614|9|0
+3x3|AAAAAAAAA|||giv:2:4: giv:5:9: giv:7:8: giv:8:5: op:0:6: op:2:21: op:6:9: op:3:2:|614379285|9|0
+3x3|AAAAAAAAA|||giv:1:6: giv:2:9: giv:4:7: giv:7:2: op:5:4: op:0:6: op:11:11: op:2:2:|169573428|9|0
+3x3|AAAAAAAAA|||giv:0:4: giv:2:8: giv:6:6: giv:7:1: op:3:3: op:2:63: op:5:6: op:10:8:|428793615|9|0
+3x3|AAAAAAAAA|||giv:0:6: giv:1:4: giv:2:3: op:3:7: op:5:16: op:10:3: op:6:3:|643917528|9|0
+3x3|AAAAAAAAA|||giv:2:2: giv:3:7: giv:5:6: op:2:7: op:5:36: op:4:9: op:6:4:|382716549|9|0
+3x3|AAAAAAAAA|||giv:0:4: giv:2:8: giv:5:1: op:11:7: op:7:15: op:2:7: op:10:1:|438251967|9|0
+3x3|AAAAAAAAA|||giv:0:5: giv:3:4: giv:6:9: op:8:6: op:1:48: op:3:8: op:10:5:|586471923|9|0
+3x3|AAAAAAAAA|||giv:4:8: giv:8:7: op:4:6: op:9:24: op:1:11: op:0:4:|592483617|9|0
+3x3|AAAAAAAAA|||giv:0:6: giv:3:7: op:10:2: op:7:20: op:8:17: op:11:5:|659748123|9|0

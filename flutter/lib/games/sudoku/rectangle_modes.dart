@@ -66,6 +66,7 @@ final _sudokuWithRules = HubModeGroup(
 final sudokuModeGroups = <HubModeGroup>[
   rectangleModes,
   _sudokuWithRules,
+  _family('worldFieldFamily', worldFieldFamily),
   _family('worldLogicShadeFamily', worldShadeFamily),
   _family('worldLogicDigitFamily', worldDigitFamily),
 ];

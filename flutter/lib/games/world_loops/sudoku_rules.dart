@@ -2,6 +2,7 @@ import 'mode.dart';
 import 'model.dart';
 
 part 'sudoku_conditions.dart';
+part 'sudoku_free.dart';
 
 /// Классическое судоку 9×9 с одним условием сверху. Условие записано один раз,
 /// в [SudokuJudge]: по нему играет экран и доказывается единственность.
@@ -92,7 +93,60 @@ enum SudokuRule implements WorldMode {
   hundredInequality('WW-401', 'sudoku-hundred-inequality', 'HundredInequality'),
   hundredSequence('WW-454', 'sudoku-hundred-sequence', 'HundredSequence'),
   hundredTowers('WW-458', 'sudoku-hundred-skyscraper', 'HundredTowers'),
-  coded('WW-374', 'sudoku-coded', 'Coded');
+  coded('WW-374', 'sudoku-coded', 'Coded'),
+
+  // Свободная сетка: размер, пустоты и области записаны в доске.
+  parityLines('WW-433', 'sudoku-parity-lines', 'ParityLines'),
+  index258('WW-358', 'sudoku-index-258', 'Index258'),
+  letterSpots('WW-446', 'sudoku-letter-spots', 'LetterSpots'),
+  extraZone('WW-392', 'sudoku-extra-zone', 'ExtraZone'),
+  searchNine('WW-452', 'sudoku-search-9', 'SearchNine'),
+  threeUp('WW-359', 'sudoku-three-up', 'ThreeUp'),
+  pointingEvens('WW-373', 'sudoku-pointing-evens', 'PointingEvens'),
+  pyramids('WW-440', 'sudoku-pyramids', 'Pyramids'),
+  clocks('WW-319', 'sudoku-clocks', 'Clocks'),
+  fractions('WW-327', 'sudoku-fractions', 'Fractions'),
+  names('WW-460', 'sudoku-names', 'Names'),
+  zeroDots('WW-357', 'sudoku-zero-dots', 'ZeroDots'),
+  zeroArrow('WW-368', 'sudoku-zero-arrow', 'ZeroArrow'),
+  shapes('WW-342', 'sudoku-shapes', 'Shapes'),
+  toroidal('WW-351', 'sudoku-toroidal', 'Toroidal'),
+  shifted('WW-457', 'sudoku-shifted-boxes', 'Shifted'),
+  surplus('WW-347', 'sudoku-surplus', 'Surplus'),
+  deficit('WW-376', 'sudoku-deficit', 'Deficit'),
+  wideTiles('WW-350', 'sudoku-wide-tiles', 'WideTiles'),
+  expanded('WW-391', 'sudoku-expanded', 'Expanded'),
+  tenBoxes('WW-463', 'sudoku-ten-boxes', 'TenBoxes'),
+  greySums('WW-461', 'sudoku-grey-sums', 'GreySums'),
+  eight('WW-335', 'sudoku-eight-of-nine', 'Eight'),
+  eightSquares('WW-434', 'sudoku-eight-squares', 'EightSquares'),
+  eightResults('WW-367', 'sudoku-eight-results', 'EightResults'),
+  eightQuotients('WW-384', 'sudoku-eight-quotients', 'EightQuotients'),
+  eightProducts('WW-439', 'sudoku-eight-products', 'EightProducts'),
+  eightCages('WW-410', 'sudoku-eight-cages', 'EightCages'),
+  pips('WW-338', 'sudoku-pips', 'Pips'),
+  halfCells('WW-329', 'sudoku-half-cells', 'HalfCells'),
+  halfOutside('WW-398', 'sudoku-half-outside', 'HalfOutside'),
+  halfThermo('WW-399', 'sudoku-half-thermo', 'HalfThermo'),
+  halfCages('WW-397', 'sudoku-half-cages', 'HalfCages'),
+  flower('WW-326', 'sudoku-flower', 'Flower'),
+  mastermind('WW-318', 'sudoku-mastermind', 'Mastermind'),
+  diceLink('WW-396', 'sudoku-dice-link', 'DiceLink'),
+  spotOne('WW-344', 'sudoku-spot-one', 'SpotOne'),
+  layers('WW-346', 'sudoku-layers', 'Layers'),
+  overlaid('WW-355', 'sudoku-overlaid', 'Overlaid'),
+  samuraiMix('WW-450', 'sudoku-samurai-mix', 'SamuraiMix'),
+  disjoint('WW-459', 'sudoku-disjoint', 'Disjoint'),
+  chain('WW-468', 'sudoku-chain', 'Chain'),
+  ring('WW-341', 'sudoku-turning-ring', 'Ring'),
+  patchwork('WW-334', 'sudoku-patchwork', 'Patchwork'),
+  donor('WW-412', 'sudoku-donor', 'Donor'),
+  pieceDots('WW-403', 'sudoku-piece-dots', 'PieceDots'),
+  pieceNext('WW-404', 'sudoku-piece-next', 'PieceNext'),
+  pieceSquares('WW-406', 'sudoku-piece-squares', 'PieceSquares'),
+  pieceCages('WW-408', 'sudoku-piece-cages', 'PieceCages'),
+  pieceResults('WW-413', 'sudoku-piece-results', 'PieceResults'),
+  pieceLess('WW-443', 'sudoku-piece-less', 'PieceLess');
 
   const SudokuRule(this.ww, this.slug, this._key);
   @override
@@ -120,6 +174,38 @@ enum SudokuRule implements WorldMode {
     indexOne, magicSword, rossini, hundredEdge, hundredOutside, hundredTowers,
   }.contains(this);
 
+  /// Поле любой формы: разметку читает [FreeSudoku].
+  bool get free => index >= parityLines.index;
+
+  /// Режимы с нулём: он хранится десяткой, потому что 0 — пустая клетка.
+  bool get zero => this == zeroDots || this == zeroArrow;
+
+  /// Цифр на одну больше, чем клеток в ряду.
+  bool get spare => index >= eight.index && index <= eightCages.index;
+
+  /// Условие режима — сама форма поля, отдельных знаков нет.
+  bool get shapeOnly => const {
+    toroidal, shifted, surplus, deficit, wideTiles, expanded, tenBoxes, //
+    eight, halfCells, overlaid,
+  }.contains(this);
+
+  /// Клетки с разрезом хранят и половину, в которой стоит цифра.
+  bool get halved => index >= halfCells.index && index <= halfCages.index;
+
+  List<int> digits(LoopBoard b) => free
+      ? [for (var d = 1; d <= b.number + (spare ? 1 : 0); d++) d, if (zero) 10]
+      : const [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  /// Надпись цифры на клавише и в клетке.
+  String label(LoopBoard b, int d) => switch (this) {
+    fractions => () {
+      final (n, m) = fractionsOf(b.number)[d - 1];
+      return '$n/$m';
+    }(),
+    names => (b.number == 6 ? 'AELNOR' : 'AEILMNORS')[d - 1],
+    _ => '${sudokuFace(d) % 10}',
+  };
+
   bool get isHundred => index >= hundred.index && index <= hundredTowers.index;
 
   /// Условие записано кружками на границах клеток.
@@ -130,7 +216,8 @@ enum SudokuRule implements WorldMode {
   /// Отмечены все подходящие пары, поэтому и пустая граница — условие.
   bool get allMarked => const {
     termination, squares, rossini, repeated, battenburg, equalSums, //
-    diagonalBars, upperRight, selfJoint,
+    diagonalBars, upperRight, selfJoint, fractions, zeroDots, eightSquares, //
+    pieceDots, pieceSquares,
   }.contains(this);
 
   static final _judges = Expando<SudokuJudge>();
@@ -148,7 +235,7 @@ enum SudokuRule implements WorldMode {
   @override
   WorldState answer(LoopBoard b) => WorldState(
     cells: [
-      for (final c in b.words.first.split('')) int.parse(c),
+      for (final c in b.words.first.split('')) int.parse(c, radix: 36),
       ...List.filled(b.grid.size, 0),
     ],
   );
@@ -183,15 +270,24 @@ enum SudokuRule implements WorldMode {
 
   @override
   (WorldState, int?)? tap(LoopBoard b, WorldState s, int cell, int? picked) =>
-      b.blocked.contains(cell) ? (s, picked) : (s, fixed(b, cell) ? null : cell);
+      b.blocked.contains(cell)
+      ? (s, picked)
+      : (s, fixed(b, cell) ? null : cell);
 
   /// Поставить цифру: пометки клетки гаснут, а у соседей уходит эта цифра.
   WorldState put(LoopBoard b, WorldState s, int cell, int digit) {
     final cells = [...s.cells], n = b.grid.size;
-    cells[cell] = digit;
-    cells[n + cell] = 0;
-    if (digit > 0) {
-      for (final x in judge(b).peers[cell]) {
+    final (:peers, :twins, :given, :allowed) = judge(b)._links;
+    // Разрезанная клетка: та же цифра ещё раз — в другую половину.
+    if (halved && digit > 0 && allowed[cell] >> 10 > 1) {
+      if (cells[cell] == digit && digit <= 10) digit += 10;
+    }
+    for (final c in {cell, ...twins[cell]}) {
+      if (c != cell && given.contains(c)) continue;
+      cells[c] = digit;
+      cells[n + c] = 0;
+      if (digit == 0) continue;
+      for (final x in peers[c]) {
         cells[n + x] &= ~(1 << digit);
       }
     }
@@ -210,7 +306,9 @@ enum SudokuRule implements WorldMode {
     final want = answer(b).cells;
     return [
       for (final c in judge(b).inner)
-        if (!fixed(b, c)) (s) => put(b, s, c, want[c]),
+        // Плитка заполняется одним ходом, вторая её клетка — не ход.
+        if (!fixed(b, c) && judge(b).twins[c].every((x) => x > c))
+          (s) => put(b, s, c, want[c]),
     ];
   }
 
@@ -239,9 +337,16 @@ final class SudokuJudge {
   SudokuJudge(this.rule, this.b, {bool plain = false})
     : w = b.grid.w,
       from = rule.header ? 1 : 0 {
-    for (var y = from; y < w; y++) {
-      for (var x = from; x < w; x++) {
-        inner.add(y * w + x);
+    if (rule.free) {
+      inner.addAll([
+        for (var c = 0; c < b.grid.size; c++)
+          if (!b.blocked.contains(c)) c,
+      ]);
+    } else {
+      for (var y = from; y < w; y++) {
+        for (var x = from; x < w; x++) {
+          inner.add(y * w + x);
+        }
       }
     }
     given = {
@@ -252,7 +357,13 @@ final class SudokuJudge {
     peers = List.generate(n, (_) => {});
     pairs = List.generate(n, (_) => []);
     checks = List.generate(n, (_) => []);
-    allowed = List.filled(n, 0x3fe);
+    digits = rule.digits(b);
+    allowed = List.filled(n, digits.fold(0, (m, d) => m | 1 << d));
+    twins = List.generate(n, (_) => {});
+    if (rule.free) {
+      _open(plain: plain);
+      return;
+    }
     for (final a in inner) {
       for (final z in inner) {
         if (a == z) continue;
@@ -274,9 +385,22 @@ final class SudokuJudge {
   late final List<List<_Pair>> pairs;
   late final List<List<_Check>> checks;
 
+  late final List<int> digits;
+
+  /// Клетки, где стоит одна и та же цифра: широкая плитка, второй слой.
+  late final List<Set<int>> twins;
+
   /// Цифры, возможные в клетке сами по себе, битами.
   late final List<int> allowed;
   final badCells = <int>{}, badClues = <int>{};
+
+  ({
+    List<Set<int>> peers,
+    List<Set<int>> twins,
+    Set<int> given,
+    List<int> allowed,
+  })
+  get _links => (peers: peers, twins: twins, given: given, allowed: allowed);
 
   (int, int) _at(int c) => (c % w - from, c ~/ w - from);
   int _cell(int x, int y) => (y + from) * w + x + from;
@@ -292,8 +416,7 @@ final class SudokuJudge {
     }
   }
 
-  static List<int> path(String text) =>
-      text.split('.').map(int.parse).toList();
+  static List<int> path(String text) => text.split('.').map(int.parse).toList();
 
   void _condition() {
     final marks = <int, int>{}; // Граница между клетками → номер подсказки.
@@ -335,9 +458,7 @@ final class SudokuJudge {
         case 'ring':
           rings.add(c.at);
           if (rule == SudokuRule.sameNeighbours) {
-            final near = [
-              for (final x in b.grid.neighbours(c.at)) x,
-            ];
+            final near = [for (final x in b.grid.neighbours(c.at)) x];
             _check(near, (v) {
               final seen = [for (final x in near) v[x]];
               return seen.contains(0) || seen.toSet().length < seen.length;
@@ -406,7 +527,12 @@ final class SudokuJudge {
         final z = _cell(x + dx, y + dy);
         final mark = marks[b.grid.between(a, z)];
         if (!rule.dotted || mark == null && !rule.allMarked) continue;
-        _pair(a, z, (p, q) => pairFits(rule, p, q) == (mark != null), mark ?? -1);
+        _pair(
+          a,
+          z,
+          (p, q) => pairFits(rule, p, q) == (mark != null),
+          mark ?? -1,
+        );
       }
       if (rule == SudokuRule.diagonalApart && y < 8) {
         for (final dx in const [-1, 1]) {
