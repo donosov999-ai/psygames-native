@@ -278,7 +278,9 @@ void main() {
     final reachableHubExtras = {
       for (final hub in hubs)
         for (final group in hub.modeGroups)
-          if (group.routes.any(listedInAssets))
+          // Семья целиком из добавленных режимов входит в хаб своей карточкой (`hub_screen.dart`).
+          if (group.routes.any(listedInAssets) ||
+              group.routes.length == group.extras.length)
             for (final extra in group.extras) extra.route,
     };
     // Входы зарядки (`warmupEntries.ts`): серия блоков шлёт `/games/schulte?auto=1&series=1`, и разбор

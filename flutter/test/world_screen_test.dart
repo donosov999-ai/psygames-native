@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
+import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
 import 'package:psygames_flutter/games/world_loops/screen.dart';
 import 'package:psygames_flutter/games/world_loops/sign_order.dart';
+import 'package:psygames_flutter/games/world_loops/sudoku_rules.dart';
 import 'package:psygames_flutter/games/world_loops/trails.dart';
 import 'package:psygames_flutter/shell/centered_game_field.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -384,6 +386,82 @@ void main() {
     }
     expect(s.won, isTrue);
     expect(unlocked(mode), '2');
+  });
+
+  // Каждый ответ набирается пальцем: нажатием, протяжкой или клавишами.
+  for (final mode in LogicRule.values) {
+    testWidgets('${mode.ww} ${mode.slug}: ответ ставится пальцем', (t) async {
+      final s = await open(t, mode);
+      final b = s.board, want = mode.answer(b).cells;
+      final typed = mode.typed;
+      for (var c = 0; c < want.length; c++) {
+        if (mode.fixed(b, c) || want[c] == 0 || s.play.cells[c] == want[c])
+          continue;
+        if (typed) {
+          await t.tapAt(centre(t, s, c));
+          await t.pump(const Duration(milliseconds: 400));
+          if (want[c] == mode.black(b)) {
+            await t.tapAt(centre(t, s, c));
+          } else {
+            await t.tap(find.byKey(ValueKey('world-digit-${want[c]}')));
+          }
+          await t.pump(const Duration(milliseconds: 400));
+        } else {
+          for (var k = 0; k < want[c]; k++) {
+            await t.tapAt(centre(t, s, c));
+            await t.pump(const Duration(milliseconds: 400));
+          }
+        }
+        expect(s.play.cells[c], want[c], reason: '$c из $want');
+      }
+      await t.pumpAndSettle();
+      expect(s.won, isTrue);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('судоку: карандаш, цифра, отмена и повтор сразу красный', (t) async {
+    const mode = SudokuRule.entropic;
+    final s = await open(t, mode);
+    final b = s.board, n = b.grid.size, want = mode.answer(b).cells;
+    final empty = [
+      for (final c in mode.judge(b).inner)
+        if (!mode.fixed(b, c)) c,
+    ];
+    final cell = empty.first;
+    Future<void> key(int d) async {
+      await t.tap(find.byKey(ValueKey('world-digit-$d')));
+      await t.pumpAndSettle();
+    }
+
+    await t.tapAt(centre(t, s, cell));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('world-pencil')));
+    await t.pumpAndSettle();
+    await key(2);
+    await key(7);
+    expect(s.play.cells[cell], 0);
+    expect(s.play.cells[n + cell], 1 << 2 | 1 << 7);
+    await t.tap(find.byKey(const Key('world-pencil')));
+    await t.pumpAndSettle();
+    // Цифра, уже стоящая в той же строке, столбце или блоке.
+    final taken = mode
+        .judge(b)
+        .peers[cell]
+        .map((c) => s.play.cells[c])
+        .firstWhere((v) => v != 0);
+    await key(taken);
+    expect(find.text(L.t('spatialCutCheckFailed')), findsOneWidget);
+    await t.tap(_service(Icons.undo));
+    await t.pumpAndSettle();
+    expect(s.play.cells[cell], 0);
+    expect(s.play.cells[n + cell], 1 << 2 | 1 << 7, reason: 'пометки вернулись');
+    for (final c in empty) {
+      await t.tapAt(centre(t, s, c));
+      await t.pump(const Duration(milliseconds: 400));
+      await key(want[c]);
+    }
+    expect(s.won, isTrue);
   });
 
   for (final mode in worldModes) {

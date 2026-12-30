@@ -1,5 +1,7 @@
 library;
 
+import '../games/sudoku/modes.dart' show isVariantMode, sideModeFrom;
+import '../games/sudoku/reject_why.dart' show variantRuleKey;
 import 'package:flutter/material.dart';
 
 import 'dart:convert';
@@ -90,6 +92,14 @@ class GameRules {
 
   /// Режимы, которых нет в веб-реестре справки (нативные) или у которых там только подпись карточки.
   /// 25.12.2026: «Угадай слово» показывало правила другой игры, «Судоку для малышей» — «Звери вместо цифр».
+  /// Режимы-варианты «Судоку» говорят правилом своего варианта.
+  static String? _sudokuVariantRule(String route) {
+    final uri = Uri.tryParse(route);
+    if (uri?.path != '/games/sudoku') return null;
+    final mode = sideModeFrom(uri!.queryParameters['mode']);
+    return isVariantMode(mode) ? variantRuleKey(mode!.name) : null;
+  }
+
   static const _modeRuleKeys = <String, String>{
     '/games/anagrams?mode=guess': 'anagramGuessIntroDesc',
     '/games/anagrams?mode=links': 'anagramLinksRules',
@@ -179,6 +189,8 @@ class GameRules {
     '/games/world-sashigane-deshon': 'worldRegionSashiganeDeshonRules',
     '/games/world-double-choco-deshon': 'worldRegionDoubleChocoDeshonRules',
     '/games/world-pentominous-deshon': 'worldRegionPentominousDeshonRules',
+    '/games/world-recto': 'worldRegionRectoRules',
+    '/games/world-araf': 'worldRegionArafRules',
     '/games/world-hidato': 'worldCellHidatoRules',
     '/games/world-knight-hidato': 'worldCellKnightHidatoRules',
     '/games/world-math-path': 'worldCellMathPathRules',
@@ -191,6 +203,50 @@ class GameRules {
     '/games/world-hexa-path': 'worldTrailHexPathRules',
     '/games/world-triangle-maze': 'worldTrailTriangleMazeRules',
     '/games/world-nagastra': 'worldTrailNagastraRules',
+    '/games/world-yin-yang': 'worldLogicYinYangRules',
+    '/games/world-tapa': 'worldLogicTapaRules',
+    '/games/world-heyawake': 'worldLogicHeyawakeRules',
+    '/games/world-kurotto': 'worldLogicKurottoRules',
+    '/games/world-physarum': 'worldLogicPhysarumRules',
+    '/games/world-cave': 'worldLogicCaveRules',
+    '/games/world-coral': 'worldLogicCoralRules',
+    '/games/world-island-nations': 'worldLogicIslandNationsRules',
+    '/games/world-islands': 'worldLogicIslandsRules',
+    '/games/world-lits-size': 'worldLogicLitsSizeRules',
+    '/games/world-creek': 'worldLogicCreekRules',
+    '/games/world-cross-the-streams': 'worldLogicStreamsRules',
+    '/games/world-lakes': 'worldLogicLakesRules',
+    '/games/world-oasis': 'worldLogicOasisRules',
+    '/games/world-futari': 'worldLogicFutariRules',
+    '/games/world-no-four': 'worldLogicNoFourRules',
+    '/games/world-two-stars': 'worldLogicStarsRules',
+    '/games/world-ripple-effect': 'worldLogicRippleRules',
+    '/games/world-suguru': 'worldLogicSuguruRules',
+    '/games/world-different-neighbours': 'worldLogicNeighboursRules',
+    '/games/world-sukoro': 'worldLogicSukoroRules',
+    '/games/world-doppelblock': 'worldLogicDoppelblockRules',
+    '/games/world-nemo': 'worldLogicNemoRules',
+    '/games/world-sudoku-entropic': 'worldSudokuEntropicRules',
+    '/games/world-sudoku-missing-arrow': 'worldSudokuMissingArrowRules',
+    '/games/world-sudoku-missing-thermo': 'worldSudokuMissingThermoRules',
+    '/games/world-sudoku-no-three': 'worldSudokuNoThreeRules',
+    '/games/world-sudoku-apart-line': 'worldSudokuApartLineRules',
+    '/games/world-sudoku-tunnel': 'worldSudokuTunnelRules',
+    '/games/world-sudoku-slot': 'worldSudokuSlotRules',
+    '/games/world-sudoku-trishula': 'worldSudokuTrishulaRules',
+    '/games/world-sudoku-consecutive': 'worldSudokuConsecutiveRules',
+    '/games/world-sudoku-transparent': 'worldSudokuTransparentRules',
+    '/games/world-sudoku-termination': 'worldSudokuTerminationRules',
+    '/games/world-sudoku-squares': 'worldSudokuSquaresRules',
+    '/games/world-sudoku-enemies': 'worldSudokuEnemiesRules',
+    '/games/world-sudoku-friends': 'worldSudokuFriendsRules',
+    '/games/world-sudoku-same-neighbours': 'worldSudokuSameNeighboursRules',
+    '/games/world-sudoku-mirror': 'worldSudokuMirrorRules',
+    '/games/world-sudoku-escape': 'worldSudokuEscapeRules',
+    '/games/world-sudoku-diagonal-apart': 'worldSudokuDiagonalApartRules',
+    '/games/world-sudoku-search-6': 'worldSudokuSearch6Rules',
+    '/games/world-sudoku-weighted': 'worldSudokuWeightedRules',
+    '/games/world-sudoku-even-sandwich': 'worldSudokuSandwichRules',
     '/games/spatial-marked-hex-loop': 'spatialMarkedHexLoopRules',
     '/games/spatial-honeycomb-loops': 'spatialHoneycombLoopsRules',
     '/games/spatial-arrow-loop': 'spatialArrowLoopRules',
@@ -260,7 +316,7 @@ class GameRules {
     final mode = uri?.queryParameters['mode'];
     final normalized = uri == null ? route :
         '${uri.path}${mode == null ? '' : '?mode=$mode'}';
-    final full = _modeRuleKeys[normalized] ?? _fullByRoute[normalized];
+    final full = _modeRuleKeys[normalized] ?? _sudokuVariantRule(normalized) ?? _fullByRoute[normalized];
     if (full != null && L.has(full)) return full;
     return keyFor(route);
   }
@@ -321,7 +377,9 @@ class GameRules {
     if (path == '/games/relaxation-trail') return _nativeTrailRuleKeys[1];
     if (path == '/games/sudoku-classic') return 'sudokuDesc';
     final mode = Uri.tryParse(route)?.queryParameters['mode'];
-    final nativeKey = _modeRuleKeys[mode == null ? path : '$path?mode=$mode'];
+    final nativeKey = mode == null
+        ? _modeRuleKeys[path]
+        : _modeRuleKeys['$path?mode=$mode'] ?? _sudokuVariantRule('$path?mode=$mode');
     if (nativeKey != null && L.has(nativeKey)) return nativeKey;
     final alias = route.contains('?') ? null : _defaultModeRoute[route];
     final direct = _byRoute[route] ?? _byRoute[route.split('?').first] ?? (alias == null ? null : _byRoute[alias]);

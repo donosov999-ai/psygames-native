@@ -22,11 +22,13 @@ import '../sudoku/keypad.dart';
 import 'boards.dart';
 import 'field.dart';
 import 'cells.dart';
+import 'logic.dart';
 import 'mode.dart';
 import 'model.dart';
 import 'regions.dart';
 import 'rules.dart';
 import 'sign_order.dart';
+import 'sudoku_rules.dart';
 import 'trails.dart';
 
 /// Имена и правила режимов берутся через переменную, поэтому сборщик словаря
@@ -178,6 +180,107 @@ const worldLoopKeys = <String>[
   'worldTrailNagastra',
   'worldTrailNagastraRules',
   'worldCellCueNumber',
+  'worldLogicYinYang',
+  'worldLogicYinYangRules',
+  'worldLogicTapa',
+  'worldLogicTapaRules',
+  'worldLogicHeyawake',
+  'worldLogicHeyawakeRules',
+  'worldLogicKurotto',
+  'worldLogicKurottoRules',
+  'worldLogicPhysarum',
+  'worldLogicPhysarumRules',
+  'worldLogicCave',
+  'worldLogicCaveRules',
+  'worldLogicCoral',
+  'worldLogicCoralRules',
+  'worldLogicIslandNations',
+  'worldLogicIslandNationsRules',
+  'worldLogicIslands',
+  'worldLogicIslandsRules',
+  'worldLogicLitsSize',
+  'worldLogicLitsSizeRules',
+  'worldLogicCreek',
+  'worldLogicCreekRules',
+  'worldLogicStreams',
+  'worldLogicStreamsRules',
+  'worldLogicLakes',
+  'worldLogicLakesRules',
+  'worldLogicOasis',
+  'worldLogicOasisRules',
+  'worldLogicFutari',
+  'worldLogicFutariRules',
+  'worldLogicNoFour',
+  'worldLogicNoFourRules',
+  'worldLogicStars',
+  'worldLogicStarsRules',
+  'worldLogicRipple',
+  'worldLogicRippleRules',
+  'worldLogicSuguru',
+  'worldLogicSuguruRules',
+  'worldLogicNeighbours',
+  'worldLogicNeighboursRules',
+  'worldLogicSukoro',
+  'worldLogicSukoroRules',
+  'worldLogicDoppelblock',
+  'worldLogicDoppelblockRules',
+  'worldLogicNemo',
+  'worldLogicNemoRules',
+  'worldRegionRecto',
+  'worldRegionRectoRules',
+  'worldRegionAraf',
+  'worldRegionArafRules',
+  'worldLogicCueShade',
+  'worldLogicCueStar',
+  'worldLogicCueStone',
+  'worldLogicCueArea',
+  'worldLogicCueBlock',
+  'worldLogicShadeFamily',
+  'worldLogicDigitFamily',
+  'worldSudokuEntropic',
+  'worldSudokuEntropicRules',
+  'worldSudokuMissingArrow',
+  'worldSudokuMissingArrowRules',
+  'worldSudokuMissingThermo',
+  'worldSudokuMissingThermoRules',
+  'worldSudokuNoThree',
+  'worldSudokuNoThreeRules',
+  'worldSudokuApartLine',
+  'worldSudokuApartLineRules',
+  'worldSudokuTunnel',
+  'worldSudokuTunnelRules',
+  'worldSudokuSlot',
+  'worldSudokuSlotRules',
+  'worldSudokuTrishula',
+  'worldSudokuTrishulaRules',
+  'worldSudokuConsecutive',
+  'worldSudokuConsecutiveRules',
+  'worldSudokuTransparent',
+  'worldSudokuTransparentRules',
+  'worldSudokuTermination',
+  'worldSudokuTerminationRules',
+  'worldSudokuSquares',
+  'worldSudokuSquaresRules',
+  'worldSudokuEnemies',
+  'worldSudokuEnemiesRules',
+  'worldSudokuFriends',
+  'worldSudokuFriendsRules',
+  'worldSudokuSameNeighbours',
+  'worldSudokuSameNeighboursRules',
+  'worldSudokuMirror',
+  'worldSudokuMirrorRules',
+  'worldSudokuEscape',
+  'worldSudokuEscapeRules',
+  'worldSudokuDiagonalApart',
+  'worldSudokuDiagonalApartRules',
+  'worldSudokuSearch6',
+  'worldSudokuSearch6Rules',
+  'worldSudokuWeighted',
+  'worldSudokuWeightedRules',
+  'worldSudokuSandwich',
+  'worldSudokuSandwichRules',
+  'worldSudokuCue',
+  'worldSudokuFamily',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -385,6 +488,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
 
   /// Клетка, где набрана только первая цифра двузначного числа.
   int? _typing;
+
+  /// Карандаш: цифры идут в пометки. Есть только у судоку.
+  bool _pencil = false;
   Set<int> _bad = const {};
   Set<int> _marks = const {};
   Set<int> _broken = const {};
@@ -595,11 +701,40 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     await _settle();
   }
 
+  /// Наибольшее число клетки; 0 — цифр в режиме не набирают.
+  int _most(LoopBoard board, int cell) => switch (_rule) {
+    final CellRule mode when mode.ink == WorldInk.numbers => mode.most(
+      board,
+      cell,
+    ),
+    final LogicRule mode when mode.typed => mode.most(board, cell),
+    SudokuRule() => 9,
+    _ => 0,
+  };
+  bool get _typed =>
+      _rule.ink == WorldInk.numbers &&
+      (_rule is! LogicRule || (_rule as LogicRule).typed);
+
   /// Цифра с общей клавиатуры; ноль приходит кодом 10.
   Future<void> _digit(int key) async {
     final cell = _picked;
     if (_won || cell == null) return;
-    final digit = key % 10, top = (_rule as CellRule).most(_board, cell);
+    if (_rule case final SudokuRule sudoku) {
+      final next = _pencil
+          ? sudoku.note(_board, _play, cell, key)
+          : sudoku.put(_board, _play, cell, key);
+      if (next.same(_play)) return;
+      _history.add((_play, _marks));
+      setState(() => _pencil ? _play = next : _put(next));
+      if (_pencil) {
+        _keep();
+        _completion.editAccepted();
+      } else {
+        await _settle();
+      }
+      return;
+    }
+    final digit = key % 10, top = _most(_board, cell);
     final joined = _typing == cell ? _play.cells[cell] * 10 + digit : digit;
     final value = joined <= top ? joined : digit;
     if (value == 0) return;
@@ -660,10 +795,10 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     game: _game(context),
   );
 
-  Widget _keys(CellRule mode, LoopBoard board) {
+  Widget _keys(LoopBoard board) {
     var top = 0;
     for (var c = 0; c < board.grid.size; c++) {
-      top = math.max(top, mode.most(board, c));
+      if (!board.blocked.contains(c)) top = math.max(top, _most(board, c));
     }
     return SudokuKeys(
       n: math.min(9, top),
@@ -711,7 +846,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
           builder: (context, box) {
             const cue = 44.0;
             final (wide, tall) = worldExtent(_rule, board);
-            final keys = _rule.ink == WorldInk.numbers ? 124.0 : 0.0;
+            final keys = _typed ? 124.0 : 0.0;
             final signs = _LoopStage.signs(_rule, board);
             final row = signs == null
                 ? 0.0
@@ -781,8 +916,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                     ),
                   ),
                 ],
-                if (_rule case final CellRule mode when keys > 0)
-                  SizedBox(height: keys, child: _keys(mode, board)),
+                if (keys > 0) SizedBox(height: keys, child: _keys(board)),
               ],
             );
           },
@@ -802,6 +936,17 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                   label: L.t('btn_hint'),
                   onPressed: _won ? null : _hint,
                 ),
+                if (_rule is SudokuRule)
+                  AuxAction(
+                    key: const Key('world-pencil'),
+                    icon: Icons.edit_outlined,
+                    jewelAssetId: 'notes',
+                    label: L.t('sudokuPencilMode'),
+                    active: _pencil,
+                    onPressed: _won
+                        ? null
+                        : () => setState(() => _pencil = !_pencil),
+                  ),
                 AuxAction(
                   inPause: true,
                   icon: Icons.refresh,

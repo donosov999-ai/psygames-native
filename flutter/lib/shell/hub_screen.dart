@@ -784,6 +784,11 @@ class _HubScreenState extends State<HubScreen> {
         _groupRepresentatives[mode.route] = representative;
         allModes.putIfAbsent(mode.route, () => mode);
       }
+      // Семья целиком из новых режимов входит в хаб одной карточкой.
+      if (group.extras.any((extra) => extra.route == primary.route) &&
+          cards.every((card) => !group.routes.contains(card.route))) {
+        cards.add(primary);
+      }
       for (final extra in group.extras) {
         if (!group.routes.contains(extra.route) &&
             cards.every((card) => card.route != extra.route)) {

@@ -1,0 +1,522 @@
+import 'mode.dart';
+import 'model.dart';
+
+/// Классическое судоку 9×9 с одним условием сверху. Условие записано один раз,
+/// в [SudokuJudge]: по нему играет экран и доказывается единственность.
+///
+/// Ход: первые клетки [WorldState.cells] — цифры, вторая половина — пометки
+/// карандашом, по биту на цифру.
+enum SudokuRule implements WorldMode {
+  entropic('WW-323', 'sudoku-entropic', 'Entropic'),
+  missingArrow('WW-416', 'sudoku-missing-arrow', 'MissingArrow'),
+  missingThermo('WW-417', 'sudoku-missing-thermo', 'MissingThermo'),
+  noThree('WW-423', 'sudoku-no-three', 'NoThree'),
+  apartLine('WW-424', 'sudoku-apart-line', 'ApartLine'),
+  tunnel('WW-354', 'sudoku-tunnel', 'Tunnel'),
+  slot('WW-343', 'sudoku-slot', 'Slot'),
+  trishula('WW-353', 'sudoku-trishula', 'Trishula'),
+  consecutive('WW-375', 'sudoku-consecutive', 'Consecutive'),
+  transparent('WW-352', 'sudoku-transparent', 'Transparent'),
+  termination('WW-348', 'sudoku-termination', 'Termination'),
+  squares('WW-336', 'sudoku-squares', 'Squares'),
+  enemies('WW-322', 'sudoku-enemies', 'Enemies'),
+  friends('WW-328', 'sudoku-friends', 'Friends'),
+  sameNeighbours('WW-447', 'sudoku-same-neighbours', 'SameNeighbours'),
+  mirror('WW-332', 'sudoku-mirror', 'Mirror'),
+  escape('WW-324', 'sudoku-escape', 'Escape'),
+  diagonalApart('WW-378', 'sudoku-diagonal-apart', 'DiagonalApart'),
+  search6('WW-451', 'sudoku-search-6', 'Search6'),
+  weighted('WW-356', 'sudoku-weighted', 'Weighted'),
+  sandwich('WW-389', 'sudoku-even-sandwich', 'Sandwich');
+
+  const SudokuRule(this.ww, this.slug, this._key);
+  @override
+  final String ww, slug;
+  final String _key;
+  @override
+  String get route => '/games/world-$slug';
+  @override
+  String get gameId => 'world_${slug.replaceAll('-', '_')}';
+  @override
+  String get titleKey => 'worldSudoku$_key';
+  @override
+  String get ruleKey => 'worldSudoku${_key}Rules';
+  @override
+  String get cueKey => 'worldSudokuCue';
+  @override
+  bool get dots => false;
+  @override
+  WorldInk get ink => WorldInk.numbers;
+
+  /// Подсказки за краем занимают верхнюю строку и левый столбец.
+  bool get header => this == sandwich;
+
+  /// Отмечены все подходящие пары, поэтому и пустая граница — условие.
+  bool get allMarked => this == termination || this == squares;
+
+  static final _judges = Expando<SudokuJudge>();
+  SudokuJudge judge(LoopBoard b) => _judges[b] ??= SudokuJudge(this, b);
+
+  @override
+  WorldState start(LoopBoard b) {
+    final cells = List.filled(b.grid.size * 2, 0);
+    for (final c in b.clues) {
+      if (c.kind == 'giv') cells[c.at] = c.n;
+    }
+    return WorldState(cells: cells);
+  }
+
+  @override
+  WorldState answer(LoopBoard b) => WorldState(
+    cells: [
+      for (final c in b.words.first.split('')) int.parse(c),
+      ...List.filled(b.grid.size, 0),
+    ],
+  );
+
+  bool fixed(LoopBoard b, int cell) =>
+      b.blocked.contains(cell) || judge(b).given.contains(cell);
+
+  @override
+  bool isReady(LoopBoard b, WorldState s) =>
+      judge(b).inner.every((c) => s.cells[c] != 0);
+  @override
+  bool isSolved(LoopBoard b, WorldState s) =>
+      isReady(b, s) &&
+      b.clues.every((c) => c.kind != 'giv' || s.cells[c.at] == c.n) &&
+      judge(b).ok(s.cells);
+
+  @override
+  List<int> brokenClues(LoopBoard b, WorldState s) =>
+      (judge(b)..explain(s.cells)).badClues.toList()..sort();
+  @override
+  Set<int> brokenCells(LoopBoard b, WorldState s) =>
+      (judge(b)..explain(s.cells)).badCells.toSet();
+
+  @override
+  (WorldState, bool)? drag(
+    LoopBoard b,
+    WorldState s,
+    int from,
+    int to,
+    bool? draw,
+  ) => null;
+
+  @override
+  (WorldState, int?)? tap(LoopBoard b, WorldState s, int cell, int? picked) =>
+      b.blocked.contains(cell) ? (s, picked) : (s, fixed(b, cell) ? null : cell);
+
+  /// Поставить цифру: пометки клетки гаснут, а у соседей уходит эта цифра.
+  WorldState put(LoopBoard b, WorldState s, int cell, int digit) {
+    final cells = [...s.cells], n = b.grid.size;
+    cells[cell] = digit;
+    cells[n + cell] = 0;
+    if (digit > 0) {
+      for (final x in judge(b).peers[cell]) {
+        cells[n + x] &= ~(1 << digit);
+      }
+    }
+    return WorldState(cells: cells);
+  }
+
+  /// Карандаш: пометка ставится и снимается той же клавишей.
+  WorldState note(LoopBoard b, WorldState s, int cell, int digit) {
+    if (s.cells[cell] != 0) return s;
+    final at = b.grid.size + cell;
+    return s.withCell(at, s.cells[at] ^ 1 << digit);
+  }
+
+  @override
+  List<WorldState Function(WorldState)> steps(LoopBoard b) {
+    final want = answer(b).cells;
+    return [
+      for (final c in judge(b).inner)
+        if (!fixed(b, c)) (s) => put(b, s, c, want[c]),
+    ];
+  }
+
+  @override
+  WorldState hint(LoopBoard b, WorldState s) {
+    final want = answer(b).cells, inner = judge(b).inner;
+    for (final c in inner) {
+      if (s.cells[c] != 0 && s.cells[c] != want[c])
+        return put(b, s, c, want[c]);
+    }
+    for (final c in inner) {
+      if (s.cells[c] == 0) return put(b, s, c, want[c]);
+    }
+    return s;
+  }
+}
+
+typedef _Pair = (int cell, bool Function(int mine, int other) ok, int clue);
+typedef _Check = (List<int> cells, bool Function(List<int> v) ok, int clue);
+
+const squareNumbers = {16, 25, 36, 49, 64, 81};
+
+/// Судья: строки, столбцы, блоки и условие режима. Ноль — пустая клетка,
+/// и отказ значит, что дополнить поле уже нельзя.
+final class SudokuJudge {
+  SudokuJudge(this.rule, this.b, {bool plain = false})
+    : w = b.grid.w,
+      from = rule.header ? 1 : 0 {
+    for (var y = from; y < w; y++) {
+      for (var x = from; x < w; x++) {
+        inner.add(y * w + x);
+      }
+    }
+    given = {
+      for (final c in b.clues)
+        if (c.kind == 'giv') c.at,
+    };
+    final n = b.grid.size;
+    peers = List.generate(n, (_) => {});
+    pairs = List.generate(n, (_) => []);
+    checks = List.generate(n, (_) => []);
+    allowed = List.filled(n, 0x3fe);
+    for (final a in inner) {
+      for (final z in inner) {
+        if (a == z) continue;
+        final (ax, ay) = _at(a);
+        final (zx, zy) = _at(z);
+        if (ax == zx || ay == zy || ax ~/ 3 == zx ~/ 3 && ay ~/ 3 == zy ~/ 3)
+          peers[a].add(z);
+      }
+    }
+    if (!plain) _condition();
+  }
+
+  final SudokuRule rule;
+  final LoopBoard b;
+  final int w, from;
+  final inner = <int>[];
+  late final Set<int> given;
+  late final List<Set<int>> peers;
+  late final List<List<_Pair>> pairs;
+  late final List<List<_Check>> checks;
+
+  /// Цифры, возможные в клетке сами по себе, битами.
+  late final List<int> allowed;
+  final badCells = <int>{}, badClues = <int>{};
+
+  (int, int) _at(int c) => (c % w - from, c ~/ w - from);
+  int _cell(int x, int y) => (y + from) * w + x + from;
+
+  void _pair(int a, int z, bool Function(int a, int z) ok, [int clue = -1]) {
+    pairs[a].add((z, ok, clue));
+    pairs[z].add((a, (mine, other) => ok(other, mine), clue));
+  }
+
+  void _check(List<int> cells, bool Function(List<int>) ok, [int clue = -1]) {
+    for (final c in cells) {
+      checks[c].add((cells, ok, clue));
+    }
+  }
+
+  static List<int> path(String text) =>
+      text.split('.').map(int.parse).toList();
+
+  void _condition() {
+    final marks = <int, int>{}; // Граница между клетками → номер подсказки.
+    final rings = <int>[];
+    for (final (i, c) in b.clues.indexed) {
+      switch (c.kind) {
+        case 'path':
+          _line(path(c.text), i);
+        case 'tree':
+          final legs = [for (final leg in c.text.split('/')) path(leg)];
+          _check({for (final leg in legs) ...leg}.toList(), (v) {
+            return _thermo(legs, v);
+          }, i);
+        case 'fork':
+          final part = c.text.split('/').map(path).toList();
+          _check([...part[0], ...part[1]], (v) {
+            final hand = [for (final x in part[0]) v[x]];
+            if (hand.contains(0)) {
+              // Ручка ещё не полна: острия уже задают её границы и сумму.
+              final tips = [for (final x in part[1]) v[x]]..sort();
+              if (tips.first == 0) return true;
+              var low = 0, high = 0;
+              for (final d in hand) {
+                if (d != 0 && (d < tips.first || d > tips.last)) return false;
+                low += d == 0 ? tips.first : d;
+                high += d == 0 ? tips.last : d;
+              }
+              final sum = tips[1] * hand.length;
+              return low <= sum && sum <= high;
+            }
+            hand.sort();
+            final sum = hand.fold(0, (s, x) => s + x);
+            if (sum % hand.length != 0) return false;
+            final want = [hand.first, sum ~/ hand.length, hand.last];
+            return part[1].every((x) => v[x] == 0 || want.remove(v[x]));
+          }, i);
+        case 'dot':
+          marks[c.at] = i;
+        case 'ring':
+          rings.add(c.at);
+          if (rule == SudokuRule.sameNeighbours) {
+            final near = [
+              for (final x in b.grid.neighbours(c.at)) x,
+            ];
+            _check(near, (v) {
+              final seen = [for (final x in near) v[x]];
+              return seen.contains(0) || seen.toSet().length < seen.length;
+            }, i);
+          }
+        case 'arr':
+          final (x, y) = _at(c.at);
+          final (dx, dy) = switch (c.text) {
+            'u' => (0, -1),
+            'r' => (1, 0),
+            'd' => (0, 1),
+            _ => (-1, 0),
+          };
+          var far = 0;
+          for (var k = 1; k < 9; k++) {
+            final a = x + dx * k, z = y + dy * k;
+            if (a < 0 || z < 0 || a > 8 || z > 8) break;
+            far = k;
+            _pair(
+              c.at,
+              _cell(a, z),
+              (mine, other) => (mine == k) == (other == 6),
+              i,
+            );
+          }
+          allowed[c.at] &= (1 << far + 1) - 2;
+        case 'cage':
+          final cells = path(c.text);
+          for (final (k, a) in cells.indexed) {
+            for (final z in cells.skip(k + 1)) {
+              _pair(a, z, (p, q) => p != q, i);
+            }
+          }
+          _check(cells, (v) {
+            var low = 0, high = 0;
+            for (final x in cells) {
+              final m = b.shaded.contains(x) ? 2 : 1;
+              low += m * (v[x] == 0 ? 1 : v[x]);
+              high += m * (v[x] == 0 ? 9 : v[x]);
+            }
+            return low <= c.n && c.n <= high;
+          }, i);
+        case 'list':
+          final own = c.at < w
+              ? [for (var y = 0; y < 9; y++) _cell(c.at - from, y)]
+              : [for (var x = 0; x < 9; x++) _cell(x, c.at ~/ w - from)];
+          final want = c.text == '-'
+              ? <int>{}
+              : c.text.split('.').map(int.parse).toSet();
+          _check(own, (v) => _between(own, want, v), i);
+      }
+    }
+    if (rings.length > 1 &&
+        (rule == SudokuRule.enemies || rule == SudokuRule.friends)) {
+      final same = rule == SudokuRule.friends;
+      for (final (k, a) in rings.indexed) {
+        for (final z in rings.skip(k + 1)) {
+          _pair(a, z, (p, q) => (p == q) == same);
+        }
+      }
+    }
+    for (final a in inner) {
+      final (x, y) = _at(a);
+      for (final (dx, dy) in const [(1, 0), (0, 1)]) {
+        if (x + dx > 8 || y + dy > 8) continue;
+        final z = _cell(x + dx, y + dy);
+        final mark = marks[b.grid.between(a, z)];
+        if (mark == null && !rule.allMarked) continue;
+        _pair(a, z, (p, q) => pairFits(rule, p, q) == (mark != null), mark ?? -1);
+      }
+      if (rule == SudokuRule.diagonalApart && y < 8) {
+        for (final dx in const [-1, 1]) {
+          if (x + dx < 0 || x + dx > 8) continue;
+          _pair(a, _cell(x + dx, y + 1), (p, q) => (p - q).abs() != 1);
+        }
+      }
+      if (rule == SudokuRule.mirror && b.shaded.contains(a) && a < 40)
+        _pair(a, 80 - a, (p, q) => p == q);
+    }
+    if (rule == SudokuRule.slot) {
+      final lines = [
+        for (final (i, c) in b.clues.indexed)
+          if (c.kind == 'same') (path(c.text), i),
+      ];
+      for (final (k, (one, i)) in lines.indexed) {
+        for (final (two, _) in lines.skip(k + 1)) {
+          _check([...one, ...two], (v) => _turned(one, two, v), i);
+        }
+      }
+    }
+    if (rule == SudokuRule.escape) _check([...inner], _escapes);
+  }
+
+  void _line(List<int> p, int i) {
+    switch (rule) {
+      case SudokuRule.entropic:
+        for (var k = 0; k < p.length; k++) {
+          for (final z in p.skip(k + 1).take(2)) {
+            _pair(p[k], z, (a, b) => (a - 1) ~/ 3 != (b - 1) ~/ 3, i);
+          }
+        }
+      case SudokuRule.missingArrow:
+        _check(p, (v) => _arrow(p, v) || _arrow(p.reversed.toList(), v), i);
+      case SudokuRule.noThree:
+        for (var k = 2; k < p.length; k++) {
+          final three = p.sublist(k - 2, k + 1);
+          _check(three, (v) {
+            return three.any((x) => v[x] == 0) ||
+                three.map((x) => v[x].isOdd).toSet().length == 2;
+          }, i);
+        }
+      case SudokuRule.apartLine:
+        for (var k = 1; k < p.length; k++) {
+          _pair(p[k - 1], p[k], (a, b) => (a - b).abs() != 1, i);
+        }
+      case SudokuRule.tunnel:
+        for (var k = 1; k < p.length; k++) {
+          _pair(p[k - 1], p[k], (a, b) => (a - b).abs() <= 3, i);
+          if (k == p.length - 1) break;
+          for (final end in [p.first, p.last]) {
+            _pair(p[k], end, (a, b) => a < b, i);
+          }
+        }
+      default:
+        break;
+    }
+  }
+
+  static bool _arrow(List<int> p, List<int> v) {
+    var low = 0, high = 0;
+    for (final x in p.skip(1)) {
+      low += v[x] == 0 ? 1 : v[x];
+      high += v[x] == 0 ? 9 : v[x];
+    }
+    final head = v[p.first];
+    return head == 0 ? low <= 9 : low <= head && head <= high;
+  }
+
+  /// Колба — один из открытых концов; от неё цифры растут по каждой ветви.
+  static bool _thermo(List<List<int>> legs, List<int> v) {
+    final near = <int, Set<int>>{};
+    for (final leg in legs) {
+      for (var k = 1; k < leg.length; k++) {
+        (near[leg[k - 1]] ??= {}).add(leg[k]);
+        (near[leg[k]] ??= {}).add(leg[k - 1]);
+      }
+    }
+    bool grows(int at, int back, int least) {
+      final here = v[at] == 0 ? least : v[at];
+      if (here < least || here > 9) return false;
+      return near[at]!.every((x) => x == back || grows(x, at, here + 1));
+    }
+
+    return near.keys.any((c) => near[c]!.length == 1 && grows(c, -1, 1));
+  }
+
+  static bool _turned(List<int> one, List<int> two, List<int> v) {
+    final n = one.length;
+    for (var turn = 0; turn < n; turn++) {
+      var fits = true;
+      for (var k = 0; k < n && fits; k++) {
+        final a = v[one[k]], z = v[two[(k + turn) % n]];
+        fits = a == 0 || z == 0 || a == z;
+      }
+      if (fits) return true;
+    }
+    return false;
+  }
+
+  static bool _between(List<int> line, Set<int> want, List<int> v) {
+    final seen = <int>{};
+    var open = false;
+    for (var k = 1; k < 8; k++) {
+      final a = v[line[k - 1]], m = v[line[k]], z = v[line[k + 1]];
+      if (a == 0 || m == 0 || z == 0) {
+        open = true;
+        continue;
+      }
+      if (a.isOdd || z.isOdd) continue;
+      if (!want.contains(m)) return false;
+      seen.add(m);
+    }
+    return open || seen.length == want.length;
+  }
+
+  bool _escapes(List<int> v) {
+    bool open(int c) => v[c] == 0 || v[c].isOdd;
+    final centre = _cell(4, 4);
+    if (!open(centre)) return false;
+    final seen = {centre}, queue = [centre];
+    var sides = 0;
+    while (queue.isNotEmpty) {
+      final c = queue.removeLast();
+      final (x, y) = _at(c);
+      if (x == 0) sides |= 1;
+      if (x == 8) sides |= 2;
+      if (y == 0) sides |= 4;
+      if (y == 8) sides |= 8;
+      if (sides == 15) return true;
+      for (final z in b.grid.neighbours(c)) {
+        if (open(z) && seen.add(z)) queue.add(z);
+      }
+    }
+    return false;
+  }
+
+  /// Можно ли оставить цифру, которая уже стоит в клетке.
+  bool fits(List<int> v, int c) {
+    final d = v[c];
+    if (allowed[c] >> d & 1 == 0) return false;
+    for (final x in peers[c]) {
+      if (v[x] == d) return false;
+    }
+    for (final (x, ok, _) in pairs[c]) {
+      if (v[x] != 0 && !ok(d, v[x])) return false;
+    }
+    for (final (_, ok, _) in checks[c]) {
+      if (!ok(v)) return false;
+    }
+    return true;
+  }
+
+  bool ok(List<int> v) => inner.every((c) => v[c] == 0 || fits(v, c));
+
+  void explain(List<int> v) {
+    badCells.clear();
+    badClues.clear();
+    for (final c in inner) {
+      final d = v[c];
+      if (d == 0) continue;
+      if (allowed[c] >> d & 1 == 0) badCells.add(c);
+      for (final x in peers[c]) {
+        if (v[x] == d) badCells.addAll([c, x]);
+      }
+      for (final (x, ok, clue) in pairs[c]) {
+        if (v[x] == 0 || ok(d, v[x])) continue;
+        badCells.addAll([c, x]);
+        if (clue >= 0) badClues.add(clue);
+      }
+      for (final (cells, ok, clue) in checks[c]) {
+        if (ok(v)) continue;
+        if (clue >= 0) badClues.add(clue);
+        // Без подсказки виноваты чётные цифры на пути к краю.
+        badCells.addAll(
+          cells.length == 81
+              ? cells.where((x) => v[x] != 0 && v[x].isEven)
+              : cells.where((x) => v[x] != 0),
+        );
+      }
+    }
+  }
+}
+
+/// Подходит ли пара соседей под отметку; порядок — слева направо, сверху вниз.
+bool pairFits(SudokuRule rule, int a, int z) => switch (rule) {
+  SudokuRule.consecutive => (a - z).abs() == 1,
+  SudokuRule.transparent => (a - z).abs() == 1 || a == 2 * z || z == 2 * a,
+  SudokuRule.termination => (a + z) % 10 == 0 || a * z % 10 == 0,
+  SudokuRule.squares => squareNumbers.contains(a * 10 + z),
+  _ => true,
+};

@@ -21,7 +21,7 @@ final class WorldState {
 }
 
 /// Что нарисовано на клетках помимо подсказок.
-enum WorldInk { line, regions, numbers, dashes, slashes, shade, trail }
+enum WorldInk { line, regions, numbers, dashes, slashes, shade, stones, trail }
 
 /// Один режим чемпионатных задач. Экран, разбор, превью и генератор знают
 /// только этот интерфейс.
