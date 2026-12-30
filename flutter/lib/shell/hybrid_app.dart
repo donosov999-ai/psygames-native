@@ -54,6 +54,10 @@ import '../games/memory_matrix/screen.dart';
 import '../games/stroop/screen.dart';
 import '../games/submarines/duel_model.dart';
 import '../games/submarines/screen.dart';
+import '../games/logical_fleet/model.dart' show FleetMode, fleetShapesRoute;
+import '../games/logical_fleet/retrograde.dart' show fleetRetrogradeRoute;
+import '../games/logical_fleet/quad_screen.dart';
+import '../games/logical_fleet/garland.dart';
 import '../games/logical_fleet/screen.dart';
 import '../games/one_line/screen.dart';
 import '../games/anagrams/screen.dart';
@@ -193,6 +197,13 @@ import '../games/attention_trail/screen.dart';
 import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
 import '../games/authored_trails/existing_cards.dart';
 import '../games/languages/trail/screen.dart';
+import '../games/rectangle_count/screen.dart';
+import '../games/pointing_crowd/screen.dart';
+import '../games/pyramid_climbers/screen.dart';
+import '../games/fish_ships/screen.dart';
+import '../games/domino_hitori/screen.dart';
+import '../games/domino_square/screen.dart';
+import '../games/open_pairs/screen.dart';
 import '../games/visual_search/screen.dart';
 import '../games/set_game/screen.dart';
 import '../games/object_tracker/screen.dart';
@@ -507,6 +518,14 @@ class HybridApp extends StatefulWidget {
     ...runnerRoutes,
     ...diogenModalRoutes,
     '/games/find-differences': (s) => FindDifferencesScreen(state: s),
+    dominoHitoriRoute: (s) => DominoHitoriScreen(state: s),
+    dominoSquareRoute: (s) => DominoPlacementScreen(state: s),
+    dominoConstructionRoute: (s) => DominoPlacementScreen(state: s, construction: true),
+    fishShipsRoute: (s) => FishShipsScreen(state: s),
+    pyramidClimbersRoute: (s) => PyramidClimbersScreen(state: s),
+    pointingCrowdRoute: (s) => PointingCrowdScreen(state: s),
+    openPairsRoute: (s) => OpenPairsScreen(state: s),
+    rectangleCountRoute: (s) => RectangleCountScreen(state: s),
     '/games/visual-search': (s) => VisualSearchScreen(state: s),
     '/games/stroop': (s) => StroopScreen(state: s),
     '/games/flanker': (s) => FlankerScreen(state: s),
@@ -861,6 +880,17 @@ class HybridApp extends StatefulWidget {
     for (final opponent in SeaDuelOpponent.values)
       opponent.route: (s) => SeaDuelScreen(state: s, opponent: opponent),
     '/games/logical-fleet': (s) => LogicalFleetScreen(state: s),
+    quadFleetRoute: (s) => QuadFleetScreen(state: s),
+    fleetRetrogradeRoute: (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.retrograde),
+    fleetShapesRoute: (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.shapes),
+    '/games/logical-fleet?mode=lighthouse': (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.lighthouse),
+    fleetGarlandRoute: (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.garland),
+    '/games/logical-fleet?mode=minesweeper': (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.minesweeper),
     // Второй режим «Найди признак» — «Кого не хватает» (MindLab Missing, задача 664b414a).
     '/games/monster-traits?mode=missing': (s) => MonsterMissingScreen(state: s),
     '/games/roll-and-bank': (s) => RollAndBankScreen(state: s),
