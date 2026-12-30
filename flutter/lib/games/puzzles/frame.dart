@@ -151,6 +151,7 @@ class PuzzlePainter extends CustomPainter {
     this.spriteStamps = const {},
     this.slideArt,
     this.sokobanArt,
+    this.sokobanPortrait = false,
   });
 
   final PuzzleFrame frame;
@@ -167,6 +168,7 @@ class PuzzlePainter extends CustomPainter {
   final Map<int, PuzzleSpriteStamp> spriteStamps;
   final SlideArt? slideArt;
   final SokobanArt? sokobanArt;
+  final bool sokobanPortrait;
 
   Color _colour(int i) => surfaceColours[i] ?? engineColour(palette, i) ?? background;
 
@@ -185,8 +187,8 @@ class PuzzlePainter extends CustomPainter {
       return;
     }
     final stone = sprites[PuzzlePiece.sokobanStone];
-    if (sokobanArt case final art? when stone != null) {
-      art.paint(canvas, stone);
+    if (sokobanArt case final art?) {
+      art.paint(canvas, stone, portrait: sokobanPortrait);
       canvas.restore();
       return;
     }
@@ -340,6 +342,7 @@ class PuzzlePainter extends CustomPainter {
       old.numberedTileMode != numberedTileMode ||
       old.numberedTiles?.colors != numberedTiles?.colors ||
       old.slideArt != slideArt || old.sokobanArt != sokobanArt ||
+      old.sokobanPortrait != sokobanPortrait ||
       old.sprites != sprites || old.spriteStamps != spriteStamps ||
       !mapEquals(old.surfaceColours, surfaceColours);
 }

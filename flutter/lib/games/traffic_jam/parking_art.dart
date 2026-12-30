@@ -199,9 +199,9 @@ class ParkingLotPainter extends CustomPainter {
     final arrow = Path()
       ..moveTo(tail, laneCenter - c * .055)
       ..lineTo(tip - c * .23, laneCenter - c * .055)
-      ..lineTo(tip - c * .23, laneCenter - c * .18)
+      ..lineTo(tip - c * .23, laneCenter - c * .23)
       ..lineTo(tip, laneCenter)
-      ..lineTo(tip - c * .23, laneCenter + c * .18)
+      ..lineTo(tip - c * .23, laneCenter + c * .23)
       ..lineTo(tip - c * .23, laneCenter + c * .055)
       ..lineTo(tail, laneCenter + c * .055)
       ..close();
@@ -277,10 +277,15 @@ class ParkingCarPainter extends CustomPainter {
     final wide = horizontal ? size.height : size.width;
     canvas.scale(len / 100, wide / 44);
     final hero = index == 0;
-    final utility = long && index.isOdd;
+    final truck = long && index.isOdd;
+    final bus = long && !truck;
     final tallCab = !hero && (long || index.isEven);
     final body = hero
         ? const Color(0xFFE43E43)
+        : truck
+        ? const Color(0xFFD8A36D)
+        : bus
+        ? const Color(0xFF75BCCA)
         : _paintJobs[(index - 1) % _paintJobs.length];
     const materials = GameColors.auroraDark;
     final shade = Color.lerp(body, materials.stimulusField, .50)!;
@@ -329,12 +334,19 @@ class ParkingCarPainter extends CustomPainter {
     );
 
     final shell = Path()
-      ..moveTo(8, tallCab ? 11 : 13)
+      ..moveTo(
+        8,
+        long
+            ? 10
+            : tallCab
+            ? 11
+            : 13,
+      )
       ..quadraticBezierTo(11, 7, 18, 7)
-      ..lineTo(80, 7)
-      ..quadraticBezierTo(93, 7, 95, 15)
-      ..lineTo(95, 29)
-      ..quadraticBezierTo(93, 37, 80, 37)
+      ..lineTo(bus ? 86 : 80, 7)
+      ..quadraticBezierTo(93, 7, 95, bus ? 12 : 15)
+      ..lineTo(95, bus ? 32 : 29)
+      ..quadraticBezierTo(93, 37, bus ? 86 : 80, 37)
       ..lineTo(18, 37)
       ..quadraticBezierTo(11, 37, 8, tallCab ? 33 : 31)
       ..close();
@@ -385,8 +397,8 @@ class ParkingCarPainter extends CustomPainter {
     paint.style = PaintingStyle.fill;
 
     // Door mirrors, bonnet panel and rear bumper give each car a readable nose.
-    final cabX = utility
-        ? 53.0
+    final cabX = truck
+        ? 65.0
         : tallCab
         ? 30.0
         : 28.0;
@@ -399,45 +411,69 @@ class ParkingCarPainter extends CustomPainter {
     line(14, 11, 80, 11, sheen.withValues(alpha: .84));
     line(14, 33, 81, 33, shade.withValues(alpha: .78));
 
-    if (utility) {
-      round(14, 12, 38, 20, 2, shade);
-      round(16, 13.6, 34, 16.8, 1.3, Color.lerp(body, shade, .43)!);
-      for (final y in [17.0, 21.0, 25.0]) {
-        line(18, y, 48, y, shade);
+    if (truck) {
+      // Raised cargo box and the dark coupler gap separate it from the cab.
+      round(8, 7.6, 56, 28.8, 2.8, shade);
+      round(10, 9.3, 52, 24.8, 2.2, body);
+      round(12.5, 11.2, 47, 21.3, 1.6, Color.lerp(body, sheen, .38)!);
+      for (final x in [19.0, 28.0, 37.0, 46.0, 55.0]) {
+        line(x, 13.5, x, 30, shade.withValues(alpha: .56), 1);
       }
-    } else if (long) {
-      round(13, 12, 25, 20, 2, Color.lerp(body, Colors.white, .26)!);
-      line(15, 16, 34, 16, sheen, 1.2);
-      line(15, 28, 34, 28, shade, 1.2);
-    }
-    final glass = Path()
-      ..moveTo(cabX, 15)
-      ..quadraticBezierTo(cabX + 5, 10, cabX + 10, 11)
-      ..lineTo(nose - 8, 11)
-      ..quadraticBezierTo(nose, 13, nose + 3, 16)
-      ..lineTo(nose + 3, 28)
-      ..quadraticBezierTo(nose, 31, nose - 8, 33)
-      ..lineTo(cabX + 10, 33)
-      ..quadraticBezierTo(cabX + 5, 34, cabX, 29)
-      ..close();
-    canvas.drawPath(
-      glass,
-      paint
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [glassLight, glassMid, materials.stimulusField],
-        ).createShader(Rect.fromLTRB(cabX, 11, nose + 3, 33)),
-    );
-    paint.shader = null;
-    final roofStart = cabX + (tallCab ? 5 : 10);
-    round(roofStart, 15, nose - roofStart - 10, 14, tallCab ? 2.5 : 4, body);
-    line(roofStart + 1, 16, nose - 11, 16, sheen);
-    line(nose - 6, 13.5, nose + .5, 18.5, materials.notesInk, .95);
-    if (hero) {
-      for (final y in [20.2, 23.8]) {
-        line(81, y, 91, y, headlamp, 1.15);
-        line(13, y, 26, y, headlamp, 1.15);
+      round(61.5, 9.5, 4.8, 25, 1.2, rubber);
+      round(68, 14, 13.5, 16, 3, body);
+      round(81, 11, 6, 22, 2, glassMid);
+      line(83, 13, 85, 25, glassLight, 1.2);
+      line(70, 15.5, 79, 15.5, sheen);
+    } else if (bus) {
+      // Continuous coach body, two strips of windows and a full-width windscreen.
+      for (final y in [9.4, 28.2]) {
+        round(13, y, 65, 6.6, 1.6, glassMid);
+        for (final x in [15.0, 26.0, 37.0, 48.0, 59.0, 70.0]) {
+          round(x, y + .8, 8, 4.5, 1, glassLight);
+        }
+      }
+      round(81, 10.2, 8, 23.6, 2.8, glassMid);
+      line(84, 13, 87, 25, glassLight, 1.15);
+      round(28, 17.8, 28, 8.4, 2, sheen);
+      for (final x in [33.0, 39.0, 45.0, 51.0]) {
+        line(x, 19.1, x, 24.7, shade, 1);
+      }
+    } else {
+      final glass = Path()
+        ..moveTo(cabX, 15)
+        ..quadraticBezierTo(cabX + 5, 10, cabX + 10, 11)
+        ..lineTo(nose - 8, 11)
+        ..quadraticBezierTo(nose, 13, nose + 3, 16)
+        ..lineTo(nose + 3, 28)
+        ..quadraticBezierTo(nose, 31, nose - 8, 33)
+        ..lineTo(cabX + 10, 33)
+        ..quadraticBezierTo(cabX + 5, 34, cabX, 29)
+        ..close();
+      canvas.drawPath(
+        glass,
+        paint
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [glassLight, glassMid, materials.stimulusField],
+          ).createShader(Rect.fromLTRB(cabX, 11, nose + 3, 33)),
+      );
+      paint.shader = null;
+      final roofStart = cabX + (tallCab ? 5 : 10);
+      round(roofStart, 15, nose - roofStart - 10, 14, tallCab ? 2.5 : 4, body);
+      line(roofStart + 1, 16, nose - 11, 16, sheen);
+      line(nose - 6, 13.5, nose + .5, 18.5, materials.notesInk, .95);
+      if (hero) {
+        final arrow = Path()
+          ..moveTo(13, 20)
+          ..lineTo(21, 20)
+          ..lineTo(21, 17)
+          ..lineTo(28, 22)
+          ..lineTo(21, 27)
+          ..lineTo(21, 24)
+          ..lineTo(13, 24)
+          ..close();
+        canvas.drawPath(arrow, paint..color = headlamp);
       }
     }
     for (final y in [12.0, 29.0]) {

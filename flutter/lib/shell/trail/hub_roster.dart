@@ -113,6 +113,7 @@ class HubTrailRoster {
   }) {
     final games = <String, TrailSettingsGame>{};
     for (final card in cards) {
+      if (card.standaloneOnly) continue;
       if (!_eligible(card.route, trailRoute) &&
           !(includeRunners &&
               runnerPaths.contains(Uri.parse(card.route).path))) {

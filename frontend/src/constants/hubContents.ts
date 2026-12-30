@@ -49,6 +49,7 @@ export interface HubSubGame {
   descKey: string;
   /** Короткая подпись «чем эта парадигма отличается». Необязательна. */
   typeKey?: string;
+  standaloneOnly?: boolean;
   /**
    * КАРТОЧКА НАБОРА (`src/constants/gameSuites.ts`): под ней несколько парадигм,
    * режим выбирается плашками внутри игры. `route` тогда — вход по умолчанию, но
@@ -269,6 +270,9 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/puzzles?mode=Range', icon: 'eye', nameKey: 'puzzlesRange', descKey: 'puzzlesRangeDesc' },
     { route: '/games/puzzles?mode=Light%20Up', icon: 'bulb', nameKey: 'puzzlesLightUp', descKey: 'puzzlesLightUpDesc' },
     { route: '/games/puzzles?mode=Magnets', icon: 'magnet', nameKey: 'puzzlesMagnets', descKey: 'puzzlesMagnetsDesc' },
+    { route: '/games/sudoku-linked', icon: 'swap-vertical', nameKey: 'sudokuLinked', descKey: 'sudokuLinkedDesc', standaloneOnly: true },
+    { route: '/games/sudoku-hex-flower', icon: 'flower-outline', nameKey: 'sudokuHexFlower', descKey: 'sudokuHexFlowerDesc', standaloneOnly: true },
+    { route: '/games/sudoku-parity-polyomino', icon: 'grid', nameKey: 'sudokuParityPolyomino', descKey: 'sudokuParityPolyominoDesc', standaloneOnly: true },
   ],
 
 

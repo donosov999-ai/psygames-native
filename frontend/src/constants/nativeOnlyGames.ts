@@ -43,6 +43,9 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/roll-and-bank', nameKey: 'rollAndBank', descKey: 'rollAndBankDesc' },
   { route: '/games/hidden-character', nameKey: 'hiddenCharacter', descKey: 'hiddenCharacterDesc' },
   // «Кошки» (раздел «Судоку», PR #10): экран только нативный — без строки здесь профиль её не пропускал (4a5bb886).
+  { route: '/games/sudoku-linked', nameKey: 'sudokuLinked', descKey: 'sudokuLinkedDesc' },
+  { route: '/games/sudoku-hex-flower', nameKey: 'sudokuHexFlower', descKey: 'sudokuHexFlowerDesc' },
+  { route: '/games/sudoku-parity-polyomino', nameKey: 'sudokuParityPolyomino', descKey: 'sudokuParityPolyominoDesc' },
   { route: '/games/cats', nameKey: 'catsTitle', descKey: 'catsDesc' },
   // Раннер «Поиска глазами» (задача 5386c0e8, решение Дениса 30.09.2026: сразу на Flutter).
   { route: '/games/search-runner', nameKey: 'searchRunner', descKey: 'searchRunnerDesc' },

@@ -168,6 +168,8 @@ import '../games/sudoku/modes.dart';
 import '../games/sudoku/towers_rule_example.dart';
 import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
+import '../games/sudoku/championship/puzzle.dart';
+import '../games/sudoku/championship/screen.dart';
 import '../games/mahjong/screen.dart';
 import '../games/matchstick_math/screen.dart';
 import '../games/mine_field/screen.dart';
@@ -614,6 +616,15 @@ class HybridApp extends StatefulWidget {
     '/games/cats': (s) => CatsScreen(state: s, showLevelSetup: true),
     // Развилки раздела — на ОБЩЕМ экране каркаса: карточки уже лежат в
     // `assets/hubs.json`, вторая копия начала бы отставать молча.
+    '/games/sudoku-linked': (s) => ChampionshipSudokuScreen(
+      state: s, variant: ChampionshipVariant.linked,
+    ),
+    '/games/sudoku-hex-flower': (s) => ChampionshipSudokuScreen(
+      state: s, variant: ChampionshipVariant.flower,
+    ),
+    '/games/sudoku-parity-polyomino': (s) => ChampionshipSudokuScreen(
+      state: s, variant: ChampionshipVariant.polyomino,
+    ),
     '/games/sudoku-hub': (s) => HubScreen(
       state: s,
       hubRoute: '/games/sudoku-hub',

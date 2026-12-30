@@ -11,7 +11,8 @@ import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
-import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
+import 'package:psygames_flutter/games/spatial_hub/screen.dart'
+    show spatialDiogenGames;
 import 'package:psygames_flutter/games/spatial_lab/board.dart';
 import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
@@ -105,12 +106,8 @@ void main() {
     tester,
   ) async {
     final state = (await tester.runAsync(_state))!;
-    final hubs =
-        ((jsonDecode(File('assets/hubs.json').readAsStringSync())
-                    as Map)['hubs']
-                as Map)
-            .keys
-            .cast<String>();
+    final catalog = (await tester.runAsync(HubCardRoster.loadCatalog))!;
+    final hubs = (catalog['hubs'] as Map).keys.cast<String>();
     final engine = File(_library).existsSync();
     final libraryBefore = TathamEngine.debugLibraryPath;
     if (engine) TathamEngine.debugLibraryPath = _library;
@@ -135,7 +132,13 @@ void main() {
       TathamEngine.debugLibraryPath = libraryBefore;
     });
     for (final hub in hubs) {
-      final routes = (await tester.runAsync(() => _hubRoutes(state, hub)))!;
+      // The level catalogue also measures standalone games; only the runtime
+      // trail roster decides whether to schedule any of these routes.
+      final routes = {
+        ...(await tester.runAsync(() => _hubRoutes(state, hub)))!,
+        for (final card in HubCardRoster(state, hub).resolve(catalog).cards)
+          if (card.standaloneOnly) card.route,
+      };
       for (final route in routes) {
         if (measured.containsKey(route)) continue;
         if (sideLevels[route] case final last?) {
@@ -144,7 +147,8 @@ void main() {
         }
         final uri = Uri.parse(route);
         final puzzle =
-            uri.path == '/games/puzzles' && !uri.queryParameters.containsKey('variant');
+            uri.path == '/games/puzzles' &&
+            !uri.queryParameters.containsKey('variant');
         if ((puzzle || route == squareGardensRoute) && !engine) {
           unmeasured.add(route);
           continue;

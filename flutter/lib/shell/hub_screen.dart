@@ -194,6 +194,7 @@ class HubCard {
     required this.type,
     this.levelKey,
     this.coverAsset,
+    this.standaloneOnly = false,
   });
 
   factory HubCard.fromJson(Map<String, dynamic> j) => HubCard(
@@ -204,6 +205,7 @@ class HubCard {
     type: j['type'] as String?,
     levelKey: j['levelKey'] as String?,
     coverAsset: j['coverAsset'] as String?,
+    standaloneOnly: j['standaloneOnly'] == true,
   );
 
   final String route;
@@ -223,6 +225,7 @@ class HubCard {
   /// (замер 23.09.2026, см. `_boot`).
   final String? levelKey;
   final String? coverAsset;
+  final bool standaloneOnly;
 
   String get name => nameKey.isEmpty ? route : L.t(nameKey);
   String get desc => descKey.isEmpty ? '' : L.t(descKey);
@@ -631,6 +634,7 @@ class HubCardRoster {
           nameKey: nameKey,
           descKey: (m['описание'] ?? m['descKey'] ?? nameKey) as String,
           type: null,
+          standaloneOnly: byRoute[route]?.standaloneOnly ?? false,
         ),
       );
     }
