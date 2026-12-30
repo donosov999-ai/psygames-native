@@ -2,8 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/pentomino/deshon_course.dart';
-import 'package:psygames_flutter/games/pentomino/deshon_screen.dart';
 import 'package:psygames_flutter/games/pentomino/model.dart';
 import 'package:psygames_flutter/games/pentomino/neptune_course.dart';
 import 'package:psygames_flutter/games/pentomino/pento_paint_course.dart';
@@ -44,30 +42,6 @@ void main() {
       await _start(capture, route, theme);
       return capture;
     }
-
-    testWidgets('Deshon shows a wrong partition and a win at $suffix', (
-      tester,
-    ) async {
-      final capture = await prepare(tester, deshonRoute);
-      final level = deshonCourse.first;
-      for (var y = 0; y < level.puzzle.height; y++) {
-        for (var x = 0; x < level.puzzle.width; x++) {
-          await capture.tap('deshon-cell-$x-$y');
-        }
-      }
-      expect(find.text(L.t('incorrect')), findsOneWidget);
-      await capture.save('pentominous-deshon-$suffix-error');
-      await _start(capture, deshonRoute, theme);
-      final steps = _ordered(
-        level.solution,
-        (a, b) => (a.x - b.x).abs() + (a.y - b.y).abs() == 1,
-      );
-      await _play(
-        capture,
-        steps.map((cell) => 'deshon-cell-${cell.x}-${cell.y}').toList(),
-        'pentominous-deshon-$suffix-win',
-      );
-    });
 
     for (final (slug, route, level) in [
       ('pento-paint', pentoPaintRoute, pentoPaintCourse.first),

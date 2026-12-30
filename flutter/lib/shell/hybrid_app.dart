@@ -103,7 +103,6 @@ import '../games/cake_sort/screen.dart';
 import '../games/hanoi/screen.dart';
 import '../games/card_layout/screen.dart';
 import '../games/pentomino/placement_variants.dart';
-import '../games/pentomino/deshon_screen.dart';
 import '../games/pentomino/pento_paint_screen.dart';
 import '../games/pentomino/planet_rings_screen.dart';
 import '../games/pentomino/garland_screen.dart';
@@ -860,7 +859,6 @@ class HybridApp extends StatefulWidget {
     '/games/hanoi': (s) => HanoiScreen(state: s),
     '/games/card-layout': (s) => CardLayoutScreen(state: s),
     '/games/pentomino': (s) => PentominoScreen(state: s),
-    deshonRoute: (s) => DeshonScreen(state: s),
     pentoPaintRoute: (s) => PentoPaintScreen(state: s),
     for (final mode in PlanetMode.values)
       mode.route: (s) => PlanetRingsScreen(state: s, mode: mode),

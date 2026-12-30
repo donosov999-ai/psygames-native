@@ -1,6 +1,5 @@
 import '../../shell/hub_screen.dart';
 import '../card_layout/model.dart';
-import '../pentomino/deshon_screen.dart';
 import '../pentomino/garland_screen.dart';
 import '../pentomino/model.dart';
 import '../pentomino/pento_paint_screen.dart';
@@ -77,14 +76,6 @@ final placementVariantCards = [
     levelKey: pentoPaintGameId,
     type: null,
   ),
-  const HubCard(
-    route: deshonRoute,
-    icon: 'grid',
-    nameKey: 'wwPentominousDeshon',
-    descKey: 'wwPentominousDeshonRule',
-    levelKey: deshonGameId,
-    type: null,
-  ),
   for (final mode in PlacementVariant.values)
     HubCard(
       route: mode.route,
@@ -120,7 +111,6 @@ final sortingCourseGroups = [
     [
       for (final goal in PlacementGoal.values) _placementRoute(goal),
       for (final mode in PlacementVariant.values) mode.route,
-      deshonRoute,
       pentoPaintRoute,
       for (final mode in PlanetMode.values) mode.route,
       garlandRoute,

@@ -43,10 +43,6 @@ import '../games/submarines/duel_model.dart';
 import '../games/tower_london/board.dart';
 import '../games/tower_london/level_bank.dart';
 import '../games/pentomino/placement_variants.dart';
-import '../games/pentomino/deshon_course.dart';
-import '../games/pentomino/deshon_screen.dart';
-import '../games/pentomino/deshon_view.dart';
-import '../games/pentomino/partition.dart';
 import '../games/pentomino/pento_paint.dart';
 import '../games/pentomino/pento_paint_course.dart';
 import '../games/pentomino/pento_paint_screen.dart';
@@ -181,12 +177,6 @@ Future<HubSetupField?> loadHubSetupField(String path, {SharedState? state}) asyn
       board: (level) => PentoPaintField(
         PentoPaintBoard(pentoPaintCourse[level - 1].puzzle),
       ),
-    );
-  }
-  if (path == deshonRoute) {
-    return (
-      lastLevel: deshonCourse.length,
-      board: (level) => DeshonField(DeshonBoard(deshonCourse[level - 1].puzzle)),
     );
   }
   final placement = PlacementVariant.values.where((mode) => mode.route == path).firstOrNull;

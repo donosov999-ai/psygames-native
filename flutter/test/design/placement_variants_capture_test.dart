@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/pentomino/deshon_screen.dart';
 import 'package:psygames_flutter/games/pentomino/garland_screen.dart';
 import 'package:psygames_flutter/games/pentomino/pento_paint_screen.dart';
 import 'package:psygames_flutter/games/pentomino/placement_variants.dart';
@@ -21,7 +20,6 @@ void main() {
 
   for (final (slug, route) in [
     for (final mode in PlacementVariant.values) (mode.slug, mode.route),
-    ('pentominous-deshon', deshonRoute),
     ('pento-paint', pentoPaintRoute),
     for (final mode in PlanetMode.values) (mode.slug, mode.route),
     ('pentasight-tetrasight', garlandRoute),

@@ -1014,7 +1014,6 @@ class _HubScreenState extends State<HubScreen> {
       '/games/pentomino?mode=blokus' ||
       '/games/pentomino?mode=kissing-polyominoes' ||
       '/games/pentomino?mode=pentasight' ||
-      '/games/pentomino?mode=pentominous-deshon' ||
       '/games/pentomino?mode=pento-paint' ||
       '/games/pentomino?mode=choco-banana-neptune' ||
       '/games/pentomino?mode=pentominous-venus' ||

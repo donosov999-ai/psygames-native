@@ -15,8 +15,6 @@ import '../falling_blocks/screen.dart';
 import '../freecell/model.dart';
 import '../freecell/screen.dart';
 import '../goods_sort/challenges.dart';
-import '../pentomino/deshon_course.dart';
-import '../pentomino/deshon_screen.dart';
 import '../pentomino/garland_course.dart';
 import '../pentomino/garland_screen.dart';
 import '../pentomino/pento_paint_course.dart';
@@ -56,7 +54,6 @@ class SortingHubScreen extends StatelessWidget {
     [
       '/games/pentomino',
       for (final mode in PlacementVariant.values) mode.route,
-      deshonRoute,
       pentoPaintRoute,
       for (final mode in PlanetMode.values) mode.route,
       garlandRoute,
@@ -68,7 +65,6 @@ class SortingHubScreen extends StatelessWidget {
     nativeHomeRoutes: const {'/games/pentomino'},
     setupLevelLimits: {
       for (final mode in PlacementVariant.values) mode.route: mode.levels.length,
-      deshonRoute: deshonCourse.length,
       pentoPaintRoute: pentoPaintCourse.length,
       for (final mode in PlanetMode.values) mode.route: mode.length,
       garlandRoute: garlandCourse.length,
