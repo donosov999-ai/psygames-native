@@ -1,0 +1,11 @@
+4x4||||my:0:-1:r my:1:-1:ul my:2:-1:urd my:4:-1:rl my:5:-1:udl my:6:-1:udl my:7:-1:d my:8:-1:urd||0|5vnty
+4x4||||my:2:-1:ur my:3:-1:ur my:4:-1:dl my:5:-1:rd my:6:-1:u||0|eufj
+4x4||||my:0:-1:udl my:1:-1:u my:5:-1:udl my:7:-1:dl my:8:-1:urd||0|6i1bj
+5x4||||my:0:-1:ul my:3:-1:urd my:4:-1:l my:6:-1:r my:7:-1:ul my:8:-1:rdl||0|gz8ihb
+5x5||||my:2:-1:dl my:4:-1:r my:7:-1:ur my:8:-1:d my:10:-1:urd my:12:-1:udl my:13:-1:ud||0|7sghxqrm
+5x5||||my:2:-1:dl my:9:-1:udl my:11:-1:r my:13:-1:dl my:15:-1:rd||0|84yhpsbl
+6x5||||my:1:-1:ul my:3:-1:ur my:6:-1:ul my:10:-1:ur my:12:-1:d my:14:-1:ur my:18:-1:dl||0|413frh28fi
+6x5||||my:4:-1:l my:5:-1:ul my:6:-1:d my:8:-1:udl my:12:-1:dl my:15:-1:u my:19:-1:u||0|1wnk7r1v2
+6x6||||my:1:-1:d my:4:-1:ur my:6:-1:u my:12:-1:d my:19:-1:rd my:20:-1:r my:21:-1:r||0|2tnw8dte86ig
+6x6||||my:0:-1:r my:3:-1:u my:6:-1:urd my:14:-1:ur my:15:-1:rd my:17:-1:url my:24:-1:rdl||0|7cpyexleix5q
+6x6||||my:4:-1:urd my:5:-1:urd my:7:-1:u my:11:-1:d my:13:-1:rd my:20:-1:r my:23:-1:ul my:24:-1:u||0|1g2zhynvtqkb

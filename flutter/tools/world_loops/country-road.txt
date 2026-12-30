@@ -1,0 +1,11 @@
+4x4|CCAACCAABBAABBAA|||cnt:0:4: cnt:2:2: cnt:8:4:||0|22q35
+4x4|CDDACBBACBBACCAA|||cnt:0:5: cnt:1:2: cnt:3:5: cnt:5:4:||0|9z193
+4x4|CCCDCCCDABBDAAEE|||cnt:0:2: cnt:8:3: cnt:14:2:||0|649fo
+5x4|ABBBBAABBBDACCCDDDCC|||cnt:0:4: cnt:1:3: cnt:10:4: cnt:12:5:||0|j2yhw3
+5x5|CCCDDBCCDDBBAFEFFAFEFFFFE|||cnt:0:2: cnt:5:3: cnt:13:6: cnt:14:3:||0|7qh82oag
+5x5|BBCCCBBAADBFAADBFAEDBFFEE|||cnt:0:2: cnt:2:3: cnt:7:4: cnt:9:3: cnt:11:4:||0|4n3qyusu
+6x5|DEGGGGDEFFGGDEFFBGDCCBBADDBBBA|||cnt:0:4: cnt:2:3: cnt:8:4: cnt:16:3: cnt:23:2:||0|35vzbntoap
+6x5|BCCDFFBCCDFFBAGEFFAAGEFFAAGGGF|||cnt:1:4: cnt:4:5: cnt:13:5: cnt:14:3: cnt:15:2:||0|2xq3unlmit
+6x6|EEGGHAEFFGHAEDDCCADDCCBADDCCBBDDDCCB|||cnt:0:4: cnt:2:3: cnt:4:2: cnt:7:2: cnt:13:4: cnt:15:5: cnt:22:4:||0|5io7yzp05dud
+6x6|FFGGBBFGGAABFGGAABFGGABBEEDCBBEEDCCC|||cnt:0:3: cnt:2:4: cnt:9:5: cnt:24:3: cnt:27:3:||0|46d65djl3rz8
+6x6|DEFFAADEEEAADDEEAADDDBBBDDBBBCCCCCCC|||cnt:0:4: cnt:1:4: cnt:4:4: cnt:29:5:||0|2ckp2pm56yby

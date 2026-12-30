@@ -141,6 +141,8 @@ import '../games/spatial_winds/screen.dart';
 import '../games/spatial_snakes/screen.dart';
 import '../games/spatial_hex_loops/screen.dart';
 import '../games/spatial_loop_editor/screen.dart';
+import '../games/world_loops/catalogue.dart';
+import '../games/world_loops/screen.dart';
 import '../games/spatial_symmetry/screen.dart';
 import '../games/spatial_unique_route/screen.dart';
 import '../games/spatial_span/screen.dart';
@@ -690,6 +692,8 @@ class HybridApp extends StatefulWidget {
     sectionSnakeRoute: (s) =>
         LoopEditorScreen(state: s, mode: LoopEditorMode.sections),
     cityWallRoute: (s) => LoopEditorScreen(state: s, mode: LoopEditorMode.city),
+    for (final mode in worldModes)
+      mode.route: (s) => WorldLoopScreen(state: s, rule: mode),
     robotLoopRoute: (s) =>
         LoopEditorScreen(state: s, mode: LoopEditorMode.robots),
     cubeNumberLoopRoute: (s) =>

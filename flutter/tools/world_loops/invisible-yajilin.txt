@@ -1,0 +1,7 @@
+5x5|||4,9,3|yaj:4:0:d yaj:9:0:l yaj:3:0:l||0|4mb8mp02
+5x5|||20,10,16|yaj:20:1:r yaj:10:0:r yaj:16:0:r||0|5jk9rj4n
+5x5|||21,15|yaj:21:0:u yaj:15:0:u||0|5jjqetna
+5x5|||3,9|yaj:3:0:d yaj:9:0:d||0|4mb8mp02
+6x6|||35,26,1,23,2|yaj:35:0:l yaj:26:0:l yaj:1:0:d yaj:23:0:u yaj:2:0:d||0|19oiu6zksda0
+6x6|||14,28,29,35,20|yaj:14:0:d yaj:28:0:l yaj:29:0:l yaj:35:0:l yaj:20:0:l||0|194wri2ey5jf
+6x6|||26,11,6,5|yaj:26:0:r yaj:11:1:d yaj:6:0:r yaj:5:1:l||0|2j8h2xb9s07a

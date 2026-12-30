@@ -1,0 +1,11 @@
+4x4||||ring:2:0: ring:4:2: ring:6:2: ring:8:1: ring:14:1: ring:15:4:||0|5q36t
+4x4||||ring:0:2: ring:4:3: ring:7:1: ring:9:2: ring:14:1: ring:15:1:||0|5smsf
+4x4||||ring:0:2: ring:4:4: ring:9:1: ring:15:5:||0|84wvz
+5x4||||ring:0:2: ring:4:3: ring:5:4: ring:7:1: ring:18:2: ring:19:2:||0|j3ohhz
+5x5||||ring:2:2: ring:5:2: ring:13:2: ring:14:1: ring:16:6: ring:24:6:||0|do9fq2bx
+5x5||||ring:0:4: ring:2:0: ring:4:1: ring:5:6: ring:18:4: ring:23:4:||0|9l24qeb1
+6x5||||ring:4:4: ring:7:3: ring:8:10: ring:13:3: ring:24:2: ring:27:2:||0|3gpgpo2ec5
+6x5||||ring:5:3: ring:11:1: ring:15:5: ring:18:8: ring:24:3: ring:28:4:||0|3h3sc0041j
+6x6||||ring:5:11: ring:11:6: ring:14:5: ring:27:0: ring:32:4: ring:35:4:||0|8n0qxgucuvz3
+6x6||||ring:7:4: ring:8:3: ring:16:3: ring:20:4: ring:23:4: ring:25:2: ring:29:8: ring:31:0:||0|53l3pjg1bmsb
+6x6||||ring:1:4: ring:5:3: ring:7:10: ring:19:1: ring:26:4: ring:27:2: ring:30:1: ring:35:3:||0|71vyrvbq7uxh

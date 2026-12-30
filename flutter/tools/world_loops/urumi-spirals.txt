@@ -1,0 +1,11 @@
+4x4||||ring:2:3: ring:11:7: ring:15:3:||0|2gh1
+4x4||||ring:3:6: ring:10:8:||0|5dntf
+4x4||||ring:3:6: ring:10:-1:||0|5dntf
+5x4||||ring:0:-1: ring:4:8: ring:5:2:||0|m6tj47
+5x5||||ring:4:3: ring:13:9: ring:14:-1: ring:16:3:||0|aayvrx5v
+5x5||||ring:0:9: ring:5:5: ring:8:2: ring:15:2: ring:22:2:||0|7far9wsf
+6x5||||ring:3:-1: ring:5:3: ring:17:9: ring:23:-1: ring:25:-1: ring:27:-1:||0|4l941k8tc1
+6x5||||ring:3:6: ring:8:3: ring:12:4: ring:17:-1: ring:22:5: ring:25:3:||0|3z26cpee4z
+6x6||||ring:0:9: ring:5:-1: ring:6:8: ring:21:-1: ring:24:3:||0|5b01gsdrbvqn
+6x6||||ring:0:-1: ring:5:-1: ring:17:5: ring:23:-1: ring:28:3: ring:33:9:||0|4m261ig5084r
+6x6||||ring:0:9: ring:5:-1: ring:9:3: ring:21:-1: ring:24:-1: ring:33:2:||0|5azitxr0xnan

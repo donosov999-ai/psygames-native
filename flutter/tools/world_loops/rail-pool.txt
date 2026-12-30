@@ -1,0 +1,11 @@
+4x4|CCCCDDAABBAABBBA|||rail:4:-1:1.2 rail:6:-1:1.2.3 rail:8:-1:1.2.3||0|63zz3
+4x4|DCCCDAACBAAABBBB|||rail:0:-1:3 rail:1:-1:1.2.3 rail:8:-1:1.3||0|5rd13
+4x4|CCBBCABBCAADCCAD|||rail:0:-1:1.2.3 rail:5:-1:1.2 rail:11:-1:1.3||0|9z193
+5x4|DDDDBAAEBBAAEBBCCCCB|||rail:0:-1:3.4 rail:5:-1:2.3 rail:15:-1:1.2.3||0|qhdbhr
+5x5|DDDDDBBBAFBCBAFECBAFECCAA||16,0,11|rail:0:-1:1.2 rail:9:-1:1.2 rail:15:-1:3.4||0|7j2yo5lm
+5x5|DDDDABEDDABEAAABBACCBCCCC||16|rail:4:-1:1.3.4 rail:5:-1:4 rail:6:-1:1||0|7v2oh4q3
+6x5|GGGCDDEECCDDEFCCADEFFBADEBBBAA|||rail:3:-1:1.2.3 rail:6:-1:1.2.3 rail:16:-1:1.2||0|4zhg172b19
+6x5|FCCCEEFCCCBEFACDBEAADDBBAADDBB|||rail:0:-1:1.2.5 rail:1:-1:1.2.5 rail:4:-1:4.5 rail:15:-1:1.3.5||0|2xf8h0fddr
+6x6|GGEEFFGGEEFDGCCCDDAAHCDDAAHBBIAAHBBI|||rail:0:-1:1.3.5 rail:11:-1:1.2 rail:13:-1:3 rail:20:-1:1.3||0|5gkdd5gg4qvx
+6x6|GGGGDHFFFGDHFBCEDDBBCEEDBCCEAABCCEAA|||rail:0:-1:1.2.3 rail:4:-1:1.3 rail:5:-1:1.3 rail:6:-1:1.2.3 rail:28:-1:1.3.5||0|4j3imbhb40il
+6x6|AAAAHHGCAAHHGCCEEEGCCDEFBCCDDFBBBDDF|||rail:4:-1:1.4.5 rail:15:-1:4.5 rail:21:-1:1.4 rail:24:-1:1.2||0|8qvd887706sf

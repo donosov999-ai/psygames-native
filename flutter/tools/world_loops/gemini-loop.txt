@@ -1,0 +1,11 @@
+4x4||||let:0:-1:D let:1:-1:C let:3:-1:A let:4:-1:B let:7:-1:B let:8:-1:B let:10:-1:D||0|3hudj
+4x4||||let:1:-1:C let:3:-1:A let:5:-1:D let:7:-1:D let:10:-1:A let:14:-1:B||0|7wo06
+4x4||||let:1:-1:C let:3:-1:A let:4:-1:B let:5:-1:C let:6:-1:C||0|shr
+5x4||||let:3:-1:D let:4:-1:A let:5:-1:B let:11:-1:C let:12:-1:B let:13:-1:A let:17:-1:D let:18:-1:E||0|bbpvxb
+5x5||||let:3:-1:A let:4:-1:B let:5:-1:A let:7:-1:C let:13:-1:C let:16:-1:D let:17:-1:B||0|28od2ago
+5x5||||let:2:-1:B let:5:-1:E let:8:-1:F let:9:-1:C let:10:-1:D let:11:-1:F let:12:-1:C let:13:-1:D let:17:-1:A||0|3ey9avy
+6x5||||let:1:-1:B let:2:-1:E let:8:-1:C let:9:-1:B let:10:-1:D let:19:-1:B let:22:-1:A let:23:-1:C let:26:-1:A let:28:-1:E||0|3efre2erm6
+6x5||||let:1:-1:B let:2:-1:B let:5:-1:A let:6:-1:C let:11:-1:E let:13:-1:D let:15:-1:A let:19:-1:F let:22:-1:E let:26:-1:E||0|gx2dbhj4v
+6x6||||let:1:-1:B let:7:-1:E let:9:-1:A let:12:-1:A let:15:-1:C let:17:-1:D let:21:-1:B let:26:-1:D let:29:-1:E let:31:-1:E let:32:-1:C||0|26c2dzljrfvq
+6x6||||let:2:-1:C let:8:-1:E let:10:-1:B let:11:-1:A let:13:-1:C let:15:-1:B let:19:-1:F let:22:-1:F let:27:-1:C let:29:-1:F let:30:-1:E let:32:-1:D||0|1ayeb0ar4v4s
+6x6||||let:4:-1:D let:5:-1:A let:6:-1:F let:8:-1:F let:13:-1:E let:17:-1:F let:21:-1:D let:25:-1:C let:28:-1:F let:31:-1:B let:34:-1:E let:35:-1:B||0|73ekllac6cd9

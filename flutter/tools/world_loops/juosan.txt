@@ -1,0 +1,9 @@
+4x4|AAAABBAABCCDCCCD|||cnt:0:6: cnt:4:3: cnt:9:4: cnt:11:2:|1.1.1.1.2.2.1.1.2.1.2.2.1.1.1.2|0|0
+4x4|AABBABBBACCCADDC|||cnt:0:5: cnt:2:5: cnt:9:2:|2.2.1.1.2.1.1.1.2.1.2.2.2.2.1.1|0|0
+4x4|ABBCABBCDDDCDDDC|||cnt:1:4: cnt:3:3: cnt:8:5:|1.2.2.1.1.2.2.1.2.1.1.2.1.1.1.1|0|0
+5x4|AABBCDDBBCDDEECDEEEE|||cnt:0:1: cnt:2:4: cnt:5:4: cnt:12:6:|2.1.2.2.1.2.1.2.2.1.2.2.1.1.2.2.1.1.1.1|0|0
+5x5|AAABBCADBBCADDDEEFFDEEEED|||cnt:0:4: cnt:3:4: cnt:5:2: cnt:7:5: cnt:15:5: cnt:17:2:|1.1.1.1.1.2.1.2.1.1.2.2.1.2.2.1.1.1.1.2.1.1.2.1.2|0|0
+5x5|ABBCDAEBCDFEBGGFEEGHFEGGH|||cnt:0:2: cnt:1:4: cnt:3:1: cnt:4:2: cnt:10:3: cnt:13:4: cnt:19:1:|1.2.2.1.1.1.1.2.2.1.2.1.2.1.2.2.2.1.2.2.2.1.2.2.1|0|0
+5x5|AAABCDDBBCDEEEEDFFGGDFFGG|||cnt:0:3: cnt:3:3: cnt:4:2: cnt:5:4: cnt:11:3: cnt:16:4: cnt:18:4:|1.1.1.2.1.1.1.2.2.1.2.2.1.2.2.1.2.2.1.1.1.2.2.1.1|0|0
+6x5|ABBCCDAACCDDAEFFDDAEEFFGAEEFFG|||cnt:0:6: cnt:1:2: cnt:3:4: cnt:5:4: cnt:13:3: cnt:14:6: cnt:23:2:|2.1.1.1.1.2.2.2.1.1.2.2.2.1.2.2.1.2.2.2.1.2.2.1.2.2.1.2.2.1|0|0
+6x5|AABBCCAAABBCDDEBBCDDEFFCEEEFFC|||cnt:0:5: cnt:2:6: cnt:4:4: cnt:12:2: cnt:14:4: cnt:21:4:|1.1.2.2.1.2.1.1.1.2.2.1.2.2.1.2.2.1.1.1.2.1.1.2.1.1.1.1.1.1|0|0
