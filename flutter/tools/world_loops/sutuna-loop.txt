@@ -1,0 +1,11 @@
+4x4||||chr:5:-1:E chr:2:-1:B chr:3:-1:E chr:11:-1:D chr:14:-1:A chr:9:-1:C chr:13:-1:A chr:12:-1:D chr:4:-1:A|EBE DAC ADA|0|9r4wl
+4x4||||chr:4:-1:C chr:1:-1:E chr:3:-1:B chr:7:-1:A chr:5:-1:E chr:9:-1:A chr:10:-1:A chr:15:-1:E chr:14:-1:C|CEB AEA AEC|0|5rd13
+4x4||||chr:3:-1:C chr:11:-1:A chr:15:-1:D chr:14:-1:C chr:13:-1:D chr:8:-1:D chr:10:-1:B chr:5:-1:E chr:0:-1:A|CAD CDD BEA|0|63zz3
+5x4||||chr:0:-1:B chr:2:-1:A chr:3:-1:D chr:9:-1:E chr:8:-1:B chr:7:-1:E chr:11:-1:E chr:13:-1:B chr:14:-1:B chr:18:-1:B chr:16:-1:D chr:15:-1:D|BAD EBE EBB BDD|0|izoijz
+5x5|||20,0,5|chr:22:-1:C chr:16:-1:C chr:15:-1:C chr:10:-1:E chr:6:-1:C chr:2:-1:A chr:12:-1:E chr:17:-1:A chr:13:-1:C chr:3:-1:A chr:9:-1:B chr:19:-1:B|CCC ECA EAC ABB|0|8awlwaa2
+5x5|||20,2,11|chr:8:-1:C chr:3:-1:D chr:9:-1:C chr:14:-1:B chr:19:-1:E chr:23:-1:C chr:22:-1:C chr:16:-1:D chr:15:-1:E chr:5:-1:D chr:0:-1:D chr:6:-1:E chr:7:-1:B chr:17:-1:C chr:13:-1:A|CDC BEC CDE DDE BCA|0|8aw01o2x
+6x5|||9,5|chr:26:-1:D chr:25:-1:A chr:24:-1:C chr:12:-1:A chr:6:-1:D chr:1:-1:D chr:13:-1:E chr:20:-1:A chr:8:-1:B chr:3:-1:E chr:10:-1:A chr:17:-1:E chr:15:-1:B chr:21:-1:A chr:23:-1:C|DAC ADD EAB EAE BAC|0|2vnim1gjyl
+6x5||||chr:7:-1:A chr:13:-1:B chr:8:-1:E chr:3:-1:E chr:4:-1:E chr:11:-1:B chr:23:-1:C chr:28:-1:E chr:22:-1:E chr:16:-1:E chr:10:-1:A chr:15:-1:D chr:21:-1:B chr:26:-1:C chr:20:-1:B|ABE EEB CEE EAD BCB|0|5j98fjf2fx
+6x6|||21,35,29,25|chr:14:-1:E chr:13:-1:E chr:6:-1:D chr:0:-1:A chr:7:-1:E chr:2:-1:A chr:9:-1:A chr:16:-1:B chr:4:-1:B chr:11:-1:A chr:17:-1:B chr:22:-1:D chr:28:-1:A chr:33:-1:D chr:26:-1:C|EED AEA ABB ABD ADC|0|408n9roil4k5
+6x6|||2,8|chr:0:-1:B chr:1:-1:E chr:7:-1:D chr:13:-1:A chr:25:-1:C chr:27:-1:B chr:20:-1:E chr:15:-1:C chr:9:-1:E chr:4:-1:C chr:5:-1:B chr:10:-1:E chr:16:-1:E chr:23:-1:A chr:22:-1:E|BED ACB ECE CBE EAE|0|4kpz8o9eo8bd
+6x6|||35,20|chr:24:-1:D chr:19:-1:A chr:12:-1:B chr:0:-1:E chr:2:-1:B chr:4:-1:D chr:11:-1:A chr:17:-1:A chr:10:-1:E chr:9:-1:B chr:8:-1:D chr:7:-1:E chr:13:-1:C chr:14:-1:D chr:21:-1:E|DAB EBD AAE BDE CDE|0|41il6snybx0f

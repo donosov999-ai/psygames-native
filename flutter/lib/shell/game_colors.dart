@@ -34,6 +34,23 @@ abstract final class MagicPuzzlePalette {
       Color.lerp(roles.onCell, gem(kind), .68)!;
 }
 
+/// «Чемпионатные петли»: белый и чёрный знак — условие задачи, а не тема,
+/// поэтому жемчужины одинаковы в светлой и тёмной «Авроре».
+abstract final class WorldLoopPalette {
+  static const pearlLight = Color(0xFFF7F4EA);
+  static const pearlDark = Color(0xFF20262C);
+  static const pearlRimOnLight = Color(0xFF3A444D);
+  static const pearlRimOnDark = Color(0xFFC9D3DA);
+  static const ice = Color(0xFF6DB9E8);
+  static const fire = Color(0xFFE4793A);
+  static const water = Color(0xFF3E86C9);
+  static const energy = Color(0xFFD9A92B);
+  static const miasma = Color(0xFF7F9E3C);
+  static const dawn = Color(0xFFE08AA0);
+  static const metal = Color(0xFF8494A3);
+  static const violet = Color(0xFF9478C8);
+}
+
 /// Wood, block pieces and the contrasting clearing guide.
 abstract final class BlockMaterialPalette {
   static const classicPieces = [

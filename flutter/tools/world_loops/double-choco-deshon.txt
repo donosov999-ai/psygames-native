@@ -1,0 +1,7 @@
+4x4||0,1,5,4,3,8,12,14||edge:0:4:d edge:1:7:l edge:1:4:r edge:2:1:r edge:3:2:u edge:3:1:d||0|2cltp
+4x4||0,4,10,14,13,12,8,11||edge:0:6:d edge:0:4:r edge:1:1:l edge:1:3:r edge:2:4:d edge:2:1:r edge:3:4:u size:4:2: size:12:4:||0|7o50z
+4x4||0,4,8,1,2,5,13,15||edge:0:4:u edge:1:1:d edge:2:3:r edge:2:6:u edge:2:1:d size:3:3: edge:3:2:r||0|2sc6
+5x4||0,5,6,10,1,3,11,19,15,16||size:0:4: edge:0:6:u edge:0:1:r edge:2:1:u edge:2:2:r edge:3:2:u edge:3:1:r size:11:1:||0|i2klbu
+6x4||7,8,9,13,10,16,22,5,14,21,17,19||edge:0:1:d edge:1:2:r edge:2:5:u edge:2:2:d edge:3:2:d edge:3:2:r edge:3:1:l size:4:3: size:21:1:||0|3aztrd9p
+6x4||1,2,8,3,9,10,4,11,12,20,17,19||edge:1:1:l edge:2:1:u edge:2:2:d edge:4:8:u size:19:1:||0|3b8v6f61
+6x6||0,6,1,8,3,4,10,9,5,11,17,23,14,20,19,24,34,35||edge:0:4:l edge:1:1:u edge:1:5:r edge:2:2:l edge:2:1:u edge:3:2:l edge:4:8:u size:27:4:||0|cme7bldz85k

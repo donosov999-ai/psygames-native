@@ -1,0 +1,11 @@
+4x4||||unb:5:3: unb:7:5: unb:12:5: unb:14:-1: unb:15:-1:||0|5yzp4
+4x4||||unb:3:-1: bal:4:4: bal:5:2: unb:7:3: bal:8:-1: bal:10:-1: bal:14:-1: unb:15:-1:||0|9qvfg
+4x4||||unb:0:-1: bal:4:2: bal:5:2: bal:6:-1: unb:7:3: bal:9:2: unb:10:-1: bal:14:-1: unb:15:4:||0|7vpat
+5x4||||bal:2:2: unb:7:3: unb:9:-1: unb:16:4: bal:17:4:||0|jgypbo
+5x5||||unb:2:3: unb:5:-1: bal:11:2: bal:17:2: bal:19:-1: bal:20:4: unb:22:-1: unb:24:-1:||0|cybvncqf
+5x5||||unb:5:5: bal:14:2: bal:16:-1: bal:17:2: bal:18:2: unb:19:-1: unb:20:5:||0|2kic9l10
+6x5||||unb:11:-1: bal:13:2: unb:14:-1: bal:15:2: bal:16:2: bal:20:2: unb:21:-1: bal:22:2: unb:23:3: bal:27:2:||0|2du68qnn28
+6x5||||bal:1:-1: unb:4:3: unb:12:3: unb:13:-1: unb:16:-1: unb:22:3: unb:25:3: bal:27:-1:||0|2mffya36n1
+6x6||||bal:1:-1: unb:9:-1: unb:12:3: bal:13:2: bal:15:-1: bal:16:-1: unb:22:3: bal:26:2: unb:29:-1: unb:31:3: unb:34:3:||0|82fo060nd2v5
+6x6||||unb:1:3: unb:7:4: bal:8:-1: bal:9:2: bal:14:2: bal:15:-1: unb:21:3: unb:25:-1: unb:35:5:||0|5008n3w3jauf
+6x6||||bal:1:-1: bal:15:2: unb:19:3: bal:21:4: unb:24:-1: unb:26:-1: bal:27:-1: unb:28:-1: bal:29:2: unb:30:5:||0|72apli190giq

@@ -1,0 +1,944 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import 'cells.dart';
+import 'mode.dart';
+import 'model.dart';
+import 'paths.dart';
+import 'regions.dart';
+import 'rules.dart';
+import 'trail_field.dart';
+import 'trails.dart';
+
+/// Знаки «Шёпота петли»: буквы доски рисуются фигурами, языка у них нет.
+const loopSigns = [
+  Icons.circle,
+  Icons.square_rounded,
+  Icons.change_history_rounded,
+  Icons.star_rounded,
+  Icons.favorite_rounded,
+];
+IconData loopSign(String letter) => loopSigns['ABCDE'.indexOf(letter)];
+
+/// Одно и то же поле у партии, превью и разбора.
+class LoopField extends StatelessWidget {
+  const LoopField({
+    super.key,
+    required this.rule,
+    required this.board,
+    required this.play,
+    this.marks = const {},
+    this.broken = const {},
+    this.badCells = const {},
+    this.picked,
+    this.won = false,
+    this.cue,
+    this.onDrag,
+    this.onDragEnd,
+    this.onMark,
+  });
+
+  final WorldMode rule;
+  final LoopBoard board;
+  final WorldState play;
+
+  /// Пометки игрока «сюда линия не идёт».
+  final Set<int> marks;
+
+  /// Номера подсказок, которым готовая петля противоречит.
+  final Set<int> broken;
+
+  /// Клетки, которые нарушают саму механику.
+  final Set<int> badCells;
+
+  /// Выбранная клетка в режимах с числами.
+  final int? picked;
+  final bool won;
+
+  /// Следующий ход, на который показывает разбор.
+  final WorldState? cue;
+  final void Function(int from, int to)? onDrag;
+  final VoidCallback? onDragEnd;
+  final ValueChanged<int>? onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = rule;
+    if (mode is! TrailRule) return _grid(context);
+    return TrailField(
+      rule: mode,
+      board: board,
+      play: play,
+      broken: broken,
+      badCells: badCells,
+      won: won,
+      cue: cue,
+      onDrag: onDrag,
+      onDragEnd: onDragEnd,
+      onMark: onMark,
+    );
+  }
+
+  Widget _grid(BuildContext context) => AspectRatio(
+    aspectRatio: board.grid.w / board.grid.h,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final unit = box.maxWidth / board.grid.w;
+        final paint = CustomPaint(
+          size: box.biggest,
+          painter: _LoopPainter(
+            rule: rule,
+            board: board,
+            play: play,
+            badCells: badCells,
+            picked: picked,
+            marks: marks,
+            broken: broken,
+            won: won,
+            cue: cue,
+            colors: GamePlaySurface.boardOf(context),
+            dark: Theme.of(context).brightness == Brightness.dark,
+          ),
+        );
+        if (onDrag == null) return paint;
+        return _LoopTouch(
+          grid: board.grid,
+          unit: unit,
+          onDrag: onDrag!,
+          onDragEnd: onDragEnd!,
+          onMark: onMark!,
+          child: paint,
+        );
+      },
+    ),
+  );
+}
+
+/// Палец ведёт линию от узла к узлу; быстрый жест не теряет клетки.
+class _LoopTouch extends StatefulWidget {
+  const _LoopTouch({
+    required this.grid,
+    required this.unit,
+    required this.onDrag,
+    required this.onDragEnd,
+    required this.onMark,
+    required this.child,
+  });
+  final LoopGrid grid;
+  final double unit;
+  final void Function(int from, int to) onDrag;
+  final VoidCallback onDragEnd;
+  final ValueChanged<int> onMark;
+  final Widget child;
+
+  @override
+  State<_LoopTouch> createState() => _LoopTouchState();
+}
+
+class _LoopTouchState extends State<_LoopTouch> {
+  int? _at;
+
+  int _cell(Offset p) {
+    final x = (p.dx / widget.unit).floor().clamp(0, widget.grid.w - 1);
+    final y = (p.dy / widget.unit).floor().clamp(0, widget.grid.h - 1);
+    return y * widget.grid.w + x;
+  }
+
+  void _move(Offset p) {
+    final to = _cell(p);
+    var from = _at;
+    if (from == null || to == from) return;
+    // Клетка засчитана, когда палец вошёл в неё глубже края: дрожь на
+    // границе не рисует и не стирает участок.
+    final centre = Offset(
+      (to % widget.grid.w + .5) * widget.unit,
+      (to ~/ widget.grid.w + .5) * widget.unit,
+    );
+    if ((p - centre).distance > widget.unit * .46) return;
+    final w = widget.grid.w;
+    while (from != to) {
+      final dx = to % w - from! % w, dy = to ~/ w - from ~/ w;
+      final next = dx.abs() >= dy.abs() ? from + dx.sign : from + dy.sign * w;
+      widget.onDrag(from, next);
+      from = next;
+    }
+    _at = to;
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const ValueKey('world-loop-touch'),
+    behavior: HitTestBehavior.opaque,
+    onTapUp: (d) => widget.onMark(_cell(d.localPosition)),
+    onPanDown: (d) => _at = _cell(d.localPosition),
+    onPanUpdate: (d) => _move(d.localPosition),
+    onPanEnd: (_) {
+      _at = null;
+      widget.onDragEnd();
+    },
+    onPanCancel: () => _at = null,
+    child: widget.child,
+  );
+}
+
+class _LoopPainter extends CustomPainter {
+  _LoopPainter({
+    required this.rule,
+    required this.board,
+    required this.play,
+    required this.badCells,
+    required this.picked,
+    required this.marks,
+    required this.broken,
+    required this.won,
+    required this.cue,
+    required this.colors,
+    required this.dark,
+  });
+
+  final WorldMode rule;
+  final LoopBoard board;
+  final WorldState play;
+  final Set<int> marks, broken, badCells;
+  final int? picked;
+  final bool won, dark;
+  final WorldState? cue;
+  final GameColors colors;
+
+  LoopGrid get g => board.grid;
+  int get edges => play.edges;
+  WorldInk get ink => rule.ink;
+  late double _u;
+  late Canvas _c;
+
+  Offset _node(int i) => Offset((i % g.w + .5) * _u, (i ~/ g.w + .5) * _u);
+  Rect _tile(int i) => Rect.fromLTWH(i % g.w * _u, i ~/ g.w * _u, _u, _u);
+
+  Offset _face(int f) => _node(faceNode(g, f)) + Offset(_u / 2, _u / 2);
+
+  (Color, IconData)? get _terrain => switch (rule) {
+    LoopRule.iceWalk => (WorldLoopPalette.ice, Icons.ac_unit_rounded),
+    LoopRule.fireWalk => (
+      WorldLoopPalette.fire,
+      Icons.local_fire_department_rounded,
+    ),
+    LoopRule.waterWalk => (WorldLoopPalette.water, Icons.water_rounded),
+    LoopRule.energyWalk => (WorldLoopPalette.energy, Icons.bolt_rounded),
+    LoopRule.miasmaWalk => (
+      WorldLoopPalette.miasma,
+      Icons.bubble_chart_rounded,
+    ),
+    LoopRule.morningWalk => (WorldLoopPalette.dawn, Icons.wb_twilight_rounded),
+    LoopRule.roboticWalk => (WorldLoopPalette.metal, Icons.settings_rounded),
+    LoopRule.matrixWalk => (WorldLoopPalette.violet, Icons.grid_view_rounded),
+    LoopRule.adjacentWalk => (WorldLoopPalette.violet, Icons.terrain_rounded),
+    _ => null,
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    _c = canvas;
+    _u = size.width / g.w;
+    rule.dots ? _dots() : _tiles();
+    if (ink == WorldInk.regions) {
+      _walls();
+    } else {
+      _regions();
+    }
+    if (rule == CellRule.quadPentopia) _split();
+    if (ink == WorldInk.line) {
+      _line();
+    } else {
+      _cells();
+    }
+    for (final (i, clue) in board.clues.indexed) {
+      _clue(clue, broken.contains(i));
+    }
+    if (rule.dots) _points();
+    for (final cell in marks) {
+      final c = _node(cell), r = _u * .13;
+      final p = Paint()
+        ..color = colors.notesInk
+        ..strokeWidth = math.max(1.6, _u * .045)
+        ..strokeCap = StrokeCap.round;
+      canvas
+        ..drawLine(c + Offset(-r, -r), c + Offset(r, r), p)
+        ..drawLine(c + Offset(r, -r), c + Offset(-r, r), p);
+    }
+  }
+
+  void _tiles() {
+    final gap = math.max(1.0, _u * .025);
+    final mode = rule;
+    final trace = won && mode is LoopRule && mode.shades
+        ? mode.traces(board, edges).firstOrNull
+        : null;
+    final joined = ink == WorldInk.regions ? g.masks(edges) : null;
+    for (var i = 0; i < g.size; i++) {
+      final rect = RRect.fromRectAndRadius(
+        _tile(i).deflate(gap),
+        Radius.circular(_u * .12),
+      );
+      var fill = colors.cell;
+      if (board.shaded.contains(i)) {
+        fill = switch (_terrain) {
+          (final tint, _) => Color.lerp(colors.cell, tint, dark ? .42 : .38)!,
+          _ => Color.lerp(colors.cell, colors.boardLineStrong, .45)!,
+        };
+      }
+      if (board.blocked.contains(i)) {
+        fill = Color.lerp(
+          colors.cell,
+          colors.boardLineStrong,
+          dark ? .5 : .62,
+        )!;
+      } else if (trace != null && !trace.visits(i)) {
+        fill = colors.boardLineStrong;
+      }
+      final bad = badCells.contains(i);
+      final cued = cue != null && _changed(i);
+      _c.drawRRect(rect, Paint()..color = fill);
+      _c.drawRRect(
+        rect,
+        Paint()
+          ..color = bad
+              ? colors.wrong
+              : cued
+              ? colors.hint
+              : picked == i
+              ? colors.selected
+              : colors.boardLine
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = bad || cued || picked == i ? 3 : 1,
+      );
+      if (board.shaded.contains(i)) {
+        if (_terrain case (final tint, final icon)) {
+          _icon(
+            icon,
+            _tile(i).topLeft + Offset(_u * .24, _u * .24),
+            _u * .27,
+            Color.lerp(tint, colors.onCell, dark ? .25 : .35)!,
+          );
+        }
+      }
+    }
+  }
+
+  bool _changed(int i) => ink == WorldInk.line
+      ? false
+      : ink == WorldInk.regions
+      ? g.masks(cue!.edges)[i] != g.masks(edges)[i]
+      : cue!.cells[i] != play.cells[i];
+
+  /// Стены между областями игрока: соединённые клетки сливаются.
+  void _walls() {
+    final wall = Paint()
+      ..color = Color.lerp(colors.boardLineStrong, colors.onCell, .55)!
+      ..strokeWidth = math.max(2, _u * .055)
+      ..strokeCap = StrokeCap.round;
+    final owner = List.filled(g.size, 0);
+    for (final (i, r) in regionList(g, edges).indexed) {
+      for (final c in r) {
+        owner[c] = i;
+      }
+    }
+    final mask = g.masks(edges);
+    for (var i = 0; i < g.size; i++) {
+      final r = _tile(i);
+      for (final (side, a, b) in [
+        (loopRight, r.topRight, r.bottomRight),
+        (loopDown, r.bottomLeft, r.bottomRight),
+        (loopLeft, r.topLeft, r.bottomLeft),
+        (loopUp, r.topLeft, r.topRight),
+      ]) {
+        final n = g.step(i, side);
+        final loose = mask[i] == 0 && (n < 0 || mask[n] == 0);
+        if (!loose && (n < 0 || owner[n] != owner[i])) _c.drawLine(a, b, wall);
+      }
+    }
+  }
+
+  /// Разрез между четырьмя полями.
+  void _split() {
+    final line = Paint()
+      ..color = colors.onCell
+      ..strokeWidth = math.max(3, _u * .1);
+    final x = g.w / 2 * _u, y = g.h / 2 * _u;
+    _c
+      ..drawLine(Offset(x, 0), Offset(x, g.h * _u), line)
+      ..drawLine(Offset(0, y), Offset(g.w * _u, y), line);
+  }
+
+  void _cells() {
+    if (play.cells.isEmpty) return;
+    final stroke = Paint()
+      ..color = won ? colors.correct : colors.link
+      ..strokeWidth = _u * .13
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < g.size; i++) {
+      final v = play.cells[i];
+      if (v == 0) continue;
+      final p = _node(i), r = _tile(i);
+      switch (ink) {
+        case WorldInk.numbers:
+          final fixed = board.clues.any((c) => c.kind == 'giv' && c.at == i);
+          _text(
+            '$v',
+            p,
+            _u * (v > 9 ? .4 : .46),
+            badCells.contains(i)
+                ? colors.wrong
+                : won
+                ? colors.correct
+                : fixed
+                ? colors.onCell
+                : colors.link,
+          );
+        case WorldInk.dashes:
+          final d = v == 1 ? Offset(_u * .32, 0) : Offset(0, _u * .32);
+          _c.drawLine(p - d, p + d, stroke);
+        case WorldInk.slashes:
+          v == 1
+              ? _c.drawLine(r.topRight, r.bottomLeft, stroke)
+              : _c.drawLine(r.topLeft, r.bottomRight, stroke);
+        default:
+          break;
+      }
+    }
+  }
+
+  void _dots() {
+    final area = Rect.fromLTRB(
+      _u / 2,
+      _u / 2,
+      (g.w - .5) * _u,
+      (g.h - .5) * _u,
+    );
+    _c.drawRRect(
+      RRect.fromRectAndRadius(area.inflate(_u * .3), Radius.circular(_u * .2)),
+      Paint()..color = colors.cell,
+    );
+    final thin = Paint()
+      ..color = colors.boardLine
+      ..strokeWidth = 1;
+    for (var e = 0; e < g.edgeCount; e++) {
+      final (a, b) = g.ends(e);
+      _c.drawLine(_node(a), _node(b), thin);
+    }
+  }
+
+  void _points() {
+    final mask = g.masks(edges);
+    for (var i = 0; i < g.size; i++) {
+      _c.drawCircle(
+        _node(i),
+        _u * (mask[i] == 0 ? .055 : .07),
+        Paint()..color = colors.onCell,
+      );
+    }
+  }
+
+  void _regions() {
+    if (board.regions.isEmpty) return;
+    final dotted = {
+      for (final c in board.clues)
+        if (c.kind == 'eq') board.regions[c.at],
+    };
+    final wall = Paint()
+      ..color = Color.lerp(colors.boardLineStrong, colors.onCell, .55)!
+      ..strokeWidth = math.max(2, _u * .055)
+      ..strokeCap = StrokeCap.round;
+    void border(Offset a, Offset b, bool dots) {
+      if (!dots) {
+        _c.drawLine(a, b, wall);
+        return;
+      }
+      for (var k = 0; k < 4; k++) {
+        _c.drawLine(
+          Offset.lerp(a, b, k / 4 + .04)!,
+          Offset.lerp(a, b, k / 4 + .15)!,
+          wall,
+        );
+      }
+    }
+
+    for (var i = 0; i < g.size; i++) {
+      final mine = board.regions[i];
+      final r = _tile(i);
+      for (final (side, a, b) in [
+        (loopRight, r.topRight, r.bottomRight),
+        (loopDown, r.bottomLeft, r.bottomRight),
+        (loopLeft, r.topLeft, r.bottomLeft),
+        (loopUp, r.topLeft, r.topRight),
+      ]) {
+        final next = g.step(i, side);
+        final other = next < 0 ? '.' : board.regions[next];
+        if (mine == other || mine == '.') continue;
+        // Общую стену рисует левая или верхняя клетка.
+        if (other != '.' && (side == loopLeft || side == loopUp)) continue;
+        border(a, b, dotted.contains(mine) && !_solid(other));
+      }
+    }
+  }
+
+  bool _solid(String region) =>
+      region != '.' &&
+      !board.clues.any((c) => c.kind == 'eq' && board.regions[c.at] == region);
+
+  void _line() {
+    final tone = won
+        ? colors.correct
+        : (broken.isEmpty ? colors.link : colors.wrong);
+    final width = _u * (rule.dots ? .11 : .17);
+    final ink = Paint()
+      ..color = tone
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    for (
+      var rest = (cue?.edges ?? edges) & ~edges;
+      rest != 0;
+      rest &= rest - 1
+    ) {
+      final (a, b) = g.ends((rest & -rest).bitLength - 1);
+      _c.drawLine(
+        _node(a),
+        _node(b),
+        Paint()
+          ..color = colors.hint.withValues(alpha: .55)
+          ..strokeWidth = width * 2
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    final mask = g.masks(edges);
+    // Огонь: два поворота в одной клетке видны как две дуги, а не как крест.
+    final bends = rule == LoopRule.fireWalk;
+    final arcs = bends
+        ? LoopRule.fireWalk.traces(board, edges).firstOrNull
+        : null;
+    for (var rest = edges; rest != 0; rest &= rest - 1) {
+      final (a, b) = g.ends((rest & -rest).bitLength - 1);
+      final from = _node(a), to = _node(b);
+      final bendA = bends && mask[a] == 15, bendB = bends && mask[b] == 15;
+      _c.drawLine(
+        bendA ? Offset.lerp(from, to, .28)! : from,
+        bendB ? Offset.lerp(from, to, .72)! : to,
+        ink,
+      );
+    }
+    if (!bends) return;
+    for (var i = 0; i < g.size; i++) {
+      if (mask[i] != 15) continue;
+      var pairs = const [(loopUp, loopRight), (loopDown, loopLeft)];
+      if (arcs != null) {
+        final at = arcs.order.indexOf(i);
+        final came = loopOpposite(
+          arcs.out[(at + arcs.length - 1) % arcs.length],
+        );
+        final went = arcs.out[at];
+        pairs = [(came, went), (15 ^ came ^ went, 0)];
+        final rest = 15 ^ came ^ went;
+        final low = rest & -rest;
+        pairs = [(came, went), (low, rest ^ low)];
+      }
+      for (final (p, q) in pairs) {
+        final c = _node(i);
+        Offset side(int s) => switch (s) {
+          loopUp => Offset(0, -_u * .28),
+          loopRight => Offset(_u * .28, 0),
+          loopDown => Offset(0, _u * .28),
+          _ => Offset(-_u * .28, 0),
+        };
+        final from = c + side(p), to = c + side(q);
+        final mid = c + (side(p) + side(q)) * .3;
+        _c.drawPath(
+          Path()
+            ..moveTo(from.dx, from.dy)
+            ..quadraticBezierTo(mid.dx, mid.dy, to.dx, to.dy),
+          ink,
+        );
+      }
+    }
+  }
+
+  void _clue(LoopClue c, bool bad) {
+    if (_ownClue(c, bad)) return;
+    final ink = bad ? colors.wrong : colors.onCell;
+    switch (c.kind) {
+      case 'in' || 'out' || 'any':
+        _stone(c.at, c.kind, bad);
+        if (c.n >= 0) {
+          _arrowNumber(
+            _node(c.at),
+            c.n,
+            c.text,
+            bad
+                ? colors.wrong
+                : c.kind == 'out'
+                ? WorldLoopPalette.pearlLight
+                : c.kind == 'in'
+                ? WorldLoopPalette.pearlDark
+                : colors.onCell,
+          );
+        }
+      case 'yaj':
+        _arrowNumber(_node(c.at), c.n, c.text, ink);
+      case 'bal' || 'unb':
+        _pearl(_node(c.at), c.kind == 'bal', .27, bad, c.n < 0 ? '' : '${c.n}');
+      case 'ger':
+        _disc(_node(c.at), '${c.n}', bad);
+      case 'mw' || 'mb':
+        _pearl(_node(c.at), c.kind == 'mw', .29, bad, '');
+      case 'w' || 'b':
+        _pearl(_node(c.at), c.kind == 'w', .27, bad, '');
+      case 'mid':
+        _pearl(_node(c.at), false, .12, bad, '');
+      case 'kw' || 'kb':
+        final (a, b) = g.ends(c.at);
+        _pearl((_node(a) + _node(b)) / 2, c.kind == 'kw', .12, bad, '');
+      case 'cnt' || 'shd' || 'run':
+        _corner(c.at, '${c.n}', bad);
+      case 'rail':
+        _corner(c.at, c.text.replaceAll('.', ' '), bad);
+      case 'eq':
+        _corner(c.at, c.n < 0 ? '?' : '${c.n}', bad);
+      case 'sym':
+        final p = Offset((c.n % 100 / 2 + .5) * _u, (c.n ~/ 100 / 2 + .5) * _u);
+        _pearl(p, true, .1, bad, '');
+      case 'let':
+        _disc(_node(c.at), c.text, bad);
+      case 'chr':
+        final p = _node(c.at);
+        _c.drawCircle(p, _u * .27, Paint()..color = colors.cellAlt);
+        _icon(loopSign(c.text), p, _u * .4, ink);
+      case 'num':
+        _disc(_node(c.at), '${c.n}', bad);
+      case 'near':
+        _text('${c.n}', _node(c.at), _u * .4, ink);
+      case 'start':
+        final p = _node(c.at);
+        _c.drawCircle(p, _u * .3, Paint()..color = colors.cellAlt);
+        _icon(Icons.local_shipping_rounded, p, _u * .42, colors.selected);
+      case 'obj':
+        final p = _node(c.at);
+        final box = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: p, width: _u * .62, height: _u * .56),
+          Radius.circular(_u * .08),
+        );
+        _c
+          ..drawRRect(box, Paint()..color = _cargo(c.text))
+          ..drawRRect(
+            box,
+            Paint()
+              ..color = colors.onCell
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2,
+          );
+        _text('${c.text}${c.n}', p, _u * .3, colors.onCell);
+      case 'dst':
+        final p = _node(c.at);
+        _c
+          ..drawCircle(p, _u * .31, Paint()..color = _cargo(c.text))
+          ..drawCircle(
+            p,
+            _u * .31,
+            Paint()
+              ..color = colors.onCell
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.6,
+          );
+        _text(c.text, p, _u * .32, colors.onCell);
+      case 'sl' || 'tn' || 'xpl':
+        _text('${c.n}', _face(c.at), _u * .42, ink);
+      case 'my' || 'xmy':
+        final p = _face(c.at);
+        for (final a in c.text.split('')) {
+          final d = _way(a);
+          _icon(
+            _arrow(a),
+            p + d * (_u * (c.text.length > 1 ? .22 : 0)),
+            _u * .3,
+            ink,
+          );
+        }
+      case 'xln':
+        _arrowNumber(_face(c.at), c.n, c.text, ink);
+      case 'xpc':
+        final (a, b) = g.ends(c.at);
+        final p = (_node(a) + _node(b)) / 2;
+        final box = Rect.fromCenter(center: p, width: _u * .3, height: _u * .3);
+        _c
+          ..drawRect(box, Paint()..color = colors.cellAlt)
+          ..drawRect(
+            box,
+            Paint()
+              ..color = ink
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2,
+          );
+        if (c.n >= 0) _text('${c.n}', p, _u * .23, ink);
+      case 'fin' || 'fout':
+        _icon(
+          c.kind == 'fin' ? Icons.home_rounded : Icons.park_rounded,
+          _face(c.at),
+          _u * .42,
+          bad
+              ? colors.wrong
+              : (c.kind == 'fin' ? colors.reward : colors.correct),
+        );
+    }
+  }
+
+  /// Подсказки дорожек, областей и клеток.
+  bool _ownClue(LoopClue c, bool bad) {
+    final mode = rule;
+    if (mode is LoopRule || c.kind == 'giv') return mode is! LoopRule;
+    final ink = bad ? colors.wrong : colors.onCell;
+    final p = _node(c.at.clamp(0, g.size - 1));
+    switch (c.kind) {
+      case 'ring':
+        _c.drawCircle(p, _u * .29, Paint()..color = colors.cellAlt);
+        _c.drawCircle(
+          p,
+          _u * .29,
+          Paint()
+            ..color = ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = bad ? 3 : 1.8,
+        );
+        if (c.n >= 0) _text('${c.n}', p, _u * .34, ink);
+      case 'end':
+        _c.drawCircle(p, _u * .27, Paint()..color = ink);
+      case 'body':
+        _c.drawCircle(p, _u * .27, Paint()..color = colors.cell);
+        _c.drawCircle(
+          p,
+          _u * .27,
+          Paint()
+            ..color = ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = bad ? 3 : 2,
+        );
+      case 'curve':
+        _sketch(c, ink);
+      case 'way':
+        final d = _way(c.text) * (_u * .31);
+        _c.drawCircle(p, _u * .06, Paint()..color = ink);
+        _text('${c.n}', p + d, _u * .27, ink);
+      case 'round':
+        _c.drawCircle(p, _u * .29, Paint()..color = colors.cellAlt);
+        _c.drawCircle(
+          p,
+          _u * .29,
+          Paint()
+            ..color = ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8,
+        );
+        if (c.n >= 0) _text('${c.n}', p, _u * .34, ink);
+      case 'arrow':
+        _icon(_arrow(c.text), p, _u * .5, ink);
+      case 'arr':
+        for (final a in c.text.split('')) {
+          final d = c.text.length > 1 ? _way(a) * (_u * .24) : Offset.zero;
+          _icon(_arrow(a), p + d, _u * (c.text.length > 1 ? .34 : .5), ink);
+        }
+      case 'op':
+        _corner(c.at, '${c.n}${c.text}', bad);
+      case 'cnt':
+        _corner(c.at, '${c.n}', bad);
+      case 'num' || 'size':
+        _text('${c.n}', p, _u * .44, ink);
+      case 'let':
+        _text(c.text, p, _u * .42, ink);
+      case 'edge':
+        // Число за краем рисуется на самой кромке входной клетки.
+        final at = _node(edgeCell(g, c)) + _way(c.text) * (_u * .36);
+        final box = Rect.fromCenter(
+          center: at,
+          width: _u * .3,
+          height: _u * .26,
+        );
+        _c.drawRRect(
+          RRect.fromRectAndRadius(box, Radius.circular(_u * .07)),
+          Paint()..color = bad ? colors.wrong : colors.onCell,
+        );
+        _text('${c.n}', at, _u * .23, bad ? colors.onCell : colors.cell);
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  /// Схема кривой без длин: повороты и стыки на сжатой сетке.
+  void _sketch(LoopClue c, Color ink) {
+    final lines = shapeSketch(c.text);
+    if (lines.isEmpty) return;
+    final points = [
+      for (final (a, b) in lines) ...[a, b],
+    ];
+    final wide = points.map((p) => p.$1).reduce(math.max);
+    final tall = points.map((p) => p.$2).reduce(math.max);
+    final unit = _u * .56 / math.max(1, math.max(wide, tall));
+    final from = _node(c.at) - Offset(wide * unit / 2, tall * unit / 2);
+    final paint = Paint()
+      ..color = ink
+      ..strokeWidth = math.max(1.6, _u * .05)
+      ..strokeCap = StrokeCap.round;
+    for (final (a, b) in lines) {
+      _c.drawLine(
+        from + Offset(a.$1 * unit, a.$2 * unit),
+        from + Offset(b.$1 * unit, b.$2 * unit),
+        paint,
+      );
+    }
+  }
+
+  Color _cargo(String letter) => Color.lerp(
+    colors.cell,
+    [colors.link, colors.reward, colors.correct, colors.hint]['ABCD'.indexOf(
+      letter,
+    )],
+    .4,
+  )!;
+
+  void _stone(int cell, String kind, bool bad) {
+    if (kind == 'any') return;
+    final rect = RRect.fromRectAndRadius(
+      _tile(cell).deflate(_u * .07),
+      Radius.circular(_u * .1),
+    );
+    _c
+      ..drawRRect(
+        rect,
+        Paint()
+          ..color = kind == 'in'
+              ? WorldLoopPalette.pearlLight
+              : WorldLoopPalette.pearlDark,
+      )
+      ..drawRRect(
+        rect,
+        Paint()
+          ..color = bad ? colors.wrong : _rim
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = bad ? 3 : 1.6,
+      );
+  }
+
+  Color get _rim =>
+      dark ? WorldLoopPalette.pearlRimOnDark : WorldLoopPalette.pearlRimOnLight;
+
+  void _pearl(Offset p, bool light, double r, bool bad, String label) {
+    _c
+      ..drawCircle(
+        p,
+        _u * r,
+        Paint()
+          ..color = light
+              ? WorldLoopPalette.pearlLight
+              : WorldLoopPalette.pearlDark,
+      )
+      ..drawCircle(
+        p,
+        _u * r,
+        Paint()
+          ..color = bad ? colors.wrong : _rim
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = bad ? 3 : 1.6,
+      );
+    if (label.isNotEmpty) {
+      _text(
+        label,
+        p,
+        _u * .32,
+        light ? WorldLoopPalette.pearlDark : WorldLoopPalette.pearlLight,
+      );
+    }
+  }
+
+  void _disc(Offset p, String label, bool bad) {
+    _c.drawCircle(p, _u * .25, Paint()..color = colors.cellAlt);
+    _text(label, p, _u * .36, bad ? colors.wrong : colors.onCell);
+  }
+
+  /// Число области — в углу её первой клетки, чтобы линия его не закрыла.
+  void _corner(int cell, String label, bool bad) {
+    final r = _tile(cell);
+    _text(
+      label,
+      r.topLeft + Offset(_u * (.12 + label.length * .07), _u * .2),
+      _u * .27,
+      bad ? colors.wrong : colors.onCell,
+    );
+  }
+
+  Offset _way(String arrow) => switch (arrow) {
+    'u' => const Offset(0, -1),
+    'r' => const Offset(1, 0),
+    'd' => const Offset(0, 1),
+    _ => const Offset(-1, 0),
+  };
+  IconData _arrow(String arrow) => switch (arrow) {
+    'u' => Icons.arrow_upward_rounded,
+    'r' => Icons.arrow_forward_rounded,
+    'd' => Icons.arrow_downward_rounded,
+    _ => Icons.arrow_back_rounded,
+  };
+
+  void _arrowNumber(Offset p, int n, String arrow, Color ink) {
+    final vertical = arrow == 'u' || arrow == 'd';
+    final shift = vertical ? Offset(_u * .17, 0) : Offset(0, _u * .19);
+    _text('$n', p - shift, _u * .36, ink);
+    _icon(_arrow(arrow), p + shift, _u * .32, ink);
+  }
+
+  void _text(String s, Offset p, double size, Color ink) {
+    final t = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(
+          color: ink,
+          fontSize: size,
+          fontWeight: FontWeight.w800,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    t.paint(_c, p - Offset(t.width / 2, t.height / 2));
+  }
+
+  void _icon(IconData icon, Offset p, double size, Color ink) {
+    final t = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          color: ink,
+          fontSize: size,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    t.paint(_c, p - Offset(t.width / 2, t.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(_LoopPainter old) =>
+      old.board != board ||
+      !old.play.same(play) ||
+      old.badCells != badCells ||
+      old.picked != picked ||
+      old.marks != marks ||
+      old.broken != broken ||
+      old.won != won ||
+      old.cue != cue ||
+      old.colors != colors ||
+      old.dark != dark;
+}

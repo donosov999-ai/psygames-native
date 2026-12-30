@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/diogen/modal_catalog.dart';
 import 'package:psygames_flutter/games/diogen/logic_game.dart';
 import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
+import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -349,6 +350,7 @@ void main() {
     final expected = <String>{
       for (final game in diogenLogicGames) game.route,
       for (final mode in diogenModalModes) mode.route,
+      for (final mode in worldModes) mode.route,
       '/games/anagrams?mode=honeycomb',
       '/games/anagrams?mode=linked-grid',
       '/games/anagrams?mode=links',

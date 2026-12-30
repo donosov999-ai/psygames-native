@@ -1,0 +1,646 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../shell/aux_action.dart';
+import '../../shell/centered_game_field.dart';
+import '../../shell/game_play_surface.dart';
+import '../../shell/game_rules.dart';
+import '../../shell/game_shell.dart';
+import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/shared_level_store.dart';
+import '../../shell/shared_state.dart';
+import '../diogen/board_completion.dart';
+import '../spatial_hub/course.dart';
+import '../spatial_hub/native_lesson.dart';
+import '../spatial_hub/spatial_hud.dart';
+import 'boards.dart';
+import 'field.dart';
+import 'cells.dart';
+import 'mode.dart';
+import 'model.dart';
+import 'regions.dart';
+import 'rules.dart';
+import 'trails.dart';
+
+/// Имена и правила режимов берутся через переменную, поэтому сборщик словаря
+/// находит их по этому списку.
+const worldLoopKeys = <String>[
+  'worldLoopCue',
+  'worldLoopCapacity',
+  'worldLoopLessonErase',
+  'worldLoopLessonDone',
+  'worldLoopTraitorAll',
+  'worldLoopTraitorTurns',
+  'worldLoopTraitorOrder',
+  'worldLoopTraitorCount',
+  'worldLoopCastleWall',
+  'worldLoopCastleWallRules',
+  'worldLoopYajilin',
+  'worldLoopYajilinRules',
+  'worldLoopRegionalYajilin',
+  'worldLoopRegionalYajilinRules',
+  'worldLoopInvisibleYajilin',
+  'worldLoopInvisibleYajilinRules',
+  'worldLoopBalanceLoop',
+  'worldLoopBalanceLoopRules',
+  'worldLoopCountryRoad',
+  'worldLoopCountryRoadRules',
+  'worldLoopCrossingMasyu',
+  'worldLoopCrossingMasyuRules',
+  'worldLoopFullLoops',
+  'worldLoopFullLoopsRules',
+  'worldLoopGeminiLoop',
+  'worldLoopGeminiLoopRules',
+  'worldLoopKropkiLoop',
+  'worldLoopKropkiLoopRules',
+  'worldLoopMaxiLoop',
+  'worldLoopMaxiLoopRules',
+  'worldLoopMaxiMasyu',
+  'worldLoopMaxiMasyuRules',
+  'worldLoopMidLoop',
+  'worldLoopMidLoopRules',
+  'worldLoopRailPool',
+  'worldLoopRailPoolRules',
+  'worldLoopSimpleLoop',
+  'worldLoopSimpleLoopRules',
+  'worldLoopSutunaLoop',
+  'worldLoopSutunaLoopRules',
+  'worldLoopSymmetryLoop',
+  'worldLoopSymmetryLoopRules',
+  'worldLoopGeradeweg',
+  'worldLoopGeradewegRules',
+  'worldLoopTransporter',
+  'worldLoopTransporterRules',
+  'worldLoopTraitorLoops',
+  'worldLoopTraitorLoopsRules',
+  'worldLoopAdjacentWalk',
+  'worldLoopAdjacentWalkRules',
+  'worldLoopEnergyWalk',
+  'worldLoopEnergyWalkRules',
+  'worldLoopFireWalk',
+  'worldLoopFireWalkRules',
+  'worldLoopIceWalk',
+  'worldLoopIceWalkRules',
+  'worldLoopMatrixWalk',
+  'worldLoopMatrixWalkRules',
+  'worldLoopMiasmaWalk',
+  'worldLoopMiasmaWalkRules',
+  'worldLoopMorningWalk',
+  'worldLoopMorningWalkRules',
+  'worldLoopRoboticWalk',
+  'worldLoopRoboticWalkRules',
+  'worldLoopWaterWalk',
+  'worldLoopWaterWalkRules',
+  'worldLoopMyopia',
+  'worldLoopMyopiaRules',
+  'worldLoopLoopMashup',
+  'worldLoopLoopMashupRules',
+  'worldLoopInvisibleSlither',
+  'worldLoopInvisibleSlitherRules',
+  'worldLoopSingularSlither',
+  'worldLoopSingularSlitherRules',
+  'worldLoopTurningSlither',
+  'worldLoopTurningSlitherRules',
+  'worldRegionCue',
+  'worldRegionCount',
+  'worldCellFigures',
+  'worldCellCueChain',
+  'worldCellCueCycle',
+  'worldCellCueDash',
+  'worldCellCueSlash',
+  'worldCellCueShade',
+  'worldPathMintonette',
+  'worldPathMintonetteRules',
+  'worldPathHungarianLink',
+  'worldPathHungarianLinkRules',
+  'worldPathUrumiSpirals',
+  'worldPathUrumiSpiralsRules',
+  'worldPathCurveData',
+  'worldPathCurveDataRules',
+  'worldPathSnakePit',
+  'worldPathSnakePitRules',
+  'worldPathRingring',
+  'worldPathRingringRules',
+  'worldPathPersistence',
+  'worldPathPersistenceRules',
+  'worldPathGolemGrad',
+  'worldPathGolemGradRules',
+  'worldPathDoubleCountry',
+  'worldPathDoubleCountryRules',
+  'worldPathPermaculture',
+  'worldPathPermacultureRules',
+  'worldRegionDoubleChoco',
+  'worldRegionDoubleChocoRules',
+  'worldRegionCompass',
+  'worldRegionCompassRules',
+  'worldRegionSingularCompass',
+  'worldRegionSingularCompassRules',
+  'worldRegionSashigane',
+  'worldRegionSashiganeRules',
+  'worldRegionGeminiRegions',
+  'worldRegionGeminiRegionsRules',
+  'worldRegionDeshon',
+  'worldRegionDeshonRules',
+  'worldRegionSashiganeDeshon',
+  'worldRegionSashiganeDeshonRules',
+  'worldRegionDoubleChocoDeshon',
+  'worldRegionDoubleChocoDeshonRules',
+  'worldRegionPentominousDeshon',
+  'worldRegionPentominousDeshonRules',
+  'worldCellHidato',
+  'worldCellHidatoRules',
+  'worldCellKnightHidato',
+  'worldCellKnightHidatoRules',
+  'worldCellMathPath',
+  'worldCellMathPathRules',
+  'worldCellMeandering',
+  'worldCellMeanderingRules',
+  'worldCellJuosan',
+  'worldCellJuosanRules',
+  'worldCellSlashPack',
+  'worldCellSlashPackRules',
+  'worldCellPentopia',
+  'worldCellPentopiaRules',
+  'worldCellQuadPentopia',
+  'worldCellQuadPentopiaRules',
+  'worldCellSashikabe',
+  'worldCellSashikabeRules',
+  'worldTrailCue',
+  'worldTrailHexPath',
+  'worldTrailHexPathRules',
+  'worldTrailTriangleMaze',
+  'worldTrailTriangleMazeRules',
+  'worldTrailNagastra',
+  'worldTrailNagastraRules',
+];
+
+NativeSpatialLesson worldLoopLesson(WorldMode rule) {
+  final board = worldLessonBoard(rule);
+  final steps = rule.steps(board);
+  WorldState after(int n) =>
+      steps.take(n).fold(rule.start(board), (s, step) => step(s));
+  SpatialLessonFrame frame(String text, int done, {bool won = false}) => (
+    explanation: text,
+    field: (context, side) => Center(
+      child: SizedBox(
+        width: side,
+        child: _LoopStage(
+          rule: rule,
+          board: board,
+          child: LoopField(
+            rule: rule,
+            board: board,
+            play: after(done),
+            cue: won ? null : after(done + 1),
+            won: won,
+          ),
+        ),
+      ),
+    ),
+  );
+  return NativeSpatialLesson([
+    frame(L.t(rule.ruleKey), 0),
+    frame(L.t(rule.cueKey), steps.length ~/ 3),
+    if (rule.ink == WorldInk.line)
+      frame(L.t('worldLoopLessonErase'), steps.length * 2 ~/ 3),
+    frame(L.t('worldLoopLessonDone'), steps.length, won: true),
+  ]);
+}
+
+/// Ширина и высота поля в клетках.
+(double, double) worldExtent(WorldMode rule, LoopBoard board) =>
+    rule is TrailRule
+    ? rule.extent(board.grid)
+    : (board.grid.w.toDouble(), board.grid.h.toDouble());
+
+/// Поле и то, что к условию относится, но на клетки не ложится:
+/// порядок знаков, вместимость, список правил предателя.
+class _LoopStage extends StatelessWidget {
+  const _LoopStage({
+    required this.rule,
+    required this.board,
+    required this.child,
+  });
+  final WorldMode rule;
+  final LoopBoard board;
+  final Widget child;
+
+  static double extra(WorldMode rule) => switch (rule) {
+    LoopRule.sutunaLoop => 44,
+    TrailRule.hexPath => 34,
+    LoopRule.transporter => 34,
+    LoopRule.traitorLoops => 104,
+    RegionRule.deshon || CellRule.pentopia || CellRule.quadPentopia => 34,
+    _ => 0,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    final style = Theme.of(context).textTheme.bodySmall!
+        .copyWith(color: colors.onCell);
+    final note = switch (rule) {
+      LoopRule.sutunaLoop => Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 4,
+        children: [
+          for (final word in board.words)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final sign in word.split(''))
+                  Icon(loopSign(sign), size: 15, color: colors.onCell),
+              ],
+            ),
+        ],
+      ),
+      TrailRule.hexPath => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final sign in '${TrailRule.signs}${TrailRule.signs}'.split(''))
+            Icon(loopSign(sign), size: 16, color: colors.onCell),
+          Text(' …', style: style),
+        ],
+      ),
+      LoopRule.transporter => Text(
+        '${L.t('worldLoopCapacity')}: ${board.number}',
+        style: style.copyWith(fontWeight: FontWeight.w700),
+      ),
+      RegionRule.deshon => Text(
+        '${L.t('worldRegionCount')}: ${board.number}',
+        style: style.copyWith(fontWeight: FontWeight.w700),
+      ),
+      CellRule.pentopia || CellRule.quadPentopia => Text(
+        '${L.t('worldCellFigures')}: ${board.number}',
+        style: style.copyWith(fontWeight: FontWeight.w700),
+      ),
+      LoopRule.traitorLoops => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, line) in [
+            L.t('worldLoopTraitorAll'),
+            L.t('worldLoopTraitorTurns'),
+            L.t('worldLoopTraitorOrder'),
+            L.t('worldLoopTraitorCount'),
+          ].indexed)
+            Text('${i + 1}. $line', style: style),
+        ],
+      ),
+      _ => null,
+    };
+    if (note == null) return child;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        child,
+        const SizedBox(height: 8),
+        FittedBox(fit: BoxFit.scaleDown, child: note),
+      ],
+    );
+  }
+}
+
+class WorldLoopScreen extends StatefulWidget {
+  const WorldLoopScreen({super.key, required this.state, required this.rule});
+  final SharedState state;
+  final WorldMode rule;
+
+  @override
+  State<WorldLoopScreen> createState() => WorldLoopScreenState();
+}
+
+class WorldLoopScreenState extends State<WorldLoopScreen> {
+  WorldMode get _rule => widget.rule;
+  late final _boards = worldBoards(_rule);
+  late final _ladder = LevelLadder(
+    gameId: _rule.gameId,
+    store: SharedLevelStore(widget.state),
+    maxLevel: _boards.length,
+  );
+  late final _completion = DiogenBoardCompletion(
+    widget.state,
+    _ladder,
+    playVictorySound: true,
+  );
+
+  int? _index;
+  WorldState _play = const WorldState();
+  int? _picked;
+  Set<int> _bad = const {};
+  Set<int> _marks = const {};
+  Set<int> _broken = const {};
+  bool _wrong = false, _won = false, _settled = false;
+  int _hints = 0;
+  final _history = <(WorldState, Set<int>)>[];
+
+  // Один жест либо рисует, либо стирает: решает его первый участок.
+  bool? _drawing;
+  (WorldState, Set<int>)? _before;
+
+  LoopBoard get _board => _boards[_index!];
+
+  /// Текущий ход и доска — для проб.
+  @visibleForTesting
+  WorldState get play => _play;
+  @visibleForTesting
+  LoopBoard get board => _board;
+  @visibleForTesting
+  bool get won => _won;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _completion.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    await _ladder.load();
+    if (mounted) _start(_completion.playingLevel - 1);
+  }
+
+  void _start(int index) {
+    LessonUsed.reset();
+    _completion.reset();
+    setState(() {
+      _index = index;
+      _play = _rule.start(_boards[index]);
+      _picked = null;
+      _bad = const {};
+      _marks = const {};
+      _broken = const {};
+      _wrong = _won = _settled = false;
+      _hints = 0;
+      _history.clear();
+      _drawing = null;
+      _before = null;
+    });
+  }
+
+  /// Правка сделана: прежнее замечание снимается.
+  void _put(WorldState next) {
+    _play = next;
+    _broken = const {};
+    _bad = const {};
+    _wrong = false;
+  }
+
+  void _drag(int from, int to) {
+    if (_won) return;
+    final step = _rule.drag(_board, _play, from, to, _drawing);
+    if (step == null) return;
+    final (next, draw) = step;
+    _before ??= (_play, _marks);
+    _drawing ??= draw;
+    if (next.same(_play)) return;
+    setState(() {
+      _put(next);
+      if (draw && (_marks.contains(from) || _marks.contains(to))) {
+        _marks = {..._marks}
+          ..remove(from)
+          ..remove(to);
+      }
+    });
+  }
+
+  Future<void> _dragEnd() async {
+    final before = _before;
+    _before = null;
+    _drawing = null;
+    if (before == null || before.$1.same(_play)) return;
+    _history.add(before);
+    await _settle();
+  }
+
+  /// Доска проверяется сама, как только доведена до проверяемого вида.
+  Future<void> _settle() async {
+    if (!_rule.isReady(_board, _play)) {
+      _completion.editAccepted();
+      return;
+    }
+    if (_rule.isSolved(_board, _play)) {
+      setState(() {
+        _won = true;
+        _picked = null;
+      });
+      await _completion.saveInlineWin(stars: math.max(1, 3 - _hints));
+      if (mounted) setState(() => _settled = true);
+      return;
+    }
+    setState(() {
+      _wrong = true;
+      _broken = _rule.brokenClues(_board, _play).toSet();
+      _bad = _rule.brokenCells(_board, _play);
+    });
+    await _completion.rejectBoard();
+  }
+
+  Future<void> _tap(int cell) async {
+    if (_won) return;
+    final step = _rule.tap(_board, _play, cell, _picked);
+    if (step == null) {
+      if (_board.blocked.contains(cell)) return;
+      _history.add((_play, _marks));
+      setState(() {
+        _marks = {..._marks};
+        if (!_marks.remove(cell)) _marks.add(cell);
+      });
+      _completion.editAccepted();
+      return;
+    }
+    final (next, picked) = step;
+    if (next.same(_play)) {
+      setState(() => _picked = picked);
+      return;
+    }
+    _history.add((_play, _marks));
+    setState(() {
+      _put(next);
+      _picked = picked;
+    });
+    await _settle();
+  }
+
+  void _undo() {
+    if (_won || _history.isEmpty) return;
+    final (play, marks) = _history.removeLast();
+    setState(() {
+      _put(play);
+      _marks = marks;
+      _picked = null;
+    });
+    _completion.editAccepted();
+  }
+
+  Future<void> _hint() async {
+    if (_won) return;
+    final next = _rule.hint(_board, _play);
+    if (next.same(_play)) return;
+    _history.add((_play, _marks));
+    setState(() {
+      _hints++;
+      _put(next);
+    });
+    await _settle();
+  }
+
+  @override
+  Widget build(BuildContext context) => SpatialCourse(
+    ladder: _ladder,
+    ready: _index != null,
+    rule: L.t(_rule.ruleKey),
+    prepare: (level) => _start(level - 1),
+    nativeLesson: () => worldLoopLesson(_rule),
+    route: _rule.route,
+    preview: WorldLoopPreview(_rule, level: _index == null ? 1 : _index! + 1),
+    game: _game(context),
+  );
+
+  GameShell _game(BuildContext context) {
+    final index = _index;
+    final title = L.t(_rule.titleKey);
+    return GameShell(
+      title: title,
+      auroraTransparentField: true,
+      hud: index == null ? const [] : [spatialLevelHud(index, _boards.length)],
+      onRules: () =>
+          showGameRules(context, title: title, ruleKey: _rule.ruleKey),
+      levelMap: SpatialCourse.personal,
+      playLevel: SpatialCourse.personal
+          ? (n) => SpatialCourse.play(
+              context,
+              _ladder,
+              n,
+              (level) => _start(level - 1),
+            )
+          : null,
+      toolbar: _settled
+          ? _completion.inlineResult(
+              context,
+              playNext: () => _start(_ladder.level - 1),
+            )
+          : null,
+      field: (context, height) {
+        if (index == null)
+          return const Center(child: CircularProgressIndicator());
+        final board = _board;
+        return LayoutBuilder(
+          builder: (context, box) {
+            const cue = 44.0;
+            final (wide, tall) = worldExtent(_rule, board);
+            final room = height - cue - _LoopStage.extra(_rule) - 8;
+            final unit = math.max(
+              0.0,
+              math.min((box.maxWidth - 12) / wide, room / tall),
+            );
+            return CenteredGameField.list(
+              children: [
+                SizedBox(
+                  width: unit * wide,
+                  child: _LoopStage(
+                    rule: _rule,
+                    board: board,
+                    child: Semantics(
+                      label: '$title. ${L.t(_rule.ruleKey)}',
+                      child: LoopField(
+                        rule: _rule,
+                        board: board,
+                        play: _play,
+                        marks: _marks,
+                        broken: _broken,
+                        badCells: _bad,
+                        picked: _picked,
+                        won: _won,
+                        onDrag: _won ? null : _drag,
+                        onDragEnd: _dragEnd,
+                        onMark: _tap,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: cue,
+                  child: Center(
+                    child: Text(
+                      _won
+                          ? ''
+                          : _wrong
+                          ? L.t('spatialCutCheckFailed')
+                          : L.t(_rule.cueKey),
+                      key: const ValueKey('world-loop-cue'),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: _wrong
+                            ? GamePlaySurface.boardOf(context).wrong
+                            : GamePlaySurface.boardOf(context).onCell,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+      auxRow: index == null
+          ? null
+          : AuxBar(
+              children: [
+                AuxAction(
+                  icon: Icons.undo,
+                  label: L.t('btn_undo'),
+                  onPressed: _won || _history.isEmpty ? null : _undo,
+                ),
+                AuxAction(
+                  icon: Icons.lightbulb_outline,
+                  label: L.t('btn_hint'),
+                  onPressed: _won ? null : _hint,
+                ),
+                AuxAction(
+                  inPause: true,
+                  icon: Icons.refresh,
+                  label: L.t('restart'),
+                  onPressed: _won && !_settled ? null : () => _start(index),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Доска уровня без ответа: превью входа и списка режимов.
+class WorldLoopPreview extends StatelessWidget {
+  const WorldLoopPreview(this.rule, {super.key, this.level = 1});
+  final WorldMode rule;
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final boards = worldBoards(rule);
+    final board = boards[(level - 1).clamp(0, boards.length - 1)];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final (wide, tall) = worldExtent(rule, board);
+        final unit = math.min(box.maxWidth / wide, box.maxHeight / tall);
+        return Center(
+          child: SizedBox(
+            width: unit * wide,
+            height: unit * tall,
+            child: LoopField(rule: rule, board: board, play: rule.start(board)),
+          ),
+        );
+      },
+    );
+  }
+}

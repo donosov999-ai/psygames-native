@@ -1,0 +1,11 @@
+5x4|..AA...AA...BB...BB.|||sym:2:105: sym:12:505:||0|izoijz
+5x4|..BB...BB...AA...AA.|||sym:2:105: sym:12:505:||0|izoijz
+5x4|.BB...BB...AA...AA..|||sym:1:103: sym:11:503:||0|jpwepr
+5x4|.AA...AA...BB...BB..|||sym:1:103: sym:11:503:||0|jpwepr
+6x5|..........BB..AABB..AA....AA..|||sym:10:309: sym:14:605:||0|3gf00d8o2f
+6x5|.......AABB..AABB....BB.......|||sym:7:303: sym:9:407:||0|3e2vy4rj5r
+6x5|.........AA....AA..BBB...BBB..||13,7|sym:9:307: sym:19:704:||0|5i1jskyeu7
+6x6|......AAABBBAAABBB...CC....CC.......||33,18|sym:6:302: sym:9:308: sym:21:707:||0|7brrvb6u8llr
+6x6|..AAA...AAA..BB....BB...............||16,25|sym:2:106: sym:13:503:||0|672u2auvcbpx
+6x6|.BB....BB.AA....AA....AA............||27,26|sym:1:103: sym:10:409:||0|4k1ajouqffnj
+6x6|..AAA...AAA........BB....BBCC....CC.||13,14|sym:2:106: sym:19:703: sym:27:907:||0|4j4k6v60k5lh

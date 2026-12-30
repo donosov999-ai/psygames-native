@@ -1,0 +1,9 @@
+4x4||||start:0:-1: obj:1:2:A obj:6:1:A dst:14:-1:A obj:15:1:B obj:10:3:B dst:4:-1:B obj:2:1:C obj:11:2:C dst:5:-1:C||7|7w88b
+4x4||||start:0:-1: obj:1:1:A obj:5:2:A obj:10:3:A dst:15:-1:A obj:6:1:B obj:13:1:B obj:9:1:B dst:8:-1:B obj:11:1:C obj:14:2:C dst:4:-1:C||8|6g3td
+4x4||||start:0:-1: obj:1:3:A obj:2:2:A obj:7:1:A dst:11:-1:A obj:15:3:B obj:10:3:B dst:9:-1:B obj:6:2:C obj:5:2:C dst:4:-1:C||8|7w88b
+4x4||||start:2:-1: obj:13:1:A obj:12:1:A dst:8:-1:A obj:3:2:B obj:10:1:B dst:14:-1:B obj:11:2:C obj:9:1:C dst:6:-1:C||5|3jihg
+4x4||||start:1:-1: obj:12:1:A obj:4:3:A dst:5:-1:A obj:3:1:B obj:9:2:B obj:13:3:B dst:8:-1:B obj:2:2:C obj:7:2:C obj:6:3:C dst:10:-1:C||8|23c8e
+5x4||||start:1:-1: obj:7:1:A obj:3:1:A obj:16:2:A dst:6:-1:A obj:11:2:B obj:15:1:B dst:5:-1:B obj:8:2:C obj:4:1:C dst:19:-1:C obj:2:2:D obj:9:1:D obj:17:2:D dst:12:-1:D||8|q5e2qi
+5x4||||start:0:-1: obj:1:2:A obj:3:3:A dst:8:-1:A obj:4:1:B obj:12:2:B dst:19:-1:B obj:2:1:C obj:6:2:C dst:14:-1:C obj:16:2:D obj:15:1:D dst:10:-1:D||7|izoijz
+5x4||||start:2:-1: obj:3:2:A obj:4:1:A obj:9:3:A dst:13:-1:A obj:8:1:B obj:16:2:B dst:10:-1:B obj:15:3:C obj:11:3:C obj:6:1:C dst:7:-1:C obj:12:2:D dst:17:-1:D||7|5x1rcc
+5x4||||start:0:-1: obj:7:1:A obj:4:3:A dst:9:-1:A obj:6:1:B obj:14:1:B dst:17:-1:B obj:1:2:C obj:2:1:C obj:8:1:C dst:15:-1:C obj:18:1:D obj:12:2:D dst:11:-1:D||8|pv4p0t

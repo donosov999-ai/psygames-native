@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/world_loops/catalogue.dart';
+import 'package:psygames_flutter/games/world_loops/cells.dart';
+import 'package:psygames_flutter/games/world_loops/mode.dart';
+import 'package:psygames_flutter/games/world_loops/paths.dart';
+import 'package:psygames_flutter/games/world_loops/regions.dart';
+import 'package:psygames_flutter/games/world_loops/rules.dart';
+import 'package:psygames_flutter/games/world_loops/screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Чемпионатные режимы на настоящем экране: вход, жест, ошибка, победа.
+void main() {
+  late SharedState state;
+
+  Future<WorldLoopScreenState> open(WidgetTester t, WorldMode mode) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(312, 730);
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await L.load('ru');
+    state = await SharedState.open();
+    await t.pumpWidget(MaterialApp(home: HybridApp.native[mode.route]!(state)));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('game-start')));
+    await t.pumpAndSettle();
+    return t.state<WorldLoopScreenState>(find.byType(WorldLoopScreen));
+  }
+
+  Offset centre(WidgetTester t, WorldLoopScreenState s, int cell) {
+    final box = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
+    final g = s.board.grid;
+    return box.topLeft +
+        Offset(
+          (cell % g.w + .5) * box.width / g.w,
+          (cell ~/ g.w + .5) * box.height / g.h,
+        );
+  }
+
+  Future<void> drag(WidgetTester t, WorldLoopScreenState s, List<int> cells) async {
+    final touch = await t.startGesture(centre(t, s, cells.first));
+    for (final cell in cells.skip(1)) {
+      final from = centre(t, s, cells[cells.indexOf(cell) - 1]);
+      final to = centre(t, s, cell);
+      for (var k = 1; k <= 4; k++) {
+        await touch.moveTo(Offset.lerp(from, to, k / 4)!);
+      }
+    }
+    await touch.up();
+    await t.pumpAndSettle();
+  }
+
+  String? unlocked(WorldMode mode) =>
+      state.get('psygames_${mode.gameId}_level___shared__');
+
+  testWidgets('петля: жест рисует, повтор стирает, победа одна', (t) async {
+    const mode = LoopRule.castleWall;
+    final s = await open(t, mode);
+    final b = s.board;
+    final edges = [for (final bit in mode.drawing(b)) b.grid.ends(bit.bitLength - 1)];
+    final (a, z) = edges.first;
+    await drag(t, s, [a, z]);
+    expect(s.play.edges, mode.drawing(b).first);
+    await drag(t, s, [a, z]);
+    expect(s.play.edges, 0, reason: 'повторный проход стирает');
+
+    // Чужая петля — квадрат в углу — замечена, но не засчитана.
+    final g = b.grid;
+    final free = [
+      for (var c = 0; c < g.size; c++)
+        if (c % g.w + 1 < g.w &&
+            c ~/ g.w + 1 < g.h &&
+            [c, c + 1, c + g.w, c + g.w + 1].every((x) => !b.blocked.contains(x)))
+          c,
+    ];
+    if (free.isNotEmpty) {
+      final c = free.first;
+      await drag(t, s, [c, c + 1, c + g.w + 1, c + g.w]);
+      await drag(t, s, [c + g.w, c]);
+      expect(s.won, isFalse);
+      expect(find.text(L.t('spatialCutCheckFailed')), findsOneWidget);
+      expect(unlocked(mode), isNull);
+      for (var i = 0; i < 2; i++) {
+        await t.tap(find.text(L.t('btn_undo')));
+        await t.pumpAndSettle();
+      }
+      expect(s.play.edges, 0);
+      expect(find.text(L.t('spatialCutCheckFailed')), findsNothing);
+    }
+    for (final (from, to) in edges) {
+      await drag(t, s, [from, to]);
+    }
+    expect(s.won, isTrue);
+    expect(unlocked(mode), '2');
+    await t.pumpAndSettle();
+    expect(unlocked(mode), '2');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('области: палец присоединяет клетки, нажатие отделяет', (t) async {
+    const mode = RegionRule.sashigane;
+    final s = await open(t, mode);
+    final g = s.board.grid;
+    final regions = regionList(g, s.board.solution);
+    await drag(t, s, [0, 1]);
+    expect(s.play.edges, isNot(0));
+    await t.tapAt(centre(t, s, 1));
+    await t.pumpAndSettle();
+    expect(s.play.edges, 0);
+    for (final r in regions) {
+      final done = {cornerOf(g, r)!};
+      while (done.length < r.length) {
+        final next = r.firstWhere((c) => !done.contains(c) && g.neighbours(c).any(done.contains));
+        await drag(t, s, [g.neighbours(next).firstWhere(done.contains), next]);
+        done.add(next);
+      }
+    }
+    expect(s.won, isTrue);
+    expect(unlocked(mode), '2');
+  });
+
+  testWidgets('числа: счёт идёт от выбранного, неверная цепочка видна', (t) async {
+    const mode = CellRule.hidato;
+    final s = await open(t, mode);
+    final want = mode.answer(s.board).cells;
+    final order = [for (var c = 0; c < want.length; c++) c]..sort((a, z) => want[a] - want[z]);
+    await t.tapAt(centre(t, s, order.first));
+    await t.pumpAndSettle();
+    for (final c in order.skip(1)) {
+      await t.tapAt(centre(t, s, c));
+      await t.pumpAndSettle();
+      expect(s.play.cells[c], want[c]);
+    }
+    expect(s.won, isTrue);
+    expect(unlocked(mode), '2');
+  });
+
+  testWidgets('закраска: палец красит и стирает тем же движением', (t) async {
+    const mode = CellRule.sashikabe;
+    final s = await open(t, mode);
+    final v = mode.answer(s.board).cells;
+    for (var c = 0; c < v.length; c++) {
+      if (v[c] == 0) continue;
+      await t.tapAt(centre(t, s, c));
+      await t.pumpAndSettle();
+    }
+    expect(s.won, isTrue);
+    expect(unlocked(mode), '2');
+  });
+
+  for (final mode in worldModes) {
+    testWidgets('${mode.ww} ${mode.slug}: подсказки доводят до победы', (t) async {
+      final s = await open(t, mode);
+      final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
+      expect(field.left, greaterThanOrEqualTo(0));
+      expect(field.right, lessThanOrEqualTo(312));
+      expect(field.width / s.board.grid.w, greaterThanOrEqualTo(28));
+      for (var i = 0; !s.won && i < 80; i++) {
+        await t.tap(find.text(L.t('btn_hint')));
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      await t.pumpAndSettle();
+      expect(s.won, isTrue);
+      expect(unlocked(mode), '2');
+      expect(t.takeException(), isNull);
+      expect(find.textContaining('world'), findsNothing, reason: 'ключ вместо текста');
+    });
+  }
+
+  test('у дорожек и петель нет общего адреса', () {
+    expect(PathRule.values.map((m) => m.route).toSet().length, PathRule.values.length);
+  });
+}
