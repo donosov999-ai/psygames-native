@@ -85,6 +85,7 @@ enum LogicSymbols {
   letters,
   land,
   clouds,
+  shading,
   ribbons,
   pieces;
 

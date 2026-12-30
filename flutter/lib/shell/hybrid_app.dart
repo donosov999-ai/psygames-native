@@ -166,6 +166,13 @@ import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
 import '../games/mahjong/screen.dart';
 import '../games/matchstick_math/screen.dart';
+import '../games/mine_field/screen.dart';
+import '../games/long_division/screen.dart';
+import '../games/invisible_mathrax/screen.dart';
+import '../games/suguru_dice/screen.dart';
+import '../games/poker_divider/screen.dart';
+import '../games/linesweeper/screen.dart';
+import '../games/linesweeper_pair/screen.dart';
 import '../games/mobile_balance/screen.dart';
 import '../games/math_slider/screen.dart';
 import '../games/math_sprint/screen.dart';
@@ -379,7 +386,24 @@ class HybridApp extends StatefulWidget {
   static Map<String, Widget Function(SharedState)> get native => {
     for (final game in diogenLogicGames)
       game.route: (s) => DiogenScreen.logic(state: s, game: game),
+    suguruDiceRoute: (s) => SuguruDiceScreen(state: s),
+    invisibleMathraxRoute: (s) => InvisibleMathraxScreen(state: s),
+    pokerDividerRoute: (s) => PokerDividerScreen(state: s),
+    longDivisionRoute: (s) => LongDivisionScreen(state: s),
+    numericPyramidGame.route: (s) => DiogenScreen.logic(state: s, game: numericPyramidGame),
+    balancedParityGame.route: (s) => DiogenScreen.logic(state: s, game: balancedParityGame),
+    dicePokerGame.route: (s) => DiogenScreen.logic(state: s, game: dicePokerGame),
+    tomTomGame.route: (s) => DiogenScreen.logic(state: s, game: tomTomGame),
+    summonGame.route: (s) => DiogenScreen.logic(state: s, game: summonGame),
+    largestNumberGame.route: (s) => DiogenScreen.logic(state: s, game: largestNumberGame),
+    kakuroGame.route: (s) => DiogenScreen.logic(state: s, game: kakuroGame),
+    productsGame.route: (s) => DiogenScreen.logic(state: s, game: productsGame),
+    dartsGame.route: (s) => DiogenScreen.logic(state: s, game: dartsGame),
+    kakurasuGame.route: (s) => DiogenScreen.logic(state: s, game: kakurasuGame),
     '/games/tent-pairs': (s) => DiogenScreen(state: s, game: DiogenGame.tentPairs),
+    linesweeperPairRoute: (s) => LinesweeperPairScreen(state: s),
+    linesweeperRoute: (s) => LinesweeperScreen(state: s),
+    mineFieldRoute: (s) => MineFieldScreen(state: s),
     '/games/colored-mines': (s) => DiogenScreen(state: s, game: DiogenGame.coloredMines),
     '/games/tower-product': (s) => DiogenScreen(state: s, game: DiogenGame.towerProduct),
     '/games/strip-magnets': (s) => DiogenScreen(state: s, game: DiogenGame.stripMagnets),
@@ -463,6 +487,8 @@ class HybridApp extends StatefulWidget {
     matchstickRomanRoute: (s) => MatchstickMathScreen(state: s, roman: true),
     '/games/mobile-balance': (s) => MobileBalanceScreen(state: s),
     '/games/number-triplets': (s) => NumberTripletsScreen(state: s),
+    arithmeticSquareGame.route: (s) =>
+        DiogenScreen.logic(state: s, game: arithmeticSquareGame),
     '/games/math-slider': (s) => MathSliderScreen(state: s),
     '/games/object-tracker': (s) => ObjectTrackerScreen(state: s),
     '/games/quick-count': (s) => QuickCountScreen(state: s),

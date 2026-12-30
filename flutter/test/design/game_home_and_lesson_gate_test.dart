@@ -58,7 +58,7 @@ import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Iterable<(String, HubModeGroup)> _groups() => [
-  for (final g in countingModeGroups) ('/games/counting-hub', g),
+  for (final g in countingTrailModeGroups) ('/games/counting-hub', g),
   for (final g in searchModeGroups) ('/games/search-hub', g),
   for (final g in spatialModeGroups) ('/games/spatial-hub', g),
   ('/games/words-hub', anagramHubGroup('nzt48')),
