@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import 'package:synapse_pet/synapse_pet.dart' show SynapseLook;
+import 'package:synapse_pet/synapse_pet.dart' show SynapseLook, SynapseRoutine;
 
 import 'l10n.dart';
 import 'game_pet.dart' show GamePet, PetHost;
@@ -242,6 +242,7 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
   bool _walking = false;
   DateTime _busyUntil = DateTime.fromMillisecondsSinceEpoch(0);
   final _timers = <Timer>[];
+  late final SynapseRoutine _routine = SynapseRoutine(random: _rnd);
   late final Random _rnd = widget.random ?? WalkingPet.randomForTest ?? Random();
 
   late final AnimationController _x = AnimationController(vsync: this);
@@ -370,20 +371,19 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
 
   bool get _cat => _cfg?.specs['idle']?.catMotion != null;
 
-  /// Векторный кот держит каждое движение целиком: покой, потом занятие или дрёма, потом шаг.
+  /// Векторный кот между шагами живёт по тем же сценкам, что и на своём экране: ночью спит, днём работает.
   bool _restAsCat(PetConfig c) {
     if (!_cat || MediaQuery.disableAnimationsOf(context)) return false;
-    const lull = 5000;
-    final nap = _rnd.nextDouble() < .3 && c.sleepPoses.isNotEmpty;
-    final fidgets = ({for (final f in c.fidgets) PetCat.motionOf(f), ...PetCat.pastimes}..removeAll(const ['idle', 'stroke'])).toList();
-    final motion = nap
-        ? PetCat.motionOf(c.sleepPoses[_rnd.nextInt(c.sleepPoses.length)])
-        : fidgets[_rnd.nextInt(fidgets.length)];
-    final hold = nap ? 9000 : PetCat.cycle(motion).inMilliseconds;
-    _later(lull, () {
-      if (!_walking && _bubble == null) setState(() => _pastime = motion);
-    });
-    _later(lull + hold, _step);
+    final s = PetHost.state;
+    final scene = _routine.next(PetCat.now(), s == null ? SynapseLook.neutral : PetCat.look(s));
+    var at = 5000;
+    for (final step in scene.steps) {
+      _later(at, () {
+        if (!_walking && _bubble == null) setState(() => _pastime = step.motion);
+      });
+      at += step.hold.inMilliseconds;
+    }
+    _later(at, _step);
     return true;
   }
 

@@ -26,6 +26,7 @@ export 'synapse_avatar.dart';
 export 'companion_view.dart';
 export 'packed_assets.dart';
 export 'src/care.dart';
+export 'src/life.dart';
 export 'src/look.dart';
 
 /// Which way the pet looks. Front for a pet sitting on a screen, side for walking across it.

@@ -92,10 +92,15 @@ export const SHOP_CATS = [
 /** Косметические разделы по порядку: тип и ключ заголовка. */
 export const SHOP_SECTIONS = [
   ['accent', 'shopAccentSection'], ['sound', 'shopSoundSection'], ['frame', 'shopFrameSection'],
-  ['title', 'shopTitleSection'], ['avatar', 'shopAvatarSection'], ['pet', 'shopPetSection'],
+  ['title', 'shopTitleSection'], ['avatar', 'shopAvatarSection'], ['pet', 'shopPetSection'], ['coat', 'shopCoatSection'],
   ['digits', 'shopDigitsSection'], ['theme', 'shopThemeSection'],
   ['background', 'shopBackgroundSection'], ['badge', 'shopBadgeSection'],
 ] as const;
+
+/** Раздел виден на вкладке: цвет шерсти живёт на вкладке питомца, рядом с его вещами. */
+function inShopCat(type: string, cat: string | null): boolean {
+  return !cat || cat === type || (cat === 'pet' && type === 'coat');
+}
 
 /** Товары раздела. Свой дефолтный арт профиля не продаётся — он и так применяется бесплатно. */
 function shopItems(type: string, profileId: string | undefined): Cosmetic[] {
@@ -521,7 +526,7 @@ function ShopScreenBody() {
           </>
         ) : null}
 
-        {SHOP_SECTIONS.filter(([type]) => !cat || cat === type).map(([type, sectionKey], i) => (
+        {SHOP_SECTIONS.filter(([type]) => inShopCat(type, cat)).map(([type, sectionKey], i) => (
           <React.Fragment key={type}>
             {/* Первая косметическая секция прижата к верху, только если над ней ничего
                 нет: при показе всех разделов выше стоят способности. */}
@@ -566,6 +571,7 @@ export function swatchOf(c: Cosmetic, accent: string): object {
     case 'theme': return { kind: 'image', uri: assetUri(themeArtByKey(c.value)) };
     case 'background': return { kind: 'image', uri: assetUri(PROFILE_BACKGROUNDS[c.value]) };
     case 'badge': return { kind: 'image', uri: assetUri(PROFILE_BADGES[c.value]) };
+    case 'coat': return { kind: 'coat', color: c.value };
     default: return { kind: 'color', color: c.value };
   }
 }
@@ -615,7 +621,7 @@ function shopModel(s: ShopState, t: (key: string) => string, colors: { primary: 
           },
         },
     } : null,
-    sections: SHOP_SECTIONS.filter(([type]) => !s.cat || s.cat === type).map(([type, sectionKey]) => ({
+    sections: SHOP_SECTIONS.filter(([type]) => inShopCat(type, s.cat)).map(([type, sectionKey]) => ({
       type,
       title: t(sectionKey),
       // Первый раздел прижат к верху, только когда над ним нет способностей.

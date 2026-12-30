@@ -120,7 +120,7 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     expect(motion(), 'bath', reason: 'движение доигрывает, даже если страница уже вернулась в покой');
     await t.pump(const Duration(seconds: 3));
-    expect(motion(), 'idle');
+    expect(motion(), 'happy', reason: 'вымыли — радуется');
   });
 
   testWidgets('🔴 забота, облик, совет, «назад» — действия веба; накормленный «Угостить» молчит', (t) async {
@@ -138,6 +138,7 @@ void main() {
       contains('["/pet"].feed()'),
       contains('["/pet"].wash()'),
       contains('["/pet"].stroke()'),
+      contains('["/pet"].play()'),
       contains('["/pet"].skin("robot")'),
       contains('["/pet"].advice()'),
       contains('["/pet"].back()'),

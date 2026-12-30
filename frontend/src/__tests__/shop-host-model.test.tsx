@@ -158,7 +158,7 @@ describe('«Магазин» под оболочкой', () => {
       expect(row.buy.enabled).toBe(st.buy === 'buy');
       expect(row.use === null).toBe(st.use === null);
     }
-    expect(m.sections.length).toBe(10);
+    expect(m.sections.length).toBe(11);
     const все = items(m);
     expect(все.some((i: any) => i.id === акцент().id && i.owned && i.on)).toBe(true);
     const свой = COSMETICS.filter((c: any) => ['theme', 'background', 'badge'].includes(c.type) && c.value === PID).map((c: any) => c.id);
@@ -239,10 +239,13 @@ describe('«Магазин» под оболочкой', () => {
     expect(last().abilities).toBe(null);
     expect(last().sections.map((s: any) => s.type)).toEqual(['avatar']);
     expect(last().sections[0].first).toBe(true);
+    await act('cat', 'pet');
+    expect(last().sections.map((s: any) => s.type)).toEqual(['pet', 'coat']);   // цвет шерсти — рядом с вещами питомца
+    await act('cat', 'avatar');
     await act('cat', 'нет_такой');
     expect(last().sections.map((s: any) => s.type)).toEqual(['avatar']);
     await act('cat', null);
-    expect(last().sections.length).toBe(10);
+    expect(last().sections.length).toBe(11);
   });
 
   it('ставка: −стоимость, карточка активна с точками дней; «назад» — goBackOrHome', async () => {

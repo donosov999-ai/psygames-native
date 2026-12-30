@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:synapse_pet/synapse_pet.dart' show SynapseFace;
 
 import 'chrome_art.dart';
 import 'feedback_fab.dart' show FabRules;
@@ -308,6 +309,9 @@ class _ShopScreenState extends State<ShopScreen> {
                 child: Image.network(url(_s(s['uri'])), width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
               ),
             );
+          case 'coat':
+            // Цвет шерсти — на самом коте, а не квадратом краски.
+            return box(child: ExcludeSemantics(child: SynapseFace(coat: cssColor(s['color']), size: 36)));
           case 'digits':
             return box(child: Image.network(url(_s(s['uri'])), width: 34, height: 34, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()));
           default:

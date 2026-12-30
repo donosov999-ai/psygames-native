@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:synapse_pet/synapse_pet.dart'
-    show SynapseCare, SynapseFace, SynapseLook, SynapseMotion, SynapseWear;
+    show SynapseCare, SynapseCoats, SynapseFace, SynapseLife, SynapseLook, SynapseMotion, SynapseWear;
 
 import 'shared_state.dart';
 
@@ -25,8 +25,22 @@ abstract final class PetCat {
   /// С какого мига считаем уход: первый запуск с этими правилами.
   static const sinceKey = '${_p}pet_care_since';
 
-  /// Цвет шерсти числом ARGB; нет ключа — родной лиловый.
-  static const coatKey = '${_p}pet_coat';
+  /// Цвета, которые продаёт магазин (раздел `coat`): товар → цвет. Сверяет `pet_cat_test.dart`.
+  static const shopCoats = <String, Color>{
+    'coat_white': SynapseCoats.white,
+    'coat_black': SynapseCoats.black,
+    'coat_grey': SynapseCoats.grey,
+    'coat_ginger': SynapseCoats.ginger,
+    'coat_cream': SynapseCoats.cream,
+    'coat_chocolate': SynapseCoats.chocolate,
+    'coat_blue': SynapseCoats.blue,
+    'coat_pink': SynapseCoats.pink,
+    'coat_mint': SynapseCoats.mint,
+  };
+
+  /// Цвет кота по умолчанию для профиля: `'chess': SynapseCoats.black`. Назначает Денис; нет строки — родной
+  /// лиловый. Купленный и надетый цвет главнее.
+  static const profileCoats = <String, Color>{};
 
   static DateTime Function() now = DateTime.now;
 
@@ -66,9 +80,6 @@ abstract final class PetCat {
     'sleepback': 'sleep-back',
   };
 
-  /// Трюки, которых в кадрах не было: сам себе находит занятие.
-  static const pastimes = ['phone', 'meditate', 'work', 'dig', 'dance', 'play', 'lick'];
-
   static String motionOf(String state) => _motions[state] ?? 'idle';
 
   static final _frame = RegExp(r'/pet/cat/([a-z_]+?)\d+\.');
@@ -80,7 +91,7 @@ abstract final class PetCat {
   }
 
   /// Сколько держать движение на экране: круг целиком.
-  static Duration cycle(String motion) => SynapseMotion.cycles[motion] ?? const Duration(milliseconds: 2800);
+  static Duration cycle(String motion) => SynapseLife.cycle(motion);
 
   // ── уход ────────────────────────────────────────────────────────────────
 
@@ -148,13 +159,12 @@ abstract final class PetCat {
     if (s.get(sinceKey) == null) await s.set(sinceKey, '${now().millisecondsSinceEpoch}');
   }
 
+  /// Цвет шерсти: надетый из магазина, иначе заданный профилю; `null` — родной лиловый.
   static Color? coat(SharedState s) {
-    final v = int.tryParse(s.get(coatKey) ?? '');
-    return v == null ? null : Color(v).withValues(alpha: 1);
+    final profile = s.activeProfile;
+    final worn = _json(s.get('${_p}cosmetics_equipped_$profile'));
+    return shopCoats[worn is Map ? worn['coat'] : null] ?? profileCoats[profile];
   }
-
-  static Future<void> setCoat(SharedState s, Color? c) =>
-      c == null ? s.remove(coatKey) : s.set(coatKey, '${c.toARGB32()}');
 
   /// Купленная и надетая вещь (`psygames_pet_acc` магазина).
   static String? wear(SharedState s) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,10 +13,10 @@ import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/walking_pet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:synapse_pet/synapse_pet.dart' show SynapseAssets, SynapseCoats, SynapseLook;
+import 'package:synapse_pet/synapse_pet.dart' show SynapseAssets, SynapseCoats, SynapseLife, SynapseLook;
 
-/// ВЕКТОРНЫЙ СИНАПС В PSYGAMES: облик считается из записей об уходе, цвет и вещь — из общей памяти,
-/// трюки играются на экране «Питомец», а старые имена состояний переводятся в движения набора.
+/// ВЕКТОРНЫЙ СИНАПС В PSYGAMES: облик считается из записей об уходе, цвет и вещь — из магазина,
+/// на экране «Питомец» он живёт сам и отвечает на уход, а старые имена состояний переводятся в движения набора.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final day0 = DateTime(2026, 12, 1, 9);
@@ -92,7 +93,8 @@ void main() {
     final s = await open({
       PetCat.mealsKey: '{"a":',
       PetCat.sinceKey: 'вчера',
-      PetCat.coatKey: 'синий',
+      'psygames_cosmetics_equipped_free': '{"coat":',
+      'psygames_active_profile': 'free',
       'psygames_pet_washed_at': 'NaN',
       'psygames_sessions': '[{"timestamp":',
       'psygames_pet_acc': 'crown',
@@ -102,13 +104,37 @@ void main() {
     expect(PetCat.look(s).weight, 0);
   });
 
-  test('цвет и купленная вещь', () async {
-    final s = await open({'psygames_pet_acc': 'glasses'});
-    await PetCat.setCoat(s, SynapseCoats.ginger);
+  test('цвет — только купленный и надетый, у каждого профиля свой; вещь общая', () async {
+    final s = await open({
+      'psygames_pet_acc': 'glasses',
+      'psygames_active_profile': 'free',
+      'psygames_cosmetics_equipped_free': '{"coat":"coat_ginger"}',
+      'psygames_cosmetics_equipped_chess': '{"coat":"coat_нет"}',
+      // Старый ключ прошлой пробной сборки цвета больше не даёт.
+      'psygames_pet_coat': '${SynapseCoats.pink.toARGB32()}',
+    });
     expect(PetCat.look(s).coat, SynapseCoats.ginger);
     expect(PetCat.look(s).wear, 'glasses');
-    await PetCat.setCoat(s, null);
-    expect(PetCat.look(s).coat, isNull);
+    await s.set('psygames_active_profile', 'chess');
+    expect(PetCat.look(s).coat, PetCat.profileCoats['chess']);
+    await s.set('psygames_active_profile', 'women');
+    expect(PetCat.look(s).coat, PetCat.profileCoats['women']);
+  });
+
+  test('🔴 цвета магазина и кота — одни и те же, и стоят не меньше месяца игры', () {
+    final shop = jsonDecode(File('assets/shop.json').readAsStringSync()) as Map;
+    final coats = {
+      for (final c in shop['cosmetics'] as List)
+        if ((c as Map)['type'] == 'coat') c['id']: c,
+    };
+    expect(coats.keys.toSet(), PetCat.shopCoats.keys.toSet());
+    for (final e in PetCat.shopCoats.entries) {
+      final hex = (e.value.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0');
+      expect(coats[e.key]!['value'], '#$hex', reason: e.key);
+      expect(coats[e.key]!['cost'], greaterThanOrEqualTo(6000));
+    }
+    final ids = Profiles.parse(File('assets/profiles.json').readAsStringSync()).list.map((p) => p.id);
+    expect(ids, containsAll(PetCat.profileCoats.keys));
   });
 
   test('🔴 каждое состояние кадров переводится в движение, которое есть в наборе', () async {
@@ -119,7 +145,7 @@ void main() {
     expect(states.length, greaterThan(30));
     final motions = {
       for (final st in states) PetCat.motionOf(PetCat.stateOfFrame('/assets/images/pet/cat/${st}0.webp')!),
-      ...PetCat.pastimes,
+      ...SynapseLife.loops.keys,
     };
     for (final m in motions) {
       final c = await SynapseAssets.provider('assets/synapse/synapse-$m.json').load();
@@ -133,54 +159,76 @@ void main() {
     expect(PetCat.motionOf('wiggle'), 'stroke', reason: '«Погладить» — рука гладит, а не общая радость');
   });
 
-  testWidgets('🔴 экран «Питомец»: трюки, цвет сразу в памяти, кормить можно подряд', (t) async {
+  testWidgets('🔴 экран «Питомец»: ручных трюков и выбора цвета нет, кот живёт сам и отвечает на уход', (t) async {
     L.useForTest('ru', (jsonDecode(File('assets/l10n/ru.json').readAsStringSync()) as Map).cast<String, String>());
     Profiles.useForTest(Profiles.parse(File('assets/profiles.json').readAsStringSync()));
     ScreenUi.reset();
     final js = <String>[];
     ScreenUi.run = (x) async => js.add(x);
     addTearDown(ScreenUi.reset);
+    PetCat.now = () => DateTime(2026, 12, 30, 14);
     final s = await open({'psygames_active_profile': 'free', 'psygames_tokens_v1': '{"free":500}'});
     await PetCat.begin(s);
     t.view.physicalSize = const Size(780, 1700);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: PetScreen(origin: 'http://127.0.0.1:1', state: s))));
+    Widget page({bool active = true}) =>
+        MaterialApp(home: Scaffold(body: PetScreen(origin: 'http://127.0.0.1:1', state: s, active: active)));
+    await t.pumpWidget(page());
     Finder key(String k) => find.byKey(ValueKey(k));
-    for (var i = 0; i < 80 && key('pet-cat-extras').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 80 && key('pet-frames-cat').evaluate().isEmpty; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await t.pump();
     }
-    PetFrames cat() => t.widget<PetFrames>(key('pet-frames-cat'));
-    expect(cat().motion, 'idle');
-    // Реплика погасла — кнопки не сдвинулись: иначе палец попадает в соседний трюк.
-    expect(key('pet-bubble'), findsOneWidget);
-    final dance = t.getTopLeft(key('pet-trick-dance'));
-    await t.pump(const Duration(seconds: 13));
-    expect(key('pet-bubble'), findsNothing);
-    expect(t.getTopLeft(key('pet-trick-dance')), dance);
-    for (final m in ['dance', 'work', 'dig', 'lick', 'bath', 'meditate', 'phone', 'toilet']) {
-      await t.ensureVisible(key('pet-trick-$m'));
-      await t.tap(key('pet-trick-$m'));
-      await t.pump();
-      expect(cat().motion, m);
-      await t.pump(PetCat.cycle(m) + const Duration(milliseconds: 50));
-      expect(cat().motion, 'idle');
+    String motion() => t.widget<PetFrames>(key('pet-frames-cat')).motion!;
+    expect(find.byWidgetPredicate((w) => '${w.key}'.contains('pet-trick-') || '${w.key}'.contains('pet-coat-')), findsNothing);
+    expect(motion(), 'idle');
+    final seen = <String>{};
+    for (var i = 0; i < 90; i++) {
+      await t.pump(const Duration(seconds: 1));
+      seen.add(motion());
     }
-    await t.ensureVisible(key('pet-coat-mint'));
-    await t.tap(key('pet-coat-mint'));
-    await t.pump(const Duration(milliseconds: 400));
-    expect(PetCat.coat(s), SynapseCoats.mint);
-    await t.ensureVisible(key('pet-coat-purple'));
-    await t.tap(key('pet-coat-purple'));
-    await t.pump(const Duration(milliseconds: 400));
-    expect(PetCat.coat(s), isNull);
+    expect(seen.length, greaterThanOrEqualTo(5), reason: '$seen');
+    // Уход прерывает сценку, играется целиком, потом радость.
+    final model = ScreenUi.model('/pet');
+    model.value = {'portrait': {'state': 'wiggle'}};
+    for (var i = 0; i < 40 && motion() != 'stroke'; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 10));
+    }
+    expect(motion(), 'stroke');
+    await t.pump(const Duration(milliseconds: 4300));
+    expect(motion(), 'stroke');
+    await t.pump(const Duration(milliseconds: 1000));
+    expect(motion(), 'happy');
+    model.value = {'portrait': {'state': 'idle'}};
     await t.ensureVisible(key('pet-feed'));
     await t.tap(key('pet-feed'));
     await t.pump(const Duration(seconds: 2));
     await t.tap(key('pet-feed'));
     expect(js.where((x) => x.contains('.feed()')), hasLength(2));
-    await t.pump(const Duration(seconds: 2));
+    // Поверх открыта игра — кот замер и празднует не за её спиной, а когда человек вернулся.
+    await t.pump(const Duration(seconds: 30));
+    final nav = Navigator.of(t.element(key('pet-frames-cat')));
+    unawaited(nav.push(PageRouteBuilder<void>(opaque: false, pageBuilder: (_, _, _) => const SizedBox())));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await s.set('psygames_sessions', jsonEncode([{'game_type': 'corsi', 'timestamp': PetCat.now().toUtc().toIso8601String()}]));
+    for (var i = 0; i < 40; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+      expect(motion(), 'idle');
+    }
+    nav.pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(motion(), 'happy', reason: 'рад, что поиграли');
+    // Экран закрыли — кот замер.
+    await t.pumpWidget(page(active: false));
+    await t.pump(const Duration(seconds: 8));
+    final still = motion();
+    await t.pump(const Duration(seconds: 30));
+    expect(motion(), still);
     expect(t.takeException(), isNull);
   });
 

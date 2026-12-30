@@ -218,7 +218,10 @@ Map<String, Object?> shopModelFrom(
         : null,
     'sections': [
       for (final s in d.sections)
-        if (cat == null || cat == s['type'] || (cat == 'appearance' && s['type'] != 'pet'))
+        if (cat == null ||
+            cat == s['type'] ||
+            (cat == 'pet' && s['type'] == 'coat') ||
+            (cat == 'appearance' && s['type'] != 'pet' && s['type'] != 'coat'))
           {
             'type': s['type'],
             'title': L.t(s['titleKey']! as String),
