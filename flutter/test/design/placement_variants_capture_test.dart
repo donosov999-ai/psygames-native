@@ -42,6 +42,9 @@ void main() {
         tester.view.physicalSize = size;
         await capture.open(route, theme, autoStart: false);
         final prefix = '$slug-${size.width.toInt()}-${theme.name}';
+        if (PlacementVariant.values.any((mode) => mode.slug == slug)) {
+          expect(find.byKey(const Key('pento-preview-pieces')), findsOneWidget);
+        }
         await capture.save('$prefix-entry');
         await capture.tap('sorting-ranked-start');
         await capture.save('$prefix-board');

@@ -123,8 +123,9 @@ void main() {
           'linesweeper',
           'linesweeper-pair',
         ]) {
-          if (captureMode.isNotEmpty && !captureMode.split(',').contains(mode))
+          if (captureMode.isNotEmpty && !captureMode.split(',').contains(mode)) {
             continue;
+          }
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
           SharedPreferences.setMockInitialValues({});

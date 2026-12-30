@@ -361,7 +361,9 @@ class _PentominoScreenState extends State<PentominoScreen> {
         title: _title,
         rule: _instruction(),
         modePicker: widget.variant == null ? _modePicker() : const SizedBox.shrink(),
-        preview: widget.variant == null ? null : PlacementPreview(_board.puzzle),
+        preview: widget.variant == null
+            ? null
+            : PlacementPreview(_board.puzzle, showPieces: true),
         play: () => _start(restore: true),
         pick: (level) => setState(() {
           course.ladder.selectForSetup(level);

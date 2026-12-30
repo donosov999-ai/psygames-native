@@ -193,7 +193,10 @@ Future<HubSetupField?> loadHubSetupField(String path, {SharedState? state}) asyn
   if (placement != null) {
     return (
       lastLevel: placement.levels.length,
-      board: (level) => PlacementPreview(placement.levels[level - 1].puzzle),
+      board: (level) => PlacementPreview(
+        placement.levels[level - 1].puzzle,
+        showPieces: true,
+      ),
     );
   }
   final slideDifficulty = SlideDifficulty.values.where((mode) => mode.route == path).firstOrNull;
