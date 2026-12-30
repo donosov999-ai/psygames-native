@@ -540,8 +540,10 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
   Widget build(BuildContext context) {
     final ladder = _ladder;
     final ready = ladder != null && _bank.isNotEmpty && !_loadError;
-    if (ready && !_playing) return _setup(ladder);
-    return GameShell(
+    if (ready && !_playing) {
+      return GameLessonScope(open: _lesson, child: _setup(ladder));
+    }
+    final shell = GameShell(
       title: L.t(widget.variant.titleKey),
       onRules: _rules,
       onLesson: ready ? _lesson : null,
@@ -632,6 +634,7 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
           : const [],
       toolbar: !ready ? null : _toolbar(ladder),
     );
+    return ready ? GameLessonScope(open: _lesson, child: shell) : shell;
   }
 
   Widget _toolbar(LevelLadder ladder) {

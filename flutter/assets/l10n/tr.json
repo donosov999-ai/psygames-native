@@ -4064,6 +4064,7 @@
 "wwStatueAreas":"Bölgeler",
 "wwStatueBank":"Takım {number}",
 "wwStatuePlace":"{number} numaralı takımdan bir parça yerleştir.",
+"wwStatueSeams":"Karşıt kenarlar dahil birleşimlerin iki tarafını karşılaştır.",
 "wwStatueSplit":"İkinci bölgeyi işaretle. İki bölge de kenara ulaşmalı.",
 "wwVenusRule":"Halkaları döndür ve tahtayı beş hücreli şekillere ayır. Koyu harf, döndürülmüş veya yansıtılmış şekli gösterir. Gri harfleri yok say. Aynı şekiller kenar paylaşamaz.",
 "yes":"Evet",

@@ -258,11 +258,9 @@ class _StatueParkScreenState extends State<StatueParkScreen> {
           steps: [
             LessonStep(text: _rule),
             LessonStep(
-              text: L.t(
-                _mode == StatueParkMode.quad
-                    ? 'wwStatueSeams'
-                    : 'wwStatueSplit',
-              ),
+              text: _mode == StatueParkMode.quad
+                  ? L.t('wwStatueSeams')
+                  : L.t('wwStatueSplit'),
             ),
             for (final piece in level.pieces)
               LessonStep(
