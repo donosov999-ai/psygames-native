@@ -13,7 +13,7 @@ import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/walking_pet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:synapse_pet/synapse_pet.dart' show SynapseAssets, SynapseCoats, SynapseLife, SynapseLook;
+import 'package:synapse_pet/synapse_pet.dart' show SynapseAssets, SynapseCoats, SynapseEvent, SynapseLife, SynapseLook;
 
 /// ВЕКТОРНЫЙ СИНАПС В PSYGAMES: облик считается из записей об уходе, цвет и вещь — из магазина,
 /// на экране «Питомец» он живёт сам и отвечает на уход, а старые имена состояний переводятся в движения набора.
@@ -87,6 +87,31 @@ void main() {
       {'game_type': 'b', 'timestamp': PetCat.now().toUtc().toIso8601String(), 'details': {'x': 1}},
     ]));
     expect(PetCat.look(s).sad, 0);
+  });
+
+  test('🔴 пять раз поел — в лоток; счёт живёт между днями и при полном журнале', () async {
+    // Журнал уже полон: длина не меняется, а кормёжки считаются.
+    final log = [for (var i = 300; i > 0; i--) day0.subtract(Duration(days: i))];
+    final s = await open({PetCat.mealsKey: ms(log)});
+    Future<SynapseEvent> feed(int day, {int times = 1}) async {
+      for (var i = 0; i < times; i++) {
+        log..removeAt(0)..add(day0.add(Duration(days: day, seconds: i)));
+      }
+      at(Duration(days: day, minutes: 1));
+      await s.set(PetCat.mealsKey, ms(log));
+      return PetCat.settle(s);
+    }
+
+    for (final round in [0, 1]) {
+      for (var i = 0; i < 4; i++) {
+        expect(await feed(round * 5 + i), SynapseEvent.fed, reason: 'кормёжка ${i + 1}');
+      }
+      expect(await feed(round * 5 + 4), SynapseEvent.filled);
+    }
+    expect(await feed(20, times: 3), SynapseEvent.fed);
+    expect(await feed(21, times: 2), SynapseEvent.filled, reason: 'кормили, пока он жевал');
+    await s.set(PetCat.bellyKey, 'сломано');
+    expect(await feed(22), SynapseEvent.fed);
   });
 
   test('испорченная память кота не роняет', () async {

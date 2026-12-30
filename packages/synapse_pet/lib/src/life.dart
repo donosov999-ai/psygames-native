@@ -29,8 +29,9 @@ enum SynapseDayPart {
   }
 }
 
-/// На что кот отзывается отдельной сценкой.
-enum SynapseEvent { fed, washed, petted, trained }
+/// На что кот отзывается отдельной сценкой. [filled] — кормёжка, после которой пора в лоток
+/// (`SynapseCareRules.mealsPerToilet`).
+enum SynapseEvent { fed, filled, washed, petted, trained }
 
 /// Одно движение сценки: сколько кругов его держать.
 @immutable
@@ -168,12 +169,9 @@ class SynapseRoutine {
   SynapseScene after(SynapseEvent event, DateTime now, SynapseLook look) {
     final night = SynapseDayPart.at(now) == SynapseDayPart.night;
     final steps = switch (event) {
+      SynapseEvent.filled => const [SynapseStep('look'), SynapseStep('toilet'), SynapseStep('happy', 2)],
       SynapseEvent.fed when overfed(look) => const [SynapseStep('front-lie-lie-awake', 2), SynapseStep('sleep-back', 3)],
-      SynapseEvent.fed => [
-          const SynapseStep('happy', 2),
-          const SynapseStep('wash'),
-          if (_rnd.nextDouble() < .2) const SynapseStep('toilet'),
-        ],
+      SynapseEvent.fed => const [SynapseStep('happy', 2), SynapseStep('wash')],
       SynapseEvent.washed => [const SynapseStep('happy', 2), if (content(look)) const SynapseStep('dance')],
       SynapseEvent.petted => [const SynapseStep('happy', 2), if (content(look) && _rnd.nextDouble() < .4) const SynapseStep('lick')],
       SynapseEvent.trained => const [SynapseStep('jump', 2), SynapseStep('dance', 2)],
@@ -284,17 +282,19 @@ class SynapseLife extends ChangeNotifier {
   }
 
   /// Хозяин что-то сделал: своя сценка прерывается, движение играется целиком, потом отклик.
-  void act(String motion, {SynapseEvent? event, VoidCallback? onDone}) {
+  /// [settle] выбирает отклик в конце движения, когда запись об уходе уже точно сохранена.
+  void act(String motion, {SynapseEvent? event, SynapseEvent? Function()? settle, VoidCallback? onDone}) {
     _timer?.cancel();
     _busy = true;
     _show(motion);
     _timer = Timer(cycle(motion), () {
       _busy = false;
       onDone?.call();
-      if (event == null || !_running) {
+      final reply = settle == null ? event : settle();
+      if (reply == null || !_running) {
         _breathe();
       } else {
-        _play(routine.after(event, now(), look()).steps, 0);
+        _play(routine.after(reply, now(), look()).steps, 0);
       }
     });
   }

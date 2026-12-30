@@ -115,6 +115,28 @@ void main() {
     });
   });
 
+  test('в лоток — только после кормёжки, на которой он наелся, даже перекормленный и ночью', () {
+    List<String> after(SynapseEvent e, SynapseLook l, int hour, int seed) =>
+        [for (final s in SynapseRoutine(random: Random(seed)).after(e, at(hour), l).steps) s.motion];
+    for (final hour in [3, 14]) {
+      for (final l in [good, fat, hungry]) {
+        for (var seed = 0; seed < 40; seed++) {
+          expect(after(SynapseEvent.filled, l, hour, seed), contains('toilet'));
+          expect(after(SynapseEvent.fed, l, hour, seed), isNot(contains('toilet')));
+        }
+      }
+    }
+    fakeAsync((clock) {
+      final life = SynapseLife(look: () => good, now: () => at(14), random: Random(3))..run(true);
+      var eaten = 4;
+      life.act('eat', settle: () => eaten == 5 ? SynapseEvent.filled : SynapseEvent.fed);
+      eaten = 5; // запись дошла, пока он жевал
+      clock.elapse(const Duration(seconds: 8));
+      expect(life.motion, 'toilet');
+      life.dispose();
+    });
+  });
+
   test('ночью его застают спящим, а разбуженный снова засыпает', () {
     fakeAsync((clock) {
       final life = SynapseLife(look: () => good, now: () => at(3), random: Random(1))..run(true);

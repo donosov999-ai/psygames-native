@@ -449,9 +449,13 @@ class _PetScreenState extends State<PetScreen>
     _life.act(
       PetCat.motionOf(state),
       event: switch (state) {
-        'eat' => SynapseEvent.fed,
+        'eat' when widget.state == null => SynapseEvent.fed,
         'groom' => SynapseEvent.washed,
         'wiggle' => SynapseEvent.petted,
+        _ => null,
+      },
+      settle: switch (widget.state) {
+        final s? when state == 'eat' => () => PetCat.settle(s),
         _ => null,
       },
       onDone: _release,

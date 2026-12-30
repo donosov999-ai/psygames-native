@@ -33,6 +33,9 @@ abstract final class SynapseCareRules {
   /// Скучает быстрее: день весёлый, на 7-й день совсем грустный.
   static const cheerfulFor = Duration(days: 1);
   static const saddestAfter = Duration(days: 7);
+
+  /// Поел столько раз — идёт в лоток. Счёт хранит приложение, между днями он не сбрасывается.
+  static const mealsPerToilet = 5;
 }
 
 /// Что приложение помнит об уходе. Хранит приложение ([toJson] / [fromJson]), считает пакет.

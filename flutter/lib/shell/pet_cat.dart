@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:synapse_pet/synapse_pet.dart'
-    show SynapseCare, SynapseCoats, SynapseFace, SynapseLife, SynapseLook, SynapseMotion, SynapseWear;
+    show SynapseCare, SynapseCareRules, SynapseCoats, SynapseEvent, SynapseFace, SynapseLife, SynapseLook, SynapseMotion, SynapseWear;
 
 import 'shared_state.dart';
 
@@ -152,6 +153,27 @@ abstract final class PetCat {
       'washed': from(_at(s.get('${_p}pet_washed_at'), now)),
       'played': from(lastPlayed(s, now)),
     })!;
+  }
+
+  /// Сколько кот съел после лотка и последняя учтённая кормёжка: `[сколько, мс]`.
+  static const bellyKey = '${_p}pet_belly';
+
+  /// Кот доел. Пятая кормёжка (`SynapseCareRules.mealsPerToilet`) отправляет его в лоток.
+  ///
+  /// Считаем новые записи журнала, а не длину: полный журнал всегда одной длины.
+  static SynapseEvent settle(SharedState s) {
+    final eaten = meals(s, now());
+    if (eaten.isEmpty) return SynapseEvent.fed;
+    final last = eaten.last.millisecondsSinceEpoch;
+    final was = _json(s.get(bellyKey));
+    final (count, seen) = switch (was) {
+      [final int c, final int at] => (c, at),
+      _ => (0, last - 1),
+    };
+    final full = count + eaten.where((m) => m.millisecondsSinceEpoch > seen).length;
+    final toilet = full >= SynapseCareRules.mealsPerToilet;
+    unawaited(s.set(bellyKey, jsonEncode([toilet ? 0 : full, last])));
+    return toilet ? SynapseEvent.filled : SynapseEvent.fed;
   }
 
   /// Начало отсчёта — один раз; зовёт оболочка при старте.
