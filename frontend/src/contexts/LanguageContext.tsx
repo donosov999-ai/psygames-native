@@ -2204,7 +2204,7 @@ const translations: Translations = {
   worldLoopSimpleLoop: { ru: 'Простая петля', en: 'Simple Loop' },
   worldLoopSimpleLoopRules: { ru: 'Проведи одну петлю через все свободные клетки. Каждую можно пройти только один раз.', en: 'Draw one loop through every free cell, visiting each exactly once.' },
   worldLoopSutunaLoop: { ru: 'Знаки по порядку', en: 'Sutuna Loop' },
-  worldLoopSutunaLoopRules: { ru: 'Проведи одну петлю через все клетки. Знаки на ней идут в том порядке, что показан под полем: наборы читаются подряд и в одну сторону.', en: 'Draw one loop through every cell. Along it the signs follow the order shown below the board: the sets read one after another in a single direction.' },
+  worldLoopSutunaLoopRules: { ru: 'Проведи одну петлю через все белые клетки. Знаки должны встретиться на ней в том же порядке, что в ряду под полем. Начать можно с любого места и вести в любую сторону.', en: 'Draw one loop through every white cell. It must meet the signs in the same order as the row below the board. Start anywhere and go either way.' },
   worldLoopSymmetryLoop: { ru: 'Симметричные области', en: 'Symmetry Regions' },
   worldLoopSymmetryLoopRules: { ru: 'Проведи одну петлю через все клетки. В каждой обведённой области рисунок линии не меняется при повороте на пол-оборота вокруг белой точки.', en: 'Draw one loop through every cell. In each outlined region the line looks the same after a half-turn around the white dot.' },
   worldLoopGeradeweg: { ru: 'Прямой путь', en: 'Geradeweg' },

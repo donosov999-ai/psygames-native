@@ -5100,7 +5100,7 @@
 "worldLoopSingularSlither":"Singular Slitherlink",
 "worldLoopSingularSlitherRules":"Join the dots into one loop. A number tells how many sides of its cell the loop uses. Every cell with this number is marked, so an empty cell always has a different count.",
 "worldLoopSutunaLoop":"Sutuna Loop",
-"worldLoopSutunaLoopRules":"Draw one loop through every cell. Along it the signs follow the order shown below the board: the sets read one after another in a single direction.",
+"worldLoopSutunaLoopRules":"Draw one loop through every white cell. It must meet the signs in the same order as the row below the board. Start anywhere and go either way.",
 "worldLoopSymmetryLoop":"Symmetry Regions",
 "worldLoopSymmetryLoopRules":"Draw one loop through every cell. In each outlined region the line looks the same after a half-turn around the white dot.",
 "worldLoopTraitorAll":"The loop visits every white cell.",

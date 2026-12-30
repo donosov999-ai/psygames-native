@@ -233,8 +233,8 @@ class _LoopStage extends StatelessWidget {
   final LoopBoard board;
   final Widget child;
 
-  static double extra(WorldMode rule) => switch (rule) {
-    LoopRule.sutunaLoop => 44,
+  static double extra(WorldMode rule, LoopBoard board) => switch (rule) {
+    LoopRule.sutunaLoop => 8 + _SignOrder.height(board.words.join().length),
     TrailRule.hexPath => 34,
     LoopRule.transporter => 34,
     LoopRule.traitorLoops => 104,
@@ -248,21 +248,7 @@ class _LoopStage extends StatelessWidget {
     final style = Theme.of(context).textTheme.bodySmall!
         .copyWith(color: colors.onCell);
     final note = switch (rule) {
-      LoopRule.sutunaLoop => Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 10,
-        runSpacing: 4,
-        children: [
-          for (final word in board.words)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final sign in word.split(''))
-                  Icon(loopSign(sign), size: 15, color: colors.onCell),
-              ],
-            ),
-        ],
-      ),
+      LoopRule.sutunaLoop => _SignOrder(board.words.join()),
       TrailRule.hexPath => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -298,6 +284,12 @@ class _LoopStage extends StatelessWidget {
       _ => null,
     };
     if (note == null) return child;
+    if (note is _SignOrder) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [child, const SizedBox(height: 8), note],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -305,6 +297,63 @@ class _LoopStage extends StatelessWidget {
         const SizedBox(height: 8),
         FittedBox(fit: BoxFit.scaleDown, child: note),
       ],
+    );
+  }
+}
+
+/// Ряд знаков, который петля повторяет. Это само задание: на него смотрят
+/// всю партию, поэтому знаки крупные и лежат на своей подложке.
+class _SignOrder extends StatelessWidget {
+  const _SignOrder(this.signs);
+  final String signs;
+
+  static const _row = 40.0;
+  static int _rows(int count) => (count / 9).ceil();
+  static double height(int count) => _rows(count) * _row + 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GamePlaySurface.boardOf(context);
+    final rows = _rows(signs.length), per = (signs.length / rows).ceil();
+    return Container(
+      height: height(signs.length),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: colors.cell,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.boardLine),
+      ),
+      child: Column(
+        children: [
+          for (var r = 0; r < rows; r++)
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final sign in signs.split('').skip(r * per).take(per))
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 44),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Icon(
+                                loopSign(sign),
+                                size: 32,
+                                color: colors.onCell,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -666,7 +715,8 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
             const cue = 44.0;
             final (wide, tall) = worldExtent(_rule, board);
             final keys = _rule.ink == WorldInk.numbers ? 124.0 : 0.0;
-            final room = height - cue - keys - _LoopStage.extra(_rule) - 8;
+            final room =
+                height - cue - keys - _LoopStage.extra(_rule, board) - 8;
             final unit = math.max(
               0.0,
               math.min((box.maxWidth - 12) / wide, room / tall),
