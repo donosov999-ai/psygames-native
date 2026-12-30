@@ -26,6 +26,7 @@ import 'mode.dart';
 import 'model.dart';
 import 'regions.dart';
 import 'rules.dart';
+import 'sign_order.dart';
 import 'trails.dart';
 
 /// Имена и правила режимов берутся через переменную, поэтому сборщик словаря
@@ -191,16 +192,28 @@ NativeSpatialLesson worldLoopLesson(WorldMode rule) {
       child: FittedBox(
         child: SizedBox(
           width: side,
-          child: _LoopStage(
-            rule: rule,
-            board: board,
-            child: LoopField(
-              rule: rule,
-              board: board,
-              play: after(done),
-              cue: won ? null : after(done + 1),
-              won: won,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _LoopStage(
+                rule: rule,
+                board: board,
+                child: LoopField(
+                  rule: rule,
+                  board: board,
+                  play: after(done),
+                  cue: won ? null : after(done + 1),
+                  won: won,
+                ),
+              ),
+              if (_LoopStage.signs(rule, board) case final signs?) ...[
+                const SizedBox(height: 8),
+                SignOrder(
+                  signs,
+                  progress: _signProgress(rule, board, after(done), null, won),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -213,6 +226,19 @@ NativeSpatialLesson worldLoopLesson(WorldMode rule) {
       frame(L.t('worldLoopLessonErase'), steps.length * 2 ~/ 3),
     frame(L.t('worldLoopLessonDone'), steps.length, won: true),
   ]);
+}
+
+SignProgress _signProgress(
+  WorldMode rule,
+  LoopBoard board,
+  WorldState play,
+  int? tip,
+  bool won,
+) {
+  if (rule is TrailRule) return cycleProgress(board, play.cells);
+  if (!won) return signProgress(board, play.edges, tip);
+  final n = board.words.join().length;
+  return (done: {for (var i = 0; i < n; i++) i}, tip: null, wrong: null);
 }
 
 /// Ширина и высота поля в клетках.
@@ -233,127 +259,94 @@ class _LoopStage extends StatelessWidget {
   final LoopBoard board;
   final Widget child;
 
-  static double extra(WorldMode rule, LoopBoard board) => switch (rule) {
-    LoopRule.sutunaLoop => 8 + _SignOrder.height(board.words.join().length),
-    TrailRule.hexPath => 34,
-    LoopRule.transporter => 34,
-    LoopRule.traitorLoops => 104,
-    RegionRule.deshon || CellRule.pentopia || CellRule.quadPentopia => 34,
-    _ => 0,
+  /// Ряд знаков, с которым сверяются всю партию; null — в игре его нет.
+  static String? signs(WorldMode rule, LoopBoard board) => switch (rule) {
+    LoopRule.sutunaLoop => board.words.join(),
+    TrailRule.hexPath => cycleSigns,
+    _ => null,
   };
+
+  /// Условие под полем — его читают всю партию, поэтому буквы крупные.
+  static const _noteStyle = TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+  );
+  static const _ruleStyle = TextStyle(fontSize: 15, height: 1.25);
+
+  static List<String> _traitorRules() => [
+    for (final (i, key) in const [
+      'worldLoopTraitorAll',
+      'worldLoopTraitorTurns',
+      'worldLoopTraitorOrder',
+      'worldLoopTraitorCount',
+    ].indexed)
+      '${i + 1}. ${L.t(key)}',
+  ];
+
+  /// Высота условия под полем шириной [width]; 0 — его нет.
+  static double extra(BuildContext context, WorldMode rule, double width) {
+    if (rule != LoopRule.traitorLoops) {
+      return switch (rule) {
+        LoopRule.transporter ||
+        RegionRule.deshon ||
+        CellRule.pentopia ||
+        CellRule.quadPentopia => MediaQuery.textScalerOf(context).scale(30) + 8,
+        _ => 0,
+      };
+    }
+    var tall = 8.0;
+    for (final line in _traitorRules()) {
+      final text = TextPainter(
+        text: TextSpan(
+          text: line,
+          style: DefaultTextStyle.of(context).style.merge(_ruleStyle),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: width);
+      tall += text.height;
+      text.dispose();
+    }
+    return tall + 2;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = GamePlaySurface.boardOf(context);
-    final style = Theme.of(context).textTheme.bodySmall!
-        .copyWith(color: colors.onCell);
+    final style = _noteStyle.copyWith(color: colors.onCell);
     final note = switch (rule) {
-      LoopRule.sutunaLoop => _SignOrder(board.words.join()),
-      TrailRule.hexPath => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final sign in '${TrailRule.signs}${TrailRule.signs}'.split(''))
-            Icon(loopSign(sign), size: 16, color: colors.onCell),
-          Text(' …', style: style),
-        ],
-      ),
       LoopRule.transporter => Text(
         '${L.t('worldLoopCapacity')}: ${board.number}',
-        style: style.copyWith(fontWeight: FontWeight.w700),
+        style: style,
       ),
       RegionRule.deshon => Text(
         '${L.t('worldRegionCount')}: ${board.number}',
-        style: style.copyWith(fontWeight: FontWeight.w700),
+        style: style,
       ),
       CellRule.pentopia || CellRule.quadPentopia => Text(
         '${L.t('worldCellFigures')}: ${board.number}',
-        style: style.copyWith(fontWeight: FontWeight.w700),
+        style: style,
       ),
       LoopRule.traitorLoops => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (i, line) in [
-            L.t('worldLoopTraitorAll'),
-            L.t('worldLoopTraitorTurns'),
-            L.t('worldLoopTraitorOrder'),
-            L.t('worldLoopTraitorCount'),
-          ].indexed)
-            Text('${i + 1}. $line', style: style),
+          for (final line in _traitorRules())
+            Text(line, style: _ruleStyle.copyWith(color: colors.onCell)),
         ],
       ),
       _ => null,
     };
     if (note == null) return child;
-    if (note is _SignOrder) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [child, const SizedBox(height: 8), note],
-      );
-    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         child,
         const SizedBox(height: 8),
-        FittedBox(fit: BoxFit.scaleDown, child: note),
+        if (rule == LoopRule.traitorLoops)
+          note
+        else
+          FittedBox(fit: BoxFit.scaleDown, child: note),
       ],
-    );
-  }
-}
-
-/// Ряд знаков, который петля повторяет. Это само задание: на него смотрят
-/// всю партию, поэтому знаки крупные и лежат на своей подложке.
-class _SignOrder extends StatelessWidget {
-  const _SignOrder(this.signs);
-  final String signs;
-
-  static const _row = 40.0;
-  static int _rows(int count) => (count / 9).ceil();
-  static double height(int count) => _rows(count) * _row + 12;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GamePlaySurface.boardOf(context);
-    final rows = _rows(signs.length), per = (signs.length / rows).ceil();
-    return Container(
-      height: height(signs.length),
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: colors.cell,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.boardLine),
-      ),
-      child: Column(
-        children: [
-          for (var r = 0; r < rows; r++)
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final sign in signs.split('').skip(r * per).take(per))
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 44),
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Icon(
-                                loopSign(sign),
-                                size: 32,
-                                color: colors.onCell,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
     );
   }
 }
@@ -386,6 +379,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
   int? _index;
   WorldState _play = const WorldState();
   int? _picked;
+
+  /// Конец линии под пальцем: по нему ряд знаков показывает, докуда дошли.
+  int? _tip;
 
   /// Клетка, где набрана только первая цифра двузначного числа.
   int? _typing;
@@ -508,6 +504,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     if (next.same(_play)) return;
     setState(() {
       _put(next);
+      _tip = draw ? to : from;
       if (draw && (_marks.contains(from) || _marks.contains(to))) {
         _marks = {..._marks}
           ..remove(from)
@@ -715,14 +712,41 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
             const cue = 44.0;
             final (wide, tall) = worldExtent(_rule, board);
             final keys = _rule.ink == WorldInk.numbers ? 124.0 : 0.0;
-            final room =
-                height - cue - keys - _LoopStage.extra(_rule, board) - 8;
+            final signs = _LoopStage.signs(_rule, board);
+            final row = signs == null
+                ? 0.0
+                : SignOrder.height(signs.length, box.maxWidth - 12) + 8;
+            final below = _LoopStage.extra(context, _rule, box.maxWidth - 12);
+            final top = signs != null || below > 0;
+            final room = height - cue - keys - row - below - 8;
             final unit = math.max(
               0.0,
               math.min((box.maxWidth - 12) / wide, room / tall),
             );
+            final hint = SizedBox(
+              height: cue,
+              child: Center(
+                child: Text(
+                  _won
+                      ? ''
+                      : _wrong
+                      ? L.t('spatialCutCheckFailed')
+                      : L.t(_rule.cueKey),
+                  key: const ValueKey('world-loop-cue'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: _wrong
+                        ? GamePlaySurface.boardOf(context).wrong
+                        : GamePlaySurface.boardOf(context).onCell,
+                  ),
+                ),
+              ),
+            );
             return CenteredGameField.list(
               children: [
+                // Образец снизу, подпись сверху: поле остаётся по центру.
+                if (top) hint,
                 SizedBox(
                   width: unit * wide,
                   child: _LoopStage(
@@ -746,26 +770,17 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                     ),
                   ),
                 ),
-                SizedBox(
-                  height: cue,
-                  child: Center(
-                    child: Text(
-                      _won
-                          ? ''
-                          : _wrong
-                          ? L.t('spatialCutCheckFailed')
-                          : L.t(_rule.cueKey),
-                      key: const ValueKey('world-loop-cue'),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: _wrong
-                            ? GamePlaySurface.boardOf(context).wrong
-                            : GamePlaySurface.boardOf(context).onCell,
-                      ),
+                if (!top) hint,
+                if (signs != null) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: box.maxWidth - 12,
+                    child: SignOrder(
+                      signs,
+                      progress: _signProgress(_rule, board, _play, _tip, _won),
                     ),
                   ),
-                ),
+                ],
                 if (_rule case final CellRule mode when keys > 0)
                   SizedBox(height: keys, child: _keys(mode, board)),
               ],

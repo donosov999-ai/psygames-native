@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
@@ -9,6 +10,9 @@ import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
 import 'package:psygames_flutter/games/world_loops/screen.dart';
+import 'package:psygames_flutter/games/world_loops/sign_order.dart';
+import 'package:psygames_flutter/games/world_loops/trails.dart';
+import 'package:psygames_flutter/shell/centered_game_field.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -25,12 +29,19 @@ Finder _service(IconData icon) =>
 void main() {
   late SharedState state;
 
-  Future<WorldLoopScreenState> open(WidgetTester t, WorldMode mode) async {
+  Future<WorldLoopScreenState> open(
+    WidgetTester t,
+    WorldMode mode, {
+    Size size = const Size(312, 730),
+    int level = 1,
+  }) async {
     t.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(312, 730);
+      ..physicalSize = size;
     addTearDown(t.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      if (level > 1) 'psygames_${mode.gameId}_level___shared__': '$level',
+    });
     await L.load('ru');
     state = await SharedState.open();
     await t.pumpWidget(MaterialApp(home: HybridApp.native[mode.route]!(state)));
@@ -182,6 +193,90 @@ void main() {
     expect(s.won, isTrue);
     expect(unlocked(mode), '2');
   });
+
+  testWidgets('ряд знаков: рамка идёт за линией, расхождение видно', (t) async {
+    const mode = LoopRule.sutunaLoop;
+    final s = await open(t, mode);
+    final order = mode.traces(s.board, mode.answer(s.board).edges).first.order;
+    final sign = {
+      for (final c in s.board.clues)
+        if (c.kind == 'chr') c.at: c.text,
+    };
+    SignProgress now() => t.widget<SignOrder>(find.byType(SignOrder)).progress;
+    expect(now().done, isEmpty);
+    var met = 0;
+    for (var i = 0; i + 1 < order.length; i++) {
+      await drag(t, s, [order[i], order[i + 1]]);
+      met = order.take(i + 2).where(sign.containsKey).length;
+      expect(now().done, hasLength(met));
+      expect(now().wrong, isNull);
+    }
+    expect(met, sign.length);
+    await t.tap(_service(Icons.undo));
+    await t.pumpAndSettle();
+    expect(
+      now().done,
+      hasLength(order.take(order.length - 1).where(sign.containsKey).length),
+    );
+
+    // Два знака, которые в ряду не соседи, — ошибка видна в самом ряду.
+    final row = s.board.words.join();
+    final pairs = {
+      for (var i = 0; i < row.length; i++) ...[
+        row[i] + row[(i + 1) % row.length],
+        row[(i + 1) % row.length] + row[i],
+      ],
+    };
+    final g = s.board.grid;
+    final bad = [
+      for (final a in sign.keys)
+        for (final z in g.neighbours(a))
+          if (sign[z] != null && !pairs.contains(sign[a]! + sign[z]!))
+            1 << g.between(a, z),
+    ];
+    for (final edges in bad) {
+      expect(signProgress(s.board, edges, null).wrong, isNotNull);
+    }
+  });
+
+  for (final mode in <WorldMode>[LoopRule.sutunaLoop, TrailRule.hexPath]) {
+    for (final size in const [Size(312, 730), Size(402, 874)]) {
+      testWidgets('${mode.ww} $size: образец не мельче 32, поле по центру', (
+        t,
+      ) async {
+        for (var level = 1; level <= worldLevels(mode); level++) {
+          await t.pumpWidget(const SizedBox.shrink());
+          final s = await open(t, mode, size: size, level: level);
+          final n = mode is TrailRule
+              ? cycleSigns.length
+              : s.board.words.join().length;
+          Rect? before;
+          for (var i = 0; i < n; i++) {
+            final tile = find.byKey(ValueKey('world-sign-$i'));
+            final icon = t.getRect(
+              find.descendant(of: tile, matching: find.byType(Icon)),
+            );
+            expect(icon.shortestSide, greaterThan(31.99));
+            expect(t.getRect(tile).width, greaterThan(31.99));
+            if (before != null) expect(before.overlaps(icon), isFalse);
+            before = icon;
+          }
+          final field = t.getRect(
+            find.byKey(const ValueKey('world-loop-touch')),
+          );
+          final place = t.getRect(find.byType(CenteredGameField));
+          expect(
+            (field.center.dy - place.center.dy).abs(),
+            lessThanOrEqualTo(40),
+          );
+          expect(
+            place.bottom,
+            greaterThanOrEqualTo(t.getRect(find.byType(SignOrder)).bottom),
+          );
+        }
+      });
+    }
+  }
 
   testWidgets('начатая партия ждёт возвращения', (t) async {
     const mode = LoopRule.simpleLoop;

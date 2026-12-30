@@ -670,8 +670,8 @@ class _LoopPainter extends CustomPainter {
           final d = _way(a);
           _icon(
             _arrow(a),
-            p + d * (_u * (c.text.length > 1 ? .22 : 0)),
-            _u * .3,
+            p + d * (_u * (c.text.length > 1 ? .25 : 0)),
+            _u * (c.text.length > 1 ? .4 : .5),
             ink,
           );
         }
@@ -736,7 +736,7 @@ class _LoopPainter extends CustomPainter {
       case 'curve':
         _sketch(c, ink);
       case 'way':
-        final d = _way(c.text) * (_u * .31);
+        final d = _way(c.text) * (_u * .33);
         _c.drawCircle(p, _u * .06, Paint()..color = ink);
         _text('${c.n}', p + d, _u * .27, ink);
       case 'round':
@@ -754,8 +754,8 @@ class _LoopPainter extends CustomPainter {
         _icon(_arrow(c.text), p, _u * .5, ink);
       case 'arr':
         for (final a in c.text.split('')) {
-          final d = c.text.length > 1 ? _way(a) * (_u * .24) : Offset.zero;
-          _icon(_arrow(a), p + d, _u * (c.text.length > 1 ? .34 : .5), ink);
+          final d = c.text.length > 1 ? _way(a) * (_u * .27) : Offset.zero;
+          _icon(_arrow(a), p + d, _u * (c.text.length > 1 ? .44 : .66), ink);
         }
       case 'op':
         _corner(c.at, '${c.n}${c.text}', bad);
@@ -771,17 +771,17 @@ class _LoopPainter extends CustomPainter {
         _text(c.text, p, _u * .42, ink);
       case 'edge':
         // Число за краем рисуется на самой кромке входной клетки.
-        final at = _node(edgeCell(g, c)) + _way(c.text) * (_u * .36);
+        final at = _node(edgeCell(g, c)) + _way(c.text) * (_u * .33);
         final box = Rect.fromCenter(
           center: at,
-          width: _u * .3,
-          height: _u * .26,
+          width: _u * .33,
+          height: _u * .31,
         );
         _c.drawRRect(
           RRect.fromRectAndRadius(box, Radius.circular(_u * .07)),
           Paint()..color = bad ? colors.wrong : colors.onCell,
         );
-        _text('${c.n}', at, _u * .23, bad ? colors.onCell : colors.cell);
+        _text('${c.n}', at, _u * .28, bad ? colors.onCell : colors.cell);
       default:
         return false;
     }
@@ -797,11 +797,19 @@ class _LoopPainter extends CustomPainter {
     ];
     final wide = points.map((p) => p.$1).reduce(math.max);
     final tall = points.map((p) => p.$2).reduce(math.max);
-    final unit = _u * .56 / math.max(1, math.max(wide, tall));
+    // Знак — образец линии: своя подложка, чтобы линия игрока его не закрыла.
+    _c.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: _node(c.at), width: _u * .78, height: _u * .78),
+        Radius.circular(_u * .12),
+      ),
+      Paint()..color = colors.cellAlt,
+    );
+    final unit = _u * .54 / math.max(1, math.max(wide, tall));
     final from = _node(c.at) - Offset(wide * unit / 2, tall * unit / 2);
     final paint = Paint()
       ..color = ink
-      ..strokeWidth = math.max(1.6, _u * .05)
+      ..strokeWidth = math.max(2.4, _u * .07)
       ..strokeCap = StrokeCap.round;
     for (final (a, b) in lines) {
       _c.drawLine(
