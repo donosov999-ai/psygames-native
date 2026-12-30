@@ -27,6 +27,7 @@ import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/sum_mixed/route.dart';
 import 'package:psygames_flutter/games/sum_mixed/screen.dart';
 import 'package:psygames_flutter/games/trail_making/screen.dart';
+import 'package:psygames_flutter/shell/pet_cat.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
@@ -1629,13 +1630,13 @@ void main() {
       }
     });
     expect(face, findsOneWidget);
-    final portrait = tester.widget<Image>(
+    final portrait = tester.widget<PetCatBody>(
       find.descendant(
         of: find.byKey(const Key('level-result-retry-synapse')),
-        matching: find.byType(Image),
+        matching: find.byType(PetCatBody),
       ),
     );
-    expect((portrait.image as NetworkImage).url, endsWith('/cat/sad0.webp'));
+    expect(portrait.motion, 'sad');
     await frame(tester, differences, 'find-differences-retry');
     await tester.pumpWidget(const SizedBox());
     // Let the test HTTP client's idle socket expire after decoding the pet.

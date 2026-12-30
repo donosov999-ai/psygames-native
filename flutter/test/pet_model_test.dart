@@ -174,15 +174,18 @@ void main() {
     expect(find.text('Мурзик'), findsWidgets);
     final feed = (f['model']! as Map)['feed'] as Map;
     expect(find.text(feed['label'] as String), findsOneWidget);
-    // Страница покормила — записала отметку дня: экран пересчитался сам.
+    // Страница записала другое имя — экран пересчитался сам; кормить можно снова и снова.
     final day = PetScreen.wall(PetScreen.now());
-    await t.runAsync(() => state.set('psygames_pet_fed', '${day.year}-${day.month}-${day.day}'));
-    await settle(() => find.textContaining(L.t('petFedToday')).evaluate().isNotEmpty);
-    expect(find.textContaining(L.t('petFedToday')), findsOneWidget);
+    await t.runAsync(() async {
+      await state.set('psygames_pet_fed', '${day.year}-${day.month}-${day.day}');
+      await state.set('psygames_pet_name', 'Барсик');
+    });
+    await settle(() => find.text('Барсик').evaluate().isNotEmpty);
+    expect(find.text(feed['label'] as String), findsOneWidget);
     // Реплика после нажатия — со страницы, поверх своей модели.
     ScreenUi.model(PetScreen.route).value = {'bubble': 'Ням-ням!', 'portrait': {'state': 'eat'}};
     await settle(() => find.text('Ням-ням!').evaluate().isNotEmpty);
     expect(find.text('Ням-ням!'), findsOneWidget);
-    expect(find.text('Мурзик'), findsWidgets, reason: 'своё остаётся своим');
+    expect(find.text('Барсик'), findsWidgets, reason: 'своё остаётся своим');
   });
 }

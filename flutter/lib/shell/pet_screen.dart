@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:synapse_pet/synapse_pet.dart' show SynapseLook;
 
 import 'feedback_fab.dart' show FabRules;
 import 'info_screens.dart' show ModelPage, circleBack;
 import 'ion_icon.dart';
 import 'l10n.dart';
+import 'pet_cat.dart';
+import 'pet_cat_extras.dart';
 import 'pet_model.dart';
 import 'pet_materialization.dart';
 import 'pet_gem_console.dart';
@@ -238,24 +241,32 @@ class _PetSpeechState extends State<_PetSpeech> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
+    if (widget.text.trim().isEmpty) return const SizedBox.shrink();
     final web = WebTheme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        key: const ValueKey('pet-bubble'),
-        constraints: const BoxConstraints(maxWidth: 340),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-        decoration: BoxDecoration(
-          color: web.surface,
-          border: Border.all(color: web.border),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          widget.text,
-          key: widget.factual ? const ValueKey('pet-synapse-line') : null,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, height: 1.3, color: web.text),
+    // Сказанное гаснет, а место остаётся: иначе кнопки ниже подпрыгивают под пальцем
+    // и вместо танца нажимается соседний трюк.
+    return Visibility(
+      visible: _visible,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: Semantics(
+        liveRegion: true,
+        child: Container(
+          key: _visible ? const ValueKey('pet-bubble') : null,
+          constraints: const BoxConstraints(maxWidth: 340),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          decoration: BoxDecoration(
+            color: web.surface,
+            border: Border.all(color: web.border),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            widget.text,
+            key: _visible && widget.factual ? const ValueKey('pet-synapse-line') : null,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, height: 1.3, color: web.text),
+          ),
         ),
       ),
     );
@@ -404,13 +415,64 @@ class _PetScreenState extends State<PetScreen>
       widget.state!.writes.removeListener(_onWrite);
     }
     _debounce?.cancel();
+    _motionEnd?.cancel();
+    _scroll.dispose();
     _own.dispose();
     _name.dispose();
     _treat.dispose();
     super.dispose();
   }
 
+  // ── Векторный кот: движение целиком, а новый облик — когда оно закончилось ──
+  final _scroll = ScrollController();
+  String? _motion, _seenState;
+  SynapseLook? _held;
+  Timer? _motionEnd;
+
+  /// Облик «до» снимаем в миг нажатия: запись об уходе приходит раньше, чем движение, и кот
+  /// мылся бы уже чистым.
+  void _hold() {
+    final s = widget.state;
+    if (s == null) return;
+    _held = PetCat.look(s);
+    _motionEnd?.cancel();
+    _motionEnd = Timer(const Duration(milliseconds: 1500), _release);
+  }
+
+  void _release() {
+    if (mounted) {
+      setState(() {
+        _motion = null;
+        _held = null;
+      });
+    }
+  }
+
+  void _playMotion(String motion) {
+    _motionEnd?.cancel();
+    setState(() => _motion = motion);
+    _motionEnd = Timer(PetCat.cycle(motion), _release);
+  }
+
+  /// Страница включила действие — играем его движение до конца, даже если она вернулась в покой раньше.
+  void _syncMotion(String state) {
+    if (state == _seenState) return;
+    _seenState = state;
+    if (state.isNotEmpty && state != 'idle') _playMotion(PetCat.motionOf(state));
+  }
+
+  /// Трюк или новый цвет: кот наверху экрана — показать его.
+  void _showCat() {
+    if (!_scroll.hasClients || _scroll.offset <= 0) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    }
+  }
+
   void _act(String a, [List<Object?> args = const []]) {
+    if (a == 'feed' || a == 'wash') _hold();
     if (a == 'play') {
       setState(() {
         _playing = !_playing;
@@ -470,10 +532,13 @@ class _PetScreenState extends State<PetScreen>
       final state = _playing && _playHits > 0 ? 'wiggle' : _s(p['state']);
       final spec =
           PetSpec.fromJson(specs[state]) ?? PetSpec.fromJson(specs['idle']);
-      final treat = p['treat'] is Map ? _map(p['treat']) : null;
+      final cat = spec?.catMotion != null;
+      // У векторного кота своя миска — отдельное лакомство не летит.
+      final treat = !cat && p['treat'] is Map ? _map(p['treat']) : null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _syncTreat(treat != null, MediaQuery.disableAnimationsOf(context));
+          if (cat) _syncMotion(_s(p['state']));
         }
       });
 
@@ -652,11 +717,16 @@ class _PetScreenState extends State<PetScreen>
                           UiTemplate.aurora,
                   child: PetFrames(
                     key: ValueKey(
-                      _playing
+                      // Кот переходит между движениями плавно — виджет у него один.
+                      cat
+                          ? 'pet-frames-cat'
+                          : _playing
                           ? 'pet-frames-play-$_playHits'
                           : 'pet-frames-$state',
                     ),
                     spec: spec,
+                    motion: _playing ? (_playHits > 0 ? 'play' : 'look') : _motion ?? 'idle',
+                    look: _held,
                     size: portrait,
                     origin: widget.origin,
                     still:
@@ -1102,7 +1172,19 @@ class _PetScreenState extends State<PetScreen>
             hint(feed['needMore'], key: const ValueKey('pet-feed-hint')),
           careRow,
         ],
-        if (m['lookReason'] != null)
+        if (cat && widget.state != null) ...[
+          if (PetCat.hintKey(PetCat.look(widget.state!)) case final key?)
+            hint(L.t(key), key: const ValueKey('pet-look-reason')),
+          if (previewSpec == null)
+            PetCatExtras(
+              state: widget.state!,
+              onTrick: (motion) {
+                _playMotion(motion);
+                _showCat();
+              },
+              onCoat: _showCat,
+            ),
+        ] else if (m['lookReason'] != null)
           hint(m['lookReason'], key: const ValueKey('pet-look-reason')),
         _PetStages(total: int.tryParse(_s(m['total'])) ?? 0),
         Padding(
@@ -1243,6 +1325,7 @@ class _PetScreenState extends State<PetScreen>
           Expanded(
             child: SingleChildScrollView(
               key: const ValueKey('pet-list'),
+              controller: _scroll,
               padding: EdgeInsets.fromLTRB(
                 16,
                 16,

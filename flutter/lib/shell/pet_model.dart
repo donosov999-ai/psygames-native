@@ -356,12 +356,11 @@ PetJson petModelFrom(
       'text':
           '${L.t('petTrainingsDone').replaceFirst('{n}', '${stats.total}')} · ${growth.nextStageAt != null ? L.t('petUntilNextStage').replaceFirst('{n}', '${growth.left}').replaceFirst('{stage}', L.t('petStage${stats.total < 10 ? 2 : 3}')) : L.t('petUntilNextLevel').replaceFirst('{n}', '${growth.left}')}',
     },
+    // Кормить можно сколько угодно (Денис 30.12.2026): каждая кормёжка — за очки.
     'feed': {
-      'fed': fed,
-      'label': fed
-          ? '❤️ ${L.t('petFedToday')}'
-          : '🍪 ${L.t('petFeed')} · ${jsNumStr(feedCost)} ⭐',
-      'needMore': !fed && balance < feedCost ? L.t('needMoreTokens') : null,
+      'fed': false,
+      'label': '🍪 ${L.t('petFeed')} · ${jsNumStr(feedCost)} ⭐',
+      'needMore': balance < feedCost ? L.t('needMoreTokens') : null,
     },
     'lookReason': reason == 'growing' ? null : L.t('petLook_$reason'),
     'skinTitle': L.t('petSkinSectionTitle').replaceFirst('{name}', shownName),

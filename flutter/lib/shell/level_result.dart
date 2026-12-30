@@ -27,6 +27,7 @@ import 'game_outcome_adapter.dart';
 import 'game_pet.dart';
 import 'game_preset.dart';
 import 'game_shell.dart';
+import 'pet_cat.dart';
 import 'l10n.dart';
 import 'leaderboard_panel.dart';
 import 'level_ladder.dart';
@@ -953,6 +954,13 @@ class _LevelResultState extends State<LevelResult>
       );
       if (state == null || origin == null || !GamePet.enabled(state)) {
         return fallback;
+      }
+      if (GamePet.skin(state) == 'cat') {
+        return SizedBox.square(
+          key: const Key('level-result-retry-synapse'),
+          dimension: size,
+          child: PetCatBody(state: state, motion: 'sad', size: size),
+        );
       }
       final url = GamePet.retryFrameUrl(origin, state);
       return SizedBox.square(

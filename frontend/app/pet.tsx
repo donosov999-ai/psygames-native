@@ -23,7 +23,7 @@ import PetTreat, { ЛАКОМСТВО, ротНаКадре } from '@/src/compon
 import { postScreenModel, registerScreenActions } from '@/src/services/hostScreens';
 import { useScreenSize } from '@/src/hooks/useScreenWidth';
 import {
-  getFedToday, getPetAccessory, getPetName, getPetSkinChoice, getPetStats, markFedToday,
+  getPetAccessory, getPetName, getPetSkinChoice, getPetStats, markFedToday,
   markWashed, getDaysSinceWash,
   PET_FEED_COST, PetSkinChoice, pickReaction, PetStats, resolvePetSkin, setPetName, setPetSkin,
 } from '@/src/services/pet';
@@ -77,8 +77,9 @@ export default function PetScreen() {
   // Имя питомца: тап по заголовку — инлайн-редактор (глобально, 20 симв.)
   const [petName, setPetNameState] = React.useState('');
   const [editingName, setEditingName] = React.useState(false);
-  // Кормление: раз в день за токены активного профиля
-  const [fed, setFed] = React.useState(false);
+  // Кормление — за токены активного профиля, сколько угодно раз (Денис 30.12.2026): две кормёжки в
+  // день — норма, с третьей кот толстеет. Счётчик только пересчитывает вид после кормёжки.
+  const [fed, setFed] = React.useState(0);
   /** Вид питомца с причиной — та же шкала, что рисует ходящего кота (см. currentPetLook). */
   const [look, setLook] = React.useState<PetLook | null>(null);
   /** Дней с последнего мытья: 999 у того, кто не мыл ни разу (кот грязный по умолчанию). */
@@ -114,7 +115,6 @@ export default function PetScreen() {
       getPetSkinChoice().then(setSkinChoice).catch(() => {});
       getPetAccessory().then(setAccessory).catch(() => {});
       getPetName().then(setPetNameState).catch(() => {});
-      getFedToday().then(setFed).catch(() => {});
       getDaysSinceWash().then(setWashedDays).catch(() => {});
       if (profile?.id) getTokens(profile.id).then(setBalance).catch(() => {});
       setGreeting(pickReaction(language));
@@ -180,13 +180,13 @@ export default function PetScreen() {
 
   const feed = async () => {
     const pid = profile?.id;
-    if (!pid || fed) return;
+    if (!pid) return;
     if (balance < PET_FEED_COST) { sndWrong(); return; }
     const ok = await spendTokens(pid, PET_FEED_COST);
     if (!ok) { sndWrong(); return; }
     sndToken();
     await markFedToday();
-    setFed(true);
+    setFed((n) => n + 1);
     setBalance(await getTokens(pid));
     // Радость: прыжки на пару секунд + благодарная реплика
     показатьДействие('eat', 2600);
@@ -263,8 +263,8 @@ export default function PetScreen() {
         : t('petUntilNextLevel').replace('{n}', String(growth.left))}`,
     } : null,
     feed: {
-      fed, label: fed ? `❤️ ${t('petFedToday')}` : `🍪 ${t('petFeed')} · ${PET_FEED_COST} ⭐`,
-      needMore: !fed && balance < PET_FEED_COST ? t('needMoreTokens') : null,
+      fed: false, label: `🍪 ${t('petFeed')} · ${PET_FEED_COST} ⭐`,
+      needMore: balance < PET_FEED_COST ? t('needMoreTokens') : null,
     },
     lookReason: look && look.reason !== 'growing' ? t(`petLook_${look.reason}`) : null,
     skinTitle: t('petSkinSectionTitle').replace('{name}', shownName),
@@ -379,22 +379,21 @@ export default function PetScreen() {
           );
         })()}
 
-        {/* Кормление: раз в день, за токены активного профиля */}
+        {/* Кормление: за токены активного профиля, без дневного лимита */}
         <TouchableOpacity
           accessibilityRole="button"
           onPress={feed}
-          disabled={fed}
           activeOpacity={0.8}
           style={[styles.feedBtn, {
-            backgroundColor: fed ? colors.surface : '#8a68f5',
-            borderColor: fed ? colors.border : '#8a68f5',
+            backgroundColor: '#8a68f5',
+            borderColor: '#8a68f5',
           }]}
         >
-          <Text style={[styles.feedText, { color: fed ? colors.textSecondary : '#fff' }]}>
-            {fed ? `❤️ ${t('petFedToday')}` : `🍪 ${t('petFeed')} · ${PET_FEED_COST} ⭐`}
+          <Text style={[styles.feedText, { color: '#fff' }]}>
+            {`🍪 ${t('petFeed')} · ${PET_FEED_COST} ⭐`}
           </Text>
         </TouchableOpacity>
-        {!fed && balance < PET_FEED_COST && (
+        {balance < PET_FEED_COST && (
           <Text style={[styles.feedHint, { color: colors.textSecondary }]}>{t('needMoreTokens')}</Text>
         )}
 

@@ -144,11 +144,11 @@ export async function setPetName(name: string): Promise<void> {
   try { await AsyncStorage.setItem(NAME_KEY, name.trim().slice(0, 20)); } catch {}
 }
 
-/** Кормление: раз в день, стоит токенов. Питомец «семейный», сытость общая,
+/** Кормление: стоит токенов, без дневного лимита (Денис 30.12.2026). Питомец «семейный», сытость общая,
  *  но платит активный профиль — его токены, его решение. */
 export const PET_FEED_COST = 40;
 const FED_KEY = 'psygames_pet_fed';
-const dayStamp = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const dayStamp = (d: Date = new Date()) => { return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 export async function getFedToday(): Promise<boolean> {
   try { return (await AsyncStorage.getItem(FED_KEY)) === dayStamp(); } catch { return false; }
 }
@@ -156,6 +156,7 @@ export async function markFedToday(): Promise<void> {
   try {
     await AsyncStorage.setItem(FED_KEY, dayStamp());
     await запомнитьКормление();
+    await запомнитьВремяКормления();
   } catch {}
 }
 
@@ -187,6 +188,23 @@ async function запомнитьКормление(): Promise<void> {
   if (дни.includes(сегодня)) return;
   const свежие = [...дни, сегодня].slice(-ОКНО_ДНЕЙ * 2);
   try { await AsyncStorage.setItem(FED_LOG_KEY, JSON.stringify(свежие)); } catch {}
+}
+
+/**
+ * ВРЕМЯ КАЖДОЙ КОРМЁЖКИ — по нему нативный векторный Синапс худеет и толстеет
+ * (`flutter/lib/shell/pet_cat.dart`): две кормёжки в день — норма, с третьей вес растёт.
+ * До шарика — три недели, поэтому журнал длинный; больше пяти раз в день вес не меняет —
+ * шестая кормёжка дня заменяет пятую, иначе один вечер вытеснил бы память о неделях.
+ */
+export const PET_MEALS_KEY = 'psygames_pet_meals';
+export const PET_MEALS_KEPT = 300;
+async function запомнитьВремяКормления(): Promise<void> {
+  let было: unknown = [];
+  try { было = JSON.parse((await AsyncStorage.getItem(PET_MEALS_KEY)) ?? '[]'); } catch { /* испорчено — начинаем заново */ }
+  const список = Array.isArray(было) ? было.filter((x) => typeof x === 'number' && Number.isFinite(x)) : [];
+  const теперь = Date.now();
+  if (список.filter((x) => dayStamp(new Date(x)) === dayStamp(new Date(теперь))).length >= 5) список.pop();
+  await AsyncStorage.setItem(PET_MEALS_KEY, JSON.stringify([...список, теперь].slice(-PET_MEALS_KEPT)));
 }
 
 async function прочитатьКормления(): Promise<string[]> {

@@ -204,6 +204,7 @@ import 'friends_model.dart' show enterFriends;
 import 'friends_screen.dart';
 import 'shop_screen.dart';
 import 'whats_new_screen.dart';
+import 'pet_cat.dart';
 import 'pet_screen.dart';
 import 'info_screens.dart';
 import 'walking_pet.dart';
@@ -1797,6 +1798,8 @@ class _HybridAppState extends State<HybridApp> {
     // Питомец в шапке нативных игр берёт кадры из вложенной веб-сборки —
     // они там уже лежат, класть их второй раз в ассеты Flutter значило бы
     // 4,2 МБ впустую.
+    // Уход векторного Синапса считается с первого запуска с ним.
+    unawaited(PetCat.begin(widget.state));
     PetHost.bind(
       this,
       widget.state,

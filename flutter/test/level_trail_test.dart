@@ -558,12 +558,9 @@ void main() {
     expect(next, findsNothing);
     final marker = find.byKey(const Key('level-map-synapse'));
     expect(marker, findsOneWidget);
-    // The standard cat is bundled independently of the web build.
-    final frame0 = find.byKey(const ValueKey('level-map-synapse-frame-0'));
-    expect(
-      (t.widget<Image>(frame0).image as AssetImage).assetName,
-      'assets/trail_cat/idle0.webp',
-    );
+    // The vector cat stands first; its walk is already mounted for the departure.
+    double shown(int i) => t.widget<Opacity>(find.byKey(ValueKey('level-map-synapse-frame-$i'))).opacity;
+    expect((shown(0), shown(1)), (1, 0));
     final destination = find.byKey(const Key('level-node-86'));
     expect(t.getSize(destination).width, 58);
     final markerStart = t.getCenter(marker);

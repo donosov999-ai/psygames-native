@@ -1155,7 +1155,14 @@ packages:
       path: "../packages/synapse_advisor"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
+  synapse_pet:
+    dependency: "direct main"
+    description:
+      path: "../packages/synapse_pet"
+      relative: true
+    source: path
+    version: "0.2.0"
   sync_http:
     dependency: transitive
     description:

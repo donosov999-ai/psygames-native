@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 
+import 'pet_cat.dart';
 import 'shared_state.dart';
 
 /// ПИТОМЕЦ В ШАПКЕ НАТИВНОЙ ИГРЫ.
@@ -153,9 +154,39 @@ class _GamePetState extends State<GamePet> {
     });
   }
 
+  static const _face = {
+    PetMood.idle: 'idle',
+    PetMood.good: 'happy',
+    PetMood.win: 'happy',
+    PetMood.bad: 'front-lie-sleep',
+  };
+
+  /// Векторный кот: мордочка — в шапках, целиком — в кружке.
+  Widget _cat() {
+    if (widget.focusFace && widget.framelessFace) {
+      return PetCatFace(state: widget.state, motion: _face[_shown]!, size: widget.size);
+    }
+    // Внутри кольца 2 px с каждой стороны; углы мордочки в круг не помещаются — чуть меньше.
+    final inner = widget.size - 4;
+    return Container(
+      width: widget.size,
+      height: widget.size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: _ring[_shown]!, width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: widget.focusFace
+          ? PetCatFace(state: widget.state, motion: _face[_shown]!, size: inner * .86)
+          : PetCatBody(state: widget.state, motion: PetCat.motionOf(_look[_shown]!), size: inner, still: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!GamePet.enabled(widget.state)) return const SizedBox.shrink();
+    if (GamePet.skin(widget.state) == 'cat') return _cat();
     final url = GamePet.frameUrl(widget.origin, widget.state, _shown);
     final portrait = PetHost.retryingImage(widget.origin, url, (key) => Image.network(
         url,
