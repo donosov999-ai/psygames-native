@@ -23,6 +23,35 @@ const loopSigns = [
 ];
 IconData loopSign(String letter) => loopSigns['ABCDE'.indexOf(letter)];
 
+/// Placement in cell units for an arrow or corner circle sharing a tile
+/// with outside clues. Leave a visible gap from each badge's inner edge.
+@visibleForTesting
+Rect sashiganeClueBounds(Set<String> sides, double diameter) {
+  final lane = Rect.fromLTRB(
+    sides.contains('l') ? .35 : 0,
+    sides.contains('u') ? .34 : 0,
+    sides.contains('r') ? .65 : 1,
+    sides.contains('d') ? .66 : 1,
+  );
+  final size = math.min(diameter, math.min(lane.width, lane.height));
+  final half = size / 2;
+  return Rect.fromCenter(
+    center: Offset(
+      .5
+          .clamp(
+            lane.left + half,
+            math.max(lane.left + half, lane.right - half),
+          )
+          .toDouble(),
+      .5
+          .clamp(lane.top + half, math.max(lane.top + half, lane.bottom - half))
+          .toDouble(),
+    ),
+    width: size,
+    height: size,
+  );
+}
+
 /// Одно и то же поле у партии, превью и разбора.
 class LoopField extends StatelessWidget {
   const LoopField({
@@ -740,18 +769,20 @@ class _LoopPainter extends CustomPainter {
         _c.drawCircle(p, _u * .06, Paint()..color = ink);
         _text('${c.n}', p + d, _u * .27, ink);
       case 'round':
-        _c.drawCircle(p, _u * .29, Paint()..color = colors.cellAlt);
+        final (at, size) = _inCellClue(c.at, .58);
+        _c.drawCircle(at, size / 2, Paint()..color = colors.cellAlt);
         _c.drawCircle(
-          p,
-          _u * .29,
+          at,
+          size / 2,
           Paint()
             ..color = ink
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.8,
         );
-        if (c.n >= 0) _text('${c.n}', p, _u * .34, ink);
+        if (c.n >= 0) _text('${c.n}', at, size * (.34 / .58), ink);
       case 'arrow':
-        _icon(_arrow(c.text), p, _u * .5, ink);
+        final (at, size) = _inCellClue(c.at, .5);
+        _icon(_arrow(c.text), at, size, ink);
       case 'arr':
         for (final a in c.text.split('')) {
           final d = c.text.length > 1 ? _way(a) * (_u * .27) : Offset.zero;
@@ -786,6 +817,18 @@ class _LoopPainter extends CustomPainter {
         return false;
     }
     return true;
+  }
+
+  (Offset, double) _inCellClue(int cell, double diameter) {
+    if (rule != RegionRule.sashiganeDeshon) {
+      return (_node(cell), diameter * _u);
+    }
+    final sides = {
+      for (final clue in board.clues)
+        if (clue.kind == 'edge' && edgeCell(g, clue) == cell) clue.text,
+    };
+    final bounds = sashiganeClueBounds(sides, diameter);
+    return (_tile(cell).topLeft + bounds.center * _u, bounds.width * _u);
   }
 
   /// Схема кривой без длин: повороты и стыки на сжатой сетке.

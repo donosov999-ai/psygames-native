@@ -5132,7 +5132,7 @@
 "worldPathDoubleCountry":"Double Country Road",
 "worldPathDoubleCountryRules":"There are two loops, and each region belongs to one of them. A loop enters its region exactly once. A number counts the visited cells. Two skipped cells of the same loop never touch across a border. The regions of each loop are connected and reach the edge.",
 "worldPathGolemGrad":"Golem Grad",
-"worldPathGolemGradRules":"Join the circles in pairs. All cells used by lines form one area with no 2×2 square. The other cells split into areas, each holding one number equal to its size. Lines must pass through every grey cell.",
+"worldPathGolemGradRules":"Join the circles in pairs. All cells used by lines form one connected area with no 2×2 square. Each area without lines has at most one number, giving its size. Lines must pass through every grey cell.",
 "worldPathHungarianLink":"Hungarian Numberlink",
 "worldPathHungarianLinkRules":"Join the circles in pairs so the lines fill every cell and never cross. One number of a pair counts the cells where the line turns, the other the cells it crosses straight. The ends are not counted.",
 "worldPathMintonette":"Mintonette",

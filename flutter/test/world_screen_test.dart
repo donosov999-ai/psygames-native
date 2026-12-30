@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
+import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
@@ -54,6 +55,11 @@ void main() {
   Offset centre(WidgetTester t, WorldLoopScreenState s, int cell) {
     final box = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
     final g = s.board.grid;
+    if (s.widget.rule case final TrailRule trail) {
+      final (x, y) = trail.centre(g, cell);
+      final unit = box.width / trail.extent(g).$1;
+      return box.topLeft + Offset(x * unit, y * unit);
+    }
     return box.topLeft +
         Offset(
           (cell % g.w + .5) * box.width / g.w,
@@ -80,6 +86,47 @@ void main() {
 
   String? unlocked(WorldMode mode) =>
       state.get('psygames_${mode.gameId}_level___shared__');
+
+  Future<int> firstMove(
+    WidgetTester t,
+    WorldMode mode,
+    WorldLoopScreenState s,
+  ) async {
+    final board = s.board;
+    var wanted = mode.steps(board).first(mode.start(board));
+    var changes = 1;
+    switch (mode.ink) {
+      case WorldInk.line || WorldInk.regions:
+        final edge = wanted.edges.bitLength - 1;
+        final (a, b) = board.grid.ends(edge);
+        wanted = WorldState(edges: 1 << edge);
+        await drag(t, s, [a, b]);
+      case WorldInk.trail:
+        await t.tapAt(centre(t, s, wanted.cells.last));
+        await t.pumpAndSettle();
+      case WorldInk.numbers:
+        final at = firstChangedCell(s.play, wanted);
+        await t.tapAt(centre(t, s, at));
+        await t.pumpAndSettle();
+        for (final d in '${wanted.cells[at]}'.split('')) {
+          await t.tap(find.byKey(ValueKey('world-digit-${d == '0' ? 10 : d}')));
+          await t.pumpAndSettle();
+        }
+      case WorldInk.shade || WorldInk.dashes || WorldInk.slashes:
+        final at = firstChangedCell(s.play, wanted);
+        changes = wanted.cells[at];
+        for (var i = 0; i < changes; i++) {
+          await t.tapAt(centre(t, s, at));
+          await t.pumpAndSettle();
+        }
+    }
+    expect(
+      s.play.same(wanted),
+      isTrue,
+      reason: 'первый ход через поле или клавиши',
+    );
+    return changes;
+  }
 
   testWidgets('петля: жест рисует, повтор стирает, победа одна', (t) async {
     const mode = LoopRule.balanceLoop;
@@ -239,6 +286,38 @@ void main() {
     }
   });
 
+  testWidgets('WW-268: начало в середине и обход в обратную сторону', (
+    t,
+  ) async {
+    const mode = LoopRule.sutunaLoop;
+    final s = await open(t, mode);
+    final cells = mode.traces(s.board, mode.answer(s.board).edges).first.order;
+    final signs = {
+      for (final c in s.board.clues)
+        if (c.kind == 'chr') c.at: c.text,
+    };
+    final middle = cells.length ~/ 2;
+    final walk = [
+      ...cells.take(middle + 1).toList().reversed,
+      ...cells.skip(middle + 1).toList().reversed,
+    ];
+    final row = s.board.words.join();
+    String? latest;
+    for (var i = 0; i + 1 < walk.length; i++) {
+      await drag(t, s, [walk[i], walk[i + 1]]);
+      latest ??= signs[walk.first];
+      latest = signs[walk[i + 1]] ?? latest;
+      final progress = t.widget<SignOrder>(find.byType(SignOrder)).progress;
+      expect(progress.wrong, isNull);
+      if (latest == null) {
+        expect(progress.tip, isNull);
+      } else {
+        expect(progress.tip, isNotNull);
+        expect(row[progress.tip!], latest);
+      }
+    }
+  });
+
   for (final mode in <WorldMode>[LoopRule.sutunaLoop, TrailRule.hexPath]) {
     for (final size in const [Size(312, 730), Size(402, 874)]) {
       testWidgets('${mode.ww} $size: образец не мельче 32, поле по центру', (
@@ -309,14 +388,32 @@ void main() {
   });
 
   for (final mode in worldModes) {
-    testWidgets('${mode.ww} ${mode.slug}: подсказки доводят до победы', (
+    testWidgets('${mode.ww} ${mode.slug}: ход, отмена, сохранение и победа', (
       t,
     ) async {
-      final s = await open(t, mode);
+      var s = await open(t, mode);
       final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
       expect(field.left, greaterThanOrEqualTo(0));
       expect(field.right, lessThanOrEqualTo(312));
       expect(field.width / s.board.grid.w, greaterThanOrEqualTo(28));
+      final initial = s.play;
+      final changes = await firstMove(t, mode, s);
+      for (var i = 0; i < changes; i++) {
+        await t.tap(_service(Icons.undo));
+        await t.pumpAndSettle();
+      }
+      expect(s.play.same(initial), isTrue, reason: 'отмена первого хода');
+      await firstMove(t, mode, s);
+      final saved = s.play;
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(
+        MaterialApp(home: HybridApp.native[mode.route]!(state)),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('game-start')));
+      await t.pumpAndSettle();
+      s = t.state<WorldLoopScreenState>(find.byType(WorldLoopScreen));
+      expect(s.play.same(saved), isTrue, reason: 'возврат к начатой партии');
       final wrong = worldWrong(mode, s.board);
       if (wrong != null) {
         unawaited(s.place(wrong)); // Ответ ждёт кадров, а кадры — пробу.
@@ -348,3 +445,8 @@ void main() {
     );
   });
 }
+
+int firstChangedCell(WorldState before, WorldState after) => List.generate(
+  after.cells.length,
+  (i) => i,
+).firstWhere((i) => before.cells[i] != after.cells[i]);

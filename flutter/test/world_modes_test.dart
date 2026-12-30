@@ -1,8 +1,11 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/families.dart';
+import 'package:psygames_flutter/games/world_loops/field.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
@@ -114,6 +117,42 @@ void main() {
     expect(cornerOf(g, [0, 1, 2]), isNull); // Прямая.
     expect(cornerOf(g, [0, 1, 5, 6]), isNull); // Два сгиба.
     expect(cornerOf(g, [0, 1, 4, 5]), isNull); // Квадрат.
+  });
+
+  test('WW-240: число на краю не перекрывает стрелку или круг', () {
+    const badge = {
+      'l': Offset(.17, .5),
+      'r': Offset(.83, .5),
+      'u': Offset(.5, .17),
+      'd': Offset(.5, .83),
+    };
+    const mode = RegionRule.sashiganeDeshon;
+    var crowded = 0;
+    for (final b in [worldLessonBoard(mode), ...worldBoards(mode)]) {
+      for (final clue in b.clues.where(
+        (c) => c.kind == 'arrow' || c.kind == 'round',
+      )) {
+        final sides = {
+          for (final edge in b.clues)
+            if (edge.kind == 'edge' && edgeCell(b.grid, edge) == clue.at)
+              edge.text,
+        };
+        if (sides.isNotEmpty) crowded++;
+        final rect = sashiganeClueBounds(
+          sides,
+          clue.kind == 'arrow' ? .5 : .58,
+        );
+        for (final d in sides) {
+          final outside = Rect.fromCenter(
+            center: badge[d]!,
+            width: .33,
+            height: .31,
+          );
+          expect(rect.overlaps(outside), isFalse, reason: '${clue.at}: $d');
+        }
+      }
+    }
+    expect(crowded, greaterThan(0));
   });
 
   test('пять форм с поворотом одинаковы, а разные — нет', () {
