@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'model.dart';
@@ -68,8 +70,8 @@ class TolBoard extends StatelessWidget {
   final void Function(int peg)? onTapPeg;
   final void Function(int from, int to)? onDrop;
 
-  /// Доля высоты поля под образец сверху.
-  static const double goalShare = 0.18;
+  /// Шаг шаров образца: шар 32 и зазор 2.
+  static const double _goalPitch = 34;
 
   @override
   Widget build(BuildContext context) {
@@ -84,10 +86,25 @@ class TolBoard extends StatelessWidget {
          * оставшегося места. Порядок стержней один и тот же — сравнивать сверху
          * вниз так же легко, как раньше слева направо.
          */
-        final goalH = (fieldHeight * goalShare).clamp(56.0, 110.0);
+        // Шар образца не мельче 32 (GAME_STANDARDS, правило 23), рабочий крупнее.
+        final tallest = goal.caps.reduce((a, b) => a > b ? a : b);
+        final n = goal.pegs.length;
         final boardW = c.maxWidth < 560 ? c.maxWidth : 560.0;
-        final goalW = (boardW * 0.5).clamp(110.0, 260.0);
-        final boardH = fieldHeight - goalH - 12;
+        // Подпись «Цель» растёт вместе с крупным шрифтом, шары от этого не мельчают.
+        final caption = MediaQuery.textScalerOf(context).scale(12) * 1.5 + 4;
+        final wanted = _goalPitch * tallest + 14 + caption;
+        final least = 40.0 * tallest + 14;
+        // В маленьком предпросмотре входа образец остаётся долей высоты.
+        final preview = fieldHeight < wanted + 12 + least;
+        final goalH = preview ? (fieldHeight * 0.18).clamp(56.0, 110.0) : wanted;
+        final goalW = preview
+            ? (boardW * 0.5).clamp(110.0, 260.0)
+            : n * (_goalPitch + 14) + 8 * (n + 1);
+        // Рабочая доска не ниже середины больше чем на 40 (UI_LAYOUT_RULES, ДОПУСК).
+        final free = fieldHeight - goalH - 12;
+        final boardH = preview
+            ? free
+            : math.min(free, math.max(least, free - goalH - 12 + 80));
         return SizedBox(
           width: c.maxWidth,
           height: fieldHeight,
@@ -105,10 +122,10 @@ class TolBoard extends StatelessWidget {
                     child: _Pegs(
                       state: goal,
                       // Подпись «Цель» берёт строку над стержнями — её место вычитаем.
-                      height: goalH - 18,
+                      height: preview ? goalH - 18 : _goalPitch * tallest + 26,
                       width: goalW,
                       title: L.t('goalLabel'),
-                      maxBall: 24,
+                      maxBall: preview ? 24 : _goalPitch,
                       interactive: false,
                       prefix: 'goal',
                       selected: null,
@@ -167,7 +184,7 @@ class _Pegs extends StatelessWidget {
   final double width;
   final String? title;
 
-  /// Потолок шара: образец мелкий (24), рабочая доска крупная (64).
+  /// Потолок шара: образец мельче (34), рабочая доска крупная (64).
   final double maxBall;
   final bool interactive;
   final String prefix;
