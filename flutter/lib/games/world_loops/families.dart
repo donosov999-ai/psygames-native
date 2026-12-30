@@ -11,8 +11,9 @@ import 'trails.dart';
 
 /// Куда режимы встали в «Пространстве». Состав семей утверждает Денис: здесь
 /// только присоединение к уже существующим, новых семей не заведено.
-const worldLoopFamily = <WorldMode>[
-  ...LoopRule.values,
+final worldLoopFamily = <WorldMode>[
+  for (final mode in LoopRule.values)
+    if (!_sudokuLoops.contains(mode)) mode,
   PathRule.doubleCountry,
   PathRule.permaculture,
   PathRule.ringring,
@@ -65,10 +66,20 @@ final worldRegionLogicFamily = <WorldMode>[
     if (mode.fill == KnotFill.regions || mode.fill == KnotFill.walls) mode,
 ];
 
+/// Петли из работы «Судоку и логика»: им место в хабе «Судоку», а состав
+/// «Петель» в «Пространстве» прежний.
+const _sudokuLoops = <LoopRule>[
+  LoopRule.equalSegments,
+  LoopRule.lineOfSight,
+  LoopRule.polygraph,
+  LoopRule.sheepWolf,
+];
+
 /// Петли, пути и рамки.
 final worldLineLogicFamily = <WorldMode>[
   for (final mode in KnotRule.values)
     if (mode.fill != KnotFill.regions && mode.fill != KnotFill.walls) mode,
+  ..._sudokuLoops,
 ];
 
 final worldSudokuFamily = <WorldMode>[
@@ -319,6 +330,10 @@ String worldIcon(WorldMode mode) => switch (mode) {
   MixRule.candy => 'cafe',
   MixRule.traitorNumbers => 'skull',
   MixRule.snail => 'sync',
+  LoopRule.equalSegments => 'options',
+  LoopRule.lineOfSight => 'eye',
+  LoopRule.polygraph => 'pulse',
+  LoopRule.sheepWolf => 'paw',
   MixRule.starSudoku => 'star',
   MixRule.crissCross => 'grid',
   MixRule.doubleCross => 'add-circle',

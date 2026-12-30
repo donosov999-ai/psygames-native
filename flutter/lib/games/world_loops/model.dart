@@ -300,15 +300,16 @@ final class LoopBoard {
     return found;
   }();
 
-  LoopBoard copyWith({List<LoopClue>? clues, int? solution}) => LoopBoard(
-    w: grid.w,
-    h: grid.h,
-    regions: regions,
-    shaded: shaded,
-    blocked: blocked,
-    clues: clues ?? this.clues,
-    words: words,
-    number: number,
-    solution: solution ?? this.solution,
-  );
+  LoopBoard copyWith({String? regions, List<LoopClue>? clues, int? solution}) =>
+      LoopBoard(
+        w: grid.w,
+        h: grid.h,
+        regions: regions ?? this.regions,
+        shaded: shaded,
+        blocked: blocked,
+        clues: clues ?? this.clues,
+        words: words,
+        number: number,
+        solution: solution ?? this.solution,
+      );
 }

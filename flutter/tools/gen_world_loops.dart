@@ -603,6 +603,90 @@ class Gen {
           for (final r in picked) LoopClue('sym', r.$1.first, n: r.$2),
         ], 1);
         return made;
+      case LoopRule.equalSegments:
+        final b = _holes(g);
+        final t = b == null ? null : solutionIn(b);
+        if (t == null) return null;
+        // Области, где петля проходит не раз и всегда одинаково долго.
+        final found = <(List<int>, int)>[];
+        for (var tries = 0; tries < 400; tries++) {
+          final cells = [rng.nextInt(g.size)];
+          final want = 3 + rng.nextInt(5);
+          for (var k = 0; k < 30 && cells.length < want; k++) {
+            final n = pick(g.neighbours(pick(cells)).toList());
+            if (!cells.contains(n)) cells.add(n);
+          }
+          cells.sort();
+          if (cells.any(b!.blocked.contains)) continue;
+          if (found.any((p) => p.$1.any(cells.contains))) continue;
+          final probe = b.copyWith(regions: _mark(g, {'A': cells}));
+          for (var n = 1; n * 2 <= cells.length; n++) {
+            if (rule.clueOk(probe, t, LoopClue('eq', cells.first, n: n))) {
+              found.add((cells, n));
+            }
+          }
+        }
+        if (found.length < 3) return null;
+        final all = [
+          for (final (cells, n) in found)
+            LoopClue('eq', cells.first, n: chance(.35) ? -1 : n),
+        ];
+        final board = b!.copyWith(
+          regions: _mark(g, {
+            for (final (i, r) in found.indexed) _name(i): r.$1,
+          }),
+        );
+        final made = reduce(board, t, all, keep);
+        if (made == null || made.clues.length < 3) return null;
+        // Контур без числа ничего не говорит: снимаем.
+        final kept = {for (final c in made.clues) board.regions[c.at]};
+        return made.copyWith(
+          regions: [
+            for (final r in board.regions.split('')) kept.contains(r) ? r : '.',
+          ].join(),
+        );
+      case LoopRule.lineOfSight:
+        final t = anyLoop(g, minLength: g.size * 5 ~/ 9);
+        final made = reduce(empty, t, [
+          for (final f in faces)
+            for (final a in [pick(arrows)])
+              if (firstSegment(g, t.edges, f, sideOf(a)) case final n
+                  when n > 0)
+                LoopClue(
+                  'xln',
+                  f,
+                  n: faceInside(g, t.edges, f)
+                      ? n
+                      : (n > 1 && chance(.5) ? n - 1 : n + 1),
+                  text: a,
+                ),
+        ], keep);
+        return _twoSides(g, t, made);
+      case LoopRule.polygraph:
+        final t = anyLoop(g, minLength: g.size * 5 ~/ 9);
+        final made = reduce(empty, t, [
+          for (final f in faces)
+            LoopClue(
+              'xpl',
+              f,
+              n: faceInside(g, t.edges, f)
+                  ? faceEdges(g, t.edges, f)
+                  : 4 - faceEdges(g, t.edges, f),
+            ),
+        ], keep);
+        return _twoSides(g, t, made);
+      case LoopRule.sheepWolf:
+        final t = anyLoop(g, minLength: g.size * 5 ~/ 9);
+        final made = reduce(empty, t, [
+          for (final f in faces)
+            chance(.5)
+                ? LoopClue('sl', f, n: faceEdges(g, t.edges, f))
+                : LoopClue(faceInside(g, t.edges, f) ? 'fin' : 'fout', f),
+        ], keep);
+        final kinds = {
+          for (final c in made?.clues ?? const <LoopClue>[]) c.kind,
+        };
+        return kinds.length == 3 ? made : null;
       case LoopRule.midLoop:
         final b = _holes(g);
         final t = b == null ? null : solutionIn(b);
@@ -719,9 +803,7 @@ class Gen {
         // Чем плотнее стоят грузы, тем меньше чужих маршрутов.
         final letters = min(4, (t.length - 1) ~/ 3);
         for (var k = 0; k < letters; k++) {
-          final used =
-              slots.take(min(4, 3 + rng.nextInt(2))).toList()
-                ..sort();
+          final used = slots.take(min(4, 3 + rng.nextInt(2))).toList()..sort();
           slots.removeRange(0, used.length);
           if (used.length < 2) return null;
           for (final i in used.take(used.length - 1)) {
@@ -816,6 +898,13 @@ class Gen {
         };
         return kinds.length >= 4 ? made : null;
     }
+  }
+
+  /// Подсказки стоят и внутри, и снаружи: иначе смысл правила не виден.
+  LoopBoard? _twoSides(LoopGrid g, LoopTrace t, LoopBoard? b) {
+    if (b == null) return null;
+    final inside = b.clues.where((c) => faceInside(g, t.edges, c.at)).length;
+    return inside == 0 || inside == b.clues.length ? null : b;
   }
 
   List<List<int>> _rects(LoopGrid g) => [
@@ -1130,6 +1219,11 @@ void main(List<String> args) {
       LoopRule.energyWalk => [
         for (var i = 0; i < 6; i++) (5, 5),
         for (var i = 0; i < 3; i++) (6, 5),
+      ],
+      LoopRule.equalSegments => [
+        for (var i = 0; i < 2; i++) (5, 4),
+        for (var i = 0; i < 3; i++) (6, 5),
+        for (var i = 0; i < 5; i++) (6, 6),
       ],
       LoopRule.symmetryLoop => [
         for (var i = 0; i < 3; i++) (5, 4),

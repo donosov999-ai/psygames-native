@@ -21,6 +21,7 @@ enum LoopRule with LineMode implements WorldMode {
   simpleLoop('WW-251', 'simple-loop', 'SimpleLoop'),
   sutunaLoop('WW-268', 'sutuna-loop', 'SutunaLoop'),
   symmetryLoop('WW-269', 'symmetry-loop', 'SymmetryLoop'),
+  equalSegments('WW-105', 'equal-segments', 'EqualSegments'),
   geradeweg('WW-125', 'geradeweg', 'Geradeweg'),
   transporter('WW-284', 'transporter', 'Transporter'),
   traitorLoops('WW-029', 'traitor-loops', 'TraitorLoops'),
@@ -38,7 +39,11 @@ enum LoopRule with LineMode implements WorldMode {
   loopMashup('WW-015', 'loop-mashup', 'LoopMashup'),
   invisibleSlitherlink('WW-145', 'invisible-slitherlink', 'InvisibleSlither'),
   singularSlitherlink('WW-257', 'singular-slitherlink', 'SingularSlither'),
-  turningSlitherlink('WW-286', 'turning-slitherlink', 'TurningSlither');
+  turningSlitherlink('WW-286', 'turning-slitherlink', 'TurningSlither'),
+  // Подсказка меняет смысл, если клетка осталась снаружи.
+  lineOfSight('WW-171', 'line-of-sight', 'LineOfSight'),
+  polygraph('WW-219', 'polygraph', 'Polygraph'),
+  sheepWolf('WW-248', 'sheep-and-wolf', 'SheepWolf');
 
   const LoopRule(this.ww, this.slug, this._key);
 
@@ -90,6 +95,7 @@ enum LoopRule with LineMode implements WorldMode {
     sutunaLoop,
     midLoop,
     symmetryLoop,
+    equalSegments,
   }.contains(this);
 
   /// Клетки вне петли считаются закрашенными и не соседствуют сторонами.

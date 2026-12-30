@@ -1595,6 +1595,8 @@ class _LoopPainter extends CustomPainter {
               ..strokeWidth = 1.2,
           );
         if (c.n >= 0) _text('${c.n}', p, _u * .23, ink);
+      case 'fin' || 'fout' when rule == LoopRule.sheepWolf:
+        _beast(_face(c.at), c.kind == 'fin', bad);
       case 'fin' || 'fout':
         _icon(
           c.kind == 'fin' ? Icons.home_rounded : Icons.park_rounded,
@@ -1605,6 +1607,68 @@ class _LoopPainter extends CustomPainter {
               : (c.kind == 'fin' ? colors.reward : colors.correct),
         );
     }
+  }
+
+  /// Морда: овца в белых кудрях, волк серый с острыми ушами.
+  void _beast(Offset p, bool sheep, bool bad) {
+    Offset at(double x, double y) => p + Offset(x, y) * (_u * .34);
+    const dark = WorldLoopPalette.pearlDark,
+        light = WorldLoopPalette.pearlLight;
+    final edge = Paint()
+      ..color = bad ? colors.wrong : colors.onCell
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(bad ? 2 : 1.2, _u * .03)
+      ..strokeJoin = StrokeJoin.round;
+    void shape(Path path, Color fill) => _c
+      ..drawPath(path, Paint()..color = fill)
+      ..drawPath(path, edge);
+    void dot(double x, double y, double r, Color fill) =>
+        _c.drawCircle(at(x, y), _u * .34 * r, Paint()..color = fill);
+    if (sheep) {
+      var wool = Path();
+      for (var i = 0; i < 9; i++) {
+        final a = i * 2 * math.pi / 9;
+        wool = Path.combine(
+          PathOperation.union,
+          wool,
+          Path()..addOval(
+            Rect.fromCircle(
+              center: at(.62 * math.cos(a), .62 * math.sin(a) - .05),
+              radius: _u * .34 * .38,
+            ),
+          ),
+        );
+      }
+      wool = Path.combine(
+        PathOperation.union,
+        wool,
+        Path()..addOval(Rect.fromCircle(center: at(0, 0), radius: _u * .24)),
+      );
+      shape(wool, light);
+      _c.drawOval(
+        Rect.fromCenter(center: at(0, .12), width: _u * .3, height: _u * .36),
+        Paint()..color = dark,
+      );
+      dot(-.2, .02, .1, light);
+      dot(.2, .02, .1, light);
+      return;
+    }
+    shape(
+      Path()..addPolygon([
+        at(-.9, -1), at(-.35, -.6), at(.35, -.6), at(.9, -1), at(.85, .1), //
+        at(.35, .55), at(0, 1), at(-.35, .55), at(-.85, .1),
+      ], true),
+      WorldLoopPalette.metal,
+    );
+    _c.drawPath(
+      Path()..addPolygon([
+        at(-.32, .4), at(.32, .4), at(0, .95), //
+      ], true),
+      Paint()..color = light,
+    );
+    dot(0, .78, .14, dark);
+    dot(-.38, -.08, .13, dark);
+    dot(.38, -.08, .13, dark);
   }
 
   /// Подсказки дорожек, областей и клеток.
