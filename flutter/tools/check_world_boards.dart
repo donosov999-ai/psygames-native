@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/logic.dart';
+import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
@@ -20,7 +21,7 @@ Iterable<String> check(WorldMode mode, LoopBoard b) sync* {
     if (mode.isReady(b, s)) yield 'недоделанная доска названа ошибкой';
     s = step(s);
   }
-  if ((mode is LogicRule || mode is SudokuRule) && mode.steps(b).length < 4)
+  if ((mode is LogicRule || mode is SudokuRule || mode is MixRule) && mode.steps(b).length < 4)
     yield 'играть нечего: ходов ${mode.steps(b).length}';
   if (!s.same(answer)) yield 'разбор не приходит к ответу';
   s = start;
@@ -59,6 +60,9 @@ Iterable<WorldState> spoilt(
         if (b.blocked.contains(c)) continue;
         for (final v
             in mode.ink == WorldInk.shade ? const [0, 1] : const [0, 1, 2]) {
+          // Пустая и «здесь пусто» у гибридов — один и тот же ответ.
+          if (mode is MixRule && answer.cells[c] == 0 && v == mode.idle(b))
+            continue;
           if (answer.cells[c] != v) yield answer.withCell(c, v);
         }
       }

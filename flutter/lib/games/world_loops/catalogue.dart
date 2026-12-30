@@ -1,5 +1,6 @@
 import 'cells.dart';
 import 'logic.dart';
+import 'mix.dart';
 import 'mode.dart';
 import 'paths.dart';
 import 'regions.dart';
@@ -16,4 +17,5 @@ const worldModes = <WorldMode>[
   ...TrailRule.values,
   ...LogicRule.values,
   ...SudokuRule.values,
+  ...MixRule.values,
 ];

@@ -23,6 +23,8 @@ import 'boards.dart';
 import 'field.dart';
 import 'cells.dart';
 import 'logic.dart';
+import 'mix.dart';
+import 'mix_field.dart';
 import 'mode.dart';
 import 'model.dart';
 import 'regions.dart';
@@ -563,6 +565,129 @@ const worldLoopKeys = <String>[
   'worldFieldFamily',
   'worldSudokuCue',
   'worldSudokuFamily',
+  'worldMixWindows',
+  'worldMixWindowsRules',
+  'worldMixDottedWindows',
+  'worldMixDottedWindowsRules',
+  'worldMixDottedTapa',
+  'worldMixDottedTapaRules',
+  'worldMixDottedChain',
+  'worldMixDottedChainRules',
+  'worldMixDottedDominion',
+  'worldMixDottedDominionRules',
+  'worldMixDottedWall',
+  'worldMixDottedWallRules',
+  'worldMixHiddenTapa',
+  'worldMixHiddenTapaRules',
+  'worldMixBlackHoles',
+  'worldMixBlackHolesRules',
+  'worldMixTapaChess',
+  'worldMixTapaChessRules',
+  'worldMixTapaGuard',
+  'worldMixTapaGuardRules',
+  'worldMixTapaPair',
+  'worldMixTapaPairRules',
+  'worldMixAqreStars',
+  'worldMixAqreStarsRules',
+  'worldMixLitsStars',
+  'worldMixLitsStarsRules',
+  'worldMixLitsGuard',
+  'worldMixLitsGuardRules',
+  'worldMixCloneWars',
+  'worldMixCloneWarsRules',
+  'worldMixDoubleYin',
+  'worldMixDoubleYinRules',
+  'worldMixThreeRules',
+  'worldMixThreeRulesRules',
+  'worldMixSkyHitori',
+  'worldMixSkyHitoriRules',
+  'worldMixHiddenHitori',
+  'worldMixHiddenHitoriRules',
+  'worldMixSwords',
+  'worldMixSwordsRules',
+  'worldMixTawamurenga',
+  'worldMixTawamurengaRules',
+  'worldMixHexaHungary',
+  'worldMixHexaHungaryRules',
+  'worldMixHexaIslands',
+  'worldMixHexaIslandsRules',
+  'worldMixBinaryStars',
+  'worldMixBinaryStarsRules',
+  'worldMixQuadTents',
+  'worldMixQuadTentsRules',
+  'worldMixHiddenMagnets',
+  'worldMixHiddenMagnetsRules',
+  'worldMixOneWall',
+  'worldMixOneWallRules',
+  'worldMixBars',
+  'worldMixBarsRules',
+  'worldMixClonedCanal',
+  'worldMixClonedCanalRules',
+  'worldMixCodedPair',
+  'worldMixCodedPairRules',
+  'worldMixSnakesLand',
+  'worldMixSnakesLandRules',
+  'worldMixTraitorShade',
+  'worldMixTraitorShadeRules',
+  'worldMixTraitorFleet',
+  'worldMixTraitorFleetRules',
+  'worldMixEasy123',
+  'worldMixEasy123Rules',
+  'worldMixEasyStars',
+  'worldMixEasyStarsRules',
+  'worldMixEasyPool',
+  'worldMixEasyPoolRules',
+  'worldMixQuadAbc',
+  'worldMixQuadAbcRules',
+  'worldMixQuadTowers',
+  'worldMixQuadTowersRules',
+  'worldMixHiddenTowers',
+  'worldMixHiddenTowersRules',
+  'worldMixHiddenKropki',
+  'worldMixHiddenKropkiRules',
+  'worldMixSumTowers',
+  'worldMixSumTowersRules',
+  'worldMixNiagara',
+  'worldMixNiagaraRules',
+  'worldMixRingKropki',
+  'worldMixRingKropkiRules',
+  'worldMixHexKropki',
+  'worldMixHexKropkiRules',
+  'worldMixFigures',
+  'worldMixFiguresRules',
+  'worldMixDoubleRipple',
+  'worldMixDoubleRippleRules',
+  'worldMixRippleSuguru',
+  'worldMixRippleSuguruRules',
+  'worldMixKakuroStars',
+  'worldMixKakuroStarsRules',
+  'worldMixOrbits',
+  'worldMixOrbitsRules',
+  'worldMixPairsInRow',
+  'worldMixPairsInRowRules',
+  'worldMixCandy',
+  'worldMixCandyRules',
+  'worldMixTraitorNumbers',
+  'worldMixTraitorNumbersRules',
+  'worldMixSnail',
+  'worldMixSnailRules',
+  'worldMixCueTwo',
+  'worldMixCueBar',
+  'worldMixTraitorShade1',
+  'worldMixTraitorShade2',
+  'worldMixTraitorShade3',
+  'worldMixTraitorShade4',
+  'worldMixTraitorNumbers1',
+  'worldMixTraitorNumbers2',
+  'worldMixTraitorNumbers3',
+  'worldMixTraitorNumbers4',
+  'worldMixTraitorFleet1',
+  'worldMixTraitorFleet2',
+  'worldMixTraitorFleet3',
+  'worldMixTraitorFleet4',
+  'worldMixCueTent',
+  'worldMixCuePick',
+  'worldMixCueFall',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -630,6 +755,8 @@ SignProgress _signProgress(
 (double, double) worldExtent(WorldMode rule, LoopBoard board) =>
     rule is TrailRule
     ? rule.extent(board.grid)
+    : rule is MixRule
+    ? mixExtent(rule, board.grid)
     : (board.grid.w.toDouble(), board.grid.h.toDouble());
 
 /// Поле и то, что к условию относится, но на клетки не ложится:
@@ -658,29 +785,41 @@ class _LoopStage extends StatelessWidget {
   );
   static const _ruleStyle = TextStyle(fontSize: 15, height: 1.25);
 
-  static List<String> _traitorRules() => [
-    for (final (i, key) in const [
-      'worldLoopTraitorAll',
-      'worldLoopTraitorTurns',
-      'worldLoopTraitorOrder',
-      'worldLoopTraitorCount',
-    ].indexed)
+  static List<String> _traitorRules(WorldMode rule) => [
+    for (final (i, key)
+        in (rule is MixRule
+                ? [for (var k = 1; k < 5; k++) '${rule.titleKey}$k']
+                : const [
+                    'worldLoopTraitorAll',
+                    'worldLoopTraitorTurns',
+                    'worldLoopTraitorOrder',
+                    'worldLoopTraitorCount',
+                  ])
+            .indexed)
       '${i + 1}. ${L.t(key)}',
   ];
 
+  static bool _traitor(WorldMode rule) =>
+      rule == LoopRule.traitorLoops || rule is MixRule && rule.traitor;
+
   /// Высота условия под полем шириной [width]; 0 — его нет.
   static double extra(BuildContext context, WorldMode rule, double width) {
-    if (rule != LoopRule.traitorLoops) {
-      return switch (rule) {
-        LoopRule.transporter ||
-        RegionRule.deshon ||
-        CellRule.pentopia ||
-        CellRule.quadPentopia => MediaQuery.textScalerOf(context).scale(30) + 8,
-        _ => 0,
-      };
+    final bank = rule is MixRule && MixBank.has(rule)
+        ? MixBank.height + 8
+        : 0.0;
+    if (!_traitor(rule)) {
+      return bank +
+          switch (rule) {
+            LoopRule.transporter ||
+            RegionRule.deshon ||
+            CellRule.pentopia ||
+            CellRule.quadPentopia =>
+              MediaQuery.textScalerOf(context).scale(30) + 8,
+            _ => 0,
+          };
     }
     var tall = 8.0;
-    for (final line in _traitorRules()) {
+    for (final line in _traitorRules(rule)) {
       final text = TextPainter(
         text: TextSpan(
           text: line,
@@ -692,7 +831,7 @@ class _LoopStage extends StatelessWidget {
       tall += text.height;
       text.dispose();
     }
-    return tall + 2;
+    return bank + tall + 2;
   }
 
   @override
@@ -712,24 +851,29 @@ class _LoopStage extends StatelessWidget {
         '${L.t('worldCellFigures')}: ${board.number}',
         style: style,
       ),
-      LoopRule.traitorLoops => Column(
+      _ when _traitor(rule) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final line in _traitorRules())
+          for (final line in _traitorRules(rule))
             Text(line, style: _ruleStyle.copyWith(color: colors.onCell)),
         ],
       ),
       _ => null,
     };
-    if (note == null) return child;
+    final mode = rule;
+    final bank = mode is MixRule && MixBank.has(mode)
+        ? MixBank(mode, board)
+        : null;
+    if (note == null && bank == null) return child;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         child,
-        const SizedBox(height: 8),
-        if (rule == LoopRule.traitorLoops)
-          note
-        else
+        if (bank != null) ...[const SizedBox(height: 8), bank],
+        if (note != null) const SizedBox(height: 8),
+        if (_traitor(rule))
+          ?note
+        else if (note != null)
           FittedBox(fit: BoxFit.scaleDown, child: note),
       ],
     );
@@ -990,6 +1134,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       cell,
     ),
     final LogicRule mode when mode.typed => mode.most(board, cell),
+    final MixRule mode when mode.keyed(board, cell) => mode.keys(board),
     final SudokuRule mode => mode.zero ? board.number : mode.digits(board).last,
     _ => 0,
   };
@@ -1079,10 +1224,11 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
 
   /// Пять цифр и «стереть» помещаются в один ряд: поле получает больше места.
   bool _oneRow(LoopBoard board) =>
+      _rule is MixRule && (_rule as MixRule).keys(board) < 6 ||
       _rule is SudokuRule &&
-      (_rule as SudokuRule).free &&
-      board.number < 6 &&
-      !(_rule as SudokuRule).zero;
+          (_rule as SudokuRule).free &&
+          board.number < 6 &&
+          !(_rule as SudokuRule).zero;
 
   Widget _keys(LoopBoard board) {
     var top = 0;
@@ -1093,8 +1239,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       n: math.min(9, top),
       zero: top > 9 || (_rule is SudokuRule && (_rule as SudokuRule).zero),
       label: switch (_rule) {
-        SudokuRule.fractions || SudokuRule.names =>
-          (d) => (_rule as SudokuRule).label(board, d),
+        SudokuRule.fractions ||
+        SudokuRule.names => (d) => (_rule as SudokuRule).label(board, d),
+        final MixRule mode => (d) => d == 10 ? '0' : mode.label(board, d),
         _ => null,
       },
       firstRowCount: _oneRow(board) ? null : 5,
@@ -1182,24 +1329,30 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                 // Образец снизу, подпись сверху: поле остаётся по центру.
                 if (top) hint,
                 SizedBox(
-                  width: unit * wide,
+                  // Список правил предателя читают во всю ширину экрана.
+                  width: _LoopStage._traitor(_rule)
+                      ? box.maxWidth - 12
+                      : unit * wide,
                   child: _LoopStage(
                     rule: _rule,
                     board: board,
                     child: Semantics(
                       label: '$title. ${L.t(_rule.ruleKey)}',
-                      child: LoopField(
-                        rule: _rule,
-                        board: board,
-                        play: _play,
-                        marks: _marks,
-                        broken: _broken,
-                        badCells: _bad,
-                        picked: _picked,
-                        won: _won,
-                        onDrag: _won ? null : _drag,
-                        onDragEnd: _dragEnd,
-                        onMark: _tap,
+                      child: SizedBox(
+                        width: unit * wide,
+                        child: LoopField(
+                          rule: _rule,
+                          board: board,
+                          play: _play,
+                          marks: _marks,
+                          broken: _broken,
+                          badCells: _bad,
+                          picked: _picked,
+                          won: _won,
+                          onDrag: _won ? null : _drag,
+                          onDragEnd: _dragEnd,
+                          onMark: _tap,
+                        ),
                       ),
                     ),
                   ),

@@ -1,5 +1,6 @@
 import 'cells.dart';
 import 'logic.dart';
+import 'mix.dart';
 import 'mode.dart';
 import 'paths.dart';
 import 'regions.dart';
@@ -41,17 +42,20 @@ const worldNumberFamily = <WorldMode>[
   CellRule.meandering,
 ];
 
-
 /// Хаб «Судоку»: логика на клетках. Две новые семьи и прибавка к уже
 /// существующим «Прямоугольникам»; отдельных карточек нет.
 const worldRectangleFamily = <WorldMode>[RegionRule.recto, RegionRule.araf];
 final worldShadeFamily = <WorldMode>[
   for (final mode in LogicRule.values)
     if (mode.fill != LogicFill.digits) mode,
+  for (final mode in MixRule.values)
+    if (!mode.typed) mode,
 ];
 final worldDigitFamily = <WorldMode>[
   for (final mode in LogicRule.values)
     if (mode.fill == LogicFill.digits) mode,
+  for (final mode in MixRule.values)
+    if (mode.typed) mode,
 ];
 
 final worldSudokuFamily = <WorldMode>[
@@ -248,6 +252,59 @@ String worldIcon(WorldMode mode) => switch (mode) {
   LogicRule.xSandwich => 'layers',
   LogicRule.singularTowers => 'business',
   LogicRule.pointNumbers => 'locate',
+  MixRule.windows => 'browsers',
+  MixRule.dottedWindows => 'browsers',
+  MixRule.dottedTapa => 'grid',
+  MixRule.dottedChain => 'link',
+  MixRule.dottedDominion => 'albums',
+  MixRule.dottedWall => 'business',
+  MixRule.hiddenTapa => 'eye-off',
+  MixRule.blackHoles => 'planet',
+  MixRule.tapaChess => 'shield',
+  MixRule.tapaGuard => 'text',
+  MixRule.tapaPair => 'git-compare',
+  MixRule.aqreStars => 'star',
+  MixRule.litsStars => 'star',
+  MixRule.litsGuard => 'eye',
+  MixRule.cloneWars => 'copy',
+  MixRule.doubleYin => 'contrast',
+  MixRule.threeRules => 'git-branch',
+  MixRule.skyHitori => 'business',
+  MixRule.hiddenHitori => 'eye-off',
+  MixRule.swords => 'flash',
+  MixRule.tawamurenga => 'triangle',
+  MixRule.hexaHungary => 'navigate',
+  MixRule.hexaIslands => 'map',
+  MixRule.binaryStars => 'star',
+  MixRule.quadTents => 'home',
+  MixRule.hiddenMagnets => 'magnet',
+  MixRule.oneWall => 'cut',
+  MixRule.bars => 'reorder-four',
+  MixRule.clonedCanal => 'copy',
+  MixRule.codedPair => 'text',
+  MixRule.snakesLand => 'git-network',
+  MixRule.traitorShade => 'skull',
+  MixRule.traitorFleet => 'boat',
+  MixRule.easy123 => 'numeric',
+  MixRule.easyStars => 'star',
+  MixRule.easyPool => 'chatbubbles',
+  MixRule.quadAbc => 'apps',
+  MixRule.quadTowers => 'business',
+  MixRule.hiddenTowers => 'eye-off',
+  MixRule.hiddenKropki => 'eye-off',
+  MixRule.sumTowers => 'calculator',
+  MixRule.niagara => 'water',
+  MixRule.ringKropki => 'sync',
+  MixRule.hexKropki => 'disc',
+  MixRule.figures => 'extension-puzzle',
+  MixRule.doubleRipple => 'sync',
+  MixRule.rippleSuguru => 'git-compare',
+  MixRule.kakuroStars => 'calculator',
+  MixRule.orbits => 'planet',
+  MixRule.pairsInRow => 'numeric',
+  MixRule.candy => 'cafe',
+  MixRule.traitorNumbers => 'skull',
+  MixRule.snail => 'sync',
   _ => _inkIcon(mode.ink),
 };
 

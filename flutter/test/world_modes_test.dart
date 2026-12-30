@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/games/world_loops/field.dart';
+import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
@@ -99,6 +100,12 @@ void main() {
                     ? const [0, 1]
                     : const [0, 1, 2]) {
               if (answer.cells[c] == v) continue;
+              // У гибридов пустая клетка и «здесь пусто» — один ответ.
+              if (mode is MixRule &&
+                  answer.cells[c] == 0 &&
+                  v == mode.idle(b)) {
+                continue;
+              }
               expect(mode.isSolved(b, answer.withCell(c, v)), isFalse);
             }
           }

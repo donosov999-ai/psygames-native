@@ -6,6 +6,8 @@ import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import 'cells.dart';
 import 'logic.dart';
+import 'mix.dart';
+import 'mix_field.dart';
 import 'mode.dart';
 import 'model.dart';
 import 'paths.dart';
@@ -98,6 +100,21 @@ class LoopField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mode = rule;
+    if (mode is MixRule) {
+      return MixField(
+        rule: mode,
+        board: board,
+        play: play,
+        broken: broken,
+        badCells: badCells,
+        picked: picked,
+        won: won,
+        cue: cue,
+        onDrag: onDrag,
+        onDragEnd: onDragEnd,
+        onMark: onMark,
+      );
+    }
     if (mode is! TrailRule) return _grid(context);
     return TrailField(
       rule: mode,

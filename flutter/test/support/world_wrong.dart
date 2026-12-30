@@ -1,4 +1,5 @@
 import 'package:psygames_flutter/games/world_loops/logic.dart';
+import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
@@ -81,6 +82,7 @@ Iterable<WorldState> _tries(
       final fixed = [
         for (final (c, x) in mode.start(b).cells.indexed)
           mode is LogicRule && mode.fixed(b, c) ||
+                  mode is MixRule && mode.judge(b).fixed[c] > 0 ||
                   mode is SudokuRule && (c >= g.size || mode.fixed(b, c))
               ? 1
               : x,

@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/logic.dart';
+import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
@@ -59,6 +60,11 @@ void main() {
     if (s.widget.rule case final TrailRule trail) {
       final (x, y) = trail.centre(g, cell);
       final unit = box.width / trail.extent(g).$1;
+      return box.topLeft + Offset(x * unit, y * unit);
+    }
+    if (s.widget.rule case final MixRule mix) {
+      final (x, y) = mixCentre(mix, g, cell);
+      final unit = box.width / mixExtent(mix, g).$1;
       return box.topLeft + Offset(x * unit, y * unit);
     }
     return box.topLeft +
@@ -117,6 +123,13 @@ void main() {
         final at = firstChangedCell(s.play, wanted);
         await t.tapAt(centre(t, s, at));
         await t.pumpAndSettle();
+        if (mode is MixRule && wanted.cells[at] == mode.special(board, at)) {
+          // Звезду и чёрную клетку ставит второе нажатие.
+          await t.pump(const Duration(milliseconds: 400));
+          await t.tapAt(centre(t, s, at));
+          await t.pumpAndSettle();
+          break;
+        }
         for (final d in '${wanted.cells[at]}'.split('')) {
           await t.tap(find.byKey(ValueKey('world-digit-${d == '0' ? 10 : d}')));
           await t.pumpAndSettle();
@@ -431,7 +444,9 @@ void main() {
     });
   }
 
-  testWidgets('судоку: карандаш, цифра, отмена и повтор сразу красный', (t) async {
+  testWidgets('судоку: карандаш, цифра, отмена и повтор сразу красный', (
+    t,
+  ) async {
     const mode = SudokuRule.entropic;
     final s = await open(t, mode);
     final b = s.board, n = b.grid.size, want = mode.answer(b).cells;
@@ -466,7 +481,11 @@ void main() {
     await t.tap(_service(Icons.undo));
     await t.pumpAndSettle();
     expect(s.play.cells[cell], 0);
-    expect(s.play.cells[n + cell], 1 << 2 | 1 << 7, reason: 'пометки вернулись');
+    expect(
+      s.play.cells[n + cell],
+      1 << 2 | 1 << 7,
+      reason: 'пометки вернулись',
+    );
     for (final c in empty) {
       await t.tapAt(centre(t, s, c));
       await t.pump(const Duration(milliseconds: 400));
