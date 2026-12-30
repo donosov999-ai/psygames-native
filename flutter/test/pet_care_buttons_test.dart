@@ -58,7 +58,7 @@ void main() {
   for (final f in dicts) {
     final lang = f.uri.pathSegments.last.split('.').first;
     final d = (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>();
-    for (final width in [360.0, 430.0]) {
+    for (final width in [312.0, 360.0, 430.0]) {
       testWidgets('подписи $lang, экран $width: не режутся, не мельче 11, одного размера', (t) async {
         for (final wash in ['petWash', 'petWashedToday']) {
           final titles = [for (final k in ['petFeed', wash, 'petStroke', 'petPlay']) d[k]! as String];

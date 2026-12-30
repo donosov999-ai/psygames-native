@@ -62,7 +62,8 @@ class PetGemConsole extends StatelessWidget {
 
   /// Самый крупный кегль, при котором ни одно слово не рвётся и подпись не длиннее двух строк.
   /// Он один на все четыре кнопки: разнобой размеров читается как разная важность.
-  static (double, double) _fit(
+  /// Третье — уместились ли подписи; при самом мелком кегле могут и не уместиться.
+  static (double, double, bool) _fit(
     BuildContext context,
     List<PetAction> actions,
     double width,
@@ -86,7 +87,7 @@ class PetGemConsole extends StatelessWidget {
         height = math.max(height, p.height);
         p.dispose();
       }
-      if (fits || size <= _minFont) return (size, height);
+      if (fits || size <= _minFont) return (size, height, fits);
     }
   }
 
@@ -96,13 +97,20 @@ class PetGemConsole extends StatelessWidget {
       final width = math.min(box.maxWidth, 390.0);
       final scaler = MediaQuery.textScalerOf(context);
       final large = scaler.scale(1) > 1.25;
-      final columns = large ? 2 : 4;
-      final buttonWidth = (width - 12 - (columns - 1) * 5) / columns;
-      final (font, textHeight) = _fit(
+      double widthOf(int columns) => (width - 12 - (columns - 1) * 5) / columns;
+      (double, double, bool) fit(int columns) => _fit(
         context,
         actions,
-        math.max(30, buttonWidth - _inset * 2 - 2),
+        math.max(30, widthOf(columns) - _inset * 2 - 2),
       );
+      var columns = large ? 2 : 4;
+      var (font, textHeight, fits) = fit(columns);
+      // На узком экране длинное слово («Погладить») в четверть ширины не входит — тогда два ряда.
+      if (!fits && columns == 4) {
+        columns = 2;
+        (font, textHeight, fits) = fit(columns);
+      }
+      final buttonWidth = widthOf(columns);
       final buttonHeight = math.max(
         72.0,
         textHeight + scaler.scale(_emoji) * 1.2 + _inset * 2 + 8,
