@@ -111,9 +111,13 @@ List<int>? walk(
           if ((dx != 0 || dy != 0) && (diagonal || dx * dy == 0))
             if (x + dx >= 0 && x + dx < 9 && y + dy >= 0 && y + dy < 9)
               (y + dy) * 9 + x + dx,
-    ].where((c) => !path.contains(c) && !used.contains(c)).toList()
+    ].where((c) => !path.contains(c) && !used.contains(c)).where((c) {
+      // Косой шаг не пересекает ни свою, ни чужую линию.
+      final a = path.last ~/ 9 * 9 + c % 9, z = c ~/ 9 * 9 + path.last % 9;
+      bool busy(int c) => path.contains(c) || used.contains(c);
+      return a == c || z == c || !busy(a) || !busy(z);
+    }).toList()
       ..shuffle(rnd);
-    // Дорожка не режет саму себя наискосок.
     final fit = next.where((c) => ok([...path, c])).firstOrNull;
     if (fit == null) return null;
     path.add(fit);
@@ -320,7 +324,8 @@ List<LoopClue> forks() {
 void main(List<String> args) {
   final rule = SudokuRule.values.firstWhere((r) => r.slug == args.first);
   final limit = Duration(seconds: args.length > 1 ? int.parse(args[1]) : 50);
-  rnd = Random(args.length > 2 ? int.parse(args[2]) : 312);
+  // У каждого режима свои поля: общее зерно дало бы одинаковые решения.
+  rnd = Random(args.length > 2 ? int.parse(args[2]) : 1000 + rule.index);
   // Первая доска — для разбора, дальше данных всё меньше.
   const wanted = [50, 46, 42, 38, 35, 32, 30, 28, 26, 24, 0];
   var why = <String, int>{};
