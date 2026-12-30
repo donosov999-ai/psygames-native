@@ -286,6 +286,9 @@ void main() {
           }
           expect(card.hitTestable(), findsWidgets);
           await t.tap(card.hitTestable().first);
+          final start = find.byKey(const Key('game-start'));
+          await _until(t, start);
+          await t.tap(start);
           await _until(t, find.byType(ChampionshipBoard));
           await t.pump(const Duration(milliseconds: 400));
         }

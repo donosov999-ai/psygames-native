@@ -4,16 +4,20 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../shell/app_haptics.dart';
 import '../../../shell/aux_action.dart';
 import '../../../shell/game_clock.dart';
+import '../../../shell/game_preset.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../../shell/lesson.dart';
 import '../../../shell/level_ladder.dart';
 import '../../../shell/level_result.dart';
 import '../../../shell/resume_store.dart';
+import '../../../shell/setup_scroll.dart';
 import '../../../shell/shared_level_store.dart';
 import '../../../shell/shared_state.dart';
+import '../../spatial_hub/native_lesson.dart';
 import '../keypad.dart';
 import '../leave_guard.dart';
 import '../marks.dart';
@@ -70,6 +74,7 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
     profile: _profile,
   );
   final _clock = GameAttemptTime();
+  late final _haptics = AppHaptics(widget.state);
   List<ChampionshipPuzzle> _bank = [];
   LevelLadder? _ladder;
   late ChampionshipPuzzle _puzzle;
@@ -77,7 +82,8 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
   final _moves = <_Move>[];
   int _level = 1, _selected = -1, _grid = 1, _hints = 0;
   int? _stars;
-  bool _pencil = false,
+  bool _playing = false,
+      _pencil = false,
       _savingWin = false,
       _saveError = false,
       _loadError = false;
@@ -134,8 +140,12 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
           _stars = earned;
           _clock.stop();
         }
+        _playing = !showPersonalGameHome(true) || GamePreset.flag('resume');
+        if (!_playing) _clock.stop();
       });
-      if (_stars == null && _puzzle.isSolved(_values)) unawaited(_finish());
+      if (_playing && _stars == null && _puzzle.isSolved(_values)) {
+        unawaited(_finish());
+      }
     } catch (error) {
       debugPrint('Could not open championship Sudoku: ${error.runtimeType}');
       if (mounted) setState(() => _loadError = true);
@@ -227,7 +237,7 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
   }
 
   void _persist() {
-    if (_ladder == null || _stars != null || _savingWin) return;
+    if (!_playing || _ladder == null || _stars != null || _savingWin) return;
     final snapshot = <String, Object?>{
       'level': _level,
       'values': _values.toList(),
@@ -280,7 +290,15 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
       if (hint) _hints++;
     });
     _persist();
-    if (_puzzle.isSolved(_values)) unawaited(_finish());
+    if (_puzzle.isSolved(_values)) {
+      unawaited(_finish());
+    } else if (!pencil && !hint && digit != 0) {
+      unawaited(
+        _puzzle.conflicts(_values).contains(cell)
+            ? _haptics.miss()
+            : _haptics.hit(),
+      );
+    }
   }
 
   void _hint() {
@@ -336,7 +354,10 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
         }
       }
       await _enqueue(_resume.clear);
-      if (mounted) setState(() => _stars = earned);
+      if (mounted) {
+        setState(() => _stars = earned);
+        unawaited(_haptics.win());
+      }
     } catch (error) {
       debugPrint(
         'Championship Sudoku victory save failed: ${error.runtimeType}',
@@ -376,18 +397,64 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
     );
   }
 
+  String get _rule => switch (widget.variant) {
+    ChampionshipVariant.linked => L.t('sudokuLinkedRules'),
+    ChampionshipVariant.flower => L.t('sudokuHexFlowerRules'),
+    ChampionshipVariant.polyomino => L.t('sudokuParityPolyominoRules'),
+  };
+
+  String _starter(ChampionshipPuzzle puzzle) => switch (widget.variant) {
+    ChampionshipVariant.linked => L.t('sudokuLinkedStarter'),
+    ChampionshipVariant.flower => L.t('sudokuHexFlowerStarter'),
+    ChampionshipVariant.polyomino => L.f('sudokuPolyominoSize', {
+      'n': '${puzzle.islandSize}',
+    }),
+  };
+
+  Widget _example(
+    ChampionshipPuzzle puzzle, {
+    int selected = -1,
+    List<int>? values,
+  }) {
+    final blank = puzzle.givens.indexOf(0);
+    return ChampionshipBoard(
+      puzzle: puzzle,
+      values: values ?? puzzle.givens,
+      notes: List.filled(puzzle.givens.length, 0),
+      selected: selected,
+      grid: widget.variant == ChampionshipVariant.linked ? blank ~/ 36 : 0,
+      onCell: (_) {},
+      onGrid: (_) {},
+    );
+  }
+
+  void _lesson() {
+    // The authored introductory board is a demonstration, not the current
+    // attempt; opening or finishing it never edits a save or awards a star.
+    final example = _bank.first;
+    final blank = example.givens.indexOf(0);
+    final value = example.solve(limit: 1).single[blank];
+    final filled = example.givens.toList()..[blank] = value;
+    NativeSpatialLesson([
+      (
+        explanation: _starter(example),
+        field: (_, side) => _example(example, selected: blank),
+      ),
+      (
+        explanation:
+            '${L.f('sudokuChampionshipCell', {'n': '${blank + 1}', 'value': '$value'})}. '
+            '${L.f('sudokuHintPlace', {'d': '$value'})}.',
+        field: (_, side) => _example(example, selected: blank, values: filled),
+      ),
+    ]).open(context, title: L.t(widget.variant.titleKey), rule: _rule);
+  }
+
   void _rules() {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(L.t(widget.variant.titleKey)),
-        content: SingleChildScrollView(
-          child: Text(switch (widget.variant) {
-            ChampionshipVariant.linked => L.t('sudokuLinkedRules'),
-            ChampionshipVariant.flower => L.t('sudokuHexFlowerRules'),
-            ChampionshipVariant.polyomino => L.t('sudokuParityPolyominoRules'),
-          }),
-        ),
+        content: SingleChildScrollView(child: Text(_rule)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -397,6 +464,44 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
       ),
     );
   }
+
+  Widget _setup(LevelLadder ladder) => GameShell(
+    title: L.t(widget.variant.titleKey),
+    onRules: _rules,
+    onLesson: _lesson,
+    allowPause: false,
+    startAction: GameStartAction(
+      onTap: () {
+        setState(() {
+          _playing = true;
+          if (_stars == null) _clock.resume();
+        });
+        if (_stars == null && _puzzle.isSolved(_values)) unawaited(_finish());
+      },
+    ),
+    field: (_, height) => SetupScroll(
+      height: height,
+      shellOwnsStart: true,
+      onStart: null,
+      children: [
+        GameSetupLead.ranked(
+          slug: widget.variant.gameId,
+          icon: Icons.grid_on,
+          ladder: ladder,
+          previewHeight: GameSetupPreview.trailHeight,
+          preview: _example(_puzzle),
+          onPick: (level) => setState(() {
+            if (level == _level) return;
+            ladder.selectForSetup(level);
+            _start(level);
+            _restore(_resume.peek());
+            _clock.stop();
+          }),
+        ),
+        Text(_starter(_puzzle), textAlign: TextAlign.center),
+      ],
+    ),
+  );
 
   List<HudItem> get _hud {
     var blanks = 0;
@@ -435,9 +540,11 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
   Widget build(BuildContext context) {
     final ladder = _ladder;
     final ready = ladder != null && _bank.isNotEmpty && !_loadError;
+    if (ready && !_playing) return _setup(ladder);
     return GameShell(
       title: L.t(widget.variant.titleKey),
       onRules: _rules,
+      onLesson: ready ? _lesson : null,
       levelMap: ready,
       playLevel: ready ? _changeLevel : null,
       hud: ready ? _hud : const [],
@@ -456,13 +563,7 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
                     child: Text(
-                      widget.variant == ChampionshipVariant.polyomino
-                          ? L.f('sudokuPolyominoSize', {
-                              'n': '${_puzzle.islandSize}',
-                            })
-                          : widget.variant == ChampionshipVariant.linked
-                          ? L.t('sudokuLinkedStarter')
-                          : L.t('sudokuHexFlowerStarter'),
+                      _starter(_puzzle),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

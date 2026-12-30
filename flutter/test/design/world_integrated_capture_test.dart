@@ -128,12 +128,16 @@ void main() {
         final dark = brightness == Brightness.dark;
         if (dark) t.view.physicalSize = const Size(312, 730);
         LevelLadder.newScreen();
-        await capture.open(kind.route, brightness);
+          final prefix = dark ? '${kind.id}-dark' : kind.id;
+          await capture.open(kind.route, brightness, autoStart: false);
+          expect(find.byKey(const Key('game-start')), findsOneWidget);
+          await capture.save('$prefix-entry');
+          await capture.tap('game-start');
         expect(find.byType(ChampionshipBoard), findsOneWidget);
         for (final item in ['level', 'progress', 'stars']) {
           expect(find.byKey(Key('championship-hud-$item')), findsOneWidget);
         }
-        await capture.save(dark ? '${kind.id}-dark' : kind.id);
+          await capture.save(prefix);
       });
     }
   }

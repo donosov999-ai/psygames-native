@@ -25,6 +25,8 @@ void main() {
     test('capture runs only with WW_EARLY_FRAMES', () {});
     return;
   }
+  final width =
+      double.tryParse(Platform.environment['WW_EARLY_WIDTH'] ?? '') ?? 312;
   for (final brightness in Brightness.values) {
     for (final (id, route, progress) in [
       ('036', alphabetLinkRoute, 'alphabet_link_ru'),
@@ -42,10 +44,12 @@ void main() {
       ('064', commonLettersRoute, 'common_letters_ru'),
       ('295', restoreWordSearchRoute, WordSearchMode.restore.progressId('ru')),
     ]) {
-      testWidgets('WW-$id ${brightness.name} at 312×730', (t) async {
+      testWidgets('WW-$id ${brightness.name} at ${width.toInt()} px', (
+        t,
+      ) async {
         final frame = SpatialFrameCapture(t, directory);
         await frame.prepare();
-        t.view.physicalSize = const Size(312, 730);
+        t.view.physicalSize = Size(width, width == 312 ? 730 : 874);
         LevelLadder.newScreen();
         final state = await frame.open(
           route,

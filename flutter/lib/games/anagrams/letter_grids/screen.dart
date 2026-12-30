@@ -50,16 +50,22 @@ class _LetterGridState extends State<LetterGridScreen> {
     LetterGridMode.honeycomb => _bank.honeycomb,
     LetterGridMode.hexa => hexaWordBanks[widget.state.uiLanguage] ?? const [],
   };
-  String get _title => L.t(switch (widget.mode) {
-    LetterGridMode.linked => 'linkedWordGridTitle',
-    LetterGridMode.honeycomb => 'honeycombWordTitle',
-    LetterGridMode.hexa => 'hexaWordsTitle',
-  });
-  String get _rule => L.t(switch (widget.mode) {
-    LetterGridMode.linked => 'linkedWordGridRules',
-    LetterGridMode.honeycomb => 'honeycombWordRules',
-    LetterGridMode.hexa => 'hexaWordsRules',
-  });
+  static const _titleKeys = <String>[
+    'linkedWordGridTitle',
+    'honeycombWordTitle',
+    'hexaWordsTitle',
+  ];
+  static const _ruleKeys = <String>[
+    'linkedWordGridRules',
+    'honeycombWordRules',
+    'hexaWordsRules',
+  ];
+  static const _ringLessonKeys = <String>[
+    'honeycombWordLesson',
+    'hexaWordsLesson',
+  ];
+  String get _title => L.t(_titleKeys[widget.mode.index]);
+  String get _rule => L.t(_ruleKeys[widget.mode.index]);
 
   int level = 1;
   LetterGridPuzzle get puzzle => boards[level - 1];
@@ -241,7 +247,7 @@ class _LetterGridState extends State<LetterGridScreen> {
               : [
                   LessonStep(
                     text: L.f(
-                      hexa ? 'hexaWordsLesson' : 'honeycombWordLesson',
+                      _ringLessonKeys[hexa ? 1 : 0],
                       {'word': sample},
                     ),
                   ),

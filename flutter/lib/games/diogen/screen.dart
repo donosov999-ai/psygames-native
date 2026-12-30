@@ -98,6 +98,7 @@ class _DiogenScreenState extends State<DiogenScreen>
   }.contains(_gameId);
   bool get _hasEntryLesson =>
       _hasWorldCourse ||
+      game == DiogenGame.coloredMines ||
       const {
         'abc_second',
         'honeycomb_differences',
@@ -801,9 +802,6 @@ class _DiogenScreenState extends State<DiogenScreen>
   @override
   Widget build(BuildContext context) {
     final shell = _game(context);
-    if (game == DiogenGame.coloredMines && shell.onLesson != null) {
-      return GameLessonScope(open: shell.onLesson!, child: shell);
-    }
     if (game?.hasNativeLesson != true && !_hasEntryLesson) {
       final lesson = shell.onLesson;
       return !_hosted &&
@@ -849,6 +847,16 @@ class _DiogenScreenState extends State<DiogenScreen>
                 );
               },
             )
+          : game == DiogenGame.coloredMines
+          ? (level) {
+              final deal = coloredMineDeals[level - 1];
+              return ColoredMineBoard(
+                deal: deal,
+                values: List.filled(deal.n * deal.n, 0),
+                height: 145,
+                onTap: (_) {},
+              );
+            }
           : null,
       rule: L.t(_ruleKey),
       prepare: (level) => unawaited(_start(level)),
@@ -861,6 +869,8 @@ class _DiogenScreenState extends State<DiogenScreen>
           ? () => numericPyramidLesson((_logic! as NumericPyramidPuzzle).mode)
           : _hasWorldCourse
           ? () => diogenLogicComparison(widget.logicGame!.puzzle, _ruleKey)
+          : game == DiogenGame.coloredMines
+          ? () => diogenPatternLesson(DiogenGame.coloredMines)
           : _hasEntryLesson
           ? () => diogenEntryLesson(_gameId)
           : game == DiogenGame.robot
