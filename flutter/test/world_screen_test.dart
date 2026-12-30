@@ -6,7 +6,6 @@ import 'package:psygames_flutter/games/world_loops/boards.dart';
 import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
-import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
