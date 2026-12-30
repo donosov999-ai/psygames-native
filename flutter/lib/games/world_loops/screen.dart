@@ -905,7 +905,12 @@ class _LoopStage extends StatelessWidget {
       rule == LoopRule.traitorLoops || rule is MixRule && rule.traitor;
 
   /// Высота условия под полем шириной [width]; 0 — его нет.
-  static double extra(BuildContext context, WorldMode rule, double width) {
+  static double extra(
+    BuildContext context,
+    WorldMode rule,
+    double width,
+    TextScaler scaler,
+  ) {
     final bank = rule is MixRule && MixBank.has(rule)
         ? MixBank.height(rule) + 8
         : 0.0;
@@ -916,8 +921,7 @@ class _LoopStage extends StatelessWidget {
             RegionRule.deshon ||
             KnotRule.boxesSquare ||
             CellRule.pentopia ||
-            CellRule.quadPentopia =>
-              MediaQuery.textScalerOf(context).scale(30) + 8,
+            CellRule.quadPentopia => scaler.scale(30) + 8,
             _ => 0,
           };
     }
@@ -929,7 +933,7 @@ class _LoopStage extends StatelessWidget {
           style: DefaultTextStyle.of(context).style.merge(_ruleStyle),
         ),
         textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
+        textScaler: scaler,
       )..layout(maxWidth: width);
       tall += text.height;
       text.dispose();
@@ -1403,9 +1407,21 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
             final row = signs == null
                 ? 0.0
                 : SignOrder.height(signs.length, box.maxWidth - 12) + 8;
-            final below = _LoopStage.extra(context, _rule, box.maxWidth - 12);
+            // Список правил при крупном шрифте не должен съедать поле:
+            // буквы уступают, пока клетка не станет не мельче 32 точек.
+            var scaler = MediaQuery.textScalerOf(context);
+            double under() =>
+                _LoopStage.extra(context, _rule, box.maxWidth - 12, scaler);
+            double left() => height - cue - keys - row - under() - 8;
+            if (_LoopStage._traitor(_rule)) {
+              for (final most in const [1.35, 1.2, 1.1, 1.0]) {
+                if (left() / tall >= 32) break;
+                scaler = scaler.clamp(maxScaleFactor: most);
+              }
+            }
+            final below = under();
             final top = signs != null || below > 0;
-            final room = height - cue - keys - row - below - 8;
+            final room = left();
             final unit = math.max(
               0.0,
               // Лоскут 3×3 не растягивается на весь экран.
@@ -1440,25 +1456,28 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                   width: _LoopStage._traitor(_rule)
                       ? box.maxWidth - 12
                       : unit * wide,
-                  child: _LoopStage(
-                    rule: _rule,
-                    board: board,
-                    child: Semantics(
-                      label: '$title. ${L.t(_rule.ruleKey)}',
-                      child: SizedBox(
-                        width: unit * wide,
-                        child: LoopField(
-                          rule: _rule,
-                          board: board,
-                          play: _play,
-                          marks: _marks,
-                          broken: _broken,
-                          badCells: _bad,
-                          picked: _picked,
-                          won: _won,
-                          onDrag: _won ? null : _drag,
-                          onDragEnd: _dragEnd,
-                          onMark: _tap,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                    child: _LoopStage(
+                      rule: _rule,
+                      board: board,
+                      child: Semantics(
+                        label: '$title. ${L.t(_rule.ruleKey)}',
+                        child: SizedBox(
+                          width: unit * wide,
+                          child: LoopField(
+                            rule: _rule,
+                            board: board,
+                            play: _play,
+                            marks: _marks,
+                            broken: _broken,
+                            badCells: _bad,
+                            picked: _picked,
+                            won: _won,
+                            onDrag: _won ? null : _drag,
+                            onDragEnd: _dragEnd,
+                            onMark: _tap,
+                          ),
                         ),
                       ),
                     ),

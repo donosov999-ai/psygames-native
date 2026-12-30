@@ -23,6 +23,9 @@ class SpatialFrameCapture {
   final String directory;
   final _frame = GlobalKey();
 
+  /// Рамка снимка для пробы, которая собирает экран сама.
+  GlobalKey get frame => _frame;
+
   Future<void> prepare() async {
     await tester.runAsync(() async {
       final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');

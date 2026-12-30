@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sudoku/rectangle_modes.dart';
-import 'package:psygames_flutter/games/world_loops/logic.dart';
+import 'package:psygames_flutter/games/world_loops/families.dart';
+import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -43,7 +44,15 @@ void main() {
     });
   }
 
-  for (final rule in LogicRule.values) {
+  for (final rule in <WorldMode>{
+    ...worldSudokuFamily,
+    ...worldFieldFamily,
+    ...worldShadeFamily,
+    ...worldDigitFamily,
+    ...worldRegionLogicFamily,
+    ...worldLineLogicFamily,
+    ...worldRectangleFamily,
+  }) {
     testWidgets('${rule.slug}: «Классика», арабский, шрифт 1,5×', (t) async {
       final shots = SpatialFrameCapture(t, _out);
       await shots.prepare();
@@ -54,18 +63,21 @@ void main() {
       final state = await SharedState.open();
       GamePreset.set({'auto': '1'});
       await t.pumpWidget(
-        MaterialApp(
-          theme: appShellTheme(
-            state,
-            brightness: Brightness.light,
-            templateOverride: UiTemplate.classic,
-          ),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: MediaQuery.withClampedTextScaling(
-              minScaleFactor: 1.5,
-              maxScaleFactor: 1.5,
-              child: WorldLoopScreen(state: state, rule: rule),
+        RepaintBoundary(
+          key: shots.frame,
+          child: MaterialApp(
+            theme: appShellTheme(
+              state,
+              brightness: Brightness.light,
+              templateOverride: UiTemplate.classic,
+            ),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor: 1.5,
+                maxScaleFactor: 1.5,
+                child: WorldLoopScreen(state: state, rule: rule),
+              ),
             ),
           ),
         ),
@@ -73,7 +85,12 @@ void main() {
       await t.pumpAndSettle();
       final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
       final s = t.state<WorldLoopScreenState>(find.byType(WorldLoopScreen));
-      expect(field.width / s.board.grid.w, greaterThanOrEqualTo(28));
+      expect(
+        field.width / worldExtent(rule, s.board).$1,
+        greaterThanOrEqualTo(28),
+      );
+      // Кадр каждого экрана: числа и подписи смотрит глаз, а не проба.
+      if (_out.isNotEmpty) await shots.save('classic-ar-${rule.slug}');
       expect(t.takeException(), isNull);
     });
   }
