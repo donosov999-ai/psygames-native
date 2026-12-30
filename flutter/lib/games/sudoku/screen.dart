@@ -57,6 +57,8 @@ import 'roads.dart';
 import 'rules.dart';
 import 'symbols.dart';
 import 'trail_profile.dart';
+import 'variant_boards.dart';
+import 'variant_modes.dart' show sudokuVariantNameKey;
 import 'trail_credit.dart';
 import 'trail_plan.dart';
 import 'variant_decor.dart';
@@ -727,7 +729,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
     await WordokuWords.load();
     // Лестница нужна и в режиме: потолок подсказок берётся по номеру ступени — ровно
     // так же, как в веб-половине (там в режиме `level` держит номер ступени).
-    final modes = widget.mode == null && !widget.junior ? null : await SideModes.load();
+    final modes = widget.mode == null && !widget.junior ? null
+        : isVariantMode(widget.mode) ? await loadVariantBoards(widget.mode!, original)
+        : await SideModes.load();
     final kids = widget.junior ? await KidsBoards.load() : null;
     if (widget.mode == SideMode.classic) await PuzzleModes.load();
     if (!mounted) return;
@@ -1448,13 +1452,15 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// выключено на доске; а вот ВЫБРАННАЯ клетка уходит под туман, когда отмена снимает цифру, что
   /// её расчистила, — ставить в неё тогда нельзя (`_place`).
   bool _fogged(int r, int c) {
-    final board = _board, fog = board?.geometry.fog;
-    if (_sideBoard != null || board == null || fog == null || r >= _grid.length) return false;
-    return !fogRevealed(fog, _grid, board.solution)[r][c];
+    final fog = (_sideBoard?.geometry ?? _board?.geometry)?.fog, solution = _solution;
+    if (fog == null || solution == null || r >= _grid.length) return false;
+    return !fogRevealed(fog, _grid, solution)[r][c];
   }
 
   /// Доска клеток Шрёдингера: в клетке до двух цифр 0–9 (код `schroCode`), клавиша «0» (задача f46c796c).
-  bool get _isSchro => _sideBoard == null && _board?.variant == 'schrodinger';
+  bool get _isSchro => _sideBoard == null
+      ? _board?.variant == 'schrodinger'
+      : widget.mode == SideMode.schrodinger;
 
   void _select(int r, int c) {
     if (_halted) return;
@@ -1874,6 +1880,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
   int get _hintMax {
     final levels = _levels;
     if (levels == null) return 0;
+    if (isVariantMode(widget.mode)) {
+      return levels.config(variantLadderLevels(levels, widget.mode!).first).hintMax;
+    }
     final level = widget.mode != null ? (_map?.current ?? _side?.step ?? 1) : (_pilot ? _pilotLevel : _ladder.level);
     final hints = (_pilot ? _legacyLevels ?? levels : levels).config(level).hintMax;
     return _onRoad ? sudokuRoadHintMax(hints, _road) : hints;
@@ -2392,13 +2401,14 @@ class _SudokuScreenState extends State<SudokuScreen> {
         SideMode.free => L.t('sudokuModeFree'),
         SideMode.classic => L.t('sudokuClassicStandalone'),
         SideMode.animals => L.t('sudokuJuniorTitle'),
+        final mode => L.t(sudokuVariantNameKey(mode)),
       };
 
   /// «Киллер» и «Свободно» — классическая доска (у киллера — с суммами): её рисует обычная
   /// доска лестницы, у которой суммы и тонировка групп уже есть (`variant_decor.dart`).
   bool get _sideUsesSudokuBoard => switch (widget.mode) {
     SideMode.killer || SideMode.free || SideMode.classic || SideMode.animals => true,
-    _ => false,
+    final mode => isVariantMode(mode),
   };
 
   SudokuBoard _asLadderBoard(SideBoard side) => SudokuBoard(
@@ -2878,6 +2888,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       SideMode.killer => L.t('sudokuKillerHubDesc'),
       SideMode.free => L.t('sudokuFreeHubDesc'),
       SideMode.classic || SideMode.animals || null => L.t('sudokuDesc'),
+      final mode => L.t(sudokuRuleTextKey(mode.name)!),
     };
     final canUseSymbols = widget.junior ||
         (_onRoad && levels.hasBoardAt(selected) && skinApplies(levels.config(selected).variant));

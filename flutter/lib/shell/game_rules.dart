@@ -1,5 +1,7 @@
 library;
 
+import '../games/sudoku/modes.dart' show isVariantMode, sideModeFrom;
+import '../games/sudoku/reject_why.dart' show variantRuleKey;
 import 'package:flutter/material.dart';
 
 import 'dart:convert';
@@ -90,6 +92,14 @@ class GameRules {
 
   /// Режимы, которых нет в веб-реестре справки (нативные) или у которых там только подпись карточки.
   /// 25.12.2026: «Угадай слово» показывало правила другой игры, «Судоку для малышей» — «Звери вместо цифр».
+  /// Режимы-варианты «Судоку» говорят правилом своего варианта.
+  static String? _sudokuVariantRule(String route) {
+    final uri = Uri.tryParse(route);
+    if (uri?.path != '/games/sudoku') return null;
+    final mode = sideModeFrom(uri!.queryParameters['mode']);
+    return isVariantMode(mode) ? variantRuleKey(mode!.name) : null;
+  }
+
   static const _modeRuleKeys = <String, String>{
     '/games/anagrams?mode=guess': 'anagramGuessIntroDesc',
     '/games/anagrams?mode=links': 'anagramLinksRules',
@@ -306,7 +316,7 @@ class GameRules {
     final mode = uri?.queryParameters['mode'];
     final normalized = uri == null ? route :
         '${uri.path}${mode == null ? '' : '?mode=$mode'}';
-    final full = _modeRuleKeys[normalized] ?? _fullByRoute[normalized];
+    final full = _modeRuleKeys[normalized] ?? _sudokuVariantRule(normalized) ?? _fullByRoute[normalized];
     if (full != null && L.has(full)) return full;
     return keyFor(route);
   }
@@ -367,7 +377,9 @@ class GameRules {
     if (path == '/games/relaxation-trail') return _nativeTrailRuleKeys[1];
     if (path == '/games/sudoku-classic') return 'sudokuDesc';
     final mode = Uri.tryParse(route)?.queryParameters['mode'];
-    final nativeKey = _modeRuleKeys[mode == null ? path : '$path?mode=$mode'];
+    final nativeKey = mode == null
+        ? _modeRuleKeys[path]
+        : _modeRuleKeys['$path?mode=$mode'] ?? _sudokuVariantRule('$path?mode=$mode');
     if (nativeKey != null && L.has(nativeKey)) return nativeKey;
     final alias = route.contains('?') ? null : _defaultModeRoute[route];
     final direct = _byRoute[route] ?? _byRoute[route.split('?').first] ?? (alias == null ? null : _byRoute[alias]);

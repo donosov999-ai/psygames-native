@@ -23,6 +23,8 @@ import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
 import 'package:psygames_flutter/games/sudoku/rectangle_modes.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
+import 'package:psygames_flutter/games/sudoku/variant_boards.dart';
+import 'package:psygames_flutter/games/sudoku/variant_modes.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
@@ -124,6 +126,8 @@ void main() {
       '/games/sudoku?mode=killer': side.authoredSteps(SideMode.killer),
       '/games/sudoku?mode=free': side.authoredSteps(SideMode.free),
       '/games/sudoku?mode=junior': kids.steps.length,
+      for (final mode in sudokuVariantModes)
+        sudokuVariantRoute(mode): sudokuVariantLevels,
     };
     final measured = <String, int?>{};
     final silent = <String>[], unmeasured = <String>[];

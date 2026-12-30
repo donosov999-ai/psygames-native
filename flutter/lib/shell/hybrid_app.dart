@@ -147,6 +147,7 @@ import '../games/spatial_symmetry/screen.dart';
 import '../games/spatial_unique_route/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
+import '../games/sudoku/variant_modes.dart' show sudokuVariantRoute;
 import '../games/sudoku/towers_rule_example.dart';
 import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
@@ -507,6 +508,9 @@ class HybridApp extends StatefulWidget {
       ),
       regular: (_) => SudokuScreen(state: s, mode: SideMode.unequal),
     ),
+    for (final mode in sudokuVariantModes)
+      sudokuVariantRoute(mode): (s) =>
+          SudokuScreen(state: s, mode: mode, showLevelSetup: true),
     // «Судоку для малышей» (4×4, звери) — только нативно: доски строит junior.dart.
     '/games/sudoku?mode=junior-size': (s) => SoftEntryRoute(
       state: s,

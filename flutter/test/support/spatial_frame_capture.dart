@@ -63,6 +63,7 @@ class SpatialFrameCapture {
     Widget Function(SharedState)? create,
     Map<String, Object> initialPrefs = const {},
     bool autoStart = true,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -90,7 +91,7 @@ class SpatialFrameCapture {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
     return state;
   }
 

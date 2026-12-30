@@ -17,6 +17,8 @@ import 'modes.dart';
 import 'rectangle_modes.dart';
 import 'roads.dart';
 import 'trail_plan.dart';
+import 'variant_boards.dart';
+import 'variant_modes.dart' show sudokuVariantRoute;
 
 String sudokuTrailOrderKey(String profile) =>
     SharedState.gamePreferenceKey('sudoku_trail_order');
@@ -144,6 +146,14 @@ Future<SudokuTrailProfile?> openSudokuTrail(
             route: route == SudokuTrailPlan.sudoku
                 ? classicalSudokuCard.route
                 : route,
+            level: level,
+          ),
+      // Первые уровни режима-варианта — те же ступени лестницы: второй раз в тропу не идут.
+      for (final mode in sudokuVariantModes)
+        for (var level = 1; level <= variantLadderLevels(legacy, mode).length; level++)
+          (
+            game: sudokuVariantRoute(mode),
+            route: sudokuVariantRoute(mode),
             level: level,
           ),
     ]))

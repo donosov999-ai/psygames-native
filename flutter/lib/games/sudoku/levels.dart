@@ -400,6 +400,8 @@ class SudokuLevels {
 
   /// Строка доски: по цифре на клетку, а если клетки бывают многозначными (коды клеток
   /// Шрёдингера: 1..10 и 100+) — через запятую (`export-sudoku-boards.cjs`, `toStr`).
+  static List<List<int>> parseCells(String s, int n) => _parse(s, n);
+
   static List<List<int>> _parse(String s, int n) {
     if (s.contains(',')) {
       final cells = s.split(',').map(int.parse).toList();
