@@ -1007,6 +1007,19 @@ class _HubScreenState extends State<HubScreen> {
     }
     final original = switch (card.route) {
       '/games/sudoku-classic' => '/games/sudoku',
+      '/games/pentomino?mode=blokus' ||
+      '/games/pentomino?mode=kissing-polyominoes' ||
+      '/games/pentomino?mode=pentasight' ||
+      '/games/pentomino?mode=pentominous-deshon' ||
+      '/games/pentomino?mode=pento-paint' ||
+      '/games/pentomino?mode=choco-banana-neptune' ||
+      '/games/pentomino?mode=pentominous-venus' ||
+      '/games/pentomino?mode=double-statue-park' ||
+      '/games/pentomino?mode=quad-statue-park' ||
+      '/games/pentomino?mode=pentasight-tetrasight' ||
+      '/games/pentomino?mode=pentonuri-romanis' ||
+      '/games/pentomino?mode=tetrasight' ||
+      '/games/pentomino?mode=shape-filler' => '/games/pentomino',
       '/games/goods-sort-daily' || '/games/goods-sort-workshop' =>
         '/games/goods-sort',
       '/games/card-solitaire?mode=freecell' => '/games/card-solitaire',

@@ -31,6 +31,8 @@ import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/games/search_hub/groups.dart';
+import 'package:psygames_flutter/games/sorting_hub/course_groups.dart'
+    show placementVariantCards;
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart' show spatialDiogenGames;
 import 'package:psygames_flutter/shell/app_look.dart';
@@ -178,6 +180,11 @@ List<({String route, String? nameKey, bool grouped})> catalogueRoutes() {
         nameKey: card['nameKey'] as String?,
         grouped: grouped.values.any((m) => m.containsKey(route)),
       ));
+    }
+  }
+  for (final card in placementVariantCards) {
+    if (seen.add(card.route)) {
+      out.add((route: card.route, nameKey: card.nameKey, grouped: true));
     }
   }
   for (final mode in diogenModalModes) {

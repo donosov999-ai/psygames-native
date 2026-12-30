@@ -87,6 +87,7 @@ final class SortingRankedCourse {
     required VoidCallback play,
     required ValueChanged<int> pick,
     VoidCallback? lesson,
+    Widget? preview,
   }) => GameShell(
     title: title,
     allowPause: false,
@@ -107,6 +108,7 @@ final class SortingRankedCourse {
           slug: ladder.gameId,
           icon: Icons.grid_view_outlined,
           art: _cover,
+          preview: preview,
           ladder: ladder,
           onPick: pick,
         ),

@@ -11,6 +11,7 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,6 +100,24 @@ class SpatialFrameCapture {
     await tester.ensureVisible(target);
     await tester.tap(target);
     await tester.pumpAndSettle();
+  }
+
+  /// Capture the result before its countdown can open a new playable field.
+  Future<void> winAfter(String id, String name, {Offset? position}) async {
+    if (position == null) {
+      final target = find.byKey(ValueKey(id));
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+    } else {
+      await tester.tapAt(position);
+    }
+    final result = find.byType(LevelResult);
+    for (var i = 0; i < 30 && result.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 35));
+    }
+    expect(result, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 160));
+    await save(name, settleArt: false);
   }
 
   Future<void> save(String name, {bool settleArt = true}) async {

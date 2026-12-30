@@ -88,6 +88,12 @@ import '../games/number_slide/screen.dart';
 import '../games/cake_sort/screen.dart';
 import '../games/hanoi/screen.dart';
 import '../games/card_layout/screen.dart';
+import '../games/pentomino/placement_variants.dart';
+import '../games/pentomino/deshon_screen.dart';
+import '../games/pentomino/pento_paint_screen.dart';
+import '../games/pentomino/planet_rings_screen.dart';
+import '../games/pentomino/garland_screen.dart';
+import '../games/pentomino/statue_park_screen.dart';
 import '../games/pentomino/screen.dart';
 import '../games/tower_london/screen.dart';
 import '../games/animal_queue/screen.dart';
@@ -786,6 +792,16 @@ class HybridApp extends StatefulWidget {
     '/games/hanoi': (s) => HanoiScreen(state: s),
     '/games/card-layout': (s) => CardLayoutScreen(state: s),
     '/games/pentomino': (s) => PentominoScreen(state: s),
+    deshonRoute: (s) => DeshonScreen(state: s),
+    pentoPaintRoute: (s) => PentoPaintScreen(state: s),
+    for (final mode in PlanetMode.values)
+      mode.route: (s) => PlanetRingsScreen(state: s, mode: mode),
+    garlandRoute: (s) => GarlandScreen(state: s),
+    pentonuriRoute: (s) => PentoPaintScreen(state: s, romanis: true),
+    for (final mode in StatueParkMode.values)
+      mode.route: (s) => StatueParkScreen(state: s, mode: mode),
+    for (final mode in PlacementVariant.values)
+      mode.route: (s) => PentominoScreen(state: s, variant: mode),
     '/games/tower-london': (s) => TowerLondonScreen(state: s),
     // MindLab (решение Дениса 30.09.2026): только нативные, веб-двойника у них нет.
     '/games/animal-queue': (s) => AnimalQueueScreen(state: s),

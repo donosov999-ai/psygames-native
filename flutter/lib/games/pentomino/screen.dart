@@ -12,11 +12,15 @@ import '../../shell/puzzle_cover_art.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/lesson.dart' show LessonStep;
+import '../../shell/lesson_player.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../sorting_hub/course_controls.dart';
 import '../sorting_hub/ranked_course.dart';
 import '../spatial_hub/spatial_hud.dart';
+import 'placement_variants.dart';
+import 'contact_view.dart';
 import 'course.dart';
 import 'alphabet_screen.dart';
 import 'model.dart';
@@ -52,9 +56,10 @@ String _rule(PlacementGoal goal) => switch (goal) {
 };
 
 class PentominoScreen extends StatefulWidget {
-  const PentominoScreen({super.key, this.state});
+  const PentominoScreen({super.key, this.state, this.variant});
 
   final SharedState? state;
+  final PlacementVariant? variant;
 
   @override
   State<PentominoScreen> createState() => _PentominoScreenState();
@@ -68,7 +73,12 @@ class _PentominoScreenState extends State<PentominoScreen> {
   bool _modeSelected = false;
   PlacementGoal _goal = PlacementGoal.maximal;
   int _level = 0;
-  List<PlacementLevel> get _levels => placementCourse[_goal]!;
+  List<PlacementLevel> get _levels =>
+      widget.variant?.levels ?? placementCourse[_goal]!;
+
+  String get _title => widget.variant == null
+      ? _name(_goal)
+      : L.t(widget.variant!.titleKey);
   late PlacementBoard _board = PlacementBoard(_levels.first.puzzle);
   final _history = <PlacementBoard>[];
   int? _selected = 0;
@@ -87,12 +97,16 @@ class _PentominoScreenState extends State<PentominoScreen> {
   }
 
   Future<void> _open() async {
-    if (PentominoLetterTiles.data == null) await PentominoLetterTiles.load();
+    if (widget.variant == null && PentominoLetterTiles.data == null) {
+      await PentominoLetterTiles.load();
+    }
     final state = widget.state ?? await SharedState.open();
     if (!mounted) return;
     _state = state;
     await _openGoal(
-      sortingCourseMode(state, 'pentomino', PlacementGoal.values),
+      widget.variant == null
+          ? sortingCourseMode(state, 'pentomino', PlacementGoal.values)
+          : PlacementGoal.packing,
     );
   }
 
@@ -123,7 +137,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
     final course = SortingRankedCourse(
       _state!,
       ladder: LevelLadder(
-        gameId: pentominoLevelKey(goal),
+        gameId: widget.variant?.gameId ?? pentominoLevelKey(goal),
         store: SharedLevelStore(_state!),
         maxLevel: _levels.length,
       ),
@@ -212,6 +226,10 @@ class _PentominoScreenState extends State<PentominoScreen> {
       _board = next;
       _moves.add([piece, cell.x, cell.y, _turns, _mirror ? 1 : 0]);
       _selectNext();
+      if (widget.variant != null && next.allPlaced && !next.solved) {
+        _refused = true;
+        _rejectedAnchor = cell;
+      }
     });
     final course = _course!;
     if (next == null) {
@@ -225,8 +243,12 @@ class _PentominoScreenState extends State<PentominoScreen> {
         setState(() {});
       }
     } else {
-      course.completion.editAccepted();
       _save();
+      if (_refused) {
+        await course.completion.rejectBoard();
+      } else {
+        course.completion.editAccepted();
+      }
     }
   }
 
@@ -261,12 +283,43 @@ class _PentominoScreenState extends State<PentominoScreen> {
     });
   }
 
-  void _lesson() => _course!.lesson(
-    context,
-    title: _name(_goal),
-    rule: _instruction(),
-    move: L.t('pentoAnchor'),
-  );
+  void _lesson() {
+    final level = _levels[_level];
+    if (widget.variant != null) {
+      final boards = <PlacementBoard>[PlacementBoard(level.puzzle)];
+      for (final (i, move) in level.solution.indexed) {
+        boards.add(boards.last.place(
+          i, move.cell, turns: move.turns, mirror: move.mirror,
+        )!);
+      }
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: _title,
+          rule: _instruction(),
+          steps: [
+            LessonStep(text: _instruction()),
+            for (final move in level.solution)
+              LessonStep(text: [
+                if (move.mirror) L.t('pentoMirror'),
+                if (move.turns > 0) '${L.t('pentoRotate')} × ${move.turns}',
+                L.t('pentoAnchor'),
+                L.f('pentoCell', {'x': '${move.cell.x + 1}', 'y': '${move.cell.y + 1}'}),
+              ].join(' · ')),
+          ],
+          board: (_, size, step) => SizedBox.square(
+            dimension: size,
+            child: PlacementPreview(
+              level.puzzle,
+              placed: boards[step.clamp(0, boards.length - 1)].placed,
+              highlight: step - 1,
+            ),
+          ),
+        ),
+      ));
+      return;
+    }
+    _course!.lesson(context, title: _title, rule: _instruction(), move: L.t('pentoAnchor'));
+  }
 
   @override
   void dispose() {
@@ -305,9 +358,10 @@ class _PentominoScreenState extends State<PentominoScreen> {
     final course = _course!;
     if (!_playing) {
       return course.home(
-        title: _name(_goal),
+        title: _title,
         rule: _instruction(),
-        modePicker: _modePicker(),
+        modePicker: widget.variant == null ? _modePicker() : const SizedBox.shrink(),
+        preview: widget.variant == null ? null : PlacementPreview(_board.puzzle),
         play: () => _start(restore: true),
         pick: (level) => setState(() {
           course.ladder.selectForSetup(level);
@@ -326,9 +380,16 @@ class _PentominoScreenState extends State<PentominoScreen> {
       _ => false,
     };
     return GameShell(
-      title: _name(_goal),
+      title: _title,
       hud: [
         spatialLevelHud(_level, _levels.length),
+        if (widget.variant != null)
+          HudItem(
+            label: L.t('goalLabel'),
+            value: '${_board.placed.length}/${puzzle.pieces.length}',
+            widthSample: '8/8',
+            icon: Icons.grid_view,
+          ),
         if (scored)
           HudItem(
             label: L.t('goalLabel'),
@@ -340,7 +401,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
           ),
       ],
       onRules: () =>
-          showGameRules(context, title: _name(_goal), ruleText: _instruction()),
+          showGameRules(context, title: _title, ruleText: _instruction()),
       allowFavorite: false,
       onLesson: _lesson,
       toolbar: _board.solved ? course.completion.guestResult(context) : null,
@@ -389,7 +450,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
         maxWidth: 460,
         header: Column(
           children: [
-            if (course.personal) _modePicker(),
+            if (course.personal && widget.variant == null) _modePicker(),
             if (_levels[_level].caption case final caption?)
               Text(
                 caption,
@@ -430,7 +491,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
                 _goal == PlacementGoal.sieve || _goal == PlacementGoal.packing
                 ? _board.occupiedRectangle
                 : null;
-            return Column(
+            final grid = Column(
               children: [
                 if (_goal == PlacementGoal.drop)
                   Row(
@@ -528,6 +589,12 @@ class _PentominoScreenState extends State<PentominoScreen> {
                 ],
               ],
             );
+            final contact = puzzle.contact;
+            if (contact == null) return grid;
+            return Stack(
+              alignment: Alignment.topCenter,
+              children: [grid, ContactClues(puzzle: contact, cellSize: size)],
+            );
           },
         ),
         controls: _tray(),
@@ -536,6 +603,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
   }
 
   String _instruction() {
+    if (widget.variant case final mode?) return L.t(mode.ruleKey);
     final target = '${_board.puzzle.target}';
     return switch (_goal) {
       PlacementGoal.maximal => L.f('pentoGoalMaximal', {'n': target}),
@@ -684,13 +752,17 @@ class _PentominoScreenState extends State<PentominoScreen> {
         child: Padding(
           padding: const EdgeInsets.all(2),
           child: Material(
-            color: palette.boardLine,
+            color: puzzle.encloseMarkedCells
+                ? palette.stimulusField
+                : palette.boardLine,
             borderRadius: BorderRadius.circular(5),
             child: InkWell(
               key: ValueKey('pento-cell-${cell.x}-${cell.y}'),
               onTap: anchor ? () => _place(cell) : null,
               child: anchor
                   ? Icon(Icons.add, size: size / 2, color: palette.onCell)
+                  : puzzle.contact != null
+                  ? Icon(Icons.close, size: size / 2, color: palette.onCell)
                   : null,
             ),
           ),
@@ -709,6 +781,7 @@ class _PentominoScreenState extends State<PentominoScreen> {
     final weight = values[cell];
     final endpoint = puzzle.endpoints.contains(cell);
     final label =
+        puzzle.sight?.clues[cell]?.toString() ??
         weight?.toString() ??
         (letters.isEmpty ? (endpoint ? '●' : '') : letters[cell.y][cell.x]);
     return Semantics(

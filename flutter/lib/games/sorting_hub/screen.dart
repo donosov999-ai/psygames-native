@@ -15,6 +15,17 @@ import '../falling_blocks/screen.dart';
 import '../freecell/model.dart';
 import '../freecell/screen.dart';
 import '../goods_sort/challenges.dart';
+import '../pentomino/deshon_course.dart';
+import '../pentomino/deshon_screen.dart';
+import '../pentomino/garland_course.dart';
+import '../pentomino/garland_screen.dart';
+import '../pentomino/pento_paint_course.dart';
+import '../pentomino/pento_paint_screen.dart';
+import '../pentomino/planet_rings_screen.dart';
+import '../pentomino/pentonuri_course.dart';
+import '../pentomino/statue_park_screen.dart';
+import '../pentomino/placement_variants.dart';
+import 'course_groups.dart';
 import '../number_chains/model.dart';
 import '../number_chains/screen.dart';
 import '../number_slide/model.dart';
@@ -39,6 +50,33 @@ class SortingHubScreen extends StatelessWidget {
   static final homeRoutes = StandaloneGameHomes.sorting.where((route) =>
       (!Uri.parse(route).hasQuery || StandaloneGameHomes.isTathamCard(route)) &&
       route != goodsDailyRoute && route != goodsWorkshopRoute).toSet();
+
+  static final _pentominoModes = HubModeGroup(
+    'pentomino',
+    [
+      '/games/pentomino',
+      for (final mode in PlacementVariant.values) mode.route,
+      deshonRoute,
+      pentoPaintRoute,
+      for (final mode in PlanetMode.values) mode.route,
+      garlandRoute,
+      pentonuriRoute,
+      for (final mode in StatueParkMode.values) mode.route,
+    ],
+    previewAboveModes: true,
+    showSetupShortcut: true,
+    nativeHomeRoutes: const {'/games/pentomino'},
+    setupLevelLimits: {
+      for (final mode in PlacementVariant.values) mode.route: mode.levels.length,
+      deshonRoute: deshonCourse.length,
+      pentoPaintRoute: pentoPaintCourse.length,
+      for (final mode in PlanetMode.values) mode.route: mode.length,
+      garlandRoute: garlandCourse.length,
+      pentonuriRoute: pentonuriCourse.length,
+      for (final mode in StatueParkMode.values) mode.route: mode.levels.length,
+    },
+    extras: placementVariantCards,
+  );
 
   static const _goodsModes = HubModeGroup(
     'goodsSort',
@@ -227,6 +265,7 @@ class SortingHubScreen extends StatelessWidget {
       _slideCards.first,
     ],
     modeGroups: [
+      _pentominoModes,
       _goodsModes,
       _blockModes,
       _fallingModes,

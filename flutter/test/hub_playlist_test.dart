@@ -412,11 +412,13 @@ void main() {
         'flutter/assets',
         (message) async {
           final key = utf8.decode(message!.buffer.asUint8List());
-          return ByteData.sublistView(
-            key == HubPlaylist.asset
-                ? Uint8List.fromList(patched)
-                : File('build/unit_test_assets/$key').readAsBytesSync(),
-          );
+          if (key == HubPlaylist.asset) {
+            return ByteData.sublistView(Uint8List.fromList(patched));
+          }
+          // Optional preview art can be absent. Match the platform asset
+          // channel so GameSetupPreview can render the bundled fallback.
+          final asset = File('build/unit_test_assets/$key');
+          return asset.existsSync() ? ByteData.sublistView(asset.readAsBytesSync()) : null;
         },
       );
       addTearDown(
