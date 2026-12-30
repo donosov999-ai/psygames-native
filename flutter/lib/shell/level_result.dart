@@ -15,6 +15,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -34,6 +35,7 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'lesson.dart';
 import 'reward_effects.dart';
+import 'shared_state.dart';
 import 'trail_result_control.dart';
 import 'ui_kit/aurora_button.dart';
 import 'ui_kit/game_result.dart';
@@ -933,10 +935,7 @@ class _LevelResultState extends State<LevelResult>
   /// Статичный знак итога: эффект на поле заканчивается до показа награды.
   Widget _badge(double size, Color won, Color lost) {
     if (_pendingWin) return Icon(Icons.hourglass_top, size: size, color: lost);
-    if (_hostedTrailVictory) {
-      return Icon(Icons.emoji_events_rounded,
-        key: const Key('level-result-trophy'), size: size, color: won);
-    }
+    if (_hostedTrailVictory) return _winBadge(size, won);
     if (widget.report case final report?) {
       return Icon(
         report.icon,
@@ -980,11 +979,43 @@ class _LevelResultState extends State<LevelResult>
         ),
       );
     }
-    return Icon(
+    return _winBadge(size, won);
+  }
+
+  /// Память питомца, если в окне победы стоит кот.
+  SharedState? get _winCat {
+    final state = PetHost.state;
+    return state != null && GamePet.enabled(state) && GamePet.skin(state) == 'cat'
+        ? state
+        : null;
+  }
+
+  /// Победа: Синапс со своим видом радуется, кубок рядом. Питомец выключен или не кот — один кубок.
+  Widget _winBadge(double size, Color won) {
+    Icon trophy(double side) => Icon(
       Icons.emoji_events_rounded,
       key: const Key('level-result-trophy'),
-      size: size,
+      size: side,
       color: won,
+    );
+    final state = _winCat;
+    if (state == null) return trophy(size);
+    // На невысоком экране кот меньше: карточка не должна накрыть показатели.
+    final side = math.min(size * 1.9, MediaQuery.sizeOf(context).height * .16);
+    final cat = SizedBox.square(
+      key: const Key('level-result-win-synapse'),
+      dimension: side,
+      child: PetCatBody(state: state, motion: 'happy', size: side),
+    );
+    // Кот по оси звёзд, кубок у его лап: ширина симметрична.
+    final cup = size * .7;
+    return SizedBox(
+      width: side + cup * 1.4,
+      height: side,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [cat, PositionedDirectional(end: 0, bottom: 0, child: trophy(cup))],
+      ),
     );
   }
 
@@ -1139,6 +1170,9 @@ class _LevelResultState extends State<LevelResult>
     alignment: Alignment.center,
     children: [
       if (background != null) IgnorePointer(child: Center(child: background)),
+      // Радость собирается, пока летят искры: в карточке кот стоит с первого кадра.
+      if (_winCat case final state?)
+        Offstage(child: PetCatBody(state: state, motion: 'happy', size: 1, still: true)),
       const Center(
         child: SizedBox(
           width: 248,
