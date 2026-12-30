@@ -130,7 +130,7 @@ class SynapseFeed {
         if (x['profile_id'] == profile) ?factOf(x, rules),
     ];
     final memory = AdvisorMemory.fromJson(s.get(memoryKey(profile)));
-    final lines = Advisor(locale: L.locale).react(fact, history, game: game, catalog: offer, memory: memory, now: at);
+    final lines = Advisor(locale: L.locale, praiseFinished: true).react(fact, history, game: game, catalog: offer, memory: memory, now: at);
     await s.set(memoryKey(profile), memory.toJson());
     if (lines.isEmpty) {
       await s.remove(linesKey(profile));

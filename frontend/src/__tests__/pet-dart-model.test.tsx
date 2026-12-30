@@ -174,7 +174,7 @@ describe('«Питомец» — эталон модели для Dart', () => {
         psygames_corsi_stars_nzt48: { 1: 2, 2: 2, 3: 1 },
       },
     });
-    expect(m.feed.fed).toBe(true);
+    expect(m.feed.fed).toBe(false);   // кормить можно и второй раз за день (Денис 30.12.2026)
     expect(m.care[0].enabled).toBe(false);
     expect(m.skins.some((s: any) => s.locked)).toBe(false);
   });

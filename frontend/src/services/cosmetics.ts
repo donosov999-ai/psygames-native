@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { translateFor } from '@/src/contexts/LanguageContext';
 
-export type CosmeticType = 'accent' | 'sound' | 'frame' | 'title' | 'avatar' | 'pet' | 'digits' | 'theme' | 'background' | 'badge';
+export type CosmeticType = 'accent' | 'sound' | 'frame' | 'title' | 'avatar' | 'pet' | 'coat' | 'digits' | 'theme' | 'background' | 'badge';
 
 export interface Cosmetic {
   id: string;
@@ -78,6 +78,20 @@ export const COSMETICS: Cosmetic[] = [
   // Бабочка на шею — решение Дениса 14.08.2026 после разбора банта: бант остался
   // заколкой на голове, а на шею завели отдельный предмет. Цена его же — 300.
   { id: 'pet_bow_tie',   type: 'pet', nameKey: 'cosName_pet_bow_tie',   descKey: 'cosDesc_pet_generic', cost: 900, value: 'bow_tie' },
+
+  // ─── COAT — цвет шерсти Синапса (решение Дениса 30.12.2026: только за месяц игры). ───
+  // Обычный день даёт около 170 ⭐: отметка дня до 45, цель дня 25, пять партий примерно по 20.
+  // 6000 — это около 35 таких дней. Надевается по профилю; лиловый — родной, не продаётся.
+  // Рисует приложение (`PetCat.shopCoats`), веб-запаска кадров цвет не меняет.
+  { id: 'coat_white',     type: 'coat', nameKey: 'petCoatWhite',     descKey: 'cosDesc_coat_generic', cost: 6000, value: '#f4f1f6' },
+  { id: 'coat_black',     type: 'coat', nameKey: 'petCoatBlack',     descKey: 'cosDesc_coat_generic', cost: 6000, value: '#2b2a33' },
+  { id: 'coat_grey',      type: 'coat', nameKey: 'petCoatGrey',      descKey: 'cosDesc_coat_generic', cost: 6000, value: '#8d929c' },
+  { id: 'coat_ginger',    type: 'coat', nameKey: 'petCoatGinger',    descKey: 'cosDesc_coat_generic', cost: 6000, value: '#e08a3c' },
+  { id: 'coat_cream',     type: 'coat', nameKey: 'petCoatCream',     descKey: 'cosDesc_coat_generic', cost: 6000, value: '#e9cfa6' },
+  { id: 'coat_chocolate', type: 'coat', nameKey: 'petCoatChocolate', descKey: 'cosDesc_coat_generic', cost: 6000, value: '#7a4b32' },
+  { id: 'coat_blue',      type: 'coat', nameKey: 'petCoatBlue',      descKey: 'cosDesc_coat_generic', cost: 7500, value: '#4f8fd6' },
+  { id: 'coat_pink',      type: 'coat', nameKey: 'petCoatPink',      descKey: 'cosDesc_coat_generic', cost: 7500, value: '#e79ac0' },
+  { id: 'coat_mint',      type: 'coat', nameKey: 'petCoatMint',      descKey: 'cosDesc_coat_generic', cost: 7500, value: '#5cc3a0' },
 
   // ─── AVATAR — иконка профиля вместо стандартного бейджа (kie.ai, единая 3×3-сетка v1.114.0) ───
   { id: 'avatar_owl',       type: 'avatar', nameKey: 'cosName_avatar_owl',       descKey: 'cosDesc_avatar_generic', cost: 900, value: 'avatar_owl' },

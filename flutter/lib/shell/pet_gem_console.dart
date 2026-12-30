@@ -3,8 +3,40 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'chrome_art.dart';
+import 'game_colors.dart';
 import 'l10n.dart';
 import 'tab_chrome.dart';
+import 'web_theme.dart';
+
+/// Одно из четырёх главных действий под лапами.
+class PetAction {
+  const PetAction({
+    required this.id,
+    required this.emoji,
+    required this.title,
+    required this.semantics,
+    required this.onTap,
+    this.hint,
+    this.badge,
+    this.alert = false,
+    this.primary = false,
+  });
+
+  /// Ключ виджета: его ищут тесты и подсказки.
+  final String id;
+  final String emoji, title, semantics;
+  final String? hint;
+
+  /// Ярлычок над кнопкой: цена еды или отметка «уже чистый».
+  final String? badge;
+
+  /// Очков не хватает — цена красная.
+  final bool alert;
+  final bool primary;
+
+  /// `null` — сейчас нажать нельзя.
+  final VoidCallback? onTap;
+}
 
 /// Fixed companion scene. Speech is rendered outside this scene.
 class PetGemConsole extends StatelessWidget {
@@ -14,15 +46,50 @@ class PetGemConsole extends StatelessWidget {
     required this.stage,
     required this.portrait,
     required this.look,
-    required this.controls,
-    required this.controlLabels,
-    this.playOverlay,
+    required this.actions,
   });
   final Widget name, portrait, look;
   final String stage;
-  final List<Widget> controls;
-  final List<String> controlLabels;
-  final Widget? playOverlay;
+  final List<PetAction> actions;
+
+  static const _maxFont = 14.0, _minFont = 11.0;
+  static const _inset = 4.0, _emoji = 25.0;
+
+  static TextStyle _titleStyle(BuildContext context, double size) =>
+      DefaultTextStyle.of(context).style.merge(
+        TextStyle(fontSize: size, height: 1.15, fontWeight: FontWeight.w800),
+      );
+
+  /// Самый крупный кегль, при котором ни одно слово не рвётся и подпись не длиннее двух строк.
+  /// Он один на все четыре кнопки: разнобой размеров читается как разная важность.
+  /// Третье — уместились ли подписи; при самом мелком кегле могут и не уместиться.
+  static (double, double, bool) _fit(
+    BuildContext context,
+    List<PetAction> actions,
+    double width,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    var height = 0.0;
+    for (var size = _maxFont; ; size -= .5) {
+      var fits = true;
+      height = 0;
+      for (final a in actions) {
+        final p = TextPainter(
+          text: TextSpan(text: a.title, style: _titleStyle(context, size)),
+          textAlign: TextAlign.center,
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        // Ширину самого длинного слова меряем до переноса: после него движок отдаёт ширину обрывка.
+        final word = p.minIntrinsicWidth;
+        p.layout(maxWidth: width);
+        if (word > width || p.computeLineMetrics().length > 2) fits = false;
+        height = math.max(height, p.height);
+        p.dispose();
+      }
+      if (fits || size <= _minFont) return (size, height, fits);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -30,28 +97,26 @@ class PetGemConsole extends StatelessWidget {
       final width = math.min(box.maxWidth, 390.0);
       final scaler = MediaQuery.textScalerOf(context);
       final large = scaler.scale(1) > 1.25;
-      final columns = large ? 2 : 4;
-      final buttonWidth = (width - 16 - (columns - 1) * 6) / columns;
-      var textHeight = 0.0;
-      for (final label in controlLabels) {
-        final p = TextPainter(
-          text: TextSpan(
-            text: label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: scaler,
-        )..layout(maxWidth: math.max(30, buttonWidth - 8));
-        textHeight = math.max(textHeight, p.height);
-        p.dispose();
+      double widthOf(int columns) => (width - 12 - (columns - 1) * 5) / columns;
+      (double, double, bool) fit(int columns) => _fit(
+        context,
+        actions,
+        math.max(30, widthOf(columns) - _inset * 2 - 2),
+      );
+      var columns = large ? 2 : 4;
+      var (font, textHeight, fits) = fit(columns);
+      // На узком экране длинное слово («Погладить») в четверть ширины не входит — тогда два ряда.
+      if (!fits && columns == 4) {
+        columns = 2;
+        (font, textHeight, fits) = fit(columns);
       }
-      final buttonHeight = math.max(68.0, textHeight + 36);
-      final rows = (controls.length / columns).ceil();
-      final controlsHeight = buttonHeight * rows + (rows - 1) * 6;
+      final buttonWidth = widthOf(columns);
+      final buttonHeight = math.max(
+        72.0,
+        textHeight + scaler.scale(_emoji) * 1.2 + _inset * 2 + 8,
+      );
+      final rows = (actions.length / columns).ceil();
+      final controlsHeight = buttonHeight * rows + (rows - 1) * 12;
       final headHeight = math.max(48.0, scaler.scale(12) * 1.2 + 24);
       final height = math.max(width, 24 + headHeight + controlsHeight + 180);
       final dark = Theme.of(context).brightness == Brightness.dark;
@@ -61,7 +126,7 @@ class PetGemConsole extends StatelessWidget {
           height: height,
           child: Container(
             key: const ValueKey('pet-gem-stage'),
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               image: DecorationImage(
@@ -97,11 +162,12 @@ class PetGemConsole extends StatelessWidget {
                                   .outlineVariant,
                             ),
                           ),
+                          alignment: Alignment.center,
                           child: Text(
                             stage,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -146,30 +212,34 @@ class PetGemConsole extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(child: portrait),
-                      if (playOverlay != null)
-                        Positioned.fill(
-                          left: 50,
-                          right: 50,
-                          top: 8,
-                          child: playOverlay!,
-                        ),
-                    ],
+                  child: portrait,
+                ),
+                // Имя облика лежало прямо на узоре пьедестала и терялось.
+                Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: WebTheme.of(context).surface.withValues(alpha: .86),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 14),
+                      child: look,
+                    ),
                   ),
                 ),
-                Center(child: look),
-                const SizedBox(height: 4),
+                const SizedBox(height: 10),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: 5,
+                  runSpacing: 12,
                   children: [
-                    for (final control in controls)
+                    for (final action in actions)
                       SizedBox(
                         width: buttonWidth,
                         height: buttonHeight,
-                        child: control,
+                        child: _PetActionButton(
+                          action,
+                          style: _titleStyle(context, font),
+                        ),
                       ),
                   ],
                 ),
@@ -180,4 +250,106 @@ class PetGemConsole extends StatelessWidget {
       );
     },
   );
+}
+
+/// Гранёная рамка остаётся по краю, а подпись лежит на ровной плашке: по узору её было не прочесть.
+class _PetActionButton extends StatelessWidget {
+  const _PetActionButton(this.action, {required this.style});
+  final PetAction action;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final web = WebTheme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = action.onTap != null;
+    final plate = action.primary ? ChromeArt.actionFill(context) : web.surface;
+    final ink = action.primary ? ChromePilot.onGoldAction : web.text;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: action.semantics,
+      hint: action.hint,
+      excludeSemantics: true,
+      onTap: action.onTap,
+      child: GestureDetector(
+        key: ValueKey(action.id),
+        behavior: HitTestBehavior.opaque,
+        onTap: action.onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: ChromeArt.panel(context, square: true),
+              child: Padding(
+                padding: const EdgeInsets.all(PetGemConsole._inset),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: plate.withValues(alpha: .95),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 1),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Opacity(
+                          opacity: enabled ? 1 : .55,
+                          child: Text(
+                            action.emoji,
+                            style: const TextStyle(
+                              fontSize: PetGemConsole._emoji,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          action.title,
+                          textAlign: TextAlign.center,
+                          style: style.copyWith(color: ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (action.badge case final badge?)
+              Positioned(
+                top: -9,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    key: ValueKey('${action.id}-badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: web.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: action.alert ? scheme.error : web.border,
+                      ),
+                    ),
+                    child: Text(
+                      badge,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: action.alert ? scheme.error : web.text,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

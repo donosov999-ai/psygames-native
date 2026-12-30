@@ -1,0 +1,8 @@
+.dart_tool/
+pubspec.lock
+build/
+example/build/
+example/.dart_tool/
+example/pubspec.lock
+# копия assets/synapse для демо — источник в assets/
+example/assets/

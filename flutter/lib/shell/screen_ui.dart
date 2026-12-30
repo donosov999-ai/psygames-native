@@ -46,6 +46,17 @@ class ScreenUi {
     );
   }
 
+  /// Как [act], но нажатие, сделанное раньше, чем страница поднялась, ждёт её до 4 с, а не пропадает.
+  /// Повтор того же действия за это время не копится: сработает один раз, последним нажатием.
+  static Future<void> actWhenReady(String route, String action, [List<Object?> args = const []]) async {
+    final r = jsonEncode(route), a = args.map(jsonEncode).join(','), k = jsonEncode('$route $action');
+    await run?.call(
+      '(function(){var w=window,q=w.__psyLateActs=w.__psyLateActs||{};clearTimeout(q[$k]);'
+      '(function go(n){var s=w.__psyScreenUi,o=s&&s[$r];delete q[$k];'
+      'if(o&&o.$action)window.__psyScreenUi[$r].$action($a);else if(n)q[$k]=setTimeout(function(){go(n-1)},100);})(40);})();',
+    );
+  }
+
   /// Retry only delivery of the current model; never invoke a mutating screen action.
   static Future<void> requestModel(String route) async {
     await run?.call('window.__psyRequestScreenModel && window.__psyRequestScreenModel(${jsonEncode(route)});');

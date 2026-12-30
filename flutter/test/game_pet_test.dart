@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
+import 'package:psygames_flutter/shell/pet_cat.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,10 +31,29 @@ void main() {
     return ((t.widget<Image>(f).image) as NetworkImage).url;
   }
 
-  testWidgets('🔴 кадр берётся со встроенного сервера, а не из ассетов', (t) async {
-    final s = await open({});
+  testWidgets('🔴 кадр робота берётся со встроенного сервера, а не из ассетов', (t) async {
+    final s = await open({'psygames_pet_skin': 'robot'});
     await show(t, s, PetMood.idle);
-    expect(urlOf(t), 'http://127.0.0.1:1234/assets/images/pet/cat/idle0.webp');
+    expect(urlOf(t), 'http://127.0.0.1:1234/assets/images/pet/robot/idle0.webp');
+  });
+
+  testWidgets('🔴 кот — векторный: ни одного кадра с сервера, настроение меняет мордочку', (t) async {
+    final s = await open({});
+    Future<void> face(PetMood mood) => t.pumpWidget(MaterialApp(
+      home: Center(child: GamePet(
+        state: s, origin: 'http://127.0.0.1:1234', mood: mood, size: 42, focusFace: true, framelessFace: true,
+      )),
+    ));
+    await face(PetMood.idle);
+    expect(find.byType(Image), findsNothing);
+    expect(t.getSize(find.byType(GamePet)), const Size.square(42));
+    for (final (mood, motion) in [(PetMood.good, 'happy'), (PetMood.win, 'happy'), (PetMood.bad, 'front-lie-sleep')]) {
+      await face(PetMood.idle);
+      await face(mood);
+      expect(t.widget<PetCatFace>(find.byType(PetCatFace)).motion, motion);
+      await t.pump(const Duration(milliseconds: 1700));
+      expect(t.widget<PetCatFace>(find.byType(PetCatFace)).motion, 'idle');
+    }
   });
 
   testWidgets('🔴 выключенный питомец не рисуется вовсе', (t) async {
@@ -49,7 +69,7 @@ void main() {
   });
 
   testWidgets('в верхнем кружке лицо ×2 с отдельным центром для каждого облика', (t) async {
-    for (final skin in ['cat', 'robot', 'constellation']) {
+    for (final skin in ['robot', 'constellation']) {
       final state = await open({'psygames_pet_skin': skin});
       await t.pumpWidget(MaterialApp(
         home: Center(child: GamePet(
@@ -66,7 +86,7 @@ void main() {
   });
 
   testWidgets('🔴 настроение переводится в тот же вид, что в вебе', (t) async {
-    final s = await open({});
+    final s = await open({'psygames_pet_skin': 'robot'});
     for (final pair in [
       (PetMood.good, 'jump'),
       (PetMood.win, 'wave'),
@@ -86,7 +106,7 @@ void main() {
   });
 
   testWidgets('реакция держится и возвращается в покой', (t) async {
-    final s = await open({});
+    final s = await open({'psygames_pet_skin': 'robot'});
     await show(t, s, PetMood.idle);
     await t.pumpWidget(MaterialApp(
         home: GamePet(state: s, origin: 'http://127.0.0.1:1234', mood: PetMood.win)));

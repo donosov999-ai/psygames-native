@@ -503,7 +503,7 @@ void main() {
                 for (final st in ['idle', 'walk', 'wave', 'jump', 'celebrate', 'sleepcurl', 'yawn'])
                   st: {
                     'kind': 'frames',
-                    'uris': ['/assets/assets/images/pet/cat/${st}0.h.webp', '/assets/assets/images/pet/cat/${st}1.h.webp'],
+                    'uris': ['/assets/assets/images/pet/robot/${st}0.h.webp', '/assets/assets/images/pet/robot/${st}1.h.webp'],
                     'frames': 2,
                     'tickMs': 300,
                     'accessory': {
@@ -543,7 +543,7 @@ void main() {
     expect(pet, findsOneWidget);
     expect(page().petAsked.first, 'config');
     final img = t.widget<Image>(find.descendant(of: pet, matching: find.byType(Image)).first);
-    expect((img.image as NetworkImage).url, '${server.origin}/assets/assets/images/pet/cat/idle0.h.webp',
+    expect((img.image as NetworkImage).url, '${server.origin}/assets/assets/images/pet/robot/idle0.h.webp',
         reason: 'кадр — адрес веб-сборки с хешем, а не придуманное имя');
     final r = t.getRect(pet);
     final displaySize = WalkingPet.displaySize(390, 56);

@@ -67,7 +67,7 @@ void main() {
     ScreenUi.model(route).value = {...m, 'bubble': 'Updated factual message'};
     await t.pump();
     expect(effect, findsNothing);
-    expect(key('pet-frames-idle'), findsOneWidget);
+    expect(key('pet-frames-cat'), findsOneWidget);
     await show(false);
     await show(true);
     expect(effect, findsOneWidget);
@@ -78,8 +78,8 @@ void main() {
   testWidgets('портрет, рост, стрелки обликов и реплика без перекрытия', (t) async {
     final m = load('pet_model.json');
     await mount(t, m);
-    expect(key('pet-frames-idle'), findsOneWidget);
-    final frames = t.widget<PetFrames>(key('pet-frames-idle'));
+    expect(key('pet-frames-cat'), findsOneWidget);
+    final frames = t.widget<PetFrames>(key('pet-frames-cat'));
     expect(frames.spec.uris, (part(part(m, 'portrait'), 'specs')['idle']! as Map)['uris']);
     expect(find.text(m['bubble'] as String), findsOneWidget);
     expect(find.text(m['stageName'] as String), findsOneWidget);
@@ -98,7 +98,7 @@ void main() {
     }
   });
 
-  testWidgets('🔴 действие веба меняет кадры портрета; «ест» — с лакомством у рта', (t) async {
+  testWidgets('🔴 действие веба играет движение кота до конца', (t) async {
     final m = load('pet_model.json');
     await mount(t, m);
     final p = part(m, 'portrait');
@@ -108,13 +108,19 @@ void main() {
     };
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    expect(key('pet-frames-eat'), findsOneWidget);
-    expect(key('pet-treat'), findsOneWidget);
-    expect(find.text('🐟'), findsOneWidget);
+    String motion() => t.widget<PetFrames>(key('pet-frames-cat')).motion!;
+    await t.pump();
+    expect(motion(), 'eat');
+    expect(key('pet-treat'), findsNothing, reason: 'у векторного кота своя миска');
     ScreenUi.model(route).value = {...m, 'portrait': {...p, 'state': 'groom', 'treat': null}};
     await t.pump();
-    expect(key('pet-frames-groom'), findsOneWidget);
-    expect(key('pet-treat'), findsNothing, reason: 'лакомство — только к еде');
+    await t.pump();
+    expect(motion(), 'bath');
+    ScreenUi.model(route).value = {...m, 'portrait': {...p, 'state': 'idle', 'treat': null}};
+    await t.pump(const Duration(seconds: 3));
+    expect(motion(), 'bath', reason: 'движение доигрывает, даже если страница уже вернулась в покой');
+    await t.pump(const Duration(seconds: 3));
+    expect(motion(), 'happy', reason: 'вымыли — радуется');
   });
 
   testWidgets('🔴 забота, облик, совет, «назад» — действия веба; накормленный «Угостить» молчит', (t) async {
@@ -132,6 +138,7 @@ void main() {
       contains('["/pet"].feed()'),
       contains('["/pet"].wash()'),
       contains('["/pet"].stroke()'),
+      contains('["/pet"].play()'),
       contains('["/pet"].skin("robot")'),
       contains('["/pet"].advice()'),
       contains('["/pet"].back()'),
@@ -162,7 +169,7 @@ void main() {
     expect(js, isEmpty);
     await t.tap(key('pet-skin-prev'));
     await t.pump();
-    expect(key('pet-frames-idle'), findsOneWidget);
+    expect(key('pet-frames-cat'), findsOneWidget);
     expect(js.single, contains('.skin("cat")'));
   });
 

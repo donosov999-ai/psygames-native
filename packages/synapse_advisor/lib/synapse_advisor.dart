@@ -1,6 +1,7 @@
 /// Synapse advisor — what the pet says after a game, built only from facts.
 ///
-/// Author: Denis Onosov (ODV999) · Confidential · 2026-10-07
+/// © 2026 Denis Onosov (ODV999). All rights reserved. Proprietary — not open source; any use only under
+/// written agreement with the copyright holder (see LICENSE of the repository that ships this file).
 ///
 /// WHY OFFLINE FIRST. The pet must talk on a plane, cost nothing per line and never invent a
 /// record. Every sentence here is a template whose numbers come from the app's own saved games;
@@ -95,7 +96,7 @@ class GameInfo {
 enum LineKind { praise, support, nextStep, technique }
 
 class Line {
-  const Line(this.semanticId, this.kind, this.text, this.evidence);
+  const Line(this.semanticId, this.kind, this.text, this.evidence, {this.keep = const [], this.source = 'local'});
 
   /// Meaning plus the value that makes it news: "record:schulte_table:42".
   final String semanticId;
@@ -105,8 +106,83 @@ class Line {
   /// Which facts the line rests on — for tests and for review, never shown.
   final List<String> evidence;
 
+  /// Names the line contains that a rephrase must not change (game names).
+  final List<String> keep;
+
+  /// Where the text came from: 'local' (this core), 'model' or 'cache' (brainkit rephrase).
+  final String source;
+
+  Line withText(String t, String src) => Line(semanticId, kind, t, evidence, keep: keep, source: src);
+
   @override
   String toString() => '[$kind] $text';
+}
+
+/// How the app sends a POST and gets the response body. Injected so this file stays dependency-free
+/// (Flutter apps pass package:http, tests pass a fake). Return null on any transport failure.
+typedef PostJson = Future<String?> Function(Uri url, Map<String, String> headers, String body);
+
+/// Stage 2: the line the core chose is rephrased by the shared brainkit model (owner decision 08.10,
+/// «ИИ делаем»). WHAT to say stays here; the model only changes the wording.
+///
+/// The client never trusts the answer blindly: the rephrase is shown only if it keeps every number of
+/// the original line, every game name, is not longer than 160 characters and is not empty. Anything
+/// else — timeout, network error, 401, a doubtful answer — shows the core's own line. brainkit checks
+/// the same on its side; this is the second lock, on the device.
+class Paraphraser {
+  Paraphraser({required this.token, required this.post, Uri? endpoint, this.timeout = const Duration(seconds: 3), this.install})
+      : endpoint = endpoint ?? defaultEndpoint;
+
+  static final defaultEndpoint = Uri.parse('https://llm.asibots.pro/synapse/paraphrase');
+
+  /// Languages brainkit rephrases; other languages keep the core line without a network call.
+  static const languages = {'ru', 'en'};
+
+  final String token;
+  final PostJson post;
+  final Uri endpoint;
+  final Duration timeout;
+  final String? install;
+
+  Future<Line> rephrase(Line line, String lang) async {
+    if (!languages.contains(lang)) return line;
+    try {
+      final body = jsonEncode({
+        'line': line.text,
+        'lang': lang,
+        'kind': line.kind.name,
+        if (line.keep.isNotEmpty) 'keep': line.keep,
+        if (install != null) 'install': install,
+      });
+      final res = await post(endpoint, {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body)
+          .timeout(timeout);
+      if (res == null) return line;
+      final j = jsonDecode(res);
+      if (j is! Map) return line;
+      final text = j['text'];
+      final source = j['source'];
+      if (text is! String || source is! String || source == 'local') return line;
+      if (!acceptable(line, text)) return line;
+      return line.withText(text.trim(), source);
+    } catch (_) {
+      return line; // the pet never waits for or breaks on the network
+    }
+  }
+
+  static final _num = RegExp(r'\d+');
+
+  /// Same numbers, same names, sane length.
+  static bool acceptable(Line line, String text) {
+    final t = text.trim();
+    if (t.isEmpty || t.runes.length > 160 || t.contains('{')) return false;
+    List<String> nums(String s) => _num.allMatches(s).map((m) => m[0]!).toList()..sort();
+    final a = nums(line.text), b = nums(t);
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return line.keep.every(t.contains);
+  }
 }
 
 /// Lines said recently. The app persists [toJson] per profile.
@@ -130,6 +206,14 @@ class AdvisorMemory {
   }
 
   String toJson() => jsonEncode([for (final s in _said) [s.id, s.meaning, s.variant, s.at.toIso8601String()]]);
+
+  /// Commit a controller's accepted reply, preserving the app's memory reference.
+  void replaceWith(AdvisorMemory other) {
+    if (identical(this, other)) return;
+    _said
+      ..clear()
+      ..addAll(other._said);
+  }
 
   static AdvisorMemory fromJson(String? text) {
     if (text == null || text.isEmpty) return AdvisorMemory();
@@ -155,11 +239,15 @@ class _Said {
 
 /// Picks what to say after a game. Pure: same facts and memory give the same lines.
 class Advisor {
-  Advisor({required this.locale, Map<String, Map<String, List<String>>>? phrases})
+  Advisor({required this.locale, Map<String, Map<String, List<String>>>? phrases, this.praiseFinished = false})
       : _phrases = phrases ?? defaultPhrases;
 
   final String locale;
   final Map<String, Map<String, List<String>>> _phrases;
+
+  /// true — a game that ended without a win may still be praised for a record or a better result (PsyGames:
+  /// its scores mean progress even when the level is not passed). false — only "the result is saved".
+  final bool praiseFinished;
 
   /// How long a line with the same meaning AND the same value stays quiet.
   static const quiet = Duration(hours: 6);
@@ -262,8 +350,15 @@ class Advisor {
       candidates.add(_Cand('tip:${game.category}', 'tip:${game.category}', LineKind.technique, const {}, ['category ${game.category}']));
     }
 
-    // What matters most goes first: the news, then where to go next, then the smaller praise, then a technique.
-    const order = ['rough', 'record', 'level', 'first', 'better', 'next_level', 'switch', 'clean', 'nohints'];
+    // "Finished" establishes completion, not a win, mastery or an unlocked level.
+    // Retain only generic techniques plus the acknowledged saved result.
+    if (fact.outcome == Outcome.finished && !praiseFinished) {
+      candidates.removeWhere((c) => !c.meaning.startsWith('tip:'));
+      candidates.add(_Cand('finished', 'finished:${fact.comparableKey}:${_day(t)}',
+          LineKind.technique, {'game': game.name}, ['outcome=finished', 'saved result']));
+    }
+    // What matters most goes first, followed by a generic technique.
+    const order = ['finished', 'rough', 'record', 'level', 'first', 'better', 'next_level', 'switch', 'clean', 'nohints'];
     int rank(_Cand c) { final i = order.indexOf(c.meaning); return i < 0 ? order.length : i; }
     candidates.sort((a, b) => rank(a).compareTo(rank(b)));
     final out = <Line>[];
@@ -276,9 +371,20 @@ class Advisor {
       final v = (memory.lastVariant(c.meaning) + 1) % variants.length;
       var text = variants[v];
       c.slots.forEach((k, val) => text = text.replaceAll('{$k}', val));
+      // a unit that ends with a dot («очк.») before the template's own full stop gave «31 очк..»
+      text = text.replaceAll(RegExp(r'(?<!\.)\.\.(?!\.)'), '.');
       if (text.contains('{')) continue; // a missing fact: say nothing rather than a broken line
       memory.remember(c.semanticId, c.meaning, v, t);
-      out.add(Line(c.semanticId, c.kind, text, c.evidence));
+      // what a rephrase must keep verbatim: game names — and in Russian the word «игра» before a quoted
+      // name, because the name in quotes cannot decline (08.10 the model wrote «рекорд в «Таблицы Шульте»»)
+      final keep = <String>[];
+      for (final k in const ['game', 'other']) {
+        final name = c.slots[k];
+        if (name == null || !text.contains(name)) continue;
+        final m = RegExp('(игр[а-я]*\\s+)?«${RegExp.escape(name)}»').firstMatch(text);
+        keep.add(m != null ? m[0]! : name);
+      }
+      out.add(Line(c.semanticId, c.kind, text, c.evidence, keep: keep));
     }
     return out;
   }
@@ -298,6 +404,20 @@ class _Cand {
 /// Phrase bank. Keys are meanings; each has variants per locale. Slots in braces are filled
 /// only from facts; a line with an unfilled slot is dropped, not shown.
 const Map<String, Map<String, List<String>>> defaultPhrases = {
+  'finished': {
+    'ru': ['Результат игры «{game}» сохранён.'],
+    'en': ['The result of {game} is saved.'],
+    'de': ['Das Ergebnis von {game} ist gespeichert.'],
+    'es': ['El resultado de {game} está guardado.'],
+    'fr': ['Le résultat de {game} est enregistré.'],
+    'it': ['Il risultato di {game} è salvato.'],
+    'pt': ['O resultado de {game} foi salvo.'],
+    'ar': ['تم حفظ نتيجة {game}.'],
+    'hi': ['{game} का परिणाम सहेजा गया है।'],
+    'ja': ['{game}の結果を保存しました。'],
+    'ko': ['{game} 결과가 저장되었습니다.'],
+    'zh': ['{game}的结果已保存。'],
+  },
   'first': {
     'ru': [
       'Первая партия в игре «{game}» — теперь есть с чем сравнивать.',

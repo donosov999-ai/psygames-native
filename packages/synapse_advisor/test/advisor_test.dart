@@ -1,4 +1,7 @@
 import 'package:synapse_advisor/synapse_advisor.dart';
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:test/test.dart';
 
 final schulte = GameInfo(id: 'schulte_table', name: 'Таблицы Шульте', category: 'attention');
@@ -43,6 +46,13 @@ void main() {
     final lines = ru.react(g(10, score: 99), [g(0, score: 10)], game: schulte, memory: AdvisorMemory());
     expect(lines.any((l) => l.semanticId.startsWith('record')), isFalse);
     expect(lines.first.semanticId, startsWith('better'));
+  });
+
+  test('a unit ending with a dot does not make a double full stop', () {
+    SessionFact t(int m, int s) => SessionFact(gameId: 'schulte_table', outcome: Outcome.won, at: at(m), score: s, unit: 'очк.');
+    final lines = ru.react(t(10, 31), [t(0, 22), t(5, 27)], game: schulte, memory: AdvisorMemory());
+    expect(lines.first.text, contains('31 очк.'));
+    expect(lines.every((l) => !RegExp(r'(?<!\.)\.\.(?!\.)').hasMatch(l.text)), isTrue);
   });
 
   test('units go with numbers', () {
@@ -104,6 +114,7 @@ void main() {
   test('every meaning has RU and EN, and uses only slots the code fills', () {
     final slot = RegExp(r'\{(\w+)\}');
     const filled = {
+      'finished': {'game'},
       'first': {'game'}, 'record': {'game', 'score', 'prev'}, 'better': {'game', 'score', 'prev'}, 'level': {'game', 'level'},
       'clean': {'game'}, 'nohints': {'game'}, 'rough': {'game', 'best'}, 'next_level': {'level'},
       'switch': {'game', 'other', 'count'},
@@ -115,6 +126,19 @@ void main() {
         expect(allowed.containsAll(slot.allMatches(v).map((m) => m[1]!)), isTrue, reason: '$meaning: $v');
       }
     });
+  });
+
+  test('finished never praises records or levels, in any supported language', () {
+    for (final locale in ['ru', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ar', 'hi', 'ja', 'ko', 'zh']) {
+      final result = SessionFact(gameId: schulte.id, outcome: Outcome.finished, at: at(10),
+          score: 99, errors: 0, hintsUsed: 0, level: 5, levelBefore: 4);
+      final lines = Advisor(locale: locale).react(result,
+          [g(0, score: 1, errors: 1, hints: 1), g(5, score: 2, errors: 1, hints: 1)],
+          game: schulte, catalog: catalog, memory: AdvisorMemory());
+      expect(lines.first.semanticId, startsWith('finished:'), reason: locale);
+      expect(lines.every((l) => l.kind == LineKind.technique), isTrue, reason: locale);
+      expect(lines.every((l) => !l.text.contains('{')), isTrue, reason: locale);
+    }
   });
 
   test('memory survives a round trip and a broken store', () {
@@ -140,6 +164,67 @@ void main() {
     const langs = ['ru', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ar', 'hi', 'ja', 'ko', 'zh'];
     defaultPhrases.forEach((meaning, byLocale) {
       expect(byLocale.keys.toSet(), containsAll(langs), reason: meaning);
+    });
+  });
+
+  group('Paraphraser (stage 2, brainkit)', () {
+    Line rec() {
+      final hist = [g(0, score: 40), g(5, score: 45)];
+      return Advisor(locale: 'ru').react(g(10, score: 47), hist, game: schulte, memory: AdvisorMemory())
+          .firstWhere((l) => l.semanticId.startsWith('record'));
+    }
+    Paraphraser fake(Future<String?> Function(Map body) answer, {Duration timeout = const Duration(seconds: 3)}) =>
+        Paraphraser(token: 't', timeout: timeout, post: (url, headers, body) {
+          expect(headers['Authorization'], 'Bearer t');
+          return answer(jsonDecode(body) as Map);
+        });
+
+    test('model answer with the same numbers and names replaces the line', () async {
+      final l = rec();
+      expect(l.keep, contains('игре «Таблицы Шульте»'));
+      final p = fake((b) async {
+        expect(b['line'], l.text);
+        expect(b['keep'], contains('игре «Таблицы Шульте»'));
+        return jsonEncode({'text': 'Рекорд в игре «Таблицы Шульте»: 47, а было 45!', 'source': 'model', 'reason': 'ok'});
+      });
+      final out = await p.rephrase(l, 'ru');
+      expect(out.source, 'model');
+      expect(out.text, startsWith('Рекорд'));
+    });
+
+    test('a changed number, a lost name, local source, junk or a long text keep the core line', () async {
+      final l = rec();
+      for (final ans in [
+        {'text': 'Рекорд в игре «Таблицы Шульте»: 48, было 45', 'source': 'model'},
+        {'text': 'Рекорд: 47, было 45', 'source': 'model'},
+        {'text': 'Новый рекорд в «Таблицы Шульте»: 47. Старый — 45.', 'source': 'cache'}, // живой ответ 08.10: «игре» выброшено
+        {'text': 'что угодно 47 45 «Таблицы Шульте»', 'source': 'local'},
+        {'text': '', 'source': 'model'},
+        {'text': '«Таблицы Шульте» 47 45 ${'а' * 160}', 'source': 'model'},
+      ]) {
+        final out = await fake((_) async => jsonEncode(ans)).rephrase(l, 'ru');
+        expect(out.text, l.text, reason: '$ans');
+        expect(out.source, 'local');
+      }
+      expect((await fake((_) async => 'not json').rephrase(l, 'ru')).text, l.text);
+      expect((await fake((_) async => null).rephrase(l, 'ru')).text, l.text);
+      expect((await fake((_) async => throw StateError('net')).rephrase(l, 'ru')).text, l.text);
+    });
+
+    test('timeout keeps the core line and does not wait longer than the limit', () async {
+      final l = rec();
+      final sw = Stopwatch()..start();
+      final out = await fake((_) => Completer<String?>().future, timeout: const Duration(milliseconds: 200)).rephrase(l, 'ru');
+      expect(out.text, l.text);
+      expect(sw.elapsedMilliseconds, lessThan(1500));
+    });
+
+    test('languages brainkit does not rephrase make no network call', () async {
+      var calls = 0;
+      final p = fake((_) async { calls++; return null; });
+      final de = Advisor(locale: 'de').react(g(0, score: 1), [], game: schulte, memory: AdvisorMemory()).first;
+      expect((await p.rephrase(de, 'de')).text, de.text);
+      expect(calls, 0);
     });
   });
 }

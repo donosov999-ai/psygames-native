@@ -4,8 +4,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'package:synapse_pet/synapse_pet.dart' show SynapseLook, SynapseRoutine;
+
 import 'l10n.dart';
-import 'game_pet.dart' show PetHost;
+import 'game_pet.dart' show GamePet, PetHost;
+import 'pet_cat.dart';
 import 'web_theme.dart';
 
 /// МОСТ К ВЕБ-ПИТОМЦУ: облик, реплики, встреча — у страницы (`WalkingPet.tsx`, `__psyPet`).
@@ -108,6 +111,17 @@ class PetSpec {
 
   /// Место вещи на каждом кадре в долях размера; `null` — на кадре вещи нет.
   final List<Rect?> boxes;
+
+  /// Движение векторного кота вместо этих кадров; `null` — робот или Созвездие, рисуем кадры.
+  /// Лента канала имени облика не несёт — его знает общая память.
+  String? get catMotion {
+    final url = uris.firstOrNull ?? '';
+    final state = PetCat.stateOfFrame(url);
+    if (state != null) return PetCat.motionOf(state);
+    final host = PetHost.state;
+    final other = url.contains('/robot/') || url.contains('/constellation/');
+    return strip && !other && host != null && GamePet.skin(host) == 'cat' ? 'idle' : null;
+  }
 
   static PetSpec? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -221,10 +235,14 @@ class WalkingPet extends StatefulWidget {
 class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
   PetConfig? _cfg;
   String _sprite = 'idle';
+
+  /// Занятие векторного кота, которого среди кадров нет; `null` — обычное состояние [_sprite].
+  String? _pastime;
   ({String text, String? skill})? _bubble;
   bool _walking = false;
   DateTime _busyUntil = DateTime.fromMillisecondsSinceEpoch(0);
   final _timers = <Timer>[];
+  late final SynapseRoutine _routine = SynapseRoutine(random: _rnd);
   late final Random _rnd = widget.random ?? WalkingPet.randomForTest ?? Random();
 
   late final AnimationController _x = AnimationController(vsync: this);
@@ -316,7 +334,11 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
   /// Отдых на месте: покой, затем мелочь безделья или дрёма — и следующий шаг.
   void _rest() {
     final c = _cfg!;
-    setState(() => _sprite = 'idle');
+    setState(() {
+      _sprite = 'idle';
+      _pastime = null;
+    });
+    if (_restAsCat(c)) return;
     final pause = c.ms('pauseMin', 3000) + (_rnd.nextDouble() * c.ms('pauseSpan', 5000)).round();
     if (pause > 5500) {
       // Затяжной отдых → задремал; поза сна случайная, а не всегда клубок.
@@ -347,6 +369,24 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
     _later(pause, _step);
   }
 
+  bool get _cat => _cfg?.specs['idle']?.catMotion != null;
+
+  /// Векторный кот между шагами живёт по тем же сценкам, что и на своём экране: ночью спит, днём работает.
+  bool _restAsCat(PetConfig c) {
+    if (!_cat || MediaQuery.disableAnimationsOf(context)) return false;
+    final s = PetHost.state;
+    final scene = _routine.next(PetCat.now(), s == null ? SynapseLook.neutral : PetCat.look(s));
+    var at = 5000;
+    for (final step in scene.steps) {
+      _later(at, () {
+        if (!_walking && _bubble == null) setState(() => _pastime = step.motion);
+      });
+      at += step.hold.inMilliseconds;
+    }
+    _later(at, _step);
+    return true;
+  }
+
   Future<void> _firstWord() async {
     if (PetBridge.greetedThisRun) return;
     final w = await PetBridge.ask('first');
@@ -356,6 +396,7 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
     _busyUntil = DateTime.now().add(Duration(milliseconds: show));
     setState(() {
       _sprite = '${w['state'] ?? 'wave'}';
+      _pastime = null;
       _bubble = (text: '${w['text']}', skill: null);
     });
     _later(
@@ -382,8 +423,11 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
       final skill = line['skill'] is String ? line['skill'] as String : null;
       setState(() => _bubble = (text: '${line['text']}', skill: skill));
       if (!_walking) {
-        setState(() => _sprite = 'wave');
-        _later(1600, () {
+        setState(() {
+          _sprite = 'wave';
+          _pastime = null;
+        });
+        _later(_cat ? PetCat.cycle('wave').inMilliseconds : 1600, () {
           if (!_walking) setState(() => _sprite = 'idle');
         });
       }
@@ -400,17 +444,23 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
   }
 
   void _tap() {
-    setState(() => _sprite = 'jump');
+    setState(() {
+      _sprite = 'jump';
+      _pastime = null;
+    });
     _later(450, widget.onOpenPet);
   }
 
   Future<void> _pet() async {
-    setState(() => _sprite = 'wave');
+    setState(() {
+      _sprite = _cat ? 'wiggle' : 'wave';
+      _pastime = null;
+    });
     final line = await PetBridge.ask('petted');
     if (!mounted) return;
     if (line is Map && line['text'] != null) setState(() => _bubble = (text: '${line['text']}', skill: null));
     _later(
-      3200,
+      _cat ? PetCat.cycle('stroke').inMilliseconds : 3200,
       () => setState(() {
         _sprite = 'idle';
         _bubble = null;
@@ -487,8 +537,10 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
                           child: spec == null
                               ? SizedBox.square(dimension: petSize)
                               : PetFrames(
-                                  key: ValueKey('pet-frames-$_sprite'),
+                                  // Кот переходит между движениями плавно, поэтому виджет у него один.
+                                  key: ValueKey(_cat ? 'pet-frames-cat' : 'pet-frames-$_sprite'),
                                   spec: spec,
+                                  motion: _cat ? _pastime ?? PetCat.motionOf(_sprite) : null,
                                   size: petSize,
                                   origin: widget.origin,
                                   still: MediaQuery.disableAnimationsOf(context),
@@ -577,9 +629,21 @@ class PetPlace extends MultiChildLayoutDelegate {
 /// Кадры состояния — `PetSprite` веба по готовому описанию: лента канала или картинка на кадр,
 /// вещь на месте ЭТОГО кадра. В щадящем режиме — первый кадр без смены.
 class PetFrames extends StatefulWidget {
-  const PetFrames({super.key, required this.spec, required this.size, required this.origin, this.still = false});
+  const PetFrames({
+    super.key,
+    required this.spec,
+    required this.size,
+    required this.origin,
+    this.still = false,
+    this.motion,
+    this.look,
+  });
 
   final PetSpec spec;
+
+  /// Движение и облик векторного кота, если экран решает сам; иначе — по [spec] и общей памяти.
+  final String? motion;
+  final SynapseLook? look;
   final double size;
   final String origin;
   final bool still;
@@ -595,7 +659,7 @@ class _PetFramesState extends State<PetFrames> {
   @override
   void initState() {
     super.initState();
-    if (!widget.still && widget.spec.frames > 1) {
+    if (!widget.still && widget.spec.frames > 1 && widget.spec.catMotion == null) {
       _tick = Timer.periodic(Duration(milliseconds: max(60, widget.spec.tickMs)), (_) {
         if (mounted) setState(() => _frame = (_frame + 1) % widget.spec.frames);
       });
@@ -614,6 +678,9 @@ class _PetFramesState extends State<PetFrames> {
   Widget build(BuildContext context) {
     final s = widget.spec;
     final size = widget.size;
+    if (s.catMotion case final cat?) {
+      return PetCatBody(motion: widget.motion ?? cat, size: size, state: PetHost.state, still: widget.still, look: widget.look);
+    }
     final shown = s.frames == 0 ? 0 : _frame % s.frames;
     Widget img(String u, {double? width}) => PetHost.retryingImage(widget.origin, _url(u), (key) => Image.network(
       _url(u),

@@ -31,6 +31,8 @@ import 'level_ladder.dart' show LevelLadder, LevelSector;
 import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
 import 'game_colors.dart';
+import 'game_pet.dart' show PetHost;
+import 'pet_cat.dart';
 import 'l10n.dart';
 import 'reward_effects.dart' show reducedRewardMotion;
 import 'shared_state.dart';
@@ -992,8 +994,7 @@ class _StarArc extends StatelessWidget {
       );
 }
 
-/// The same cat as the web version, bundled directly for native transitions.
-/// `tool/sync_trail_cat.mjs --check` prevents the two source sets drifting.
+/// Тот же векторный кот, что на экране «Питомец»: стоит у узла и идёт по дороге.
 class _TrailSynapse extends StatelessWidget {
   const _TrailSynapse({
     required this.color,
@@ -1009,26 +1010,23 @@ class _TrailSynapse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const path = 'assets/trail_cat';
-    return Transform.flip(
+    final moving = frame != null;
+    return LayoutBuilder(
       key: const Key('level-map-synapse'),
-      flipX: facesLeft && frame != null,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (var i = 0; i <= (preloadWalk ? 6 : 0); i++)
-            Opacity(
-              opacity: i == (frame ?? -1) + 1 ? 1 : 0,
-              child: Image.asset(
-                i == 0 ? '$path/idle0.webp' : '$path/walk${i - 1}.webp',
+      builder: (context, box) => Transform.flip(
+        flipX: facesLeft && moving,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Шаг собран заранее, поэтому на старте пути кот не пропадает.
+            for (final (i, motion, on) in [(0, 'idle', !moving), if (preloadWalk) (1, 'side-walk', moving)])
+              Opacity(
                 key: ValueKey('level-map-synapse-frame-$i'),
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) =>
-                    Icon(Icons.pets_rounded, color: color, size: 28),
+                opacity: on ? 1 : 0,
+                child: PetCatBody(state: PetHost.state, motion: motion, size: box.biggest.shortestSide, still: !on),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

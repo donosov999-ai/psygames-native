@@ -78,9 +78,13 @@ dependencies:
     path: ../packages/practice_kit
   # 🗨 Синапс — ядро реплик питомца по фактам партии, ОБЩЕЕ для четырёх приложений (решение Дениса
   # 07.10, задача 852e4b4a). Копия КАК ЕСТЬ из donosov999-ai/mascot-engine (packages/synapse_advisor,
-  # коммит 7ff9130): правки — владельцу слоя питомцев mascot-claude-mac, не сюда. Банк фраз — 12 языков.
+  # коммит cbab3cb): правки — владельцу слоя питомцев mascot-claude-mac, не сюда. Банк фраз — 12 языков.
   synapse_advisor:
     path: ../packages/synapse_advisor
+  # 🐱 Сам кот — векторные движения, облик по уходу, цвет шерсти и вещи. Та же копия КАК ЕСТЬ, коммит e0b8885
+  # (без старых растровых файлов, служебных заметок и tool/). Рисует lib/shell/pet_cat.dart.
+  synapse_pet:
+    path: ../packages/synapse_pet
   package_info_plus: ^10.2.1
   share_plus: ^13.3.0
   file_picker: ^13.1.0

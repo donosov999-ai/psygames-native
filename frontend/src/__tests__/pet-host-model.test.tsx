@@ -46,7 +46,7 @@ jest.mock('react-native-safe-area-context', () => {
 /* eslint-disable @typescript-eslint/no-require-imports -- загрузка ПОСЛЕ jest.mock */
 const TestRenderer = require('react-test-renderer');
 const { getTokens, addTokens } = require('@/src/services/tokens');
-const { getPetName, PET_FEED_COST } = require('@/src/services/pet');
+const { getPetName, PET_FEED_COST, PET_MEALS_KEY } = require('@/src/services/pet');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const ROUTE = '/pet';
@@ -145,17 +145,19 @@ describe('«Питомец» под оболочкой', () => {
     expect(fs.existsSync(file)).toBe(true);
   });
 
-  it('🔴 «Угостить»: −стоимость, «ест» с лакомством у рта; второй раз за день — нельзя', async () => {
+  it('🔴 «Угостить»: −стоимость, «ест» с лакомством у рта; второй раз за день — снова за очки', async () => {
     const { last, act } = await смонтировать();
     const b0 = await getTokens(PID);
     await act('feed');
     expect(await getTokens(PID)).toBe(b0 - PET_FEED_COST);
-    expect(last().feed.fed).toBe(true);
+    expect(last().feed.fed).toBe(false);
     expect(last().portrait.state).toBe('eat');
     expect(last().portrait.treat.emoji).toBe('🐟');
     expect(last().portrait.treat.mouth.x).toBeGreaterThan(0);
     await act('feed');
-    expect(await getTokens(PID)).toBe(b0 - PET_FEED_COST);
+    expect(await getTokens(PID)).toBe(b0 - 2 * PET_FEED_COST);
+    // Время каждой кормёжки — для веса векторного кота (flutter/lib/shell/pet_cat.dart).
+    expect(JSON.parse((await AsyncStorage.getItem(PET_MEALS_KEY)) ?? '[]')).toHaveLength(2);
   });
 
   it('🔴 «Помыть» — «умывается», и до завтра недоступно; «Погладить» — «ёрзает»', async () => {

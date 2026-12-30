@@ -36,7 +36,7 @@ void main() {
     resetHarnessSingletons();
     PetHost.assetRevision = null;
     ScreenUi.reset();
-    SharedPreferences.setMockInitialValues({'psygames_pet_skin': 'cat'});
+    SharedPreferences.setMockInitialValues({'psygames_pet_skin': 'robot'});
     state = await SharedState.open();
     // Production tries all four fixed ports before port 0. Reserve only free
     // candidates briefly so this suite cannot revive on an old socket suite's
@@ -275,7 +275,7 @@ void main() {
           message.lengthInBytes,
         ),
       );
-      if (key == 'assets/web/assets/images/pet/cat/idle0.webp') {
+      if (key == 'assets/web/assets/images/pet/robot/idle0.webp') {
         return ByteData.sublistView(bytes);
       }
       return messenger.delegate.send('flutter/assets', message);

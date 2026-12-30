@@ -125,9 +125,9 @@
    "text": "Тренировок: 42 · до нового уровня ещё 3"
   },
   "feed": {
-   "fed": true,
-   "label": "❤️ Сыт и доволен",
-   "needMore": null
+   "fed": false,
+   "label": "🍪 Угостить · 40 ⭐",
+   "needMore": "Мало очков"
   },
   "lookReason": null,
   "skinTitle": "Как выглядит Синапс",

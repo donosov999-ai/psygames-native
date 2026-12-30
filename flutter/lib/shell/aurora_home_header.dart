@@ -4,6 +4,7 @@ import 'chrome_art.dart';
 import 'design_template.dart';
 import 'game_pet.dart';
 import 'ion_icon.dart';
+import 'pet_cat.dart';
 import 'l10n.dart';
 import 'screen_ui.dart' show cssColor;
 import 'tab_chrome.dart';
@@ -64,8 +65,11 @@ class AuroraHomeTop extends StatelessWidget {
     final frame = frameColor;
     final custom = frame != null && frame.isNotEmpty;
     final uri = spec.uris.firstOrNull ?? '';
-    final bareCat = !custom && HeaderPetFace.isCat(uri);
-    final pet = HeaderPetFace(
+    final cat = spec.catMotion != null;
+    final bareCat = !custom && (cat || HeaderPetFace.isCat(uri));
+    final pet = cat
+        ? PetCatFace(state: PetHost.state, size: custom ? GamePet.headerSize * .82 : GamePet.headerSize)
+        : HeaderPetFace(
       frame: uri,
       frameless: bareCat,
       child: PetFrames(spec: spec, size: GamePet.headerSize, origin: origin, still: true),

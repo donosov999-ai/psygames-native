@@ -87,6 +87,10 @@
    "titleKey": "shopPetSection"
   },
   {
+   "type": "coat",
+   "titleKey": "shopCoatSection"
+  },
+  {
    "type": "digits",
    "titleKey": "shopDigitsSection"
   },
@@ -671,6 +675,114 @@
    "swatch": {
     "kind": "text",
     "text": "🎩"
+   }
+  },
+  {
+   "id": "coat_white",
+   "type": "coat",
+   "value": "#f4f1f6",
+   "cost": 6000,
+   "nameKey": "petCoatWhite",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#f4f1f6"
+   }
+  },
+  {
+   "id": "coat_black",
+   "type": "coat",
+   "value": "#2b2a33",
+   "cost": 6000,
+   "nameKey": "petCoatBlack",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#2b2a33"
+   }
+  },
+  {
+   "id": "coat_grey",
+   "type": "coat",
+   "value": "#8d929c",
+   "cost": 6000,
+   "nameKey": "petCoatGrey",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#8d929c"
+   }
+  },
+  {
+   "id": "coat_ginger",
+   "type": "coat",
+   "value": "#e08a3c",
+   "cost": 6000,
+   "nameKey": "petCoatGinger",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#e08a3c"
+   }
+  },
+  {
+   "id": "coat_cream",
+   "type": "coat",
+   "value": "#e9cfa6",
+   "cost": 6000,
+   "nameKey": "petCoatCream",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#e9cfa6"
+   }
+  },
+  {
+   "id": "coat_chocolate",
+   "type": "coat",
+   "value": "#7a4b32",
+   "cost": 6000,
+   "nameKey": "petCoatChocolate",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#7a4b32"
+   }
+  },
+  {
+   "id": "coat_blue",
+   "type": "coat",
+   "value": "#4f8fd6",
+   "cost": 7500,
+   "nameKey": "petCoatBlue",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#4f8fd6"
+   }
+  },
+  {
+   "id": "coat_pink",
+   "type": "coat",
+   "value": "#e79ac0",
+   "cost": 7500,
+   "nameKey": "petCoatPink",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#e79ac0"
+   }
+  },
+  {
+   "id": "coat_mint",
+   "type": "coat",
+   "value": "#5cc3a0",
+   "cost": 7500,
+   "nameKey": "petCoatMint",
+   "descKey": "cosDesc_coat_generic",
+   "swatch": {
+    "kind": "coat",
+    "color": "#5cc3a0"
    }
   },
   {
