@@ -58,9 +58,19 @@ import '../games/logical_fleet/screen.dart';
 import '../games/one_line/screen.dart';
 import '../games/anagrams/screen.dart';
 import '../games/anagrams/links/screen.dart';
+import '../games/anagrams/letter_grids/hexa_bank.dart';
 import '../games/anagrams/letter_grids/model.dart';
 import '../games/anagrams/letter_grids/screen.dart';
 import '../games/word_connections/screen.dart';
+import '../games/common_letters/screen.dart';
+import '../games/alphabet_link/screen.dart';
+import '../games/letter_walk/screen.dart';
+import '../games/letter_weights/screen.dart';
+import '../games/word_search/screen.dart';
+import '../games/word_crossword/screen.dart';
+import '../games/word_fill/screen.dart';
+import '../games/vowel_pairs/screen.dart';
+import '../games/kropki_word_pair/screen.dart';
 import '../games/semantic_sort/odd_word.dart';
 import '../games/anagrams/course/model.dart' show AnagramCourseKind;
 import '../games/anagrams/course/screen.dart';
@@ -418,6 +428,8 @@ class HybridApp extends StatefulWidget {
         LetterGridScreen(state: s, mode: LetterGridMode.linked),
     '/games/anagrams?mode=honeycomb': (s) =>
         LetterGridScreen(state: s, mode: LetterGridMode.honeycomb),
+    hexaWordsRoute: (s) =>
+        LetterGridScreen(state: s, mode: LetterGridMode.hexa),
     '/games/anagrams?mode=links': (s) => WordLinksScreen(state: s),
     '/games/anagrams?mode=classic': (s) => AnagramsScreen(state: s),
     '/games/anagrams?mode=all': (s) => AllWordsScreen(state: s),
@@ -911,6 +923,19 @@ class HybridApp extends StatefulWidget {
          * ступеней; см. `test/puzzles_all_modes_open_test.dart`).
          */
     ...puzzleRoutes(),
+    for (final mode in WordSearchMode.values)
+      mode.route: (s) => WordSearchScreen(state: s, mode: mode),
+    commonLettersRoute: (s) => CommonLettersScreen(state: s),
+    letterWeightsRoute: (s) => LetterWeightsScreen(state: s),
+    alphabetLinkRoute: (s) => AlphabetLinkScreen(state: s),
+    vowelPairsRoute: (s) => VowelPairsScreen(state: s),
+    kropkiWordPairRoute: (s) => KropkiWordPairScreen(state: s),
+    for (final mode in WordFillMode.values)
+      mode.route: (s) => WordFillScreen(state: s, mode: mode),
+    for (final mode in WordCrosswordMode.values)
+      mode.route: (s) => WordCrosswordScreen(state: s, mode: mode),
+    for (final mode in LetterWalkMode.values)
+      mode.route: (s) => LetterWalkScreen(state: s, mode: mode),
     '/games/word-pairs': (s) => WordPairsScreen(state: s),
     // «Языки»: словарь SRS — узнавание, припоминание, печать и два языка сразу.
     // Настройки шага языковой зарядки (`targetLang`, `bilingual`, `lang2`,
@@ -964,10 +989,13 @@ class HybridApp extends StatefulWidget {
         accent: Color(0xFF8B5CF6),
       ),
       isNative: native.containsKey,
-      additionalCards: [wordConnectionsCard(s.uiLanguage)],
+      additionalCards: wordsHubCards(s.uiLanguage),
       modeGroups: [
         anagramHubGroup(s.activeProfile, language: s.uiLanguage),
         semanticSortHubGroup(s.uiLanguage),
+        ?wordSearchHubGroup(s.uiLanguage),
+        ?letterWalkGroup(s.uiLanguage),
+        ?wordCrosswordGroup(s.uiLanguage),
       ],
     ),
     '/games/languages-hub': (s) => HubScreen(

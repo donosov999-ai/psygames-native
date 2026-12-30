@@ -26,11 +26,19 @@ class SpatialFrameCapture {
 
   Future<void> prepare() async {
     await tester.runAsync(() async {
-      final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
+      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+      final iconFile = flutterRoot == null
+          ? null
+          : File(
+              '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+            );
+      // Parallel host runs can refresh the unit-test bundle during capture.
+      final icons = iconFile?.existsSync() == true
+          ? (await iconFile!.readAsBytes()).buffer.asByteData()
+          : await rootBundle.load('fonts/MaterialIcons-Regular.otf');
       await (FontLoader('MaterialIcons')..addFont(Future.value(icons))).load();
       // Без настоящего шрифта (Linux в CI) буквы — квадраты Ahem, и проверка
       // «текст помещается» меряет не то. Там берём Roboto из самого Flutter.
-      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
       final font = [
         File('/System/Library/Fonts/Supplemental/Arial.ttf'),
         if (flutterRoot != null)

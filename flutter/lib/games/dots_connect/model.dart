@@ -111,9 +111,10 @@ class DotsLevelSet {
 
 /// Партия: какие клетки заняты какой парой и что с этим можно делать.
 class DotsGame {
-  DotsGame(this.level);
+  DotsGame(this.level, {this.requireFullCoverage = true});
 
   final DotsLevel level;
+  final bool requireFullCoverage;
 
   /// Путь каждой пары: от её точки к её точке.
   final Map<String, List<Cell>> paths = {};
@@ -175,9 +176,10 @@ class DotsGame {
     (pair) => pair.hasFreeFinish && !owner.containsKey(pair.ends.single),
   ).length;
 
-  /// Все линии проведены, а все доступные клетки заняты.
+  /// All pairs must be connected. Alphabet Link permits unoccupied cells.
   bool get isWon =>
-      paths.length == level.pairs.length && filledCells == level.playableCells;
+      paths.length == level.pairs.length &&
+      (!requireFullCoverage || filledCells == level.playableCells);
 
   Map<String, Object?> checkpoint() => {
     'level': level.level,
@@ -189,14 +191,15 @@ class DotsGame {
 
   static DotsGame? fromCheckpoint(
     DotsLevel level,
-    Map<String, Object?>? snapshot,
-  ) {
+    Map<String, Object?>? snapshot, {
+    bool requireFullCoverage = true,
+  }) {
     final paths = snapshot?['paths'];
     if (snapshot?['level'] != level.level || paths is! Map ||
         paths.length > level.pairs.length) {
       return null;
     }
-    final game = DotsGame(level);
+    final game = DotsGame(level, requireFullCoverage: requireFullCoverage);
     for (final entry in paths.entries) {
       final id = entry.key;
       final row = entry.value;

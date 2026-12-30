@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show StringCharacters;
 
-enum LetterGridMode { linked, honeycomb }
+enum LetterGridMode { linked, honeycomb, hexa }
 
 typedef GridCell = ({int x, int y});
 
@@ -45,14 +45,16 @@ class LetterGridPuzzle {
           read.length - read.toSet().length != 1) {
         return false;
       }
-      final orientations = [
-        read,
-        if (mode == LetterGridMode.linked)
-          read.reversed.toList()
-        else
-          for (var i = 1; i < read.length; i++)
-            [...read.skip(i), ...read.take(i)],
-      ];
+      final orientations = mode == LetterGridMode.linked
+          ? [read, read.reversed.toList()]
+          : [
+              for (final direction in [
+                read,
+                if (mode == LetterGridMode.hexa) read.reversed.toList(),
+              ])
+                for (var i = 0; i < direction.length; i++)
+                  [...direction.skip(i), ...direction.take(i)],
+            ];
       final match = remaining.keys
           .where(
             (word) => orientations.any(

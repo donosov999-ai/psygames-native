@@ -20,6 +20,7 @@ import '../../../shell/shared_level_store.dart';
 import '../../../shell/shared_state.dart';
 import '../../word_puzzles/locale.dart';
 import '../authored_bank.dart';
+import 'hexa_bank.dart';
 import 'model.dart';
 
 class LetterGridScreen extends StatefulWidget {
@@ -38,15 +39,27 @@ class _LetterGridState extends State<LetterGridScreen> {
   late final _language = wordPuzzleLocale(widget.state.uiLanguage);
   late final AuthoredAnagramBank _bank;
   bool get linked => widget.mode == LetterGridMode.linked;
-  String get gameId => wordPuzzleProgressId(
-    linked ? 'anagrams_linked_grid' : 'anagrams_honeycomb',
-    _language,
-  );
-  List<LetterGridPuzzle> get boards => linked ? _bank.linked : _bank.honeycomb;
-  String get _title =>
-      linked ? L.t('linkedWordGridTitle') : L.t('honeycombWordTitle');
-  String get _rule =>
-      linked ? L.t('linkedWordGridRules') : L.t('honeycombWordRules');
+  bool get hexa => widget.mode == LetterGridMode.hexa;
+  String get gameId => wordPuzzleProgressId(switch (widget.mode) {
+    LetterGridMode.linked => 'anagrams_linked_grid',
+    LetterGridMode.honeycomb => 'anagrams_honeycomb',
+    LetterGridMode.hexa => hexaWordsGameId,
+  }, _language);
+  List<LetterGridPuzzle> get boards => switch (widget.mode) {
+    LetterGridMode.linked => _bank.linked,
+    LetterGridMode.honeycomb => _bank.honeycomb,
+    LetterGridMode.hexa => hexaWordBanks[widget.state.uiLanguage] ?? const [],
+  };
+  String get _title => L.t(switch (widget.mode) {
+    LetterGridMode.linked => 'linkedWordGridTitle',
+    LetterGridMode.honeycomb => 'honeycombWordTitle',
+    LetterGridMode.hexa => 'hexaWordsTitle',
+  });
+  String get _rule => L.t(switch (widget.mode) {
+    LetterGridMode.linked => 'linkedWordGridRules',
+    LetterGridMode.honeycomb => 'honeycombWordRules',
+    LetterGridMode.hexa => 'hexaWordsRules',
+  });
 
   int level = 1;
   LetterGridPuzzle get puzzle => boards[level - 1];
@@ -82,9 +95,11 @@ class _LetterGridState extends State<LetterGridScreen> {
   Future<void> _load() async {
     final auto = GamePreset.autostart || GamePreset.isTransit;
     try {
-      final bank = await AuthoredAnagramBank.load(_language);
-      if (!mounted) return;
-      _bank = bank;
+      if (!hexa) {
+        final bank = await AuthoredAnagramBank.load(_language);
+        if (!mounted) return;
+        _bank = bank;
+      }
       if (boards.isEmpty) {
         throw const FormatException('Missing word-grid boards');
       }
@@ -199,7 +214,11 @@ class _LetterGridState extends State<LetterGridScreen> {
   }
 
   void _lesson() {
-    final sample = linked ? _bank.linkedExample : _bank.honeycombExample;
+    final sample = switch (widget.mode) {
+      LetterGridMode.linked => _bank.linkedExample,
+      LetterGridMode.honeycomb => _bank.honeycombExample,
+      LetterGridMode.hexa => boards.first.words.first,
+    };
     final units = puzzle.tilesFor(sample);
     final reverse = units.reversed.join();
     Navigator.of(context).push<void>(
@@ -221,13 +240,16 @@ class _LetterGridState extends State<LetterGridScreen> {
                 ]
               : [
                   LessonStep(
-                    text: L.f('honeycombWordLesson', {'word': sample}),
+                    text: L.f(
+                      hexa ? 'hexaWordsLesson' : 'honeycombWordLesson',
+                      {'word': sample},
+                    ),
                   ),
                 ],
           board: (context, _, shown) {
             if (!linked) {
               final ring = wordHoneycomb('lesson', [sample], const {});
-              final units = sample.characters.toList();
+              final units = (hexa ? reverse : sample).characters.toList();
               final ringLetters = {
                 for (final (i, cell) in ring.paths.single.indexed)
                   cell: units[i],
@@ -374,7 +396,7 @@ class _LetterGridState extends State<LetterGridScreen> {
                     child: Center(
                       child: !editable.contains(cell)
                           ? Icon(
-                              Icons.rotate_right,
+                              hexa ? Icons.sync : Icons.rotate_right,
                               size: min(tileWidth * .53, 44),
                               color: GameColors.auroraDark.reward,
                             )
@@ -438,7 +460,21 @@ class _LetterGridState extends State<LetterGridScreen> {
                 GameSetupLead.ranked(
                   slug: gameId,
                   icon: Icons.grid_view_outlined,
-                  art: PuzzleCoverArt.path(linked ? '110' : '134'),
+                  art: hexa
+                      ? null
+                      : PuzzleCoverArt.path(linked ? '110' : '134'),
+                  preview: hexa
+                      ? Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: _board(
+                              context,
+                              demo: puzzle,
+                              demoLetters: puzzle.givens,
+                            ),
+                          ),
+                        )
+                      : null,
                   ladder: ladder,
                   onPick: (step) => setState(() {
                     ladder.selectForSetup(step);
