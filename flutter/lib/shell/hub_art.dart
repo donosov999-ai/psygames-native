@@ -9,31 +9,55 @@ import 'puzzle_cover_art.dart';
 /// Query parameters are significant: two modes must not silently share a cover.
 abstract final class HubArt {
   static const manifest = 'assets/hub_art/index.json';
+  static const worldManifest = 'assets/world_art/index.json';
   static const mentalRotation = 'mental-rotation.webp';
 
   static Future<Map<String, dynamic>> load() async {
-    final bytes = await rootBundle.load(manifest);
-    return jsonDecode(
-      utf8.decode(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-      ),
-    ) as Map<String, dynamic>;
+    Future<Map<String, dynamic>> read(String path) async {
+      final bytes = await rootBundle.load(path);
+      return jsonDecode(
+        utf8.decode(
+          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        ),
+      ) as Map<String, dynamic>;
+    }
+
+    final [standard, world] = await Future.wait([
+      read(manifest),
+      read(worldManifest),
+    ]);
+    return {
+      ...standard,
+      'worldByRoute': world['byRoute'],
+      'byFamily': world['byFamily'],
+    };
   }
+
+  /// A family and its first mode share a route but have different artwork.
+  static String? family(
+    Map<String, dynamic> index,
+    String titleKey,
+    Brightness brightness,
+  ) => _themePath((index['byFamily'] as Map?)?[titleKey], brightness);
 
   static String? resolve(
     Map<String, dynamic> index,
     String route,
     Brightness brightness,
-  ) => PuzzleCoverArt.forRoute(route) ?? themed(index, route, brightness);
+  ) =>
+      PuzzleCoverArt.forRoute(route) ??
+      themed(index, route, brightness) ??
+      _themePath((index['worldByRoute'] as Map?)?[route], brightness);
 
   /// Only artwork specifically supplied for this theme and route.
   static String? themed(
     Map<String, dynamic> index,
     String route,
     Brightness brightness,
-  ) {
-    final entry = (index['byRoute'] as Map?)?[route] as Map?;
-    final path = entry?[brightness.name];
+  ) => _themePath((index['byRoute'] as Map?)?[route], brightness);
+
+  static String? _themePath(Object? entry, Brightness brightness) {
+    final path = (entry as Map?)?[brightness.name];
     return path is String ? path : null;
   }
 

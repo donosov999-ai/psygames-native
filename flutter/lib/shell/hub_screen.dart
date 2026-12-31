@@ -1428,10 +1428,12 @@ class _HubScreenState extends State<HubScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final file = hubIconFile(_icons, c);
-    final artwork =
-        c.coverAsset ?? HubArt.resolve(_hubArt, c.route, theme.brightness);
-    final modes = _modeNames(c);
     final group = _groupMembers.containsKey(c.route);
+    final artwork =
+        c.coverAsset ??
+        (group ? HubArt.family(_hubArt, c.nameKey, theme.brightness) : null) ??
+        HubArt.resolve(_hubArt, c.route, theme.brightness);
+    final modes = _modeNames(c);
     final level = _levelLabel(c);
     Widget fallback() => file == null
         ? Icon(hubIcon(c.icon), size: 40)
