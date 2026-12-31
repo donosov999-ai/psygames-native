@@ -47,8 +47,8 @@ class KropkiWordPairScreen extends StatefulWidget {
 }
 
 class _KropkiWordPairState extends State<KropkiWordPairScreen> {
-  late final _bank = kropkiWordPairBanks[widget.state.uiLanguage];
-  late final _id = wordPuzzleProgressId(_gameId, widget.state.uiLanguage);
+  late final _bank = kropkiWordPairBanks[widget.state.wordLanguage];
+  late final _id = wordPuzzleProgressId(_gameId, widget.state.wordLanguage);
   late final _ladder = LevelLadder(
     gameId: _id,
     store: SharedLevelStore(widget.state),

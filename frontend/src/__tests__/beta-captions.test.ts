@@ -4,6 +4,11 @@ import { join } from 'path';
 import { captionLang, translateFor } from '../contexts/LanguageContext';
 import { getAiInsight } from '../services/aiInsight';
 import tr from '../contexts/translations/tr';
+import zhHant from '../contexts/translations/zh-Hant';
+import vi from '../contexts/translations/vi';
+import id from '../contexts/translations/id';
+import pl from '../contexts/translations/pl';
+import th from '../contexts/translations/th';
 
 const w = globalThis as unknown as { window?: { __psyCaptionLang?: string } };
 
@@ -54,14 +59,16 @@ describe('подписи языка в бете', () => {
   });
 
   /** Подпись карточки человек видит в каждом разделе: английская среди турецких — брешь, а не бета. */
-  test.each(['tr'])('%s: у всех карточек разделов есть своя подпись', () => {
+  test.each(Object.entries({ tr, 'zh-Hant': zhHant, vi, id, pl, th }))('%s: у всех карточек разделов есть своя подпись', (code, dict) => {
+    w.window!.__psyCaptionLang = code;
+    expect(translateFor('en', 'slotMorning')).toBe((dict as Record<string, string>).slotMorning);
     const root = join(__dirname, '../../../flutter/assets');
     const read = (f: string) => JSON.parse(readFileSync(join(root, f), 'utf8'));
     const en = read('l10n/en.json') as Record<string, unknown>;
     const missing = new Set<string>();
     const walk = (node: unknown): void => {
       if (typeof node === 'string') {
-        if (node in en && !(tr as Record<string, string>)[node]) missing.add(node);
+        if (node in en && !(dict as Record<string, string>)[node]) missing.add(node);
       } else if (node && typeof node === 'object') Object.values(node).forEach(walk);
     };
     ['hubs.json', 'catalog.json', 'home.json', 'game_suites.json'].forEach((f) => walk(read(f)));

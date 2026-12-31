@@ -70,7 +70,7 @@ void main() {
       'ja',
       'ko',
       'ar',
-      'tr',
+      ...L.beta.keys,
     ]) {
       final words =
           jsonDecode(File('assets/l10n/$lang.json').readAsStringSync()) as Map;

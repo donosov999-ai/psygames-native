@@ -26,6 +26,9 @@ void main() {
       'hi',
       'ar',
       'tr',
+      'vi',
+      'id',
+      'pl',
     ]) {
       await L.load(lang);
       final long = [

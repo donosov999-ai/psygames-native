@@ -11,6 +11,11 @@ import jaT from './translations/ja';
 import koT from './translations/ko';
 import arT from './translations/ar';
 import trT from './translations/tr';
+import zhHantT from './translations/zh-Hant';
+import viT from './translations/vi';
+import idT from './translations/id';
+import plT from './translations/pl';
+import thT from './translations/th';
 
 type Language = 'ru' | 'en' | 'es' | 'de' | 'zh' | 'hi' | 'pt' | 'fr' | 'it' | 'ja' | 'ko' | 'ar';
 
@@ -45,7 +50,9 @@ const OVERLAYS: Partial<Record<Language, Record<string, string>>> = {
 /** Языки в бете: подписи есть, данных игр нет. Язык страницы остаётся английским, а язык
  *  подписей кладёт приложение в `window.__psyCaptionLang` (`shared_state.dart`, bootstrapJs).
  *  Нет перевода — английский. */
-const BETA_CAPTIONS: Record<string, Record<string, string>> = { tr: trT };
+const BETA_CAPTIONS: Record<string, Record<string, string>> = {
+  tr: trT, 'zh-Hant': zhHantT, vi: viT, id: idT, pl: plT, th: thT,
+};
 
 /** Язык, на котором человек ЧИТАЕТ: в бете он не равен языку страницы. */
 export function captionLang(lang: string): string {

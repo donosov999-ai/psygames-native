@@ -62,7 +62,7 @@ Future<Set<String>> _hubRoutes(SharedState state, String hub) async =>
       additional: switch (hub) {
         '/games/spatial-hub' => spatialDiogenGames,
         '/games/sudoku-hub' => const [classicalSudokuCard],
-        '/games/words-hub' => wordsHubCards(state.uiLanguage),
+        '/games/words-hub' => wordsHubCards(state.wordLanguage),
         _ => const [],
       },
       suiteIds: switch (hub) {

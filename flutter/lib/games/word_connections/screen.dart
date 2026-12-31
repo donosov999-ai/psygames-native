@@ -28,7 +28,7 @@ class WordConnectionsScreen extends StatefulWidget {
 }
 
 class _WordConnectionsState extends State<WordConnectionsScreen> {
-  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
+  late final _language = wordPuzzleLocale(widget.state.wordLanguage);
   late final ladder = LevelLadder(
     gameId: wordPuzzleProgressId('word_connections', _language),
     store: SharedLevelStore(widget.state),

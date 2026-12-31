@@ -35,10 +35,10 @@ String goodsOrderDate(DateTime date) {
   final day = date.day.toString().padLeft(2, '0');
   final month = date.month.toString().padLeft(2, '0');
   final year = date.year;
-  return switch (L.locale) {
+  return switch (L.ui) {
     'en' => '$month/$day/$year',
-    'ja' || 'ko' || 'zh' => '$year-$month-$day',
-    'de' || 'ru' || 'tr' => '$day.$month.$year',
+    'ja' || 'ko' || 'zh' || 'zh-Hant' => '$year-$month-$day',
+    'de' || 'ru' || 'tr' || 'pl' => '$day.$month.$year',
     _ => '$day/$month/$year',
   };
 }

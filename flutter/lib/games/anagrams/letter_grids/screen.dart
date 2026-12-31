@@ -36,7 +36,7 @@ class LetterGridScreen extends StatefulWidget {
 class _LetterGridState extends State<LetterGridScreen> {
   late final _haptics = AppHaptics(widget.state);
   late final bool _personal;
-  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
+  late final _language = wordPuzzleLocale(widget.state.wordLanguage);
   late final AuthoredAnagramBank _bank;
   bool get linked => widget.mode == LetterGridMode.linked;
   bool get hexa => widget.mode == LetterGridMode.hexa;
@@ -48,7 +48,7 @@ class _LetterGridState extends State<LetterGridScreen> {
   List<LetterGridPuzzle> get boards => switch (widget.mode) {
     LetterGridMode.linked => _bank.linked,
     LetterGridMode.honeycomb => _bank.honeycomb,
-    LetterGridMode.hexa => hexaWordBanks[widget.state.uiLanguage] ?? const [],
+    LetterGridMode.hexa => hexaWordBanks[widget.state.wordLanguage] ?? const [],
   };
   static const _titleKeys = <String>[
     'linkedWordGridTitle',

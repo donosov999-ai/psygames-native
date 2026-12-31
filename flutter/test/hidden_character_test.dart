@@ -231,8 +231,8 @@ void main() {
 
   test('🔴 шаблон «или» во всех 12 словарях: обе половины на месте', () {
     final dir = Directory('assets/l10n');
-    // Только словари языков (двухбуквенные имена): в той же папке лежат данные игр.
-    final files = dir.listSync().whereType<File>().where((f) => RegExp(r'/[a-z]{2}\.json$').hasMatch(f.path)).toList();
+    // Только словари языков (код языка): в той же папке лежат данные игр.
+    final files = dir.listSync().whereType<File>().where((f) => RegExp(r'/([a-z]{2}|zh-Hant)\.json$').hasMatch(f.path)).toList();
     // Языки в бете тоже здесь: шаблон у них обязан быть целым так же.
     expect(files.length, 12 + L.beta.length);
     for (final f in files) {

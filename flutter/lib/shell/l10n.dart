@@ -28,7 +28,17 @@ class L {
   /// [locale]; для беты там английский, и ни одна игра не ищет словарь, которого нет. Чем человек
   /// выбрал язык на самом деле, говорит [ui]: по нему меню языка, даты и загрузка подписей.
   /// Язык готов целиком — код переезжает отсюда в [locales], пометка «(Beta)» уходит сама.
-  static const beta = {'tr': 'Türkçe'};
+  static const beta = {
+    'tr': 'Türkçe',
+    'zh-Hant': '繁體中文',
+    'vi': 'Tiếng Việt',
+    'id': 'Bahasa Indonesia',
+    'pl': 'Polski',
+    'th': 'ไทย',
+  };
+
+  /// Беты, у которых есть свои наборы букв и слов. У остальных слова английские, как и все данные.
+  static const betaWords = {'tr'};
 
   static Map<String, String> _dict = const {};
   static Map<String, dynamic> _modules = const {};
@@ -57,7 +67,15 @@ class L {
     return beta.containsKey(short) ? short : resolve(code);
   }
 
-  static String _short(String? code) => (code ?? 'en').split(RegExp('[-_]')).first.toLowerCase();
+  /// Китайский — единственный, где первой части кода мало: традиционное письмо телефон называет и
+  /// письмом (`zh-Hant-TW`), и только местом (`zh-TW`). Письмо главнее места: `zh-Hans-HK` — упрощённый.
+  static String _short(String? code) {
+    final parts = (code ?? 'en').toLowerCase().split(RegExp('[-_]'));
+    if (parts.first == 'zh' && !parts.contains('hans') && parts.any(const {'hant', 'tw', 'hk', 'mo'}.contains)) {
+      return 'zh-Hant';
+    }
+    return parts.first;
+  }
 
   static Future<Map<String, dynamic>> _json(AssetBundle b, String path) async {
     final data = await b.load(path);

@@ -20,13 +20,18 @@ const screen = readFileSync(join(HERE, '..', '..', 'frontend', 'app', 'streak-ca
 const m = /const LOCALES: Record<string, string> = (\{[\s\S]*?\});/.exec(screen);
 if (!m) throw new Error('нет LOCALES в streak-calendar.tsx');
 // Бета-языки веб не знает (`L.beta` в lib/shell/l10n.dart), а даты в меню — часть интерфейса.
-const LOCALES = { ...new Function(`return ${m[1]}`)(), tr: 'tr-TR' };
+// Тайскому называем григорианский календарь: по умолчанию ICU пишет год буддийской эры.
+const BETA = {
+  tr: 'tr-TR', 'zh-Hant': 'zh-TW', vi: 'vi-VN', id: 'id-ID', pl: 'pl-PL', th: 'th-TH-u-ca-gregory',
+};
+const LOCALES = { ...new Function(`return ${m[1]}`)(), ...BETA };
 
 const YEAR = 2026;
 const DAY = 17;
 const out = { node: process.versions.node, icu: process.versions.icu, locales: {} };
 for (const [lang, locale] of Object.entries(LOCALES)) {
   const num = new Intl.NumberFormat(locale, { useGrouping: false });
+  const bare = lang === 'th' ? locale : lang;
   const digits = [...Array(10)].map((_, i) => num.format(i)).join('');
   const y = num.format(YEAR);
   const d = num.format(DAY);
@@ -45,8 +50,8 @@ for (const [lang, locale] of Object.entries(LOCALES)) {
   // словом, язык — голый код, как его передаёт экран.
   const dayMonth = [];
   for (let month = 0; month < 12; month++) {
-    dayMonth.push(one(new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(new Date(YEAR, month, DAY)), '{d}', d));
-    short.push(one(one(new Date(YEAR, month, DAY).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' }),
+    dayMonth.push(one(new Intl.DateTimeFormat(bare, { day: 'numeric', month: 'long' }).format(new Date(YEAR, month, DAY)), '{d}', d));
+    short.push(one(one(new Date(YEAR, month, DAY).toLocaleDateString(bare, { day: 'numeric', month: 'short', year: 'numeric' }),
       '{y}', y), '{d}', d));
     monthYear.push(one(new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date(YEAR, month, 1)), '{y}', y));
     spoken.push(one(one(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' })

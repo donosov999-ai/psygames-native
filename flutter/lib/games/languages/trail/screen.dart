@@ -511,7 +511,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     final anagrams = anagramHubGroup(
       widget.state.activeProfile,
       language: base,
-      includeHexa: widget.state.uiLanguage == base,
+      includeHexa: widget.state.wordLanguage == base,
     );
     final semantic = semanticSortHubGroup(base);
     return AuthoredHubTrail(
@@ -524,7 +524,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       composition: AuthoredTrailComposition(
         hubRoute: '/games/words-hub',
         trailRoute: '/games/words-trail',
-        additionalCards: wordsHubCards(widget.state.uiLanguage, trailLanguage: base),
+        additionalCards: wordsHubCards(widget.state.wordLanguage, trailLanguage: base),
         modeGroups: [anagrams, semantic],
         displayGroups: {
           for (final route in anagrams.routes)

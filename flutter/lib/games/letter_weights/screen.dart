@@ -46,8 +46,8 @@ class LetterWeightsScreen extends StatefulWidget {
 }
 
 class _LetterWeightsState extends State<LetterWeightsScreen> {
-  late final _bank = letterWeightBanks[widget.state.uiLanguage];
-  late final _id = _levelKey(widget.state.uiLanguage);
+  late final _bank = letterWeightBanks[widget.state.wordLanguage];
+  late final _id = _levelKey(widget.state.wordLanguage);
   late final _ladder = LevelLadder(
     gameId: _id,
     store: SharedLevelStore(widget.state),

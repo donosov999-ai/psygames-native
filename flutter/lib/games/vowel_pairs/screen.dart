@@ -48,8 +48,8 @@ class VowelPairsScreen extends StatefulWidget {
 }
 
 class _VowelPairsState extends State<VowelPairsScreen> {
-  late final _bank = vowelPairsBanks[widget.state.uiLanguage];
-  late final _id = wordPuzzleProgressId(_gameId, widget.state.uiLanguage);
+  late final _bank = vowelPairsBanks[widget.state.wordLanguage];
+  late final _id = wordPuzzleProgressId(_gameId, widget.state.wordLanguage);
   late final _ladder = LevelLadder(
     gameId: _id,
     store: SharedLevelStore(widget.state),
