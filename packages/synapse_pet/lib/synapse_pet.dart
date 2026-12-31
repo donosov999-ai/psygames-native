@@ -25,9 +25,12 @@ export 'package:synapse_advisor/synapse_advisor.dart';
 export 'synapse_avatar.dart';
 export 'companion_view.dart';
 export 'packed_assets.dart';
+export 'src/age.dart' show SynapseAge;
 export 'src/care.dart';
 export 'src/life.dart';
 export 'src/look.dart';
+export 'src/needs.dart';
+export 'speech.dart';
 
 /// Which way the pet looks. Front for a pet sitting on a screen, side for walking across it.
 enum SynapseView { front, side }
@@ -281,7 +284,7 @@ class SynapseController extends ChangeNotifier {
   void greet() => _playFor(SynapsePose.wave, greetFor);
 
   /// Рука трижды гладит по голове: жмурится, тянется под ладонь, летят сердечки. Будит спящего.
-  void stroke() => _playFor(SynapsePose.stroke, strokeFor);
+  void stroke() => _careAct(SynapsePose.stroke, strokeFor, (c, now) => c.petted(now));
 
   /// Eat, then idle. Wakes a sleeping pet first.
   void feed() => _careAct(SynapsePose.eat, feedFor, (c, now) => c.fed(now));
@@ -389,7 +392,7 @@ class SynapseController extends ChangeNotifier {
       };
 }
 
-/// Labels the widget shows. Apps pass their own localized strings; RU/EN built in.
+/// Labels the widget shows. Built in for every language Synapse speaks; an app may pass its own.
 class SynapseLabels {
   const SynapseLabels(
       {required this.next,
@@ -402,7 +405,77 @@ class SynapseLabels {
       close: 'Закрыть',
       assetError: 'Не удалось загрузить Синапса');
   static const en = SynapseLabels(next: 'Next', close: 'Close');
-  static SynapseLabels of(String locale) => locale == 'ru' ? ru : en;
+  static const all = <String, SynapseLabels>{
+    'en': en,
+    'ru': ru,
+    'es': SynapseLabels(
+        next: 'Siguiente',
+        close: 'Cerrar',
+        assetError: 'No se pudo cargar a Synapse'),
+    'pt': SynapseLabels(
+        next: 'Próximo',
+        close: 'Fechar',
+        assetError: 'Não foi possível carregar o Synapse'),
+    'de': SynapseLabels(
+        next: 'Weiter',
+        close: 'Schließen',
+        assetError: 'Synapse konnte nicht geladen werden'),
+    'fr': SynapseLabels(
+        next: 'Suivant',
+        close: 'Fermer',
+        assetError: 'Impossible de charger Synapse'),
+    'it': SynapseLabels(
+        next: 'Avanti',
+        close: 'Chiudi',
+        assetError: 'Impossibile caricare Synapse'),
+    'ja': SynapseLabels(
+        next: '次へ',
+        close: '閉じる',
+        assetError: 'Synapseを読み込めませんでした'),
+    'ko': SynapseLabels(
+        next: '다음',
+        close: '닫기',
+        assetError: 'Synapse를 불러오지 못했어요'),
+    'zh': SynapseLabels(
+        next: '下一条',
+        close: '关闭',
+        assetError: '无法加载 Synapse'),
+    'zh-Hant': SynapseLabels(
+        next: '下一則',
+        close: '關閉',
+        assetError: '無法載入 Synapse'),
+    'tr': SynapseLabels(
+        next: 'İleri',
+        close: 'Kapat',
+        assetError: 'Synapse yüklenemedi'),
+    'vi': SynapseLabels(
+        next: 'Tiếp',
+        close: 'Đóng',
+        assetError: 'Không tải được Synapse'),
+    'ar': SynapseLabels(
+        next: 'التالي',
+        close: 'إغلاق',
+        assetError: 'تعذّر تحميل Synapse'),
+    'hi': SynapseLabels(
+        next: 'आगे',
+        close: 'बंद करें',
+        assetError: 'Synapse लोड नहीं हो सका'),
+    'id': SynapseLabels(
+        next: 'Lanjut',
+        close: 'Tutup',
+        assetError: 'Synapse gagal dimuat'),
+    'pl': SynapseLabels(
+        next: 'Dalej',
+        close: 'Zamknij',
+        assetError: 'Nie udało się wczytać Synapse'),
+    'th': SynapseLabels(
+        next: 'ถัดไป',
+        close: 'ปิด',
+        assetError: 'โหลด Synapse ไม่สำเร็จ'),
+  };
+
+  /// Any spelling of the code works, see [synapseLocale]; an unknown language gets English.
+  static SynapseLabels of(String locale) => all[synapseLocale(locale)] ?? en;
 }
 
 /// The pet with its bubble. Takes the space it is given; the bubble sits above the pet and never
@@ -726,7 +799,7 @@ class _Bubble extends StatelessWidget {
           elevation: 2,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,

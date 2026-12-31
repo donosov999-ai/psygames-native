@@ -129,7 +129,7 @@ void main() {
   });
 
   test('finished never praises records or levels, in any supported language', () {
-    for (final locale in ['ru', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ar', 'hi', 'ja', 'ko', 'zh']) {
+    for (final locale in synapseLocales) {
       final result = SessionFact(gameId: schulte.id, outcome: Outcome.finished, at: at(10),
           score: 99, errors: 0, hintsUsed: 0, level: 5, levelBefore: 4);
       final lines = Advisor(locale: locale).react(result,
@@ -160,11 +160,49 @@ void main() {
     }
   });
 
-  test('all 12 PsyGames languages are present for every meaning', () {
-    const langs = ['ru', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ar', 'hi', 'ja', 'ko', 'zh'];
+  test('all 18 standard languages are present, with the same slots as English', () {
+    expect(synapseLocales.toSet().length, 18);
+    final slot = RegExp(r'\{(\w+)\}');
+    Set<String> slots(String v) => slot.allMatches(v).map((m) => m[1]!).toSet();
     defaultPhrases.forEach((meaning, byLocale) {
-      expect(byLocale.keys.toSet(), containsAll(langs), reason: meaning);
+      expect(byLocale.keys.toSet(), synapseLocales.toSet(), reason: meaning);
+      final en = byLocale['en']!;
+      final known = en.map((v) => (slots(v).toList()..sort()).join(',')).toSet();
+      byLocale.forEach((locale, variants) {
+        expect(variants.length, greaterThanOrEqualTo(meaning == 'finished' ? 1 : 2), reason: '$meaning/$locale');
+        expect(variants.toSet().length, variants.length, reason: '$meaning/$locale repeats itself');
+        for (final v in variants) {
+          expect(known, contains((slots(v).toList()..sort()).join(',')), reason: '$meaning/$locale: $v');
+          if (locale != 'en') expect(en, isNot(contains(v)), reason: '$meaning/$locale is English');
+        }
+      });
     });
+  });
+
+  test('every spelling of a language code finds its own phrases', () {
+    const spellings = {
+      'zh-Hant': ['zh-Hant', 'zh_Hant', 'zh-hant', 'zh_TW', 'zh-HK', 'zh_Hant_TW', 'zh-MO'],
+      'zh': ['zh', 'zh_CN', 'zh-Hans', 'zh_Hans_HK', 'zh-SG'],
+      'pt': ['pt', 'pt_BR', 'pt-PT'], 'id': ['id', 'in', 'in_ID', 'id-ID'], 'es': ['es_419'],
+      'th': ['th_TH'], 'tr': ['tr-TR'], 'vi': ['vi_VN'], 'pl': ['pl_PL'], 'ar': ['ar-EG'],
+      'en': ['en_GB', 'xx', ''],
+    };
+    spellings.forEach((want, codes) {
+      for (final code in codes) {
+        expect(synapseLocale(code), want, reason: code);
+        final lines = Advisor(locale: code).react(g(0, score: 1), [], game: schulte, memory: AdvisorMemory());
+        // the phrase and the tip both come in this language
+        expect(lines.first.text, defaultPhrases['first']![want]![0].replaceAll('{game}', schulte.name), reason: code);
+        expect(lines.last.text, defaultPhrases['tip:attention']![want]![0], reason: code);
+      }
+    });
+  });
+
+  test("an app's own phrases under its own spelling of the code win", () {
+    final bank = {for (final e in defaultPhrases.entries) e.key: Map.of(e.value)};
+    bank['first']!['zh_Hant'] = ['自訂 {game}'];
+    final line = Advisor(locale: 'zh_Hant', phrases: bank).react(g(0, score: 1), [], game: schulte, memory: AdvisorMemory()).first;
+    expect(line.text, '自訂 ${schulte.name}');
   });
 
   group('Paraphraser (stage 2, brainkit)', () {

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'age.dart';
 import 'look.dart';
 
 /// ЖИЗНЬ СИНАПСА: ЧЕМ ОН ЗАНЯТ САМ, КОГДА ЕГО НИКТО НЕ ТРОГАЕТ.
@@ -93,7 +94,7 @@ class SynapseRoutine {
         };
     final happy = content(l), low = hungry(l) || sad(l);
     final busy = low ? .3 : overfed(l) ? .5 : 1.0;
-    return {
+    final all = {
       'sleep': by(12, 0, 0, 0),
       'stir': by(3, 0, 0, 0),
       'nap': by(0, .7, 1.5, 1) + (overfed(l) ? 2.5 : 0) + (low ? 1 : 0),
@@ -112,7 +113,16 @@ class SynapseRoutine {
       'mope': sad(l) ? by(1, 7, 7, 7) : 0,
       'lazy': overfed(l) ? by(0, 4, 4, 4) : 0,
     };
+    // Характер возраста: котёнок носится, подросток сидит в телефоне и спит, работает взрослый.
+    final temper = _temper[l.age] ?? const <String, double>{};
+    return {for (final MapEntry(:key, :value) in all.entries) key: value * (temper[key] ?? 1)};
   }
+
+  static const _temper = <SynapseAge, Map<String, double>>{
+    SynapseAge.kitten: {'play': 4, 'joy': 2.5, 'nap': 1.6, 'kiss': 2, 'greet': 2, 'work': 0, 'break': 0, 'calm': .1, 'dig': .6},
+    SynapseAge.child: {'play': 2.6, 'joy': 2, 'dig': 1.8, 'work': .2, 'break': .4, 'calm': .3},
+    SynapseAge.teen: {'break': 3, 'nap': 1.8, 'joy': 1.2, 'tidy': 1.4, 'work': .6, 'kiss': .4},
+  };
 
   List<SynapseStep> _steps(String id, SynapseDayPart part) {
     int loops(int a, int b) => a + _rnd.nextInt(b - a + 1);

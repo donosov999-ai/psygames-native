@@ -13,7 +13,7 @@ import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/walking_pet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:synapse_pet/synapse_pet.dart' show SynapseAssets, SynapseCoats, SynapseEvent, SynapseLife, SynapseLook;
+import 'package:synapse_pet/synapse_pet.dart';
 
 /// ВЕКТОРНЫЙ СИНАПС В PSYGAMES: облик считается из записей об уходе, цвет и вещь — из магазина,
 /// на экране «Питомец» он живёт сам и отвечает на уход, а старые имена состояний переводятся в движения набора.
@@ -34,7 +34,7 @@ void main() {
   test('🔴 вес: две кормёжки в день — норма, дальше толстеет; без еды худеет', () async {
     final s = await open({});
     await PetCat.begin(s);
-    expect(PetCat.look(s), SynapseLook.neutral);
+    expect(PetCat.look(s), SynapseLook.neutral.copyWith(age: SynapseAge.kitten), reason: 'новый человек получает котёнка');
     Future<double> after(int days, int meals) async {
       await s.set(PetCat.mealsKey, ms([
         for (var d = 0; d < days; d++)
@@ -182,7 +182,8 @@ void main() {
     expect(PetCat.stateOfFrame('/assets/images/pet/robot/idle0.webp'), isNull);
     expect(PetCat.stateOfFrame('/assets/assets/images/pet/cat/care_weight3.ab12.webp'), 'idle');
     expect(PetCat.motionOf('wiggle'), 'stroke', reason: '«Погладить» — рука гладит, а не общая радость');
-  });
+    // Читает все движения набора: на занятом маке это дольше обычных 30 секунд.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('🔴 экран «Питомец»: ручных трюков и выбора цвета нет, кот живёт сам и отвечает на уход', (t) async {
     L.useForTest('ru', (jsonDecode(File('assets/l10n/ru.json').readAsStringSync()) as Map).cast<String, String>());

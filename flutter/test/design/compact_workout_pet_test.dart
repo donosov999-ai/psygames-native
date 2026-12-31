@@ -341,7 +341,8 @@ void main() {
         ],
       }),
     );
-    ScreenUi.model('/pet').value = pet();
+    // У Синапса здесь шкалы; реплики листает Робот.
+    ScreenUi.model('/pet').value = (jsonDecode(jsonEncode(pet()).replaceAll('/pet/cat/', '/pet/robot/')) as Map).cast<String, Object?>();
     await mount(
       t,
       PetScreen(origin: 'http://127.0.0.1:1', ownModel: false, state: s),

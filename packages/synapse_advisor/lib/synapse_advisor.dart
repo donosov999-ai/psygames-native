@@ -19,6 +19,8 @@
 /// The file has no dependencies so an app can vendor it as is (PsyGames: lib/synapse/).
 library;
 
+export 'talk.dart';
+
 import 'dart:convert';
 
 /// How a game ended, as the app knows it. Closing a screen is NOT finishing a game.
@@ -237,6 +239,23 @@ class _Said {
   final DateTime at;
 }
 
+/// Languages Synapse speaks, in the spelling the phrase bank uses.
+const synapseLocales = [
+  'en', 'ru', 'es', 'pt', 'de', 'fr', 'it', 'ja', 'ko', 'zh', 'zh-Hant', 'tr', 'vi', 'ar', 'hi', 'id', 'pl', 'th',
+];
+
+/// The bank's language for any spelling an app or a device uses: zh_Hant, zh-TW and zh-Hant-HK are
+/// Traditional Chinese, pt_BR is Portuguese, the old Android code «in» is Indonesian. Unknown — English.
+String synapseLocale(String code) {
+  final parts = code.trim().toLowerCase().split(RegExp('[-_]'));
+  if (parts.first == 'zh') {
+    if (parts.contains('hans')) return 'zh';
+    return parts.any(const {'hant', 'tw', 'hk', 'mo'}.contains) ? 'zh-Hant' : 'zh';
+  }
+  final base = parts.first == 'in' ? 'id' : parts.first;
+  return synapseLocales.contains(base) ? base : 'en';
+}
+
 /// Picks what to say after a game. Pure: same facts and memory give the same lines.
 class Advisor {
   Advisor({required this.locale, Map<String, Map<String, List<String>>>? phrases, this.praiseFinished = false})
@@ -244,6 +263,9 @@ class Advisor {
 
   final String locale;
   final Map<String, Map<String, List<String>>> _phrases;
+
+  /// Variants for this language: the app's own spelling of the code first, then the bank's.
+  List<String>? _variants(String meaning) => _phrases[meaning]?[locale] ?? _phrases[meaning]?[synapseLocale(locale)];
 
   /// true — a game that ended without a win may still be praised for a record or a better result (PsyGames:
   /// its scores mean progress even when the level is not passed). false — only "the result is saved".
@@ -345,7 +367,7 @@ class Advisor {
     }
 
     // 8. A technique for this skill — general method, labelled as such, never about this person.
-    final tips = _phrases['tip:${game.category}']?[locale];
+    final tips = _variants('tip:${game.category}');
     if (tips != null && tips.isNotEmpty) {
       candidates.add(_Cand('tip:${game.category}', 'tip:${game.category}', LineKind.technique, const {}, ['category ${game.category}']));
     }
@@ -365,7 +387,7 @@ class Advisor {
     for (final c in candidates) {
       if (out.length >= max) break;
       if (memory.saidRecently(c.semanticId, t, quiet)) continue;
-      final variants = _phrases[c.meaning]?[locale] ?? _phrases[c.meaning]?['en'];
+      final variants = _variants(c.meaning) ?? _phrases[c.meaning]?['en'];
       if (variants == null || variants.isEmpty) continue;
       // rotate variants so the same meaning never comes out in the same words twice in a row
       final v = (memory.lastVariant(c.meaning) + 1) % variants.length;
@@ -417,6 +439,12 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'ja': ['{game}の結果を保存しました。'],
     'ko': ['{game} 결과가 저장되었습니다.'],
     'zh': ['{game}的结果已保存。'],
+    'zh-Hant': ['{game}的結果已儲存。'],
+    'tr': ['{game} oyununun sonucu kaydedildi.'],
+    'vi': ['Đã lưu kết quả của {game}.'],
+    'id': ['Hasil {game} sudah disimpan.'],
+    'pl': ['Wynik gry {game} został zapisany.'],
+    'th': ['บันทึกผลของ {game} แล้ว'],
   },
   'first': {
     'ru': [
@@ -468,6 +496,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'zh': [
       '{game}的第一局——现在有了可以比较的基准。',
       '开局了：{game}已记录。我会在这里关注你的进步。',
+    ],
+    'zh-Hant': [
+      '{game}的第一局——現在有可以比較的基準了。',
+      '開局了：{game}已記錄。我會在這裡關注你的進步。',
+    ],
+    'tr': [
+      '{game} oyununda ilk tur — artık karşılaştıracak bir şey var.',
+      'Başladık: {game} kaydedildi. Gelişimini burada takip edeceğim.',
+    ],
+    'vi': [
+      'Ván {game} đầu tiên — giờ đã có cái để so sánh.',
+      'Bắt đầu rồi: {game} đã được ghi lại. Mình sẽ theo dõi tiến bộ của bạn ở đây.',
+    ],
+    'id': [
+      'Permainan pertama {game} — sekarang sudah ada pembandingnya.',
+      'Awal yang baik: {game} sudah tercatat. Aku akan memantau kemajuanmu di sini.',
+    ],
+    'pl': [
+      'Pierwsza partia w grze {game} — teraz jest z czym porównywać.',
+      'Początek za nami: wynik gry {game} zapisany. Będę tu śledzić twoje postępy.',
+    ],
+    'th': [
+      'เล่น {game} เป็นครั้งแรก — ตอนนี้มีผลไว้เปรียบเทียบแล้ว',
+      'เริ่มต้นแล้ว: บันทึก {game} ไว้แล้ว เราจะคอยดูพัฒนาการของคุณที่นี่',
     ],
   },
   'record': {
@@ -521,6 +573,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '{game}个人新纪录：{score}。之前最好是{prev}。',
       '纪录刷新：{prev} → {score}。',
     ],
+    'zh-Hant': [
+      '{game}個人新紀錄：{score}。先前最佳是{prev}。',
+      '紀錄刷新：{prev} → {score}。',
+    ],
+    'tr': [
+      '{game} oyununda yeni kişisel rekor: {score}. Önceki en iyi: {prev}.',
+      'Rekor yenilendi: {prev} → {score}.',
+    ],
+    'vi': [
+      'Kỷ lục cá nhân mới ở {game}: {score}. Tốt nhất trước đây: {prev}.',
+      'Phá kỷ lục: {prev} → {score}.',
+    ],
+    'id': [
+      'Rekor pribadi baru di {game}: {score}. Terbaik sebelumnya: {prev}.',
+      'Rekor terpecahkan: {prev} → {score}.',
+    ],
+    'pl': [
+      'Nowy rekord osobisty w grze {game}: {score}. Poprzedni: {prev}.',
+      'Rekord pobity: {prev} → {score}.',
+    ],
+    'th': [
+      'สถิติส่วนตัวใหม่ใน {game}: {score} (สถิติเดิม: {prev})',
+      'ทำลายสถิติ: {prev} → {score}',
+    ],
   },
   'better': {
     'ru': [
@@ -570,6 +646,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'zh': [
       '{score}——比上次（{prev}）更好。',
       '进步：上次 {prev}，这次 {score}。',
+    ],
+    'zh-Hant': [
+      '{score}——比上次（{prev}）更好。',
+      '進步：上次 {prev}，這次 {score}。',
+    ],
+    'tr': [
+      '{score} — geçen seferkinden daha iyi ({prev}).',
+      'İlerleme: geçen sefer {prev}, şimdi {score}.',
+    ],
+    'vi': [
+      '{score} — tốt hơn lần trước ({prev}).',
+      'Tiến bộ: lần trước {prev}, lần này {score}.',
+    ],
+    'id': [
+      '{score} — lebih baik dari sebelumnya ({prev}).',
+      'Kemajuan: sebelumnya {prev}, sekarang {score}.',
+    ],
+    'pl': [
+      '{score} — lepiej niż ostatnio ({prev}).',
+      'Postęp: ostatnio {prev}, teraz {score}.',
+    ],
+    'th': [
+      '{score} — ดีกว่าครั้งก่อน ({prev})',
+      'ก้าวหน้าขึ้น: ครั้งก่อน {prev} ครั้งนี้ {score}',
     ],
   },
   'level': {
@@ -623,6 +723,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '{game}第{level}级已解锁。',
       '你到了第{level}级，干得好。',
     ],
+    'zh-Hant': [
+      '{game}第{level}級已解鎖。',
+      '你到了第{level}級，做得好。',
+    ],
+    'tr': [
+      '{game} oyununda {level}. seviye açıldı.',
+      '{level}. seviyedesin. Harika iş.',
+    ],
+    'vi': [
+      'Đã mở khóa cấp {level} của {game}.',
+      'Bạn đang ở cấp {level}. Làm tốt lắm.',
+    ],
+    'id': [
+      'Level {level} di {game} terbuka.',
+      'Kamu di level {level}. Kerja bagus.',
+    ],
+    'pl': [
+      'Poziom {level} w grze {game} odblokowany.',
+      'Jesteś na poziomie {level}. Dobra robota.',
+    ],
+    'th': [
+      'ปลดล็อกเลเวล {level} ใน {game} แล้ว',
+      'คุณอยู่ที่เลเวล {level} แล้ว เก่งมาก',
+    ],
   },
   'clean': {
     'ru': [
@@ -674,6 +798,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'zh': [
       '这一局一个错误都没有。',
       '零失误，很干净。',
+    ],
+    'zh-Hant': [
+      '這一局一個錯誤都沒有。',
+      '零失誤，漂亮。',
+    ],
+    'tr': [
+      'Bu oyunda tek bir hata bile yok.',
+      'Tertemiz: sıfır hata.',
+    ],
+    'vi': [
+      'Không mắc lỗi nào trong ván này.',
+      'Hoàn hảo: không một lỗi.',
+    ],
+    'id': [
+      'Tidak ada satu pun kesalahan di permainan ini.',
+      'Bersih: nol kesalahan.',
+    ],
+    'pl': [
+      'Ani jednego błędu w tej partii.',
+      'Czysto: zero błędów.',
+    ],
+    'th': [
+      'เกมนี้ไม่พลาดเลยสักครั้ง',
+      'ไร้ที่ติ: ไม่มีข้อผิดพลาดเลย',
     ],
   },
   'nohints': {
@@ -727,6 +875,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '没用提示就解出来了。',
       '这次一个提示都没用。',
     ],
+    'zh-Hant': [
+      '沒用提示就解出來了。',
+      '這次一個提示都沒用。',
+    ],
+    'tr': [
+      'İpucu olmadan çözüldü.',
+      'Bu sefer hiç ipucu kullanmadın.',
+    ],
+    'vi': [
+      'Giải xong mà không cần gợi ý.',
+      'Lần này không dùng gợi ý nào.',
+    ],
+    'id': [
+      'Selesai tanpa petunjuk.',
+      'Kali ini tanpa petunjuk sama sekali.',
+    ],
+    'pl': [
+      'Rozwiązane bez podpowiedzi.',
+      'Tym razem bez żadnej podpowiedzi.',
+    ],
+    'th': [
+      'แก้ได้โดยไม่ใช้คำใบ้',
+      'ครั้งนี้ไม่ต้องใช้คำใบ้เลย',
+    ],
   },
   'rough': {
     'ru': [
@@ -779,6 +951,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '不是每一局都顺利。你在这里的最好成绩是{best}个错误，它依然有效。',
       '今天错误比平时多。这很正常；你的最好成绩：{best}。',
     ],
+    'zh-Hant': [
+      '不是每一局都順利。你在這裡的最佳成績是{best}個錯誤，它依然有效。',
+      '今天的錯誤比平常多。這很正常；你的最佳成績：{best}。',
+    ],
+    'tr': [
+      'Her oyun sorunsuz geçmez. Buradaki en iyi sonucun {best} hata ve hâlâ geçerli.',
+      'Bugün her zamankinden fazla hata var. Olur böyle şeyler; en iyi sonucun: {best}.',
+    ],
+    'vi': [
+      'Không phải ván nào cũng suôn sẻ. Thành tích tốt nhất của bạn ở đây là {best} lỗi và vẫn còn nguyên đó.',
+      'Hôm nay nhiều lỗi hơn thường lệ. Chuyện bình thường thôi; thành tích tốt nhất của bạn: {best}.',
+    ],
+    'id': [
+      'Tidak semua permainan berjalan mulus. Hasil terbaikmu di sini {best} kesalahan, dan itu tetap berlaku.',
+      'Hari ini kesalahannya lebih banyak dari biasanya. Itu wajar; hasil terbaikmu: {best}.',
+    ],
+    'pl': [
+      'Nie każda partia idzie gładko. Twój najlepszy wynik tutaj wciąż się liczy. Liczba błędów: {best}.',
+      'Dziś więcej błędów niż zwykle. Zdarza się; twój najlepszy wynik: {best}.',
+    ],
+    'th': [
+      'ไม่ใช่ทุกเกมที่จะราบรื่น สถิติที่ดีที่สุดของคุณที่นี่คือพลาด {best} ครั้ง และยังคงอยู่เหมือนเดิม',
+      'วันนี้พลาดมากกว่าปกติ เป็นเรื่องธรรมดา สถิติที่ดีที่สุดของคุณ: {best}',
+    ],
   },
   'next_level': {
     'ru': [
@@ -829,6 +1025,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '下一步：第{level}级。试试吗？',
       '可以继续了：第{level}级在等你。',
     ],
+    'zh-Hant': [
+      '下一步：第{level}級。要試試看嗎？',
+      '可以繼續了：第{level}級在等你。',
+    ],
+    'tr': [
+      'Sıradaki adım: {level}. seviye. Denemek ister misin?',
+      'Devam edebilirsin: {level}. seviye seni bekliyor.',
+    ],
+    'vi': [
+      'Bước tiếp theo: cấp {level}. Bạn thử nhé?',
+      'Bạn có thể đi tiếp: cấp {level} đang chờ.',
+    ],
+    'id': [
+      'Langkah berikutnya: level {level}. Mau coba?',
+      'Kamu bisa lanjut: level {level} sudah menunggu.',
+    ],
+    'pl': [
+      'Następny krok: poziom {level}. Spróbujesz?',
+      'Możesz iść dalej: poziom {level} czeka.',
+    ],
+    'th': [
+      'ขั้นต่อไป: เลเวล {level} ลองไหม?',
+      'ไปต่อได้เลย: เลเวล {level} รออยู่',
+    ],
   },
   'switch': {
     'ru': [
@@ -878,6 +1098,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'zh': [
       '今天已经玩了{count}局{game}。换换口味，试试{other}——练的是同一种能力。',
       '连续{count}局！换成{other}吧——同样的能力，新的挑战。',
+    ],
+    'zh-Hant': [
+      '今天已經玩了{count}局{game}。換換口味，試試{other}——練的是同一種能力。',
+      '連續{count}局！換成{other}吧——同樣的能力，新的挑戰。',
+    ],
+    'tr': [
+      'Bugün {count} kez {game} oynadın. Değişiklik için {other} oyununu dene — aynı beceriyi çalıştırır.',
+      'Üst üste {count} oyun! {other} oyununa geç — aynı beceri, yeni bir meydan okuma.',
+    ],
+    'vi': [
+      'Hôm nay bạn đã chơi {count} ván {game}. Đổi gió với {other} nhé — vẫn rèn cùng một kỹ năng.',
+      '{count} ván liên tiếp! Chuyển sang {other} đi — cùng kỹ năng, thử thách mới.',
+    ],
+    'id': [
+      'Sudah {count} kali main {game} hari ini. Untuk variasi, coba {other} — melatih kemampuan yang sama.',
+      '{count} kali berturut-turut! Ganti ke {other} — kemampuan sama, tantangan baru.',
+    ],
+    'pl': [
+      'Partie w grze {game} dzisiaj: {count}. Dla odmiany spróbuj gry {other} — ćwiczy to samo.',
+      '{count} z rzędu! Przejdź do gry {other} — ta sama umiejętność, nowe wyzwanie.',
+    ],
+    'th': [
+      'วันนี้เล่น {game} ไปแล้ว {count} เกม เปลี่ยนบรรยากาศลอง {other} ดูสิ — ฝึกทักษะเดียวกัน',
+      '{count} เกมติดกัน! ลองเปลี่ยนไปเล่น {other} — ทักษะเดิม ความท้าทายใหม่',
     ],
   },
   // Techniques: well-known general methods for the skill, not a statement about the player.
@@ -932,6 +1176,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '技巧：把长序列分成3–4个一组，更容易记住。',
       '技巧：把各项串成一个小故事，有联系的东西更好记。',
     ],
+    'zh-Hant': [
+      '技巧：把長序列分成3–4個一組，會更容易記住。',
+      '技巧：把各個項目串成一個小故事，有關聯的東西更好記。',
+    ],
+    'tr': [
+      'Teknik: Uzun bir diziyi 3–4 öğelik gruplara böl, akılda tutması kolaylaşır.',
+      'Teknik: Öğeleri küçük bir hikâyeyle birbirine bağla; bağlantılı şeyler daha iyi hatırlanır.',
+    ],
+    'vi': [
+      'Mẹo: chia chuỗi dài thành từng nhóm 3–4 phần tử để dễ nhớ hơn.',
+      'Mẹo: nối các phần tử thành một câu chuyện nhỏ — những gì liên kết với nhau sẽ dễ nhớ hơn.',
+    ],
+    'id': [
+      'Teknik: bagi urutan panjang menjadi kelompok 3–4 supaya lebih mudah diingat.',
+      'Teknik: rangkai semuanya menjadi cerita kecil — hal yang saling terhubung lebih mudah diingat.',
+    ],
+    'pl': [
+      'Technika: podziel długi ciąg na grupy po 3–4 elementy — łatwiej go zapamiętać.',
+      'Technika: połącz elementy w małą historyjkę — to, co powiązane, lepiej się pamięta.',
+    ],
+    'th': [
+      'เทคนิค: แบ่งลำดับยาวๆ เป็นกลุ่มละ 3–4 จะจำได้ง่ายขึ้น',
+      'เทคนิค: ร้อยสิ่งต่างๆ เป็นเรื่องสั้นๆ สิ่งที่เชื่อมโยงกันจะจำได้ดีกว่า',
+    ],
   },
   'tip:attention': {
     'ru': [
@@ -983,6 +1251,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'zh': [
       '技巧：盯住中心，用余光找目标，不要来回扫视。',
       '技巧：先求准确，速度自然会来。',
+    ],
+    'zh-Hant': [
+      '技巧：看著中心，用餘光找目標，眼睛不要來回掃視。',
+      '技巧：先求準確，速度自然會來。',
+    ],
+    'tr': [
+      'Teknik: Merkeze bak ve hedefleri çevresel görüşünle yakala, gözlerini gezdirme.',
+      'Teknik: Önce doğruluk, hız kendiliğinden gelir.',
+    ],
+    'vi': [
+      'Mẹo: nhìn vào giữa và bắt mục tiêu bằng tầm nhìn ngoại vi, đừng đảo mắt.',
+      'Mẹo: chính xác trước đã, tốc độ sẽ tự đến.',
+    ],
+    'id': [
+      'Teknik: lihat ke tengah dan tangkap target dengan penglihatan tepi, mata jangan ke sana kemari.',
+      'Teknik: utamakan ketepatan, kecepatan akan datang sendiri.',
+    ],
+    'pl': [
+      'Technika: patrz na środek i wyłapuj cele widzeniem peryferyjnym, bez biegania wzrokiem.',
+      'Technika: najpierw dokładność, szybkość przyjdzie sama.',
+    ],
+    'th': [
+      'เทคนิค: มองตรงกลางแล้วจับเป้าหมายด้วยหางตา ไม่ต้องกวาดสายตาไปมา',
+      'เทคนิค: เน้นความแม่นยำก่อน แล้วความเร็วจะตามมาเอง',
     ],
   },
   'tip:logic': {
@@ -1036,6 +1328,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
       '技巧：从可能性最少的地方开始。',
       '技巧：卡住了？找出某一格里肯定不能放什么。',
     ],
+    'zh-Hant': [
+      '技巧：從可能性最少的地方開始。',
+      '技巧：卡住了？找出某一格裡肯定不能放什麼。',
+    ],
+    'tr': [
+      'Teknik: En az seçeneğin olduğu yerden başla.',
+      'Teknik: Takıldın mı? Bir kareye kesinlikle neyin GELEMEYECEĞİNİ ara.',
+    ],
+    'vi': [
+      'Mẹo: bắt đầu từ chỗ có ít lựa chọn nhất.',
+      'Mẹo: bí rồi à? Hãy tìm thứ chắc chắn KHÔNG thể nằm trong một ô.',
+    ],
+    'id': [
+      'Teknik: mulai dari tempat yang pilihannya paling sedikit.',
+      'Teknik: buntu? Cari apa yang pasti TIDAK bisa masuk ke sebuah kotak.',
+    ],
+    'pl': [
+      'Technika: zacznij tam, gdzie jest najmniej możliwości.',
+      'Technika: nie wiesz, co dalej? Szukaj tego, co na pewno NIE może stać w danym polu.',
+    ],
+    'th': [
+      'เทคนิค: เริ่มจากจุดที่มีตัวเลือกน้อยที่สุด',
+      'เทคนิค: ติดอยู่หรือเปล่า? หาสิ่งที่ลงในช่องนั้นไม่ได้แน่ๆ',
+    ],
   },
   'tip:action': {
     'ru': [
@@ -1085,6 +1401,30 @@ const Map<String, Map<String, List<String>>> defaultPhrases = {
     'zh': [
       '技巧：看信号出现的位置，而不是自己的手指。',
       '技巧：手指靠近屏幕，第一下点得更快。',
+    ],
+    'zh-Hant': [
+      '技巧：看訊號出現的位置，而不是自己的手指。',
+      '技巧：手指靠近螢幕，第一下會點得更快。',
+    ],
+    'tr': [
+      'Teknik: Parmağına değil, sinyalin belirdiği yere bak.',
+      'Teknik: İlk dokunuşun daha hızlı olsun diye parmağını ekrana yakın tut.',
+    ],
+    'vi': [
+      'Mẹo: nhìn vào nơi tín hiệu xuất hiện, đừng nhìn ngón tay.',
+      'Mẹo: giữ ngón tay gần màn hình để chạm lần đầu nhanh hơn.',
+    ],
+    'id': [
+      'Teknik: lihat tempat sinyal muncul, bukan jarimu.',
+      'Teknik: dekatkan jari ke layar supaya ketukan pertama lebih cepat.',
+    ],
+    'pl': [
+      'Technika: patrz tam, gdzie pojawia się sygnał, a nie na swój palec.',
+      'Technika: trzymaj palec blisko ekranu, a pierwsze dotknięcie będzie szybsze.',
+    ],
+    'th': [
+      'เทคนิค: มองจุดที่สัญญาณจะปรากฏ ไม่ใช่มองนิ้วตัวเอง',
+      'เทคนิค: วางนิ้วไว้ใกล้หน้าจอ แตะครั้งแรกจะเร็วขึ้น',
     ],
   },
 };

@@ -97,7 +97,7 @@ class _VectorBundle extends CachingAssetBundle {
     final files = await Future.wait([_file('synapse-$source'), _common('art'), if (!plain) _common('looks')]);
     return PoseJob(source, files[0], source != name, files[1], plain ? null : files[2],
         weightFrom ?? look.weight, weightFrom == null ? null : look.weight, look.dirt, look.sad, look.coat == null ? null : [look.coat!.r, look.coat!.g, look.coat!.b],
-        SynapseWear.all.contains(look.wear) ? look.wear : null);
+        SynapseWear.all.contains(look.wear) ? look.wear : null, look.age);
   }
 
   Future<LottieComposition> composition(String name, SynapseLook look, double? weightFrom) {

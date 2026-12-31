@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import 'age.dart';
 import 'look_dress.dart';
 import 'wear.dart';
 
@@ -74,7 +75,7 @@ void reversePose(Json d) {
 
 /// Всё, что нужно фоновому изоляту: сжатые файлы и облик.
 class PoseJob {
-  const PoseJob(this.name, this.pose, this.reversed, this.art, this.looks, this.weight, this.weightTo, this.dirt, this.sad, [this.coat, this.wear]);
+  const PoseJob(this.name, this.pose, this.reversed, this.art, this.looks, this.weight, this.weightTo, this.dirt, this.sad, [this.coat, this.wear, this.age = SynapseAge.adult]);
   final String name;
   final Uint8List pose, art;
   final bool reversed;
@@ -85,6 +86,7 @@ class PoseJob {
   /// Красный, зелёный, синий 0..1.
   final List<double>? coat;
   final String? wear;
+  final SynapseAge age;
 }
 
 Uint8List buildPose(PoseJob j) {
@@ -93,6 +95,7 @@ Uint8List buildPose(PoseJob j) {
   if (j.reversed) reversePose(d);
   final looks = j.looks;
   final out = looks == null ? d : dressPose(j.name, d, readGz(looks), art, weight: j.weight, weightTo: j.weightTo, dirt: j.dirt, sad: j.sad, coat: j.coat);
+  agePose(j.name, out, j.age);
   if (j.wear != null) putWear(out, j.wear!);
   return utf8.encode(jsonEncode(out));
 }

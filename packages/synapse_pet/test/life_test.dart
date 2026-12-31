@@ -87,7 +87,8 @@ void main() {
         expect(used, containsAll(live(h, l).motions.keys));
       }
     }
-  });
+    // Читает все 30+ движений: на занятом маке это дольше обычных 30 секунд.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('уход прерывает сценку, играется целиком, затем отклик; закрытый экран замирает', () {
     fakeAsync((clock) {

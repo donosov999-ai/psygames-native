@@ -13,7 +13,9 @@ void main() {
     return c;
   }
 
-  test('новый кот обычный, чистый и весёлый', () => expect(SynapseCare.fresh(t0).look(t0), SynapseLook.neutral));
+  final newborn = SynapseLook.neutral.copyWith(age: SynapseAge.kitten);
+
+  test('новый кот — обычный, чистый и весёлый котёнок', () => expect(SynapseCare.fresh(t0).look(t0), newborn));
 
   test('1–2 раза в день: вес не меняется', () {
     for (final meals in [1, 2]) {
@@ -69,7 +71,7 @@ void main() {
     }
     expect(c.weightAt(at(6)), closeTo(once, 1e-9));
     final future = SynapseCare.fresh(at(400)).fed(at(400)).washed(t0);
-    expect(future.look(t0), SynapseLook.neutral);
+    expect(future.look(t0), newborn);
     expect(future.weightAt(at(21)), lessThan(-.9));
   });
 
