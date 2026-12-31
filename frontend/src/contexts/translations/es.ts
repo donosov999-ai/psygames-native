@@ -5459,6 +5459,8 @@ const t: Record<string, string> = {
   "pauseExperiencedOnly": "Solo si ya dominas la técnica",
   "pauseWarningsTitle": "Antes de empezar",
   "pausePracticeComplete": "Práctica completada",
+  "goalDayOf": "Día {n} de {m}",
+  "brChangeTech": "Cambiar técnica",
   "suiteSum": "Forma la suma",
   "suiteSumDesc": "Componer la suma objetivo con los números del campo: contrarreloj en la cuadrícula, como descomposición con fichas o mezclado",
   "suiteModeSpeed": "Contrarreloj",

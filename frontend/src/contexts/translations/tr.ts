@@ -5299,5 +5299,7 @@ const t: Record<string, string> = {
   wwPentonuriShade: "Denizi boya ve adaları beyaz bırak.",
   wwSightRule: "Tüm parçaları yerleştir. Parçalar köşeden bile temas edemez ve sayıları kapatamaz. Sayı, kendi karesi dahil dört yönde görünen beyaz kareleri sayar. Parçalar görüşü engeller.",
   wwKissingPolyominoesRule: "Çarpıların üzerini kapatmadan tüm parçaları yerleştir. Ortak kenarlar işaretli çizgilerle tam olarak eşleşmelidir. Parçaları döndürebilir veya çevirebilirsin.",
+  "goalDayOf": "{m} günün {n}. günü",
+  "brChangeTech": "Tekniği değiştir",
 };
 export default t;

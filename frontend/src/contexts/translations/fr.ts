@@ -5454,6 +5454,8 @@ const t: Record<string, string> = {
   "pauseExperiencedOnly": "Uniquement pour une technique déjà maîtrisée",
   "pauseWarningsTitle": "Avant de commencer",
   "pausePracticeComplete": "Pratique terminée",
+  "goalDayOf": "Jour {n} sur {m}",
+  "brChangeTech": "Changer de technique",
   "suiteSum": "Fais la somme",
   "suiteSumDesc": "Composer la somme cible avec les nombres du plateau : contre la montre sur la grille, en décomposition avec des jetons ou en alternance",
   "suiteModeSpeed": "Contre la montre",
