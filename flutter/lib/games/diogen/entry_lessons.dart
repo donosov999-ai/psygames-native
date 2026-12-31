@@ -12,6 +12,11 @@ import 'logic_model.dart';
 import 'logic_view.dart';
 import 'robot_calculator.dart';
 
+const _coloredMineLessonKeys = <String>[
+  'teachDiogenMinesCount',
+  'teachDiogenMinesCheck',
+];
+
 NativeSpatialLesson diogenEntryLesson(String id) => switch (id) {
   'abc_second' => _abc(),
   'honeycomb_differences' => _differences(),
@@ -90,12 +95,12 @@ NativeSpatialLesson diogenPatternLesson(DiogenGame game) {
   }
   if (game == DiogenGame.coloredMines) {
     return NativeSpatialLesson([
-      _gridFrame(3, const {4: '▲1\n◆1', 0: '▲'}, 8, 'teachDiogenMinesCount'),
+      _gridFrame(3, const {4: '▲1\n◆1', 0: '▲'}, 8, _coloredMineLessonKeys[0]),
       _gridFrame(
         3,
         const {4: '▲1\n◆1', 0: '▲', 8: '◆'},
         8,
-        'teachDiogenMinesCheck',
+        _coloredMineLessonKeys[1],
       ),
     ]);
   }

@@ -1,6 +1,17 @@
 import '../../shell/hub_screen.dart';
 import '../matchstick_math/screen.dart' show matchstickRomanRoute;
 import '../sum_mixed/route.dart';
+import '../suguru_dice/screen.dart' show suguruDiceGameId, suguruDiceRoute;
+import '../invisible_mathrax/screen.dart'
+    show invisibleMathraxGameId, invisibleMathraxRoute;
+import '../long_division/screen.dart'
+    show longDivisionGameId, longDivisionRoute;
+import '../poker_divider/screen.dart'
+    show pokerDividerGameId, pokerDividerRoute;
+import '../mine_field/screen.dart' show mineFieldGameId, mineFieldRoute;
+import '../linesweeper/screen.dart' show linesweeperGameId, linesweeperRoute;
+import '../linesweeper_pair/screen.dart'
+    show linesweeperPairGameId, linesweeperPairRoute;
 
 const numberRunFreeRoute = '/games/number-run?runMode=free';
 
@@ -9,7 +20,17 @@ const numberRunFreeRoute = '/games/number-run?runMode=free';
 const countingModeGroups = [
   HubModeGroup(
     'suiteSum',
-    ['/games/counter', '/games/number-bonds', sumMixedRoute],
+    [
+      '/games/counter',
+      '/games/number-bonds',
+      sumMixedRoute,
+      '/games/kakurasu',
+      '/games/darts',
+      '/games/products',
+      '/games/kakuro',
+      '/games/largest-number',
+      '/games/summon',
+    ],
     nativeHomes: true,
     modeLabels: {'/games/counter': 'suiteModeSpeed'},
     modeDescriptions: {
@@ -19,6 +40,54 @@ const countingModeGroups = [
     },
     art: {'/games/number-bonds': 'assets/game_icons/number_bonds.webp'},
     extras: [
+      HubCard(
+        route: '/games/summon',
+        icon: 'calculator',
+        nameKey: 'worldSummon',
+        descKey: 'worldSummonRule',
+        type: null,
+        levelKey: 'summon',
+      ),
+      HubCard(
+        route: '/games/largest-number',
+        icon: 'grid',
+        nameKey: 'worldLargestNumber',
+        descKey: 'worldLargestNumberRule',
+        type: null,
+        levelKey: 'largest_number',
+      ),
+      HubCard(
+        route: '/games/kakuro',
+        icon: 'grid',
+        nameKey: 'worldKakuro',
+        descKey: 'worldKakuroRule',
+        type: null,
+        levelKey: 'kakuro',
+      ),
+      HubCard(
+        route: '/games/products',
+        icon: 'calculator',
+        nameKey: 'worldProducts',
+        descKey: 'worldProductsRule',
+        type: null,
+        levelKey: 'products',
+      ),
+      HubCard(
+        route: '/games/darts',
+        icon: 'radio',
+        nameKey: 'worldDarts',
+        descKey: 'worldDartsRule',
+        type: null,
+        levelKey: 'darts',
+      ),
+      HubCard(
+        route: '/games/kakurasu',
+        icon: 'grid',
+        nameKey: 'worldKakurasu',
+        descKey: 'worldKakurasuRule',
+        type: null,
+        levelKey: 'kakurasu',
+      ),
       HubCard(
         route: '/games/number-bonds',
         icon: 'add-circle',
@@ -54,10 +123,97 @@ const countingModeGroups = [
       ),
     ],
   ),
-  HubModeGroup('countingBlockEstimate', [
-    '/games/math-slider', // 02
-    '/games/math-sprint', // 04
-  ], nativeHomes: true),
+  HubModeGroup(
+    'countingBlockEstimate',
+    [
+      '/games/math-slider', // 02
+      '/games/math-sprint', // 04
+      '/games/arithmetic-square',
+      '/games/tomtom',
+      longDivisionRoute,
+      '/games/dice-poker',
+      pokerDividerRoute,
+      invisibleMathraxRoute,
+      '/games/number-pyramid',
+      '/games/balanced-parity',
+      suguruDiceRoute,
+    ],
+    nativeHomes: true,
+    extras: [
+      HubCard(
+        route: '/games/tomtom',
+        icon: 'calculator',
+        nameKey: 'worldTomTom',
+        descKey: 'worldTomTomRule',
+        type: null,
+        levelKey: 'tomtom',
+      ),
+      HubCard(
+        route: longDivisionRoute,
+        icon: 'calculator',
+        nameKey: 'worldLongDivision',
+        descKey: 'worldLongDivisionRule',
+        type: null,
+        levelKey: longDivisionGameId,
+      ),
+      HubCard(
+        route: '/games/dice-poker',
+        icon: 'grid',
+        nameKey: 'worldDicePoker',
+        descKey: 'worldDicePokerRule',
+        type: null,
+        levelKey: 'dice_poker',
+      ),
+      HubCard(
+        route: pokerDividerRoute,
+        icon: 'grid',
+        nameKey: 'worldPokerDivider',
+        descKey: 'worldPokerDividerRule',
+        type: null,
+        levelKey: pokerDividerGameId,
+      ),
+      HubCard(
+        route: invisibleMathraxRoute,
+        icon: 'grid',
+        nameKey: 'worldInvisibleMathrax',
+        descKey: 'worldInvisibleMathraxRule',
+        type: null,
+        levelKey: invisibleMathraxGameId,
+      ),
+      HubCard(
+        route: '/games/number-pyramid',
+        icon: 'grid',
+        nameKey: 'worldNumberPyramid',
+        descKey: 'worldNumberPyramidRule',
+        type: null,
+        levelKey: 'number_pyramid',
+      ),
+      HubCard(
+        route: '/games/balanced-parity',
+        icon: 'grid',
+        nameKey: 'worldBalancedParity',
+        descKey: 'worldBalancedParityRule',
+        type: null,
+        levelKey: 'balanced_parity',
+      ),
+      HubCard(
+        route: suguruDiceRoute,
+        icon: 'grid',
+        nameKey: 'worldSuguruDice',
+        descKey: 'worldSuguruDiceRule',
+        type: null,
+        levelKey: suguruDiceGameId,
+      ),
+      HubCard(
+        route: '/games/arithmetic-square',
+        icon: 'calculator',
+        nameKey: 'worldArithmeticSquare',
+        descKey: 'worldArithmeticSquareRule',
+        type: null,
+        levelKey: 'arithmetic_square',
+      ),
+    ],
+  ),
   HubModeGroup(
     'matchstickMath',
     ['/games/matchstick-math', matchstickRomanRoute],
@@ -76,7 +232,7 @@ const countingModeGroups = [
 ];
 
 // The same modes are discoverable in the hub and the trail roster.
-const countingTrailModeGroups = countingModeGroups;
+const countingTrailModeGroups = [...countingModeGroups, coloredMinesGroup];
 
 final countingSections = [
   HubGridSection([for (final group in countingModeGroups) group.routes.first]),
@@ -84,9 +240,39 @@ final countingSections = [
 
 const coloredMinesGroup = HubModeGroup(
   'puzzlesMines',
-  ['/games/puzzles?mode=Mines', '/games/colored-mines'],
+  [
+    '/games/puzzles?mode=Mines',
+    '/games/colored-mines',
+    mineFieldRoute,
+    linesweeperRoute,
+    linesweeperPairRoute,
+  ],
   nativeHomes: true,
   extras: [
+    HubCard(
+      route: linesweeperPairRoute,
+      icon: 'warning',
+      nameKey: 'worldLinesweeperPair',
+      descKey: 'worldLinesweeperPairRule',
+      type: null,
+      levelKey: linesweeperPairGameId,
+    ),
+    HubCard(
+      route: linesweeperRoute,
+      icon: 'route',
+      nameKey: 'worldLinesweeper',
+      descKey: 'worldLinesweeperRule',
+      type: null,
+      levelKey: linesweeperGameId,
+    ),
+    HubCard(
+      route: mineFieldRoute,
+      icon: 'warning',
+      nameKey: 'worldMineField',
+      descKey: 'worldMineFieldRule',
+      type: null,
+      levelKey: mineFieldGameId,
+    ),
     HubCard(
       route: '/games/colored-mines',
       icon: 'warning',

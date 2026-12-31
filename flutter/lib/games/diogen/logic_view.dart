@@ -56,7 +56,7 @@ String logicSymbol(LogicSymbols symbols, int value) {
     LogicSymbols.letters => value == 0 ? '×' : String.fromCharCode(64 + value),
     LogicSymbols.gaps => value == 0 ? '×' : '$value',
     LogicSymbols.land => value == 0 ? '■' : '·',
-    LogicSymbols.clouds => value == 1 ? '■' : '·',
+    LogicSymbols.clouds || LogicSymbols.shading => value == 1 ? '■' : '·',
     LogicSymbols.ribbons || LogicSymbols.pieces => '',
     LogicSymbols.digits => '$value',
   };
@@ -71,6 +71,7 @@ class LogicBoardView extends StatelessWidget {
     required this.marks,
     required this.onTap,
     this.showMistakes = false,
+    this.showConstraintMistakes = false,
     this.draft,
     this.pencilDraft = false,
     this.streetMap = false,
@@ -80,7 +81,7 @@ class LogicBoardView extends StatelessWidget {
   final List<int> values, marks;
   final int selected;
   final ValueChanged<int> onTap;
-  final bool showMistakes, pencilDraft;
+  final bool showMistakes, showConstraintMistakes, pencilDraft;
   final int? draft;
   final bool streetMap;
 
@@ -201,7 +202,9 @@ class LogicBoardView extends StatelessWidget {
     final fixed = puzzle.givens[index] != unentered;
     final shaded =
         (puzzle.symbols == LogicSymbols.land && value == 0) ||
-        (puzzle.symbols == LogicSymbols.clouds && value == 1);
+        ((puzzle.symbols == LogicSymbols.clouds ||
+                puzzle.symbols == LogicSymbols.shading) &&
+            value == 1);
     final ribbon = puzzle.symbols == LogicSymbols.ribbons && value != unentered;
     final land = puzzle.symbols == LogicSymbols.land;
     final sky = puzzle.symbols == LogicSymbols.clouds;
@@ -220,7 +223,10 @@ class LogicBoardView extends StatelessWidget {
         value != unentered &&
         (showMistakes
             ? value != puzzle.solution[index]
-            : pieces != null && puzzle.conflicts(index, values));
+            : showConstraintMistakes
+            ? puzzle.localConflict(index, values)
+            : (pieces != null || puzzle.symbols == LogicSymbols.shading) &&
+                  puzzle.conflicts(index, values));
     final color = conflict
         ? roles.wrongFill
         : gemKind != null
@@ -234,7 +240,9 @@ class LogicBoardView extends StatelessWidget {
         : sky
         ? Color.lerp(roles.cell, roles.link, shaded ? .33 : .08)!
         : shaded
-        ? (land ? roles.link : scheme.inverseSurface)
+        ? (land || puzzle.symbols == LogicSymbols.shading
+              ? roles.link
+              : scheme.inverseSurface)
         : land && value == 1
         ? Color.lerp(roles.cell, roles.correct, .22)!
         : region != null

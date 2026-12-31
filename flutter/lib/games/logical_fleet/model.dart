@@ -1,3 +1,7 @@
+import 'retrograde.dart';
+import 'signal_clues.dart';
+
+part 'hull_shape.dart';
 part 'observer.dart';
 
 typedef FleetCell = ({int row, int column});
@@ -12,7 +16,12 @@ enum FleetMode {
   aiming('120'),
   reconstruction('133'),
   chess('031'),
-  observers('078');
+  observers('078'),
+  lighthouse('WW-047'),
+  minesweeper('WW-048'),
+  garland('WW-049'),
+  shapes('WW-246'),
+  retrograde('WW-234');
 
   const FleetMode(this.id);
   final String id;
@@ -125,9 +134,11 @@ class FleetPuzzle {
     required List<FleetShip> authored,
     this.given = const {},
     this.distances = const {},
+    this.signals = const FleetSignalClues(),
     this.crosses = const {},
     this.photos = const [],
-  }) : chessGoal = null,
+  }) : retrograde = null,
+       chessGoal = null,
        observers = const [],
        observerTarget = null,
        fleets = List.generate(
@@ -139,6 +150,11 @@ class FleetPuzzle {
                  .toList()
                ..sort()),
        ),
+       hullShapes = mode == FleetMode.shapes
+           ? List.unmodifiable(
+               authored.map((ship) => fleetHullShape(ship.cells)),
+             )
+           : const [],
        _authorCells = {
          for (final ship in authored)
            for (final cell in ship.cells) cell: ship.color,
@@ -146,6 +162,7 @@ class FleetPuzzle {
 
   FleetPuzzle.chess(FleetChessGoal goal)
     : mode = FleetMode.chess,
+      retrograde = null,
       side = 8,
       chessGoal = goal,
       observers = const [],
@@ -154,9 +171,11 @@ class FleetPuzzle {
         [1, 1, 1, 1, 2, 2, 2, 3, 3, 4],
       ],
       given = const {},
+      signals = const FleetSignalClues(),
       distances = const {},
       crosses = const {},
       photos = const [],
+      hullShapes = const [],
       _authorCells = const {};
 
   FleetPuzzle.observers({
@@ -165,14 +184,35 @@ class FleetPuzzle {
     required this.observers,
     required int target,
   }) : mode = FleetMode.observers,
+       retrograde = null,
        observerTarget = target,
        chessGoal = null,
        fleets = [List.unmodifiable(lengths)],
        given = const {},
+       signals = const FleetSignalClues(),
        distances = const {},
        crosses = const {},
        photos = const [],
+       hullShapes = const [],
        _authorCells = const {};
+
+  FleetPuzzle.retrograde(RetrogradeFleet board)
+    : mode = FleetMode.retrograde,
+      side = board.side,
+      retrograde = board,
+      chessGoal = null,
+      observers = const [],
+      observerTarget = null,
+      fleets = [board.lengths],
+      given = const {},
+      signals = const FleetSignalClues(),
+      distances = const {},
+      crosses = const {},
+      photos = const [],
+      hullShapes = const [],
+      _authorCells = const {};
+
+  final RetrogradeFleet? retrograde;
 
   final List<FleetCell> observers;
   final int? observerTarget;
@@ -230,8 +270,10 @@ class FleetPuzzle {
   final List<List<int>> fleets;
   final Map<FleetCell, int> given;
   final Map<FleetCell, int> distances;
+  final FleetSignalClues signals;
   final Set<FleetCell> crosses;
   final List<FleetPhoto> photos;
+  final List<String> hullShapes;
   final Map<FleetCell, int> _authorCells;
 
   bool contains(FleetCell cell) =>
@@ -241,7 +283,9 @@ class FleetPuzzle {
       cell.column < side;
 
   bool locked(FleetCell cell) =>
-      given.containsKey(cell) || distances.containsKey(cell);
+      given.containsKey(cell) ||
+      distances.containsKey(cell) ||
+      signals.locks(cell);
 
   Iterable<FleetCell> neighbors(
     FleetCell cell, {
@@ -272,7 +316,7 @@ class FleetPuzzle {
     required bool column,
   }) {
     final line = _line(board, index, column: column);
-    if (mode == FleetMode.distance) return const [];
+    if (mode == FleetMode.distance || !signals.isEmpty) return const [];
     if (mode == FleetMode.japanese) {
       final runs = <int>[];
       var count = 0;
@@ -326,7 +370,7 @@ class FleetPuzzle {
                   cells.every(
                     (c) => c.row + c.column == first.row + first.column,
                   ));
-      if (!straight) return null;
+      if (!straight && mode != FleetMode.shapes) return null;
       ships.add(FleetShip(color, cells));
     }
     if (!diagonalLines) {
@@ -422,6 +466,34 @@ class FleetPuzzle {
     return true;
   }
 
+  bool edgeTotalsMatch(Map<FleetCell, int> board) {
+    for (var i = 0; i < side; i++) {
+      for (final column in [false, true]) {
+        if (!_equal(clue(i, column: column), _clue(board, i, column: column))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /// Parse the marked cells into exactly the supplied fleet. Mode-specific
+  /// clue checks are separate so a quadrant can use edge visibility instead.
+  List<FleetShip>? completeFleet(Map<FleetCell, int> board) {
+    final ships = _ships(board);
+    if (ships == null) return null;
+    for (var i = 0; i < fleets.length; i++) {
+      final lengths =
+          ships
+              .where((ship) => ship.color == i + 1)
+              .map((ship) => ship.length)
+              .toList()
+            ..sort();
+      if (!_equal(fleets[i], lengths)) return null;
+    }
+    return ships;
+  }
+
   bool solved(
     Map<FleetCell, int> board, {
     Map<FleetCell, FleetHeading> headings = const {},
@@ -438,23 +510,19 @@ class FleetPuzzle {
         distances.keys.any((cell) => (board[cell] ?? 0) > 0)) {
       return false;
     }
+    if (retrograde case final boardRule?) return boardRule.accepts(board);
     final goal = chessGoal;
-    if (goal == null) {
-      for (var i = 0; i < side; i++) {
-        for (final column in [false, true]) {
-          if (!_equal(
-            clue(i, column: column),
-            _clue(board, i, column: column),
-          )) {
-            return false;
-          }
-        }
-      }
-    } else if (!_chessMatches(board, goal)) {
+    if (goal == null ? !edgeTotalsMatch(board) : !_chessMatches(board, goal)) {
       return false;
     }
-    if (!_distancesMatch(board)) return false;
-    final ships = _ships(
+    if (!_distancesMatch(board) ||
+        !signals.matches({
+          for (final entry in board.entries)
+            if (entry.value > 0) entry.key,
+        })) {
+      return false;
+    }
+    final ships = completeFleet(
       goal == null
           ? board
           : {
@@ -463,11 +531,13 @@ class FleetPuzzle {
             },
     );
     if (ships == null) return false;
-    for (var i = 0; i < fleets.length; i++) {
-      final lengths =
-          ships.where((s) => s.color == i + 1).map((s) => s.length).toList()
-            ..sort();
-      if (!_equal(fleets[i], lengths)) return false;
+    if (mode == FleetMode.shapes) {
+      final inventory = fleetHullInventory(ships);
+      for (final shape in hullShapes) {
+        final remaining = inventory[shape];
+        if (remaining == null || remaining == 0) return false;
+        inventory[shape] = remaining - 1;
+      }
     }
     return switch (mode) {
       FleetMode.boarding => _boardingMatches(ships),
@@ -495,7 +565,11 @@ class FleetRound {
     for (final entry in puzzle.given.entries) {
       cells[index(entry.key)] = entry.value == 0 ? water : entry.value;
     }
-    for (final cell in puzzle.distances.keys) {
+    for (final cell in [
+      ...puzzle.distances.keys,
+      ...puzzle.signals.lighthouses.keys,
+      ...puzzle.signals.minesweeper.keys,
+    ]) {
       cells[index(cell)] = water;
     }
     if (puzzle.mode == FleetMode.aiming && directions != null) {

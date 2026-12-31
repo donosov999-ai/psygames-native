@@ -46,16 +46,17 @@ void main() {
     }
   });
 
-  for (final (width, brightness) in [
-    (312.0, Brightness.light),
-    (390.0, Brightness.dark),
+  for (final (width, height, brightness) in [
+    (312.0, 730.0, Brightness.light),
+    (390.0, 844.0, Brightness.dark),
+    (844.0, 500.0, Brightness.light),
   ]) {
     testWidgets(
       'stone board at ${width.toInt()} px shows a push onto a goal and undo',
       (tester) async {
         tester.view
           ..devicePixelRatio = 1
-          ..physicalSize = Size(width, 844);
+          ..physicalSize = Size(width, height);
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
         SharedPreferences.setMockInitialValues({});
@@ -104,9 +105,14 @@ void main() {
         expect(initial.sokobanArt, isNotNull);
         expect(initial.sprites[PuzzlePiece.sokobanStone], isNotNull);
         final bounds = tester.getRect(board);
-        expect(bounds.left, closeTo(2, .01));
-        expect(width - bounds.right, closeTo(2, .01));
-        expect(bounds.width / bounds.height, closeTo(10 / 8, .001));
+        final portrait = width < height;
+        expect(initial.sokobanPortrait, portrait);
+        expect(find.text(portrait ? '8×10' : '10×8'), findsOneWidget);
+        expect(
+          bounds.width / bounds.height,
+          closeTo(portrait ? 8 / 10 : 10 / 8, .001),
+        );
+        if (portrait) expect(bounds.width / 8, greaterThan((width - 4) / 10));
         int onGoal(SokobanArt art) => art.tiles
             .where(
               (cell) => cell.marks.containsAll([
@@ -116,17 +122,42 @@ void main() {
             )
             .length;
         final initialCount = onGoal(initial.sokobanArt!);
-        await tester.tap(find.byKey(const Key('cursor-down')));
+        await tester.tap(
+          find.byKey(Key(portrait ? 'cursor-left' : 'cursor-down')),
+        );
         await tester.pump();
         expect(onGoal(painter()!.sokobanArt!), initialCount + 1);
         await tester.tap(find.byIcon(Icons.undo).first);
         await tester.pump();
         expect(onGoal(painter()!.sokobanArt!), initialCount);
 
+        if (portrait) {
+          final art = initial.sokobanArt!;
+          final worker = art.tiles
+              .singleWhere((cell) => cell.marks.contains(SokobanMark.worker))
+              .rect
+              .center;
+          final view = PuzzleViewport.fit(
+            bounds.size,
+            initial.engineSize,
+            initial.viewport,
+          );
+          final goal = Offset(
+            art.viewport.left + art.viewport.bottom - worker.dy - 2 * art.tile,
+            art.viewport.top + worker.dx - art.viewport.left,
+          );
+          await tester.tapAt(bounds.topLeft + view.origin + goal * view.scale);
+          await tester.pump();
+          expect(onGoal(painter()!.sokobanArt!), initialCount + 1);
+          await tester.tap(find.byIcon(Icons.undo).first);
+          await tester.pump();
+          expect(onGoal(painter()!.sokobanArt!), initialCount);
+        }
+
         final path = Platform.environment['SOKOBAN_STONE_PREVIEW'];
         if (path != null && width == 390) {
           await tester.runAsync(() async {
-            final image = await renderFrame(painter()!, const Size(600, 480));
+            final image = await renderFrame(painter()!, const Size(480, 600));
             try {
               final bytes = await image.toByteData(
                 format: ui.ImageByteFormat.png,

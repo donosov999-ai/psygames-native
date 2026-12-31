@@ -194,6 +194,7 @@ class HubCard {
     required this.type,
     this.levelKey,
     this.coverAsset,
+    this.standaloneOnly = false,
   });
 
   factory HubCard.fromJson(Map<String, dynamic> j) => HubCard(
@@ -204,6 +205,7 @@ class HubCard {
     type: j['type'] as String?,
     levelKey: j['levelKey'] as String?,
     coverAsset: j['coverAsset'] as String?,
+    standaloneOnly: j['standaloneOnly'] == true,
   );
 
   final String route;
@@ -223,6 +225,7 @@ class HubCard {
   /// (замер 23.09.2026, см. `_boot`).
   final String? levelKey;
   final String? coverAsset;
+  final bool standaloneOnly;
 
   String get name => nameKey.isEmpty ? route : L.t(nameKey);
   String get desc => descKey.isEmpty ? '' : L.t(descKey);
@@ -635,6 +638,7 @@ class HubCardRoster {
           nameKey: nameKey,
           descKey: (m['описание'] ?? m['descKey'] ?? nameKey) as String,
           type: null,
+          standaloneOnly: byRoute[route]?.standaloneOnly ?? false,
         ),
       );
     }
@@ -1016,6 +1020,18 @@ class _HubScreenState extends State<HubScreen> {
     }
     final original = switch (card.route) {
       '/games/sudoku-classic' => '/games/sudoku',
+      '/games/pentomino?mode=blokus' ||
+      '/games/pentomino?mode=kissing-polyominoes' ||
+      '/games/pentomino?mode=pentasight' ||
+      '/games/pentomino?mode=pento-paint' ||
+      '/games/pentomino?mode=choco-banana-neptune' ||
+      '/games/pentomino?mode=pentominous-venus' ||
+      '/games/pentomino?mode=double-statue-park' ||
+      '/games/pentomino?mode=quad-statue-park' ||
+      '/games/pentomino?mode=pentasight-tetrasight' ||
+      '/games/pentomino?mode=pentonuri-romanis' ||
+      '/games/pentomino?mode=tetrasight' ||
+      '/games/pentomino?mode=shape-filler' => '/games/pentomino',
       '/games/goods-sort-daily' || '/games/goods-sort-workshop' =>
         '/games/goods-sort',
       '/games/card-solitaire?mode=freecell' => '/games/card-solitaire',

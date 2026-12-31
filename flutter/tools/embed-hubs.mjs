@@ -74,6 +74,7 @@ for (const [route, list] of Object.entries(table)) {
       nameKey: c.nameKey ?? null,
       descKey: c.descKey ?? null,
       type: c.type ?? null,
+      ...(c.standaloneOnly === true ? { standaloneOnly: true } : {}),
     };
   });
 }

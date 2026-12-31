@@ -90,7 +90,10 @@ void main() {
             cardRoutes,
             unorderedEquals({
               ...originalRoutes.difference({modes.last}),
-              if (const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true))
+              if (const bool.fromEnvironment(
+                'PSYGAMES_HUB_TRAILS_PREVIEW',
+                defaultValue: true,
+              ))
                 '/games/search-trail',
               '/games/search-hub-3d',
             }),
@@ -122,9 +125,13 @@ void main() {
             );
           }
           final settings = profile == 'nzt48';
-          await t.tap(find.byKey(settings
-              ? Key('hub-mode-settings-$route')
-              : const Key('hub-mode-play')));
+          await t.tap(
+            find.byKey(
+              settings
+                  ? Key('hub-mode-settings-$route')
+                  : const Key('hub-mode-play'),
+            ),
+          );
           await t.pumpAndSettle();
           final launched = (await result)!;
           expect(launched.route, route);
@@ -138,12 +145,21 @@ void main() {
           await t.pump();
           await t.pump(const Duration(milliseconds: 350));
           final play = find.byKey(const Key('game-start')).hitTestable();
-          final check = find.byKey(Key(route == modes.first ? 'mt-hud-marked' : 'mm-hand'));
+          final check = find.byKey(
+            Key(route == modes.first ? 'mt-hud-marked' : 'mm-hand'),
+          );
           if (settings) {
             final level = route == modes.first ? 3 : 7;
-            final trail = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+            final trail = t.widget<LevelSetupTrail>(
+              find.byType(LevelSetupTrail),
+            );
             expect(trail.current, level);
-            expect(find.byKey(Key('${route == modes.first ? 'mt' : 'mm'}-preview-$level')), findsOneWidget);
+            expect(
+              find.byKey(
+                Key('${route == modes.first ? 'mt' : 'mm'}-preview-$level'),
+              ),
+              findsOneWidget,
+            );
             expect(check, findsNothing);
             await t.tap(play);
             await t.pump();
@@ -163,6 +179,130 @@ void main() {
       }
     },
   );
+
+  testWidgets('fleet signal modes open through the existing family card', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+    final state = await makeState('nzt48');
+    final before = state.snapshot();
+    for (final mode in [
+      'lighthouse',
+      'minesweeper',
+      'garland',
+      'shapes',
+      'retrograde',
+      'quad',
+      'fish-ships',
+    ]) {
+      final launch = nav.currentState!.push<HubCardTap>(
+        MaterialPageRoute(builder: (_) => SearchHubScreen(state: state)),
+      );
+      await load(t);
+      final group = find.byKey(const Key('hub-card-/games/logical-fleet'));
+      await t.enterText(
+        find.byKey(const Key('hub-search')),
+        L.t('logicalFleet'),
+      );
+      await t.pumpAndSettle();
+      await t.ensureVisible(group);
+      await t.pumpAndSettle();
+      await t.tap(group.hitTestable());
+      await t.pumpAndSettle();
+      final route = mode == 'fish-ships'
+          ? '/games/fish-ships'
+          : '/games/logical-fleet?mode=$mode';
+      final settings = find.byKey(Key('hub-mode-settings-$route'));
+      await t.ensureVisible(settings);
+      await t.pumpAndSettle();
+      expect(settings.hitTestable(), findsOneWidget);
+      await t.tap(settings.hitTestable());
+      await t.pumpAndSettle();
+      final chosen = await launch;
+      expect(chosen?.route, route);
+      expect(chosen?.launchParams, isEmpty);
+    }
+    expect(state.snapshot(), before);
+  });
+
+  testWidgets('the four new modes launch from the visual search family', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+    final state = await makeState('nzt48');
+    for (final route in [
+      '/games/rectangle-count',
+      '/games/open-pairs',
+      '/games/pointing-crowd',
+      '/games/pyramid-climbers',
+    ]) {
+      final launch = nav.currentState!.push<HubCardTap>(
+        MaterialPageRoute(builder: (_) => SearchHubScreen(state: state)),
+      );
+      await load(t);
+      await t.enterText(
+        find.byKey(const Key('hub-search')),
+        L.t('visualSearch'),
+      );
+      await t.pumpAndSettle();
+      await t.tap(
+        find.byKey(const Key('hub-card-/games/visual-search')).hitTestable(),
+      );
+      await t.pumpAndSettle();
+      final settings = find.byKey(Key('hub-mode-settings-$route'));
+      await t.ensureVisible(settings);
+      await t.tap(settings);
+      await t.pumpAndSettle();
+      expect((await launch)?.route, route);
+    }
+  });
+
+  testWidgets('World domino modes join the existing Dominosa family', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+    final state = await makeState('nzt48');
+    final launch = nav.currentState!.push<HubCardTap>(
+      MaterialPageRoute(builder: (_) => SearchHubScreen(state: state)),
+    );
+    await load(t);
+    const base = '/games/puzzles?mode=Dominosa';
+    final card = find.byKey(const Key('hub-card-$base'));
+    await t.ensureVisible(card);
+    await t.pumpAndSettle();
+    await t.tap(card.hitTestable());
+    await t.pumpAndSettle();
+    for (final mode in [
+      base,
+      '$base&variant=domino-sums',
+      '/games/domino-hitori',
+      '/games/domino-square',
+      '/games/domino-construction',
+    ]) {
+      expect(find.byKey(Key('hub-mode-$mode')), findsOneWidget);
+    }
+    final settings = find.byKey(
+      const Key('hub-mode-settings-/games/domino-construction'),
+    );
+    await t.ensureVisible(settings);
+    await t.pumpAndSettle();
+    expect(settings.hitTestable(), findsOneWidget);
+    await t.tap(settings.hitTestable());
+    await t.pumpAndSettle();
+    expect((await launch)?.route, '/games/domino-construction');
+  });
 
   test(
     'original native routes and workout parameters do not depend on the picker',
@@ -213,25 +353,38 @@ void main() {
     },
   );
 
-  testWidgets('charge launch opens each original game without the gear or a start screen', (t) async {
-    final state = await makeState('kids');
-    final routes = [
-      (modes.first, 'mt-card-0'),
-      (modes.last, 'mm-hand'),
-      ('/games/search-runner', 'runner-road'),
-    ];
-    for (final (base, fieldKey) in routes) {
-      final uri = Uri.parse(base);
-      final route = uri.replace(queryParameters: {...uri.queryParameters, 'wu': '1'}).toString();
-      GamePreset.set(HybridApp.queryOf(route));
-      final native = HybridApp.native[HybridApp.routeOf(route)]!;
-      await t.pumpWidget(MaterialApp(home: native(state)));
-      await t.pump();
-      await t.pump();
-      expect(find.byKey(const Key('game-start')), findsNothing, reason: route);
-      expect(find.byKey(const Key('runner-start')), findsNothing, reason: route);
-      expect(find.byKey(Key(fieldKey)), findsOneWidget, reason: route);
-      await t.pumpWidget(const SizedBox());
-    }
-  });
+  testWidgets(
+    'charge launch opens each original game without the gear or a start screen',
+    (t) async {
+      final state = await makeState('kids');
+      final routes = [
+        (modes.first, 'mt-card-0'),
+        (modes.last, 'mm-hand'),
+        ('/games/search-runner', 'runner-road'),
+      ];
+      for (final (base, fieldKey) in routes) {
+        final uri = Uri.parse(base);
+        final route = uri
+            .replace(queryParameters: {...uri.queryParameters, 'wu': '1'})
+            .toString();
+        GamePreset.set(HybridApp.queryOf(route));
+        final native = HybridApp.native[HybridApp.routeOf(route)]!;
+        await t.pumpWidget(MaterialApp(home: native(state)));
+        await t.pump();
+        await t.pump();
+        expect(
+          find.byKey(const Key('game-start')),
+          findsNothing,
+          reason: route,
+        );
+        expect(
+          find.byKey(const Key('runner-start')),
+          findsNothing,
+          reason: route,
+        );
+        expect(find.byKey(Key(fieldKey)), findsOneWidget, reason: route);
+        await t.pumpWidget(const SizedBox());
+      }
+    },
+  );
 }

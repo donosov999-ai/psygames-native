@@ -42,6 +42,17 @@ import '../games/submarines/screen.dart'
 import '../games/submarines/duel_model.dart';
 import '../games/tower_london/board.dart';
 import '../games/tower_london/level_bank.dart';
+import '../games/pentomino/placement_variants.dart';
+import '../games/pentomino/pento_paint.dart';
+import '../games/pentomino/pento_paint_course.dart';
+import '../games/pentomino/pento_paint_screen.dart';
+import '../games/pentomino/pento_paint_view.dart';
+import '../games/pentomino/planet_rings_screen.dart';
+import '../games/pentomino/garland_course.dart';
+import '../games/pentomino/garland_screen.dart';
+import '../games/pentomino/pentonuri_course.dart';
+import '../games/pentomino/statue_park_screen.dart';
+import '../games/pentomino/contact_view.dart';
 import '../games/visual_search/screen.dart' show VisualSearchSetupField;
 import 'daily_calendar.dart';
 import 'l10n.dart';
@@ -141,6 +152,43 @@ class _HubModeFieldExampleState extends State<HubModeFieldExample> {
 }
 
 Future<HubSetupField?> loadHubSetupField(String path, {SharedState? state}) async {
+  final statue = StatueParkMode.values.where((mode) => mode.route == path).firstOrNull;
+  if (statue != null) {
+    return (lastLevel: statue.levels.length, board: (level) => statueParkPreview(statue, level - 1));
+  }
+  if (path == garlandRoute) {
+    return (lastLevel: garlandCourse.length, board: (level) => garlandPreview(level - 1));
+  }
+  if (path == pentonuriRoute) {
+    return (
+      lastLevel: pentonuriCourse.length,
+      board: (level) => PentoPaintField(
+        PentoPaintBoard(pentonuriCourse[level - 1].puzzle),
+      ),
+    );
+  }
+  final planet = PlanetMode.values.where((mode) => mode.route == path).firstOrNull;
+  if (planet != null) {
+    return (lastLevel: planet.length, board: (level) => planetPreview(planet, level - 1));
+  }
+  if (path == pentoPaintRoute) {
+    return (
+      lastLevel: pentoPaintCourse.length,
+      board: (level) => PentoPaintField(
+        PentoPaintBoard(pentoPaintCourse[level - 1].puzzle),
+      ),
+    );
+  }
+  final placement = PlacementVariant.values.where((mode) => mode.route == path).firstOrNull;
+  if (placement != null) {
+    return (
+      lastLevel: placement.levels.length,
+      board: (level) => PlacementPreview(
+        placement.levels[level - 1].puzzle,
+        showPieces: true,
+      ),
+    );
+  }
   final slideDifficulty = SlideDifficulty.values.where((mode) => mode.route == path).firstOrNull;
   if (slideDifficulty != null) {
     return (lastLevel: SlideDifficulty.courseLength, board: (level) => NumberSlidePreview(mode: slideDifficulty, level: level));

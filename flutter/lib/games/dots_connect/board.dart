@@ -24,12 +24,14 @@ class DotsBoard extends StatefulWidget {
     required this.game,
     required this.fieldHeight,
     this.onChanged,
+    this.showLetterLabels = false,
   });
 
   final DotsLevel level;
   final DotsGame game;
   final double fieldHeight;
   final VoidCallback? onChanged;
+  final bool showLetterLabels;
 
   @override
   State<DotsBoard> createState() => _DotsBoardState();
@@ -151,9 +153,38 @@ class _DotsBoardState extends State<DotsBoard> {
             cell: cell,
             origin: origin,
             colors: GamePlaySurface.boardOf(context),
+            drawSymbols: !widget.showLetterLabels,
           ),
         );
-        if (widget.onChanged == null) return painted;
+        final board = widget.showLetterLabels
+            ? Stack(
+                children: [
+                  painted,
+                  for (final pair in level.pairs)
+                    for (final end in pair.ends)
+                      Positioned(
+                        left: origin.dx + end.col * cell,
+                        top: origin.dy + end.row * cell,
+                        width: cell,
+                        height: cell,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Text(
+                              pair.symbol,
+                              style: TextStyle(
+                                fontSize: cell * .32,
+                                fontWeight: FontWeight.w800,
+                                color: GamePlaySurface.boardOf(context)
+                                    .onStrong,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+              )
+            : painted;
+        if (widget.onChanged == null) return board;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           dragStartBehavior: DragStartBehavior.down,
@@ -167,7 +198,7 @@ class _DotsBoardState extends State<DotsBoard> {
           },
           onPanEnd: (_) => _finish(),
           onPanCancel: _cancel,
-          child: painted,
+          child: board,
         );
       },
     );
@@ -183,6 +214,7 @@ class _DotsPainter extends CustomPainter {
     required this.cell,
     required this.origin,
     required this.colors,
+    required this.drawSymbols,
   });
 
   final DotsLevel level;
@@ -192,6 +224,7 @@ class _DotsPainter extends CustomPainter {
   final double cell;
   final Offset origin;
   final GameColors colors;
+  final bool drawSymbols;
 
   Offset _center(Cell c) =>
       origin + Offset(c.col * cell + cell / 2, c.row * cell + cell / 2);
@@ -311,7 +344,7 @@ class _DotsPainter extends CustomPainter {
             ThemeData.estimateBrightnessForColor(marker) == Brightness.dark
             ? Colors.white
             : Colors.black;
-        _drawMarker(canvas, o, p.symbol, contrast);
+        if (drawSymbols) _drawMarker(canvas, o, p.symbol, contrast);
       }
     }
   }

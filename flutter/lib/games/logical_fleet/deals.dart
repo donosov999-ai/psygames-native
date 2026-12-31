@@ -1,4 +1,9 @@
+import 'retrograde_deals.dart';
+import 'garland_deals.dart';
 import 'model.dart';
+import 'signal_clues.dart';
+import 'signal_deals.dart';
+import 'shape_deals.dart';
 
 FleetShip _h(int color, int row, int column, int size) =>
     FleetShip.line(color, row, column, size);
@@ -15,6 +20,20 @@ List<FleetPuzzle> fleetDeals(FleetMode mode) {
     _h(1, 5, 5, 1),
   ];
   switch (mode) {
+    case FleetMode.retrograde:
+      return retrogradeFleetCourse
+          .map(FleetPuzzle.retrograde)
+          .toList(growable: false);
+    case FleetMode.shapes:
+      return fleetShapeDeals;
+    case FleetMode.garland:
+      return [
+        for (final deal in fleetGarlandDeals) deal.puzzle(FleetMode.lighthouse),
+      ];
+    case FleetMode.lighthouse:
+      return fleetSignalDeals(FleetSignalKind.lighthouse);
+    case FleetMode.minesweeper:
+      return fleetSignalDeals(FleetSignalKind.minesweeper);
     case FleetMode.observers:
       return [
         FleetPuzzle.observers(

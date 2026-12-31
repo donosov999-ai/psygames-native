@@ -27,10 +27,15 @@ class FleetHullPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final edge = size.shortestSide;
     if (edge <= 0) return;
-    final vertical =
-        !joins.contains(FleetHeading.left) &&
-        !joins.contains(FleetHeading.right) &&
-        joins.isNotEmpty;
+    final hasHorizontal =
+        joins.contains(FleetHeading.left) || joins.contains(FleetHeading.right);
+    final hasVertical =
+        joins.contains(FleetHeading.up) || joins.contains(FleetHeading.down);
+    if (hasHorizontal && hasVertical) {
+      _paintJunction(canvas, size, edge);
+      return;
+    }
+    final vertical = hasVertical;
     final sternJoint = joins.contains(
       vertical ? FleetHeading.down : FleetHeading.left,
     );
@@ -75,6 +80,33 @@ class FleetHullPainter extends CustomPainter {
     } else {
       canvas.drawCircle(const Offset(.54, .50), .045, ink);
     }
+    canvas.restore();
+  }
+
+  void _paintJunction(Canvas canvas, Size size, double edge) {
+    canvas.save();
+    canvas.translate((size.width - edge) / 2, (size.height - edge) / 2);
+    canvas.scale(edge);
+    final paint = Paint()..color = body;
+    final hub = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(.28, .28, .44, .44),
+      const Radius.circular(.12),
+    );
+    canvas.drawRRect(hub, paint);
+    for (final direction in joins) {
+      final arm = switch (direction) {
+        FleetHeading.up => const Rect.fromLTRB(.28, 0, .72, .5),
+        FleetHeading.right => const Rect.fromLTRB(.5, .28, 1, .72),
+        FleetHeading.down => const Rect.fromLTRB(.28, .5, .72, 1),
+        FleetHeading.left => const Rect.fromLTRB(0, .28, .5, .72),
+      };
+      canvas.drawRect(arm, paint);
+    }
+    canvas.drawCircle(
+      const Offset(.5, .5),
+      .048,
+      Paint()..color = light.withValues(alpha: .48),
+    );
     canvas.restore();
   }
 

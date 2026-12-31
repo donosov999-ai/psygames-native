@@ -1,5 +1,46 @@
 // These authored modes use the language selected in the interface, including
 // Turkish beta. Other modules still resolve the language of their own data.
+// The World word modes select these labels from enums or a toggle. The
+// embedded-dictionary builder also reads ...Keys declarations, so those
+// dynamic strings survive a regenerated bundle.
+const worldWordDisplayKeys = <String>[
+  'boggleWordTitle',
+  'diagramlessCrosswordRules',
+  'diagramlessCrosswordTitle',
+  'doubleCrosswordRules',
+  'doubleCrosswordTitle',
+  'fragmentCrosswordRules',
+  'fragmentCrosswordTitle',
+  'jumpingCrosswordRules',
+  'jumpingCrosswordTitle',
+  'kropkiCrosswordRules',
+  'kropkiCrosswordTitle',
+  'kropkiDarkDot',
+  'kropkiLightDot',
+  'kropkiPairLoop',
+  'kropkiPairWords',
+  'letterCocktailTitle',
+  'letterWalkRules',
+  'restoreWordSearchLessonEnd',
+  'restoreWordSearchRules',
+  'restoreWordSearchTitle',
+  'scrabbleCrosswordRules',
+  'scrabbleCrosswordTitle',
+  'scrabbleSnakesRules',
+  'scrabbleSnakesTitle',
+  'skipWordSearchLessonEnd',
+  'skipWordSearchRules',
+  'skipWordSearchTitle',
+  'tangledWordsRules',
+  'tangledWordsTitle',
+  'wordCrosswordAcross',
+  'wordCrosswordDown',
+  'wordLabyrinthRules',
+  'wordLabyrinthTitle',
+  'xCrosswordRules',
+  'xCrosswordTitle',
+];
+
 const wordPuzzleLanguages = {
   'ru',
   'en',

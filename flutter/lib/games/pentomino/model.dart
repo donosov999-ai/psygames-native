@@ -1,6 +1,9 @@
 import 'dart:math';
 
+import 'contact_packing.dart';
 import 'letter_tiles.dart';
+import 'sight_packing.dart';
+import 'shape_filler.dart';
 
 typedef Cell = Point<int>;
 typedef Piece = List<Cell>;
@@ -38,6 +41,9 @@ class PlacementPuzzle {
     this.antiDiagonalTargets = const [],
     this.halfDistances = const [],
     this.blocked = const [],
+    this.contact,
+    this.sight,
+    this.encloseMarkedCells = false,
   });
 
   final int width;
@@ -54,13 +60,16 @@ class PlacementPuzzle {
   final List<int> antiDiagonalTargets;
   final List<List<int>> halfDistances;
   final List<Cell> blocked;
+  final ContactPuzzle? contact;
+  final SightPuzzle? sight;
+  final bool encloseMarkedCells;
 
   bool get split => halfDistances.isNotEmpty;
   int get divider => width ~/ 2;
 
   bool get hex => goal == PlacementGoal.rhombi;
 
-  bool get canMirror => switch (goal) {
+  bool get canMirror => contact != null || sight != null || switch (goal) {
     PlacementGoal.maximal ||
     PlacementGoal.sieve ||
     PlacementGoal.snake ||
@@ -291,10 +300,12 @@ class PlacementBoard {
         )) {
       return null;
     }
-    return PlacementBoard(
-      puzzle,
-      Map.unmodifiable({...placed, piece: Set.unmodifiable(cells)}),
-    );
+    final next = {...placed, piece: Set<Cell>.unmodifiable(cells)};
+    if (puzzle.contact?.accepts(next) == false ||
+        puzzle.sight?.accepts(next) == false) {
+      return null;
+    }
+    return PlacementBoard(puzzle, Map.unmodifiable(next));
   }
 
   bool get anyFits {
@@ -390,6 +401,16 @@ class PlacementBoard {
 
   bool get solved {
     if (placed.isEmpty) return false;
+    if (puzzle.contact case final contact?) {
+      return allPlaced && contact.accepts(placed, complete: true);
+    }
+    if (puzzle.sight case final sight?) {
+      return allPlaced && sight.accepts(placed, complete: true);
+    }
+    if (puzzle.encloseMarkedCells) {
+      return allPlaced &&
+          enclosesExactly(puzzle.width, puzzle.height, occupied, puzzle.blocked.toSet());
+    }
     return switch (puzzle.goal) {
       PlacementGoal.alphabet => false,
       PlacementGoal.halves =>
