@@ -1,8 +1,56 @@
 import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 
+class _AllNonTargets implements Random {
+  @override
+  bool nextBool() => true;
+  @override
+  double nextDouble() => 0.99;
+  @override
+  int nextInt(int max) => max - 1;
+}
+
 void main() {
+  test('even the most one-sided grid offers both responses before scoring', () {
+    for (final mode in TargetsMode.values) {
+      final game = TargetsGame(startLevel: 30, mode: mode, rnd: _AllNonTargets());
+      for (var i = 0; i < roundsPerLevel; i++) {
+        expect(game.nextRound(), isTrue);
+        if (game.current!.isTarget) {
+          game.tap();
+        } else {
+          game.timeout();
+        }
+        game.advance();
+      }
+      expect(game.shownTargets, 1);
+      expect(game.shownNonTargets, 9);
+      expect(game.passed, isTrue);
+    }
+  });
+
+  test('grid does not pass on indiscriminate taps with spare lives', () {
+    final blind = TargetsGame(startLevel: 30, rnd: Random(4));
+    final careful = TargetsGame(startLevel: 30, rnd: Random(4));
+    for (var i = 0; i < roundsPerLevel; i++) {
+      for (final game in [blind, careful]) {
+        expect(game.nextRound(), isTrue);
+        if (identical(game, blind) || game.current!.isTarget) {
+          game.tap();
+        } else {
+          game.timeout();
+        }
+        game.advance();
+      }
+    }
+    expect(blind.lives, greaterThan(0));
+    expect(blind.over, isTrue);
+    expect(blind.passed, isFalse);
+    expect(careful.passed, isTrue);
+  });
+
   test('лестница до 9×9 и расширенная палитра', () {
     expect(targetGridColors.toSet().length, 12);
     expect(targetGridColors.length * targetGridSymbolCount, greaterThanOrEqualTo(81));
