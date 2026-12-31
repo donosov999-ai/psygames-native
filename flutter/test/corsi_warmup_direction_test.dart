@@ -120,4 +120,22 @@ void main() {
       },
     );
   }
+
+  // Просьба Дениса 26.12.2026: в зарядке — таблица 3×3, а не россыпь блоков.
+  for (final (name, preset, layout) in [
+    ('зарядка — таблица', {'wu': '1', 'progress': '1', 'startLen': '3'}, CorsiLayout.grid),
+    ('шаг «Оценки» — россыпь, с ней сняты нормы', {'wu': '1', 'diff': 'medium', 'mode': 'forward'}, CorsiLayout.classic),
+  ]) {
+    testWidgets(name, (tester) async {
+      SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48'});
+      final state = await SharedState.open();
+      await tester.runAsync(() => L.load('ru'));
+      GamePreset.set(preset);
+      await tester.pumpWidget(MaterialApp(home: CorsiScreen(state: state)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout, layout);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 }
