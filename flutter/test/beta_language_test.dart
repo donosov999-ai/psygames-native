@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/faces_names/screen.dart';
 import 'package:psygames_flutter/games/fillwords/core/strings.dart';
@@ -58,8 +59,10 @@ void main() {
         expect(L.ui, code);
         expect(L.locale, 'en');
         expect(L.t('settings'), beta['settings']);
-        final gap = en.keys.firstWhere((k) => !beta.containsKey(k));
-        expect(L.t(gap), en[gap]);
+        // У языка, чей словарь уже полон, пропусков нет — проверять нечего.
+        for (final gap in en.keys.where((k) => !beta.containsKey(k)).take(1)) {
+          expect(L.t(gap), en[gap]);
+        }
       });
 
       test('собственные словари игр: короткое переведено, предупреждения о здоровье — все', () {
@@ -143,6 +146,8 @@ void main() {
 
       testWidgets('«Лица и имена» и «Дворец памяти» показывают кнопку «Начать» на языке беты', (t) async {
         addTearDown(() => L.load('en'));
+        // Файл, прочитанный предыдущей пробой, живёт в её времени и здесь бы не дождался.
+        rootBundle.clear();
         await L.load(code);
         SharedPreferences.setMockInitialValues({'language': code});
         final state = await SharedState.open();
@@ -161,7 +166,7 @@ void main() {
 
       test('в меню языка стоит пометка (Beta)', () async {
         final names = await LangNames.load();
-        expect(names.menu.last, code);
+        expect(names.menu.sublist(names.menu.length - L.beta.length), L.beta.keys);
         expect(names.name(code), '${L.beta[code]} (Beta)');
         expect(names.menu.where((c) => names.name(c).contains('Beta')), L.beta.keys);
       });
@@ -189,6 +194,35 @@ void main() {
       });
     });
   }
+
+  test('китайский: письмо важнее места, место важнее ничего', () {
+    for (final tag in ['zh-Hant', 'zh-Hant-TW', 'zh-TW', 'zh_HK', 'zh-MO', 'zh-Hant-CN']) {
+      expect(L.resolveUi(tag), 'zh-Hant', reason: tag);
+    }
+    for (final tag in ['zh', 'zh-CN', 'zh-Hans-CN', 'zh-Hans-HK', 'zh_SG']) {
+      expect(L.resolveUi(tag), 'zh', reason: tag);
+    }
+  });
+
+  test('слова: свои наборы только у турецкого, остальные беты играют английскими', () async {
+    for (final code in [...L.locales, ...L.beta.keys]) {
+      SharedPreferences.setMockInitialValues({'language': code});
+      final state = await SharedState.open();
+      expect(state.wordLanguage, L.beta.containsKey(code) && code != 'tr' ? 'en' : code);
+    }
+  });
+
+  test('телефон на традиционном китайском без выбора языка: странице уходит английский, а не упрощённый', () async {
+    final was = SharedState.systemLanguage;
+    addTearDown(() => SharedState.systemLanguage = was);
+    SharedState.systemLanguage = () => 'zh-Hant-TW';
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    expect(state.uiLanguage, 'zh-Hant');
+    expect(state.bootstrapJs(), contains('"language":"en"'));
+    expect(state.bootstrapJs(), contains('window.__psyCaptionLang = "zh-Hant";'));
+    expect(state.get('language'), isNull);
+  });
 
   test('бета-язык не числится готовым', () {
     expect(L.beta.keys.toSet().intersection(L.locales.toSet()), isEmpty);

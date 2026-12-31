@@ -70,10 +70,15 @@ void main() {
       'ja',
       'ko',
       'ar',
-      'tr',
+      ...L.beta.keys,
     ]) {
-      final words =
-          jsonDecode(File('assets/l10n/$lang.json').readAsStringSync()) as Map;
+      Map read(String code) =>
+          jsonDecode(File('assets/l10n/$code.json').readAsStringSync()) as Map;
+      // У беты длинное описание может быть английским — но не служебным именем.
+      final words = {
+        if (L.beta.containsKey(lang)) ...read('en'),
+        ...read(lang),
+      };
       expect(
         keys.where((k) => (words[k] as String? ?? '').isEmpty),
         isEmpty,

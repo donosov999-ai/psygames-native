@@ -30,7 +30,7 @@ class WordLinksScreen extends StatefulWidget {
 class _WordLinksScreenState extends State<WordLinksScreen> {
   late final _haptics = AppHaptics(widget.state);
   late final bool _personal;
-  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
+  late final _language = wordPuzzleLocale(widget.state.wordLanguage);
   late final AuthoredAnagramBank _bank;
   late final LevelLadder ladder = LevelLadder(
     gameId: wordPuzzleProgressId('anagrams_links', _language),

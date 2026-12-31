@@ -199,7 +199,7 @@ class WordFillScreen extends StatefulWidget {
 }
 
 class _WordFillState extends State<WordFillScreen> {
-  late final _locale = widget.state.uiLanguage;
+  late final _locale = widget.state.wordLanguage;
   late final _bank = widget.mode._bank(_locale);
   late final _id = widget.mode.progressId(_locale);
   late final _ladder = LevelLadder(

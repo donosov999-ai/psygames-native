@@ -17,7 +17,7 @@ import 'support/diogen_words_answers.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  for (final language in [...L.locales, ...L.beta.keys]) {
+  for (final language in [...L.locales, ...L.betaWords]) {
     test('all $language word connections boards have a unique key', () async {
       final boards = await loadWordConnections(language);
       expect(boards, hasLength(20));
@@ -150,7 +150,7 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    for (final language in [...L.locales, ...L.beta.keys]) {
+    for (final language in [...L.locales, ...L.betaWords]) {
       if (language == 'en' || language == 'tr') continue;
       await selectLanguage(language);
       await openBoard();

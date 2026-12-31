@@ -24,7 +24,7 @@ class OddWordScreen extends StatefulWidget {
 
 class _OddWordState extends State<OddWordScreen> {
   late final _haptics = AppHaptics(widget.state);
-  late final _language = wordPuzzleLocale(widget.state.uiLanguage);
+  late final _language = wordPuzzleLocale(widget.state.wordLanguage);
   late final ladder = LevelLadder(
     gameId: wordPuzzleProgressId('semantic_sort_odd_word_visual', _language),
     store: SharedLevelStore(widget.state),

@@ -93,8 +93,8 @@ class WordSearchScreen extends StatefulWidget {
 }
 
 class _WordSearchState extends State<WordSearchScreen> {
-  late final _bank = widget.mode.bank(widget.state.uiLanguage);
-  late final _id = widget.mode.progressId(widget.state.uiLanguage);
+  late final _bank = widget.mode.bank(widget.state.wordLanguage);
+  late final _id = widget.mode.progressId(widget.state.wordLanguage);
   late final _ladder = LevelLadder(
     gameId: _id,
     store: SharedLevelStore(widget.state),

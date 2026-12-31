@@ -288,10 +288,13 @@ class SharedState extends ChangeNotifier {
   /// Язык подписей — тот, что человек выбрал; без выбора — язык телефона.
   String get uiLanguage => L.resolveUi(_prefs.getString('language') ?? systemLanguage());
 
+  /// Язык словесных игр: у беты со своими наборами слов — её язык, у остальных — язык данных.
+  String get wordLanguage => L.betaWords.contains(uiLanguage) ? uiLanguage : language;
+
   /// Язык устройства. Меняют ТОЛЬКО пробы: ветку «язык не выбран» надо проверять на
   /// любом языке, а не только на том, что выставлен у машины.
   @visibleForTesting
-  static String Function() systemLanguage = () => PlatformDispatcher.instance.locale.languageCode;
+  static String Function() systemLanguage = () => PlatformDispatcher.instance.locale.toLanguageTag();
 
 
   /// 🔴 КАЖДАЯ ЗАПИСЬ В ОБЩУЮ ПАМЯТЬ — своя или страницы — двигает этот номер. Его слушают экраны,
@@ -386,7 +389,7 @@ class SharedState extends ChangeNotifier {
   String bootstrapJs() {
     // Веб-страницы языка в бете не знают и взяли бы язык телефона — им отдаём язык данных.
     final snap = snapshot();
-    if (L.beta.containsKey(snap['language'])) snap['language'] = language;
+    if (L.beta.containsKey(uiLanguage)) snap['language'] = language;
     final data = jsonEncode(snap);
     // Подписи экранов, чьи тексты считает страница («Тренировка»), — на языке беты.
     final caption = jsonEncode(uiLanguage);

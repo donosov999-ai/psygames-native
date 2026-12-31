@@ -45,8 +45,8 @@ class CommonLettersScreen extends StatefulWidget {
 }
 
 class _CommonLettersState extends State<CommonLettersScreen> {
-  late final _bank = commonLettersBanks[widget.state.uiLanguage];
-  late final _id = _progressId(widget.state.uiLanguage);
+  late final _bank = commonLettersBanks[widget.state.wordLanguage];
+  late final _id = _progressId(widget.state.wordLanguage);
   late final _ladder = LevelLadder(
     gameId: _id,
     store: SharedLevelStore(widget.state),

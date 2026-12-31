@@ -47,8 +47,8 @@ class AlphabetLinkScreen extends StatefulWidget {
 }
 
 class _AlphabetLinkState extends State<AlphabetLinkScreen> {
-  late final _bank = alphabetLinkBanks[widget.state.uiLanguage];
-  late final _id = _boardId(widget.state.uiLanguage);
+  late final _bank = alphabetLinkBanks[widget.state.wordLanguage];
+  late final _id = _boardId(widget.state.wordLanguage);
   late final _ladder = LevelLadder(
     gameId: _id,
     store: SharedLevelStore(widget.state),
