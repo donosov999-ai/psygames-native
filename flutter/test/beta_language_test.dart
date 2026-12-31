@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/faces_names/screen.dart';
 import 'package:psygames_flutter/games/fillwords/core/strings.dart';
@@ -145,6 +146,8 @@ void main() {
 
       testWidgets('«Лица и имена» и «Дворец памяти» показывают кнопку «Начать» на языке беты', (t) async {
         addTearDown(() => L.load('en'));
+        // Файл, прочитанный предыдущей пробой, живёт в её времени и здесь бы не дождался.
+        rootBundle.clear();
         await L.load(code);
         SharedPreferences.setMockInitialValues({'language': code});
         final state = await SharedState.open();
