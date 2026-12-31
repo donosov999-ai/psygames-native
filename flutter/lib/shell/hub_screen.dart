@@ -330,6 +330,7 @@ const Map<String, IconData> hubIcons = {
   'headset': Icons.headset_outlined,
   'hexagon': Icons.hexagon_outlined,
   'home': Icons.home_outlined,
+  'infinite': Icons.all_inclusive,
   'keypad': Icons.dialpad,
   'layers': Icons.layers_outlined,
   'leaf': Icons.eco_outlined,
@@ -344,6 +345,7 @@ const Map<String, IconData> hubIcons = {
   'musical-notes': Icons.queue_music_outlined,
   'navigate': Icons.navigation_outlined,
   'numeric': Icons.pin_outlined,
+  'options': Icons.tune,
   'paw': Icons.pets_outlined,
   // «Косынка» — веер карт.
   'copy-outline': Icons.style_outlined,
@@ -351,6 +353,7 @@ const Map<String, IconData> hubIcons = {
   'pizza': Icons.local_pizza_outlined,
   'planet': Icons.public,
   'polygon': Icons.polyline_outlined,
+  'pulse': Icons.show_chart,
   'remove-circle': Icons.remove_circle_outline,
   'repeat': Icons.repeat,
   'robot': Icons.smart_toy_outlined,
@@ -363,6 +366,7 @@ const Map<String, IconData> hubIcons = {
   // Черепа в Material нет — «Нежить» Тэтхэма про опасные клетки.
   'skull': Icons.dangerous_outlined,
   'square-outline': Icons.crop_square,
+  'star': Icons.star_outline,
   'swap-horizontal': Icons.swap_horiz,
   'swap-vertical': Icons.swap_vert,
   'sync': Icons.sync,

@@ -93,6 +93,9 @@ void main() {
       final to = centre(t, s, cell);
       for (var k = 1; k <= 4; k++) {
         await touch.moveTo(Offset.lerp(from, to, k / 4)!);
+        // Живой палец двигается дольше кадра: без него проба не видела, что
+        // «Отменить» остаётся неактивной после рисования.
+        await t.pump(const Duration(milliseconds: 16));
       }
     }
     await touch.up();

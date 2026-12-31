@@ -1161,7 +1161,8 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
     _before = null;
     _drawing = null;
     if (before == null || before.$1.same(_play)) return;
-    _history.add(before);
+    // Перерисовка нужна кнопке «Отменить»: сам штрих уже на экране.
+    setState(() => _history.add(before));
     await _settle();
   }
 

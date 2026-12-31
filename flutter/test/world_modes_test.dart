@@ -14,9 +14,18 @@ import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
 import 'package:psygames_flutter/games/world_loops/trails.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 
 /// Правила чемпионатных режимов без экрана: ответ принят, всё остальное — нет.
 void main() {
+  test('значок каждого режима известен хабу, а не заменён общим', () {
+    final lost = [
+      for (final mode in worldModes)
+        if (!hubIcons.containsKey(worldIcon(mode))) mode.slug,
+    ];
+    expect(lost, isEmpty);
+  });
+
   test('номера ведомости, адреса и сохранения не повторяются', () {
     for (final of in <String Function(WorldMode)>[
       (m) => m.ww,
