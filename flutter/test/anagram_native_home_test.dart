@@ -170,6 +170,7 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
                 '/games/anagrams?mode=links',
                 '/games/anagrams?mode=linked-grid',
                 '/games/anagrams?mode=honeycomb',
+                '/games/anagrams?mode=hexa',
               ]),
             );
             expect(
@@ -181,6 +182,7 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
                 'anagrams_links_ru',
                 'anagrams_linked_grid_ru',
                 'anagrams_honeycomb_ru',
+                'anagrams_hexa_words_ru',
               ]),
             );
             expect(

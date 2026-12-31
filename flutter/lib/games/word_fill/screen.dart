@@ -402,7 +402,7 @@ class _WordFillState extends State<WordFillScreen> {
                       ),
                     IconButton(
                       onPressed: playable ? () => _enter(null) : null,
-                      tooltip: L.t('btn_undo'),
+                      tooltip: L.t('a11yErase'),
                       icon: const Icon(Icons.backspace_outlined),
                     ),
                   ],

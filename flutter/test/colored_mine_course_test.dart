@@ -142,6 +142,9 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      // Игра открывается своим входом: там образец уровня, а черновик ждёт за «Начать».
+      await t.tap(find.byKey(const Key('game-start')).hitTestable());
+      await t.pumpAndSettle();
       expect(
         t.widget<ColoredMineBoard>(find.byType(ColoredMineBoard)).values,
         legacy,

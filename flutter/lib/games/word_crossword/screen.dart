@@ -477,7 +477,7 @@ class _WordCrosswordState extends State<WordCrosswordScreen> {
                       ),
                     if (!_shadeTool && placement != null)
                       IconButton(
-                        tooltip: L.t('btn_undo'),
+                        tooltip: L.t('a11yErase'),
                         onPressed: enabled ? () => _change(null) : null,
                         icon: const Icon(Icons.backspace_outlined),
                       ),

@@ -394,7 +394,7 @@ class _WordSearchState extends State<WordSearchScreen> {
                       if (_filled.containsKey(_editing))
                         IconButton(
                           key: const Key('word-search-erase-letter'),
-                          tooltip: L.t('btn_undo'),
+                          tooltip: L.t('a11yErase'),
                           onPressed: _busy ? null : () => _fill(null),
                           icon: const Icon(Icons.backspace_outlined),
                         ),

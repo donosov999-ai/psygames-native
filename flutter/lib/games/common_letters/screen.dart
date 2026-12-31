@@ -258,7 +258,7 @@ class _CommonLettersState extends State<CommonLettersScreen> {
                       ),
                     if (_entries.containsKey(_selected))
                       IconButton(
-                        tooltip: L.t('btn_undo'),
+                        tooltip: L.t('a11yErase'),
                         onPressed: playable ? () => _place(null) : null,
                         icon: const Icon(Icons.backspace_outlined),
                       ),
