@@ -228,6 +228,9 @@ void main() {
       final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
       expect(field.left, greaterThanOrEqualTo(0));
       final screen = t.getSize(find.byType(MaterialApp));
+      if (_size.isNotEmpty) {
+        expect('${screen.width.round()}x${screen.height.round()}', _size);
+      }
       expect(field.right, lessThanOrEqualTo(screen.width));
       expect(field.bottom, lessThanOrEqualTo(screen.height));
       // Клетка по стороне: у треугольников столбцов вдвое больше, чем сторон.
