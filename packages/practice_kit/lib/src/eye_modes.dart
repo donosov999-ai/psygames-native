@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'practices.dart';
+
 double _ease(double p) => p * p * (3 - 2 * p);
 
 /// Five smoothly joined motions, each starting/ending at rest in the centre.
@@ -120,7 +122,7 @@ class _EyeModesState extends State<EyeModes> {
   int hits = 0, misses = 0;
   int? lastWindow, lastTap;
   String feedback = '';
-  String tr(String ru, String en) => widget.locale == 'ru' ? ru : en;
+  String tr(String ru, String en) => builtInText(widget.locale, ru, en);
 
   @override
   void didUpdateWidget(covariant EyeModes oldWidget) {

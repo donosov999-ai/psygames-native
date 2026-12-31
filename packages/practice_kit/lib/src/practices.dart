@@ -12,6 +12,17 @@ import 'dart:math' as math;
 typedef Json = Map<String, dynamic>;
 List<Json> objects(dynamic value) => (value as List).cast<Json>();
 String localText(dynamic value, String locale) => value[locale] ?? value['en'];
+
+/// Перевод подписей, которые живут в самом пакете (их нет в каталоге практик).
+/// Пакет знает русский и английский; приложение с другими языками ставит сюда
+/// свой словарь. Не задан — на прочих языках остаётся английский, как раньше.
+String Function(String locale, String ru, String en)? practiceTextTranslator;
+
+String builtInText(String locale, String ru, String en) => locale == 'ru'
+    ? ru
+    : locale == 'en'
+    ? en
+    : practiceTextTranslator?.call(locale, ru, en) ?? en;
 bool safeInt(dynamic n) => n is int && n >= 0 && n <= 9007199254740991;
 
 class PlanFailure implements Exception {
@@ -375,13 +386,17 @@ class Practices {
             );
             cue['coordination'] = 'gentle';
             if (!abdomen) {
-              cue['cue'] = r['locale'] == 'ru'
-                  ? (squeeze
-                        ? 'Мягко сократите и приподнимите тазовое дно вместе с низом живота. Продолжайте дышать, не тужьтесь.'
-                        : 'Полностью расслабьте тазовое дно и живот. Дышите свободно.')
-                  : (squeeze
-                        ? 'Gently squeeze and lift the pelvic floor with the lower abdomen. Keep breathing; do not bear down.'
-                        : 'Fully relax the pelvic floor and abdomen. Breathe freely.');
+              cue['cue'] = squeeze
+                  ? builtInText(
+                      r['locale'],
+                      'Мягко сократите и приподнимите тазовое дно вместе с низом живота. Продолжайте дышать, не тужьтесь.',
+                      'Gently squeeze and lift the pelvic floor with the lower abdomen. Keep breathing; do not bear down.',
+                    )
+                  : builtInText(
+                      r['locale'],
+                      'Полностью расслабьте тазовое дно и живот. Дышите свободно.',
+                      'Fully relax the pelvic floor and abdomen. Breathe freely.',
+                    );
             }
             return cue;
           }).toList();

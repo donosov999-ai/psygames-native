@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import 'practices.dart';
 import 'practice_haptics.dart';
 
@@ -96,20 +98,20 @@ class MuscleBodyVisual extends StatelessWidget {
       0.0,
       1.0,
     );
-    final ru = locale == 'ru';
+    String tr(String ru, String en) => builtInText(locale, ru, en);
     final name = kind == 'abdomen'
-        ? (ru ? 'Живот' : 'Abdomen')
-        : (ru ? 'Тазовое дно' : 'Pelvic floor');
+        ? tr('Живот', 'Abdomen')
+        : tr('Тазовое дно', 'Pelvic floor');
     final phase =
         tension &&
             progress >= 1 / 3 &&
             (kind == 'kegel' || cue['coordination'] == 'gentle')
-        ? (ru ? 'Мягко удерживать' : 'Hold gently')
+        ? tr('Мягко удерживать', 'Hold gently')
         : tension
         ? kind == 'abdomen'
               ? '${cue['title']}'
-              : (ru ? 'Сократить и приподнять' : 'Squeeze and lift')
-        : (ru ? 'Полностью расслабить' : 'Fully relax');
+              : tr('Сократить и приподнять', 'Squeeze and lift')
+        : tr('Полностью расслабить', 'Fully relax');
     return Positioned(
       left: 0,
       right: 0,
@@ -144,9 +146,8 @@ class MuscleBodyVisual extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurface),
               ),
             ),
           ],
