@@ -4895,7 +4895,7 @@ const t: Record<string, string> = {
   "catsWhyRow": "この行に残るマスは1つだけ",
   "catsWhyColumn": "この列に残るマスは1つだけ",
   "catsWhyTrial": "確定する手がない — ここから試行",
-  "sudokuPilotOn": "生成レベル（試験版）",
+  "sudokuPilotOn": "生成レベル",
   "sudokuPilotOff": "レベルの階段に戻る",
   "sudokuLadderComplete": "レベルの階段をすべてクリアしました！次は、あなたのレベルに合わせて生成されたパズルです。",
   "sudokuRepeatSame": "同じ難しさでもう一度",

@@ -4532,7 +4532,7 @@
 "sudokuPencilMode":"Пометки",
 "sudokuPickBoard":"Выбери игру",
 "sudokuPilotOff":"Вернуться к лестнице уровней",
-"sudokuPilotOn":"Уровни от генератора (пилот)",
+"sudokuPilotOn":"Уровни от генератора",
 "sudokuPolyominoSize":"Размер островка — {n}. Внутри одна чётность, по краям другая.",
 "sudokuPracticeBadge":"Учебная",
 "sudokuPracticeExample":"Отдельный учебный пример",

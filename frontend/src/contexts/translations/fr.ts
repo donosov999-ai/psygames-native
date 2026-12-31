@@ -4896,7 +4896,7 @@ const t: Record<string, string> = {
   "catsWhyRow": "Il ne reste qu’une case dans cette ligne",
   "catsWhyColumn": "Il ne reste qu’une case dans cette colonne",
   "catsWhyTrial": "Aucun coup forcé — à partir d’ici, on essaie",
-  "sudokuPilotOn": "Niveaux générés (pilote)",
+  "sudokuPilotOn": "Niveaux générés",
   "sudokuPilotOff": "Revenir à l’échelle des niveaux",
   "sudokuLadderComplete": "Vous avez terminé toute l’échelle des niveaux ! Ensuite : des grilles générées à votre niveau.",
   "sudokuRepeatSame": "Encore, même difficulté",

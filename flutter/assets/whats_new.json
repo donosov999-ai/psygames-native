@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.75.21",
+   "date": "2026-12-31",
+   "en": [
+    "More than 400 new puzzles and modes. The Sudoku section has six new families: “Sudoku with a twist”, shading, digits, loops and paths, rooms and more. There are 65 new modes in Space.",
+    "Synapse the cat is redrawn: feed, wash, pet and play with him, choose a coat colour. He now greets you in the victory window too.",
+    "New languages: Traditional Chinese, Vietnamese, Indonesian, Polish and Thai. Turkish now has all rules and lessons.",
+    "The counter at the top of a game is shown in full, for example 0/12. English phrases left over in ten languages are now translated."
+   ],
+   "ru": [
+    "Больше 400 новых головоломок и режимов. В «Судоку» шесть новых семей: «Судоку с условиями», закраска, числа, петли и пути, комнаты и другие. В «Пространстве» 65 новых режимов.",
+    "Синапс нарисован заново: его можно кормить, мыть, гладить, играть с ним и выбирать цвет шерсти. Теперь он встречает и в окне победы.",
+    "Новые языки: традиционный китайский, вьетнамский, индонезийский, польский и тайский. На турецкий переведены все правила и уроки.",
+    "Счётчик вверху игры виден целиком, например 0/12. В десяти языках переведены фразы, которые оставались на английском."
+   ]
+  },
+  {
    "version": "2.75.20",
    "date": "2026-12-29",
    "en": [
@@ -39,13 +55,13 @@
     "New: 3D Runners. 122 familiar exercises on a 3D road: pick the answer and drive through its gate. Look for the 3D Runners card inside the sections.",
     "Every run is a level with stars. Finish one and go straight to the next, or choose any level by number.",
     "The announcer’s voice is now about half as loud.",
-    "Turkish is available in beta."
+    "Turkish is available."
    ],
    "ru": [
     "Новое: 3D-забеги. 122 знакомых упражнения на 3D-дороге: выбирай ответ и проезжай через арку. Карточка «3D-забеги» есть внутри разделов.",
     "Каждый забег — уровень со звёздами. Прошёл один — сразу следующий, или выбери любой по номеру.",
     "Голос диктора стал примерно вдвое тише.",
-    "Появился турецкий язык (бета)."
+    "Появился турецкий язык."
    ]
   },
   {
@@ -157,10 +173,10 @@
    "date": "2026-12-21",
    "archiveOnly": true,
    "en": [
-    "In the iOS test, tap a new reply from the team to open it in Dialog. Switching profiles on this installation keeps the same conversation."
+    "On iOS, tap a new reply from the team to open it in Dialog. Switching profiles on this installation keeps the same conversation."
    ],
    "ru": [
-    "В тестовой версии для iOS новый ответ команды открывается прямо в «Диалоге». На этом устройстве переписка сохраняется при смене профиля."
+    "На iOS новый ответ команды открывается прямо в «Диалоге». На этом устройстве переписка сохраняется при смене профиля."
    ]
   },
   {
@@ -1069,13 +1085,13 @@
    "en": [
     "New look “Aurora” to try: Settings → Interface template. Game sections in the Games tab and on Home get new illustrated tiles, and Home opens with a Workout card featuring Synapse. The classic look stays the default",
     "Profiles: “50+ Prevention” is now “50+ Active Mind”; profile descriptions no longer promise health effects, and Standard lists its real 12 trainers",
-    "Cloud backup: no more “test pilot” labels; after a restore, simply close and reopen the app",
+    "Cloud backup: unneeded labels are gone; after a restore, simply close and reopen the app",
     "Android: works on devices with 16 KB memory pages"
    ],
    "ru": [
     "Новое оформление «Аврора» — можно попробовать: Настройки → Шаблон интерфейса. Разделы во вкладке «Игры» и на главной — новые иллюстрированные плитки, а главная открывается карточкой зарядки с Синапсом. Привычный вид остаётся по умолчанию",
     "Профили: «50+ профилактика» теперь «50+ Активный ум»; в описаниях профилей нет обещаний для здоровья, а у «Стандарта» указаны его настоящие 12 тренажёров",
-    "Облачное сохранение: без пометок «тестовый пилот»; после восстановления достаточно закрыть и снова открыть приложение",
+    "Облачное сохранение: лишние пометки убраны; после восстановления достаточно закрыть и снова открыть приложение",
     "Android: работает на устройствах со страницами памяти 16 КБ"
    ]
   },

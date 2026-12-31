@@ -4532,7 +4532,7 @@
 "sudokuPencilMode":"メモ",
 "sudokuPickBoard":"ゲームを選ぶ",
 "sudokuPilotOff":"レベルの階段に戻る",
-"sudokuPilotOn":"生成レベル（試験版）",
+"sudokuPilotOn":"生成レベル",
 "sudokuPolyominoSize":"島の大きさ：{n}。中は同じ偶奇、境目の外は逆の偶奇です。",
 "sudokuPracticeBadge":"練習",
 "sudokuPracticeExample":"別の練習例",

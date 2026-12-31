@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.21] — 2026-12-31
+
+- More than 400 new puzzles and modes. The Sudoku section has six new families: “Sudoku with a twist”, shading, digits, loops and paths, rooms and more. There are 65 new modes in Space.
+- Synapse the cat is redrawn: feed, wash, pet and play with him, choose a coat colour. He now greets you in the victory window too.
+- New languages: Traditional Chinese, Vietnamese, Indonesian, Polish and Thai. Turkish now has all rules and lessons.
+- The counter at the top of a game is shown in full, for example 0/12. English phrases left over in ten languages are now translated.
+
 ## [2.75.20] — 2026-12-29
 
 - New games: Block Puzzles, Falling Blocks, Number Chains, Number Shift, Arrow clearance and FreeCell.
@@ -35,7 +42,7 @@ to a GitHub Release automatically.
 - New: 3D Runners. 122 familiar exercises on a 3D road: pick the answer and drive through its gate. Look for the 3D Runners card inside the sections.
 - Every run is a level with stars. Finish one and go straight to the next, or choose any level by number.
 - The announcer’s voice is now about half as loud.
-- Turkish is available in beta.
+- Turkish is available.
 
 ## [2.75.17] — 2026-12-26
 

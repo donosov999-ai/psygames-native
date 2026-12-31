@@ -4333,7 +4333,7 @@ const t: Record<string, string> = {
   "sudokuPencilMode": "Notlar",
   "sudokuPickBoard": "Oyun seç",
   "sudokuPilotOff": "Seviye merdivenine dön",
-  "sudokuPilotOn": "Üretilen seviyeler (deneme)",
+  "sudokuPilotOn": "Üretilen seviyeler",
   "sudokuPracticeBadge": "Alıştırma",
   "sudokuPracticeExample": "Ayrı alıştırma örneği",
   "sudokuPracticeOnly": "Alıştırma denemesi: seviye ve puan artmaz.",

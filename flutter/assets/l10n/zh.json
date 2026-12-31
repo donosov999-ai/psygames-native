@@ -4532,7 +4532,7 @@
 "sudokuPencilMode":"笔记",
 "sudokuPickBoard":"选择游戏",
 "sudokuPilotOff":"返回关卡阶梯",
-"sudokuPilotOn":"生成的关卡（试点）",
+"sudokuPilotOn":"生成的关卡",
 "sudokuPolyominoSize":"岛的大小：{n}。岛内奇偶相同，边界外相反。",
 "sudokuPracticeBadge":"练习",
 "sudokuPracticeExample":"独立练习示例",
