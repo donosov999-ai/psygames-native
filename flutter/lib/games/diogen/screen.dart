@@ -838,7 +838,7 @@ class _DiogenScreenState extends State<DiogenScreen>
                       ? Column(
                           children: [
                             Text(
-                              '${L.t('worldSummonDigits')} ${puzzle.digitRange}',
+                              '${L.t('digitsLabel')} ${puzzle.digitRange}',
                             ),
                             Expanded(child: example),
                           ],
@@ -943,14 +943,14 @@ class _DiogenScreenState extends State<DiogenScreen>
         spatialLevelHud(_level - 1, _count),
       if (_logic case final SummonPuzzle summon when _ready)
         HudItem(
-          label: L.t('worldSummonDigits'),
+          label: L.t('digitsLabel'),
           value: summon.digitRange,
           widthSample: '9–9',
           priority: HudPriority.essential,
         ),
       if (_logic case final DartsPuzzle darts when _ready) ...[
         HudItem(
-          label: L.t('worldDartsScore'),
+          label: L.t('navigatorJumpSumsScore'),
           value: '${darts.points(_values)}/${darts.target}',
           widthSample: '888/888',
           priority: HudPriority.essential,

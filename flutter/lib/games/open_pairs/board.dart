@@ -118,9 +118,9 @@ class OpenPairsBoard extends StatelessWidget {
 
   String _label(String picture, int index) {
     final names = [
-      L.t('worldOpenPairsEmpty'),
+      L.t('a11yEmpty'),
       L.t('worldOpenPairsDot'),
-      L.t('worldOpenPairsSquare'),
+      L.t('shape_square'),
     ];
     final rows = [
       for (var row = 0; row < puzzle.side; row++)

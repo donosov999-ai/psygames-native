@@ -322,13 +322,13 @@ class _PlanetRingsScreenState extends State<PlanetRingsScreen> {
           AuxAction(
             key: const ValueKey('planet-turn-left'),
             icon: Icons.rotate_left,
-            label: L.t('wwPlanetLeft'),
+            label: L.t('a11yLeft'),
             onPressed: solved ? null : () => _turn(_activeRing, -1),
           ),
           AuxAction(
             key: const ValueKey('planet-turn-right'),
             icon: Icons.rotate_right,
-            label: L.t('wwPlanetRight'),
+            label: L.t('a11yRight'),
             onPressed: solved ? null : () => _turn(_activeRing, 1),
           ),
           AuxAction(

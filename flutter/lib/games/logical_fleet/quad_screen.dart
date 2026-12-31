@@ -222,7 +222,7 @@ class _QuadFleetScreenState extends State<QuadFleetScreen> {
                     children: [
                       ChoiceChip(
                         key: const Key('quad-fleet-all'),
-                        label: Text(L.t('worldQuadFleetAll')),
+                        label: Text(L.t('anagramTheme_all')),
                         selected: _focus == null,
                         onSelected: (_) => setState(() => _focus = null),
                       ),

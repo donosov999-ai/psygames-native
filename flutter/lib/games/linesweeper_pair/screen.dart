@@ -313,7 +313,7 @@ class _LinesweeperPairScreenState extends State<LinesweeperPairScreen> {
         .map((clue) => clue.column + 1)
         .reduce((a, b) => a > b ? a : b);
     return Semantics(
-      label: L.t('worldLinesweeperPairGarland'),
+      label: L.t('kropkiPairGarland'),
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: Column(
@@ -379,7 +379,7 @@ class _LinesweeperPairScreenState extends State<LinesweeperPairScreen> {
           spatialLevelHud(_level - 1, linesweeperPairCourse.length),
           if (!loop)
             HudItem(
-              label: L.t('worldLinesweeperPairMines'),
+              label: L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines'),
               value: '${_draft.mines.length}/${_puzzle.mineCount}',
               widthSample: '88/88',
               priority: HudPriority.essential,
@@ -410,7 +410,7 @@ class _LinesweeperPairScreenState extends State<LinesweeperPairScreen> {
                       children: [
                         ChoiceChip(
                           key: const Key('linesweeper-pair-loop'),
-                          label: Text(L.t('worldLinesweeperPairLoop')),
+                          label: Text(L.t('kropkiPairLoop')),
                           selected: loop,
                           showCheckmark: false,
                           avatar: _draft.closed
@@ -420,7 +420,7 @@ class _LinesweeperPairScreenState extends State<LinesweeperPairScreen> {
                         ),
                         ChoiceChip(
                           key: const Key('linesweeper-pair-mines'),
-                          label: Text(L.t('worldLinesweeperPairMines')),
+                          label: Text(L.t('diogenUiPuzzlesMineVariantsHexMineLoopScreenMines')),
                           selected: !loop,
                           showCheckmark: false,
                           avatar: _minesSolved
@@ -464,7 +464,7 @@ class _LinesweeperPairScreenState extends State<LinesweeperPairScreen> {
                     AuxAction(
                       key: const Key('linesweeper-pair-place'),
                       icon: Icons.add_location_alt_outlined,
-                      label: L.t('worldLinesweeperPairGarland'),
+                      label: L.t('kropkiPairGarland'),
                       active: _placing,
                       onPressed: () => setState(() {
                         _placing = !_placing;

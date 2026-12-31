@@ -390,7 +390,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
 
   String _title(FleetMode mode) => switch (mode) {
     FleetMode.classic => L.t('classicLabel'),
-    FleetMode.lighthouse => L.t('worldFleetLighthouse'),
+    FleetMode.lighthouse => L.t('figLighthouse'),
     FleetMode.minesweeper => L.t('worldFleetMinesweeper'),
     FleetMode.garland => L.t('worldFleetGarland'),
     FleetMode.shapes => L.t('worldFleetShapes'),

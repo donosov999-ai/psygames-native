@@ -387,7 +387,7 @@ class _FishShipsScreenState extends State<FishShipsScreen> {
 
   String _modeLabel(_Mode mode) => switch (mode) {
     _Mode.assemble => L.t('worldFishShipsAssembly'),
-    _Mode.fleets => L.t('worldFishShipsFleet'),
+    _Mode.fleets => L.t('subFleet'),
     _Mode.lines => L.t('worldFishShipsLines'),
   };
 
@@ -577,10 +577,10 @@ class _FishShipsScreenState extends State<FishShipsScreen> {
                         Icons.arrow_back,
                       ][i],
                       label: [
-                        L.t('worldFishShipsUp'),
-                        L.t('worldFishShipsRight'),
-                        L.t('worldFishShipsDown'),
-                        L.t('worldFishShipsLeft'),
+                        L.t('a11yUp'),
+                        L.t('a11yRight'),
+                        L.t('a11yDown'),
+                        L.t('a11yLeft'),
                       ][i],
                       onPressed: _part == 0 ? null : () => _move(step),
                     ),

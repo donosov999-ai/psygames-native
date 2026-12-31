@@ -357,7 +357,7 @@ class _KropkiWordPairState extends State<KropkiWordPairScreen> {
                           L.t(
                             side == KropkiSide.loop
                                 ? 'kropkiPairLoop'
-                                : 'kropkiPairWords',
+                                : 'anagramCrossword',
                           ),
                         ),
                         selected: _side == side,

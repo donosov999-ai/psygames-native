@@ -18,7 +18,7 @@ const worldWordDisplayKeys = <String>[
   'kropkiDarkDot',
   'kropkiLightDot',
   'kropkiPairLoop',
-  'kropkiPairWords',
+  'anagramCrossword',
   'letterCocktailTitle',
   'letterWalkRules',
   'restoreWordSearchLessonEnd',

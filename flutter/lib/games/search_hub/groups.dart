@@ -161,7 +161,7 @@ final searchModeGroups = [
       HubCard(
         route: '/games/logical-fleet?mode=lighthouse',
         icon: 'radio',
-        nameKey: 'worldFleetLighthouse',
+        nameKey: 'figLighthouse',
         descKey: 'worldFleetLighthouseRule',
         type: null,
         levelKey: 'logical_fleet_WW-047',

@@ -214,7 +214,7 @@
 "/games/logical-fleet?mode=retrograde":{"route":"/games/logical-fleet?mode=retrograde","icon":"boat","nameKey":"worldFleetRetrograde","descKey":"worldFleetRetrogradeRule","levelKey":"logical_fleet_WW-234","type":null},
 "/games/logical-fleet?mode=shapes":{"route":"/games/logical-fleet?mode=shapes","icon":"grid","nameKey":"worldFleetShapes","descKey":"worldFleetShapesRule","levelKey":"logical_fleet_WW-246","type":null},
 "/games/logical-fleet?mode=garland":{"route":"/games/logical-fleet?mode=garland","icon":"git-network","nameKey":"worldFleetGarland","descKey":"worldFleetGarlandRule","levelKey":"logical_fleet_WW-049","type":null},
-"/games/logical-fleet?mode=lighthouse":{"route":"/games/logical-fleet?mode=lighthouse","icon":"radio","nameKey":"worldFleetLighthouse","descKey":"worldFleetLighthouseRule","levelKey":"logical_fleet_WW-047","type":null},
+"/games/logical-fleet?mode=lighthouse":{"route":"/games/logical-fleet?mode=lighthouse","icon":"radio","nameKey":"figLighthouse","descKey":"worldFleetLighthouseRule","levelKey":"logical_fleet_WW-047","type":null},
 "/games/logical-fleet?mode=minesweeper":{"route":"/games/logical-fleet?mode=minesweeper","icon":"scan","nameKey":"worldFleetMinesweeper","descKey":"worldFleetMinesweeperRule","levelKey":"logical_fleet_WW-048","type":null},
 "/games/submarines?duel=bot":{"route":"/games/submarines?duel=bot","icon":"boat","nameKey":"seaDuelBot","descKey":"seaDuelRules","levelKey":"submarines_duel_bot","type":null},
 "/games/submarines?duel=friend":{"route":"/games/submarines?duel=friend","icon":"boat","nameKey":"seaDuelFriend","descKey":"seaDuelRules","levelKey":"submarines_duel_friend","type":null},
