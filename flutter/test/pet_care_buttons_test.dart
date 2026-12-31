@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/pet_gem_console.dart';
 
 /// Четыре главных действия питомца обязаны читаться: одно слово — одна строка, кегль один на все.
@@ -53,7 +54,7 @@ void main() {
     );
   }
 
-  test('словари на месте', () => expect(dicts, hasLength(13)));
+  test('словари на месте', () => expect(dicts, hasLength(L.locales.length + L.beta.length)));
 
   for (final f in dicts) {
     final lang = f.uri.pathSegments.last.split('.').first;
