@@ -53,8 +53,17 @@ void main() {
           'fonts/MaterialIcons-Regular.otf',
         ),
       };
-      final systemFont = File('/System/Library/Fonts/Supplemental/Arial.ttf');
-      if (systemFont.existsSync()) {
+      // Без настоящего шрифта (Linux в CI) буквы — квадраты Ahem, поле уезжает за
+      // край и клетка не нажимается. Там берём Roboto из самого Flutter.
+      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+      final systemFont = [
+        File('/System/Library/Fonts/Supplemental/Arial.ttf'),
+        if (flutterRoot != null)
+          File(
+            '$flutterRoot/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+          ),
+      ].where((file) => file.existsSync()).firstOrNull;
+      if (systemFont != null) {
         final data = systemFont.readAsBytesSync().buffer.asByteData();
         for (final name in [
           'Ahem',

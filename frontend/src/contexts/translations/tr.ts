@@ -4622,6 +4622,7 @@ const t: Record<string, string> = {
   "dictationNeedsKeyboard": "Gerçek bir klavye gerekir: alıştırma dinleme hızını yazma hızıyla karşılaştırır, ekran klavyesinde bu başka bir görev olur.",
   "exitConfirmLost": "Bu oyun kaydedilmeyecek: alan ve buradaki ilerlemen kaybolacak.",
   "exitConfirmSaved": "Oyunun kaydedilecek, dönünce kaldığın yerden devam edersin.",
+  "eyeBreakTitle": "Göz molası",
   "eyeDisclaimer": "Ekrandan kaynaklanan göz yorgunluğunu hafifletir. Görmeyi tedavi etmez ve göz muayenesinin yerini tutmaz.",
   "eyeStereoComfort": "Gözlerini zorlama. Rahatsız olursan ya da şekli göremiyorsan atla. Bu bir göz testi ya da tedavi değildir.",
   "eyeStereoOptional": "İsteğe bağlı görsel bulmaca: seviyelere dahil değildir, göz alıştırması sonuçlarını etkilemez.",
