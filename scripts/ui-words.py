@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-# ui-words VER 2 · 31.12.2026 · общий гейт приложений ODV999 из комплекта TeamOps app-gates; здесь добавлены «(pilot)», «(piloto)» и родня
+# ui-words VER 6 · 31.12.2026 · общий гейт приложений ODV999 из комплекта TeamOps app-gates, без своих правок; локальный путь к правилу убран: репозиторий открытый
 # Не пускает служебные слова (Beta, пилот, тестовый сервер…) в тексты, которые видит человек.
 # Запуск: python3 scripts/ui-words.py [корень] [--ref КОММИТ]. Выход 1, если нашёл.
 # Исключения: scripts/ui-words-allow.txt, строка «кусок пути или текста # причина». Без причины не действует.
 import json, os, re, subprocess, sys
 RX = re.compile(r"""(?<![\w-])(?:beta|bêta|bèta|βeta)(?![\w-])|(?<![а-яё])бет[аыуе](?![а-яё])|бета-верси|베타|ベータ|β版|测试版|測試版|公测|बीटा|เบต้า|تجريبي
-|[(（]\s?(?:pilot[a-zż]*|पायलट|試験版|시범|試點|试点|uji\ coba|ทดลอง)\s?[)）]
-|(?<![а-яё])пилот(?:н[а-яё]+|а|е|у|ом)?(?![а-яё])|\bpilot (?:version|build|test|server|phase)\b|\bin pilot\b
+|(?<![а-яё])пилот(?:н[а-яё]+|а|е|у|ом)?(?![а-яё])|\bpilot\ (?:version|build|test|server|phase)\b|\b(?:for|start|in|join)\ (?:the\ |this\ )?pilot\b|\bOpenRouter\b
 |(?<![а-яё])тестов(?:ая|ый|ое|ые|ой|ую|ого|ому|ым|ых|ыми|ом)(?![а-яё])|\btest[- ](?:server|build|version|mode|copy|access|budget)\b|\bTest(?:version|server|modus)\w*|\bstaging\b|\bMVP\b
-|[(（]\s?(?:тест|test|prueba|teste|prova|परीक्षण|测试|測試|テスト|테스트|اختبار|thử nghiệm|deneme|ทดสอบ|tes)\s?[)）]
-|(?<![а-яё])заглушк[а-яё]+|\blorem ipsum\b|(?-i:\bTODO\b)""", re.I | re.X)
-KEYS = 'beta bêta bèta бет 베타 ベータ β 测试 測試 公测 बीटा परीक्षण เบต้า ทดสอบ تجريبي اختبار пилот pilot тест test staging mvp заглуш lorem todo prueba prova テスト 테스트 thử deneme (tes （tes ( tes पायलट 試験 시범 試點 试点 uji ทดลอง'.split(' ')
+|[(（]\s?(?:тест|test|prueba|teste|prova|परीक्षण|测试|測試|テスト|테스트|اختبار|thử nghiệm|deneme|ทดสอบ|tes|uji\ coba|pilot[a-zż]*|पायलट|試験版|시범|試點|试点|ทดลอง)\s?[)）]
+|^\s*thử\ nghiệm\s*$|bản\ thử\ nghiệm|сборк[а-яё]+\ (?:для\ )?разработ[а-яё]+|\b(?:development|dev|debug)\ (?:build|version)\b
+|(?<![а-яё])заглушк[а-яё]+|\blorem\ ipsum\b|(?-i:\bTODO\b)""", re.I | re.X)
+KEYS = 'पायलट 試験 시범 試點 试点 ทดลอง uji openrouter beta bêta bèta бет 베타 ベータ β 测试 測試 公测 बीटा परीक्षण เบต้า ทดสอบ تجريبي اختبار пилот pilot тест test разработ development dev debug staging mvp заглуш lorem todo prueba prova テスト 테스트 thử deneme (tes （tes ( tes'.split(' ')
 KEYS = [k for k in KEYS if len(k) > 1 or k == 'β']
 def hit(s):  # быстрый отсев до тяжёлого выражения
     l = s.lower()
@@ -18,7 +18,7 @@ def hit(s):  # быстрый отсев до тяжёлого выражени�
 TEXT = re.compile(r"(^|/)(lib|src)/.*\.(dart|tsx?|jsx?|kt|swift)$|(^|/)(l10n|i18n|locales?|translations|lang)/.*\.(json|arb|ts)$|(^|/)assets/.*\.json$|\.arb$|(^|/)[a-z]{2}(-[A-Za-z]+)?\.(json|arb)$|\.lproj/.*\.strings$|res/values[^/]*/strings\.xml$")
 SKIP = re.compile(r"(^|/)(build|node_modules|vendor|\.dart_tool|test|tests|__tests__|integration_test|tool|tools|scripts|docs|design[^/]*|fixtures)/|\.g\.dart$|\.(test|spec)\.[tj]sx?$|dictionar|wordlist|words_|/words/|corpus|anagram|/rings/")
 # Только предупреждение: в согласии и в настройке своего ключа такие слова законны.
-WARN = re.compile(r"\b(?:JSON|OpenRouter|Supabase|backend|endpoint|token)\b|\b[A-Z]-\d{2}\b")
+WARN = re.compile(r"\b(?:JSON|Supabase|backend|endpoint|token)\b|\b[A-Z]-\d{2}\b")
 STR = re.compile(r"'''(.*?)'''|\"\"\"(.*?)\"\"\"|'((?:\\.|[^'\\\n])*)'|\"((?:\\.|[^\"\\\n])*)\"|`((?:\\.|[^`\\])*)`", re.S)
 def human(s):  # похоже на текст для человека, а не на ключ, путь или адрес
     s = s.strip()
@@ -52,8 +52,7 @@ def main():
     if ref: sizes = {l.split('\t', 1)[1]: int(l.split()[3]) for l in git('ls-tree', '-r', '-l', '-z', '--full-tree', ref).split('\0') if l and l.split()[3].isdigit()}
     else: sizes = {f: os.path.getsize(os.path.join(root, f)) for f in files if os.path.exists(os.path.join(root, f))}
     big = [f for f in files if '/assets/' in '/' + f and 'l10n' not in f and sizes.get(f, 0) > 2_000_000]
-    files = [f for f in files if f not in set(big)]
-    if big: print(f"ℹ️ Пропущены данные больше 2 МБ: {len(big)} (например {big[0]})")
+    big = set(big); skipped = []
     if not files: print('⛔ ui-words: не нашёл ни одного файла с текстами, проверка ничего не проверила'); return 2
     allow = []
     p = os.path.join(root, 'scripts/ui-words-allow.txt')
@@ -73,6 +72,7 @@ def main():
             j = out.index(b'\n', i); size = int(out[i:j].split()[-1]); yield f, out[j + 1:j + 1 + size].decode('utf-8', 'replace'); i = j + size + 2
     n = bad = 0; warn = {}
     for f, t in texts():
+        if f in big and not (re.search(r'"en"\s*:', t) and re.search(r'"(?:ru|de|fr)"\s*:', t)): skipped.append(f); continue  # не переводы
         n += 1
         if not hit(t) and not WARN.search(t): continue
         for where, s in strings(f, t):
@@ -84,7 +84,8 @@ def main():
                 bad += 1
                 if isinstance(where, int): where = f"строка {t.count(chr(10), 0, where) + 1}"
                 print(f"⛔ {f} · {where} · «{m[0]}» · {' '.join(s.split())[:110]}")
-    if warn: print(f"⚠️ Технических слов: {sum(map(len, warn.values()))} (JSON, OpenRouter, коды сцен…), выпуск не держат. Проверь глазами: " + ', '.join(sorted(warn, key=lambda f: -len(warn[f]))[:4]))
+    if skipped: print(f"ℹ️ Пропущены данные больше 2 МБ без переводов: {len(skipped)} (например {skipped[0]})")
+    if warn: print(f"⚠️ Технических слов: {sum(map(len, warn.values()))} (JSON, коды сцен…), выпуск не держат. Проверь глазами: " + ', '.join(sorted(warn, key=lambda f: -len(warn[f]))[:4]))
     if bad: print(f'\n⛔ Служебных слов на экране: {bad} (файлов {n}). Убрать. Законное слово — в scripts/ui-words-allow.txt с причиной.'); return 1
     print(f'✅ ui-words: файлов {n}, служебных слов нет'); return 0
 sys.exit(main())
