@@ -4536,7 +4536,7 @@ const t: Record<string, string> = {
   "sudokuPencilMode": "Ghi chú",
   "sudokuPickBoard": "Chọn trò chơi",
   "sudokuPilotOff": "Về thang cấp",
-  "sudokuPilotOn": "Cấp tự tạo (thử nghiệm)",
+  "sudokuPilotOn": "Cấp tự tạo",
   "sudokuPolyominoSize": "Cỡ đảo: {n}. Bên trong cùng tính chẵn lẻ, ở biên thì ngược lại.",
   "sudokuPracticeBadge": "Luyện tập",
   "sudokuPracticeExample": "Ví dụ luyện tập riêng",

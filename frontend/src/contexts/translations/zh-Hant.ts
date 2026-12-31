@@ -4536,7 +4536,7 @@ const t: Record<string, string> = {
   "sudokuPencilMode": "筆記",
   "sudokuPickBoard": "選擇遊戲",
   "sudokuPilotOff": "返回關卡階梯",
-  "sudokuPilotOn": "生成的關卡（試點）",
+  "sudokuPilotOn": "生成的關卡",
   "sudokuPolyominoSize": "島的大小：{n}。島內奇偶相同，邊界外相反。",
   "sudokuPracticeBadge": "練習",
   "sudokuPracticeExample": "獨立練習示例",

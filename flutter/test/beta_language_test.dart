@@ -164,11 +164,11 @@ void main() {
         }
       });
 
-      test('в меню языка стоит пометка (Beta)', () async {
+      test('в меню языка нет пометки (Beta)', () async {
         final names = await LangNames.load();
         expect(names.menu.sublist(names.menu.length - L.beta.length), L.beta.keys);
-        expect(names.name(code), '${L.beta[code]} (Beta)');
-        expect(names.menu.where((c) => names.name(c).contains('Beta')), L.beta.keys);
+        expect(names.name(code), L.beta[code]);
+        expect(names.menu.where((c) => names.name(c).toLowerCase().contains('beta')), isEmpty);
       });
 
       test('телефон на этом языке включает его сам; играм и веб-страницам уходит английский', () async {

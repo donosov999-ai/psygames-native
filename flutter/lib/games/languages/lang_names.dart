@@ -28,9 +28,8 @@ class LangNames {
   /// Языки для меню: готовые в порядке веба, за ними — бета.
   List<String> get menu => [...(languages.isEmpty ? L.locales : languages.keys), ...L.beta.keys];
 
-  /// Название для выбора языка — `l.name` веба; у беты с пометкой.
-  String name(String code) =>
-      L.beta.containsKey(code) ? '${L.beta[code]} (Beta)' : languages[code] ?? code.toUpperCase();
+  /// Самоназвание языка. Пометок «(Beta)» на экране нет (решение Дениса 31.12.2026).
+  String name(String code) => L.beta[code] ?? languages[code] ?? code.toUpperCase();
 
   /// Подпись языка у стимула — `WORD_LANG_LABEL[язык] ?? язык.toUpperCase()`.
   String label(String code) => wordLabels[code] ?? code.toUpperCase();

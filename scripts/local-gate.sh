@@ -66,6 +66,7 @@ has() { grep -qE "$1" "$CHANGED"; }
 # ── 1. Быстрые гейты из CI (секунды) ──────────────────────────────────────────
 step "гейт changelog (feedback-loop)"   .        node scripts/feedback-loop-gate.mjs
 step "карточка обновления (release-notes)" .     node scripts/release-notes-gate.mjs
+step "служебные слова на экране (ui-words)" .     python3 scripts/ui-words.py
 # self-decided: в CI checkout неглубокий и без тегов — гейт там пропускается сам.
 # Локально он находит старый тег и краснеет на чужой истории, поэтому здесь он справочный.
 if node scripts/self-decided-gate.mjs >"$LOG/self-decided.log" 2>&1; then RESULTS+=("✅  тексты названы в выпуске (self-decided)")

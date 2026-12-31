@@ -4532,7 +4532,7 @@
 "sudokuPencilMode":"메모",
 "sudokuPickBoard":"게임 선택",
 "sudokuPilotOff":"레벨 사다리로 돌아가기",
-"sudokuPilotOn":"생성된 레벨 (시범)",
+"sudokuPilotOn":"생성된 레벨",
 "sudokuPolyominoSize":"섬 크기: {n}. 안쪽은 같은 홀짝, 경계 너머는 반대입니다.",
 "sudokuPracticeBadge":"연습",
 "sudokuPracticeExample":"별도의 연습 예제",

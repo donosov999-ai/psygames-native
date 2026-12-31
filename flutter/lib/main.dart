@@ -179,7 +179,7 @@ class PilotHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('PsyGames — пилот Flutter')),
+    appBar: AppBar(title: const Text('PsyGames')),
     body: ListView(
       children: [
         const _Divider('Перенесено на Flutter'),

@@ -4901,7 +4901,7 @@ const t: Record<string, string> = {
   "catsWhyRow": "In dieser Zeile ist nur noch ein Feld frei",
   "catsWhyColumn": "In dieser Spalte ist nur noch ein Feld frei",
   "catsWhyTrial": "Kein erzwungener Zug — ab hier wird probiert",
-  "sudokuPilotOn": "Generierte Level (Pilot)",
+  "sudokuPilotOn": "Generierte Level",
   "sudokuPilotOff": "Zurück zur Level-Leiter",
   "sudokuLadderComplete": "Du hast die ganze Level-Leiter geschafft! Weiter mit generierten Rätseln passend zu deinem Niveau.",
   "sudokuRepeatSame": "Gleiche Schwierigkeit nochmal",

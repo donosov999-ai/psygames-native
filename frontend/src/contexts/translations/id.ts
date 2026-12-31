@@ -4536,7 +4536,7 @@ const t: Record<string, string> = {
   "sudokuPencilMode": "Catatan",
   "sudokuPickBoard": "Pilih permainan",
   "sudokuPilotOff": "Kembali ke tangga level",
-  "sudokuPilotOn": "Level buatan mesin (uji coba)",
+  "sudokuPilotOn": "Level buatan mesin",
   "sudokuPolyominoSize": "Ukuran pulau: {n}. Paritas sama di dalam, paritas berlawanan di tepi.",
   "sudokuPracticeBadge": "Latihan",
   "sudokuPracticeExample": "Contoh latihan terpisah",

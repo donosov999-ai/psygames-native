@@ -4536,7 +4536,7 @@ const t: Record<string, string> = {
   "sudokuPencilMode": "Notatki",
   "sudokuPickBoard": "Wybierz grę",
   "sudokuPilotOff": "Wróć do drabiny poziomów",
-  "sudokuPilotOn": "Poziomy generowane (pilotaż)",
+  "sudokuPilotOn": "Poziomy generowane",
   "sudokuPolyominoSize": "Rozmiar wyspy: {n}. Wewnątrz ta sama parzystość, na granicach przeciwna.",
   "sudokuPracticeBadge": "Ćwicz",
   "sudokuPracticeExample": "Osobny przykład do ćwiczeń",

@@ -1,0 +1,14 @@
+#!/bin/bash
+# psygames-prepush-ui-words · VER 1 · 31.12.2026
+#
+# Служебные слова на экране (Beta, пилот, тестовая версия) не уходят на GitHub.
+# Решение Дениса 31.12.2026 для всех приложений. Проверка читает только тексты
+# для человека и занимает секунды. Законное слово: scripts/ui-words-allow.txt с причиной.
+set -uo pipefail
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+[ -f "$root/scripts/ui-words.py" ] || exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
+if ! python3 "$root/scripts/ui-words.py" "$root"; then
+  echo "🔴 PUSH ОСТАНОВЛЕН: на экране служебные слова, список выше."
+  exit 1
+fi

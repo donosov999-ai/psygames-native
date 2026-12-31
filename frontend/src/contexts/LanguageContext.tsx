@@ -6618,7 +6618,7 @@ const translations: Translations = {
   catsHintLock: { ru: "Распределение кандидатов между группами исключает лишние клетки.", en: "Matching candidate groups rules out the other squares." },
   catsHintNoProof: { ru: "Подсказка пока не нашла доказанный ход.", en: "The hint could not prove a move from here." },
   // Пилот генератора уровней судоку (§10 шаг 3): пункт меню паузы и кнопка после проигрыша.
-  sudokuPilotOn: { ru: 'Уровни от генератора (пилот)', en: 'Generated levels (pilot)' },
+  sudokuPilotOn: { ru: 'Уровни от генератора', en: 'Generated levels' },
   sudokuPilotOff: { ru: 'Вернуться к лестнице уровней', en: 'Back to the level ladder' },
   sudokuLadderComplete: { ru: 'Вся лестница уровней пройдена! Дальше — доски от генератора под ваш уровень.', en: 'You have finished the whole level ladder! Next: generated boards matched to your level.' },
   sudokuRepeatSame: { ru: 'Ещё раз эту же', en: 'Same difficulty again' },
