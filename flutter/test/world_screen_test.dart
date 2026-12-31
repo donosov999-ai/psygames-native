@@ -463,6 +463,31 @@ void main() {
     );
   });
 
+  testWidgets('после возврата неверная доска сразу говорит, что не так', (
+    t,
+  ) async {
+    for (final mode in <WorldMode>[LogicRule.tapa, SudokuRule.values.first]) {
+      await t.pumpWidget(const SizedBox.shrink());
+      final s = await open(t, mode);
+      final wrong = worldWrong(mode, s.board)!;
+      unawaited(s.place(wrong)); // Ответ ждёт кадров, а кадры — пробу.
+      await t.pumpAndSettle();
+      expect(find.text(L.t('spatialCutCheckFailed')), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(
+        MaterialApp(home: HybridApp.native[mode.route]!(state)),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('game-start')));
+      await t.pumpAndSettle();
+      expect(
+        find.text(L.t('spatialCutCheckFailed')),
+        findsOneWidget,
+        reason: mode.ww,
+      );
+    }
+  });
+
   testWidgets('закраска: палец красит и стирает тем же движением', (t) async {
     const mode = CellRule.sashikabe;
     final s = await open(t, mode);

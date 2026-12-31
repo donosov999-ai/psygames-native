@@ -1139,6 +1139,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       _play = play;
       _hints = hints;
     });
+    _fault(); // Вернулся к неверной доске — видит, что не так.
   }
 
   /// Начатая партия переживает выход и звонок.
@@ -1221,23 +1222,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       _completion.editAccepted(); // Двузначное число ещё набирают.
       return;
     }
-    if (_rule.ink == WorldInk.numbers && !_rule.isReady(_board, _play)) {
-      // Повтор или разрыв счёта видны сразу, не дожидаясь полного поля.
-      final bad = _rule.brokenCells(_board, _play);
-      if (bad.isNotEmpty) {
-        setState(() {
-          _wrong = true;
-          _bad = bad;
-        });
-        await _completion.rejectBoard();
-        return;
-      }
-    }
-    if (!_rule.isReady(_board, _play)) {
-      _completion.editAccepted();
-      return;
-    }
-    if (_rule.isSolved(_board, _play)) {
+    if (_rule.isReady(_board, _play) && _rule.isSolved(_board, _play)) {
       setState(() {
         _won = true;
         _picked = null;
@@ -1248,12 +1233,26 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
       if (mounted) setState(() => _settled = true);
       return;
     }
+    if (!_fault()) {
+      _completion.editAccepted();
+      return;
+    }
+    await _completion.rejectBoard();
+  }
+
+  /// Показывает, что на доске не так; false — замечать пока нечего.
+  bool _fault() {
+    final ready = _rule.isReady(_board, _play);
+    // Повтор или разрыв счёта видны сразу, не дожидаясь полного поля.
+    if (!ready && _rule.ink != WorldInk.numbers) return false;
+    final bad = _rule.brokenCells(_board, _play);
+    if (!ready && bad.isEmpty) return false;
     setState(() {
       _wrong = true;
-      _broken = _rule.brokenClues(_board, _play).toSet();
-      _bad = _rule.brokenCells(_board, _play);
+      _bad = bad;
+      if (ready) _broken = _rule.brokenClues(_board, _play).toSet();
     });
-    await _completion.rejectBoard();
+    return true;
   }
 
   Future<void> _tap(int cell) async {
