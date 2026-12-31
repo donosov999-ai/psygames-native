@@ -350,6 +350,8 @@ const Map<String, IconData> hubIcons = {
   'numeric': Icons.pin_outlined,
   'options': Icons.tune,
   'paw': Icons.pets_outlined,
+  'radio': Icons.sensors_outlined,
+  'route': Icons.route_outlined,
   // «Косынка» — веер карт.
   'copy-outline': Icons.style_outlined,
   'person': Icons.person_outline,

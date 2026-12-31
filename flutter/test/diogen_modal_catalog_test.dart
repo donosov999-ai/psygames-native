@@ -122,6 +122,7 @@ void main() {
       await t.pumpAndSettle();
       final option = find.byKey(const Key('hub-mode-$growth'));
       await t.ensureVisible(option);
+      await t.pumpAndSettle();
       await t.tap(option);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('hub-mode-play')));
