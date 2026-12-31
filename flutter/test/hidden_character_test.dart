@@ -243,4 +243,15 @@ void main() {
       expect(d['hcOrMode'], isNotNull, reason: '${f.path}: нет hcOrMode');
     }
   });
+
+  // Касание персонажа сразу засчитывается ответом (62b4af208), кнопки «Это он!» нет.
+  // До 31.12.2026 правила и урок звали её нажать на всех языках.
+  test('🔴 правила и урок не зовут к кнопке, которой нет', () {
+    for (final f in Directory('assets/l10n').listSync().whereType<File>().where((f) => RegExp(r'/([a-z]{2}|zh-Hant)\.json$').hasMatch(f.path))) {
+      final d = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      for (final key in ['hiddenCharacterDesc', 'teachHiddenLast']) {
+        expect(d[key] as String, isNot(matches(RegExp('[!！]'))), reason: '${f.path}: $key зовёт нажать «…!»');
+      }
+    }
+  });
 }

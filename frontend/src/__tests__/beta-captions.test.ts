@@ -25,11 +25,17 @@ describe('подписи языка в бете', () => {
     }
   });
 
+  // Словари беты теперь полные, поэтому нехватку проба делает сама: убирает строку и возвращает.
   test('ключа в бете нет — английский, а не имя ключа', () => {
-    const plain = translateFor('en', 'puzzlesUnrulyIntroDesc');
-    expect(plain).not.toBe('puzzlesUnrulyIntroDesc');
+    const key = 'puzzlesUnrulyIntroDesc', dict = tr as Record<string, string>, own = dict[key];
+    const plain = translateFor('en', key);
+    expect(plain).not.toBe(key);
     w.window!.__psyCaptionLang = 'tr';
-    expect(translateFor('en', 'puzzlesUnrulyIntroDesc')).toBe(plain);
+    expect(translateFor('en', key)).toBe(own);
+    delete dict[key];
+    try {
+      expect(translateFor('en', key)).toBe(plain);
+    } finally { dict[key] = own; }
   });
 
   test('готовые языки бета не задевает', () => {
