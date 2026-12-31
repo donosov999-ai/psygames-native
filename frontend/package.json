@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "main": "expo-router/entry",
-  "version": "2.75.21",
+  "version": "2.75.22",
   "scripts": {
     "structure": "node scripts/build-structure.mjs",
     "start": "expo start",

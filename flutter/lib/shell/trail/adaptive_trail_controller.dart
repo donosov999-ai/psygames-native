@@ -382,29 +382,15 @@ class AdaptiveTrailController {
     return 0;
   }
 
-  /// Ступени, пройденные до появления звёзд: личный уровень уже дальше, а звезды нет.
-  /// Без этого после «Пропустить» очередь тянула давнего игрока на первый уровень.
-  /// Дырой от пропуска считаем только ступени игры с её первого пропуска и дальше.
+  /// Ступени ниже личного уровня: они пройдены, даже если звезды нет (её тогда не давали).
+  ///
+  /// 🔴 ПРОПУСК ЭТОГО НЕ ОТМЕНЯЕТ. После «Пропустить» партии личной очереди уровень не двигают,
+  /// он растёт только победой на своей ступени: пропущенная ступень всегда не ниже его. Раньше
+  /// ступени игры с её первого пропуска считались непройденными, и «Пропустить», нажатое на
+  /// старом уровне, держало человека с 92-го уровня на 2-м (отзыв 30.12.2026).
   Set<String> _behind = const {};
 
-  void _markBehind(int earned) {
-    if (earned <= 0) {
-      _behind = const {};
-      return;
-    }
-    final position = {for (final (i, id) in taskIds.indexed) id: i};
-    final firstSkip = <String, int>{};
-    for (final event in _events) {
-      final at = position[event.taskId];
-      if (event.kind != AdaptiveTrailEventKind.skipped || at == null) continue;
-      final game = gameOf(event.taskId);
-      if (at < (firstSkip[game] ?? taskIds.length)) firstSkip[game] = at;
-    }
-    _behind = {
-      for (final (i, id) in taskIds.indexed)
-        if (i < earned && i < (firstSkip[gameOf(id)] ?? taskIds.length)) id,
-    };
-  }
+  void _markBehind(int earned) => _behind = taskIds.take(earned).toSet();
 
   bool _done(String id, Map<String, int> stars) =>
       (stars[id] ?? 0) > 0 || _behind.contains(id);

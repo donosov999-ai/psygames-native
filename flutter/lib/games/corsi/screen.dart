@@ -79,6 +79,11 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
   final _ladders = <CorsiLayout, LevelLadder>{};
   CorsiLayout _layout = CorsiLayout.classic;
   bool _switchingLayout = false;
+
+  /// Поле в зарядке — таблица 3×3, как в самой игре (просьба Дениса 26.12.2026). Меняется только
+  /// рисунок: лестница, отчёт и рекорд те же. Шаг «Оценки» остаётся россыпью: с ней сняты нормы.
+  late final bool _trainingRound = GamePreset.progressive;
+  CorsiLayout get _fieldLayout => _trainingRound ? CorsiLayout.grid : _layout;
   bool get _specialLaunch => GamePreset.isWarmup || GamePreset.isTransit ||
       (GamePreset.autostart && !GamePreset.flag('hubModePicked'));
   String get _layoutStoreKey => SharedState.gamePreferenceKey('corsi_layout_v2');
@@ -546,7 +551,7 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
       title: L.t('corsi'),
       onLesson: () async {
         final lesson = openDemoLesson(context,
-            title: L.t('corsi'), trials: corsiLessonTrials(layout: _layout));
+            title: L.t('corsi'), trials: corsiLessonTrials(layout: _fieldLayout));
         _saveTrail();
         await lesson;
       },
@@ -576,7 +581,7 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
                 feedback: _feedback,
                 lit: _lit,
                 revealed: _revealed,
-                layout: _layout,
+                layout: _fieldLayout,
                 onStart: _start,
                 onTap: _tap,
                 practice: GamePreset.isPreset ? null : _practice,
@@ -734,7 +739,7 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
                     feedback: _feedback,
                     lit: _lit,
                     revealed: true,
-                    layout: _layout,
+                    layout: _fieldLayout,
                     onStart: _start,
                     onTap: (_) {},
                   ),

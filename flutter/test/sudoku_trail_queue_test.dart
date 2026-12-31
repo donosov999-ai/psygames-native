@@ -153,15 +153,23 @@ void main() {
 
   /// Телефон с 2.75.19, 29.12.2026: личный уровень 92, за ранние ступени звёзд нет (пройдены до
   /// их появления), был пропуск, очередь кончилась. Карта открывалась на уровне 1.
-  for (final firstStar in [1, 2, 40]) {
-    testWidgets('после пропуска тропа не возвращает на первый уровень, звёзды с $firstStar', (tester) async {
+  ///
+  /// Отзыв 30.12.2026 (2.75.20): пока тропа откатывала назад, человек прошёл уровень 1 и нажал
+  /// «Пропустить» на уровне 2. Пропуск пройденного уровня принимался за дыру, и карта открывалась
+  /// на уровне 2.
+  for (final (firstStar, skippedLow) in [(1, false), (2, false), (40, false), (92, true)]) {
+    testWidgets('после пропуска тропа не возвращает на первый уровень, звёзды с $firstStar'
+        '${skippedLow ? ', пропущен и пройденный уровень 2' : ''}', (tester) async {
       tester.view.physicalSize = const Size(1200, 2600);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({
         'language': 'ru',
         'psygames_sudoku_level___shared__': '92',
-        'psygames_sudoku_stars___shared__': jsonEncode({for (var n = firstStar; n < 92; n++) '$n': 3}),
+        'psygames_sudoku_stars___shared__': jsonEncode({
+          for (var n = firstStar; n < 92; n++) '$n': 3,
+          if (skippedLow) '1': 3,
+        }),
       });
       final queueKey = AdaptiveTrailController.storageKey('nzt48', 'sudoku-authored');
       late List<String> ids;
@@ -194,9 +202,13 @@ void main() {
           'events': [
             {'task_id': ids[93], 'kind': 'skipped'},
             {'task_id': ids[0], 'kind': 'shown'},
+            if (skippedLow) ...[
+              {'task_id': ids[0], 'kind': 'passed', 'outcome': 'self', 'has_attempt': true},
+              {'task_id': ids[1], 'kind': 'skipped'},
+            ],
           ],
-          'queue': firstStar == 1 ? <String>[] : [ids[0], ...ids.skip(91)],
-          'deferred': <String>[],
+          'queue': firstStar == 1 || skippedLow ? <String>[] : [ids[0], ...ids.skip(91)],
+          'deferred': skippedLow ? ids.skip(1).toList() : <String>[],
           'round': 2,
         }));
       });
