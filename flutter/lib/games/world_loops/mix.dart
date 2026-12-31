@@ -350,8 +350,9 @@ enum MixRule implements WorldMode {
     for (var c = 0; c < want.length; c++) {
       final now = s.cells[c];
       final mark = rest > 0 && now == rest;
-      if (now != 0 && now != want[c] && (!mark || want[c] != 0))
+      if (now != 0 && now != want[c] && (!mark || want[c] != 0)) {
         return _put(b, s, c, want[c]);
+      }
     }
     for (final step in steps(b)) {
       final next = step(s);

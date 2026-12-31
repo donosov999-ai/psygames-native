@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
-import '../../shell/centered_game_field.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_rules.dart';
 import '../../shell/game_shell.dart';
@@ -1131,8 +1130,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
         hints = saved['hints'];
     final fresh = _rule.start(_boards[index]);
     if (edges is! int || cells is! List || hints is! int) return;
-    if (_rule.ink != WorldInk.trail && cells.length != fresh.cells.length)
+    if (_rule.ink != WorldInk.trail && cells.length != fresh.cells.length) {
       return;
+    }
     final play = WorldState(edges: edges, cells: cells.cast<int>().toList());
     if (_rule.isSolved(_boards[index], play)) return;
     setState(() {
@@ -1439,8 +1439,9 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
             )
           : null,
       field: (context, height) {
-        if (index == null)
+        if (index == null) {
           return const Center(child: CircularProgressIndicator());
+        }
         final board = _board;
         return LayoutBuilder(
           builder: (context, box) {

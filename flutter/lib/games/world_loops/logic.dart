@@ -287,8 +287,9 @@ enum LogicRule implements WorldMode {
       final now = s.cells[c];
       // Светлая пометка при закраске ничего не утверждает неверно.
       final mark = fill == LogicFill.shade && now == 2;
-      if (now != 0 && now != want[c] && (!mark || want[c] == 1))
+      if (now != 0 && now != want[c] && (!mark || want[c] == 1)) {
         return _put(b, s, c, want[c]);
+      }
     }
     for (final step in steps(b)) {
       final next = step(s);
@@ -970,7 +971,8 @@ bool streamOk(List<String> want, List<int> got, [int i = 0, int k = 0]) {
         k < got.length && streamOk(want, got, i, k + 1);
   }
   if (want[i] == '0') return got.isEmpty && want.length == 1;
-  if (k == got.length || want[i] != '?' && int.parse(want[i]) != got[k])
+  if (k == got.length || want[i] != '?' && int.parse(want[i]) != got[k]) {
     return false;
+  }
   return streamOk(want, got, i + 1, k + 1);
 }

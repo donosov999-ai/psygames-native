@@ -74,8 +74,9 @@ enum RegionRule with RegionMode implements WorldMode {
         if (clues.any((c) => c.n != dark.length)) return false;
       case compass || singularCompass:
         if (clues.map((c) => c.at).toSet().length != 1) return false;
-        if (clues.any((c) => compassCount(g, r, c.at, c.text) != c.n))
+        if (clues.any((c) => compassCount(g, r, c.at, c.text) != c.n)) {
           return false;
+        }
         if (this == singularCompass) {
           // Нет числа — значит, там любое другое.
           final said = {for (final c in clues) c.text};
@@ -114,8 +115,9 @@ enum RegionRule with RegionMode implements WorldMode {
       case araf:
         if (clues.length != 2) return false;
         final (a, z) = (clues.first.n, clues.last.n);
-        if (r.length <= (a < z ? a : z) || r.length >= (a < z ? z : a))
+        if (r.length <= (a < z ? a : z) || r.length >= (a < z ? z : a)) {
           return false;
+        }
       case deshon:
         break;
     }
@@ -146,8 +148,9 @@ enum RegionRule with RegionMode implements WorldMode {
       for (var c = 0; c < g.size; c++) {
         for (final side in const [loopRight, loopDown]) {
           final n = g.step(c, side);
-          if (n >= 0 && owner[n] != owner[c] && shape[n] == shape[c])
+          if (n >= 0 && owner[n] != owner[c] && shape[n] == shape[c]) {
             return false;
+          }
         }
       }
     }

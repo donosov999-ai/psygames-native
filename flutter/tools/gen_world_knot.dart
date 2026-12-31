@@ -1240,8 +1240,9 @@ class Gen {
       while (queue.isNotEmpty) {
         tick();
         final m = queue.removeLast(), r = cellsOf(m);
-        if (see(full, List.filled(g.size, 0)).pieceOk(r))
+        if (see(full, List.filled(g.size, 0)).pieceOk(r)) {
           byCell[r.first].add(m);
+        }
         for (final c in r) {
           for (final n in k.near(c)) {
             final z = mirror(at, n);
@@ -1399,8 +1400,9 @@ class Gen {
             taken[c] = a;
           }
           for (final q in spots(clues[a].text, clues[z].at)) {
-            if (!lay(q, z) || !q.any((c) => k.near(c).any(p.contains)))
+            if (!lay(q, z) || !q.any((c) => k.near(c).any(p.contains))) {
               continue;
+            }
             for (final c in q) {
               taken[c] = z;
             }

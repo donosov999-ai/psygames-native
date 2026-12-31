@@ -133,8 +133,9 @@ enum CellRule implements WorldMode {
           ).firstWhere((r) => r.contains(c.at), orElse: () => const []);
           final corner = r.isEmpty ? null : cornerOf(b.grid, r);
           if (corner == null) return false;
-          if (c.kind == 'round')
+          if (c.kind == 'round') {
             return c.at == corner && (c.n < 0 || c.n == r.length);
+          }
           final next = b.grid.neighbours(c.at).where(r.contains);
           return c.at != corner &&
               next.length == 1 &&
@@ -183,8 +184,9 @@ enum CellRule implements WorldMode {
         for (var c = 0; c < g.size; c++) {
           for (var z = c + 1; z < g.size; z++) {
             final dx = (c % g.w - z % g.w).abs(), dy = z ~/ g.w - c ~/ g.w;
-            if (dx <= 1 && dy <= 1 && v[c] != 0 && v[c] == v[z])
+            if (dx <= 1 && dy <= 1 && v[c] != 0 && v[c] == v[z]) {
               bad.addAll([c, z]);
+            }
           }
         }
       case juosan:
@@ -203,7 +205,7 @@ enum CellRule implements WorldMode {
         for (final region in slashRegions(g, v)) {
           final own = [
             for (final c in region)
-              if (numbers[c] case final n?) n,
+              ?numbers[c],
           ]..sort();
           var whole = own.length == top;
           for (var i = 0; whole && i < top; i++) {
@@ -278,8 +280,9 @@ enum CellRule implements WorldMode {
     for (final c in owner.keys) {
       for (final z in owner.keys) {
         if (owner[c] == owner[z] || zone(c) != zone(z)) continue;
-        if ((c % g.w - z % g.w).abs() <= 1 && (c ~/ g.w - z ~/ g.w).abs() <= 1)
+        if ((c % g.w - z % g.w).abs() <= 1 && (c ~/ g.w - z ~/ g.w).abs() <= 1) {
           bad.addAll([c, z]);
+        }
       }
     }
     if (this == quadPentopia) {
@@ -312,8 +315,9 @@ enum CellRule implements WorldMode {
       for (var i = 0; i < r.length; i++) {
         for (final n in g.neighbours(r[i])) {
           if (!inside(n)) continue;
-          if (this == quadPentopia && quadrant(g, n) != quadrant(g, r[i]))
+          if (this == quadPentopia && quadrant(g, n) != quadrant(g, r[i])) {
             continue;
+          }
           if (seen.add(n)) r.add(n);
         }
       }
@@ -365,8 +369,9 @@ enum CellRule implements WorldMode {
   WorldState hint(LoopBoard b, WorldState s) {
     final want = answer(b).cells;
     for (var c = 0; c < want.length; c++) {
-      if (s.cells[c] != 0 && s.cells[c] != want[c])
+      if (s.cells[c] != 0 && s.cells[c] != want[c]) {
         return s.withCell(c, want[c]);
+      }
     }
     for (final step in steps(b)) {
       final next = step(s);
@@ -404,8 +409,9 @@ String nearestShade(CellRule rule, LoopBoard b, List<int> v, int cell) {
   for (final way in const ['u', 'r', 'd', 'l']) {
     var n = 0;
     for (final c in g.ray(cell, sideOf(way))) {
-      if (rule == CellRule.quadPentopia && quadrant(g, c) != quadrant(g, cell))
+      if (rule == CellRule.quadPentopia && quadrant(g, c) != quadrant(g, cell)) {
         break;
+      }
       n++;
       if (v[c] == 1) {
         away[way] = n;
@@ -462,8 +468,9 @@ List<Set<int>> slashRegions(LoopGrid g, List<int> v) {
     if (v[c] == 0) group[root(c * 2)] = root(c * 2 + 1);
     for (final side in const [loopRight, loopDown]) {
       final n = g.step(c, side);
-      if (n >= 0)
+      if (n >= 0) {
         group[root(half(c, side))] = root(half(n, loopOpposite(side)));
+      }
     }
   }
   final found = <int, Set<int>>{};

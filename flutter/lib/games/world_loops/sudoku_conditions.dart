@@ -135,10 +135,12 @@ extension SudokuConditions on SudokuJudge {
         for (final a in inner) {
           final (x, y) = _at(a);
           for (var k = 1; k < 3; k++) {
-            if (x % 3 + k < 3)
+            if (x % 3 + k < 3) {
               _pair(a, _cell(x + k, y), (p, q) => (p - 1) ~/ 3 != (q - 1) ~/ 3);
-            if (y % 3 + k < 3)
+            }
+            if (y % 3 + k < 3) {
               _pair(a, _cell(x, y + k), (p, q) => (p - 1) ~/ 3 != (q - 1) ~/ 3);
+            }
           }
         }
       case SudokuRule.touchy:
@@ -527,8 +529,9 @@ extension SudokuConditions on SudokuJudge {
         final (ax, ay) = _at(a);
         for (final z in inner) {
           final (x, y) = _at(z);
-          if (z > a && x % 3 == ax % 3 && y % 3 == ay % 3)
+          if (z > a && x % 3 == ax % 3 && y % 3 == ay % 3) {
             _pair(a, z, (p, q) => p != q);
+          }
         }
       }
     }
@@ -623,8 +626,9 @@ extension SudokuConditions on SudokuJudge {
               final d = v[x];
               if (d == 9 || d == 0) {
                 if (sum + free * (free + 1) ~/ 2 <= n &&
-                    n <= sum + free * (17 - free) ~/ 2)
+                    n <= sum + free * (17 - free) ~/ 2) {
                   return true;
+                }
                 if (d == 9) return false;
                 free++;
               } else {

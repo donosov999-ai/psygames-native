@@ -166,8 +166,9 @@ class _TrailPainter extends CustomPainter {
           (loopUp, r.topLeft, r.topRight),
         ]) {
           final n = g.step(c, side);
-          if (n < 0 || board.regions[n] != board.regions[c])
+          if (n < 0 || board.regions[n] != board.regions[c]) {
             canvas.drawLine(a, b, wall);
+          }
         }
       }
     }

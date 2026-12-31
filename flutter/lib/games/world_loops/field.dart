@@ -1082,8 +1082,9 @@ class _LoopPainter extends CustomPainter {
     switch (mode.fill) {
       case LogicFill.shade:
         // Точка — пометка «останется светлой».
-        if (v == 2)
+        if (v == 2) {
           _c.drawCircle(p, _u * .08, Paint()..color = colors.notesInk);
+        }
       case LogicFill.stones:
         _token(p, v == 1, mode.fixed(board, i));
       case LogicFill.digits:

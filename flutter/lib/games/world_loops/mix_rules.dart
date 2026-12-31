@@ -477,8 +477,9 @@ extension MixLaws on MixJudge {
         _noSquare(_light);
         law(cells, (v) {
           for (final p in parts(v, (x) => x != 1)) {
-            if (p.any((c) => v[c] == 2) && !p.any((c) => near[c].length < 4))
+            if (p.any((c) => v[c] == 2) && !p.any((c) => near[c].length < 4)) {
               return false;
+            }
           }
           return true;
         });
@@ -641,13 +642,15 @@ extension MixLaws on MixJudge {
             if (own.isEmpty) {
               if (!wide.any(
                 (c) => clueAt[c] >= 0 && b.clues[clueAt[c]].kind == 'num',
-              ))
+              )) {
                 return false;
+              }
               continue;
             }
             final want = b.clues[clueAt[own.first]].n;
-            if (want > 0 && (p.length > want || wide.length < want))
+            if (want > 0 && (p.length > want || wide.length < want)) {
               return false;
+            }
           }
           return true;
         });
@@ -695,8 +698,9 @@ extension MixLaws on MixJudge {
         law(cells, (v) {
           for (final p in parts(v, _light)) {
             if ({for (final c in p) letter(c)}.length >
-                (p.any((c) => letter(c).isEmpty) ? 2 : 1))
+                (p.any((c) => letter(c).isEmpty) ? 2 : 1)) {
               return false;
+            }
           }
           final home = <String, int>{};
           for (final (i, p) in parts(v, (x) => x != 1).indexed) {
@@ -839,13 +843,15 @@ extension MixLaws on MixJudge {
       case MixRule.tawamurenga:
         _clear(const ['num']);
         for (final (i, c) in b.clues.indexed) {
-          if (c.kind == 'num')
+          if (c.kind == 'num') {
             _count(near[c.at], _dark, c.n, c.n, clue: i, show: const []);
+          }
         }
         for (final c in cells) {
           final r = _on(c, 'r'), rr = r < 0 ? -1 : _on(r, 'r');
-          if (rr >= 0)
+          if (rr >= 0) {
             law([c, r, rr], (v) => v[c] != 1 || v[r] != 1 || v[rr] != 1);
+          }
           final under = [
             for (final way in const ['c', 'b'])
               if (_on(c, way) case final x when x >= 0) x,
@@ -866,13 +872,15 @@ extension MixLaws on MixJudge {
         }
         for (final c in cells) {
           for (final x in near[c]) {
-            if (x > c && owner[x] != owner[c])
+            if (x > c && owner[x] != owner[c]) {
               law([c, x], (v) => v[c] != 1 || v[x] != 1);
+            }
           }
         }
         for (final (i, c) in b.clues.indexed) {
-          if (c.kind == 'num')
+          if (c.kind == 'num') {
             _count(near[c.at], _dark, c.n, c.n, clue: i, show: const []);
+          }
           if (c.kind == 'way') _nearest(i, c);
         }
       case MixRule.hexaIslands:
@@ -931,8 +939,9 @@ extension MixLaws on MixJudge {
           }
           of.clear();
           for (final t in trees) {
-            if (!take(t, near[t], (x) => v[x] != 2 && !trees.contains(x), {}))
+            if (!take(t, near[t], (x) => v[x] != 2 && !trees.contains(x), {})) {
               return false;
+            }
           }
           return true;
         });
@@ -971,8 +980,9 @@ extension MixLaws on MixJudge {
         }
         for (final c in cells) {
           for (final x in near[c]) {
-            if (x > c)
+            if (x > c) {
               law([c, x], (v) => v[c] == 0 || v[c] == 3 || v[c] != v[x]);
+            }
           }
           final h = hid[c ~/ w - 1];
           law(
@@ -1744,8 +1754,9 @@ extension MixLaws on MixJudge {
           if (closed(v, home)) form = mixShape(_at(p));
           if (form != null && form != mixShape(_at(own.first))) return false;
         }
-        if (!closed(v, rim))
+        if (!closed(v, rim)) {
           return {for (final c in touch) owner[c]}.length <= 1;
+        }
         if (!closed(v, far)) return touch.isNotEmpty;
         return others.length == 1;
       }, show: r);
@@ -1771,8 +1782,9 @@ extension MixLaws on MixJudge {
         if (x < c) continue;
         final a = owner[c], z = owner[x];
         law({c, x, ...regions[a], ...regions[z], of(c), of(x)}.toList(), (v) {
-          if (v[c] != 1 || v[x] != 1 || v[of(c)] == 0 || v[of(c)] != v[of(x)])
+          if (v[c] != 1 || v[x] != 1 || v[of(c)] == 0 || v[of(c)] != v[of(x)]) {
             return true;
+          }
           if (v[of(c)] == 1) return false;
           if (a == z) return true;
           if (v[of(c)] == 2) return false;
@@ -1863,8 +1875,9 @@ extension MixLaws on MixJudge {
       for (final p in parts(v, _dark)) {
         final own = p.where(tips.containsKey).length;
         if (own > 1) return false;
-        if (own == 0 && !flood(p.first, (x) => v[x] != 2).any(tips.containsKey))
+        if (own == 0 && !flood(p.first, (x) => v[x] != 2).any(tips.containsKey)) {
           return false;
+        }
       }
       return true;
     });
@@ -1958,8 +1971,9 @@ extension MixLaws on MixJudge {
           final want = b.clues[clueAt[heads.single]].n;
           if (p.length > want ||
               wide.length < want ||
-              !open && p.length != want)
+              !open && p.length != want) {
             return false;
+          }
         }
         if (open) continue;
         // Готовая змея: дорожка, которая не касается себя даже углом.
@@ -1967,11 +1981,13 @@ extension MixLaws on MixJudge {
         if (p.length > 1 && ends.length != 2) return false;
         for (final c in p) {
           for (final x in around[c]) {
-            if (x < 0 || v[x] != 2 || near[c].contains(x) || !p.contains(x))
+            if (x < 0 || v[x] != 2 || near[c].contains(x) || !p.contains(x)) {
               continue;
+            }
             // Углом касаются только через общего соседа по дорожке.
-            if (!near[c].any((z) => v[z] == 2 && near[x].contains(z)))
+            if (!near[c].any((z) => v[z] == 2 && near[x].contains(z))) {
               return false;
+            }
           }
         }
       }
@@ -2102,8 +2118,9 @@ extension MixLaws on MixJudge {
                 : (_on(c, 'l'), _on(c, 'd'));
             // Корабль прямой; наискосок касаться нельзя, пока не предал закон 3.
             for (final q in [one, two]) {
-              if (q >= 0)
+              if (q >= 0) {
                 law([c, x, q], (v) => v[c] != 1 || v[x] != 1 || v[q] != 1);
+              }
             }
             rule4(3, [c, x], (v) => v[c] != 1 || v[x] != 1, show: [c, x]);
           }
@@ -2316,10 +2333,22 @@ List<int> snailPath(int w) {
   final out = <int>[];
   var x0 = 0, y0 = 0, x1 = w - 1, y1 = w - 1;
   while (x0 <= x1 && y0 <= y1) {
-    for (var x = x0; x <= x1; x++) out.add(y0 * w + x);
-    for (var y = y0 + 1; y <= y1; y++) out.add(y * w + x1);
-    if (y1 > y0) for (var x = x1 - 1; x >= x0; x--) out.add(y1 * w + x);
-    if (x1 > x0) for (var y = y1 - 1; y > y0; y--) out.add(y * w + x0);
+    for (var x = x0; x <= x1; x++) {
+      out.add(y0 * w + x);
+    }
+    for (var y = y0 + 1; y <= y1; y++) {
+      out.add(y * w + x1);
+    }
+    if (y1 > y0) {
+      for (var x = x1 - 1; x >= x0; x--) {
+        out.add(y1 * w + x);
+      }
+    }
+    if (x1 > x0) {
+      for (var y = y1 - 1; y > y0; y--) {
+        out.add(y * w + x0);
+      }
+    }
     x0++;
     y0++;
     x1--;

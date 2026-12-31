@@ -144,8 +144,9 @@ class Gen {
       for (var dy = -1; dy <= 1; dy++) {
         for (var dx = -1; dx <= 1; dx++) {
           final x = c % g.w + dx, y = c ~/ g.w + dy;
-          if (dx == 0 && dy == 0 || x < 0 || y < 0 || x >= g.w || y >= g.h)
+          if (dx == 0 && dy == 0 || x < 0 || y < 0 || x >= g.w || y >= g.h) {
             continue;
+          }
           if (v[y * g.w + x] == v[c]) return true;
         }
       }
@@ -378,8 +379,9 @@ class Gen {
             if (clues.entries.every(
               (e) =>
                   nearestShade(CellRule.pentopia, small, v, e.key) == e.value,
-            ))
+            )) {
               list.add([...v]);
+            }
             return true;
           });
           return list;
@@ -468,8 +470,9 @@ class Gen {
     for (final x in r) {
       final near = g.neighbours(x).where(r.contains).toList();
       if (near.length > 2) return false;
-      if (near.length == 2 && (near[0] - x).abs() != (near[1] - x).abs())
+      if (near.length == 2 && (near[0] - x).abs() != (near[1] - x).abs()) {
         turns++;
+      }
     }
     return turns <= 1;
   }
@@ -665,16 +668,18 @@ class Gen {
           while (x >= 0 && x < g.w && y >= 0 && y < g.h) {
             line[y * g.w + x] = right ? 2 : 1;
             y++;
-            if (right)
+            if (right) {
               x++;
-            else
+            } else {
               x--;
+            }
             if (rng.nextDouble() < .35) {
               right = !right;
-              if (right)
+              if (right) {
                 x++;
-              else
+              } else {
                 x--;
+              }
             }
           }
           if (line.keys.any((c) => v[c] != 0)) continue;
@@ -798,8 +803,9 @@ class Gen {
             ...up.take(1 + rng.nextInt(min(3, up.length))),
             ...side.take(1 + rng.nextInt(min(3, side.length))),
           ];
-          if (r.any((c) => v[c] == 0 || g.neighbours(c).any((n) => v[n] == 0)))
+          if (r.any((c) => v[c] == 0 || g.neighbours(c).any((n) => v[n] == 0))) {
             continue;
+          }
           for (final c in r) {
             v[c] = 0;
           }

@@ -61,14 +61,16 @@ class Gen {
         if (pickR == 1 &&
             (right < 0 ||
                 b.blocked.contains(right) ||
-                b.blocked.contains(cell)))
+                b.blocked.contains(cell))) {
           continue;
+        }
         for (var pickD = 0; pickD < 2; pickD++) {
           if (pickD == 1 &&
               (down < 0 ||
                   b.blocked.contains(down) ||
-                  b.blocked.contains(cell)))
+                  b.blocked.contains(cell))) {
             continue;
+          }
           final n = have + pickR + pickD;
           final fits = b.blocked.contains(cell)
               ? n == 0
@@ -129,8 +131,9 @@ class Gen {
     for (var i = 1; i < 1 << faces; i++) {
       edges ^= borders[(i & -i).bitLength - 1];
       final t = LoopTrace.read(g, edges);
-      if (t != null)
+      if (t != null) {
         out.add((cells: t.order.fold(0, (m, c) => m | 1 << c), edges: edges));
+      }
     }
     return out;
   }();
@@ -147,8 +150,9 @@ class Gen {
         for (var c = 0; c < g.size; c++)
           if (p.cells >> c & 1 == 1) c,
       };
-      if (!country)
+      if (!country) {
         return own.every((c) => circleOk(b, p.edges, set, c, full: full));
+      }
       // Вошла в область — ровно один проход; число области совпадает.
       final crossed = <String, int>{};
       for (final e in _bits(p.edges)) {
@@ -180,8 +184,9 @@ class Gen {
     for (final (i, p) in first.indexed) {
       for (final q in country ? first.skip(i + 1) : second) {
         _tick();
-        if (p.cells & q.cells != 0 || (p.cells | q.cells) & must != must)
+        if (p.cells & q.cells != 0 || (p.cells | q.cells) & must != must) {
           continue;
+        }
         if (rule.solved(b, p.edges | q.edges)) found.add(p.edges | q.edges);
         if (found.length >= cap) return found.toList();
       }
@@ -255,8 +260,9 @@ class Gen {
             _tick();
             if (walk.length > 1) {
               if (!spiralOk(g, walk)) return;
-              if (clue.n < 0 || walk.length - 1 == clue.n)
+              if (clue.n < 0 || walk.length - 1 == clue.n) {
                 out.add((cells: cells, edges: edges));
+              }
               if (clue.n >= 0 && walk.length > clue.n) return;
             }
             for (final next in g.neighbours(walk.last)) {
@@ -278,8 +284,9 @@ class Gen {
               final clue = clueAt[c];
               if (clue == null) continue;
               final end = c == path.first || c == path.last;
-              if (clue.kind == 'end' && !end || clue.kind == 'body' && end)
+              if (clue.kind == 'end' && !end || clue.kind == 'body' && end) {
                 return true;
+              }
               if (clue.kind == 'size' && path.length != clue.n) return true;
             }
             out.add((cells: path.fold(0, (m, c) => m | 1 << c), edges: edges));
@@ -327,8 +334,9 @@ class Gen {
     void lay(int k, int cells, int edges) {
       _tick();
       if (k == order.length) {
-        if (cells >> clue.at & 1 == 1)
+        if (cells >> clue.at & 1 == 1) {
           found[edges] = (cells: cells, edges: edges);
+        }
         return;
       }
       final (from, side, to) = order[k];
@@ -466,8 +474,9 @@ class Gen {
             void grow(int used) {
               if (walk.length > 1) {
                 if (!spiralOk(g, walk)) return;
-                if (walk.contains(free.first) && walk.length > 2)
+                if (walk.contains(free.first) && walk.length > 2) {
                   options.add([...walk]);
+                }
               }
               if (walk.length > 9) return;
               for (final n in g.neighbours(walk.last)) {
@@ -527,8 +536,9 @@ class Gen {
           if (clues.every((c) => c.at != end)) clues.add(LoopClue('end', end));
           if (p.length > 2) {
             final mid = p[1 + rng.nextInt(p.length - 2)];
-            if (clues.every((c) => c.at != mid))
+            if (clues.every((c) => c.at != mid)) {
               clues.add(LoopClue('body', mid));
+            }
           }
         }
         return _trim(board(clues), keep);
@@ -581,8 +591,9 @@ class Gen {
           for (var c = 0; c < g.size; c++) {
             if (before[c] != 0 &&
                 extra[c] != 0 &&
-                !(isStraight(before[c]) && isStraight(extra[c])))
+                !(isStraight(before[c]) && isStraight(extra[c]))) {
               clean = false;
+            }
           }
           if (!clean) continue;
           edges = next;
@@ -659,8 +670,9 @@ class Gen {
         final pool = loops(g);
         final p = pick(pool), q = pick(pool);
         if (p.cells & q.cells != 0 ||
-            _bits(p.cells).length + _bits(q.cells).length < g.size * 2 ~/ 3)
+            _bits(p.cells).length + _bits(q.cells).length < g.size * 2 ~/ 3) {
           return null;
+        }
         // Области нарезаются вдоль петель: каждая — один непрерывный кусок.
         final owner = List.filled(g.size, -1);
         var count = 0;
@@ -724,8 +736,9 @@ class Gen {
               for (final kind in const ['bal', 'unb']) {
                 final clue = LoopClue(kind, c, n: n);
                 if (mask[c] != 0 &&
-                    circleOk(plain, edges, cells.toSet(), clue, full: full))
+                    circleOk(plain, edges, cells.toSet(), clue, full: full)) {
                   clues.add(clue);
+                }
               }
             }
           }
@@ -740,8 +753,9 @@ class Gen {
         List<int>? walk;
         var seen = 0;
         snakes(g, start, (path, edges) {
-          if (path.length >= g.size * 4 ~/ 10 && rng.nextInt(++seen) == 0)
+          if (path.length >= g.size * 4 ~/ 10 && rng.nextInt(++seen) == 0) {
             walk = [...path];
+          }
           return seen < 1500;
         });
         final path = walk;

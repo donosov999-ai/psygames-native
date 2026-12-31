@@ -508,8 +508,9 @@ void main() {
       final b = s.board, want = mode.answer(b).cells;
       final typed = mode.typed;
       for (var c = 0; c < want.length; c++) {
-        if (mode.fixed(b, c) || want[c] == 0 || s.play.cells[c] == want[c])
+        if (mode.fixed(b, c) || want[c] == 0 || s.play.cells[c] == want[c]) {
           continue;
+        }
         if (typed) {
           await t.tapAt(centre(t, s, c));
           await t.pump(const Duration(milliseconds: 400));

@@ -574,8 +574,9 @@ class Gen {
           if (made == null) continue;
           final kinds = {for (final c in made.clues) c.kind};
           if (!kinds.contains('mid') ||
-              !(kinds.contains('mw') || kinds.contains('mb')))
+              !(kinds.contains('mw') || kinds.contains('mb'))) {
             continue;
+          }
           return made.copyWith(clues: [...fixed, ...made.clues]);
         }
         return null;
@@ -871,8 +872,9 @@ class Gen {
           switch (rng.nextInt(4)) {
             case 0:
               final arrows = faceArrows(g, t.edges, f, farthest: !inside);
-              if (arrows.isNotEmpty)
+              if (arrows.isNotEmpty) {
                 clues.add(LoopClue('xmy', f, text: arrows));
+              }
             case 1:
               final a = pick(arrows);
               final n = firstSegment(g, t.edges, f, sideOf(a));
@@ -981,8 +983,9 @@ class Gen {
         final c = row * g.w + x;
         if (t.visits(c) ||
             b.blocked.contains(c) ||
-            have.any((h) => h % g.w == x))
+            have.any((h) => h % g.w == x)) {
           continue;
+        }
         yield* go(row + 1, {...have, c});
       }
     }
@@ -1036,8 +1039,9 @@ class Gen {
     final b = LoopBoard(w: g.w, h: g.h, shaded: terrain);
     final t = solutionIn(b, minLength: g.size ~/ 2);
     if (t == null) return null;
-    if (rule.crossings(b).isNotEmpty && !b.shaded.any((c) => t.mask[c] == 15))
+    if (rule.crossings(b).isNotEmpty && !b.shaded.any((c) => t.mask[c] == 15)) {
       return null;
+    }
     final sections = loopSections(b, t);
     if (sections.length < 4) return null;
     if (rule == LoopRule.matrixWalk && !_twinsUsed(b, t)) return null;
@@ -1177,8 +1181,9 @@ class Gen {
       number: liar,
     );
     final holds = traitorHolds(b, t);
-    if (holds.isEmpty || holds.where((x) => x).length != 3 || holds[liar])
+    if (holds.isEmpty || holds.where((x) => x).length != 3 || holds[liar]) {
       return null;
+    }
     return count(b) == 1 ? b.copyWith(solution: t.edges) : null;
   }
 }
@@ -1282,7 +1287,7 @@ void main(List<String> args) {
     }
     File('${out.path}/${rule.slug}.txt')
         .writeAsStringSync('${rows.join('\n')}\n');
-    print(
+    stdout.writeln(
       '${rule.ww} ${rule.name}: ${rows.length} досок, ${clock.elapsed.inSeconds} с',
     );
   }

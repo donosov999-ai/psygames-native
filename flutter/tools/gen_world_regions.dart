@@ -227,8 +227,9 @@ class Gen {
       final centre = pick(r);
       for (final way in const ['u', 'd', 'l', 'r']) {
         for (var i = 0; i < (way == 'u' || way == 'd' ? g.w : g.h); i++) {
-          if (!r.contains(edgeCell(g, LoopClue('edge', i, text: way))))
+          if (!r.contains(edgeCell(g, LoopClue('edge', i, text: way)))) {
             continue;
+          }
           final fits = [
             for (var n = 1; n <= r.length; n++)
               if (epicentres(
@@ -241,7 +242,7 @@ class Gen {
               ).contains(centre))
                 n,
           ];
-          if (fits.isNotEmpty)
+          if (fits.isNotEmpty) {
             clues.add(
               LoopClue(
                 'edge',
@@ -250,6 +251,7 @@ class Gen {
                 text: way,
               ),
             );
+          }
         }
       }
     }
@@ -404,21 +406,24 @@ class Gen {
     );
     if (!rule.solved(board, joins)) return null;
     if (solutions(board).length != 1) return null;
-    if (rule == RegionRule.singularCompass || rule == RegionRule.geminiRegions)
+    if (rule == RegionRule.singularCompass || rule == RegionRule.geminiRegions) {
       return _sorted(board);
+    }
     for (final clue in [...clues]..shuffle(rng)) {
       if (rng.nextDouble() < keep) continue;
       // Последний луч компаса снимать нельзя: пропадёт сам компас.
       if (rule.compasses &&
-          board.clues.where((c) => c.at == clue.at).length == 1)
+          board.clues.where((c) => c.at == clue.at).length == 1) {
         continue;
+      }
       final less = board.copyWith(
         clues: board.clues.where((c) => c != clue).toList(),
       );
       if (solutions(less).length == 1) board = less;
     }
-    if (rule.outside && board.clues.where((c) => c.kind == 'edge').length < 3)
+    if (rule.outside && board.clues.where((c) => c.kind == 'edge').length < 3) {
       return null;
+    }
     return _sorted(board);
   }
 
@@ -464,8 +469,9 @@ class Gen {
                 copy.add(at);
               }
               if (copy.length != half.length) continue;
-              if (!copy.any((c) => g.neighbours(c).any(half.contains)))
+              if (!copy.any((c) => g.neighbours(c).any(half.contains))) {
                 continue;
+              }
               assert(freeShape(g, copy) == shape);
               options.add(copy);
             }

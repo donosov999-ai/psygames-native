@@ -62,7 +62,9 @@ String? partition(
   final owner = [for (var c = 0; c < g.size; c++) out.contains(c) ? 99 : -1];
   if (seeds != null) {
     var id = 0;
-    for (final s in seeds) owner[s] = id++;
+    for (final s in seeds) {
+      owner[s] = id++;
+    }
     while (owner.contains(-1)) {
       final grow = [
         for (var c = 0; c < g.size; c++)
@@ -162,7 +164,9 @@ Draft? draft(MixRule rule, int s) {
           (y + 1) * w + x + 1,
         ];
         if (four.any((c) => owner[c] >= 0)) continue;
-        for (final c in four) owner[c] = id;
+        for (final c in four) {
+          owner[c] = id;
+        }
         id++;
       }
       final out = head == 1 ? headOf(w) : <int>{};
@@ -200,7 +204,9 @@ Draft? draft(MixRule rule, int s) {
       final head = rule == MixRule.easyStars ? 1 : 0, w = s + 2 * head;
       final p = permutation(s, (y, x) => true);
       if (p == null) return null;
-      for (var y = 1; y < s; y++) if ((p[y] - p[y - 1]).abs() < 2) return null;
+      for (var y = 1; y < s; y++) {
+        if ((p[y] - p[y - 1]).abs() < 2) return null;
+      }
       final out = head == 1 ? frameOf(w, w) : <int>{};
       final r = partition(
         LoopGrid(w, w),
@@ -253,11 +259,15 @@ Draft? draft(MixRule rule, int s) {
       return Draft(2 * s + 1, s);
     case MixRule.easyPool:
       final w = s, holes = <int>{};
-      for (var t = 0; t < s + 1; t++) holes.add(rnd.nextInt(w * w));
+      for (var t = 0; t < s + 1; t++) {
+        holes.add(rnd.nextInt(w * w));
+      }
       return Draft(w, w, blocked: holes);
     case MixRule.bars:
       final holes = <int>{};
-      while (holes.length < s * s * .3) holes.add(rnd.nextInt(s * s));
+      while (holes.length < s * s * .3) {
+        holes.add(rnd.nextInt(s * s));
+      }
       return Draft(s, s, blocked: holes);
     case MixRule.hexaHungary || MixRule.hexKropki:
       final r = rule == MixRule.hexKropki
@@ -274,10 +284,11 @@ Draft? draft(MixRule rule, int s) {
             from =
                 ((w - len) + (y.isOdd == r.isOdd ? 0 : (y.isOdd ? -1 : 1))) ~/
                 2;
-        for (var x = 0; x < w; x++)
+        for (var x = 0; x < w; x++) {
           if (x < from || x >= from + len) out.add(y * w + x);
+        }
       }
-      if (rule == MixRule.hexKropki)
+      if (rule == MixRule.hexKropki) {
         return Draft(
           w,
           w,
@@ -285,6 +296,7 @@ Draft? draft(MixRule rule, int s) {
           empty: out,
           number: r == 1 ? 4 : 5 + rnd.nextInt(3),
         );
+      }
       final parts = partition(
         g,
         4,
@@ -409,7 +421,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
         if (spots.isEmpty) break;
         final r = grow(v, any(spots), 1 + rnd.nextInt(5), may: may);
         if (r == null || !forms.add(mixShape(at(r)))) continue;
-        for (final c in r) v[c] = 1;
+        for (final c in r) {
+          v[c] = 1;
+        }
         base.add(LoopClue('num', any(r), n: r.length));
       }
       if (base.length < 3) return null;
@@ -443,18 +457,25 @@ List<int>? answer(MixRule rule, Draft d, int s) {
         final form = mixShape(at(r));
         if (form == mixShape(const [(0, 0), (1, 0), (0, 1), (1, 1)])) continue;
         if (r.any((c) => near(c).any((x) => shape[x] == form))) continue;
-        for (final c in r) v[c] = 1;
+        for (final c in r) {
+          v[c] = 1;
+        }
         bool square = false;
         for (final c in inner) {
           final q = [c, c + 1, c + w, c + w + 1];
-          if (c % w + 1 < w && c ~/ w + 1 < w && q.every((x) => v[x] == 1))
+          if (c % w + 1 < w && c ~/ w + 1 < w && q.every((x) => v[x] == 1)) {
             square = true;
+          }
         }
         if (square) {
-          for (final c in r) v[c] = 2;
+          for (final c in r) {
+            v[c] = 2;
+          }
           continue;
         }
-        for (final c in r) shape[c] = form;
+        for (final c in r) {
+          shape[c] = form;
+        }
       }
       return shape.length < s * s * .4 ? null : v;
     case MixRule.swords:
@@ -483,13 +504,19 @@ List<int>? answer(MixRule rule, Draft d, int s) {
         final k = 1 + rnd.nextInt(3);
         final one = grow(v, a, 2 * k, may: may);
         if (one == null) continue;
-        for (final x in one) v[x] = 1;
+        for (final x in one) {
+          v[x] = 1;
+        }
         final two = grow(v, z, k, may: may);
         if (two == null) {
-          for (final x in one) v[x] = 2;
+          for (final x in one) {
+            v[x] = 2;
+          }
           continue;
         }
-        for (final x in two) v[x] = 1;
+        for (final x in two) {
+          v[x] = 1;
+        }
         used.add(c);
         base.add(LoopClue('swo', c, text: way));
       }
@@ -522,7 +549,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
         }
         final form = hexShape(r, w);
         if (r.length < 2 || bank.contains(form)) continue;
-        for (final c in r) v[c] = 1;
+        for (final c in r) {
+          v[c] = 1;
+        }
         bank.add(form);
       }
       if (bank.length < 2) return null;
@@ -545,7 +574,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
       int count(List<int> r) => r.where((c) => v[c] == 1).length;
       var fair = false;
       for (var k = 0; k < 4000 && !fair; k++) {
-        for (final c in inner) v[c] = 2;
+        for (final c in inner) {
+          v[c] = 2;
+        }
         for (final c in [...inner]..shuffle(rnd)) {
           if (rnd.nextInt(6) > 0 && !ring(c).any((x) => v[x] == 1)) v[c] = 1;
         }
@@ -596,7 +627,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
           if (next.isEmpty) break;
           r.add(any(next));
         }
-        for (final c in r) v[c] = 2;
+        for (final c in r) {
+          v[c] = 2;
+        }
         base.add(LoopClue('num', r.first, n: r.length));
       }
       d.base = base;
@@ -615,12 +648,16 @@ List<int>? answer(MixRule rule, Draft d, int s) {
           final c = any(inner), step = rnd.nextBool() ? 1 : w;
           final r = [for (var i = 0; i < k; i++) c + i * step];
           if (r.any((x) => x >= g.size || d.blocked.contains(x) || v[x] == 1) ||
-              step == 1 && r.last ~/ w != c ~/ w)
+              step == 1 && r.last ~/ w != c ~/ w) {
             continue;
+          }
           if (r.any((x) => near(x).any((z) => v[z] == 1))) continue;
-          if (liar != 3 && r.any((x) => ring(x).any((z) => v[z] == 1)))
+          if (liar != 3 && r.any((x) => ring(x).any((z) => v[z] == 1))) {
             continue;
-          for (final x in r) v[x] = 1;
+          }
+          for (final x in r) {
+            v[x] = 1;
+          }
           done = true;
         }
         if (!done) return null;
@@ -631,8 +668,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
             (c) =>
                 v[c] == 1 &&
                 ring(c).any((x) => v[x] == 1 && !near(c).contains(x)),
-          ))
+          )) {
         return null;
+      }
       d.liar = liar;
       d.bank = [...want.map((x) => '$x')];
       return v;
@@ -649,15 +687,17 @@ List<int>? answer(MixRule rule, Draft d, int s) {
           if ([
             p.$1,
             p.$2,
-          ].any((x) => rows.where((r) => r.$1 == x || r.$2 == x).length > 1))
+          ].any((x) => rows.where((r) => r.$1 == x || r.$2 == x).length > 1)) {
             continue;
+          }
           if (rows.isNotEmpty &&
               [p.$1, p.$2].any(
                 (x) =>
                     (rows.last.$1 - x).abs() < 2 ||
                     (rows.last.$2 - x).abs() < 2,
-              ))
+              )) {
             continue;
+          }
           rows.add(p);
           if (go(y + 1)) return true;
           rows.removeLast();
@@ -666,7 +706,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
       }
       if (!go(0)) return null;
       final numbers = [for (var k = 1; k <= 2 * s; k++) k]..shuffle(rnd);
-      for (final c in inner) v[c] = rest;
+      for (final c in inner) {
+        v[c] = rest;
+      }
       for (final (y, (a, z)) in rows.indexed) {
         v[(y + 1) * w + a] = numbers.removeLast();
         v[(y + 1) * w + z] = numbers.removeLast();
@@ -696,8 +738,9 @@ List<int>? answer(MixRule rule, Draft d, int s) {
         ];
         final seen = {light.first}, queue = [light.first];
         while (queue.isNotEmpty) {
-          for (final x in near(queue.removeLast()))
+          for (final x in near(queue.removeLast())) {
             if (v[x] == 2 && seen.add(x)) queue.add(x);
+          }
         }
         if (seen.length < light.length) v[c] = 2;
       }
@@ -716,18 +759,21 @@ List<int>? answer(MixRule rule, Draft d, int s) {
                   if (v[z] == 2) z,
               ])]!;
         }
-        if ({for (final (y, x) in hid.indexed) num[y * w + x]}.length < s)
+        if ({for (final (y, x) in hid.indexed) num[y * w + x]}.length < s) {
           return null;
+        }
         // Невидимая клетка не должна помогать сама себе: остальные без повторов.
       }
       final hidden = {for (final c in inner) c: num[c]!};
-      for (final c in inner)
-        if (v[c] == 1)
+      for (final c in inner) {
+        if (v[c] == 1) {
           num[c] =
               hidden[any([
                 for (final x in line(c))
                   if (v[x] == 2) x,
               ])]!;
+      }
+        }
       d.base = [for (final c in inner) LoopClue('pri', c, n: num[c]!)];
       return v;
     default:
@@ -929,8 +975,9 @@ List<LoopClue>? clues(MixRule rule, Draft d, List<int> v, int s) {
       final pool = any(best).value..shuffle(rnd),
           at = <int>{},
           base = <LoopClue>[];
-      for (final m in pool)
+      for (final m in pool) {
         if (base.length < (s < 5 ? 2 : 3) && at.add(m.at)) base.add(m);
+      }
       d.base = base;
       return tapa().where((c) => !at.contains(c.at)).toList();
     case MixRule.tapaGuard:
@@ -983,9 +1030,12 @@ List<LoopClue>? clues(MixRule rule, Draft d, List<int> v, int s) {
         final one = {for (final c in cells) a + c},
             two = {for (final c in cells) z + c};
         if (one.intersection(two).isNotEmpty ||
-            cells.any((c) => v[a + c] != v[z + c]))
+            cells.any((c) => v[a + c] != v[z + c])) {
           continue;
-        for (final c in cells) cage.add((a + c, z + c));
+        }
+        for (final c in cells) {
+          cage.add((a + c, z + c));
+        }
       }
       if (cage.isEmpty) return null;
       d.base = [for (final (a, z) in cage) LoopClue('cln', a, text: '$a-$z')];
@@ -1337,18 +1387,20 @@ List<LoopClue>? clues(MixRule rule, Draft d, List<int> v, int s) {
         final p = permutation(side, (y, x) => true)!;
         if ({for (final (y, x) in p.indexed) v[(y + from) * w + x + from]}
                 .length ==
-            side)
+            side) {
           hid = p;
+        }
       }
       if (hid == null) return null;
       final off = {for (final (y, x) in hid.indexed) (y + from) * w + x + from};
-      if (from == 1)
+      if (from == 1) {
         return [
           ...edge(
             (line, at) => seen(line, skip: line.firstWhere(off.contains)),
           ),
           ...given(),
         ];
+      }
       d.base = kropki(off: off);
       d.number = 1;
       return given();
@@ -1387,7 +1439,9 @@ List<LoopClue>? clues(MixRule rule, Draft d, List<int> v, int s) {
                   final a = line.indexWhere((c) => v[c] == s - 1),
                       z = line.lastIndexWhere((c) => v[c] == s - 1);
                   var set = 0;
-                  for (final c in line.sublist(a + 1, z)) set |= 1 << v[c] - 1;
+                  for (final c in line.sublist(a + 1, z)) {
+                    set |= 1 << v[c] - 1;
+                  }
                   if (set == 0) return '-';
                   return any(mixOutlines(set).toList())
                       .replaceAll(' ', '_')
@@ -1518,11 +1572,16 @@ Map<int, String>? tetro(
     }
     for (final s in sets) {
       final name = forms[mixShape([for (final c in s) (c % j.w, c ~/ j.w)])];
-      if (name == null || s.any((a) => j.near[a].any((x) => out[x] == name)))
+      if (name == null || s.any((a) => j.near[a].any((x) => out[x] == name))) {
         continue;
-      for (final a in s) out[a] = name;
+      }
+      for (final a in s) {
+        out[a] = name;
+      }
       if (go()) return true;
-      for (final a in s) out.remove(a);
+      for (final a in s) {
+        out.remove(a);
+      }
     }
     return false;
   }
@@ -1649,8 +1708,9 @@ void main(List<String> args) {
             ? 1
             : 0,
       );
-      if (b == null || out.contains(b.encode()) || rule.steps(b).length < 4)
+      if (b == null || out.contains(b.encode()) || rule.steps(b).length < 4) {
         continue;
+      }
       if (!rule.isSolved(b, rule.answer(b)) ||
           rule.isSolved(b, rule.start(b))) {
         stderr.writeln(

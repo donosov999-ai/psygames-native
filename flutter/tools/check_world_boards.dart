@@ -22,8 +22,9 @@ Iterable<String> check(WorldMode mode, LoopBoard b) sync* {
     if (mode.isReady(b, s)) yield 'недоделанная доска названа ошибкой';
     s = step(s);
   }
-  if ((mode is LogicRule || mode is SudokuRule || mode is MixRule) && mode.steps(b).length < 4)
+  if ((mode is LogicRule || mode is SudokuRule || mode is MixRule) && mode.steps(b).length < 4) {
     yield 'играть нечего: ходов ${mode.steps(b).length}';
+  }
   if (!s.same(answer)) yield 'разбор не приходит к ответу';
   s = start;
   for (var i = 0; i < 120 && !mode.isSolved(b, s); i++) {
@@ -70,8 +71,9 @@ Iterable<WorldState> spoilt(
         for (final v
             in mode.ink == WorldInk.shade ? const [0, 1] : const [0, 1, 2]) {
           // Пустая и «здесь пусто» у гибридов — один и тот же ответ.
-          if (mode is MixRule && answer.cells[c] == 0 && v == mode.idle(b))
+          if (mode is MixRule && answer.cells[c] == 0 && v == mode.idle(b)) {
             continue;
+          }
           if (answer.cells[c] != v) yield answer.withCell(c, v);
         }
       }
