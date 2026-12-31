@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "التحقق من التحديثات",
  "recentVersions": [
+  "v2.75.21",
   "v2.75.20",
-  "v2.75.19",
-  "v2.75.18"
+  "v2.75.19"
  ],
  "entries": [
+  {
+   "version": "v2.75.21",
+   "date": "2026-12-31",
+   "items": [
+    "More than 400 new puzzles and modes. The Sudoku section has six new families: “Sudoku with a twist”, shading, digits, loops and paths, rooms and more. There are 65 new modes in Space.",
+    "Synapse the cat is redrawn: feed, wash, pet and play with him, choose a coat colour. He now greets you in the victory window too.",
+    "New languages in beta: Traditional Chinese, Vietnamese, Indonesian, Polish and Thai. Turkish now has all rules and lessons.",
+    "The counter at the top of a game is shown in full, for example 0/12. English phrases left over in ten languages are now translated."
+   ]
+  },
   {
    "version": "v2.75.20",
    "date": "2026-12-29",
