@@ -16,6 +16,11 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.22] — 2027-01-01
+
+- Sudoku opens on the level you have reached. After Skip on an old level it could open near the start. Your progress was kept.
+- In workouts, Corsi Blocks are now a clear 3×3 grid, just like in the game itself.
+
 ## [2.75.21] — 2026-12-31
 
 - More than 400 new puzzles and modes. The Sudoku section has six new families: “Sudoku with a twist”, shading, digits, loops and paths, rooms and more. There are 65 new modes in Space.

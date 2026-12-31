@@ -17,6 +17,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.22',
+    date: '2027-01-01',
+    en: [
+      'Sudoku opens on the level you have reached. After Skip on an old level it could open near the start. Your progress was kept.',
+      'In workouts, Corsi Blocks are now a clear 3×3 grid, just like in the game itself.',
+    ],
+    ru: [
+      '«Судоку» открывается на уровне, до которого вы дошли. Раньше после «Пропустить» на старом уровне она могла открыться почти в начале. Пройденное сохранено.',
+      'В зарядке «Кубики Корси» теперь таблицей 3×3, как в самой игре.',
+    ],
+  },
+  {
     version: '2.75.21',
     date: '2026-12-31',
     en: [
