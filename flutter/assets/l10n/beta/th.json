@@ -71,7 +71,7 @@
   "assemblyPrompt": "สองชิ้นนี้ประกอบเป็นรูปใด?",
   "taskFormation": "สามมุมมอง",
   "formationPrompt": "รูปใดมองจากด้านบน ด้านหน้า และด้านขวาได้แบบนี้?",
-  "taskSection": "ชิ้น",
+  "taskSection": "รอยตัด",
   "taskMemory": "ความจำ",
   "memoryStudyPrompt": "จำรูปนี้ — คุณมี {s} วิ",
   "memoryPrompt": "รูปใดคือรูปที่คุณเห็น? รูปถูกหมุนแล้ว",

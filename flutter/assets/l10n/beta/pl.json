@@ -71,7 +71,7 @@
   "assemblyPrompt": "Jaką figurę tworzą te dwa elementy?",
   "taskFormation": "Trzy widoki",
   "formationPrompt": "Która figura wygląda tak z góry, z przodu i z prawej?",
-  "taskSection": "Kawałek",
+  "taskSection": "Cięcie",
   "taskMemory": "Pamięć",
   "memoryStudyPrompt": "Zapamiętaj figurę — masz {s} s",
   "memoryPrompt": "Która to figura z zapamiętania? Jest obrócona",

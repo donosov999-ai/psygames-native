@@ -71,7 +71,7 @@
   "assemblyPrompt": "Hai mảnh này ghép thành hình nào?",
   "taskFormation": "Ba góc nhìn",
   "formationPrompt": "Hình nào cho các góc nhìn này từ trên, từ trước và từ bên phải?",
-  "taskSection": "Miếng",
+  "taskSection": "Lát cắt",
   "taskMemory": "Trí nhớ",
   "memoryStudyPrompt": "Ghi nhớ hình — bạn có {s} giây",
   "memoryPrompt": "Hình nào là hình bạn đã thấy? Nó đã bị xoay",
