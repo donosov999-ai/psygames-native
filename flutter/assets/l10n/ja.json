@@ -1542,6 +1542,7 @@
 "goHome":"ホームへ",
 "goNoGo":"ゴー／ノーゴー：抑制",
 "goNoGoDesc":"緑でタップ、赤ではがまん",
+"goNoGoHint":"緑はタップ、赤はがまん！",
 "goNoGoIntroDesc":"緑の刺激にはできるだけ速くタップ。赤にはタップしないこと。抑制の制御をみる、神経心理学の標準的な課題です。",
 "goNoGoLvlParams":"{n}試行 · NO ~{p}% · 回答時間 {w} 秒",
 "goalLabel":"目標",

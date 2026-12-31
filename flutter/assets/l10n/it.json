@@ -1542,6 +1542,7 @@
 "goHome":"Vai alla Home",
 "goNoGo":"Go / No-Go: inibizione",
 "goNoGoDesc":"Tocca sul verde, fermo sul rosso",
+"goNoGoHint":"Verde: tocca. Rosso: resisti!",
 "goNoGoIntroDesc":"Tocca il più in fretta possibile sullo stimolo verde. Sul rosso NON toccare. Test neuropsicologico standard del controllo inibitorio.",
 "goNoGoLvlParams":"{n} prove · ~{p}% NO · finestra di risposta {w} s",
 "goalLabel":"Obiettivo",

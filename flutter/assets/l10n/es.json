@@ -1542,6 +1542,7 @@
 "goHome":"Ir al inicio",
 "goNoGo":"Go / No-Go: Inhibición",
 "goNoGoDesc":"Toca en verde, contente en rojo",
+"goNoGoHint":"Toca en verde. ¡Contente en rojo!",
 "goNoGoIntroDesc":"Toca lo más rápido posible en el estímulo verde. NO toques en el rojo. Prueba neuropsicológica estándar de control inhibitorio.",
 "goNoGoLvlParams":"{n} ensayos · ~{p}% NO · ventana de respuesta {w} s",
 "goalLabel":"Objetivo",

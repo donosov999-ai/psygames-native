@@ -1542,6 +1542,7 @@
 "goHome":"Accueil",
 "goNoGo":"Go / No-Go : inhibition",
 "goNoGoDesc":"Touche le vert, retiens-toi sur le rouge",
+"goNoGoHint":"Touche le vert. Retiens-toi sur le rouge !",
 "goNoGoIntroDesc":"Touche le stimulus vert le plus vite possible. Ne touche PAS le rouge. Test neuropsychologique standard du contrôle inhibiteur.",
 "goNoGoLvlParams":"{n} essais · ~{p} % NO · fenêtre de réponse {w} s",
 "goalLabel":"Objectif",

@@ -1542,6 +1542,7 @@
 "goHome":"Zum Start",
 "goNoGo":"Go / No-Go: Hemmung",
 "goNoGoDesc":"Bei Grün tippen, bei Rot zurückhalten",
+"goNoGoHint":"Bei Grün tippen. Bei Rot zurückhalten!",
 "goNoGoIntroDesc":"Tippe so schnell wie möglich auf den grünen Reiz. Tippe NICHT auf Rot. Ein neuropsychologischer Standardtest für die Inhibitionskontrolle.",
 "goNoGoLvlParams":"{n} Durchgänge · ~{p} % NO · Antwortfenster {w} s",
 "goalLabel":"Ziel",

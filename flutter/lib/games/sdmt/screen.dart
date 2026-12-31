@@ -251,6 +251,14 @@ class _SdmtScreenState extends State<SdmtScreen>
       } else {
         _errors += 1;
       }
+      // Ступень тропы хранит свою легенду: её восстановление не должно
+      // показать другой порядок знаков.
+      final legendBlock = GamePreset.isPreset || GamePreset.isTransit || authoredTaskId != null
+          ? null
+          : sdmtLegendBlock(_ladder.level);
+      if (legendBlock != null && (_hits + _errors) % legendBlock == 0) {
+        _keymap = rearrangeSdmtLegend(_keymap, _rng);
+      }
       _stim = _nextSymbol();
     });
     saveAuthoredAttempt();

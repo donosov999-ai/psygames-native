@@ -1542,6 +1542,7 @@
 "goHome":"Go Home",
 "goNoGo":"Go / No-Go: Inhibition",
 "goNoGoDesc":"Tap on green, hold on red",
+"goNoGoHint":"Tap green. Hold on red!",
 "goNoGoIntroDesc":"Tap as fast as you can on the green stimulus. Do NOT tap on red. A standard neuropsych test for inhibitory control.",
 "goNoGoLvlParams":"{n} trials · ~{p}% NO · {w} s response window",
 "goalLabel":"Goal",

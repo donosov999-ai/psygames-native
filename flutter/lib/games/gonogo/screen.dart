@@ -267,10 +267,7 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('goNoGo'), trials: _demoTrials()),
-      field: (context, h) => AnswerMark(
-        feedback: _answerFeedback,
-        value: 'answer',
-        child: _Field(
+      field: (context, h) => _Field(
         game: g,
         phase: _phase,
         flash: _flash,
@@ -309,7 +306,6 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
         },
         onTap: _respond,
       ),
-        ),
     ));
   }
 }
@@ -466,7 +462,7 @@ class _Field extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(L.t('goNoGoDesc'), textAlign: TextAlign.center),
+                  Text(L.t('goNoGoHint'), key: const Key('gonogo-tap-hint'), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 28,

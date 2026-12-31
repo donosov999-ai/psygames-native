@@ -1542,6 +1542,7 @@
 "goHome":"返回首页",
 "goNoGo":"Go / No-Go：抑制",
 "goNoGoDesc":"见绿就点，见红则忍",
+"goNoGoHint":"点击绿色。见红则忍住！",
 "goNoGoIntroDesc":"尽可能快地点击绿色刺激。不要点击红色。抑制控制的标准神经心理学测试。",
 "goNoGoLvlParams":"{n} 次 · ~{p}% NO · 作答窗口 {w} 秒",
 "goalLabel":"目标",
