@@ -409,6 +409,43 @@ void main() {
     }
   }
 
+  for (final mode in const [KnotRule.ringFillomino, KnotRule.ringWinds]) {
+    testWidgets('${mode.ww}: палец переходит склеенный край в обе стороны', (
+      t,
+    ) async {
+      final s = await open(t, mode);
+      final g = s.board.grid;
+      final row =
+          [
+            for (var y = 0; y < g.h; y++)
+              if (!s.board.clues.any((c) => c.at ~/ g.w == y)) y,
+          ].firstOrNull ??
+          0;
+      final first = row * g.w, last = first + g.w - 1;
+      final box = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
+      Future<void> out(int cell, double x) async {
+        final touch = await t.startGesture(centre(t, s, cell));
+        final to = Offset(x, centre(t, s, cell).dy);
+        for (var k = 1; k <= 6; k++) {
+          await touch.moveTo(Offset.lerp(centre(t, s, cell), to, k / 6)!);
+          await t.pump(const Duration(milliseconds: 16));
+        }
+        await touch.up();
+        await t.pumpAndSettle();
+      }
+
+      bool joined() => knotLinked(mode, g, s.play.cells, last, 0);
+      expect(joined(), isFalse);
+      await out(last, box.right - 3);
+      expect(joined(), isTrue, reason: 'вправо за край');
+      await t.tap(_service(Icons.undo));
+      await t.pumpAndSettle();
+      expect(joined(), isFalse, reason: 'отмена перехода');
+      await out(first, box.left + 3);
+      expect(joined(), isTrue, reason: 'влево за край');
+    });
+  }
+
   testWidgets('начатая партия ждёт возвращения', (t) async {
     const mode = LoopRule.simpleLoop;
     final s = await open(t, mode);

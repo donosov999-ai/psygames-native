@@ -24,6 +24,7 @@ import 'field.dart';
 import 'cells.dart';
 import 'knot.dart';
 import 'knot_field.dart';
+import 'knot_rules.dart';
 import 'logic.dart';
 import 'mix.dart';
 import 'mix_field.dart';
@@ -788,6 +789,12 @@ const worldLoopKeys = <String>[
   'worldKnotSides',
   'worldRegionLogicFamily',
   'worldLineLogicFamily',
+  'worldSudokuCueLetter',
+  'worldSudokuCueFraction',
+  'worldKnotRingStep',
+  'worldKnotRingJoin',
+  'worldMixRingStep',
+  'worldCellLessonDone',
 ];
 
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
@@ -829,13 +836,46 @@ NativeSpatialLesson worldLoopLesson(WorldMode rule) {
       ),
     ),
   );
+  final line =
+      rule.ink == WorldInk.line ||
+      rule is KnotRule && rule.fill == KnotFill.loop;
+  // Кадры идут по ходу решения: к шву урок может дойти раньше третьего хода.
+  final middle = [
+    (rule.cueKey, steps.length ~/ 3),
+    if (rule.ink == WorldInk.line)
+      ('worldLoopLessonErase', steps.length * 2 ~/ 3),
+    if (rule is KnotRule && rule.ring)
+      (
+        rule.fill == KnotFill.regions
+            ? 'worldKnotRingJoin'
+            : 'worldKnotRingStep',
+        _seamStep(rule, board, [
+          for (var n = 0; n <= steps.length; n++) after(n),
+        ]),
+      ),
+    if (rule is MixRule && rule.ring)
+      ('worldMixRingStep', steps.length * 2 ~/ 3),
+  ]..sort((a, z) => a.$2.compareTo(z.$2));
   return NativeSpatialLesson([
     frame(L.t(rule.ruleKey), 0),
-    frame(L.t(rule.cueKey), steps.length ~/ 3),
-    if (rule.ink == WorldInk.line)
-      frame(L.t('worldLoopLessonErase'), steps.length * 2 ~/ 3),
-    frame(L.t('worldLoopLessonDone'), steps.length, won: true),
+    for (final (key, done) in middle) frame(L.t(key), done),
+    frame(
+      L.t(line ? 'worldLoopLessonDone' : 'worldCellLessonDone'),
+      steps.length,
+      won: true,
+    ),
   ]);
+}
+
+/// Сколько ходов сделано к тому, который переходит через склеенный край.
+int _seamStep(KnotRule rule, LoopBoard board, List<WorldState> states) {
+  final g = board.grid;
+  bool crossed(WorldState s) => [
+    for (var y = 0; y < g.h; y++)
+      knotLinked(rule, g, s.cells, y * g.w + g.w - 1, 0),
+  ].contains(true);
+  final at = states.indexWhere(crossed);
+  return at < 1 ? states.length * 2 ~/ 3 : at - 1;
 }
 
 SignProgress _signProgress(
@@ -885,7 +925,7 @@ class _LoopStage extends StatelessWidget {
     fontSize: 22,
     fontWeight: FontWeight.w700,
   );
-  static const _ruleStyle = TextStyle(fontSize: 15, height: 1.25);
+  static const _ruleStyle = TextStyle(fontSize: 14, height: 1.25);
 
   static List<String> _traitorRules(WorldMode rule) => [
     for (final (i, key)

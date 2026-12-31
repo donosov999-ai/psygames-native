@@ -679,14 +679,22 @@ class _LoopPainter extends CustomPainter {
   }
 
   /// Подпись на перекрестье или границе: плашка держит её читаемой.
-  void _badge(Offset p, String label, Color ink) {
+  ///
+  /// Тёплая заливка — только у условий: белые и голубые цифры на поле стоят
+  /// в клетках, и спутать их с условием нельзя.
+  void _badge(Offset p, String label, Color ink, [double? at]) {
+    final plate = GameColors.positionMarker(
+      dark ? Brightness.dark : Brightness.light,
+    );
+    final bad = ink == colors.wrong;
     final size =
         _u *
-        (rule == SudokuRule.fractions
-            ? .28
-            : label.length > 2
-            ? .31
-            : .35);
+        (at ??
+            (rule == SudokuRule.fractions
+                ? .29
+                : label.length > 2
+                ? .31
+                : .36));
     final box = RRect.fromRectAndRadius(
       Rect.fromCenter(
         center: p,
@@ -696,15 +704,27 @@ class _LoopPainter extends CustomPainter {
       Radius.circular(size * .5),
     );
     _c
-      ..drawRRect(box, Paint()..color = colors.cellAlt)
+      ..drawRRect(box, Paint()..color = bad ? colors.wrong : plate.fill)
       ..drawRRect(
         box,
         Paint()
-          ..color = ink
+          ..color = colors.cell
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
+          ..strokeWidth = math.max(1, _u * .035),
       );
-    _text(label, p, size, ink);
+    _text(label, p, size, bad ? colors.cell : plate.ink);
+  }
+
+  /// Сумма рамки: плашка в верхнем углу, цифра клетки её не задевает.
+  void _tag(int cell, String label, Color ink) {
+    const size = .26;
+    final wide = math.max(size * 1.15, size * (.62 * label.length + .3));
+    _badge(
+      _tile(cell).topLeft + Offset(wide / 2 + .03, .165) * _u,
+      label,
+      ink,
+      size,
+    );
   }
 
   /// Подсказка за краем: число, цифры, стрелка или пара с расстоянием.
@@ -722,7 +742,7 @@ class _LoopPainter extends CustomPainter {
     }
     if (rule == SudokuRule.distances || rule == SudokuRule.unordered) {
       _text(c.text.replaceAll('.', '–'), p - Offset(0, _u * .2), _u * .36, ink);
-      _text('${c.n}', p + Offset(0, _u * .22), _u * .4, colors.link);
+      _badge(p + Offset(0, _u * .23), '${c.n}', ink);
       return;
     }
     if (c.n >= 0) return _text('${c.n}', p, _u * .46, ink);
@@ -800,7 +820,7 @@ class _LoopPainter extends CustomPainter {
           _icon(_arrow(way), p, _u * .36, ink);
         }
       case 'cage' || 'sum':
-        if (c.n >= 0) _corner(c.at, '${c.n}', bad);
+        if (c.n >= 0) _tag(c.at, '${c.n}', ink);
       case 'ref':
         // Одна буква: сверху цифра, снизу сумма пары.
         final name = String.fromCharCode(65 + c.n);
@@ -1379,9 +1399,9 @@ class _LoopPainter extends CustomPainter {
     final name = mode.label(board, v);
     if (mode == SudokuRule.fractions) {
       // Столбиком: сбоку остаётся место для букв N и D.
-      final part = name.split('/'), d = Offset(0, _u * .19);
-      _text(part[0], _node(i) - d, _u * .34, ink);
-      _text(part[1], _node(i) + d, _u * .34, ink);
+      final part = name.split('/'), d = Offset(0, _u * .165);
+      _text(part[0], _node(i) - d, _u * .31, ink);
+      _text(part[1], _node(i) + d, _u * .31, ink);
       _c.drawLine(
         _node(i) - Offset(_u * .13, 0),
         _node(i) + Offset(_u * .13, 0),

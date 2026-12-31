@@ -7,12 +7,14 @@ import 'package:psygames_flutter/games/world_loops/cells.dart';
 import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/games/world_loops/field.dart';
 import 'package:psygames_flutter/games/world_loops/knot.dart';
+import 'package:psygames_flutter/games/world_loops/logic.dart';
 import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/model.dart';
 import 'package:psygames_flutter/games/world_loops/paths.dart';
 import 'package:psygames_flutter/games/world_loops/regions.dart';
 import 'package:psygames_flutter/games/world_loops/rules.dart';
+import 'package:psygames_flutter/games/world_loops/sudoku_rules.dart';
 import 'package:psygames_flutter/games/world_loops/trails.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 
@@ -261,5 +263,72 @@ void main() {
         LoopBoard(w: 3, h: 3, blocked: const {4}, clues: [LoopClue(kind, 4)]);
     expect(LoopRule.castleWall.solved(board('in'), ring), isTrue);
     expect(LoopRule.castleWall.solved(board('out'), ring), isFalse);
+  });
+
+  test('каждое число ответа есть на клавиатуре, ноль — где он ход', () {
+    final zeros = <String>{};
+    for (final mode in worldModes) {
+      for (final b in [worldLessonBoard(mode), ...worldBoards(mode)]) {
+        if (mode is SudokuRule) {
+          final keys = mode.digits(b).toSet();
+          final fixed = {
+            for (var c = 0; c < b.grid.size; c++)
+              if (mode.fixed(b, c)) c,
+          };
+          final v = mode.answer(b).cells;
+          for (var c = 0; c < b.grid.size; c++) {
+            if (v[c] == 0 || fixed.contains(c)) continue;
+            final face = sudokuFace(v[c]);
+            expect(keys, contains(face), reason: '${mode.slug} $c');
+            if (face == 10) zeros.add(mode.slug);
+          }
+          expect(mode.zero, keys.contains(10), reason: mode.slug);
+        } else if (mode is MixRule && mode.typed) {
+          final v = mode.answer(b).cells;
+          for (var c = 0; c < b.grid.size; c++) {
+            if (v[c] == 0 || b.blocked.contains(c) || b.shaded.contains(c)) {
+              continue;
+            }
+            if (v[c] == mode.idle(b) || v[c] == mode.special(b, c)) continue;
+            if (!mode.keyed(b, c)) continue;
+            expect(v[c], inInclusiveRange(1, mode.keys(b)), reason: mode.slug);
+            if (mode.label(b, v[c]) == '0') zeros.add(mode.slug);
+          }
+        }
+      }
+    }
+    // «Числа крест-накрест» и «Пары крестом»: ноля нет и в самих списках.
+    for (final mode in const [MixRule.crissCross, MixRule.doubleCross]) {
+      for (final b in [worldLessonBoard(mode), ...worldBoards(mode)]) {
+        expect(b.words.skip(1).any((w) => w.contains('0')), isFalse);
+      }
+    }
+    expect(zeros, containsAll(['sudoku-zero-dots', 'sudoku-zero-arrow']));
+    // ignore: avoid_print
+    print('ноль — ход: $zeros');
+  });
+
+  test('закраска: светлая клетка бывает и без подсказки на ней', () {
+    // Иначе поле решается без единой мысли: закрась всё, что не подписано.
+    final empty = <String>[];
+    for (final mode in worldModes) {
+      if (mode.ink != WorldInk.shade) continue;
+      for (final b in [worldLessonBoard(mode), ...worldBoards(mode)]) {
+        bool given(int c) =>
+            b.blocked.contains(c) ||
+            switch (mode) {
+              final LogicRule m => m.fixed(b, c),
+              final MixRule m => m.judge(b).fixed[c] > 0,
+              _ => false,
+            };
+        final v = mode.answer(b).cells;
+        final free = [
+          for (var c = 0; c < b.grid.size; c++)
+            if (v[c] != 1 && !given(c)) c,
+        ];
+        if (free.isEmpty) empty.add('${mode.slug} ${b.encode()}');
+      }
+    }
+    expect(empty, isEmpty);
   });
 }

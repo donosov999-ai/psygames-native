@@ -664,7 +664,17 @@ class _MixPainter extends CustomPainter {
       ..color = colors.reward
       ..strokeWidth = math.max(2, _u * .07)
       ..strokeCap = StrokeCap.round;
-    for (final x in [0.0, g.w * _u]) {
+    final rim = mixRim(rule) * _u;
+    for (var y = 0; y < g.h; y++) {
+      final (l, r) = (Offset(rim / 2, 0), Offset(rim * 1.5 + g.w * _u, 0));
+      for (final (o, icon) in [
+        (l, Icons.chevron_left_rounded),
+        (r, Icons.chevron_right_rounded),
+      ]) {
+        _icon(icon, o + Offset(0, (y + .5) * _u), _u * .46, colors.reward);
+      }
+    }
+    for (final x in [rim, rim + g.w * _u]) {
       for (var y = 0; y < g.h * 4; y++) {
         _c.drawLine(
           Offset(x, (y + .2) * _u / 4),

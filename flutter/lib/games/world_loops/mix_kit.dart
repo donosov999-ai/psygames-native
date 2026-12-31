@@ -400,7 +400,7 @@ final class MixSolver {
   if (rule.tri) return ((x + 1) / 2, (y + (triUp(g, c) ? 2 : 1) / 3) * _hexRow);
   return rule.hex
       ? (x + (y.isOdd ? 1.0 : .5), y * _hexRow + _hexHalf)
-      : (x + .5, y + .5);
+      : (x + .5 + mixRim(rule), y + .5);
 }
 
 const _hexRow = .8660254, _hexHalf = .5773503;
@@ -409,7 +409,10 @@ const _hexRow = .8660254, _hexHalf = .5773503;
     ? (g.w + .5, (g.h - 1) * _hexRow + 2 * _hexHalf)
     : rule.tri
     ? ((g.w + 1) / 2, g.h * _hexRow)
-    : (g.w.toDouble(), g.h.toDouble());
+    : (g.w + 2 * mixRim(rule), g.h.toDouble());
+
+/// Поле за склеенным краем: там стрелки «строка идёт дальше».
+double mixRim(MixRule rule) => rule.ring ? .4 : 0;
 
 /// Углы клетки от её середины и сторона, на которую смотрит каждое ребро.
 const mixSquare = [

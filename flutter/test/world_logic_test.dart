@@ -169,8 +169,11 @@ void main() {
     '.....',
     '...#.',
   );
-  LoopBoard digits(String s) =>
-      _board(s.length, 1, clues: [for (final (i, c) in s.split('').indexed) _num(i, int.parse(c))]);
+  LoopBoard digits(String s) => _board(
+    s.length,
+    1,
+    clues: [for (final (i, c) in s.split('').indexed) _num(i, int.parse(c))],
+  );
   rule(
     LogicRule.futari,
     'два одинаковых можно, три — нет',
@@ -223,7 +226,9 @@ void main() {
   final sums = _board(
     5,
     5,
-    blocked: {for (var i = 0; i < 5; i++) ...[i, i * 5]},
+    blocked: {
+      for (var i = 0; i < 5; i++) ...[i, i * 5],
+    },
     clues: [_text('lin', 5, '0')],
   );
   rule(
@@ -244,8 +249,14 @@ void main() {
   test('ректо: ширина плюс высота, а не площадь', () {
     final g = LoopGrid(3, 2);
     final all = joinsOf(g, [0, 1, 2, 3, 4, 5]);
-    expect(RegionRule.recto.solved(_board(3, 2, clues: [_num(0, 5)]), all), isTrue);
-    expect(RegionRule.recto.solved(_board(3, 2, clues: [_num(0, 6)]), all), isFalse);
+    expect(
+      RegionRule.recto.solved(_board(3, 2, clues: [_num(0, 5)]), all),
+      isTrue,
+    );
+    expect(
+      RegionRule.recto.solved(_board(3, 2, clues: [_num(0, 6)]), all),
+      isFalse,
+    );
   });
   test('араф: площадь строго между двумя числами', () {
     final all = joinsOf(LoopGrid(2, 2), [0, 1, 2, 3]);
@@ -323,7 +334,9 @@ void main() {
         for (final c in free) {
           near.add(change(full, c));
           for (var k = 0; k < 3; k++) {
-            near.add(change(near[near.length - 1], free[rnd.nextInt(free.length)]));
+            near.add(
+              change(near[near.length - 1], free[rnd.nextInt(free.length)]),
+            );
           }
         }
         for (final v in near) {
@@ -339,17 +352,71 @@ void main() {
             h: b.grid.h,
             regions: b.regions,
             blocked: b.blocked,
-            clues: [for (final c in b.clues) if (rnd.nextDouble() < part) c],
+            clues: [
+              for (final c in b.clues)
+                if (rnd.nextDouble() < part) c,
+            ],
           );
           final own = LogicJudge(rule, less);
           for (final v in near) {
-            log.writeln('${rule.slug}\t${less.encode()}\t${v.join('.')}\t${own.ok(v) ? 1 : 0}');
+            log.writeln(
+              '${rule.slug}\t${less.encode()}\t${v.join('.')}\t${own.ok(v) ? 1 : 0}',
+            );
           }
         }
       }
     }
     const dump = String.fromEnvironment('LOGIC_VERDICTS');
     if (dump.isNotEmpty) File(dump).writeAsStringSync('$log');
+  });
+
+  test(
+    'WW-020: одна группа не ответ ни у одной доски — трактовка не важна',
+    () {
+      // Буклет запрещает отдельный блок. Сеть из единственной группы он прямо
+      // не описывает, поэтому у всех досок групп не меньше двух.
+      const r = LogicRule.physarum;
+      for (final b in [worldLessonBoard(r), ...worldBoards(r)]) {
+        final v = r.answer(b).cells,
+            left = {
+              for (var c = 0; c < v.length; c++)
+                if (v[c] == 1) c,
+            };
+        var groups = 0;
+        while (left.isNotEmpty) {
+          groups++;
+          final queue = [left.first];
+          left.remove(left.first);
+          while (queue.isNotEmpty) {
+            for (final n in b.grid.neighbours(queue.removeLast())) {
+              if (left.remove(n)) queue.add(n);
+            }
+          }
+        }
+        expect(groups, greaterThan(1), reason: b.encode());
+      }
+    },
+  );
+  rule(
+    LogicRule.physarum,
+    'разные группы сходятся углом, а не через пустую клетку',
+    _board(5, 2),
+    '#..## .##..',
+    '#...# .##..',
+  );
+  rule(
+    LogicRule.archipelago,
+    'новому острову не должно остаться места',
+    _board(3, 3),
+    '.#. ... #.#',
+    '... .#. ...',
+  );
+  test('WW-184: наша версия начинает с чистого моря, заданных волн нет', () {
+    const r = LogicRule.archipelago;
+    for (final b in [worldLessonBoard(r), ...worldBoards(r)]) {
+      expect(b.shaded, isEmpty);
+      expect(b.clues.every((c) => c.kind == 'lin'), isTrue);
+    }
   });
 
   test('полный перебор малых полей даёт тот же единственный ответ', () {

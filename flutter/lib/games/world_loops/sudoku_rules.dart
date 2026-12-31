@@ -161,7 +161,11 @@ enum SudokuRule implements WorldMode {
   @override
   String get ruleKey => 'worldSudoku${_key}Rules';
   @override
-  String get cueKey => 'worldSudokuCue';
+  String get cueKey => switch (this) {
+    names => 'worldSudokuCueLetter',
+    fractions => 'worldSudokuCueFraction',
+    _ => 'worldSudokuCue',
+  };
   @override
   bool get dots => false;
   @override

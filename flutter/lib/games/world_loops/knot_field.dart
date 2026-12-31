@@ -245,6 +245,7 @@ class _KnotPainter extends CustomPainter {
       );
     }
     if (_cuts) _cutLines();
+    if (rule.ring) _turns();
     if (rule == KnotRule.quadLoop) _split();
     if (rule.fill == KnotFill.walls) _doors();
     if (!_cuts && rule.fill != KnotFill.walls) _links();
@@ -391,6 +392,24 @@ class _KnotPainter extends CustomPainter {
   }
 
   /// Склеенные края: пунктир слева и справа.
+  /// Стрелки в полях по бокам: ряд уходит за край и продолжается напротив.
+  void _turns() {
+    for (var y = 0; y < g.h; y++) {
+      _icon(
+        Icons.chevron_left_rounded,
+        _xy(-.27, y + .5),
+        _u * .5,
+        colors.reward,
+      );
+      _icon(
+        Icons.chevron_right_rounded,
+        _xy(g.w + .27, y + .5),
+        _u * .5,
+        colors.reward,
+      );
+    }
+  }
+
   void _seam() {
     final pen = _pen(colors.reward, .07);
     for (final x in [0.0, g.w.toDouble()]) {
