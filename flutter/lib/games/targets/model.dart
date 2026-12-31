@@ -150,37 +150,6 @@ class TargetsRound {
   TargetsRound withJitter(List<int> shifts) =>
       TargetsRound(circle: circle, squares: squares, isTarget: isTarget, dy: shifts,
         circleSymbol: circleSymbol, squareSymbols: squareSymbols, circleIndex: circleIndex);
-
-  /// Positions in the displayed grid, not indexes in the squares array.
-  Set<int> matchingPositions(TargetsMode mode, {String? previousColor, int? previousSymbol}) {
-    if (!isTarget || circleSymbol == null) return const {};
-    final tokens = <({String color, int symbol})>[
-      for (var pos = 0; pos <= squares.length; pos++)
-        if (pos == circleIndex)
-          (color: circle, symbol: circleSymbol!)
-        else
-          (
-            color: squares[pos < circleIndex ? pos : pos - 1],
-            symbol: squareSymbols[pos < circleIndex ? pos : pos - 1],
-          ),
-    ];
-    if (mode == TargetsMode.joker) {
-      return {
-        for (final (index, token) in tokens.indexed)
-          if (index != circleIndex &&
-              token.color == previousColor && token.symbol == previousSymbol) index,
-      };
-    }
-    final duplicates = <({String color, int symbol})>{};
-    final seen = <({String color, int symbol})>{};
-    for (final token in tokens) {
-      if (!seen.add(token)) duplicates.add(token);
-    }
-    return {
-      for (final (index, token) in tokens.indexed)
-        if (duplicates.contains(token)) index,
-    };
-  }
 }
 
 /// Перемешивание палитры.
@@ -354,11 +323,6 @@ class TargetsGame {
   bool _live = false;
   int _shownAt = 0;
   bool over = false;
-  bool _accuracyFailed = false;
-  int _stageHits = 0, _stageRejections = 0;
-  int _stageTargets = 0;
-
-  bool get passed => over && lives > 0 && !_accuracyFailed;
 
   TargetsLevel get params => TargetsLevel.of(level);
   double _next() => _rnd.nextDouble();
@@ -371,16 +335,10 @@ class TargetsGame {
   /// Новый раунд. false — партия кончилась.
   bool nextRound({int elapsedMs = 0}) {
     if (over) return false;
-    final drawnTarget = _next() < targetRate;
-    // A scored grid must offer both responses. On the last draw only, correct
-    // a one-class deal rather than fail someone for a response they never saw.
-    final wantTarget = params.isGrid && round == roundsPerLevel - 1
-        ? (_stageTargets == 0 ? true : _stageTargets == round ? false : drawnTarget)
-        : drawnTarget;
     final r = buildRoundColors(
       numSquares: params.numSquares,
       mode: mode,
-      wantTarget: wantTarget,
+      wantTarget: _next() < targetRate,
       prevColor: _prevColor,
       prevSymbol: _prevSymbol,
       gridMode: params.isGrid,
@@ -395,7 +353,6 @@ class TargetsGame {
     current = r.withJitter([for (var i = 0; i <= r.squares.length; i++) shift()]);
     if (r.isTarget) {
       shownTargets += 1;
-      _stageTargets++;
     } else {
       shownNonTargets += 1;
     }
@@ -427,7 +384,6 @@ class TargetsGame {
     _live = false;
     final rt = elapsedMs ?? _now() - _shownAt;
     if (hit) {
-      _stageHits++;
       rts.add(rt);
       // Очки: чем быстрее внутри окна, тем больше; уровень входит квадратом.
       score += (level * level) * max(0, params.delayMs - rt) ~/ 100;
@@ -443,10 +399,7 @@ class TargetsGame {
   TargetsOutcome? timeout() {
     if (over || !_live) return null;
     _live = false;
-    if (!current!.isTarget) {
-      _stageRejections++;
-      return TargetsOutcome.correctReject;
-    }
+    if (!current!.isTarget) return TargetsOutcome.correctReject;
     errors += 1;
     omissions += 1;
     _spendLife();
@@ -467,21 +420,12 @@ class TargetsGame {
     if (over) return false;
     round += 1;
     if (round < roundsPerLevel) return false;
-    if (params.isGrid &&
-        (_stageHits + _stageRejections < 8 ||
-            _stageHits == 0 || _stageRejections == 0)) {
-      _accuracyFailed = true;
-      over = true;
-      return false;
-    }
     if (singleLevel || level >= maxLevel) {
       over = true;
       return false;
     }
     level += 1;
     round = 0;
-    _stageHits = _stageRejections = 0;
-    _stageTargets = 0;
     lives += params.lifeBonus;
     return true;
   }
