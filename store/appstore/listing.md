@@ -15,7 +15,7 @@
 
 ## 2. Promotional Text (≤170, можно менять без ревью)
 - **EN:** `New: a language warm-up that mixes two foreign languages round by round. 154 cognitive games on real neuropsychology. 12 languages, offline, no ads.`
-- **RU:** `Новое: языковая зарядка — два иностранных вперемешку, раунд за раундом. 154 когнитивная игра на реальных парадигмах. 12 языков, офлайн, без рекламы.`
+- **RU:** `Новое: языковая зарядка — два иностранных вперемешку, раунд за раундом. 154 когнитивные игры на реальных парадигмах. 12 языков, офлайн, без рекламы.`
 
 ## 3. Description (EN — primary)
 ```
@@ -36,7 +36,7 @@ Training reliably improves your performance on these tasks and closely related s
 
 ## 4. Description (RU — локализация)
 ```
-PsyGames — это 154 когнитивный тренажёр на основе валидированных нейропсихологических парадигм: N-back, Струп, Корси, Trail Making, SET, Башня Лондона и другие.
+PsyGames — это 154 когнитивных тренажёра на основе валидированных нейропсихологических парадигм: N-back, Струп, Корси, Trail Making, SET, Башня Лондона и другие.
 
 Тренируйте и измеряйте то, что важно: память, внимание, логику, скорость обработки и самоконтроль. Каждая игра — реальный когнитивный тест, а не игрушка, поэтому результат осмыслен, а прогресс измерим.
 
@@ -93,4 +93,4 @@ PsyGames is a cognitive-training app with 154 standalone games. No login require
 
 ## 11. What's New (release notes, первый релиз)
 - **EN:** `First release. 154 cognitive games, morning & evening complexes, 13 profiles, cognitive assessment, 12 languages, fully offline.`
-- **RU:** `Первый релиз. 154 когнитивная игра, утренние и вечерние комплексы, 13 профилей, оценка профиля, 12 языков, полностью офлайн.`
+- **RU:** `Первый релиз. 154 когнитивные игры, утренние и вечерние комплексы, 13 профилей, оценка профиля, 12 языков, полностью офлайн.`
