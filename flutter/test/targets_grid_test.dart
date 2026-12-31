@@ -1,8 +1,36 @@
 import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 
+class _AllNonTargets implements Random {
+  @override
+  bool nextBool() => true;
+  @override
+  double nextDouble() => 0.99;
+  @override
+  int nextInt(int max) => max - 1;
+}
+
 void main() {
+  test('even the most one-sided grid offers both responses before scoring', () {
+    for (final mode in TargetsMode.values) {
+      final game = TargetsGame(startLevel: 30, mode: mode, rnd: _AllNonTargets());
+      for (var i = 0; i < roundsPerLevel; i++) {
+        expect(game.nextRound(), isTrue);
+        if (game.current!.isTarget) {
+          game.tap();
+        } else {
+          game.timeout();
+        }
+        game.advance();
+      }
+      expect(game.shownTargets, 1);
+      expect(game.shownNonTargets, 9);
+      expect(game.passed, isTrue);
+    }
+  });
+
   test('grid does not pass on indiscriminate taps with spare lives', () {
     final blind = TargetsGame(startLevel: 30, rnd: Random(4));
     final careful = TargetsGame(startLevel: 30, rnd: Random(4));

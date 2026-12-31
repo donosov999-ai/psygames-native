@@ -55,7 +55,9 @@ class GoNoGoScreen extends StatefulWidget {
 }
 
 class _GoNoGoScreenState extends State<GoNoGoScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state, adapter: const InlineAnswerFeedbackAdapter(),
+  );
   late LevelLadder _ladder;
   GoNoGoGame? _game;
   GoNoGoPhase _phase = GoNoGoPhase.ready;
@@ -267,7 +269,10 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('goNoGo'), trials: _demoTrials()),
-      field: (context, h) => _Field(
+      field: (context, h) => AnswerMark(
+        feedback: _answerFeedback,
+        value: 'answer',
+        child: _Field(
         game: g,
         phase: _phase,
         flash: _flash,
@@ -306,12 +311,10 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
         },
         onTap: _respond,
       ),
+        ),
     ));
   }
 }
-
-const Color _good = Color(0xFF22C55E);
-const Color _bad = Color(0xFFEF4444);
 
 /// Цвета стимула: зелёный круг — жми, красный квадрат — держись.
 /// ⚠️ ФОРМА, А НЕ ТОЛЬКО ЦВЕТ: при дальтонизме одна заливка неразличима, и проба
@@ -467,10 +470,10 @@ class _Field extends StatelessWidget {
                   SizedBox(
                     height: 28,
                     child: switch (flash) {
-                      GoNoGoOutcome.hit => const Icon(Icons.check_circle, color: _good, key: Key('gonogo-hit')),
+                      GoNoGoOutcome.hit => const InlineAnswerCue(right: true, key: Key('gonogo-hit')),
                       GoNoGoOutcome.falseAlarm =>
-                        const Icon(Icons.cancel, color: _bad, key: Key('gonogo-false-alarm')),
-                      GoNoGoOutcome.miss => const Icon(Icons.timer_off, color: _bad, key: Key('gonogo-miss')),
+                        const InlineAnswerCue(right: false, key: Key('gonogo-false-alarm')),
+                      GoNoGoOutcome.miss => const InlineAnswerCue(right: false, missed: true, key: Key('gonogo-miss')),
                       _ => const SizedBox.shrink(),
                     },
                   ),
