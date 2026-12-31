@@ -396,8 +396,9 @@ List<LoopClue> moreClues(LogicRule rule, LoopBoard b, List<int> v, LogicJudge j)
         if (v[c] == rule.blank) continue;
         all.add(LoopClue('giv', c, n: v[c]));
         for (final way in ways) {
-          if (ray(c, way).where((x) => v[x] != rule.blank).length == v[c])
+          if (ray(c, way).where((x) => v[x] != rule.blank).length == v[c]) {
             all.add(LoopClue('arr', c, text: way));
+          }
         }
       }
       // На клетке либо число, либо стрелка: стрелка важнее.
@@ -611,8 +612,9 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
     if (got == null || got.isEmpty) return null;
     v = got.first;
   }
-  if (rule == LogicRule.sukoro && v.where((x) => x != 5).length < size * size * .55)
+  if (rule == LogicRule.sukoro && v.where((x) => x != 5).length < size * size * .55) {
     return null;
+  }
   LoopBoard make(List<LoopClue> own) => board(
     w,
     w,
@@ -719,8 +721,9 @@ LoopBoard? attempt(LogicRule rule, int size, int spare) {
       if (!one(own)) return null;
   }
   own.shuffle(rnd);
-  if (rule == LogicRule.nemo || rule == LogicRule.pointNumbers)
+  if (rule == LogicRule.nemo || rule == LogicRule.pointNumbers) {
     own.sort((a, z) => a.kind.compareTo(z.kind) * -1); // Сначала данные числа.
+  }
   final kept = [...own];
   for (final c in own) {
     if (rule == LogicRule.oasis) {
@@ -828,8 +831,9 @@ List<LoopClue> futariNumbers(LoopGrid g, List<int> v, int size) {
       if (col[a] > 1 || col[z] > 1) continue;
       if (stars.any(
         (s) => s ~/ n == y - 1 && ((s % n - a).abs() < 2 || (s % n - z).abs() < 2),
-      ))
+      )) {
         continue;
+      }
       col[a]++;
       col[z]++;
       stars.addAll([y * n + a, y * n + z]);
@@ -1011,8 +1015,9 @@ int tilings(RegionRule rule, LoopBoard b, int limit) {
           for (final x in g.neighbours(c))
             if (!owner[x] && !seen.contains(x)) x,
         ];
-        if (!grow([...r, c], [...rest, ...fresh], {...seen, ...fresh}))
+        if (!grow([...r, c], [...rest, ...fresh], {...seen, ...fresh})) {
           return false;
+        }
       }
       return true;
     }

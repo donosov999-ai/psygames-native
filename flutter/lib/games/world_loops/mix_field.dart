@@ -1032,10 +1032,12 @@ class _MixPainter extends CustomPainter {
             ..color = light.withValues(alpha: .6)
             ..strokeWidth = 1,
         );
-        if (c.n > 0)
+        if (c.n > 0) {
           _text('${c.n}', p + Offset(_u * .2, -_u * .22), _u * .32, light);
-        if (c.text != '0')
+        }
+        if (c.text != '0') {
           _text(c.text, p + Offset(-_u * .2, _u * .22), _u * .32, light);
+        }
       case 'fig':
         if (c.text == '-') {
           _text('–', p, _u * .5, ink);

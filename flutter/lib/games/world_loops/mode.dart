@@ -11,8 +11,9 @@ final class WorldState {
       WorldState(edges: edges, cells: [...cells]..[cell] = value);
 
   bool same(WorldState other) {
-    if (edges != other.edges || cells.length != other.cells.length)
+    if (edges != other.edges || cells.length != other.cells.length) {
       return false;
+    }
     for (var i = 0; i < cells.length; i++) {
       if (cells[i] != other.cells[i]) return false;
     }
@@ -124,8 +125,9 @@ mixin LineMode implements WorldMode {
     bool? draw,
   ) {
     final edge = b.grid.between(from, to);
-    if (edge < 0 || b.blocked.contains(from) || b.blocked.contains(to))
+    if (edge < 0 || b.blocked.contains(from) || b.blocked.contains(to)) {
       return null;
+    }
     final bit = 1 << edge;
     final paint = draw ?? s.edges & bit == 0;
     return (WorldState(edges: paint ? s.edges | bit : s.edges & ~bit), paint);

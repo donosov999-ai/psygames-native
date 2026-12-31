@@ -552,8 +552,9 @@ final class KnotCase {
             if (owner[n] != i && own[owner[n]].isNotEmpty) owner[n],
       };
       if (met.length != 1) return false;
-      if (fixedShape(g, regions[met.single]) != own[i].single.text)
+      if (fixedShape(g, regions[met.single]) != own[i].single.text) {
         return false;
+      }
     }
     return true;
   }

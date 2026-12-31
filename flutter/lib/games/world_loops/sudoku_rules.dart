@@ -320,8 +320,9 @@ enum SudokuRule implements WorldMode {
   WorldState hint(LoopBoard b, WorldState s) {
     final want = answer(b).cells, inner = judge(b).inner;
     for (final c in inner) {
-      if (s.cells[c] != 0 && s.cells[c] != want[c])
+      if (s.cells[c] != 0 && s.cells[c] != want[c]) {
         return put(b, s, c, want[c]);
+      }
     }
     for (final c in inner) {
       if (s.cells[c] == 0) return put(b, s, c, want[c]);
@@ -330,8 +331,8 @@ enum SudokuRule implements WorldMode {
   }
 }
 
-typedef _Pair = (int cell, bool Function(int mine, int other) ok, int clue);
-typedef _Check = (List<int> cells, bool Function(List<int> v) ok, int clue);
+typedef SudokuPair = (int cell, bool Function(int mine, int other) ok, int clue);
+typedef SudokuCheck = (List<int> cells, bool Function(List<int> v) ok, int clue);
 
 const squareNumbers = {16, 25, 36, 49, 64, 81};
 
@@ -373,8 +374,9 @@ final class SudokuJudge {
         if (a == z) continue;
         final (ax, ay) = _at(a);
         final (zx, zy) = _at(z);
-        if (ax == zx || ay == zy || ax ~/ 3 == zx ~/ 3 && ay ~/ 3 == zy ~/ 3)
+        if (ax == zx || ay == zy || ax ~/ 3 == zx ~/ 3 && ay ~/ 3 == zy ~/ 3) {
           peers[a].add(z);
+        }
       }
     }
     if (!plain) _condition();
@@ -386,8 +388,8 @@ final class SudokuJudge {
   final inner = <int>[];
   late final Set<int> given;
   late final List<Set<int>> peers;
-  late final List<List<_Pair>> pairs;
-  late final List<List<_Check>> checks;
+  late final List<List<SudokuPair>> pairs;
+  late final List<List<SudokuCheck>> checks;
 
   late final List<int> digits;
 
@@ -544,8 +546,9 @@ final class SudokuJudge {
           _pair(a, _cell(x + dx, y + 1), (p, q) => (p - q).abs() != 1);
         }
       }
-      if (rule == SudokuRule.mirror && b.shaded.contains(a) && a < 40)
+      if (rule == SudokuRule.mirror && b.shaded.contains(a) && a < 40) {
         _pair(a, 80 - a, (p, q) => p == q);
+      }
     }
     if (rule == SudokuRule.slot) {
       final lines = [

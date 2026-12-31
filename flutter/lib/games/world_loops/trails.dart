@@ -126,8 +126,9 @@ enum TrailRule implements WorldMode {
     final g = b.grid;
     if (path.contains(next) ||
         b.blocked.contains(next) ||
-        !near(g, path.last).contains(next))
+        !near(g, path.last).contains(next)) {
       return false;
+    }
     if (this == nagastra && path.length > 1) {
       // Острый угол: разворот больше чем на прямой.
       final (ax, ay) = _vector(g, path[path.length - 2], path.last);

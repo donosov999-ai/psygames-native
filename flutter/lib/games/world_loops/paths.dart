@@ -176,14 +176,16 @@ enum PathRule with LineMode implements WorldMode {
           if (p == null || p.length < 2) return false;
           final walk = p.first == c.at ? p : p.reversed.toList();
           if (walk.first != c.at) return false;
-          if (b.clues.any((x) => x.at != c.at && p.contains(x.at)))
+          if (b.clues.any((x) => x.at != c.at && p.contains(x.at))) {
             return false;
+          }
           return spiralOk(g, walk) && (c.n < 0 || walk.length - 1 == c.n);
         case curveData:
           final own = figures.where((f) => f.contains(c.at)).firstOrNull;
           if (own == null) return false;
-          if (b.clues.where((x) => own.contains(x.at)).length != 1)
+          if (b.clues.where((x) => own.contains(x.at)).length != 1) {
             return false;
+          }
           return figureShape(g, edges, own) == c.text;
         case snakePit:
           final p = through(c.at);

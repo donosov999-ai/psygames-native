@@ -210,8 +210,9 @@ List<LoopClue>? decor(SudokuRule rule, List<int> v, Set<int> shaded) {
       for (final a in cells) {
         final group = [a];
         for (final z in cells) {
-          if (group.every((p) => !p.any(z.contains)) && turned(a, z))
+          if (group.every((p) => !p.any(z.contains)) && turned(a, z)) {
             group.add(z);
+          }
         }
         if (group.length > best.length) best = group;
       }
@@ -246,8 +247,9 @@ List<LoopClue>? decor(SudokuRule rule, List<int> v, Set<int> shaded) {
       final free = [for (var c = 0; c < 81; c++) c]..shuffle(rnd);
       for (final c in free) {
         final near = [for (final x in g.neighbours(c)) v[x]];
-        if (near.toSet().length < near.length && out.length < 24)
+        if (near.toSet().length < near.length && out.length < 24) {
           out.add(LoopClue('ring', c));
+        }
       }
       if (out.length < 12) return null;
     case SudokuRule.search6:
@@ -523,8 +525,9 @@ List<LoopClue>? more(
         final (a, z) = g.ends(e);
         final sum = v[a] + v[z];
         final fits = [for (var n = 4; n < 18; n++) if (sum % n == 0) n];
-        if (fits.isNotEmpty && out.length < 28)
+        if (fits.isNotEmpty && out.length < 28) {
           out.add(LoopClue('wall', e, n: fits[rnd.nextInt(fits.length)]));
+        }
       }
     case SudokuRule.exclusion:
       for (final c in mixed(corners).take(22)) {
@@ -668,8 +671,9 @@ List<LoopClue>? more(
           v,
           v[c],
         );
-        if (v[c] < 9 && ways != null && ways.isNotEmpty && out.length < 26)
+        if (v[c] < 9 && ways != null && ways.isNotEmpty && out.length < 26) {
           out.add(LoopClue('arr', c, text: ways));
+        }
       }
     case SudokuRule.insideTowers ||
         SudokuRule.pointing ||

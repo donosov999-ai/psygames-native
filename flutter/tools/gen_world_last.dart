@@ -140,8 +140,9 @@ LoopBoard criss(int level) {
       );
       final clues = <LoopClue>[];
       for (final c in (on.toList()..shuffle(rnd)).take(3)) {
-        if (answers(rule, board(clues), 2, 400)?.length == 1)
+        if (answers(rule, board(clues), 2, 400)?.length == 1) {
           return board(clues);
+        }
         clues.add(LoopClue('giv', c, n: v[c]));
       }
     }
