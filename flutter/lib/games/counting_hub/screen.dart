@@ -29,7 +29,7 @@ class CountingHubScreen extends StatelessWidget {
     icon: Icons.calculate_outlined,
     gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
     isNative: isNative,
-    modeGroups: const [...countingModeGroups, coloredMinesGroup],
+    modeGroups: countingTrailModeGroups,
     modeHomes: true,
     standaloneHomes: StandaloneGameHomes.counting,
     sections: countingSections,

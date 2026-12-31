@@ -238,6 +238,9 @@ flutter:
     - assets/hub_art/light/
     - assets/hub_art/dark/
     - assets/hub_art/puzzle_covers/
+    - assets/world_art/index.json
+    - assets/world_art/light/
+    - assets/world_art/dark/
     - assets/aurora_hubs/
     - assets/aurora_sections/
     # Превью игр фоном плиток вкладки «Игры» — копия веба (`flutter-catalog-asset-fresh.test.ts`), не править руками.

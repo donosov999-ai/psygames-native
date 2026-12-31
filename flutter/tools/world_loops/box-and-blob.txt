@@ -1,0 +1,11 @@
+5x4|BBAAABBBAABBAAABBBAA|||circ:8:-1:d cross:11:-1:d cross:13:-1:d circ:16:-1:r|3.2.1.1.2.3.3.0.0.2.3.2.1.3.2.1.0.0.1.0|0|0
+5x5|BAAAABBAAABBBCABCBCABCCCC|||cross:2:-1:d circ:3:-1:d circ:4:-1:d circ:5:-1:r circ:10:-1:r circ:21:-1:r|2.1.2.1.0.2.2.1.1.2.2.1.2.2.2.2.2.0.2.0.0.0.1.1.0|0|0
+5x5|CCAAACCAADCCAADBBBDDBBBDD|||circ:1:-1:d circ:2:-1:r circ:10:-1:r circ:12:-1:r cross:16:-1:d circ:18:-1:r circ:18:-1:d circ:21:-1:r|3.0.2.3.0.2.2.2.2.2.0.0.0.0.2.3.3.0.0.2.1.0.0.1.0|0|0
+6x5|DDDDDACDDBAACBBBEACCBBEACBBEEE|||circ:0:-1:r cross:1:-1:d circ:5:-1:d circ:12:-1:d circ:15:-1:d cross:20:-1:r circ:26:-1:r|0.3.3.1.0.0.2.1.0.2.1.2.0.1.2.0.2.2.3.0.3.0.2.0.0.1.0.0.1.0|0|0
+6x5|AAAACCAAACCCADDCCCADDDBBADDBBB|||cross:0:-1:d circ:1:-1:r cross:2:-1:d circ:4:-1:r circ:17:-1:d circ:21:-1:d cross:23:-1:d cross:28:-1:r|2.0.3.0.2.2.3.1.0.3.2.2.2.3.0.1.0.0.2.2.1.0.0.2.0.1.0.1.1.0|0|0
+6x6|AAAAACABAAACBBBACCBBBDDCBBDDCCDDDDDD|||cross:3:-1:r circ:10:-1:r cross:12:-1:d circ:16:-1:d circ:18:-1:d cross:24:-1:r circ:25:-1:d circ:27:-1:d cross:32:-1:r|3.1.3.3.0.2.0.2.1.2.0.2.2.3.2.0.0.2.0.3.0.3.0.2.1.0.1.0.1.0.1.1.1.1.1.0|0|0
+6x6|CCCDDDACCDDDAACCCEAABEEEABBBBEBBBBEE|||circ:7:-1:d circ:9:-1:d circ:10:-1:r circ:18:-1:r circ:19:-1:r circ:22:-1:r circ:24:-1:r circ:26:-1:d|1.1.2.1.1.2.2.0.2.1.0.0.1.2.1.1.0.2.2.0.2.1.0.2.0.2.0.3.0.2.1.1.1.0.1.0|0|0
+6x6|EEEEBAEEBBBABBBBAADBDAAADDDCAACCCCCC|||circ:7:-1:r circ:12:-1:r cross:22:-1:r circ:23:-1:d circ:24:-1:r circ:28:-1:d circ:33:-1:r|3.1.1.0.2.2.0.0.3.3.0.2.0.3.1.0.3.2.2.0.2.1.3.0.0.1.0.2.0.0.1.1.1.0.1.0|0|0
+6x6|DDDEECDEEECCDDECCCDDEBBCDAEABBAAAABB|||circ:5:-1:d cross:11:-1:d circ:13:-1:r circ:15:-1:d cross:16:-1:r cross:18:-1:d circ:24:-1:d circ:32:-1:r|3.1.0.3.0.0.2.1.1.0.3.2.1.2.2.1.1.2.2.0.2.0.2.0.0.2.0.2.3.2.1.1.0.0.1.0|0|0
+7x6|BBBBBBABBBBCAAEEECCAAEDCCCCAEDDDCAAEEDCCAA|||circ:0:-1:d cross:1:-1:d circ:5:-1:r circ:7:-1:d cross:13:-1:d circ:14:-1:d circ:30:-1:r circ:39:-1:r|0.3.3.3.1.0.0.1.1.1.0.2.3.2.1.1.0.3.2.1.2.2.2.1.1.3.0.2.2.1.2.0.0.3.2.1.0.0.1.0.1.0|0|0
+7x6|EEECCCCEEEBCBCAEBBBBCAEFBBBDAAFDDDDAAFFFFD|||cross:2:-1:d circ:3:-1:r cross:7:-1:r circ:8:-1:r circ:10:-1:r circ:25:-1:d circ:29:-1:r cross:38:-1:r circ:40:-1:r|3.2.2.0.3.1.2.1.2.0.0.0.2.2.2.2.1.3.3.2.0.2.0.2.1.1.0.2.2.0.2.1.0.1.2.1.0.1.1.0.0.0|0|0

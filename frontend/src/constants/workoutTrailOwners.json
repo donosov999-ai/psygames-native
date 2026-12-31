@@ -23,9 +23,17 @@
   "attention_trail",
   "/games/flanker"
  ],
+ "/games/arithmetic-square": [
+  "counting_hub_trail",
+  "/games/arithmetic-square"
+ ],
  "/games/arrow-clearance": [
   "spatial_rotation_trail",
   "/games/arrow-clearance"
+ ],
+ "/games/balanced-parity": [
+  "counting_hub_trail",
+  "/games/balanced-parity"
  ],
  "/games/ball-sort": [
   "sorting_hub_trail",
@@ -125,7 +133,7 @@
  ],
  "/games/colored-mines": [
   "counting_hub_trail",
-  "/games/puzzles?mode=Mines"
+  "/games/colored-mines"
  ],
  "/games/corsi": [
   "span_grid_trail",
@@ -175,6 +183,14 @@
   "spatial_rotation_trail",
   "/games/cube-marked-route"
  ],
+ "/games/darts": [
+  "counting_hub_trail",
+  "/games/darts"
+ ],
+ "/games/dice-poker": [
+  "counting_hub_trail",
+  "/games/dice-poker"
+ ],
  "/games/dictation": [
   "hearing_trail",
   "/games/dictation"
@@ -182,6 +198,18 @@
  "/games/digit-span": [
   "span_grid_trail",
   "/games/digit-span"
+ ],
+ "/games/domino-construction": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/domino-hitori": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
+ ],
+ "/games/domino-square": [
+  "search_hub_trail",
+  "/games/puzzles?mode=Dominosa"
  ],
  "/games/dots-connect": [
   "spatial_rotation_trail",
@@ -239,6 +267,10 @@
   "chess_hub_trail",
   "/games/find-move"
  ],
+ "/games/fish-ships": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
  "/games/flanker": [
   "attention_trail",
   "/games/flanker"
@@ -287,9 +319,21 @@
   "attention_trail",
   "/games/inhibition"
  ],
+ "/games/invisible-mathrax": [
+  "counting_hub_trail",
+  "/games/invisible-mathrax"
+ ],
  "/games/iowa": [
   "attention_trail",
   "/games/prl"
+ ],
+ "/games/kakurasu": [
+  "counting_hub_trail",
+  "/games/kakurasu"
+ ],
+ "/games/kakuro": [
+  "counting_hub_trail",
+  "/games/kakuro"
  ],
  "/games/kids-find": [
   "search_hub_trail",
@@ -311,6 +355,10 @@
   "chess_hub_trail",
   "/games/knights-queens"
  ],
+ "/games/largest-number": [
+  "counting_hub_trail",
+  "/games/largest-number"
+ ],
  "/games/letter-kakuro": [
   "/games/sudoku",
   "/games/letter-kakuro"
@@ -319,6 +367,14 @@
   "languages_hub_trail",
   "/games/lexical-decision"
  ],
+ "/games/linesweeper": [
+  "counting_hub_trail",
+  "/games/linesweeper"
+ ],
+ "/games/linesweeper-pair": [
+  "counting_hub_trail",
+  "/games/linesweeper-pair"
+ ],
  "/games/listening-span": [
   "span_grid_trail",
   "/games/listening-span"
@@ -326,6 +382,34 @@
  "/games/logical-fleet": [
   "search_hub_trail",
   "/games/logical-fleet"
+ ],
+ "/games/logical-fleet?mode=garland": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/logical-fleet?mode=lighthouse": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/logical-fleet?mode=minesweeper": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/logical-fleet?mode=quad": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/logical-fleet?mode=retrograde": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/logical-fleet?mode=shapes": [
+  "search_hub_trail",
+  "/games/logical-fleet"
+ ],
+ "/games/long-division": [
+  "counting_hub_trail",
+  "/games/long-division"
  ],
  "/games/mahjong": [
   "search_hub_trail",
@@ -395,6 +479,10 @@
   "spatial_rotation_trail",
   "/games/mental-rotation"
  ],
+ "/games/mine-field": [
+  "counting_hub_trail",
+  "/games/mine-field"
+ ],
  "/games/mnemonics": [
   "span_grid_trail",
   "/games/mnemonics"
@@ -459,6 +547,10 @@
   "sorting_hub_trail",
   "/games/number-chains"
  ],
+ "/games/number-pyramid": [
+  "counting_hub_trail",
+  "/games/number-pyramid"
+ ],
  "/games/number-slide": [
   "sorting_hub_trail",
   "/games/number-slide"
@@ -491,6 +583,10 @@
   "spatial_rotation_trail",
   "/games/one-line"
  ],
+ "/games/open-pairs": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
  "/games/ospan": [
   "span_grid_trail",
   "/games/ospan"
@@ -515,9 +611,21 @@
   "sorting_hub_trail",
   "/games/pentomino?mode=alphabet"
  ],
+ "/games/pentomino?mode=blokus": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=blokus"
+ ],
+ "/games/pentomino?mode=choco-banana-neptune": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=choco-banana-neptune"
+ ],
  "/games/pentomino?mode=diogen": [
   "sorting_hub_trail",
   "/games/pentomino?mode=diogen"
+ ],
+ "/games/pentomino?mode=double-statue-park": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=double-statue-park"
  ],
  "/games/pentomino?mode=drop": [
   "sorting_hub_trail",
@@ -527,6 +635,10 @@
   "sorting_hub_trail",
   "/games/pentomino?mode=halves"
  ],
+ "/games/pentomino?mode=kissing-polyominoes": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=kissing-polyominoes"
+ ],
  "/games/pentomino?mode=letters": [
   "sorting_hub_trail",
   "/games/pentomino?mode=letters"
@@ -535,9 +647,37 @@
   "sorting_hub_trail",
   "/games/pentomino?mode=packing"
  ],
+ "/games/pentomino?mode=pentasight": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=pentasight"
+ ],
+ "/games/pentomino?mode=pentasight-tetrasight": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=pentasight-tetrasight"
+ ],
+ "/games/pentomino?mode=pento-paint": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=pento-paint"
+ ],
+ "/games/pentomino?mode=pentominous-venus": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=pentominous-venus"
+ ],
+ "/games/pentomino?mode=pentonuri-romanis": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=pentonuri-romanis"
+ ],
+ "/games/pentomino?mode=quad-statue-park": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=quad-statue-park"
+ ],
  "/games/pentomino?mode=rhombi": [
   "sorting_hub_trail",
   "/games/pentomino?mode=rhombi"
+ ],
+ "/games/pentomino?mode=shape-filler": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=shape-filler"
  ],
  "/games/pentomino?mode=sieve": [
   "sorting_hub_trail",
@@ -550,6 +690,10 @@
  "/games/pentomino?mode=sums": [
   "sorting_hub_trail",
   "/games/pentomino?mode=sums"
+ ],
+ "/games/pentomino?mode=tetrasight": [
+  "sorting_hub_trail",
+  "/games/pentomino?mode=tetrasight"
  ],
  "/games/phoneme-pairs": [
   "hearing_trail",
@@ -567,6 +711,14 @@
   "sorting_hub_trail",
   "/games/pizza-sort"
  ],
+ "/games/pointing-crowd": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
+ "/games/poker-divider": [
+  "counting_hub_trail",
+  "/games/poker-divider"
+ ],
  "/games/posner": [
   "attention_trail",
   "/games/posner"
@@ -578,6 +730,10 @@
  "/games/product-search": [
   "/games/sudoku",
   "/games/product-search"
+ ],
+ "/games/products": [
+  "counting_hub_trail",
+  "/games/products"
  ],
  "/games/program-robot": [
   "spatial_rotation_trail",
@@ -803,6 +959,10 @@
   "spatial_rotation_trail",
   "/games/puzzles?mode=Untangle"
  ],
+ "/games/pyramid-climbers": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
  "/games/rain-clouds": [
   "/games/sudoku",
   "/games/rain-clouds"
@@ -810,6 +970,10 @@
  "/games/reading-span": [
   "span_grid_trail",
   "/games/reading-span"
+ ],
+ "/games/rectangle-count": [
+  "search_hub_trail",
+  "/games/visual-search"
  ],
  "/games/rhythm-pitch": [
   "hearing_trail",
@@ -1047,6 +1211,14 @@
   "/games/sudoku",
   "/games/sudoku?mode=unequal"
  ],
+ "/games/suguru-dice": [
+  "counting_hub_trail",
+  "/games/suguru-dice"
+ ],
+ "/games/summon": [
+  "counting_hub_trail",
+  "/games/summon"
+ ],
  "/games/switching-task": [
   "attention_trail",
   "/games/cpt"
@@ -1058,6 +1230,10 @@
  "/games/tent-pairs": [
   "/games/sudoku",
   "/games/tent-pairs"
+ ],
+ "/games/tomtom": [
+  "counting_hub_trail",
+  "/games/tomtom"
  ],
  "/games/tower-london": [
   "sorting_hub_trail",
@@ -1098,5 +1274,265 @@
  "/games/word-pairs": [
   "mnemonics_trail",
   "/games/word-pairs"
+ ],
+ "/games/world-adjacent-walk": [
+  "spatial_rotation_trail",
+  "/games/world-adjacent-walk"
+ ],
+ "/games/world-balance-loop": [
+  "spatial_rotation_trail",
+  "/games/world-balance-loop"
+ ],
+ "/games/world-castle-wall": [
+  "spatial_rotation_trail",
+  "/games/world-castle-wall"
+ ],
+ "/games/world-compass": [
+  "spatial_rotation_trail",
+  "/games/world-compass"
+ ],
+ "/games/world-country-road": [
+  "spatial_rotation_trail",
+  "/games/world-country-road"
+ ],
+ "/games/world-crossing-masyu": [
+  "spatial_rotation_trail",
+  "/games/world-crossing-masyu"
+ ],
+ "/games/world-curve-data": [
+  "spatial_rotation_trail",
+  "/games/world-curve-data"
+ ],
+ "/games/world-deshon": [
+  "spatial_rotation_trail",
+  "/games/world-deshon"
+ ],
+ "/games/world-double-choco": [
+  "spatial_rotation_trail",
+  "/games/world-double-choco"
+ ],
+ "/games/world-double-choco-deshon": [
+  "spatial_rotation_trail",
+  "/games/world-double-choco-deshon"
+ ],
+ "/games/world-double-country-road": [
+  "spatial_rotation_trail",
+  "/games/world-double-country-road"
+ ],
+ "/games/world-energy-walk": [
+  "spatial_rotation_trail",
+  "/games/world-energy-walk"
+ ],
+ "/games/world-fire-walk": [
+  "spatial_rotation_trail",
+  "/games/world-fire-walk"
+ ],
+ "/games/world-full-loops": [
+  "spatial_rotation_trail",
+  "/games/world-full-loops"
+ ],
+ "/games/world-gemini-loop": [
+  "spatial_rotation_trail",
+  "/games/world-gemini-loop"
+ ],
+ "/games/world-gemini-regions": [
+  "spatial_rotation_trail",
+  "/games/world-gemini-regions"
+ ],
+ "/games/world-geradeweg": [
+  "spatial_rotation_trail",
+  "/games/world-geradeweg"
+ ],
+ "/games/world-golem-grad": [
+  "spatial_rotation_trail",
+  "/games/world-golem-grad"
+ ],
+ "/games/world-hexa-path": [
+  "spatial_rotation_trail",
+  "/games/world-hexa-path"
+ ],
+ "/games/world-hidato": [
+  "spatial_rotation_trail",
+  "/games/world-hidato"
+ ],
+ "/games/world-hungarian-numberlink": [
+  "spatial_rotation_trail",
+  "/games/world-hungarian-numberlink"
+ ],
+ "/games/world-ice-walk": [
+  "spatial_rotation_trail",
+  "/games/world-ice-walk"
+ ],
+ "/games/world-invisible-slitherlink": [
+  "spatial_rotation_trail",
+  "/games/world-invisible-slitherlink"
+ ],
+ "/games/world-invisible-yajilin": [
+  "spatial_rotation_trail",
+  "/games/world-invisible-yajilin"
+ ],
+ "/games/world-juosan": [
+  "spatial_rotation_trail",
+  "/games/world-juosan"
+ ],
+ "/games/world-knight-hidato": [
+  "spatial_rotation_trail",
+  "/games/world-knight-hidato"
+ ],
+ "/games/world-kropki-loop": [
+  "spatial_rotation_trail",
+  "/games/world-kropki-loop"
+ ],
+ "/games/world-loop-mashup": [
+  "spatial_rotation_trail",
+  "/games/world-loop-mashup"
+ ],
+ "/games/world-math-path": [
+  "spatial_rotation_trail",
+  "/games/world-math-path"
+ ],
+ "/games/world-matrix-walk": [
+  "spatial_rotation_trail",
+  "/games/world-matrix-walk"
+ ],
+ "/games/world-maxi-loop": [
+  "spatial_rotation_trail",
+  "/games/world-maxi-loop"
+ ],
+ "/games/world-maxi-masyu": [
+  "spatial_rotation_trail",
+  "/games/world-maxi-masyu"
+ ],
+ "/games/world-meandering-numbers": [
+  "spatial_rotation_trail",
+  "/games/world-meandering-numbers"
+ ],
+ "/games/world-miasma-walk": [
+  "spatial_rotation_trail",
+  "/games/world-miasma-walk"
+ ],
+ "/games/world-mid-loop": [
+  "spatial_rotation_trail",
+  "/games/world-mid-loop"
+ ],
+ "/games/world-mintonette": [
+  "spatial_rotation_trail",
+  "/games/world-mintonette"
+ ],
+ "/games/world-morning-walk": [
+  "spatial_rotation_trail",
+  "/games/world-morning-walk"
+ ],
+ "/games/world-myopia": [
+  "spatial_rotation_trail",
+  "/games/world-myopia"
+ ],
+ "/games/world-nagastra": [
+  "spatial_rotation_trail",
+  "/games/world-nagastra"
+ ],
+ "/games/world-pentominous-deshon": [
+  "spatial_rotation_trail",
+  "/games/world-pentominous-deshon"
+ ],
+ "/games/world-pentopia": [
+  "spatial_rotation_trail",
+  "/games/world-pentopia"
+ ],
+ "/games/world-permaculture": [
+  "spatial_rotation_trail",
+  "/games/world-permaculture"
+ ],
+ "/games/world-persistence": [
+  "spatial_rotation_trail",
+  "/games/world-persistence"
+ ],
+ "/games/world-quad-pentopia": [
+  "spatial_rotation_trail",
+  "/games/world-quad-pentopia"
+ ],
+ "/games/world-rail-pool": [
+  "spatial_rotation_trail",
+  "/games/world-rail-pool"
+ ],
+ "/games/world-regional-yajilin": [
+  "spatial_rotation_trail",
+  "/games/world-regional-yajilin"
+ ],
+ "/games/world-ringring": [
+  "spatial_rotation_trail",
+  "/games/world-ringring"
+ ],
+ "/games/world-robotic-walk": [
+  "spatial_rotation_trail",
+  "/games/world-robotic-walk"
+ ],
+ "/games/world-sashigane": [
+  "spatial_rotation_trail",
+  "/games/world-sashigane"
+ ],
+ "/games/world-sashigane-deshon": [
+  "spatial_rotation_trail",
+  "/games/world-sashigane-deshon"
+ ],
+ "/games/world-sashikabe": [
+  "spatial_rotation_trail",
+  "/games/world-sashikabe"
+ ],
+ "/games/world-simple-loop": [
+  "spatial_rotation_trail",
+  "/games/world-simple-loop"
+ ],
+ "/games/world-singular-compass": [
+  "spatial_rotation_trail",
+  "/games/world-singular-compass"
+ ],
+ "/games/world-singular-slitherlink": [
+  "spatial_rotation_trail",
+  "/games/world-singular-slitherlink"
+ ],
+ "/games/world-slash-pack": [
+  "spatial_rotation_trail",
+  "/games/world-slash-pack"
+ ],
+ "/games/world-snake-pit": [
+  "spatial_rotation_trail",
+  "/games/world-snake-pit"
+ ],
+ "/games/world-sutuna-loop": [
+  "spatial_rotation_trail",
+  "/games/world-sutuna-loop"
+ ],
+ "/games/world-symmetry-loop": [
+  "spatial_rotation_trail",
+  "/games/world-symmetry-loop"
+ ],
+ "/games/world-traitor-loops": [
+  "spatial_rotation_trail",
+  "/games/world-traitor-loops"
+ ],
+ "/games/world-transporter": [
+  "spatial_rotation_trail",
+  "/games/world-transporter"
+ ],
+ "/games/world-triangle-maze": [
+  "spatial_rotation_trail",
+  "/games/world-triangle-maze"
+ ],
+ "/games/world-turning-slitherlink": [
+  "spatial_rotation_trail",
+  "/games/world-turning-slitherlink"
+ ],
+ "/games/world-urumi-spirals": [
+  "spatial_rotation_trail",
+  "/games/world-urumi-spirals"
+ ],
+ "/games/world-water-walk": [
+  "spatial_rotation_trail",
+  "/games/world-water-walk"
+ ],
+ "/games/world-yajilin": [
+  "spatial_rotation_trail",
+  "/games/world-yajilin"
  ]
 }

@@ -1,0 +1,11 @@
+3x3|AAAAAAAAA|||giv:2:2: giv:3:6: giv:4:7: giv:6:1: giv:8:5: cage:3:16:3.4.5 cage:6:14:6.7.8 cage:1:6:1.2|942673185|9|0
+3x3|AAAAAAAAA|||giv:3:5: giv:4:4: giv:6:9: giv:7:3: giv:8:7: cage:0:16:0.3.6 cage:5:13:5.8 cage:1:12:1.4|281546937|9|0
+3x3|AAAAAAAAA|||giv:0:4: giv:2:6: giv:4:9: giv:6:3: giv:8:8: cage:5:10:5.8 cage:1:13:1.2 cage:6:8:6.7 cage:0:14:0.3.4|476192358|9|0
+3x3|AAAAAAAAA|||giv:1:5: giv:3:3: giv:6:9: giv:8:6: cage:3:11:3.4 cage:0:7:0.1 cage:5:7:5.8 cage:6:13:6.7|257381946|9|0
+3x3|AAAAAAAAA|||giv:1:7: giv:4:1: giv:5:2: giv:6:3: cage:0:11:0.1 cage:5:7:5.8 cage:4:10:4.7 cage:3:11:3.6|476812395|9|0
+3x3|AAAAAAAAA|||giv:0:9: giv:3:7: giv:5:3: giv:8:5: cage:2:5:2.5 cage:3:11:3.6 cage:0:10:0.1 cage:7:11:7.8|912783465|9|0
+3x3|AAAAAAAAA|||giv:0:7: giv:1:6: giv:4:5: giv:7:3: cage:7:12:7.8 cage:4:13:4.5 cage:0:11:0.3 cage:1:7:1.2|761458239|9|0
+3x3|AAAAAAAAA|||giv:0:4: giv:2:3: giv:5:6: giv:7:9: cage:7:11:7.8 cage:4:14:4.5 cage:0:9:0.3 cage:1:4:1.2|413586792|9|0
+3x3|AAAAAAAAA|||giv:2:7: giv:4:8: giv:6:2: giv:8:5: cage:1:12:1.4 cage:2:8:2.5 cage:7:8:7.8 cage:3:11:3.6|647981235|9|0
+3x3|AAAAAAAAA|||giv:0:7: giv:2:2: giv:4:9: giv:6:8: cage:6:12:6.7 cage:2:7:2.5 cage:3:10:3.4 cage:0:13:0.1|762195843|9|0
+3x3|AAAAAAAAA|||giv:1:7: giv:2:5: giv:4:9: giv:7:1: cage:0:15:0.1 cage:2:11:2.5 cage:6:5:6.7 cage:3:12:3.4|875396412|9|0

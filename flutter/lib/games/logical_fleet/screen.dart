@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../shell/aurora_scope.dart';
+import '../../shell/aux_action.dart';
 import '../../shell/puzzle_cover_art.dart';
 
 import '../../shell/game_shell.dart';
@@ -14,6 +15,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../diogen/board_completion.dart';
 import '../chess_common/board.dart' show ChessPieceImage;
@@ -23,13 +25,22 @@ import '../spatial_hub/spatial_hud.dart';
 import '../sudoku/keypad.dart';
 import 'deals.dart';
 import 'fleet_art.dart';
+import 'garland.dart';
+import 'garland_deals.dart';
 import 'model.dart';
+import 'retrograde.dart';
+import 'retrograde_art.dart';
 import 'observer_board.dart';
 
 class LogicalFleetScreen extends StatefulWidget {
-  const LogicalFleetScreen({super.key, required this.state});
+  const LogicalFleetScreen({
+    super.key,
+    required this.state,
+    this.initialMode = FleetMode.classic,
+  });
 
   final SharedState state;
+  final FleetMode initialMode;
 
   @override
   State<LogicalFleetScreen> createState() => _LogicalFleetScreenState();
@@ -37,7 +48,16 @@ class LogicalFleetScreen extends StatefulWidget {
 
 class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   FleetMode _mode = FleetMode.classic;
-  late var _round = _read(_mode);
+  late var _soloRound = _read(_mode);
+  FleetGarlandRound? _pair;
+  FleetRound get _round => _pair?.active ?? _soloRound;
+  set _round(FleetRound value) => _soloRound = value;
+  bool get _solved => _pair?.solved ?? _round.solved;
+  bool get _boardDone =>
+      _round.solved &&
+      (_pair == null || !_pair!.minesweeperActive || _pair!.origin != null);
+  bool _placingGarland = false;
+  bool _garlandRejected = false;
   late final _profile = widget.state.activeProfile;
   var _level = 0;
   var _ink = 1;
@@ -59,11 +79,22 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   late final _completions = {FleetMode.classic: _classicCompletion};
   DiogenBoardCompletion get _completion => _completions[_mode]!;
   bool _ready = false;
+  final _signalUndo = <(FleetCell, int)>[];
+  bool get _signalMode =>
+      _mode == FleetMode.lighthouse ||
+      _mode == FleetMode.minesweeper ||
+      _mode == FleetMode.garland ||
+      _mode == FleetMode.shapes ||
+      _mode == FleetMode.retrograde;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadClassic());
+    unawaited(
+      widget.initialMode == FleetMode.classic
+          ? _loadClassic()
+          : _choose(widget.initialMode, initial: true),
+    );
   }
 
   Future<void> _loadClassic() async {
@@ -103,7 +134,13 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   void _loadLevel(int level) {
     final deals = fleetDeals(_mode);
     _level = level.clamp(1, deals.length) - 1;
+    _pair = _mode == FleetMode.garland
+        ? FleetGarlandRound(fleetGarlandDeals[_level])
+        : null;
     _round = FleetRound(deals[_level]);
+    _placingGarland = false;
+    _garlandRejected = false;
+    _signalUndo.clear();
     _heading = null;
     _ink = 1;
     _clearPhoto();
@@ -142,6 +179,21 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
             (i) => i >= 0 && i < deals.length,
           ),
         );
+        if (mode == FleetMode.garland) {
+          final origin = switch (data['garland']) {
+            [final int row, final int column] => (row: row, column: column),
+            _ => null,
+          };
+          final pair = FleetGarlandRound(
+            fleetGarlandDeals[_level],
+            lamp: (data['cells'] as List).cast<int>(),
+            radar: (data['radar'] as List).cast<int>(),
+            origin: origin,
+            minesweeperActive: data['radarActive'] == true,
+          );
+          _pair = pair;
+          return pair.active;
+        }
         final savedPhotos = <int, PhotoPlacement>{};
         if (data['photos'] case final List photos) {
           for (final value in photos) {
@@ -205,6 +257,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         _completed.clear();
       }
     }
+    if (mode == FleetMode.garland) {
+      final pair = FleetGarlandRound(fleetGarlandDeals.first);
+      _pair = pair;
+      return pair.active;
+    }
     return FleetRound(deals.first);
   }
 
@@ -214,7 +271,13 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     final state = widget.state;
     final value = jsonEncode({
       'level': _level,
-      'cells': _round.cells,
+      'cells': _pair?.lighthouse.cells ?? _round.cells,
+      if (_pair case final pair?) ...{
+        'radar': pair.radarMarks,
+        'radarActive': pair.minesweeperActive,
+        if (pair.origin case final origin?)
+          'garland': [origin.row, origin.column],
+      },
       'completed': _completed.toList(),
       if (_round.observerFleet case final fleet?)
         'observedShips': [
@@ -253,28 +316,24 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     unawaited(_pending);
   }
 
-  Future<void> _choose(FleetMode mode) async {
-    if (mode == _mode || !_ready) return;
-    // Preserve the current mode's in-memory board even if a disk write is queued.
-    _modeBoards[_mode] = (
-      round: _round,
-      level: _level,
-      completed: {..._completed},
-    );
+  Future<void> _choose(FleetMode mode, {bool initial = false}) async {
+    if (!initial && (mode == _mode || !_ready)) return;
+    if (!initial) {
+      _modeBoards[_mode] = (
+        round: _round,
+        level: _level,
+        completed: {..._completed},
+      );
+    }
     final cached = _modeBoards[mode];
     _mode = mode;
+    _pair = null;
+    _placingGarland = false;
+    _garlandRejected = false;
+    _signalUndo.clear();
     _ink = 1;
     _heading = null;
     _clearPhoto();
-    if (cached == null) {
-      _round = _read(mode);
-    } else {
-      _round = cached.round;
-      _level = cached.level;
-      _completed
-        ..clear()
-        ..addAll(cached.completed);
-    }
     setState(() => _ready = false);
     final completion = _completions[mode] ??= DiogenBoardCompletion(
       widget.state,
@@ -285,8 +344,24 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
       ),
     );
     final ladder = completion.ladder;
-    await ladder.load(useGamePreset: false);
+    await ladder.load(useGamePreset: _hosted);
     if (!mounted) return;
+    if (_hosted) {
+      setState(() {
+        _loadLevel(GamePreset.num('lvl', ladder.level));
+        _ready = true;
+      });
+      return;
+    }
+    if (cached == null) {
+      _round = _read(mode);
+    } else {
+      _round = cached.round;
+      _level = cached.level;
+      _completed
+        ..clear()
+        ..addAll(cached.completed);
+    }
     final stars = await _levelStore.readStars(ladder.gameId);
     final migrated = {
       ...stars,
@@ -302,7 +377,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     if (unlocked > ladder.best) await ladder.setLevel(unlocked);
     if (!mounted) return;
     completion.reset();
-    if (_round.solved) {
+    if (_solved) {
       completion.restoreInlineWin(_level + 1, migrated[_level + 1] ?? 1);
     } else {
       ladder.restoreAttemptLevel(_level + 1);
@@ -315,6 +390,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
 
   String _title(FleetMode mode) => switch (mode) {
     FleetMode.classic => L.t('classicLabel'),
+    FleetMode.lighthouse => L.t('figLighthouse'),
+    FleetMode.minesweeper => L.t('worldFleetMinesweeper'),
+    FleetMode.garland => L.t('worldFleetGarland'),
+    FleetMode.shapes => L.t('worldFleetShapes'),
+    FleetMode.retrograde => L.t('worldFleetRetrograde'),
     FleetMode.doubleFleet => L.t('diogenUiLogicalFleetTwoFleets'),
     FleetMode.colored => L.t('diogenUiLogicalFleetColoredShips'),
     FleetMode.japanese => L.t('diogenUiLogicalFleetWaterRuns'),
@@ -328,6 +408,11 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
 
   String _rules(FleetMode mode) => switch (mode) {
     FleetMode.classic => L.t('diogenUiLogicalFleetEdgeCluesCountShipSegments'),
+    FleetMode.lighthouse => L.t('worldFleetLighthouseRule'),
+    FleetMode.minesweeper => L.t('worldFleetMinesweeperRule'),
+    FleetMode.garland => L.t('worldFleetGarlandRule'),
+    FleetMode.shapes => L.t('worldFleetShapesRule'),
+    FleetMode.retrograde => L.t('worldFleetRetrogradeRule'),
     FleetMode.doubleFleet => L.t('diogenUiLogicalFleetEachClueCountsFleetsA'),
     FleetMode.colored => L.t('diogenUiLogicalFleetLengthThreeShipsMayBe'),
     FleetMode.japanese => L.t('diogenUiLogicalFleetEdgeCluesGiveLengthsOf'),
@@ -398,22 +483,84 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
   }
 
   void _paint(FleetCell cell) {
-    if (_round.solved) return;
+    if (_pair case final pair? when _placingGarland) {
+      final accepted = pair.place(cell);
+      setState(() {
+        _garlandRejected = !accepted;
+        if (accepted) {
+          _placingGarland = false;
+          _signalUndo.clear();
+          if (_solved) _completed.add(_level);
+        }
+      });
+      if (accepted) _roundChanged();
+      return;
+    }
+    if (_boardDone) return;
+    if (_signalMode) {
+      final previous = _round.cells[_round.index(cell)];
+      if ((previous == 0 && _ink == 0) || _round.puzzle.locked(cell)) return;
+      _signalUndo.add((cell, previous));
+    }
     setState(() {
       if (_heading case final direction?) {
         _round.point(cell, direction);
       } else {
         _round.mark(cell, _ink);
       }
-      if (_round.solved) _completed.add(_level);
+      if (_solved) _completed.add(_level);
     });
     _roundChanged();
   }
 
+  void _undoSignal() {
+    if (_signalUndo.isEmpty || _boardDone) return;
+    final (cell, previous) = _signalUndo.removeLast();
+    setState(() => _round.mark(cell, previous));
+    _roundChanged();
+  }
+
+  void _chooseSignalInk(int ink) => setState(() {
+    _ink = ink;
+    _placingGarland = false;
+    _garlandRejected = false;
+  });
+
+  Widget _signalKeys(FleetRound round) => AuxBar(
+    children: [
+      AuxAction(
+        icon: Icons.directions_boat_filled,
+        label: L.t('diogenUiLogicalFleetShip'),
+        active: _ink == 1,
+        onPressed: () => _chooseSignalInk(1),
+      ),
+      AuxAction(
+        icon: Icons.waves_rounded,
+        label: L.t('diogenUiLogicalFleetWater'),
+        active: _ink == round.water,
+        onPressed: () => _chooseSignalInk(round.water),
+      ),
+      AuxAction(
+        icon: Icons.backspace_outlined,
+        label: L.t('a11yErase'),
+        active: _ink == 0,
+        onPressed: () => _chooseSignalInk(0),
+      ),
+      AuxAction(
+        icon: Icons.undo_rounded,
+        label: L.t('btn_undo'),
+        onPressed: _signalUndo.isEmpty || _placingGarland || _boardDone
+            ? null
+            : _undoSignal,
+      ),
+    ],
+  );
+
   void _roundChanged() {
     _store();
-    _completion.editAccepted();
-    if (!_round.solved) return;
+    final solved = _solved;
+    if (!solved || !_signalMode) _completion.editAccepted();
+    if (!solved) return;
     if (_mode == FleetMode.classic) {
       unawaited(_classicWin(_round));
     } else {
@@ -650,27 +797,168 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         ),
       );
 
-  @override
-  Widget build(BuildContext context) => SpatialCourse(
-    ladder: _ladder,
-    ready: _ready,
-    rule: _rules(FleetMode.classic),
-    prepare: _startClassic,
-    game: _game(context),
-    nativeLesson: _classicLesson,
+  Widget _hullShapes(BuildContext context, FleetPuzzle puzzle) {
+    final colors = GamePlaySurface.boardOf(context);
+    return Wrap(
+      key: const Key('fleet-shape-inventory'),
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 6,
+      children: [
+        for (final shape in puzzle.hullShapes)
+          _photoImage(shape.split('/'), colors, 15),
+      ],
+    );
+  }
+
+  Widget _retrogradeRoster(RetrogradeFleet puzzle) => Text(
+    '${L.t('worldFleetRetrogradeRoster')} ${puzzle.lengths.join(' · ')}',
+    textAlign: TextAlign.center,
   );
+
+  NativeSpatialLesson _retrogradeLesson() {
+    final board = RetrogradeFleet(
+      side: 4,
+      lengths: const [1, 2],
+      outlines: const [4, 0, 10, 0, 1, 2, 8, 0, 4, 0, 5, 0, 2, 1, 2, 4],
+    );
+    final puzzle = FleetPuzzle.retrograde(board);
+    Widget preview(BuildContext context, double side, {required bool solved}) {
+      final round = FleetRound(puzzle);
+      if (solved) {
+        for (final cell in board.forcedShip) {
+          round.mark(cell, 1);
+        }
+      }
+      return SizedBox.square(
+        dimension: side,
+        child: Column(
+          children: [
+            _retrogradeRoster(board),
+            Expanded(child: _lessonGrid(round)),
+          ],
+        ),
+      );
+    }
+
+    return NativeSpatialLesson([
+      (
+        explanation: L.t('worldFleetRetrogradeRule'),
+        field: (context, side) => preview(context, side, solved: false),
+      ),
+      (
+        explanation: L.t('worldFleetRetrogradeLesson'),
+        field: (context, side) => preview(context, side, solved: true),
+      ),
+    ]);
+  }
+
+  Widget _lessonGrid(FleetRound round) => LayoutBuilder(
+    builder: (context, bounds) => Center(
+      child: SizedBox(
+        width: bounds.maxHeight.clamp(0.0, bounds.maxWidth).toDouble(),
+        child: _grid(context, round: round, done: true, attacked: const {}),
+      ),
+    ),
+  );
+
+  NativeSpatialLesson _signalLesson() {
+    if (_mode == FleetMode.retrograde) return _retrogradeLesson();
+    final puzzle = fleetDeals(_mode).first;
+    final preview = FleetRound(puzzle);
+    return NativeSpatialLesson([
+      (
+        explanation: _rules(_mode),
+        field: (context, side) => SizedBox.square(
+          dimension: side,
+          child: Column(
+            children: [
+              if (puzzle.hullShapes.isNotEmpty) _hullShapes(context, puzzle),
+              Expanded(child: _lessonGrid(preview)),
+            ],
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signal = _signalMode;
+    return SpatialCourse(
+      ladder: _ready && signal ? _completion.ladder : _ladder,
+      ready: _ready,
+      rule: _rules(signal ? _mode : FleetMode.classic),
+      prepare: _startClassic,
+      game: _game(context),
+      nativeLesson: signal ? _signalLesson : _classicLesson,
+      route: signal ? '/games/logical-fleet?mode=${_mode.name}' : null,
+      levelPreview: signal
+          ? (level) => Builder(
+              builder: (context) {
+                if (_mode == FleetMode.garland) {
+                  final pair = FleetGarlandRound(fleetGarlandDeals[level - 1]);
+                  return Row(
+                    children: [
+                      for (final board in [pair.lighthouse, pair.minesweeper])
+                        Expanded(
+                          child: CompactGameExample(
+                            child: _grid(
+                              context,
+                              round: board,
+                              done: true,
+                              attacked: const {},
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                }
+                final round = FleetRound(fleetDeals(_mode)[level - 1]);
+                return CompactGameExample(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (round.puzzle.hullShapes.isNotEmpty)
+                        _hullShapes(context, round.puzzle),
+                      if (round.puzzle.retrograde case final retrograde?)
+                        _retrogradeRoster(retrograde),
+                      _grid(
+                        context,
+                        round: round,
+                        done: true,
+                        attacked: const {},
+                      ),
+                    ],
+                  ),
+                );
+              },
+            )
+          : null,
+    );
+  }
 
   GameShell _game(BuildContext context) {
     if (!_ready) {
       return GameShell(
-        title: L.t('logicalFleet'),
+        title: _mode == FleetMode.classic ? L.t('logicalFleet') : _title(_mode),
         field: (_, _) => const Center(child: CircularProgressIndicator()),
       );
     }
     final round = _round;
     final puzzle = round.puzzle;
     final deals = fleetDeals(_mode);
-    final done = round.solved;
+    final done = _solved;
+    final shapeError =
+        _mode == FleetMode.shapes &&
+            !done &&
+            round.positions.length ==
+                puzzle.fleets.single.fold<int>(0, (total, size) => total + size)
+        ? puzzle.edgeTotalsMatch(round.positions)
+              ? L.t('worldFleetShapesWrongHulls')
+              : L.t('worldFleetShapesWrongTotals')
+        : null;
     final boarding = _mode == FleetMode.boarding;
     final classic = _mode == FleetMode.classic;
     final seaBoard = classic || boarding;
@@ -695,8 +983,9 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
       ),
       levelMap: !_hosted,
       playLevel: _hosted ? null : _playLevel,
-      toolbar: _mode == FleetMode.classic && done && _hosted
-          ? _classicCompletion.guestResult(context)
+      auxRow: _signalMode && !done ? _signalKeys(round) : null,
+      toolbar: done && _hosted
+          ? _completion.guestResult(context)
           : _completion.inlineResult(context, playNext: _playNext) ??
                 (seaBoard && !done
                     ? _seaKeys(round, boarding: boarding)
@@ -712,7 +1001,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         padding: const EdgeInsets.all(12),
         children: [
-          if (!_hosted)
+          if (!_hosted && !_signalMode)
             DropdownButton<FleetMode>(
               isExpanded: true,
               value: _mode,
@@ -734,8 +1023,13 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
               '${positions.values.where((ink) => FleetChessPiece.fromInk(ink) != null).length}/${chessGoal.pieces}',
               key: const Key('fleet-chess-goal'),
             ),
+          if (_pair case final pair?) _garlandControls(pair),
           const SizedBox(height: 8),
-          if (round.observerFleet == null)
+          if (puzzle.hullShapes.isNotEmpty)
+            _hullShapes(context, puzzle)
+          else if (puzzle.retrograde case final retrograde?)
+            _retrogradeRoster(retrograde)
+          else if (round.observerFleet == null)
             Wrap(
               alignment: WrapAlignment.center,
               spacing: 10,
@@ -771,6 +1065,30 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                   ),
               ],
             ),
+          if (!done &&
+              (puzzle.retrograde?.hasCompleteOutlines(
+                    round.positions.keys.toSet(),
+                  ) ??
+                  false))
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                L.t('worldFleetRetrogradeWrong'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: GamePlaySurface.boardOf(context).wrongInk,
+                ),
+              ),
+            ),
+          if (shapeError != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                shapeError,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: GamePlaySurface.boardOf(context).wrong),
+              ),
+            ),
           const SizedBox(height: 8),
           if (round.observerFleet case final fleet?)
             ObserverFleetBoard(
@@ -798,8 +1116,12 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                   child: _grid(
                     context,
                     round: round,
-                    done: done,
+                    done: _boardDone && !_placingGarland,
                     attacked: attacked,
+                    overlay: _pair?.minesweeperActive == true
+                        ? _pair!.overlay.keys.toSet()
+                        : const {},
+                    placingGarland: _placingGarland,
                   ),
                 ),
               ),
@@ -807,7 +1129,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
           if (chessGoal != null) _chessPalette(),
           if (puzzle.photos.isNotEmpty)
             _photoPicker()
-          else if (useNavalKeys && !seaBoard && !done)
+          else if (useNavalKeys && !seaBoard && !_signalMode && !done)
             _seaKeys(round, boarding: false)
           else if (chessGoal != null)
             Wrap(
@@ -843,16 +1165,137 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     );
   }
 
+  Widget _garlandControls(FleetGarlandRound pair) => Column(
+    children: [
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        children: [
+          for (final radar in [false, true])
+            ChoiceChip(
+              key: ValueKey(radar ? 'fleet-pair-radar' : 'fleet-pair-lamp'),
+              selected: pair.minesweeperActive == radar,
+              showCheckmark: false,
+              avatar:
+                  (radar
+                      ? pair.origin != null && pair.minesweeper.solved
+                      : pair.lighthouse.solved)
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              label: Text(
+                _title(radar ? FleetMode.minesweeper : FleetMode.lighthouse),
+              ),
+              onSelected: (_) {
+                setState(() {
+                  pair.minesweeperActive = radar;
+                  _placingGarland = false;
+                  _garlandRejected = false;
+                  _signalUndo.clear();
+                });
+                _store();
+              },
+            ),
+        ],
+      ),
+      if (pair.minesweeperActive && !pair.solved)
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            _garlandShape(pair.deal),
+            FilterChip(
+              key: const Key('fleet-garland-place'),
+              label: Text(L.t('worldFleetGarlandPlace')),
+              selected: _placingGarland,
+              onSelected: (placing) => setState(() {
+                _placingGarland = placing;
+                _garlandRejected = false;
+              }),
+            ),
+            if (pair.origin != null)
+              IconButton(
+                key: const Key('fleet-garland-remove'),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: L.t('worldFleetGarlandRemove'),
+                onPressed: () {
+                  setState(() {
+                    pair.remove();
+                    _placingGarland = false;
+                    _garlandRejected = false;
+                    _signalUndo.clear();
+                  });
+                  _roundChanged();
+                },
+              ),
+          ],
+        ),
+      if (_garlandRejected) Text(L.t('worldFleetGarlandBlocked')),
+    ],
+  );
+
+  Widget _garlandShape(FleetGarlandDeal deal) => Builder(
+    builder: (context) {
+      final palette = GamePlaySurface.boardOf(context);
+      final width =
+          1 +
+          deal.shape.keys
+              .map((cell) => cell.column)
+              .reduce((a, b) => a > b ? a : b);
+      final height =
+          1 +
+          deal.shape.keys
+              .map((cell) => cell.row)
+              .reduce((a, b) => a > b ? a : b);
+      return Semantics(
+        label: L.t('worldFleetGarland'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var row = 0; row < height; row++)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var column = 0; column < width; column++)
+                    if (deal.shape.containsKey((row: row, column: column)))
+                      Container(
+                        width: 24,
+                        height: 24,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: palette.cell,
+                          border: Border.all(color: palette.highlight),
+                        ),
+                        child: Text(
+                          '${deal.shape[(row: row, column: column)] ?? ''}',
+                          style: TextStyle(color: palette.onCell),
+                        ),
+                      )
+                    else
+                      const SizedBox.square(dimension: 24),
+                ],
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
   Widget _grid(
     BuildContext context, {
     required FleetRound round,
     required bool done,
     required Set<FleetCell> attacked,
+    Set<FleetCell> overlay = const {},
+    bool placingGarland = false,
   }) {
     final puzzle = round.puzzle;
     final colors = GamePlaySurface.boardOf(context);
     final hasEdge =
-        puzzle.mode != FleetMode.distance && puzzle.chessGoal == null;
+        puzzle.retrograde == null &&
+        puzzle.mode != FleetMode.distance &&
+        puzzle.chessGoal == null &&
+        puzzle.signals.isEmpty;
     Widget clue(int index, double side, {required bool column}) {
       final values = puzzle.clue(index, column: column);
       final separate =
@@ -910,6 +1353,8 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                         round,
                         done: done,
                         attacked: attacked,
+                        garlandCell: overlay.contains((row: row, column: col)),
+                        placingGarland: placingGarland,
                       ),
                     ),
                 ],
@@ -1150,6 +1595,8 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     FleetRound round, {
     required bool done,
     required Set<FleetCell> attacked,
+    required bool garlandCell,
+    required bool placingGarland,
   }) {
     final puzzle = round.puzzle;
     if (puzzle.mode == FleetMode.boarding || puzzle.mode == FleetMode.classic) {
@@ -1163,14 +1610,20 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     }
     final value = round.cells[round.index(cell)];
     final locked = puzzle.locked(cell);
-    final distance = puzzle.distances[cell];
+    final outline = puzzle.retrograde?.outlineAt(cell);
+    final lighthouse = puzzle.signals.lighthouses[cell];
+    final signal = lighthouse ?? puzzle.signals.minesweeper[cell];
+    final distance = signal ?? puzzle.distances[cell];
     final water = value == round.water;
     final arrow = round.headingAt(cell);
     final photo = round.photoAt(cell);
     final chess = puzzle.chessGoal != null;
     final piece = chess ? FleetChessPiece.fromInk(value) : null;
     final underAttack = attacked.contains(cell);
-    final conflict = underAttack && value != 0;
+    final clueConflict =
+        signal != null &&
+        puzzle.signals.conflicts(cell, round.positions.keys.toSet());
+    final conflict = (underAttack && value != 0) || clueConflict;
     FleetCell neighbor(FleetHeading d) =>
         (row: cell.row + d.dr, column: cell.column + d.dc);
     final hull = value > 0 && value <= puzzle.fleets.length;
@@ -1197,7 +1650,10 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.boardLine, width: .6),
+        side: BorderSide(
+          color: garlandCell ? colors.highlight : colors.boardLine,
+          width: garlandCell ? 2 : .6,
+        ),
       ),
       child: InkWell(
         key: ValueKey('fleet-${cell.row}-${cell.column}'),
@@ -1205,7 +1661,7 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
             ? null
             : puzzle.photos.isNotEmpty
             ? () => _photoTap(cell)
-            : locked && _heading == null
+            : locked && _heading == null && !placingGarland
             ? null
             : () => _paint(cell),
         child: LayoutBuilder(
@@ -1215,7 +1671,29 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (hull)
+                if (outline != null && !water)
+                  CustomPaint(
+                    key: ValueKey('fleet-outline-${cell.row}-${cell.column}'),
+                    painter: RetrogradeSegmentPainter(
+                      mask: outline,
+                      foreground: hull ? colors.selected : colors.onCell,
+                      filled: hull,
+                    ),
+                    child: Semantics(
+                      selected: hull,
+                      label: [
+                        hull
+                            ? L.t('diogenUiLogicalFleetShip')
+                            : L.t('worldFleetRetrogradeOutline'),
+                        if (outline == 0) '○',
+                        if (outline & 1 != 0) '↑',
+                        if (outline & 2 != 0) '→',
+                        if (outline & 4 != 0) '↓',
+                        if (outline & 8 != 0) '←',
+                      ].join(' '),
+                    ),
+                  )
+                else if (hull)
                   CustomPaint(
                     key: ValueKey('fleet-hull-${cell.row}-${cell.column}'),
                     painter: FleetHullPainter(
@@ -1265,14 +1743,24 @@ class _LogicalFleetScreenState extends State<LogicalFleetScreen> {
                       height: side * .70,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: colors.cell,
+                        color: clueConflict ? colors.wrongFill : colors.cell,
                         shape: BoxShape.circle,
-                        border: Border.all(color: colors.reward, width: 1.5),
+                        border: Border.all(
+                          color: clueConflict ? colors.wrongInk : colors.reward,
+                          width: 1.5,
+                        ),
                       ),
                       child: Text(
-                        '$distance',
+                        lighthouse != null
+                            ? '+$distance'
+                            : signal != null
+                            ? '·$distance'
+                            : '$distance',
+                        semanticsLabel: signal == null
+                            ? null
+                            : '${_title(puzzle.mode)} $signal',
                         style: TextStyle(
-                          color: colors.onCell,
+                          color: clueConflict ? colors.wrongInk : colors.onCell,
                           fontSize: side * .38,
                           fontWeight: FontWeight.w800,
                         ),

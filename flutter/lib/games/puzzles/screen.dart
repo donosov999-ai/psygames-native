@@ -1116,6 +1116,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   ({int pointer, Offset at, Size box})? _held;
   GameTimer? _holdTimer;
   Size _boardBox = Size.zero;
+  bool _sokobanPortrait = false;
+
+  Rect? get _displayViewport =>
+      _sokobanPortrait ? _sokobanArt?.portraitViewport ?? _viewport : _viewport;
 
   @override
   void dispose() {
@@ -1203,8 +1207,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   }
 
   /// Точка касания в коробке → точка холста движка, через масштаб вида.
-  ({int x, int y}) _at(Offset local, Size box) =>
-      toEngine(_zoom.toBoard(local), box, _size, viewport: _viewport);
+  ({int x, int y}) _at(Offset local, Size box) {
+    final point = toEngine(
+      _zoom.toBoard(local), box, _size, viewport: _displayViewport,
+    );
+    return _sokobanPortrait ? _sokobanArt?.fromPortrait(point) ?? point : point;
+  }
 
   void _press(int pointer, Offset at, Size widgetSize, {int mouseButtons = 0}) {
     final engine = _engine;
@@ -1306,7 +1314,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
 
   /// Стрелка курсора: 0 вверх · 1 вниз · 2 влево · 3 вправо.
   void _arrow(int side) {
-    _answerAction((engine) => engine.cursor(side));
+    // The portrait board is turned clockwise, so map screen arrows back.
+    final engineSide = _sokobanPortrait ? const [2, 3, 1, 0][side] : side;
+    _answerAction((engine) => engine.cursor(engineSide));
   }
 
   /// Диагональ «Инерции»: '7' ↖ · '9' ↗ · '1' ↙ · '3' ↘ (цифровой блок, как у автора).
@@ -1411,7 +1421,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
 
   /// Клетка ступени на экране мельче [smallCellPt]: ширина доски на число столбцов.
   bool _smallCells(PuzzleStep step) {
-    final cols = puzzleColumns(_mode.engineName, step.params);
+    final art = _sokobanArt;
+    final cols = _sokobanPortrait && art != null
+        ? (art.portraitViewport.width / art.tile).round()
+        : puzzleColumns(_mode.engineName, step.params);
     if (cols == null || cols <= 0) return true;
     return _boardBox.width > 0 && _boardBox.width / cols < smallCellPt;
   }
@@ -1436,6 +1449,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     // брали бы следующую доску над решённой (тот же дефект, что [_endLevel] у соседей, 21.10).
     // У фазы подготовки доска мельче первой ступени — показываем честный размер [_liveStep].
     final step = _liveStep ?? _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
+    final sokoban = _sokobanArt;
+    final displayViewport = _displayViewport;
+    final boardTitle = sokoban != null && displayViewport != null
+        ? '${(displayViewport.width / sokoban.tile).round()}×${(displayViewport.height / sokoban.tile).round()}'
+        : stepTitle(step);
     final softDemo = _softEntry != null && _softPhase == 0;
     final shape = _shikaku;
     final region = _mode.engineName == 'Palisade'
@@ -1519,11 +1537,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         ),
         HudItem(
           label: L.t('puzzleHudBoard'),
-          value: region == null ? stepTitle(step) : L.f('puzzlePalisadeBoardHud', {
+          value: region == null ? boardTitle : L.f('puzzlePalisadeBoardHud', {
             'w': region[1]!, 'h': region[2]!, 'size': region[3]!,
           }),
           displayValue: region == null ? null : '${region[1]}×${region[2]} · ${region[3]}',
-          widthSample: region == null ? stepTitle(step) : null,
+          widthSample: region == null ? boardTitle : null,
           icon: Icons.grid_on,
         ),
       ],
@@ -1584,6 +1602,18 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
                 _frame, _size, compactRowClues: compactClues, fontFamily: fontFamily,
               );
             }
+            final available = Size(boxW, boxH);
+            final art = _sokobanArt;
+            final portrait = art != null &&
+                art.viewport.width > art.viewport.height &&
+                MediaQuery.orientationOf(context) == Orientation.portrait &&
+                PuzzleViewport.fit(available, _size, art.portraitViewport).scale >
+                    PuzzleViewport.fit(available, _size, art.viewport).scale;
+            final orientationChanged = portrait != _sokobanPortrait;
+            if (orientationChanged) {
+              _sokobanPortrait = portrait;
+              _zoom.reset();
+            }
             final Size size;
             if (boxW <= 0 || boxH <= 0) {
               size = Size.zero;
@@ -1592,9 +1622,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
               final side = boxW < boxH ? boxW : boxH;
               size = Size(side, side);
             } else {
-              size = PuzzleViewport.fit(Size(boxW, boxH), _size, _viewport).visibleSize;
+              size = PuzzleViewport.fit(available, _size, _displayViewport).visibleSize;
             }
-            if (size != _boardBox) {
+            if (size != _boardBox || orientationChanged) {
               _boardBox = size;
               // Кнопка «Крупнее» под полем строится раньше коробки — перестроить с размером.
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1631,11 +1661,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
                             spriteStamps: _spriteStamps,
                             slideArt: _slideArt,
                             sokobanArt: _sokobanArt,
+                            sokobanPortrait: _sokobanPortrait,
                             surfaceColours: artwork.colours,
                             numberedTileMode: _numberedTileMode,
                             numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
                             engineSize: _size,
-                            viewport: _viewport,
+                            viewport: _displayViewport,
                             compactRowClues: compactClues,
                             background: Theme.of(context).colorScheme.surface,
                             fontFamily: fontFamily,

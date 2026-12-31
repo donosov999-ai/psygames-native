@@ -34,6 +34,10 @@ void main() {
     expect(excluded, {
       '/games/number-run',
       '/games/search-runner',
+      // Чемпионские «Судоку» живут отдельной карточкой и в тропу сами не входят.
+      '/games/sudoku-linked',
+      '/games/sudoku-hex-flower',
+      '/games/sudoku-parity-polyomino',
       '/warmup-night',
     });
   });

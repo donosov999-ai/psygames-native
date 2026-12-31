@@ -18,6 +18,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../shell/l10n.dart';
 import 'board_frame.dart';
 
 /// Строка авторства для экрана «О приложении».
@@ -71,10 +72,8 @@ class ChessSetupField extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: child);
 }
 
 /// Доска 8×8. Клетка 0 — a8 (левый верхний), как в записи FEN.
@@ -148,6 +147,12 @@ class ChessBoardView extends StatelessWidget {
   static const _light = Color(0xFFE8C48A);
   static const _dark = Color(0xFFC8A06A);
 
+  /// Имя поля для экранного чтеца: у перевёрнутой доски клетка в левом верхнем
+  /// углу — h1, а не a8.
+  String _squareName(int row, int col) => whiteBottom
+      ? '${'abcdefgh'[col]}${dim - row}'
+      : '${'abcdefgh'[dim - 1 - col]}${row + 1}';
+
   @override
   Widget build(BuildContext context) {
     final boardSide = showCoordinates ? side - ChessBoardFrame.labels : side;
@@ -181,6 +186,7 @@ class ChessBoardView extends StatelessWidget {
                       masked: masked,
                       keyPrefix: keyPrefix,
                       onTap: onTapSquare,
+                      spokenSquare: _squareName(row, col),
                       hinted: hinted == row * dim + col,
                       outline: outlines[row * dim + col],
                       strong: strong == row * dim + col,
@@ -210,6 +216,7 @@ class _Square extends StatelessWidget {
     required this.masked,
     required this.keyPrefix,
     required this.onTap,
+    required this.spokenSquare,
     this.hinted = false,
     this.outline,
     this.strong = false,
@@ -229,6 +236,9 @@ class _Square extends StatelessWidget {
   final bool masked;
   final String keyPrefix;
   final void Function(int square)? onTap;
+
+  /// Имя поля для экранного чтеца.
+  final String spokenSquare;
   final bool hinted;
   final Color? outline;
   final bool strong;
@@ -238,79 +248,93 @@ class _Square extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = piece;
-    return GestureDetector(
-      key: Key('$keyPrefix-$index'),
+    // Скрытую маской фигуру чтец не называет: иначе «Доска в уме» теряет смысл.
+    final spoken = p == null || (masked && !revealed)
+        ? spokenSquare
+        : '$spokenSquare, ${L.t('chessPc${p.white ? 'W' : 'B'}${p.type.toUpperCase()}')}';
+    return Semantics(
+      label: spoken,
+      button: onTap != null,
+      selected: selected,
       onTap: onTap == null ? null : () => onTap!(index),
-      child: Container(
-        width: step,
-        height: step,
-        decoration: BoxDecoration(
-          color: hinted
-              ? const Color(0xFFF3B95F)
-              : light
-              ? lightColor
-              : darkColor,
-          border: outline != null
-              ? Border.all(color: outline!, width: step * (strong ? 0.1 : 0.06))
-              : selected
-              ? Border.all(color: mark, width: step * 0.06)
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Stack(
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: Key('$keyPrefix-$index'),
+        onTap: onTap == null ? null : () => onTap!(index),
+        child: Container(
+          width: step,
+          height: step,
+          decoration: BoxDecoration(
+            color: hinted
+                ? const Color(0xFFF3B95F)
+                : light
+                ? lightColor
+                : darkColor,
+            border: outline != null
+                ? Border.all(
+                    color: outline!,
+                    width: step * (strong ? 0.1 : 0.06),
+                  )
+                : selected
+                ? Border.all(color: mark, width: step * 0.06)
+                : null,
+          ),
           alignment: Alignment.center,
-          children: [
-            // Куда можно пойти — точкой под фигурой, а не вместо неё: иначе
-            // взятие выглядит как пустая клетка.
-            if (target)
-              Container(
-                width: step * (p == null ? 0.3 : 0.86),
-                height: step * (p == null ? 0.3 : 0.86),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: p == null ? mark.withValues(alpha: 0.55) : null,
-                  border: p == null
-                      ? null
-                      : Border.all(color: mark, width: step * 0.07),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Куда можно пойти — точкой под фигурой, а не вместо неё: иначе
+              // взятие выглядит как пустая клетка.
+              if (target)
+                Container(
+                  width: step * (p == null ? 0.3 : 0.86),
+                  height: step * (p == null ? 0.3 : 0.86),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: p == null ? mark.withValues(alpha: 0.55) : null,
+                    border: p == null
+                        ? null
+                        : Border.all(color: mark, width: step * 0.07),
+                  ),
                 ),
-              ),
-            if (strong)
-              Positioned.fill(
-                child: ColoredBox(color: const Color(0x5538BDF8)),
-              ),
-            if (p != null)
-              masked && !revealed
-                  ? sideDiscs
-                        ? Container(
-                            key: Key(
-                              '$keyPrefix-disc-$index-${p.white ? 'w' : 'b'}',
-                            ),
-                            width: step * 0.62,
-                            height: step * 0.62,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: p.white
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569),
-                              border: Border.all(
-                                color: p.white
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF1E293B),
-                                width: 2,
+              if (strong)
+                Positioned.fill(
+                  child: ColoredBox(color: const Color(0x5538BDF8)),
+                ),
+              if (p != null)
+                masked && !revealed
+                    ? sideDiscs
+                          ? Container(
+                              key: Key(
+                                '$keyPrefix-disc-$index-${p.white ? 'w' : 'b'}',
                               ),
-                            ),
-                          )
-                        : Icon(
-                            Icons.circle,
-                            size: step * 0.42,
-                            color: const Color(0xFF5B5B5B),
-                          )
-                  : ChessPieceImage(
-                      type: p.type,
-                      white: p.white,
-                      size: step * 0.92,
-                    ),
-          ],
+                              width: step * 0.62,
+                              height: step * 0.62,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: p.white
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF475569),
+                                border: Border.all(
+                                  color: p.white
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF1E293B),
+                                  width: 2,
+                                ),
+                              ),
+                            )
+                          : Icon(
+                              Icons.circle,
+                              size: step * 0.42,
+                              color: const Color(0xFF5B5B5B),
+                            )
+                    : ChessPieceImage(
+                        type: p.type,
+                        white: p.white,
+                        size: step * 0.92,
+                      ),
+            ],
+          ),
         ),
       ),
     );

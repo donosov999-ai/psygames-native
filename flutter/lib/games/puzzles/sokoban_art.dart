@@ -125,9 +125,37 @@ class SokobanArt {
     );
   }
 
-  void paint(Canvas canvas, ui.Image atlas) {
-    final half = Size(atlas.width / 2, atlas.height / 2);
-    void sprite(int quadrant, Rect dest) {
+  Rect get portraitViewport => Rect.fromLTWH(
+    viewport.left,
+    viewport.top,
+    viewport.height,
+    viewport.width,
+  );
+
+  Rect _portraitTile(Rect rect) => Rect.fromLTWH(
+    viewport.left + viewport.bottom - rect.bottom,
+    viewport.top + rect.left - viewport.left,
+    rect.width,
+    rect.height,
+  );
+
+  ({int x, int y}) fromPortrait(({int x, int y}) point) => (
+    x: (viewport.left + point.y - viewport.top).round(),
+    y: (viewport.bottom - (point.x - viewport.left)).round(),
+  );
+
+  void paint(Canvas canvas, ui.Image? atlas, {bool portrait = false}) {
+    void sprite(int quadrant, Rect dest, {Color? tint}) {
+      if (atlas == null) {
+        final color = switch (quadrant) {
+          0 => const Color(0xFFE4EBF0),
+          1 => const Color(0xFF394658),
+          _ => const Color(0xFFB57448),
+        };
+        canvas.drawRect(dest, Paint()..color = color);
+        return;
+      }
+      final half = Size(atlas.width / 2, atlas.height / 2);
       final src = Rect.fromLTWH(
         quadrant % 2 * half.width + 1,
         quadrant ~/ 2 * half.height + 1,
@@ -138,19 +166,31 @@ class SokobanArt {
         atlas,
         src,
         dest,
-        Paint()..filterQuality = ui.FilterQuality.medium,
+        Paint()
+          ..filterQuality = ui.FilterQuality.medium
+          ..colorFilter = tint == null
+              ? null
+              : ColorFilter.mode(tint, BlendMode.srcATop),
       );
     }
 
     for (final cell in tiles) {
-      final box = cell.rect;
-      sprite(cell.wall ? 1 : 0, box);
+      final box = portrait ? _portraitTile(cell.rect) : cell.rect;
+      // Keep a trace of the masonry texture, but give walkable space and walls
+      // a clear lightness boundary. Only the wooden crates stay warm.
+      sprite(
+        cell.wall ? 1 : 0,
+        box,
+        tint: cell.wall ? const Color(0xE7394658) : const Color(0xE8E4EBF0),
+      );
       canvas.drawRect(
         box.deflate(tile * .012),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = tile * .025
-          ..color = StonePuzzlePalette.joint,
+          ..color = cell.wall
+              ? const Color(0xFF24303F)
+              : const Color(0xFFA9B7C3),
       );
       if (cell.wall) continue;
       final target = cell.marks.contains(SokobanMark.target);
@@ -173,41 +213,57 @@ class SokobanArt {
         );
       }
       if (target) {
-        final green = Paint()..color = StonePuzzlePalette.target;
+        final radius = tile * .37;
         canvas.drawCircle(
           box.center,
-          tile * .36,
-          green
-            ..strokeWidth = tile * .055
+          radius,
+          Paint()..color = const Color(0xFFB9E8D3),
+        );
+        canvas.drawCircle(
+          box.center,
+          radius,
+          Paint()
+            ..color = const Color(0xFF186443)
+            ..strokeWidth = tile * .06
             ..style = PaintingStyle.stroke,
         );
         if (!crate) {
-          canvas.drawCircle(
-            box.center,
-            tile * .07,
-            green..style = PaintingStyle.fill,
-          );
+          final diamond = Path()
+            ..moveTo(box.center.dx, box.center.dy - tile * .11)
+            ..lineTo(box.center.dx + tile * .1, box.center.dy)
+            ..lineTo(box.center.dx, box.center.dy + tile * .11)
+            ..lineTo(box.center.dx - tile * .1, box.center.dy)
+            ..close();
+          canvas.drawPath(diamond, Paint()..color = const Color(0xFF186443));
         }
       }
       if (crate) {
-        sprite(2, box.deflate(tile * .06));
+        final wood = box.deflate(tile * .084);
+        sprite(2, wood);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(wood, Radius.circular(tile * .035)),
+          Paint()
+            ..color = target ? const Color(0xFF186443) : const Color(0xFF532C15)
+            ..strokeWidth = tile * (target ? .071 : .046)
+            ..style = PaintingStyle.stroke,
+        );
         if (target) {
-          final badge = box.bottomRight - Offset(tile * .19, tile * .19);
+          final badge = box.bottomRight - Offset(tile * .22, tile * .22);
           canvas.drawCircle(
             badge,
-            tile * .14,
-            Paint()..color = StonePuzzlePalette.delivered,
+            tile * .205,
+            Paint()..color = const Color(0xFF126147),
           );
           canvas.drawPath(
             Path()
-              ..moveTo(badge.dx - tile * .065, badge.dy)
-              ..lineTo(badge.dx - tile * .018, badge.dy + tile * .047)
-              ..lineTo(badge.dx + tile * .073, badge.dy - tile * .051),
+              ..moveTo(badge.dx - tile * .104, badge.dy)
+              ..lineTo(badge.dx - tile * .026, badge.dy + tile * .071)
+              ..lineTo(badge.dx + tile * .109, badge.dy - tile * .069),
             Paint()
               ..color = StonePuzzlePalette.check
               ..style = PaintingStyle.stroke
               ..strokeCap = StrokeCap.round
-              ..strokeWidth = tile * .035,
+              ..strokeWidth = tile * .058,
           );
         }
         if (cell.label case final label?) {
@@ -230,7 +286,7 @@ class SokobanArt {
           painter.dispose();
         }
       }
-      if (cell.marks.contains(SokobanMark.worker)) sprite(3, box);
+      if (cell.marks.contains(SokobanMark.worker)) _paintWorker(canvas, box);
       if (cell.highlighted) {
         canvas.drawRect(
           box.deflate(tile * .045),
@@ -241,5 +297,66 @@ class SokobanArt {
         );
       }
     }
+  }
+
+  // High-contrast workwear and a pale helmet remain recognizable at 19 px per
+  // cell. The small silhouette leaves the green goal rim visible under it.
+  void _paintWorker(Canvas canvas, Rect box) {
+    canvas.save();
+    canvas.translate(box.left, box.top);
+    canvas.scale(tile / 100);
+    const outline = Color(0xFF122A55);
+    final shape = Path()
+      ..moveTo(31, 43)
+      ..quadraticBezierTo(20, 50, 20, 61)
+      ..lineTo(24, 68)
+      ..lineTo(33, 62)
+      ..lineTo(32, 82)
+      ..quadraticBezierTo(34, 90, 43, 88)
+      ..lineTo(50, 77)
+      ..lineTo(57, 88)
+      ..quadraticBezierTo(66, 90, 68, 82)
+      ..lineTo(67, 62)
+      ..lineTo(76, 68)
+      ..lineTo(80, 61)
+      ..quadraticBezierTo(80, 50, 69, 43)
+      ..close();
+    final paint = Paint();
+    canvas.drawPath(
+      shape,
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 10
+        ..color = outline,
+    );
+    canvas.drawPath(
+      shape,
+      paint
+        ..style = PaintingStyle.fill
+        ..color = const Color(0xFF1F64E6),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(34, 56, 32, 9),
+        const Radius.circular(3),
+      ),
+      paint..color = const Color(0xFFBCEFFF),
+    );
+    canvas.drawCircle(const Offset(50, 31), 22, paint..color = outline);
+    canvas.drawCircle(
+      const Offset(50, 31),
+      16,
+      paint..color = const Color(0xFFFFF4CC),
+    );
+    canvas.drawLine(
+      const Offset(40, 31),
+      const Offset(60, 31),
+      paint
+        ..color = const Color(0xFFD8A84F)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
   }
 }

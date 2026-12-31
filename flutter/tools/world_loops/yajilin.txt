@@ -1,0 +1,11 @@
+4x4|||13,0|yaj:0:1:r yaj:13:1:u||0|7vfto
+4x4|||5,9|yaj:5:0:r yaj:9:1:r||0|5zfhf
+4x4|||11,15|yaj:11:1:l yaj:15:0:l||0|3cb3i
+5x4|||15,3,13|yaj:3:0:l yaj:13:2:l yaj:15:1:u||0|klw3wz
+5x5|||21,18,0|yaj:0:2:d yaj:18:1:u yaj:21:0:u||0|90e40nmu
+5x5|||3,11,19|yaj:3:0:l yaj:11:1:u yaj:19:1:l||0|40sjiu9v
+6x5|||28,1,10|yaj:1:0:d yaj:10:1:l yaj:28:2:l||0|lij5a22po
+6x5|||28,17,23,1|yaj:1:1:d yaj:17:1:l yaj:23:0:u yaj:28:0:l||0|1bmbmhz988
+6x6|||27,31,6,35|yaj:6:0:r yaj:27:2:u yaj:31:0:r yaj:35:0:u||0|2tke9zwvi49e
+6x6|||22,30,16,2,20|yaj:2:0:r yaj:16:1:u yaj:20:0:r yaj:22:0:d yaj:30:1:r||0|2jtj4edu3jrt
+6x6|||31,22,1,6,35|yaj:1:2:d yaj:6:1:r yaj:22:1:u yaj:31:0:r yaj:35:1:u||0|2t4z4ezdop70

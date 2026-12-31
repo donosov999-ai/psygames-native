@@ -45,7 +45,7 @@ void main() {
   // Ступеней у режимов разное число (небоскрёбы и неравенства — 8, киллер — 6, «Свободно» —
   // 6 пресетов): проба берёт его у самого режима, а не одной восьмёркой на всех.
   test('🔴 доски каждого режима лежат данными: на каждой его ступени', () {
-    for (final mode in SideMode.values) {
+    for (final mode in SideMode.values.where((m) => !isVariantMode(m))) {
       for (var step = 1; step <= sideStepsOf(mode); step++) {
         expect(modes.boardsFor(mode, step), greaterThan(0),
             reason: '${sideModeName(mode)}: ступень $step без досок');
@@ -69,7 +69,7 @@ void main() {
   });
 
   test('🔴 каждая доска режима решается по ЕГО правилу', () {
-    for (final mode in SideMode.values) {
+    for (final mode in SideMode.values.where((m) => !isVariantMode(m))) {
       final variant = sideModeName(mode);
       var checked = 0;
       for (var step = 1; step <= sideStepsOf(mode); step++) {

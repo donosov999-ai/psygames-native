@@ -194,6 +194,7 @@ class HubCard {
     required this.type,
     this.levelKey,
     this.coverAsset,
+    this.standaloneOnly = false,
   });
 
   factory HubCard.fromJson(Map<String, dynamic> j) => HubCard(
@@ -204,6 +205,7 @@ class HubCard {
     type: j['type'] as String?,
     levelKey: j['levelKey'] as String?,
     coverAsset: j['coverAsset'] as String?,
+    standaloneOnly: j['standaloneOnly'] == true,
   );
 
   final String route;
@@ -223,6 +225,7 @@ class HubCard {
   /// (замер 23.09.2026, см. `_boot`).
   final String? levelKey;
   final String? coverAsset;
+  final bool standaloneOnly;
 
   String get name => nameKey.isEmpty ? route : L.t(nameKey);
   String get desc => descKey.isEmpty ? '' : L.t(descKey);
@@ -330,6 +333,7 @@ const Map<String, IconData> hubIcons = {
   'headset': Icons.headset_outlined,
   'hexagon': Icons.hexagon_outlined,
   'home': Icons.home_outlined,
+  'infinite': Icons.all_inclusive,
   'keypad': Icons.dialpad,
   'layers': Icons.layers_outlined,
   'leaf': Icons.eco_outlined,
@@ -344,13 +348,17 @@ const Map<String, IconData> hubIcons = {
   'musical-notes': Icons.queue_music_outlined,
   'navigate': Icons.navigation_outlined,
   'numeric': Icons.pin_outlined,
+  'options': Icons.tune,
   'paw': Icons.pets_outlined,
+  'radio': Icons.sensors_outlined,
+  'route': Icons.route_outlined,
   // «Косынка» — веер карт.
   'copy-outline': Icons.style_outlined,
   'person': Icons.person_outline,
   'pizza': Icons.local_pizza_outlined,
   'planet': Icons.public,
   'polygon': Icons.polyline_outlined,
+  'pulse': Icons.show_chart,
   'remove-circle': Icons.remove_circle_outline,
   'repeat': Icons.repeat,
   'robot': Icons.smart_toy_outlined,
@@ -363,6 +371,7 @@ const Map<String, IconData> hubIcons = {
   // Черепа в Material нет — «Нежить» Тэтхэма про опасные клетки.
   'skull': Icons.dangerous_outlined,
   'square-outline': Icons.crop_square,
+  'star': Icons.star_outline,
   'swap-horizontal': Icons.swap_horiz,
   'swap-vertical': Icons.swap_vert,
   'sync': Icons.sync,
@@ -631,6 +640,7 @@ class HubCardRoster {
           nameKey: nameKey,
           descKey: (m['описание'] ?? m['descKey'] ?? nameKey) as String,
           type: null,
+          standaloneOnly: byRoute[route]?.standaloneOnly ?? false,
         ),
       );
     }
@@ -783,6 +793,11 @@ class _HubScreenState extends State<HubScreen> {
       for (final mode in modes) {
         _groupRepresentatives[mode.route] = representative;
         allModes.putIfAbsent(mode.route, () => mode);
+      }
+      // Семья целиком из новых режимов входит в хаб одной карточкой.
+      if (group.extras.any((extra) => extra.route == primary.route) &&
+          cards.every((card) => !group.routes.contains(card.route))) {
+        cards.add(primary);
       }
       for (final extra in group.extras) {
         if (!group.routes.contains(extra.route) &&
@@ -1007,6 +1022,18 @@ class _HubScreenState extends State<HubScreen> {
     }
     final original = switch (card.route) {
       '/games/sudoku-classic' => '/games/sudoku',
+      '/games/pentomino?mode=blokus' ||
+      '/games/pentomino?mode=kissing-polyominoes' ||
+      '/games/pentomino?mode=pentasight' ||
+      '/games/pentomino?mode=pento-paint' ||
+      '/games/pentomino?mode=choco-banana-neptune' ||
+      '/games/pentomino?mode=pentominous-venus' ||
+      '/games/pentomino?mode=double-statue-park' ||
+      '/games/pentomino?mode=quad-statue-park' ||
+      '/games/pentomino?mode=pentasight-tetrasight' ||
+      '/games/pentomino?mode=pentonuri-romanis' ||
+      '/games/pentomino?mode=tetrasight' ||
+      '/games/pentomino?mode=shape-filler' => '/games/pentomino',
       '/games/goods-sort-daily' || '/games/goods-sort-workshop' =>
         '/games/goods-sort',
       '/games/card-solitaire?mode=freecell' => '/games/card-solitaire',
@@ -1419,10 +1446,12 @@ class _HubScreenState extends State<HubScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final file = hubIconFile(_icons, c);
-    final artwork =
-        c.coverAsset ?? HubArt.resolve(_hubArt, c.route, theme.brightness);
-    final modes = _modeNames(c);
     final group = _groupMembers.containsKey(c.route);
+    final artwork =
+        c.coverAsset ??
+        (group ? HubArt.family(_hubArt, c.nameKey, theme.brightness) : null) ??
+        HubArt.resolve(_hubArt, c.route, theme.brightness);
+    final modes = _modeNames(c);
     final level = _levelLabel(c);
     Widget fallback() => file == null
         ? Icon(hubIcon(c.icon), size: 40)

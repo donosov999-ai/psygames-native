@@ -1,0 +1,11 @@
+2x2||||pic:0:3:candle pic:1:1:candle pic:2:4:candle pic:3:2:candle|3.1.4.2|4|0
+3x2||5|5|pic:0:2:apple pic:1:1:apple pic:2:5:apple pic:3:4:apple pic:4:3:apple|2.1.5.4.3.0|5|0
+3x2||5|5|pic:0:2:egg pic:1:4:egg pic:2:1:egg pic:3:5:egg pic:4:3:egg|2.4.1.5.3.0|5|0
+3x2||||pic:0:4:house pic:1:2:house pic:2:5:house pic:3:6:house pic:4:1:house pic:5:3:house|4.2.5.6.1.3|6|0
+3x2||||pic:0:3:plant pic:1:5:plant pic:2:4:plant pic:3:1:plant pic:4:6:plant pic:5:2:plant|3.5.4.1.6.2|6|0
+3x2||||pic:0:2:snow pic:1:1:snow pic:2:3:snow pic:3:4:snow pic:4:6:snow pic:5:5:snow|2.1.3.4.6.5|6|0
+3x2||||pic:0:2:tree pic:1:6:tree pic:2:5:tree pic:3:3:tree pic:4:1:tree pic:5:4:tree|2.6.5.3.1.4|6|0
+3x2||||pic:0:6:moth pic:1:3:moth pic:2:5:moth pic:3:1:moth pic:4:2:moth pic:5:4:moth|6.3.5.1.2.4|6|0
+4x2||7|7|pic:0:3:domino pic:1:2:domino pic:2:7:domino pic:3:5:domino pic:4:6:domino pic:5:1:domino pic:6:4:domino|3.2.7.5.6.1.4.0|7|0
+4x2||||pic:0:4:pizza pic:1:3:pizza pic:2:1:pizza pic:3:7:pizza pic:4:5:pizza pic:5:2:pizza pic:6:6:pizza pic:7:8:pizza|4.3.1.7.5.2.6.8|8|0
+4x2||||pic:0:6:match pic:1:3:match pic:2:1:match pic:3:7:match pic:4:5:match pic:5:4:match pic:6:2:match pic:7:8:match|6.3.1.7.5.4.2.8|8|0

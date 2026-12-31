@@ -54,7 +54,11 @@ Iterable<Map<GridCell, String>> _fills(
     final letters = puzzle.tilesFor(word);
     final options = mode == LetterGridMode.linked
         ? [letters, letters.reversed.toList()]
-        : rotated(word);
+        : [
+            ...rotated(word),
+            if (mode == LetterGridMode.hexa)
+              ...rotated(letters.reversed.join()),
+          ];
     for (final option in options) {
       if (!tried.add('$word:${option.join('|')}')) continue;
       final next = {...placed};

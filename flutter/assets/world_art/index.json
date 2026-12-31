@@ -1,0 +1,1422 @@
+{
+  "byFamily": {
+    "worldSudokuFamily": {
+      "light": "assets/world_art/light/family-sudoku-conditions.webp",
+      "dark": "assets/world_art/dark/family-sudoku-conditions.webp"
+    },
+    "worldFieldFamily": {
+      "light": "assets/world_art/light/family-linked-fields.webp",
+      "dark": "assets/world_art/dark/family-linked-fields.webp"
+    },
+    "worldLogicShadeFamily": {
+      "light": "assets/world_art/light/family-shading-signs.webp",
+      "dark": "assets/world_art/dark/family-shading-signs.webp"
+    },
+    "worldLogicDigitFamily": {
+      "light": "assets/world_art/light/family-digits-in-regions.webp",
+      "dark": "assets/world_art/dark/family-digits-in-regions.webp"
+    },
+    "worldRegionLogicFamily": {
+      "light": "assets/world_art/light/family-areas-and-rooms.webp",
+      "dark": "assets/world_art/dark/family-areas-and-rooms.webp"
+    },
+    "worldLineLogicFamily": {
+      "light": "assets/world_art/light/family-loops-and-paths.webp",
+      "dark": "assets/world_art/dark/family-loops-and-paths.webp"
+    }
+  },
+  "byRoute": {
+    "/games/world-castle-wall": {
+      "light": "assets/world_art/light/mode-castle-wall.webp",
+      "dark": "assets/world_art/dark/mode-castle-wall.webp"
+    },
+    "/games/world-yajilin": {
+      "light": "assets/world_art/light/mode-yajilin.webp",
+      "dark": "assets/world_art/dark/mode-yajilin.webp"
+    },
+    "/games/world-regional-yajilin": {
+      "light": "assets/world_art/light/mode-regional-yajilin.webp",
+      "dark": "assets/world_art/dark/mode-regional-yajilin.webp"
+    },
+    "/games/world-invisible-yajilin": {
+      "light": "assets/world_art/light/mode-invisible-yajilin.webp",
+      "dark": "assets/world_art/dark/mode-invisible-yajilin.webp"
+    },
+    "/games/world-balance-loop": {
+      "light": "assets/world_art/light/mode-balance-loop.webp",
+      "dark": "assets/world_art/dark/mode-balance-loop.webp"
+    },
+    "/games/world-country-road": {
+      "light": "assets/world_art/light/mode-country-road.webp",
+      "dark": "assets/world_art/dark/mode-country-road.webp"
+    },
+    "/games/world-crossing-masyu": {
+      "light": "assets/world_art/light/mode-crossing-masyu.webp",
+      "dark": "assets/world_art/dark/mode-crossing-masyu.webp"
+    },
+    "/games/world-full-loops": {
+      "light": "assets/world_art/light/mode-full-loops.webp",
+      "dark": "assets/world_art/dark/mode-full-loops.webp"
+    },
+    "/games/world-gemini-loop": {
+      "light": "assets/world_art/light/mode-gemini-loop.webp",
+      "dark": "assets/world_art/dark/mode-gemini-loop.webp"
+    },
+    "/games/world-kropki-loop": {
+      "light": "assets/world_art/light/mode-kropki-loop.webp",
+      "dark": "assets/world_art/dark/mode-kropki-loop.webp"
+    },
+    "/games/world-maxi-loop": {
+      "light": "assets/world_art/light/mode-maxi-loop.webp",
+      "dark": "assets/world_art/dark/mode-maxi-loop.webp"
+    },
+    "/games/world-maxi-masyu": {
+      "light": "assets/world_art/light/mode-maxi-masyu.webp",
+      "dark": "assets/world_art/dark/mode-maxi-masyu.webp"
+    },
+    "/games/world-mid-loop": {
+      "light": "assets/world_art/light/mode-mid-loop.webp",
+      "dark": "assets/world_art/dark/mode-mid-loop.webp"
+    },
+    "/games/world-rail-pool": {
+      "light": "assets/world_art/light/mode-rail-pool.webp",
+      "dark": "assets/world_art/dark/mode-rail-pool.webp"
+    },
+    "/games/world-simple-loop": {
+      "light": "assets/world_art/light/mode-simple-loop.webp",
+      "dark": "assets/world_art/dark/mode-simple-loop.webp"
+    },
+    "/games/world-sutuna-loop": {
+      "light": "assets/world_art/light/mode-sutuna-loop.webp",
+      "dark": "assets/world_art/dark/mode-sutuna-loop.webp"
+    },
+    "/games/world-symmetry-loop": {
+      "light": "assets/world_art/light/mode-symmetry-loop.webp",
+      "dark": "assets/world_art/dark/mode-symmetry-loop.webp"
+    },
+    "/games/world-equal-segments": {
+      "light": "assets/world_art/light/mode-equal-segments.webp",
+      "dark": "assets/world_art/dark/mode-equal-segments.webp"
+    },
+    "/games/world-geradeweg": {
+      "light": "assets/world_art/light/mode-geradeweg.webp",
+      "dark": "assets/world_art/dark/mode-geradeweg.webp"
+    },
+    "/games/world-transporter": {
+      "light": "assets/world_art/light/mode-transporter.webp",
+      "dark": "assets/world_art/dark/mode-transporter.webp"
+    },
+    "/games/world-traitor-loops": {
+      "light": "assets/world_art/light/mode-traitor-loops.webp",
+      "dark": "assets/world_art/dark/mode-traitor-loops.webp"
+    },
+    "/games/world-adjacent-walk": {
+      "light": "assets/world_art/light/mode-adjacent-walk.webp",
+      "dark": "assets/world_art/dark/mode-adjacent-walk.webp"
+    },
+    "/games/world-energy-walk": {
+      "light": "assets/world_art/light/mode-energy-walk.webp",
+      "dark": "assets/world_art/dark/mode-energy-walk.webp"
+    },
+    "/games/world-fire-walk": {
+      "light": "assets/world_art/light/mode-fire-walk.webp",
+      "dark": "assets/world_art/dark/mode-fire-walk.webp"
+    },
+    "/games/world-ice-walk": {
+      "light": "assets/world_art/light/mode-ice-walk.webp",
+      "dark": "assets/world_art/dark/mode-ice-walk.webp"
+    },
+    "/games/world-matrix-walk": {
+      "light": "assets/world_art/light/mode-matrix-walk.webp",
+      "dark": "assets/world_art/dark/mode-matrix-walk.webp"
+    },
+    "/games/world-miasma-walk": {
+      "light": "assets/world_art/light/mode-miasma-walk.webp",
+      "dark": "assets/world_art/dark/mode-miasma-walk.webp"
+    },
+    "/games/world-morning-walk": {
+      "light": "assets/world_art/light/mode-morning-walk.webp",
+      "dark": "assets/world_art/dark/mode-morning-walk.webp"
+    },
+    "/games/world-robotic-walk": {
+      "light": "assets/world_art/light/mode-robotic-walk.webp",
+      "dark": "assets/world_art/dark/mode-robotic-walk.webp"
+    },
+    "/games/world-water-walk": {
+      "light": "assets/world_art/light/mode-water-walk.webp",
+      "dark": "assets/world_art/dark/mode-water-walk.webp"
+    },
+    "/games/world-myopia": {
+      "light": "assets/world_art/light/mode-myopia.webp",
+      "dark": "assets/world_art/dark/mode-myopia.webp"
+    },
+    "/games/world-loop-mashup": {
+      "light": "assets/world_art/light/mode-loop-mashup.webp",
+      "dark": "assets/world_art/dark/mode-loop-mashup.webp"
+    },
+    "/games/world-invisible-slitherlink": {
+      "light": "assets/world_art/light/mode-invisible-slitherlink.webp",
+      "dark": "assets/world_art/dark/mode-invisible-slitherlink.webp"
+    },
+    "/games/world-singular-slitherlink": {
+      "light": "assets/world_art/light/mode-singular-slitherlink.webp",
+      "dark": "assets/world_art/dark/mode-singular-slitherlink.webp"
+    },
+    "/games/world-turning-slitherlink": {
+      "light": "assets/world_art/light/mode-turning-slitherlink.webp",
+      "dark": "assets/world_art/dark/mode-turning-slitherlink.webp"
+    },
+    "/games/world-line-of-sight": {
+      "light": "assets/world_art/light/mode-line-of-sight.webp",
+      "dark": "assets/world_art/dark/mode-line-of-sight.webp"
+    },
+    "/games/world-polygraph": {
+      "light": "assets/world_art/light/mode-polygraph.webp",
+      "dark": "assets/world_art/dark/mode-polygraph.webp"
+    },
+    "/games/world-sheep-and-wolf": {
+      "light": "assets/world_art/light/mode-sheep-and-wolf.webp",
+      "dark": "assets/world_art/dark/mode-sheep-and-wolf.webp"
+    },
+    "/games/world-mintonette": {
+      "light": "assets/world_art/light/mode-mintonette.webp",
+      "dark": "assets/world_art/dark/mode-mintonette.webp"
+    },
+    "/games/world-hungarian-numberlink": {
+      "light": "assets/world_art/light/mode-hungarian-numberlink.webp",
+      "dark": "assets/world_art/dark/mode-hungarian-numberlink.webp"
+    },
+    "/games/world-urumi-spirals": {
+      "light": "assets/world_art/light/mode-urumi-spirals.webp",
+      "dark": "assets/world_art/dark/mode-urumi-spirals.webp"
+    },
+    "/games/world-curve-data": {
+      "light": "assets/world_art/light/mode-curve-data.webp",
+      "dark": "assets/world_art/dark/mode-curve-data.webp"
+    },
+    "/games/world-snake-pit": {
+      "light": "assets/world_art/light/mode-snake-pit.webp",
+      "dark": "assets/world_art/dark/mode-snake-pit.webp"
+    },
+    "/games/world-ringring": {
+      "light": "assets/world_art/light/mode-ringring.webp",
+      "dark": "assets/world_art/dark/mode-ringring.webp"
+    },
+    "/games/world-persistence": {
+      "light": "assets/world_art/light/mode-persistence.webp",
+      "dark": "assets/world_art/dark/mode-persistence.webp"
+    },
+    "/games/world-golem-grad": {
+      "light": "assets/world_art/light/mode-golem-grad.webp",
+      "dark": "assets/world_art/dark/mode-golem-grad.webp"
+    },
+    "/games/world-double-country-road": {
+      "light": "assets/world_art/light/mode-double-country-road.webp",
+      "dark": "assets/world_art/dark/mode-double-country-road.webp"
+    },
+    "/games/world-permaculture": {
+      "light": "assets/world_art/light/mode-permaculture.webp",
+      "dark": "assets/world_art/dark/mode-permaculture.webp"
+    },
+    "/games/world-double-choco": {
+      "light": "assets/world_art/light/mode-double-choco.webp",
+      "dark": "assets/world_art/dark/mode-double-choco.webp"
+    },
+    "/games/world-compass": {
+      "light": "assets/world_art/light/mode-compass.webp",
+      "dark": "assets/world_art/dark/mode-compass.webp"
+    },
+    "/games/world-singular-compass": {
+      "light": "assets/world_art/light/mode-singular-compass.webp",
+      "dark": "assets/world_art/dark/mode-singular-compass.webp"
+    },
+    "/games/world-sashigane": {
+      "light": "assets/world_art/light/mode-sashigane.webp",
+      "dark": "assets/world_art/dark/mode-sashigane.webp"
+    },
+    "/games/world-gemini-regions": {
+      "light": "assets/world_art/light/mode-gemini-regions.webp",
+      "dark": "assets/world_art/dark/mode-gemini-regions.webp"
+    },
+    "/games/world-deshon": {
+      "light": "assets/world_art/light/mode-deshon.webp",
+      "dark": "assets/world_art/dark/mode-deshon.webp"
+    },
+    "/games/world-sashigane-deshon": {
+      "light": "assets/world_art/light/mode-sashigane-deshon.webp",
+      "dark": "assets/world_art/dark/mode-sashigane-deshon.webp"
+    },
+    "/games/world-double-choco-deshon": {
+      "light": "assets/world_art/light/mode-double-choco-deshon.webp",
+      "dark": "assets/world_art/dark/mode-double-choco-deshon.webp"
+    },
+    "/games/world-pentominous-deshon": {
+      "light": "assets/world_art/light/mode-pentominous-deshon.webp",
+      "dark": "assets/world_art/dark/mode-pentominous-deshon.webp"
+    },
+    "/games/world-recto": {
+      "light": "assets/world_art/light/mode-recto.webp",
+      "dark": "assets/world_art/dark/mode-recto.webp"
+    },
+    "/games/world-araf": {
+      "light": "assets/world_art/light/mode-araf.webp",
+      "dark": "assets/world_art/dark/mode-araf.webp"
+    },
+    "/games/world-hidato": {
+      "light": "assets/world_art/light/mode-hidato.webp",
+      "dark": "assets/world_art/dark/mode-hidato.webp"
+    },
+    "/games/world-knight-hidato": {
+      "light": "assets/world_art/light/mode-knight-hidato.webp",
+      "dark": "assets/world_art/dark/mode-knight-hidato.webp"
+    },
+    "/games/world-math-path": {
+      "light": "assets/world_art/light/mode-math-path.webp",
+      "dark": "assets/world_art/dark/mode-math-path.webp"
+    },
+    "/games/world-meandering-numbers": {
+      "light": "assets/world_art/light/mode-meandering-numbers.webp",
+      "dark": "assets/world_art/dark/mode-meandering-numbers.webp"
+    },
+    "/games/world-juosan": {
+      "light": "assets/world_art/light/mode-juosan.webp",
+      "dark": "assets/world_art/dark/mode-juosan.webp"
+    },
+    "/games/world-slash-pack": {
+      "light": "assets/world_art/light/mode-slash-pack.webp",
+      "dark": "assets/world_art/dark/mode-slash-pack.webp"
+    },
+    "/games/world-pentopia": {
+      "light": "assets/world_art/light/mode-pentopia.webp",
+      "dark": "assets/world_art/dark/mode-pentopia.webp"
+    },
+    "/games/world-quad-pentopia": {
+      "light": "assets/world_art/light/mode-quad-pentopia.webp",
+      "dark": "assets/world_art/dark/mode-quad-pentopia.webp"
+    },
+    "/games/world-sashikabe": {
+      "light": "assets/world_art/light/mode-sashikabe.webp",
+      "dark": "assets/world_art/dark/mode-sashikabe.webp"
+    },
+    "/games/world-hexa-path": {
+      "light": "assets/world_art/light/mode-hexa-path.webp",
+      "dark": "assets/world_art/dark/mode-hexa-path.webp"
+    },
+    "/games/world-triangle-maze": {
+      "light": "assets/world_art/light/mode-triangle-maze.webp",
+      "dark": "assets/world_art/dark/mode-triangle-maze.webp"
+    },
+    "/games/world-nagastra": {
+      "light": "assets/world_art/light/mode-nagastra.webp",
+      "dark": "assets/world_art/dark/mode-nagastra.webp"
+    },
+    "/games/world-yin-yang": {
+      "light": "assets/world_art/light/mode-yin-yang.webp",
+      "dark": "assets/world_art/dark/mode-yin-yang.webp"
+    },
+    "/games/world-tapa": {
+      "light": "assets/world_art/light/mode-tapa.webp",
+      "dark": "assets/world_art/dark/mode-tapa.webp"
+    },
+    "/games/world-heyawake": {
+      "light": "assets/world_art/light/mode-heyawake.webp",
+      "dark": "assets/world_art/dark/mode-heyawake.webp"
+    },
+    "/games/world-kurotto": {
+      "light": "assets/world_art/light/mode-kurotto.webp",
+      "dark": "assets/world_art/dark/mode-kurotto.webp"
+    },
+    "/games/world-physarum": {
+      "light": "assets/world_art/light/mode-physarum.webp",
+      "dark": "assets/world_art/dark/mode-physarum.webp"
+    },
+    "/games/world-cave": {
+      "light": "assets/world_art/light/mode-cave.webp",
+      "dark": "assets/world_art/dark/mode-cave.webp"
+    },
+    "/games/world-coral": {
+      "light": "assets/world_art/light/mode-coral.webp",
+      "dark": "assets/world_art/dark/mode-coral.webp"
+    },
+    "/games/world-island-nations": {
+      "light": "assets/world_art/light/mode-island-nations.webp",
+      "dark": "assets/world_art/dark/mode-island-nations.webp"
+    },
+    "/games/world-islands": {
+      "light": "assets/world_art/light/mode-islands.webp",
+      "dark": "assets/world_art/dark/mode-islands.webp"
+    },
+    "/games/world-lits-size": {
+      "light": "assets/world_art/light/mode-lits-size.webp",
+      "dark": "assets/world_art/dark/mode-lits-size.webp"
+    },
+    "/games/world-creek": {
+      "light": "assets/world_art/light/mode-creek.webp",
+      "dark": "assets/world_art/dark/mode-creek.webp"
+    },
+    "/games/world-cross-the-streams": {
+      "light": "assets/world_art/light/mode-cross-the-streams.webp",
+      "dark": "assets/world_art/dark/mode-cross-the-streams.webp"
+    },
+    "/games/world-lakes": {
+      "light": "assets/world_art/light/mode-lakes.webp",
+      "dark": "assets/world_art/dark/mode-lakes.webp"
+    },
+    "/games/world-oasis": {
+      "light": "assets/world_art/light/mode-oasis.webp",
+      "dark": "assets/world_art/dark/mode-oasis.webp"
+    },
+    "/games/world-futari": {
+      "light": "assets/world_art/light/mode-futari.webp",
+      "dark": "assets/world_art/dark/mode-futari.webp"
+    },
+    "/games/world-no-four": {
+      "light": "assets/world_art/light/mode-no-four.webp",
+      "dark": "assets/world_art/dark/mode-no-four.webp"
+    },
+    "/games/world-two-stars": {
+      "light": "assets/world_art/light/mode-two-stars.webp",
+      "dark": "assets/world_art/dark/mode-two-stars.webp"
+    },
+    "/games/world-ripple-effect": {
+      "light": "assets/world_art/light/mode-ripple-effect.webp",
+      "dark": "assets/world_art/dark/mode-ripple-effect.webp"
+    },
+    "/games/world-suguru": {
+      "light": "assets/world_art/light/mode-suguru.webp",
+      "dark": "assets/world_art/dark/mode-suguru.webp"
+    },
+    "/games/world-different-neighbours": {
+      "light": "assets/world_art/light/mode-different-neighbours.webp",
+      "dark": "assets/world_art/dark/mode-different-neighbours.webp"
+    },
+    "/games/world-sukoro": {
+      "light": "assets/world_art/light/mode-sukoro.webp",
+      "dark": "assets/world_art/dark/mode-sukoro.webp"
+    },
+    "/games/world-doppelblock": {
+      "light": "assets/world_art/light/mode-doppelblock.webp",
+      "dark": "assets/world_art/dark/mode-doppelblock.webp"
+    },
+    "/games/world-nemo": {
+      "light": "assets/world_art/light/mode-nemo.webp",
+      "dark": "assets/world_art/dark/mode-nemo.webp"
+    },
+    "/games/world-aqre": {
+      "light": "assets/world_art/light/mode-aqre.webp",
+      "dark": "assets/world_art/dark/mode-aqre.webp"
+    },
+    "/games/world-lits": {
+      "light": "assets/world_art/light/mode-lits.webp",
+      "dark": "assets/world_art/dark/mode-lits.webp"
+    },
+    "/games/world-singular-cave": {
+      "light": "assets/world_art/light/mode-singular-cave.webp",
+      "dark": "assets/world_art/dark/mode-singular-cave.webp"
+    },
+    "/games/world-mochikoro": {
+      "light": "assets/world_art/light/mode-mochikoro.webp",
+      "dark": "assets/world_art/dark/mode-mochikoro.webp"
+    },
+    "/games/world-square-chain": {
+      "light": "assets/world_art/light/mode-square-chain.webp",
+      "dark": "assets/world_art/dark/mode-square-chain.webp"
+    },
+    "/games/world-crazy-pavement": {
+      "light": "assets/world_art/light/mode-crazy-pavement.webp",
+      "dark": "assets/world_art/dark/mode-crazy-pavement.webp"
+    },
+    "/games/world-maximal-archipelago": {
+      "light": "assets/world_art/light/mode-maximal-archipelago.webp",
+      "dark": "assets/world_art/dark/mode-maximal-archipelago.webp"
+    },
+    "/games/world-quiet-hitori": {
+      "light": "assets/world_art/light/mode-quiet-hitori.webp",
+      "dark": "assets/world_art/dark/mode-quiet-hitori.webp"
+    },
+    "/games/world-tapa-off-by-one": {
+      "light": "assets/world_art/light/mode-tapa-off-by-one.webp",
+      "dark": "assets/world_art/dark/mode-tapa-off-by-one.webp"
+    },
+    "/games/world-tapa-one-extra": {
+      "light": "assets/world_art/light/mode-tapa-one-extra.webp",
+      "dark": "assets/world_art/dark/mode-tapa-one-extra.webp"
+    },
+    "/games/world-tapa-no-squares": {
+      "light": "assets/world_art/light/mode-tapa-no-squares.webp",
+      "dark": "assets/world_art/dark/mode-tapa-no-squares.webp"
+    },
+    "/games/world-pata": {
+      "light": "assets/world_art/light/mode-pata.webp",
+      "dark": "assets/world_art/dark/mode-pata.webp"
+    },
+    "/games/world-tapa-white-fives": {
+      "light": "assets/world_art/light/mode-tapa-white-fives.webp",
+      "dark": "assets/world_art/dark/mode-tapa-white-fives.webp"
+    },
+    "/games/world-tapa-islands": {
+      "light": "assets/world_art/light/mode-tapa-islands.webp",
+      "dark": "assets/world_art/dark/mode-tapa-islands.webp"
+    },
+    "/games/world-tapa-possible": {
+      "light": "assets/world_art/light/mode-tapa-possible.webp",
+      "dark": "assets/world_art/dark/mode-tapa-possible.webp"
+    },
+    "/games/world-tapa-all-false": {
+      "light": "assets/world_art/light/mode-tapa-all-false.webp",
+      "dark": "assets/world_art/dark/mode-tapa-all-false.webp"
+    },
+    "/games/world-tapa-arrows": {
+      "light": "assets/world_art/light/mode-tapa-arrows.webp",
+      "dark": "assets/world_art/dark/mode-tapa-arrows.webp"
+    },
+    "/games/world-total-akari": {
+      "light": "assets/world_art/light/mode-total-akari.webp",
+      "dark": "assets/world_art/dark/mode-total-akari.webp"
+    },
+    "/games/world-singular-akari": {
+      "light": "assets/world_art/light/mode-singular-akari.webp",
+      "dark": "assets/world_art/dark/mode-singular-akari.webp"
+    },
+    "/games/world-lighthouses": {
+      "light": "assets/world_art/light/mode-lighthouses.webp",
+      "dark": "assets/world_art/dark/mode-lighthouses.webp"
+    },
+    "/games/world-dosun-fuwari": {
+      "light": "assets/world_art/light/mode-dosun-fuwari.webp",
+      "dark": "assets/world_art/dark/mode-dosun-fuwari.webp"
+    },
+    "/games/world-go-stones": {
+      "light": "assets/world_art/light/mode-go-stones.webp",
+      "dark": "assets/world_art/dark/mode-go-stones.webp"
+    },
+    "/games/world-x-sandwich": {
+      "light": "assets/world_art/light/mode-x-sandwich.webp",
+      "dark": "assets/world_art/dark/mode-x-sandwich.webp"
+    },
+    "/games/world-singular-skyscrapers": {
+      "light": "assets/world_art/light/mode-singular-skyscrapers.webp",
+      "dark": "assets/world_art/dark/mode-singular-skyscrapers.webp"
+    },
+    "/games/world-point-to-numbers": {
+      "light": "assets/world_art/light/mode-point-to-numbers.webp",
+      "dark": "assets/world_art/dark/mode-point-to-numbers.webp"
+    },
+    "/games/world-sudoku-entropic": {
+      "light": "assets/world_art/light/mode-sudoku-entropic.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-entropic.webp"
+    },
+    "/games/world-sudoku-missing-arrow": {
+      "light": "assets/world_art/light/mode-sudoku-missing-arrow.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-missing-arrow.webp"
+    },
+    "/games/world-sudoku-missing-thermo": {
+      "light": "assets/world_art/light/mode-sudoku-missing-thermo.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-missing-thermo.webp"
+    },
+    "/games/world-sudoku-no-three": {
+      "light": "assets/world_art/light/mode-sudoku-no-three.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-no-three.webp"
+    },
+    "/games/world-sudoku-apart-line": {
+      "light": "assets/world_art/light/mode-sudoku-apart-line.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-apart-line.webp"
+    },
+    "/games/world-sudoku-tunnel": {
+      "light": "assets/world_art/light/mode-sudoku-tunnel.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-tunnel.webp"
+    },
+    "/games/world-sudoku-slot": {
+      "light": "assets/world_art/light/mode-sudoku-slot.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-slot.webp"
+    },
+    "/games/world-sudoku-trishula": {
+      "light": "assets/world_art/light/mode-sudoku-trishula.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-trishula.webp"
+    },
+    "/games/world-sudoku-consecutive": {
+      "light": "assets/world_art/light/mode-sudoku-consecutive.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-consecutive.webp"
+    },
+    "/games/world-sudoku-transparent": {
+      "light": "assets/world_art/light/mode-sudoku-transparent.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-transparent.webp"
+    },
+    "/games/world-sudoku-termination": {
+      "light": "assets/world_art/light/mode-sudoku-termination.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-termination.webp"
+    },
+    "/games/world-sudoku-squares": {
+      "light": "assets/world_art/light/mode-sudoku-squares.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-squares.webp"
+    },
+    "/games/world-sudoku-enemies": {
+      "light": "assets/world_art/light/mode-sudoku-enemies.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-enemies.webp"
+    },
+    "/games/world-sudoku-friends": {
+      "light": "assets/world_art/light/mode-sudoku-friends.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-friends.webp"
+    },
+    "/games/world-sudoku-same-neighbours": {
+      "light": "assets/world_art/light/mode-sudoku-same-neighbours.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-same-neighbours.webp"
+    },
+    "/games/world-sudoku-mirror": {
+      "light": "assets/world_art/light/mode-sudoku-mirror.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-mirror.webp"
+    },
+    "/games/world-sudoku-escape": {
+      "light": "assets/world_art/light/mode-sudoku-escape.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-escape.webp"
+    },
+    "/games/world-sudoku-diagonal-apart": {
+      "light": "assets/world_art/light/mode-sudoku-diagonal-apart.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-diagonal-apart.webp"
+    },
+    "/games/world-sudoku-search-6": {
+      "light": "assets/world_art/light/mode-sudoku-search-6.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-search-6.webp"
+    },
+    "/games/world-sudoku-weighted": {
+      "light": "assets/world_art/light/mode-sudoku-weighted.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-weighted.webp"
+    },
+    "/games/world-sudoku-even-sandwich": {
+      "light": "assets/world_art/light/mode-sudoku-even-sandwich.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-even-sandwich.webp"
+    },
+    "/games/world-sudoku-outside": {
+      "light": "assets/world_art/light/mode-sudoku-outside.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-outside.webp"
+    },
+    "/games/world-sudoku-outside-234": {
+      "light": "assets/world_art/light/mode-sudoku-outside-234.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-outside-234.webp"
+    },
+    "/games/world-sudoku-anti-outside": {
+      "light": "assets/world_art/light/mode-sudoku-anti-outside.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-anti-outside.webp"
+    },
+    "/games/world-sudoku-first-parity": {
+      "light": "assets/world_art/light/mode-sudoku-first-parity.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-first-parity.webp"
+    },
+    "/games/world-sudoku-before-nine": {
+      "light": "assets/world_art/light/mode-sudoku-before-nine.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-before-nine.webp"
+    },
+    "/games/world-sudoku-maximin": {
+      "light": "assets/world_art/light/mode-sudoku-maximin.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-maximin.webp"
+    },
+    "/games/world-sudoku-minimax": {
+      "light": "assets/world_art/light/mode-sudoku-minimax.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-minimax.webp"
+    },
+    "/games/world-sudoku-next-to-nine": {
+      "light": "assets/world_art/light/mode-sudoku-next-to-nine.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-next-to-nine.webp"
+    },
+    "/games/world-sudoku-next-to-x": {
+      "light": "assets/world_art/light/mode-sudoku-next-to-x.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-next-to-x.webp"
+    },
+    "/games/world-sudoku-distances": {
+      "light": "assets/world_art/light/mode-sudoku-distances.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-distances.webp"
+    },
+    "/games/world-sudoku-unordered-distances": {
+      "light": "assets/world_art/light/mode-sudoku-unordered-distances.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-unordered-distances.webp"
+    },
+    "/games/world-sudoku-prime-run": {
+      "light": "assets/world_art/light/mode-sudoku-prime-run.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-prime-run.webp"
+    },
+    "/games/world-sudoku-index-to-one": {
+      "light": "assets/world_art/light/mode-sudoku-index-to-one.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-index-to-one.webp"
+    },
+    "/games/world-sudoku-magic-sword": {
+      "light": "assets/world_art/light/mode-sudoku-magic-sword.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-magic-sword.webp"
+    },
+    "/games/world-sudoku-rossini": {
+      "light": "assets/world_art/light/mode-sudoku-rossini.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-rossini.webp"
+    },
+    "/games/world-sudoku-pole-position": {
+      "light": "assets/world_art/light/mode-sudoku-pole-position.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-pole-position.webp"
+    },
+    "/games/world-sudoku-anti-diagonal": {
+      "light": "assets/world_art/light/mode-sudoku-anti-diagonal.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-anti-diagonal.webp"
+    },
+    "/games/world-sudoku-multi-diagonal": {
+      "light": "assets/world_art/light/mode-sudoku-multi-diagonal.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-multi-diagonal.webp"
+    },
+    "/games/world-sudoku-queen": {
+      "light": "assets/world_art/light/mode-sudoku-queen.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-queen.webp"
+    },
+    "/games/world-sudoku-disguised-queen": {
+      "light": "assets/world_art/light/mode-sudoku-disguised-queen.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-disguised-queen.webp"
+    },
+    "/games/world-sudoku-anti-windoku": {
+      "light": "assets/world_art/light/mode-sudoku-anti-windoku.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-anti-windoku.webp"
+    },
+    "/games/world-sudoku-odd-labyrinth": {
+      "light": "assets/world_art/light/mode-sudoku-odd-labyrinth.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-odd-labyrinth.webp"
+    },
+    "/games/world-sudoku-tic-tac-toe": {
+      "light": "assets/world_art/light/mode-sudoku-tic-tac-toe.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-tic-tac-toe.webp"
+    },
+    "/games/world-sudoku-fractal": {
+      "light": "assets/world_art/light/mode-sudoku-fractal.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-fractal.webp"
+    },
+    "/games/world-sudoku-touchy": {
+      "light": "assets/world_art/light/mode-sudoku-touchy.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-touchy.webp"
+    },
+    "/games/world-sudoku-top-bottom": {
+      "light": "assets/world_art/light/mode-sudoku-top-bottom.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-top-bottom.webp"
+    },
+    "/games/world-sudoku-parity-domino": {
+      "light": "assets/world_art/light/mode-sudoku-parity-domino.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-parity-domino.webp"
+    },
+    "/games/world-sudoku-inequality": {
+      "light": "assets/world_art/light/mode-sudoku-inequality.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-inequality.webp"
+    },
+    "/games/world-sudoku-relation-parity": {
+      "light": "assets/world_art/light/mode-sudoku-relation-parity.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-relation-parity.webp"
+    },
+    "/games/world-sudoku-repeated-neighbours": {
+      "light": "assets/world_art/light/mode-sudoku-repeated-neighbours.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-repeated-neighbours.webp"
+    },
+    "/games/world-sudoku-battenburg": {
+      "light": "assets/world_art/light/mode-sudoku-battenburg.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-battenburg.webp"
+    },
+    "/games/world-sudoku-differences": {
+      "light": "assets/world_art/light/mode-sudoku-differences.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-differences.webp"
+    },
+    "/games/world-sudoku-exclusion": {
+      "light": "assets/world_art/light/mode-sudoku-exclusion.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-exclusion.webp"
+    },
+    "/games/world-sudoku-equal-sums": {
+      "light": "assets/world_art/light/mode-sudoku-equal-sums.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-equal-sums.webp"
+    },
+    "/games/world-sudoku-plus-minus": {
+      "light": "assets/world_art/light/mode-sudoku-plus-minus.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-plus-minus.webp"
+    },
+    "/games/world-sudoku-dot-sum": {
+      "light": "assets/world_art/light/mode-sudoku-dot-sum.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-dot-sum.webp"
+    },
+    "/games/world-sudoku-multiplication": {
+      "light": "assets/world_art/light/mode-sudoku-multiplication.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-multiplication.webp"
+    },
+    "/games/world-sudoku-divisor-pairs": {
+      "light": "assets/world_art/light/mode-sudoku-divisor-pairs.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-divisor-pairs.webp"
+    },
+    "/games/world-sudoku-diagonal-consecutive": {
+      "light": "assets/world_art/light/mode-sudoku-diagonal-consecutive.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-diagonal-consecutive.webp"
+    },
+    "/games/world-sudoku-same-parity": {
+      "light": "assets/world_art/light/mode-sudoku-same-parity.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-same-parity.webp"
+    },
+    "/games/world-sudoku-anti-xv": {
+      "light": "assets/world_art/light/mode-sudoku-anti-xv.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-anti-xv.webp"
+    },
+    "/games/world-sudoku-fortress": {
+      "light": "assets/world_art/light/mode-sudoku-fortress.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-fortress.webp"
+    },
+    "/games/world-sudoku-same-product": {
+      "light": "assets/world_art/light/mode-sudoku-same-product.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-same-product.webp"
+    },
+    "/games/world-sudoku-same-sum": {
+      "light": "assets/world_art/light/mode-sudoku-same-sum.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-same-sum.webp"
+    },
+    "/games/world-sudoku-sequences": {
+      "light": "assets/world_art/light/mode-sudoku-sequences.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-sequences.webp"
+    },
+    "/games/world-sudoku-upper-right": {
+      "light": "assets/world_art/light/mode-sudoku-upper-right.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-upper-right.webp"
+    },
+    "/games/world-sudoku-self-joint": {
+      "light": "assets/world_art/light/mode-sudoku-self-joint.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-self-joint.webp"
+    },
+    "/games/world-sudoku-number-five": {
+      "light": "assets/world_art/light/mode-sudoku-number-five.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-number-five.webp"
+    },
+    "/games/world-sudoku-disparity": {
+      "light": "assets/world_art/light/mode-sudoku-disparity.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-disparity.webp"
+    },
+    "/games/world-sudoku-attack-leader": {
+      "light": "assets/world_art/light/mode-sudoku-attack-leader.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-attack-leader.webp"
+    },
+    "/games/world-sudoku-inside-skyscraper": {
+      "light": "assets/world_art/light/mode-sudoku-inside-skyscraper.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-inside-skyscraper.webp"
+    },
+    "/games/world-sudoku-pointing-digits": {
+      "light": "assets/world_art/light/mode-sudoku-pointing-digits.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-pointing-digits.webp"
+    },
+    "/games/world-sudoku-point-to-next": {
+      "light": "assets/world_art/light/mode-sudoku-point-to-next.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-point-to-next.webp"
+    },
+    "/games/world-sudoku-sum-detector": {
+      "light": "assets/world_art/light/mode-sudoku-sum-detector.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-sum-detector.webp"
+    },
+    "/games/world-sudoku-hundred": {
+      "light": "assets/world_art/light/mode-sudoku-hundred.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred.webp"
+    },
+    "/games/world-sudoku-hundred-disjoint": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-disjoint.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-disjoint.webp"
+    },
+    "/games/world-sudoku-hundred-edge": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-edge.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-edge.webp"
+    },
+    "/games/world-sudoku-hundred-anti-diagonal": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-anti-diagonal.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-anti-diagonal.webp"
+    },
+    "/games/world-sudoku-hundred-outside": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-outside.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-outside.webp"
+    },
+    "/games/world-sudoku-hundred-inequality": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-inequality.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-inequality.webp"
+    },
+    "/games/world-sudoku-hundred-sequence": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-sequence.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-sequence.webp"
+    },
+    "/games/world-sudoku-hundred-skyscraper": {
+      "light": "assets/world_art/light/mode-sudoku-hundred-skyscraper.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-hundred-skyscraper.webp"
+    },
+    "/games/world-sudoku-coded": {
+      "light": "assets/world_art/light/mode-sudoku-coded.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-coded.webp"
+    },
+    "/games/world-sudoku-parity-lines": {
+      "light": "assets/world_art/light/mode-sudoku-parity-lines.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-parity-lines.webp"
+    },
+    "/games/world-sudoku-index-258": {
+      "light": "assets/world_art/light/mode-sudoku-index-258.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-index-258.webp"
+    },
+    "/games/world-sudoku-letter-spots": {
+      "light": "assets/world_art/light/mode-sudoku-letter-spots.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-letter-spots.webp"
+    },
+    "/games/world-sudoku-extra-zone": {
+      "light": "assets/world_art/light/mode-sudoku-extra-zone.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-extra-zone.webp"
+    },
+    "/games/world-sudoku-search-9": {
+      "light": "assets/world_art/light/mode-sudoku-search-9.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-search-9.webp"
+    },
+    "/games/world-sudoku-three-up": {
+      "light": "assets/world_art/light/mode-sudoku-three-up.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-three-up.webp"
+    },
+    "/games/world-sudoku-pointing-evens": {
+      "light": "assets/world_art/light/mode-sudoku-pointing-evens.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-pointing-evens.webp"
+    },
+    "/games/world-sudoku-pyramids": {
+      "light": "assets/world_art/light/mode-sudoku-pyramids.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-pyramids.webp"
+    },
+    "/games/world-sudoku-clocks": {
+      "light": "assets/world_art/light/mode-sudoku-clocks.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-clocks.webp"
+    },
+    "/games/world-sudoku-fractions": {
+      "light": "assets/world_art/light/mode-sudoku-fractions.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-fractions.webp"
+    },
+    "/games/world-sudoku-names": {
+      "light": "assets/world_art/light/mode-sudoku-names.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-names.webp"
+    },
+    "/games/world-sudoku-zero-dots": {
+      "light": "assets/world_art/light/mode-sudoku-zero-dots.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-zero-dots.webp"
+    },
+    "/games/world-sudoku-zero-arrow": {
+      "light": "assets/world_art/light/mode-sudoku-zero-arrow.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-zero-arrow.webp"
+    },
+    "/games/world-sudoku-shapes": {
+      "light": "assets/world_art/light/mode-sudoku-shapes.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-shapes.webp"
+    },
+    "/games/world-sudoku-toroidal": {
+      "light": "assets/world_art/light/mode-sudoku-toroidal.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-toroidal.webp"
+    },
+    "/games/world-sudoku-shifted-boxes": {
+      "light": "assets/world_art/light/mode-sudoku-shifted-boxes.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-shifted-boxes.webp"
+    },
+    "/games/world-sudoku-surplus": {
+      "light": "assets/world_art/light/mode-sudoku-surplus.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-surplus.webp"
+    },
+    "/games/world-sudoku-deficit": {
+      "light": "assets/world_art/light/mode-sudoku-deficit.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-deficit.webp"
+    },
+    "/games/world-sudoku-wide-tiles": {
+      "light": "assets/world_art/light/mode-sudoku-wide-tiles.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-wide-tiles.webp"
+    },
+    "/games/world-sudoku-expanded": {
+      "light": "assets/world_art/light/mode-sudoku-expanded.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-expanded.webp"
+    },
+    "/games/world-sudoku-ten-boxes": {
+      "light": "assets/world_art/light/mode-sudoku-ten-boxes.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-ten-boxes.webp"
+    },
+    "/games/world-sudoku-grey-sums": {
+      "light": "assets/world_art/light/mode-sudoku-grey-sums.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-grey-sums.webp"
+    },
+    "/games/world-sudoku-eight-of-nine": {
+      "light": "assets/world_art/light/mode-sudoku-eight-of-nine.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-eight-of-nine.webp"
+    },
+    "/games/world-sudoku-eight-squares": {
+      "light": "assets/world_art/light/mode-sudoku-eight-squares.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-eight-squares.webp"
+    },
+    "/games/world-sudoku-eight-results": {
+      "light": "assets/world_art/light/mode-sudoku-eight-results.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-eight-results.webp"
+    },
+    "/games/world-sudoku-eight-quotients": {
+      "light": "assets/world_art/light/mode-sudoku-eight-quotients.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-eight-quotients.webp"
+    },
+    "/games/world-sudoku-eight-products": {
+      "light": "assets/world_art/light/mode-sudoku-eight-products.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-eight-products.webp"
+    },
+    "/games/world-sudoku-eight-cages": {
+      "light": "assets/world_art/light/mode-sudoku-eight-cages.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-eight-cages.webp"
+    },
+    "/games/world-sudoku-pips": {
+      "light": "assets/world_art/light/mode-sudoku-pips.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-pips.webp"
+    },
+    "/games/world-sudoku-half-cells": {
+      "light": "assets/world_art/light/mode-sudoku-half-cells.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-half-cells.webp"
+    },
+    "/games/world-sudoku-half-outside": {
+      "light": "assets/world_art/light/mode-sudoku-half-outside.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-half-outside.webp"
+    },
+    "/games/world-sudoku-half-thermo": {
+      "light": "assets/world_art/light/mode-sudoku-half-thermo.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-half-thermo.webp"
+    },
+    "/games/world-sudoku-half-cages": {
+      "light": "assets/world_art/light/mode-sudoku-half-cages.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-half-cages.webp"
+    },
+    "/games/world-sudoku-flower": {
+      "light": "assets/world_art/light/mode-sudoku-flower.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-flower.webp"
+    },
+    "/games/world-sudoku-mastermind": {
+      "light": "assets/world_art/light/mode-sudoku-mastermind.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-mastermind.webp"
+    },
+    "/games/world-sudoku-dice-link": {
+      "light": "assets/world_art/light/mode-sudoku-dice-link.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-dice-link.webp"
+    },
+    "/games/world-sudoku-spot-one": {
+      "light": "assets/world_art/light/mode-sudoku-spot-one.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-spot-one.webp"
+    },
+    "/games/world-sudoku-layers": {
+      "light": "assets/world_art/light/mode-sudoku-layers.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-layers.webp"
+    },
+    "/games/world-sudoku-overlaid": {
+      "light": "assets/world_art/light/mode-sudoku-overlaid.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-overlaid.webp"
+    },
+    "/games/world-sudoku-samurai-mix": {
+      "light": "assets/world_art/light/mode-sudoku-samurai-mix.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-samurai-mix.webp"
+    },
+    "/games/world-sudoku-disjoint": {
+      "light": "assets/world_art/light/mode-sudoku-disjoint.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-disjoint.webp"
+    },
+    "/games/world-sudoku-chain": {
+      "light": "assets/world_art/light/mode-sudoku-chain.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-chain.webp"
+    },
+    "/games/world-sudoku-turning-ring": {
+      "light": "assets/world_art/light/mode-sudoku-turning-ring.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-turning-ring.webp"
+    },
+    "/games/world-sudoku-patchwork": {
+      "light": "assets/world_art/light/mode-sudoku-patchwork.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-patchwork.webp"
+    },
+    "/games/world-sudoku-donor": {
+      "light": "assets/world_art/light/mode-sudoku-donor.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-donor.webp"
+    },
+    "/games/world-sudoku-piece-dots": {
+      "light": "assets/world_art/light/mode-sudoku-piece-dots.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-piece-dots.webp"
+    },
+    "/games/world-sudoku-piece-next": {
+      "light": "assets/world_art/light/mode-sudoku-piece-next.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-piece-next.webp"
+    },
+    "/games/world-sudoku-piece-squares": {
+      "light": "assets/world_art/light/mode-sudoku-piece-squares.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-piece-squares.webp"
+    },
+    "/games/world-sudoku-piece-cages": {
+      "light": "assets/world_art/light/mode-sudoku-piece-cages.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-piece-cages.webp"
+    },
+    "/games/world-sudoku-piece-results": {
+      "light": "assets/world_art/light/mode-sudoku-piece-results.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-piece-results.webp"
+    },
+    "/games/world-sudoku-piece-less": {
+      "light": "assets/world_art/light/mode-sudoku-piece-less.webp",
+      "dark": "assets/world_art/dark/mode-sudoku-piece-less.webp"
+    },
+    "/games/world-windows": {
+      "light": "assets/world_art/light/mode-windows.webp",
+      "dark": "assets/world_art/dark/mode-windows.webp"
+    },
+    "/games/world-dotted-windows": {
+      "light": "assets/world_art/light/mode-dotted-windows.webp",
+      "dark": "assets/world_art/dark/mode-dotted-windows.webp"
+    },
+    "/games/world-dotted-tapa": {
+      "light": "assets/world_art/light/mode-dotted-tapa.webp",
+      "dark": "assets/world_art/dark/mode-dotted-tapa.webp"
+    },
+    "/games/world-dotted-chained-block": {
+      "light": "assets/world_art/light/mode-dotted-chained-block.webp",
+      "dark": "assets/world_art/dark/mode-dotted-chained-block.webp"
+    },
+    "/games/world-dotted-dominion": {
+      "light": "assets/world_art/light/mode-dotted-dominion.webp",
+      "dark": "assets/world_art/dark/mode-dotted-dominion.webp"
+    },
+    "/games/world-dotted-wall": {
+      "light": "assets/world_art/light/mode-dotted-wall.webp",
+      "dark": "assets/world_art/dark/mode-dotted-wall.webp"
+    },
+    "/games/world-invisible-tapa": {
+      "light": "assets/world_art/light/mode-invisible-tapa.webp",
+      "dark": "assets/world_art/dark/mode-invisible-tapa.webp"
+    },
+    "/games/world-black-hole-tapa": {
+      "light": "assets/world_art/light/mode-black-hole-tapa.webp",
+      "dark": "assets/world_art/dark/mode-black-hole-tapa.webp"
+    },
+    "/games/world-tapa-chess": {
+      "light": "assets/world_art/light/mode-tapa-chess.webp",
+      "dark": "assets/world_art/dark/mode-tapa-chess.webp"
+    },
+    "/games/world-tapa-guard": {
+      "light": "assets/world_art/light/mode-tapa-guard.webp",
+      "dark": "assets/world_art/dark/mode-tapa-guard.webp"
+    },
+    "/games/world-tapa-mastermind": {
+      "light": "assets/world_art/light/mode-tapa-mastermind.webp",
+      "dark": "assets/world_art/dark/mode-tapa-mastermind.webp"
+    },
+    "/games/world-aqre-stars": {
+      "light": "assets/world_art/light/mode-aqre-stars.webp",
+      "dark": "assets/world_art/dark/mode-aqre-stars.webp"
+    },
+    "/games/world-lits-stars": {
+      "light": "assets/world_art/light/mode-lits-stars.webp",
+      "dark": "assets/world_art/dark/mode-lits-stars.webp"
+    },
+    "/games/world-lits-guard": {
+      "light": "assets/world_art/light/mode-lits-guard.webp",
+      "dark": "assets/world_art/dark/mode-lits-guard.webp"
+    },
+    "/games/world-clone-wars": {
+      "light": "assets/world_art/light/mode-clone-wars.webp",
+      "dark": "assets/world_art/dark/mode-clone-wars.webp"
+    },
+    "/games/world-double-yin-yang": {
+      "light": "assets/world_art/light/mode-double-yin-yang.webp",
+      "dark": "assets/world_art/dark/mode-double-yin-yang.webp"
+    },
+    "/games/world-three-rules": {
+      "light": "assets/world_art/light/mode-three-rules.webp",
+      "dark": "assets/world_art/dark/mode-three-rules.webp"
+    },
+    "/games/world-skyscrapers-hitori": {
+      "light": "assets/world_art/light/mode-skyscrapers-hitori.webp",
+      "dark": "assets/world_art/dark/mode-skyscrapers-hitori.webp"
+    },
+    "/games/world-invisible-hitori": {
+      "light": "assets/world_art/light/mode-invisible-hitori.webp",
+      "dark": "assets/world_art/dark/mode-invisible-hitori.webp"
+    },
+    "/games/world-khanda-thrust": {
+      "light": "assets/world_art/light/mode-khanda-thrust.webp",
+      "dark": "assets/world_art/dark/mode-khanda-thrust.webp"
+    },
+    "/games/world-tawamurenga": {
+      "light": "assets/world_art/light/mode-tawamurenga.webp",
+      "dark": "assets/world_art/dark/mode-tawamurenga.webp"
+    },
+    "/games/world-hexa-hungary": {
+      "light": "assets/world_art/light/mode-hexa-hungary.webp",
+      "dark": "assets/world_art/dark/mode-hexa-hungary.webp"
+    },
+    "/games/world-hexa-islands": {
+      "light": "assets/world_art/light/mode-hexa-islands.webp",
+      "dark": "assets/world_art/dark/mode-hexa-islands.webp"
+    },
+    "/games/world-binary-stars": {
+      "light": "assets/world_art/light/mode-binary-stars.webp",
+      "dark": "assets/world_art/dark/mode-binary-stars.webp"
+    },
+    "/games/world-quad-tents": {
+      "light": "assets/world_art/light/mode-quad-tents.webp",
+      "dark": "assets/world_art/dark/mode-quad-tents.webp"
+    },
+    "/games/world-invisible-magnets": {
+      "light": "assets/world_art/light/mode-invisible-magnets.webp",
+      "dark": "assets/world_art/dark/mode-invisible-magnets.webp"
+    },
+    "/games/world-one-wall": {
+      "light": "assets/world_art/light/mode-one-wall.webp",
+      "dark": "assets/world_art/dark/mode-one-wall.webp"
+    },
+    "/games/world-walls": {
+      "light": "assets/world_art/light/mode-walls.webp",
+      "dark": "assets/world_art/dark/mode-walls.webp"
+    },
+    "/games/world-cloned-canal-view": {
+      "light": "assets/world_art/light/mode-cloned-canal-view.webp",
+      "dark": "assets/world_art/dark/mode-cloned-canal-view.webp"
+    },
+    "/games/world-coded-puzzles": {
+      "light": "assets/world_art/light/mode-coded-puzzles.webp",
+      "dark": "assets/world_art/dark/mode-coded-puzzles.webp"
+    },
+    "/games/world-nurikabe-snakes": {
+      "light": "assets/world_art/light/mode-nurikabe-snakes.webp",
+      "dark": "assets/world_art/dark/mode-nurikabe-snakes.webp"
+    },
+    "/games/world-traitor-shading": {
+      "light": "assets/world_art/light/mode-traitor-shading.webp",
+      "dark": "assets/world_art/dark/mode-traitor-shading.webp"
+    },
+    "/games/world-traitor-ships": {
+      "light": "assets/world_art/light/mode-traitor-ships.webp",
+      "dark": "assets/world_art/dark/mode-traitor-ships.webp"
+    },
+    "/games/world-easy-123": {
+      "light": "assets/world_art/light/mode-easy-123.webp",
+      "dark": "assets/world_art/dark/mode-easy-123.webp"
+    },
+    "/games/world-easy-abc-stars": {
+      "light": "assets/world_art/light/mode-easy-abc-stars.webp",
+      "dark": "assets/world_art/dark/mode-easy-abc-stars.webp"
+    },
+    "/games/world-easy-clue-pool": {
+      "light": "assets/world_art/light/mode-easy-clue-pool.webp",
+      "dark": "assets/world_art/dark/mode-easy-clue-pool.webp"
+    },
+    "/games/world-quad-easy-abc": {
+      "light": "assets/world_art/light/mode-quad-easy-abc.webp",
+      "dark": "assets/world_art/dark/mode-quad-easy-abc.webp"
+    },
+    "/games/world-quad-skyscrapers": {
+      "light": "assets/world_art/light/mode-quad-skyscrapers.webp",
+      "dark": "assets/world_art/dark/mode-quad-skyscrapers.webp"
+    },
+    "/games/world-invisible-skyscrapers": {
+      "light": "assets/world_art/light/mode-invisible-skyscrapers.webp",
+      "dark": "assets/world_art/dark/mode-invisible-skyscrapers.webp"
+    },
+    "/games/world-invisible-kropki": {
+      "light": "assets/world_art/light/mode-invisible-kropki.webp",
+      "dark": "assets/world_art/dark/mode-invisible-kropki.webp"
+    },
+    "/games/world-multi-sum-skyscrapers": {
+      "light": "assets/world_art/light/mode-multi-sum-skyscrapers.webp",
+      "dark": "assets/world_art/dark/mode-multi-sum-skyscrapers.webp"
+    },
+    "/games/world-niagara-falls": {
+      "light": "assets/world_art/light/mode-niagara-falls.webp",
+      "dark": "assets/world_art/dark/mode-niagara-falls.webp"
+    },
+    "/games/world-kropki-ring": {
+      "light": "assets/world_art/light/mode-kropki-ring.webp",
+      "dark": "assets/world_art/dark/mode-kropki-ring.webp"
+    },
+    "/games/world-kropki-hexagon": {
+      "light": "assets/world_art/light/mode-kropki-hexagon.webp",
+      "dark": "assets/world_art/dark/mode-kropki-hexagon.webp"
+    },
+    "/games/world-doppelblock-figures": {
+      "light": "assets/world_art/light/mode-doppelblock-figures.webp",
+      "dark": "assets/world_art/dark/mode-doppelblock-figures.webp"
+    },
+    "/games/world-double-ripple": {
+      "light": "assets/world_art/light/mode-double-ripple.webp",
+      "dark": "assets/world_art/dark/mode-double-ripple.webp"
+    },
+    "/games/world-ripple-suguru": {
+      "light": "assets/world_art/light/mode-ripple-suguru.webp",
+      "dark": "assets/world_art/dark/mode-ripple-suguru.webp"
+    },
+    "/games/world-kakuro-stars": {
+      "light": "assets/world_art/light/mode-kakuro-stars.webp",
+      "dark": "assets/world_art/dark/mode-kakuro-stars.webp"
+    },
+    "/games/world-orbits": {
+      "light": "assets/world_art/light/mode-orbits.webp",
+      "dark": "assets/world_art/dark/mode-orbits.webp"
+    },
+    "/games/world-from-1-to-20": {
+      "light": "assets/world_art/light/mode-from-1-to-20.webp",
+      "dark": "assets/world_art/dark/mode-from-1-to-20.webp"
+    },
+    "/games/world-candy-crush": {
+      "light": "assets/world_art/light/mode-candy-crush.webp",
+      "dark": "assets/world_art/dark/mode-candy-crush.webp"
+    },
+    "/games/world-traitor-numbers": {
+      "light": "assets/world_art/light/mode-traitor-numbers.webp",
+      "dark": "assets/world_art/dark/mode-traitor-numbers.webp"
+    },
+    "/games/world-magic-snail": {
+      "light": "assets/world_art/light/mode-magic-snail.webp",
+      "dark": "assets/world_art/dark/mode-magic-snail.webp"
+    },
+    "/games/world-star-sudoku": {
+      "light": "assets/world_art/light/mode-star-sudoku.webp",
+      "dark": "assets/world_art/dark/mode-star-sudoku.webp"
+    },
+    "/games/world-criss-cross": {
+      "light": "assets/world_art/light/mode-criss-cross.webp",
+      "dark": "assets/world_art/dark/mode-criss-cross.webp"
+    },
+    "/games/world-double-cross": {
+      "light": "assets/world_art/light/mode-double-cross.webp",
+      "dark": "assets/world_art/dark/mode-double-cross.webp"
+    },
+    "/games/world-chronological-order": {
+      "light": "assets/world_art/light/mode-chronological-order.webp",
+      "dark": "assets/world_art/dark/mode-chronological-order.webp"
+    },
+    "/games/world-square-jam": {
+      "light": "assets/world_art/light/mode-square-jam.webp",
+      "dark": "assets/world_art/dark/mode-square-jam.webp"
+    },
+    "/games/world-quad-square-jam": {
+      "light": "assets/world_art/light/mode-quad-square-jam.webp",
+      "dark": "assets/world_art/dark/mode-quad-square-jam.webp"
+    },
+    "/games/world-five-cells": {
+      "light": "assets/world_art/light/mode-five-cells.webp",
+      "dark": "assets/world_art/dark/mode-five-cells.webp"
+    },
+    "/games/world-five-cells-deshon": {
+      "light": "assets/world_art/light/mode-five-cells-deshon.webp",
+      "dark": "assets/world_art/dark/mode-five-cells-deshon.webp"
+    },
+    "/games/world-heavy-dots": {
+      "light": "assets/world_art/light/mode-heavy-dots.webp",
+      "dark": "assets/world_art/dark/mode-heavy-dots.webp"
+    },
+    "/games/world-box-and-blob": {
+      "light": "assets/world_art/light/mode-box-and-blob.webp",
+      "dark": "assets/world_art/dark/mode-box-and-blob.webp"
+    },
+    "/games/world-fillomino-ring": {
+      "light": "assets/world_art/light/mode-fillomino-ring.webp",
+      "dark": "assets/world_art/dark/mode-fillomino-ring.webp"
+    },
+    "/games/world-double-fillomino": {
+      "light": "assets/world_art/light/mode-double-fillomino.webp",
+      "dark": "assets/world_art/dark/mode-double-fillomino.webp"
+    },
+    "/games/world-double-galaxies": {
+      "light": "assets/world_art/light/mode-double-galaxies.webp",
+      "dark": "assets/world_art/dark/mode-double-galaxies.webp"
+    },
+    "/games/world-shikaku-flip": {
+      "light": "assets/world_art/light/mode-shikaku-flip.webp",
+      "dark": "assets/world_art/dark/mode-shikaku-flip.webp"
+    },
+    "/games/world-pentominous-stars": {
+      "light": "assets/world_art/light/mode-pentominous-stars.webp",
+      "dark": "assets/world_art/dark/mode-pentominous-stars.webp"
+    },
+    "/games/world-star-builder": {
+      "light": "assets/world_art/light/mode-star-builder.webp",
+      "dark": "assets/world_art/dark/mode-star-builder.webp"
+    },
+    "/games/world-its-yours": {
+      "light": "assets/world_art/light/mode-its-yours.webp",
+      "dark": "assets/world_art/dark/mode-its-yours.webp"
+    },
+    "/games/world-sign-of-four": {
+      "light": "assets/world_art/light/mode-sign-of-four.webp",
+      "dark": "assets/world_art/dark/mode-sign-of-four.webp"
+    },
+    "/games/world-fillomino-hitori": {
+      "light": "assets/world_art/light/mode-fillomino-hitori.webp",
+      "dark": "assets/world_art/dark/mode-fillomino-hitori.webp"
+    },
+    "/games/world-doors": {
+      "light": "assets/world_art/light/mode-doors.webp",
+      "dark": "assets/world_art/dark/mode-doors.webp"
+    },
+    "/games/world-kurarin": {
+      "light": "assets/world_art/light/mode-kurarin.webp",
+      "dark": "assets/world_art/dark/mode-kurarin.webp"
+    },
+    "/games/world-kurarin-kurotto": {
+      "light": "assets/world_art/light/mode-kurarin-kurotto.webp",
+      "dark": "assets/world_art/dark/mode-kurarin-kurotto.webp"
+    },
+    "/games/world-bhai-bahan": {
+      "light": "assets/world_art/light/mode-bhai-bahan.webp",
+      "dark": "assets/world_art/dark/mode-bhai-bahan.webp"
+    },
+    "/games/world-land-and-sea": {
+      "light": "assets/world_art/light/mode-land-and-sea.webp",
+      "dark": "assets/world_art/dark/mode-land-and-sea.webp"
+    },
+    "/games/world-mukonn-enn": {
+      "light": "assets/world_art/light/mode-mukonn-enn.webp",
+      "dark": "assets/world_art/dark/mode-mukonn-enn.webp"
+    },
+    "/games/world-quad-tapa-loop": {
+      "light": "assets/world_art/light/mode-quad-tapa-loop.webp",
+      "dark": "assets/world_art/dark/mode-quad-tapa-loop.webp"
+    },
+    "/games/world-quadruple-happiness": {
+      "light": "assets/world_art/light/mode-quadruple-happiness.webp",
+      "dark": "assets/world_art/dark/mode-quadruple-happiness.webp"
+    },
+    "/games/world-retsurin-coded": {
+      "light": "assets/world_art/light/mode-retsurin-coded.webp",
+      "dark": "assets/world_art/dark/mode-retsurin-coded.webp"
+    },
+    "/games/world-sentinels-coded": {
+      "light": "assets/world_art/light/mode-sentinels-coded.webp",
+      "dark": "assets/world_art/dark/mode-sentinels-coded.webp"
+    },
+    "/games/world-singular-bosnian-road": {
+      "light": "assets/world_art/light/mode-singular-bosnian-road.webp",
+      "dark": "assets/world_art/dark/mode-singular-bosnian-road.webp"
+    },
+    "/games/world-yajilin-stars": {
+      "light": "assets/world_art/light/mode-yajilin-stars.webp",
+      "dark": "assets/world_art/dark/mode-yajilin-stars.webp"
+    },
+    "/games/world-masyu-stars": {
+      "light": "assets/world_art/light/mode-masyu-stars.webp",
+      "dark": "assets/world_art/dark/mode-masyu-stars.webp"
+    },
+    "/games/world-achtelwenden": {
+      "light": "assets/world_art/light/mode-achtelwenden.webp",
+      "dark": "assets/world_art/dark/mode-achtelwenden.webp"
+    },
+    "/games/world-four-winds": {
+      "light": "assets/world_art/light/mode-four-winds.webp",
+      "dark": "assets/world_art/dark/mode-four-winds.webp"
+    },
+    "/games/world-four-winds-ring": {
+      "light": "assets/world_art/light/mode-four-winds-ring.webp",
+      "dark": "assets/world_art/dark/mode-four-winds-ring.webp"
+    },
+    "/games/world-four-winds-stars": {
+      "light": "assets/world_art/light/mode-four-winds-stars.webp",
+      "dark": "assets/world_art/dark/mode-four-winds-stars.webp"
+    },
+    "/games/world-double-rassi-silai": {
+      "light": "assets/world_art/light/mode-double-rassi-silai.webp",
+      "dark": "assets/world_art/dark/mode-double-rassi-silai.webp"
+    },
+    "/games/world-yin-yang-link": {
+      "light": "assets/world_art/light/mode-yin-yang-link.webp",
+      "dark": "assets/world_art/dark/mode-yin-yang-link.webp"
+    },
+    "/games/world-anglers": {
+      "light": "assets/world_art/light/mode-anglers.webp",
+      "dark": "assets/world_art/dark/mode-anglers.webp"
+    },
+    "/games/world-overlapping-squares": {
+      "light": "assets/world_art/light/mode-overlapping-squares.webp",
+      "dark": "assets/world_art/dark/mode-overlapping-squares.webp"
+    },
+    "/games/world-overlapping-rectangles": {
+      "light": "assets/world_art/light/mode-overlapping-rectangles.webp",
+      "dark": "assets/world_art/dark/mode-overlapping-rectangles.webp"
+    }
+  }
+}

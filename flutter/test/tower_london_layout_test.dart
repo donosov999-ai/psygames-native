@@ -6,7 +6,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 🔴 «БАШНЯ ЛОНДОНА»: РАБОЧАЯ ДОСКА В ЦЕНТРЕ, ОБРАЗЕЦ МЕЛКО НАД НЕЙ.
+/// 🔴 «БАШНЯ ЛОНДОНА»: РАБОЧАЯ ДОСКА В ЦЕНТРЕ, ОБРАЗЕЦ МЕЛЬЧЕ НАД НЕЙ.
 ///
 /// 📍 Отзыв b7bce17c (11.10.2026): «подними в центр что решаем и пример мелко
 /// под ним или над ним». Было: образец слева на треть ширины, обе доски у нижнего
@@ -47,7 +47,13 @@ void main() {
       final work = tester.getRect(find.byKey(const ValueKey('tol-work-panel')));
 
       expect(goal.bottom, lessThanOrEqualTo(work.top), reason: 'образец обязан стоять НАД рабочей доской');
-      expect(goal.height, lessThan(work.height / 2), reason: 'образец — мелко: $goal против $work');
+      // Правило 23 (решение Дениса 30.12.2026): шар образца не мельче 32, рабочий крупнее.
+      double ball(String prefix) => tester
+          .getRect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('$prefix-ball-')).first)
+          .width;
+      expect(ball('goal'), greaterThan(31.99), reason: 'шар образца мельче 32');
+      expect(ball('goal'), lessThan(ball('peg')), reason: 'образец не мельче рабочей доски');
+      expect(goal.height, lessThan(work.height), reason: 'образец крупнее рабочей доски');
       expect(work.bottom, lessThanOrEqualTo(board.bottom + 0.5), reason: 'рабочая доска вылезла за поле');
 
       // Стержни рабочей доски — по центру поля по горизонтали, а сама доска

@@ -1,0 +1,11 @@
+4x4|DDAADAAADACCDDDD|||mine:1:-1: start:2:-1: star:3:-1: star:5:-1: mine:6:-1: mine:7:-1: mine:10:-1: finish:12:-1:|2.6.10.14.13.12|0|0
+4x4|CCDDCCDDCCDDAAAA|||finish:0:-1: mine:1:-1: star:4:-1: mine:7:-1: start:10:-1: mine:12:-1:|10.11.7.3.2.1.0|0|0
+4x4|CCCCBBCBBCCBBBBB|||mine:0:-1: start:6:-1: mine:8:-1: finish:12:-1: mine:13:-1:|6.2.1.0.4.8.12|0|0
+5x4|CDDDACBDDACDDAACCCAA|||star:0:-1: star:2:-1: star:3:-1: mine:4:-1: start:5:-1: mine:11:-1: finish:14:-1: star:16:-1:|5.10.15.16.17.13.14|0|0
+5x5|BBDCCBDDCCBDACCBAAAAAAAAA|||finish:2:-1: mine:3:-1: star:4:-1: star:6:-1: mine:10:-1: mine:11:-1: start:12:-1: mine:16:-1: star:21:-1: mine:22:-1:|12.17.16.15.10.5.0.1.2|0|0
+5x5|AACCCAACCCAACCCAABCBBBBBB|||star:0:-1: start:1:-1: star:2:-1: finish:3:-1: star:4:-1: mine:9:-1: mine:13:-1: mine:14:-1: star:15:-1: star:17:-1: star:19:-1: mine:22:-1: star:23:-1: star:24:-1:|1.0.5.10.11.17.13.8.3|0|0
+5x5|DDBBBDBBBADBBBADDCAADDCCC|||star:1:-1: mine:4:-1: mine:5:-1: mine:7:-1: mine:9:-1: start:11:-1: mine:19:-1: finish:22:-1:|11.6.7.8.13.14.19.24.23.22|0|0
+6x5|DDDDAACCBBAACCBBBBCCBBBBCBBBBB|||mine:1:-1: mine:2:-1: star:4:-1: star:5:-1: finish:6:-1: start:8:-1: star:10:-1: mine:11:-1: star:12:-1: mine:17:-1: star:18:-1: star:19:-1: star:28:-1:|8.9.15.16.22.28.27.26.19.12.6|0|0
+6x5|AAAAAAAAAACDAAAACDABBBBDBBBBBD|||star:3:-1: star:4:-1: mine:7:-1: mine:8:-1: mine:9:-1: start:14:-1: star:15:-1: star:21:-1: mine:23:-1: star:24:-1: finish:25:-1: star:26:-1: star:28:-1: star:29:-1:|14.8.2.1.0.6.12.18.24.25|0|0
+6x6|CCAACCCCCCCCCBBCCCBBBBBBBBBBBBBBBBBB|||mine:0:-1: finish:2:-1: star:7:-1: mine:8:-1: star:10:-1: star:11:-1: mine:16:-1: start:20:-1: star:24:-1: star:25:-1: star:28:-1: mine:29:-1: mine:32:-1: mine:33:-1:|20.26.27.28.22.17.11.5.4.9.8.2|0|0
+6x6|AAADDDAAADDDAAABBBAABBBBAABBBBAABBCB|||star:6:-1: mine:12:-1: start:14:-1: star:16:-1: finish:17:-1: mine:21:-1: mine:22:-1: mine:28:-1: mine:32:-1: mine:35:-1:|14.13.12.18.24.25.26.27.28.29.23.17|0|0

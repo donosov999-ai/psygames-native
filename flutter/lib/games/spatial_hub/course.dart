@@ -19,6 +19,7 @@ class SpatialCourse extends StatefulWidget {
     required this.nativeLesson,
     this.route,
     this.preview,
+    this.levelPreview,
   });
 
   final LevelLadder ladder;
@@ -28,6 +29,7 @@ class SpatialCourse extends StatefulWidget {
   final GameShell game;
   final String? route;
   final Widget? preview;
+  final Widget Function(int level)? levelPreview;
   final NativeSpatialLesson Function() nativeLesson;
 
   static bool get personal => !GamePreset.isTransit && !GamePreset.isWarmup;
@@ -85,18 +87,19 @@ class _SpatialCourseState extends State<SpatialCourse> {
       final game = widget.game;
       return GameLessonScope(open: lesson, child: game);
     }
+    final level = _selected ?? ladder.level;
     return SpatialCourseSetup(
       title: widget.game.title,
       route: widget.route ?? '/games/${ladder.gameId.replaceAll('_', '-')}',
       ladder: ladder,
-      level: _selected ?? ladder.level,
+      level: level,
       rule: widget.rule,
       ready: widget.ready,
       onPick: (level) => setState(() => _selected = level),
       onStart: _start,
       onRules: widget.game.onRules,
       onLesson: widget.game.onLesson ?? lesson,
-      preview: widget.preview,
+      preview: widget.levelPreview?.call(level) ?? widget.preview,
     );
   }
 }

@@ -16,6 +16,18 @@ import '../../shell/level_result.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../darts/board.dart';
+import '../darts/model.dart';
+import '../kakuro/board.dart';
+import '../kakuro/model.dart';
+import '../largest_number/model.dart';
+import '../products/model.dart';
+import '../summon/model.dart';
+import '../tomtom/model.dart';
+import '../dice_poker/model.dart';
+import '../numeric_pyramid/board.dart';
+import '../numeric_pyramid/lesson.dart';
+import '../numeric_pyramid/model.dart';
 import '../spatial_hub/course.dart';
 import '../spatial_hub/native_lesson.dart';
 import '../spatial_hub/spatial_hud.dart';
@@ -71,13 +83,29 @@ class _DiogenScreenState extends State<DiogenScreen>
   String get _gameId => widget.logicGame?.gameId ?? game!.gameId;
   String get _nameKey => widget.logicGame?.nameKey ?? game!.nameKey;
   String get _ruleKey => widget.logicGame?.ruleKey ?? game!.ruleKey;
-  bool get _hasEntryLesson => const {
-    'abc_second',
-    'honeycomb_differences',
-    'nurikabe',
-    'counting_circles',
-    'broken_calculator',
+  bool get _hasWorldCourse => const {
+    'kakurasu',
+    'arithmetic_square',
+    'darts',
+    'dice_poker',
+    'products',
+    'kakuro',
+    'largest_number',
+    'summon',
+    'tomtom',
+    'balanced_parity',
+    'number_pyramid',
   }.contains(_gameId);
+  bool get _hasEntryLesson =>
+      _hasWorldCourse ||
+      game == DiogenGame.coloredMines ||
+      const {
+        'abc_second',
+        'honeycomb_differences',
+        'nurikabe',
+        'counting_circles',
+        'broken_calculator',
+      }.contains(_gameId);
   late final _haptics = AppHaptics(widget.state);
   int get _pencilSize =>
       _numbers?.n ??
@@ -563,6 +591,22 @@ class _DiogenScreenState extends State<DiogenScreen>
   void _logicSelect(int i) {
     _finishLogicNumber();
     if (_won || _writingWin) return;
+    if (_logic case final DartsPuzzle darts) {
+      if (!darts.canToggle(_values, i)) return;
+      _edit(() {
+        _values[i] = _values[i] == 1 ? unentered : 1;
+      }, mistake: () => darts.complete(_values) && !darts.won(_values));
+      _confirmSolvedBoard();
+      return;
+    }
+    if (_logic case final puzzle? when puzzle.symbols == LogicSymbols.shading) {
+      _edit(() {
+        _values[i] = _values[i] == 1 ? unentered : 1;
+        _selected = i;
+      }, mistake: () => _values[i] == 1 && puzzle.conflicts(i, _values));
+      _confirmSolvedBoard();
+      return;
+    }
     if (_logic case final RibbonPuzzle ribbon) {
       if (_selected >= 0) {
         final placed = ribbon.place(_values, _selected, i);
@@ -589,6 +633,12 @@ class _DiogenScreenState extends State<DiogenScreen>
     }
     final number = (_logicNumberDraft ?? 0) * 10 + digit;
     if (puzzle.hasLongerNumberStartingWith(number)) {
+      if (!_pencil &&
+          puzzle is ProductsPuzzle &&
+          puzzle.won([..._values]..[_selected] = number)) {
+        _submitLogicNumber(number);
+        return;
+      }
       setState(() {
         _logicNumberDraft = number;
         _feedback = null;
@@ -650,9 +700,26 @@ class _DiogenScreenState extends State<DiogenScreen>
       mistake: () =>
           writesValue &&
           value != unentered &&
-          value != puzzle.solution[_selected],
+          (puzzle is ProductsPuzzle ||
+                  puzzle is KakuroPuzzle ||
+                  puzzle is LargestNumberPuzzle ||
+                  puzzle is SummonPuzzle ||
+                  puzzle is TomTomPuzzle ||
+                  puzzle is DicePokerPuzzle ||
+                  puzzle is NumericPyramidPuzzle
+              ? puzzle.localConflict(_selected, _values)
+              : value != puzzle.solution[_selected]),
     );
-    if (writesValue && !_values.contains(unentered)) {
+    if (writesValue && puzzle is ProductsPuzzle) {
+      _confirmSolvedBoard(
+        complete: _values.where((value) => value > 0).length >= puzzle.size * 2,
+      );
+    } else if (writesValue && puzzle is SummonPuzzle) {
+      _confirmSolvedBoard(
+        complete:
+            _values.where((value) => value > 0).length >= puzzle.digitCount,
+      );
+    } else if (writesValue && !_values.contains(unentered)) {
       _confirmSolvedBoard(complete: true);
     }
   }
@@ -735,9 +802,6 @@ class _DiogenScreenState extends State<DiogenScreen>
   @override
   Widget build(BuildContext context) {
     final shell = _game(context);
-    if (game == DiogenGame.coloredMines && shell.onLesson != null) {
-      return GameLessonScope(open: shell.onLesson!, child: shell);
-    }
     if (game?.hasNativeLesson != true && !_hasEntryLesson) {
       final lesson = shell.onLesson;
       return !_hosted &&
@@ -751,10 +815,63 @@ class _DiogenScreenState extends State<DiogenScreen>
     return SpatialCourse(
       ladder: _ladder,
       ready: _ready,
+      levelPreview: _hasWorldCourse
+          ? (level) => Builder(
+              builder: (context) {
+                final puzzle = widget.logicGame!.puzzleAt(level);
+                final example = puzzle is DartsPuzzle
+                    ? DartsBoard(puzzle: puzzle, marks: puzzle.givens)
+                    : puzzle is KakuroPuzzle
+                    ? KakuroBoard(puzzle: puzzle, values: puzzle.givens)
+                    : puzzle is NumericPyramidPuzzle
+                    ? NumericPyramidBoard(puzzle: puzzle, values: puzzle.givens)
+                    : LogicBoardView(
+                        puzzle: puzzle,
+                        values: puzzle.givens,
+                        selected: -1,
+                        marks: const [],
+                        onTap: (_) {},
+                      );
+                return SizedBox(
+                  height: 145,
+                  child: puzzle is SummonPuzzle
+                      ? Column(
+                          children: [
+                            Text(
+                              '${L.t('digitsLabel')} ${puzzle.digitRange}',
+                            ),
+                            Expanded(child: example),
+                          ],
+                        )
+                      : example,
+                );
+              },
+            )
+          : game == DiogenGame.coloredMines
+          ? (level) {
+              final deal = coloredMineDeals[level - 1];
+              return ColoredMineBoard(
+                deal: deal,
+                values: List.filled(deal.n * deal.n, 0),
+                height: 145,
+                onTap: (_) {},
+              );
+            }
+          : null,
       rule: L.t(_ruleKey),
       prepare: (level) => unawaited(_start(level)),
       game: shell,
-      nativeLesson: _hasEntryLesson
+      nativeLesson: _logic is DartsPuzzle
+          ? _dartsLesson
+          : _logic is KakuroPuzzle
+          ? _kakuroLesson
+          : _logic is NumericPyramidPuzzle
+          ? () => numericPyramidLesson((_logic! as NumericPyramidPuzzle).mode)
+          : _hasWorldCourse
+          ? () => diogenLogicComparison(widget.logicGame!.puzzle, _ruleKey)
+          : game == DiogenGame.coloredMines
+          ? () => diogenPatternLesson(DiogenGame.coloredMines)
+          : _hasEntryLesson
           ? () => diogenEntryLesson(_gameId)
           : game == DiogenGame.robot
           ? robotLesson
@@ -762,15 +879,91 @@ class _DiogenScreenState extends State<DiogenScreen>
     );
   }
 
+  NativeSpatialLesson _dartsLesson() {
+    final first = widget.logicGame!.puzzle as DartsPuzzle;
+    return NativeSpatialLesson([
+      (
+        explanation: L.t(_ruleKey),
+        field: (context, side) => SizedBox.square(
+          dimension: side,
+          child: DartsBoard(puzzle: first, marks: first.givens),
+        ),
+      ),
+      (
+        explanation: L.f('worldDartsLesson', {
+          'count': '${first.throws}',
+          'target': '${first.target}',
+        }),
+        field: (context, side) => SizedBox.square(
+          dimension: side,
+          child: DartsBoard(puzzle: first, marks: first.solution),
+        ),
+      ),
+    ]);
+  }
+
+  NativeSpatialLesson _kakuroLesson() {
+    final sheet = KakuroPuzzle(
+      shape: const ['###', '#..', '#..'],
+      across: const {3: 4, 6: 3},
+      down: const {1: 3, 2: 4},
+      solution: const [0, 0, 0, 0, 1, 3, 0, 2, 1],
+    );
+    return NativeSpatialLesson([
+      (
+        explanation: L.t(_ruleKey),
+        field: (_, side) => SizedBox.square(
+          dimension: side,
+          child: KakuroBoard(puzzle: sheet, values: sheet.givens),
+        ),
+      ),
+      (
+        explanation: L.t('worldKakuroLesson'),
+        field: (_, side) => SizedBox.square(
+          dimension: side,
+          child: KakuroBoard(
+            puzzle: sheet,
+            values: sheet.solution,
+            selected: 4,
+          ),
+        ),
+      ),
+    ]);
+  }
+
   GameShell _game(BuildContext context) => GameShell(
     title: L.t(_nameKey),
     onRules: _showRules,
     hud: [
       if (_ready &&
-          (game == DiogenGame.towerProduct ||
+          (_hasWorldCourse ||
+              game == DiogenGame.towerProduct ||
               game == DiogenGame.minimax ||
               game == DiogenGame.stripMagnets))
         spatialLevelHud(_level - 1, _count),
+      if (_logic case final SummonPuzzle summon when _ready)
+        HudItem(
+          label: L.t('digitsLabel'),
+          value: summon.digitRange,
+          widthSample: '9–9',
+          priority: HudPriority.essential,
+        ),
+      if (_logic case final DartsPuzzle darts when _ready) ...[
+        HudItem(
+          label: L.t('navigatorJumpSumsScore'),
+          value: '${darts.points(_values)}/${darts.target}',
+          widthSample: '888/888',
+          priority: HudPriority.essential,
+          icon: Icons.adjust_rounded,
+        ),
+        HudItem(
+          label: L.t('worldDartsThrows'),
+          value: '${darts.hits(_values)}/${darts.throws}',
+          widthSample: '8/8',
+          priority: HudPriority.essential,
+          icon: Icons.near_me_rounded,
+        ),
+      ],
       if (_ready && game == DiogenGame.stripMagnets)
         HudItem(
           key: const ValueKey('strip-magnets-pairs'),
@@ -892,13 +1085,43 @@ class _DiogenScreenState extends State<DiogenScreen>
   );
 
   Widget _board(double h) => switch (game) {
+    null when _logic is KakuroPuzzle => KakuroBoard(
+      puzzle: _logic! as KakuroPuzzle,
+      values: _values,
+      marks: _marks,
+      selected: _selected,
+      onTap: _won ? null : _logicSelect,
+    ),
+    null when _logic is DartsPuzzle => DartsBoard(
+      puzzle: _logic! as DartsPuzzle,
+      marks: _values,
+      onTap: _won ? null : _logicSelect,
+    ),
+    null when _logic is NumericPyramidPuzzle => NumericPyramidBoard(
+      puzzle: _logic! as NumericPyramidPuzzle,
+      values: _values,
+      marks: _marks,
+      selected: _selected,
+      onTap: _won ? null : _logicSelect,
+    ),
     null => LogicBoardView(
       puzzle: _logic!,
       values: _values,
       selected: _selected,
       marks: _marks,
       onTap: _logicSelect,
-      showMistakes: true,
+      showMistakes:
+          _logic!.symbols != LogicSymbols.shading &&
+          _logic is! ProductsPuzzle &&
+          _logic is! LargestNumberPuzzle &&
+          _logic is! SummonPuzzle &&
+          _logic is! TomTomPuzzle &&
+          _logic is! DicePokerPuzzle,
+      showConstraintMistakes:
+          _logic is ProductsPuzzle ||
+          _logic is LargestNumberPuzzle ||
+          _logic is SummonPuzzle ||
+          _logic is TomTomPuzzle || _logic is DicePokerPuzzle,
       draft: _logicNumberDraft,
       pencilDraft: _pencil,
       streetMap: widget.logicGame?.id == '081',
@@ -1388,6 +1611,7 @@ class _DiogenScreenState extends State<DiogenScreen>
   }
 
   Widget _logicControls(LogicPuzzle puzzle) {
+    if (puzzle.symbols == LogicSymbols.shading) return const SizedBox.shrink();
     final values = puzzle is RibbonPuzzle ? const <int>[] : puzzle.domain;
     if (puzzle.symbols.usesSudokuKeys) {
       final decimal = puzzle.usesDecimalEntry;
@@ -1395,6 +1619,8 @@ class _DiogenScreenState extends State<DiogenScreen>
           puzzle.symbols == LogicSymbols.digits && values.contains(0);
       final buttons = decimal
           ? const [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
+          : puzzle is ProductsPuzzle || puzzle is KakuroPuzzle
+          ? values.where((value) => value > 0).toList()
           : hasZero
           ? [
               for (final value in values)

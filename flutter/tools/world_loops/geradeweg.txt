@@ -1,0 +1,11 @@
+4x4||||ger:2:1: ger:8:1: ger:11:2: ger:13:3:||0|60x9e
+4x4||||ger:5:3: ger:8:2: ger:9:1: ger:13:1: ger:14:1:||0|9ptiw
+4x4||||ger:2:2: ger:4:1: ger:5:1: ger:8:1: ger:9:1: ger:10:2:||0|3yru6
+5x4||||ger:2:1: ger:5:1: ger:6:1: ger:9:3: ger:18:2:||0|mtiv6i
+5x5||||ger:1:3: ger:2:3: ger:5:2: ger:12:1: ger:13:1: ger:14:2: ger:16:1: ger:18:1:||0|f2blsav
+5x5||||ger:3:4: ger:5:2: ger:12:1: ger:22:2: ger:23:2:||0|4iv4iztb
+6x5||||ger:1:5: ger:10:1: ger:11:1: ger:13:2: ger:15:2: ger:18:1: ger:25:4:||0|1hb7vu13jz
+6x5||||ger:1:5: ger:7:2: ger:11:1: ger:21:2: ger:22:2: ger:25:1:||0|jjut97zwf
+6x6||||ger:7:3: ger:12:1: ger:15:1: ger:17:3: ger:18:1: ger:27:1: ger:33:2:||0|2r9zt50yuh9s
+6x6||||ger:2:3: ger:6:1: ger:13:3: ger:14:1: ger:15:1: ger:26:2: ger:28:2:||0|3bnde5cctiuf
+6x6||||ger:1:1: ger:9:2: ger:16:3: ger:18:2: ger:25:1: ger:27:1: ger:33:3:||0|2hmssrg7jz8q

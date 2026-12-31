@@ -1,0 +1,11 @@
+4x4||||arrow:5:-1:r arrow:10:-1:r round:11:3: arrow:12:-1:u arrow:15:-1:u||0|6xfzn
+4x4||||round:0:5: arrow:5:-1:r arrow:12:-1:r||0|6ruoj
+4x4||||arrow:0:-1:r round:1:4: round:3:3:||0|x9mt
+5x4||||arrow:0:-1:r round:3:6: arrow:12:-1:l arrow:16:-1:u arrow:17:-1:r||0|lzbnef
+5x5||||arrow:0:-1:r arrow:4:-1:d arrow:6:-1:r arrow:12:-1:u round:15:4: arrow:20:-1:u||0|7smwvkfb
+5x5||||round:3:5: arrow:5:-1:r arrow:10:-1:d round:14:4: round:17:5: arrow:19:-1:l||0|jl6y87r
+6x5||||arrow:10:-1:l arrow:14:-1:r round:17:5: arrow:20:-1:d round:24:4:||0|37jb59cue7
+6x5||||arrow:3:-1:d round:7:4: arrow:8:-1:l arrow:12:-1:d round:15:-1: arrow:16:-1:l arrow:22:-1:l arrow:25:-1:l||0|2wtoxe20cz
+6x6||||arrow:0:-1:d round:7:5: arrow:21:-1:d arrow:26:-1:u arrow:28:-1:u round:35:7:||0|5luk3sjw7efi
+6x6||||arrow:10:-1:l round:17:6: arrow:18:-1:d round:26:4: round:30:8:||0|7xkrfxkpc5r
+6x6||||round:11:4: arrow:12:-1:u arrow:17:-1:l round:29:6: arrow:35:-1:u||0|4ioaxgbgl72n

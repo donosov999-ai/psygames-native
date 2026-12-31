@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/games/cloze/screen.dart';
@@ -219,12 +220,16 @@ void main() {
       // Список строится по мере прокрутки, а без Arial (Linux) строки выше и последняя
       // игра остаётся за краем. Высокое окно показывает состав целиком на любой машине.
       final phone = t.view.physicalSize;
-      t.view.physicalSize = Size(phone.width, phone.height * 2);
+      t.view.physicalSize = Size(phone.width, phone.height * 6);
       await t.pumpAndSettle();
       final options = t
           .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
           .toList();
-      expect(options, hasLength(8));
+      // Семь прежних игр и каждая словесная игра, у которой есть банк для этого языка.
+      expect(
+        options,
+        hasLength(7 + wordsHubCards('ru', trailLanguage: 'ru').length),
+      );
       expect(
         options.map((option) => option.key),
         contains(const ValueKey('trail-settings-game-/games/word-connections')),

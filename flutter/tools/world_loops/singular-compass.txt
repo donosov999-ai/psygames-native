@@ -1,0 +1,9 @@
+4x4||||way:0:2:r way:3:2:d way:3:2:l way:10:2:d way:13:2:u way:13:2:l||2|4pen2
+4x4||||way:0:3:r way:2:3:d way:13:3:r way:13:3:l||3|8q5fp
+4x4||||way:5:2:r way:5:2:l way:8:2:r way:8:2:d way:11:2:d||2|7cx9a
+4x4||||way:0:2:d way:3:2:d way:8:2:d way:15:2:u way:15:2:l||2|89bmr
+5x4||||way:7:2:u way:7:2:d way:8:2:u way:8:2:r way:10:2:d way:13:2:r way:13:2:d||2|yohvh6
+5x4||||way:3:2:r way:3:2:l way:5:2:u way:12:2:d way:13:2:r way:13:2:d||2|wbo82l
+5x4||||way:2:2:d way:8:2:u way:8:2:d way:11:2:r way:13:2:d way:16:2:l||2|sgwrdn
+5x5||||way:1:2:r way:1:2:d way:9:2:u way:12:2:d way:19:2:l way:21:2:u way:21:2:r way:21:2:l||2|8lx8i2wb
+5x5||||way:3:2:r way:3:2:d way:17:2:u way:17:2:r way:19:2:l way:20:2:u way:21:2:r way:21:2:l||2|8r8uj35n

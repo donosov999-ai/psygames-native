@@ -508,7 +508,11 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     final second = _second(course);
     final host =
         'words_hub_trail_${base}_$target${_bilingual ? '_$second' : ''}';
-    final anagrams = anagramHubGroup(widget.state.activeProfile, language: base);
+    final anagrams = anagramHubGroup(
+      widget.state.activeProfile,
+      language: base,
+      includeHexa: widget.state.uiLanguage == base,
+    );
     final semantic = semanticSortHubGroup(base);
     return AuthoredHubTrail(
       key: ValueKey(host),
@@ -520,7 +524,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       composition: AuthoredTrailComposition(
         hubRoute: '/games/words-hub',
         trailRoute: '/games/words-trail',
-        additionalCards: [wordConnectionsCard(base)],
+        additionalCards: wordsHubCards(widget.state.uiLanguage, trailLanguage: base),
         modeGroups: [anagrams, semantic],
         displayGroups: {
           for (final route in anagrams.routes)

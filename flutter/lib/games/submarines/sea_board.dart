@@ -87,8 +87,11 @@ class _SeaBoard extends StatelessWidget {
     final fleet = level.fleet;
     return LayoutBuilder(
       builder: (context, limits) {
-        final fleetHeight = compact ? 0.0 : 28.0;
         final inset = compact ? 0.0 : 6.0;
+        // По флоту сверяются всю партию: корабль не мельче 32 (GAME_STANDARDS, правило 23).
+        final deck = _tallyDeck(fleet, limits.maxWidth - 2 * inset);
+        final lines = _tallyLines(fleet, deck, limits.maxWidth - 2 * inset);
+        final fleetHeight = compact ? 0.0 : lines * 32.0 + (lines - 1) * 6 + 8;
         final side = math.max(
           0.0,
           math.min(
@@ -147,30 +150,25 @@ class _SeaBoard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (!compact) const SizedBox(height: 4),
+              if (!compact) const SizedBox(height: 8),
               if (!compact)
                 SizedBox(
-                  height: fleetHeight - 4,
+                  height: fleetHeight - 8,
                   width: side,
                   key: const ValueKey('sub-fleet'),
                   child: Wrap(
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
                       for (final ship in fleet)
                         Semantics(
                           label:
                               '${L.t('subFleet')} · ${ship.length}${sea.sunk.contains(ship.name) ? ' · ${L.t('subSunk')}' : ''}',
                           child: SizedBox(
-                            width: math.max(
-                              0.0,
-                              math.min(
-                                ship.length * 11.0,
-                                side / fleet.length - 6,
-                              ),
-                            ),
-                            height: 20,
+                            width: ship.length * deck,
+                            height: 32,
                             child: CustomPaint(
                               painter: _HullPainter(
                                 palette,
@@ -189,6 +187,28 @@ class _SeaBoard extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Палуба в счётчике флота. Флот не помещается в строку — строк две, а корабли крупные.
+  static double _tallyDeck(List<ShipSpec> fleet, double width) {
+    final decks = fleet.fold(0, (sum, ship) => sum + ship.length);
+    final fit = (width - 8 * (fleet.length - 1)) / decks;
+    return fit < 16 ? 24 : math.min(fit, 24.0);
+  }
+
+  static int _tallyLines(List<ShipSpec> fleet, double deck, double width) {
+    var lines = 1;
+    var used = 0.0;
+    for (final ship in fleet) {
+      final next = ship.length * deck;
+      if (used > 0 && used + 8 + next > width + .01) {
+        lines++;
+        used = next;
+      } else {
+        used += (used > 0 ? 8 : 0) + next;
+      }
+    }
+    return lines;
   }
 
   Widget _cell(int r, int c, _SeaPalette palette, {required bool sunk}) {

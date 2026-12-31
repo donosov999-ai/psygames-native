@@ -31,7 +31,24 @@ import '../../shell/soft_entry.dart';
 import 'rules.dart';
 
 /// Режим доски. `null` у экрана — обычная лестница.
-enum SideMode { towers, unequal, killer, free, classic, animals }
+enum SideMode {
+  towers, unequal, killer, free, classic, animals,
+  // Варианты лестницы отдельными режимами (решение Дениса 30.12.2026). Имя = имя варианта
+  // в данных; в лестнице эти ступени остаются на своих местах.
+  diagonal, hyper, jigsaw, argyle, antiking, antiknight,
+  nonconsec, evenodd, kropki, xv, thermo, arrow,
+  palindrome, renban, whisper, between, lockout, regionsum,
+  sandwich, xsums, littlekiller, cipher, fog, chaos,
+  thermoknight, thermocage, killerdiag, sandparity, doublers, negators,
+  schrodinger,
+}
+
+/// Режимы-варианты, от простых правил к двойным.
+final sudokuVariantModes = List<SideMode>.unmodifiable(
+  SideMode.values.skip(SideMode.diagonal.index),
+);
+
+bool isVariantMode(SideMode? mode) => mode != null && mode.index >= SideMode.diagonal.index;
 
 String sideModeName(SideMode m) => m.name;
 
@@ -42,7 +59,7 @@ SideMode? sideModeFrom(String? s) => switch (s) {
       'free' => SideMode.free,
       'classic' => SideMode.classic,
       'junior-size' => SideMode.animals,
-      _ => null,
+      _ => sudokuVariantModes.where((mode) => mode.name == s).firstOrNull,
     };
 
 /// Ступеней в мини-лестнице небоскрёбов и неравенств — двенадцать, как в вебе.
@@ -125,6 +142,9 @@ bool prefersSudokuGrowth(SharedState state, SideMode mode) {
 /// Доски режимов — данными.
 class SideModes {
   SideModes._(this._boards, this._sizedBoards);
+
+  /// Готовые доски одного режима (`variant_boards.dart`).
+  SideModes.of(this._boards) : _sizedBoards = const {};
 
   /// режим → ступень → доски
   final Map<String, Map<int, List<SideBoard>>> _boards;
@@ -316,7 +336,10 @@ class SideProgress {
   String get profile => _profile ?? state.activeProfile;
 
   String get gameId => sizeGrowth ? sudokuGrowthId(mode) : 'sudoku_${sideModeName(mode)}';
-  String get key => '${SharedState.prefix}${gameId}_step_${SharedState.progressProfile(profile)}';
+  /// У режимов-вариантов ключ общий с картой уровней каркаса: окно семьи и дорожка читают его сами.
+  String get key => isVariantMode(mode)
+      ? '${SharedState.prefix}${gameId}_level_${SharedState.progressProfile(profile)}'
+      : '${SharedState.prefix}${gameId}_step_${SharedState.progressProfile(profile)}';
   int get last => sizeGrowth ? sudokuGrowthSteps : regularSteps ?? sideStepsOf(mode);
 
   int get step {

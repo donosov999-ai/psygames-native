@@ -1,0 +1,11 @@
+4x4||||xln:0:2:d xln:2:2:r xln:3:2:r xln:4:1:u xln:5:3:u xln:6:1:u||0|hnhb
+4x4||||xln:0:3:r xln:3:3:l xln:4:2:l xln:6:3:l xln:8:4:l||0|1zwu9
+4x4||||xln:1:2:u xln:2:1:d xln:4:1:d xln:5:2:u xln:6:1:r xln:7:2:u xln:8:3:r||0|9qp3i
+5x4||||xln:1:2:d xln:5:2:l xln:6:2:l xln:7:1:d xln:8:2:u xln:10:3:d xln:11:1:l||0|k5l0yp
+5x5||||xln:6:1:l xln:9:3:d xln:11:3:r xln:12:3:u xln:14:2:l||0|85bcxuwn
+5x5||||xln:3:2:l xln:4:3:r xln:8:1:d xln:9:3:r xln:10:2:r xln:14:4:r||0|dkbd1w0e
+6x5||||xln:1:1:l xln:4:1:l xln:5:1:l xln:7:3:d xln:8:3:d xln:11:1:r xln:13:1:u xln:16:2:u xln:17:3:d||0|355d9655iu
+6x5||||xln:0:1:u xln:2:2:r xln:3:2:u xln:5:1:r xln:12:3:r xln:13:3:l xln:16:1:r xln:17:1:l xln:18:1:l||0|1lrs6eq1qx
+6x6||||xln:1:1:l xln:3:3:u xln:5:1:u xln:7:2:r xln:8:3:r xln:14:2:d xln:15:3:u xln:16:1:l xln:18:3:r xln:21:2:u||0|1psv4hf83hda
+6x6||||xln:0:2:r xln:1:1:l xln:2:3:d xln:4:1:u xln:6:4:r xln:11:4:r xln:13:1:l xln:16:1:d xln:17:2:l xln:18:1:d||0|3sje3yrl5tiq
+6x6||||xln:3:3:d xln:4:1:d xln:7:4:u xln:11:2:l xln:12:2:u xln:17:3:r xln:18:3:u xln:20:2:u||0|6oh5zatuk6vz

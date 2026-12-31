@@ -1,0 +1,11 @@
+4x4|ACCCAABCABBCBBBC|||ring:3:4: ring:10:4: ring:11:1: ring:12:3: ring:13:1: ring:15:0:|1.1.1.0.1.0.1.1.1.1.0.0.0.0.0.0|0|0
+4x4|CCCCACCBAAABAABB|||ring:0:2: cnt:0:3: cnt:4:3: cnt:7:4: ring:8:3:|0.1.1.0.0.1.0.1.0.1.1.1.0.1.1.1|0|0
+5x5|CCCCCDEEBCDDEBBADABBAAAAB|||ring:0:3: ring:13:5: ring:18:5: ring:21:3: ring:24:1:|0.1.1.1.0.1.1.0.1.1.1.1.1.0.1.1.0.1.0.0.0.0.1.1.0|0|0
+5x5|BBAAABAAAABBDDDBCCDDCCCCC|||ring:7:4: ring:9:2: ring:14:2: ring:19:3: ring:21:5:|0.0.0.0.0.0.0.0.1.0.0.1.1.1.0.1.1.1.0.0.1.0.1.1.1|0|0
+5x5|AADDDAFECDAFECDAFECCBBBBC|||ring:2:5: ring:10:2: ring:13:2: ring:15:4:|1.1.0.0.0.1.1.1.0.0.0.0.1.0.0.0.1.1.1.0.1.1.0.0.0|0|0
+5x5|CCCEEBDDEEBBDDDBAFFFAAFFF|||ring:11:0: ring:14:0: ring:16:2: ring:24:3:|0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1.0.0.0.1.1.1.0|0|0
+6x6|CCBBBACBBBDACGGDDAHGGGDEHGFFEEHFFFFF|||cnt:0:2: ring:1:4: ring:10:6: ring:20:4: ring:28:3: ring:35:0:|1.0.0.1.1.1.1.1.1.1.0.1.0.1.0.0.0.1.1.1.0.0.1.1.1.0.1.1.0.0.1.1.1.0.0.0|0|0
+6x6|DDEBBADDEBAADDEFAACCFFGGCCGGGGCCHHHH|||cnt:5:4: ring:6:3: ring:7:6: ring:15:3: ring:28:5: cnt:32:2:|0.1.1.1.1.1.0.0.1.0.1.1.1.1.1.0.0.1.1.1.0.0.0.1.1.1.1.1.0.1.0.1.0.1.0.1|0|0
+6x6|EEEEDDEECEDDFCCCDBFFFCCBGFHHABGGGHAA|||ring:1:5: cnt:8:3: ring:11:4: cnt:12:3: ring:15:6: ring:25:3: cnt:28:1:|1.0.1.1.1.0.1.1.1.0.1.0.1.0.1.0.1.1.0.1.1.1.0.1.0.0.1.1.0.1.0.0.0.1.1.0|0|0
+6x6|DDAAAADHHHEACGGGEECGFFEECBFFIIBBBFII|||cnt:2:5: ring:6:2: ring:17:2: ring:22:4: ring:23:2: ring:32:2:|0.0.1.1.1.1.0.1.1.0.1.1.0.1.0.0.0.0.0.1.1.1.0.0.0.0.1.1.1.1.0.0.0.0.0.1|0|0
+6x6|CBBBAACCBAAACCHHHACGHDDDGGEEEDFFFFDD|||cnt:1:4: ring:10:3: ring:14:4: ring:17:3: ring:20:6: cnt:21:4: cnt:30:2: ring:33:3:|1.1.1.1.1.0.1.0.1.0.0.0.1.1.0.0.1.0.0.1.0.1.1.1.1.1.1.1.0.1.1.0.1.0.0.0|0|0

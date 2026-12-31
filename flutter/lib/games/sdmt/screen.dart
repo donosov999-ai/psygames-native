@@ -251,6 +251,14 @@ class _SdmtScreenState extends State<SdmtScreen>
       } else {
         _errors += 1;
       }
+      // Ступень тропы хранит свою легенду: её восстановление не должно
+      // показать другой порядок знаков.
+      final legendBlock = GamePreset.isPreset || GamePreset.isTransit || authoredTaskId != null
+          ? null
+          : sdmtLegendBlock(_ladder.level);
+      if (legendBlock != null && (_hits + _errors) % legendBlock == 0) {
+        _keymap = rearrangeSdmtLegend(_keymap, _rng);
+      }
       _stim = _nextSymbol();
     });
     saveAuthoredAttempt();
@@ -497,6 +505,8 @@ class _Field extends StatelessWidget {
     this.preview = false,
   });
 
+  static const _legendMark = 32.0, _legendRow = 62.0;
+
   final List<KeyMap> keymap;
   final String stim;
   final SdmtLayout layout;
@@ -507,6 +517,15 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     Key key(String name) => Key('${preview ? 'setup-' : ''}$name');
+    // Ключ читают весь раунд: значок не мельче 32 (GAME_STANDARDS, правило 23).
+    // Не помещается в строку — вторая строка; место под неё отдаёт стимул.
+    final fits = layout.fieldW ~/ (_legendMark + 6);
+    final rows = (keymap.length / fits).ceil();
+    final per = (keymap.length / rows).ceil();
+    final gap = math.min(24.0, height * 0.08);
+    final stimSide = preview
+        ? layout.stim
+        : math.min(layout.stim, math.max(64.0, height - rows * _legendRow - gap - 16));
     // Поле уменьшается целиком, если рамка игры заняла больше места (стандарт игрового экрана
     // 30.10, шапка и тулбар по рефу), — а не вылезает за край: размеры считаются от экрана.
     return Center(
@@ -523,41 +542,42 @@ class _Field extends StatelessWidget {
               color: scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Row(
+            child: Column(
               children: [
-                for (var i = 0; i < keymap.length; i += 1)
-                  Expanded(
-                    child: Container(
-                      key: key('легенда$i'),
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          right: BorderSide(color: scheme.outlineVariant),
+                for (var from = 0; from < keymap.length; from += per)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = from; i < math.min(from + per, keymap.length); i += 1)
+                        SizedBox(
+                          key: key('легенда$i'),
+                          width: layout.fieldW / per,
+                          height: _legendRow,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(_icons[keymap[i].sym], size: _legendMark),
+                              Text(
+                                '${keymap[i].digit}',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _icons[keymap[i].sym],
-                            size: math.min(layout.fieldW / 18, 22),
-                          ),
-                          Text(
-                            '${keymap[i].digit}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ),
               ],
             ),
           ),
-          SizedBox(height: math.min(24, height * 0.08)),
+          SizedBox(height: gap),
           Container(
             key: key('стимул'),
-            width: layout.stim,
-            height: layout.stim,
+            width: stimSide,
+            height: stimSide,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest,
@@ -566,7 +586,7 @@ class _Field extends StatelessWidget {
             ),
             child: Icon(
               _icons[stim],
-              size: layout.stim * 0.55,
+              size: stimSide * 0.55,
               color: scheme.primary,
             ),
           ),

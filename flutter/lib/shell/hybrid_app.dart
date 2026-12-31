@@ -54,13 +54,27 @@ import '../games/memory_matrix/screen.dart';
 import '../games/stroop/screen.dart';
 import '../games/submarines/duel_model.dart';
 import '../games/submarines/screen.dart';
+import '../games/logical_fleet/model.dart' show FleetMode, fleetShapesRoute;
+import '../games/logical_fleet/retrograde.dart' show fleetRetrogradeRoute;
+import '../games/logical_fleet/quad_screen.dart';
+import '../games/logical_fleet/garland.dart';
 import '../games/logical_fleet/screen.dart';
 import '../games/one_line/screen.dart';
 import '../games/anagrams/screen.dart';
 import '../games/anagrams/links/screen.dart';
+import '../games/anagrams/letter_grids/hexa_bank.dart';
 import '../games/anagrams/letter_grids/model.dart';
 import '../games/anagrams/letter_grids/screen.dart';
 import '../games/word_connections/screen.dart';
+import '../games/common_letters/screen.dart';
+import '../games/alphabet_link/screen.dart';
+import '../games/letter_walk/screen.dart';
+import '../games/letter_weights/screen.dart';
+import '../games/word_search/screen.dart';
+import '../games/word_crossword/screen.dart';
+import '../games/word_fill/screen.dart';
+import '../games/vowel_pairs/screen.dart';
+import '../games/kropki_word_pair/screen.dart';
 import '../games/semantic_sort/odd_word.dart';
 import '../games/anagrams/course/model.dart' show AnagramCourseKind;
 import '../games/anagrams/course/screen.dart';
@@ -88,6 +102,11 @@ import '../games/number_slide/screen.dart';
 import '../games/cake_sort/screen.dart';
 import '../games/hanoi/screen.dart';
 import '../games/card_layout/screen.dart';
+import '../games/pentomino/placement_variants.dart';
+import '../games/pentomino/pento_paint_screen.dart';
+import '../games/pentomino/planet_rings_screen.dart';
+import '../games/pentomino/garland_screen.dart';
+import '../games/pentomino/statue_park_screen.dart';
 import '../games/pentomino/screen.dart';
 import '../games/tower_london/screen.dart';
 import '../games/animal_queue/screen.dart';
@@ -141,15 +160,27 @@ import '../games/spatial_winds/screen.dart';
 import '../games/spatial_snakes/screen.dart';
 import '../games/spatial_hex_loops/screen.dart';
 import '../games/spatial_loop_editor/screen.dart';
+import '../games/world_loops/catalogue.dart';
+import '../games/world_loops/screen.dart';
 import '../games/spatial_symmetry/screen.dart';
 import '../games/spatial_unique_route/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
+import '../games/sudoku/variant_modes.dart' show sudokuVariantRoute;
 import '../games/sudoku/towers_rule_example.dart';
 import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
+import '../games/sudoku/championship/puzzle.dart';
+import '../games/sudoku/championship/screen.dart';
 import '../games/mahjong/screen.dart';
 import '../games/matchstick_math/screen.dart';
+import '../games/mine_field/screen.dart';
+import '../games/long_division/screen.dart';
+import '../games/invisible_mathrax/screen.dart';
+import '../games/suguru_dice/screen.dart';
+import '../games/poker_divider/screen.dart';
+import '../games/linesweeper/screen.dart';
+import '../games/linesweeper_pair/screen.dart';
 import '../games/mobile_balance/screen.dart';
 import '../games/math_slider/screen.dart';
 import '../games/math_sprint/screen.dart';
@@ -170,6 +201,13 @@ import '../games/attention_trail/screen.dart';
 import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
 import '../games/authored_trails/existing_cards.dart';
 import '../games/languages/trail/screen.dart';
+import '../games/rectangle_count/screen.dart';
+import '../games/pointing_crowd/screen.dart';
+import '../games/pyramid_climbers/screen.dart';
+import '../games/fish_ships/screen.dart';
+import '../games/domino_hitori/screen.dart';
+import '../games/domino_square/screen.dart';
+import '../games/open_pairs/screen.dart';
 import '../games/visual_search/screen.dart';
 import '../games/set_game/screen.dart';
 import '../games/object_tracker/screen.dart';
@@ -364,7 +402,24 @@ class HybridApp extends StatefulWidget {
   static Map<String, Widget Function(SharedState)> get native => {
     for (final game in diogenLogicGames)
       game.route: (s) => DiogenScreen.logic(state: s, game: game),
+    suguruDiceRoute: (s) => SuguruDiceScreen(state: s),
+    invisibleMathraxRoute: (s) => InvisibleMathraxScreen(state: s),
+    pokerDividerRoute: (s) => PokerDividerScreen(state: s),
+    longDivisionRoute: (s) => LongDivisionScreen(state: s),
+    numericPyramidGame.route: (s) => DiogenScreen.logic(state: s, game: numericPyramidGame),
+    balancedParityGame.route: (s) => DiogenScreen.logic(state: s, game: balancedParityGame),
+    dicePokerGame.route: (s) => DiogenScreen.logic(state: s, game: dicePokerGame),
+    tomTomGame.route: (s) => DiogenScreen.logic(state: s, game: tomTomGame),
+    summonGame.route: (s) => DiogenScreen.logic(state: s, game: summonGame),
+    largestNumberGame.route: (s) => DiogenScreen.logic(state: s, game: largestNumberGame),
+    kakuroGame.route: (s) => DiogenScreen.logic(state: s, game: kakuroGame),
+    productsGame.route: (s) => DiogenScreen.logic(state: s, game: productsGame),
+    dartsGame.route: (s) => DiogenScreen.logic(state: s, game: dartsGame),
+    kakurasuGame.route: (s) => DiogenScreen.logic(state: s, game: kakurasuGame),
     '/games/tent-pairs': (s) => DiogenScreen(state: s, game: DiogenGame.tentPairs),
+    linesweeperPairRoute: (s) => LinesweeperPairScreen(state: s),
+    linesweeperRoute: (s) => LinesweeperScreen(state: s),
+    mineFieldRoute: (s) => MineFieldScreen(state: s),
     '/games/colored-mines': (s) => DiogenScreen(state: s, game: DiogenGame.coloredMines),
     '/games/tower-product': (s) => DiogenScreen(state: s, game: DiogenGame.towerProduct),
     '/games/strip-magnets': (s) => DiogenScreen(state: s, game: DiogenGame.stripMagnets),
@@ -413,6 +468,8 @@ class HybridApp extends StatefulWidget {
         LetterGridScreen(state: s, mode: LetterGridMode.linked),
     '/games/anagrams?mode=honeycomb': (s) =>
         LetterGridScreen(state: s, mode: LetterGridMode.honeycomb),
+    hexaWordsRoute: (s) =>
+        LetterGridScreen(state: s, mode: LetterGridMode.hexa),
     '/games/anagrams?mode=links': (s) => WordLinksScreen(state: s),
     '/games/anagrams?mode=classic': (s) => AnagramsScreen(state: s),
     '/games/anagrams?mode=all': (s) => AllWordsScreen(state: s),
@@ -446,6 +503,8 @@ class HybridApp extends StatefulWidget {
     matchstickRomanRoute: (s) => MatchstickMathScreen(state: s, roman: true),
     '/games/mobile-balance': (s) => MobileBalanceScreen(state: s),
     '/games/number-triplets': (s) => NumberTripletsScreen(state: s),
+    arithmeticSquareGame.route: (s) =>
+        DiogenScreen.logic(state: s, game: arithmeticSquareGame),
     '/games/math-slider': (s) => MathSliderScreen(state: s),
     '/games/object-tracker': (s) => ObjectTrackerScreen(state: s),
     '/games/quick-count': (s) => QuickCountScreen(state: s),
@@ -464,6 +523,14 @@ class HybridApp extends StatefulWidget {
     ...runnerRoutes,
     ...diogenModalRoutes,
     '/games/find-differences': (s) => FindDifferencesScreen(state: s),
+    dominoHitoriRoute: (s) => DominoHitoriScreen(state: s),
+    dominoSquareRoute: (s) => DominoPlacementScreen(state: s),
+    dominoConstructionRoute: (s) => DominoPlacementScreen(state: s, construction: true),
+    fishShipsRoute: (s) => FishShipsScreen(state: s),
+    pyramidClimbersRoute: (s) => PyramidClimbersScreen(state: s),
+    pointingCrowdRoute: (s) => PointingCrowdScreen(state: s),
+    openPairsRoute: (s) => OpenPairsScreen(state: s),
+    rectangleCountRoute: (s) => RectangleCountScreen(state: s),
     '/games/visual-search': (s) => VisualSearchScreen(state: s),
     '/games/stroop': (s) => StroopScreen(state: s),
     '/games/flanker': (s) => FlankerScreen(state: s),
@@ -506,6 +573,9 @@ class HybridApp extends StatefulWidget {
       ),
       regular: (_) => SudokuScreen(state: s, mode: SideMode.unequal),
     ),
+    for (final mode in sudokuVariantModes)
+      sudokuVariantRoute(mode): (s) =>
+          SudokuScreen(state: s, mode: mode, showLevelSetup: true),
     // «Судоку для малышей» (4×4, звери) — только нативно: доски строит junior.dart.
     '/games/sudoku?mode=junior-size': (s) => SoftEntryRoute(
       state: s,
@@ -552,6 +622,15 @@ class HybridApp extends StatefulWidget {
     '/games/cats': (s) => CatsScreen(state: s, showLevelSetup: true),
     // Развилки раздела — на ОБЩЕМ экране каркаса: карточки уже лежат в
     // `assets/hubs.json`, вторая копия начала бы отставать молча.
+    '/games/sudoku-linked': (s) => ChampionshipSudokuScreen(
+      state: s, variant: ChampionshipVariant.linked,
+    ),
+    '/games/sudoku-hex-flower': (s) => ChampionshipSudokuScreen(
+      state: s, variant: ChampionshipVariant.flower,
+    ),
+    '/games/sudoku-parity-polyomino': (s) => ChampionshipSudokuScreen(
+      state: s, variant: ChampionshipVariant.polyomino,
+    ),
     '/games/sudoku-hub': (s) => HubScreen(
       state: s,
       hubRoute: '/games/sudoku-hub',
@@ -595,7 +674,7 @@ class HybridApp extends StatefulWidget {
                 nameKey: 'diogenStripe', descKey: 'diogenStripeRule', type: null),
           ],
         ),
-        rectangleModes,
+        ...sudokuModeGroups,
         const HubModeGroup(
           'puzzlesTents', ['/games/puzzles?mode=Tents', '/games/tent-pairs'],
           nativeHomes: true,
@@ -690,6 +769,8 @@ class HybridApp extends StatefulWidget {
     sectionSnakeRoute: (s) =>
         LoopEditorScreen(state: s, mode: LoopEditorMode.sections),
     cityWallRoute: (s) => LoopEditorScreen(state: s, mode: LoopEditorMode.city),
+    for (final mode in worldModes)
+      mode.route: (s) => WorldLoopScreen(state: s, rule: mode),
     robotLoopRoute: (s) =>
         LoopEditorScreen(state: s, mode: LoopEditorMode.robots),
     cubeNumberLoopRoute: (s) =>
@@ -787,6 +868,15 @@ class HybridApp extends StatefulWidget {
     '/games/hanoi': (s) => HanoiScreen(state: s),
     '/games/card-layout': (s) => CardLayoutScreen(state: s),
     '/games/pentomino': (s) => PentominoScreen(state: s),
+    pentoPaintRoute: (s) => PentoPaintScreen(state: s),
+    for (final mode in PlanetMode.values)
+      mode.route: (s) => PlanetRingsScreen(state: s, mode: mode),
+    garlandRoute: (s) => GarlandScreen(state: s),
+    pentonuriRoute: (s) => PentoPaintScreen(state: s, romanis: true),
+    for (final mode in StatueParkMode.values)
+      mode.route: (s) => StatueParkScreen(state: s, mode: mode),
+    for (final mode in PlacementVariant.values)
+      mode.route: (s) => PentominoScreen(state: s, variant: mode),
     '/games/tower-london': (s) => TowerLondonScreen(state: s),
     // MindLab (решение Дениса 30.09.2026): только нативные, веб-двойника у них нет.
     '/games/animal-queue': (s) => AnimalQueueScreen(state: s),
@@ -808,6 +898,17 @@ class HybridApp extends StatefulWidget {
     for (final opponent in SeaDuelOpponent.values)
       opponent.route: (s) => SeaDuelScreen(state: s, opponent: opponent),
     '/games/logical-fleet': (s) => LogicalFleetScreen(state: s),
+    quadFleetRoute: (s) => QuadFleetScreen(state: s),
+    fleetRetrogradeRoute: (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.retrograde),
+    fleetShapesRoute: (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.shapes),
+    '/games/logical-fleet?mode=lighthouse': (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.lighthouse),
+    fleetGarlandRoute: (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.garland),
+    '/games/logical-fleet?mode=minesweeper': (s) =>
+        LogicalFleetScreen(state: s, initialMode: FleetMode.minesweeper),
     // Второй режим «Найди признак» — «Кого не хватает» (MindLab Missing, задача 664b414a).
     '/games/monster-traits?mode=missing': (s) => MonsterMissingScreen(state: s),
     '/games/roll-and-bank': (s) => RollAndBankScreen(state: s),
@@ -896,6 +997,19 @@ class HybridApp extends StatefulWidget {
          * ступеней; см. `test/puzzles_all_modes_open_test.dart`).
          */
     ...puzzleRoutes(),
+    for (final mode in WordSearchMode.values)
+      mode.route: (s) => WordSearchScreen(state: s, mode: mode),
+    commonLettersRoute: (s) => CommonLettersScreen(state: s),
+    letterWeightsRoute: (s) => LetterWeightsScreen(state: s),
+    alphabetLinkRoute: (s) => AlphabetLinkScreen(state: s),
+    vowelPairsRoute: (s) => VowelPairsScreen(state: s),
+    kropkiWordPairRoute: (s) => KropkiWordPairScreen(state: s),
+    for (final mode in WordFillMode.values)
+      mode.route: (s) => WordFillScreen(state: s, mode: mode),
+    for (final mode in WordCrosswordMode.values)
+      mode.route: (s) => WordCrosswordScreen(state: s, mode: mode),
+    for (final mode in LetterWalkMode.values)
+      mode.route: (s) => LetterWalkScreen(state: s, mode: mode),
     '/games/word-pairs': (s) => WordPairsScreen(state: s),
     // «Языки»: словарь SRS — узнавание, припоминание, печать и два языка сразу.
     // Настройки шага языковой зарядки (`targetLang`, `bilingual`, `lang2`,
@@ -949,10 +1063,13 @@ class HybridApp extends StatefulWidget {
         accent: Color(0xFF8B5CF6),
       ),
       isNative: native.containsKey,
-      additionalCards: [wordConnectionsCard(s.uiLanguage)],
+      additionalCards: wordsHubCards(s.uiLanguage),
       modeGroups: [
         anagramHubGroup(s.activeProfile, language: s.uiLanguage),
         semanticSortHubGroup(s.uiLanguage),
+        ?wordSearchHubGroup(s.uiLanguage),
+        ?letterWalkGroup(s.uiLanguage),
+        ?wordCrosswordGroup(s.uiLanguage),
       ],
     ),
     '/games/languages-hub': (s) => HubScreen(

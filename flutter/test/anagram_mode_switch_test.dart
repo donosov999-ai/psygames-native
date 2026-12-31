@@ -270,15 +270,24 @@ void main() {
         HybridApp.native[route]!(state) as HubScreen,
       tester.widget<HubScreen>(find.byType(HubScreen)),
     ];
+    await tester.pumpWidget(
+      MaterialApp(home: HybridApp.native['/games/sorting-hub']!(state)),
+    );
+    hubs.add(tester.widget<HubScreen>(find.byType(HubScreen)));
     bool listedInAssets(String route) => {
       route,
       route.replaceAll(' ', '%20'),
       route.replaceAll('%20', ' '),
     }.any((v) => assets.contains(jsonEncode(v)) || assets.contains(v));
     final reachableHubExtras = {
+      // Карточки, которые хаб добавляет сам: словесные режимы зависят от языка игрока.
+      for (final hub in hubs)
+        for (final card in hub.additionalCards) card.route,
       for (final hub in hubs)
         for (final group in hub.modeGroups)
-          if (group.routes.any(listedInAssets))
+          // Семья целиком из добавленных режимов входит в хаб своей карточкой (`hub_screen.dart`).
+          if (group.routes.any(listedInAssets) ||
+              group.routes.length == group.extras.length)
             for (final extra in group.extras) extra.route,
     };
     // Входы зарядки (`warmupEntries.ts`): серия блоков шлёт `/games/schulte?auto=1&series=1`, и разбор

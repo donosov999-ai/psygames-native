@@ -1,0 +1,10 @@
+4x4|AADBAADBCAABCCCB|||shd:0:1: shd:2:1: shd:3:1: shd:8:1:||0|44ea6
+4x4|BBAABBCADBCADCCA|||shd:0:0: shd:2:2: shd:6:0: shd:8:0:||0|3iwdn
+4x4|DDDDBBBBCAABCAAB|||shd:0:2: shd:4:0: shd:9:0:||0|9qch6
+5x4|AABBBAABBBCCDDDCCCCD|||shd:0:0: shd:10:1: shd:12:1:||0|kbcwbx
+5x5|BBBDDEEBCCEEBCCAEECFAAAAF|||shd:0:2: shd:3:0: shd:8:0: shd:15:1: shd:19:0:||0|c5of4gbi
+5x5|AACCCAACCEADDDEFDBEEFBBBB|||shd:0:0: shd:2:2: shd:9:0: shd:11:0: shd:15:0:||0|c8rsyr2v
+6x5|DBBBCCDBEBCCABEECFAAEEFFAAAEFF|||shd:1:2: shd:4:2: shd:12:0: shd:17:0:||0|5i2n5vbuix
+6x5|FEBBBDFEBBDDEEEEAACCEAAGCCCAGG|||shd:0:1: shd:1:1: shd:5:0: shd:16:0: shd:18:0: shd:23:1:||0|2k4czryegi
+6x6|BBBBDDFFFFDDCCFFDDCCCFAAGGHAAEGGHAAE|||shd:6:2: shd:22:1: shd:24:0: shd:26:1: shd:29:1:||0|3sjeozxp51n7
+6x6|BBCCCABCCCCABEEAAAGGEHDDFFEHDDFFFFDD|||shd:2:0: shd:5:2: shd:13:1: shd:18:1: shd:24:1:||0|7dn8beok0ppm

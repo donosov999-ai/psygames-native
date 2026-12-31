@@ -121,7 +121,7 @@ class GameModeList extends StatelessWidget {
                             ),
                           ),
                   ),
-                  title: Text(mode.name),
+                  title: _WholeWords(mode.name),
                   subtitle: switch ((mode.level, details[mode.route])) {
                     (null, null || '') => null,
                     (final level, final detail) => Column(
@@ -170,6 +170,49 @@ class GameModeList extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Название режима не рвётся посреди слова: если самое длинное слово шире
+/// строки, сначала уходит разрядка, потом буквы уменьшаются ровно настолько,
+/// чтобы слово вошло целиком.
+class _WholeWords extends StatelessWidget {
+  const _WholeWords(this.text);
+  final String text;
+
+  double _widest(TextStyle style, TextDirection way, TextScaler scaler) {
+    var wide = 0.0;
+    for (final word in text.split(RegExp(r'\s+'))) {
+      final line = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: way,
+        textScaler: scaler,
+      )..layout();
+      wide = math.max(wide, line.width);
+      line.dispose();
+    }
+    return wide;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final style = DefaultTextStyle.of(context).style;
+      final way = Directionality.of(context);
+      final scaler = MediaQuery.textScalerOf(context);
+      if (_widest(style, way, scaler) <= box.maxWidth) return Text(text);
+      final tight = style.copyWith(letterSpacing: 0);
+      final size = style.fontSize ?? 16;
+      final wide = _widest(tight, way, scaler);
+      return Text(
+        text,
+        style: tight.copyWith(
+          fontSize: wide <= box.maxWidth
+              ? size
+              : math.max(size * .55, size * box.maxWidth / wide - .2),
+        ),
+      );
+    },
+  );
 }
 
 /// One selection page for grouped hub entries. Pressing Play returns the
@@ -377,9 +420,8 @@ class _HubModePickerState extends State<HubModePicker> {
                     Text(
                       option.name,
                       key: const Key('hub-mode-active-label'),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
                     if (data != null)

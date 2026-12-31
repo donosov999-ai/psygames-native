@@ -161,7 +161,7 @@ void main() {
           modeGroups: switch (hub) {
             '/games/spatial-hub' => spatialModeGroups,
             '/games/counting-hub' => countingTrailModeGroups,
-            '/games/sudoku-hub' => const [rectangleModes],
+            '/games/sudoku-hub' => sudokuModeGroups,
             '/games/words-hub' => [
               anagramHubGroup(state.activeProfile, language: state.language),
               semanticSortHubGroup(state.language),

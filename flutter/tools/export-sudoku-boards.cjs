@@ -71,7 +71,7 @@ const ts = require(path.join(root, 'frontend/node_modules/typescript'));
 const meow9 = require('./meow9-ladder.cjs');
 
 // ── Флаги ───────────────────────────────────────────────────────────────────────────
-const KNOWN = new Set(['levels', 'per-level', 'per-step', 'per-road', 'seed', 'modes', 'dry', 'no-boards', 'no-roads', 'no-modes', 'no-rules', 'extend-modes']);
+const KNOWN = new Set(['levels', 'per-level', 'per-step', 'per-road', 'seed', 'modes', 'dry', 'no-boards', 'no-roads', 'no-modes', 'no-rules', 'extend-modes', 'variant-modes', 'seconds', 'out']);
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(a);
@@ -81,7 +81,7 @@ for (const a of process.argv.slice(2)) {
 const PER_LEVEL = Number(args['per-level'] ?? 12);
 const PER_STEP = Number(args['per-step'] ?? 6);
 const BASE_SEED = Number(args.seed ?? 1);
-const DRY = Boolean(args.dry);
+const DRY = Boolean(args.dry || args['variant-modes']);
 const ATTEMPTS = 6;
 
 // ── Ядро на TS — в ОДНОЙ песочнице: у всех модулей общий Math, значит и сеяный random ──
@@ -102,7 +102,9 @@ const ctx = vm.createContext({ console, __rng: rng });
 vm.runInContext('Math.random = __rng;', ctx);
 
 // Подписи вариантов ядро берёт из словаря (React-контекст) — выгрузке они не нужны.
-const STUBS = { [path.join(src, 'contexts/LanguageContext')]: { translateFor: (_lang, key) => key } };
+const STUBS = { [path.join(src, 'contexts/LanguageContext')]: { translateFor: (_lang, key) => key },
+  // Кэш уровней держит хранилище телефона; выгрузке нужны только чистые функции дорог.
+  [path.join(src, 'services/levelCache')]: {} };
 
 const seen = new Map();
 function resolve(from, dep) {
@@ -329,6 +331,80 @@ const histogram = (xs) => {
   for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
   return [...m].sort((a, b) => (a[0] ?? -1) - (b[0] ?? -1)).map(([k, v]) => `${k ?? '—'}×${v}`).join(' ');
 };
+
+// ── 2б. Режимы-варианты: доски сложнее лестницы ───────────────────────────────────────
+/*
+ * Каждый вариант лестницы открывается и отдельным режимом (`/games/sudoku?mode=thermo`).
+ * Первые уровни режима — те же ступени лестницы, дальше шесть уровней сложнее. Сложность —
+ * ступень техник, а при равной ступени цена вывода (`Grade.cost`): заготавливаем много досок,
+ * проверяем каждую и берём самые дорогие по возрастанию. Перебор не допускается: доска обязана
+ * браться логикой.
+ *   node flutter/tools/export-sudoku-boards.cjs --variant-modes=thermo --seconds=120 --out=/путь
+ */
+if (args['variant-modes']) {
+  const HARD_LEVELS = 6, HARD_PER_LEVEL = 4;
+  const gradeAny = (P, g, variant, N, BR, BC) => variant === 'schrodinger' ? grade.gradeSchrodinger(P)
+    : variant === 'doublers' || variant === 'negators' ? grade.gradeModifiers(P, g.cages, variant)
+    : g.chaos ? grade.gradeChaos(P, g.chaos, N, BR, BC)
+    : g.fog ? grade.gradeFog(P, g.fog, { N, BR, BC, variant: 'none' })
+    : grade.gradePuzzle(P, { N, BR, BC, variant, ...g });
+  const parse = (p, N) => {
+    const xs = p.includes(',') ? p.split(',').map(Number) : [...p].map(Number);
+    return Array.from({ length: N }, (_, r) => xs.slice(r * N, r * N + N));
+  };
+  // «XV» и аргайл копание логикой бросает на полпути (замер 30.12.2026: 50 цифр на доске, ступень 1),
+  // поэтому у них цифры снимаем по одной с готового решения, пока доска берётся логикой.
+  const DIG_FROM_FULL = new Set(['xv', 'argyle']);
+  const digFromFull = (gen, c, variant) => {
+    const P = gen.solution.map((row) => row.slice());
+    const order = Array.from({ length: c.N * c.N }, (_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    let last = null;
+    for (const i of order) {
+      const y = Math.floor(i / c.N), x = i % c.N, was = P[y][x];
+      P[y][x] = 0;
+      const g = gradeAny(P, gen, variant, c.N, c.BR, c.BC);
+      if (g.solved && g.tier <= 7 && grade.solvedSameBoard(g, gen.solution)) last = g; else P[y][x] = was;
+    }
+    return { gen: { ...gen, puzzle: P }, grade: last };
+  };
+  const mid = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  for (const variant of String(args['variant-modes']).split(',')) {
+    const own = ladder.filter((row) => row.variant === variant);
+    if (!own.length) throw Error(`--variant-modes: варианта «${variant}» нет в лестнице`);
+    const now = readOld('sudoku-variant-boards.json').boards.filter((b) => b.variant === variant)
+      .map((b) => gradeAny(parse(b.puzzle, b.n), b.geometry, variant, b.n, b.br, b.bc));
+    const top = own[own.length - 1], c = core.levelConfig(top.level);
+    const taken = new Set(), pool = [], bad = new Map();
+    const until = Date.now() + Number(args.seconds ?? 120) * 1000;
+    for (let i = 0; Date.now() < until; i++) {
+      rngState = seedFor(BASE_SEED, 'variant-mode', variant, i);
+      const r = grade.generateLogical(top.level, c.blanks, c.N, c.BR, c.BC, variant,
+        { budgetMs: 1500, tier: { min: 7, max: 7 }, digCap: 72 });
+      if (DIG_FROM_FULL.has(variant)) Object.assign(r, digFromFull(r.gen, c, variant));
+      let why = r.grade.solved && r.grade.tier <= 7 ? null : 'не берётся логикой';
+      const key = toStr(r.gen.puzzle);
+      if (!why && taken.has(key)) why = 'повтор';
+      if (!why) why = defect(r.gen, c.N, c.BR, c.BC, variant, r.grade.tier);
+      if (why) { bad.set(why, (bad.get(why) ?? 0) + 1); continue; }
+      taken.add(key);
+      const geometry = {};
+      for (const f of GEOMETRY_FIELDS) if (r.gen[f] != null) geometry[f] = r.gen[f];
+      pool.push({ variant, n: c.N, br: c.BR, bc: c.BC, puzzle: key, solution: toStr(r.gen.solution),
+        tier: r.grade.tier, cost: r.grade.cost, geometry });
+    }
+    const need = HARD_LEVELS * HARD_PER_LEVEL;
+    pool.sort((a, b) => a.tier - b.tier || a.cost - b.cost);
+    const hard = pool.slice(-need).map((b, i) => ({ step: own.length + 1 + Math.floor(i / HARD_PER_LEVEL), ...b }));
+    const steps = [...new Set(hard.map((b) => b.step))].map((s) => hard.filter((b) => b.step === s));
+    console.log(`${variant.padEnd(13)} было ${own.length} ур., ступень ${mid(now.map((g) => g.tier))} цена ${mid(now.map((g) => g.cost))}`
+      + ` (макс ${Math.max(...now.map((g) => g.cost))}); набрано ${pool.length}; новые: `
+      + steps.map((bs) => `${mid(bs.map((b) => b.tier))}/${mid(bs.map((b) => b.cost))}`).join(' ')
+      + `  брак ${JSON.stringify(Object.fromEntries(bad))}`);
+    fs.writeFileSync(path.join(String(args.out), `${variant}.json`), JSON.stringify(hard));
+  }
+  process.exit(0);
+}
 
 // ── 3. Доски вариантных ступеней ──────────────────────────────────────────────────────
 function parseLevels(spec) {
