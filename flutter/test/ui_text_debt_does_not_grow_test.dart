@@ -163,6 +163,30 @@ void main() {
   });
 }
 
+/// Банки словесных игр: слова и поля загадок на языке самого банка, а не подписи.
+/// Исключение проверяется: в файле могут быть только заглавные буквы, точка, `#` и `*`.
+/// Любая настоящая подпись в нём снова попадёт в счёт.
+const _wordBanks = {
+  'games/anagrams/letter_grids/hexa_bank.dart',
+  'games/common_letters/model.dart',
+  'games/double_crossword/bank.dart',
+  'games/jump_crossword/bank.dart',
+  'games/kropki_word_pair/bank.dart',
+  'games/letter_walk/model.dart',
+  'games/letter_walk/tangled.dart',
+  'games/letter_weights/model.dart',
+  'games/vowel_pairs/bank.dart',
+  'games/word_crossword/bank.dart',
+  'games/word_crossword/fragment_crossword.dart',
+  'games/word_crossword/kropki_bank.dart',
+  'games/word_crossword/x_crossword.dart',
+  'games/word_labyrinth/bank.dart',
+  'games/word_search/restore_word_search.dart',
+  'games/word_search/skip_word_search.dart',
+  'games/word_snakes/bank.dart',
+};
+final _bankWord = RegExp(r"'[А-ЯЁ.#* ]+'");
+
 final _uiLiteral = RegExp(r"'[^'\n]*[А-Яа-яЁё][^'\n]*'");
 // Match only a simple Key constructor or a helper used as the named key, never
 // a call containing another expression such as Text(...) or a following widget.
@@ -228,10 +252,13 @@ Map<String, int> _scan(Directory root) {
   final issueNote = RegExp(r"issues\.add\(\s*'[^'\n]*[А-Яа-яЁё][^'\n]*'");
   for (final f in root.listSync(recursive: true).whereType<File>()) {
     if (!f.path.endsWith('.dart')) continue;
-    final src = f.readAsStringSync()
+    var src = f.readAsStringSync()
         .replaceAll(blockComment, '')
         .replaceAll(lineComment, '')
         .replaceAll(_widgetKeyExpression, '');
+    if (_wordBanks.contains(f.path.replaceFirst('lib/', ''))) {
+      src = src.replaceAll(_bankWord, '');
+    }
     final n = _uiLiteral.allMatches(src).length -
         mapKey.allMatches(src).length -
         devMessage.allMatches(src).fold<int>(0, (a, m) => a + _uiLiteral.allMatches(m[0]!).length) -

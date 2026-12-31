@@ -324,7 +324,7 @@ class _VowelPairsState extends State<VowelPairsScreen> {
                       ),
                     if (selected != null)
                       IconButton(
-                        tooltip: L.t('btn_undo'),
+                        tooltip: L.t('a11yErase'),
                         icon: const Icon(Icons.backspace_outlined),
                         onPressed: playable ? () => _change(null) : null,
                       ),
