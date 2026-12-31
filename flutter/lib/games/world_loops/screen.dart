@@ -797,6 +797,11 @@ const worldLoopKeys = <String>[
   'worldCellLessonDone',
 ];
 
+/// Общий экран пишет слева направо, и у арабской фразы точка уезжала вправо.
+/// Знаки U+2067 и U+2069 держат направление внутри самой фразы.
+String worldSay(String key) =>
+    L.ui == 'ar' ? '\u2067${L.t(key)}\u2069' : L.t(key);
+
 NativeSpatialLesson worldLoopLesson(WorldMode rule) {
   final board = worldLessonBoard(rule);
   final steps = rule.steps(board);
@@ -857,10 +862,10 @@ NativeSpatialLesson worldLoopLesson(WorldMode rule) {
       ('worldMixRingStep', steps.length * 2 ~/ 3),
   ]..sort((a, z) => a.$2.compareTo(z.$2));
   return NativeSpatialLesson([
-    frame(L.t(rule.ruleKey), 0),
-    for (final (key, done) in middle) frame(L.t(key), done),
+    frame(worldSay(rule.ruleKey), 0),
+    for (final (key, done) in middle) frame(worldSay(key), done),
     frame(
-      L.t(line ? 'worldLoopLessonDone' : 'worldCellLessonDone'),
+      worldSay(line ? 'worldLoopLessonDone' : 'worldCellLessonDone'),
       steps.length,
       won: true,
     ),
@@ -1022,8 +1027,11 @@ class _LoopStage extends StatelessWidget {
         child,
         if (bank != null) ...[const SizedBox(height: 8), bank],
         if (note != null) const SizedBox(height: 8),
-        if (_traitor(rule))
-          ?note
+        if (_traitor(rule) && note != null)
+          Directionality(
+            textDirection: L.ui == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+            child: note,
+          )
         else if (note != null)
           FittedBox(fit: BoxFit.scaleDown, child: note),
       ],
@@ -1366,7 +1374,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
   Widget build(BuildContext context) => SpatialCourse(
     ladder: _ladder,
     ready: _index != null,
-    rule: L.t(_rule.ruleKey),
+    rule: worldSay(_rule.ruleKey),
     prepare: (level) => _start(level - 1),
     nativeLesson: () => worldLoopLesson(_rule),
     route: _rule.route,
@@ -1476,7 +1484,7 @@ class WorldLoopScreenState extends State<WorldLoopScreen> {
                       ? ''
                       : _wrong
                       ? L.t('spatialCutCheckFailed')
-                      : L.t(_rule.cueKey),
+                      : worldSay(_rule.cueKey),
                   key: const ValueKey('world-loop-cue'),
                   textAlign: TextAlign.center,
                   maxLines: 2,
