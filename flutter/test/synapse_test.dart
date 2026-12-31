@@ -78,6 +78,24 @@ void main() {
     expect(s.get(SynapseFeed.memoryKey('nzt48')), isNotNull, reason: 'память ядра — по профилю');
   });
 
+  test('🔴 первая партия: игра названа именем, а не служебным словом', () async {
+    for (final (id, name) in [
+      ('world_compass', L.t('worldRegionCompass')),
+      ('world_tapa', L.t('worldLogicTapa')),
+      ('rolling_maze', L.t('diogenRollingMaze')),
+      ('spatial_hidden_snake', null),
+    ]) {
+      final s = await stateWith({});
+      SynapseFeed.state = s;
+      await LevelLadder(gameId: id, store: MemoryLevelStore()).win(score: 1, timeSeconds: 30);
+      await SynapseFeed.settled;
+      final said = SynapseFeed.linesFor(s).join(' ');
+      expect(said, isNotEmpty, reason: id);
+      expect(said, isNot(contains(id)), reason: said);
+      if (name != null) expect(said, contains(name), reason: id);
+    }
+  });
+
   test('🔴 тишина: урок, выключенный питомец, партия без исхода', () async {
     final lesson = await stateWith({});
     LessonUsed.mark();

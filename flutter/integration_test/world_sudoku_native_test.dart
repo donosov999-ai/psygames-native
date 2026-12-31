@@ -12,23 +12,45 @@ import 'package:psygames_flutter/games/world_loops/mix.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/screen.dart';
 import 'package:psygames_flutter/games/world_loops/trails.dart';
-import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/world_wrong.dart';
 
-/// «Судоку и логика» на настоящем устройстве: касание, отмена, возврат к
-/// партии, ошибка, победа и экран итога у каждого режима шести семей.
+/// «Судоку и логика» и «Пространство» на настоящем устройстве: касание, отмена,
+/// возврат к партии, ошибка, победа и экран итога у каждого режима.
+///
+/// `--dart-define=WORLD_LOOK=classic|aurora` — вид, `WORLD_SIZE=312x730` —
+/// размер окна (по умолчанию весь экран), `WORLD_HUB=spatial|sudoku` — раздел.
+const _look = String.fromEnvironment('WORLD_LOOK', defaultValue: 'aurora');
+const _size = String.fromEnvironment('WORLD_SIZE');
+const _hub = String.fromEnvironment('WORLD_HUB');
+
 /// Кнопка служебного ряда: под «Авророй» вместо значка стоит картинка.
 Finder _service(IconData icon) =>
     find.byWidgetPredicate((w) => w is AuxAction && w.icon == icon);
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   late SharedState state;
+
+  Widget app(WorldMode mode) => MaterialApp(
+    theme: appShellTheme(
+      state,
+      brightness: Brightness.light,
+      templateOverride: parseUiTemplate('${_look}_v1'),
+    ),
+    home: AuroraGameScope(
+      route: mode.route,
+      child: HybridApp.native[mode.route]!(state),
+    ),
+  );
 
   Future<WorldLoopScreenState> open(
     WidgetTester t,
@@ -40,7 +62,7 @@ void main() {
     });
     await L.load('ru');
     state = await SharedState.open();
-    await t.pumpWidget(MaterialApp(home: HybridApp.native[mode.route]!(state)));
+    await t.pumpWidget(app(mode));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('game-start')));
     await t.pumpAndSettle();
@@ -169,18 +191,40 @@ void main() {
   }
 
   for (final mode in <WorldMode>{
-    ...worldSudokuFamily,
-    ...worldFieldFamily,
-    ...worldShadeFamily,
-    ...worldDigitFamily,
-    ...worldRegionLogicFamily,
-    ...worldLineLogicFamily,
-    ...worldRectangleFamily,
+    if (_hub != 'spatial') ...{
+      ...worldSudokuFamily,
+      ...worldFieldFamily,
+      ...worldShadeFamily,
+      ...worldDigitFamily,
+      ...worldRegionLogicFamily,
+      ...worldLineLogicFamily,
+      ...worldRectangleFamily,
+    },
+    if (_hub != 'sudoku') ...{
+      ...worldLoopFamily,
+      ...worldCutFamily,
+      ...worldLineFamily,
+      ...worldNumberFamily,
+    },
   }) {
     testWidgets('${mode.ww} ${mode.slug}: ход, отмена, сохранение и победа', (
       t,
     ) async {
+      if (_size.split('x') case [final wide, final tall]) {
+        await binding.setSurfaceSize(
+          Size(double.parse(wide), double.parse(tall)),
+        );
+        addTearDown(() => binding.setSurfaceSize(null));
+      }
       var s = await open(t, mode);
+      expect(
+        Theme.of(t.element(find.byType(WorldLoopScreen)))
+                .extension<UiTemplateTheme>()
+                ?.template
+                .id ??
+            UiTemplate.classic.id,
+        '${_look}_v1',
+      );
       final field = t.getRect(find.byKey(const ValueKey('world-loop-touch')));
       expect(field.left, greaterThanOrEqualTo(0));
       final screen = t.getSize(find.byType(MaterialApp));
@@ -201,9 +245,7 @@ void main() {
       await firstMove(t, mode, s);
       final saved = s.play;
       await t.pumpWidget(const SizedBox.shrink());
-      await t.pumpWidget(
-        MaterialApp(home: HybridApp.native[mode.route]!(state)),
-      );
+      await t.pumpWidget(app(mode));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('game-start')));
       await t.pumpAndSettle();

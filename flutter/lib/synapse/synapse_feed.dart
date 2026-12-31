@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:synapse_advisor/synapse_advisor.dart';
 
+import '../games/world_loops/catalogue.dart';
 import '../shell/catalog.dart';
 import '../shell/game_pet.dart' show GamePet;
 import '../shell/l10n.dart';
@@ -119,7 +120,19 @@ class SynapseFeed {
       if (g.id != null && norm(g.id!) == norm(fact.gameId)) entry = g;
     }
     final allowed = Profiles.current.byId(profile)?.games;
-    final game = GameInfo(id: fact.gameId, name: entry == null ? fact.gameId : L.t(entry.nameKey), category: entry?.category ?? '');
+    // Игры за развилкой в `games` нет: её имя — у карточки с тем же адресом, у
+    // чемпионатных режимов — в их каталоге.
+    final card = entry ??
+        catalog.entries
+            .where((e) => norm(e.route.replaceFirst('/games/', '')) == norm(fact.gameId))
+            .firstOrNull;
+    final nameKey = card?.nameKey ??
+        worldModes.where((m) => m.gameId == fact.gameId).firstOrNull?.titleKey;
+    final game = GameInfo(
+      id: fact.gameId,
+      name: nameKey == null ? fact.gameId : L.t(nameKey),
+      category: card?.category ?? '',
+    );
     final offer = [
       for (final g in catalog.games)
         if (g.id != null && !g.hub && !g.hidden && (allowed == null || allowed.contains(g.id)))
@@ -130,7 +143,10 @@ class SynapseFeed {
         if (x['profile_id'] == profile) ?factOf(x, rules),
     ];
     final memory = AdvisorMemory.fromJson(s.get(memoryKey(profile)));
-    final lines = Advisor(locale: L.locale, praiseFinished: true).react(fact, history, game: game, catalog: offer, memory: memory, now: at);
+    final lines = Advisor(locale: L.locale, praiseFinished: true).react(fact, history, game: game, catalog: offer, memory: memory, now: at)
+        // Имени нет — фраза с ним не звучит: служебное «spatial_net» человеку не говорят.
+        .where((l) => nameKey != null || !l.text.contains(fact.gameId))
+        .toList();
     await s.set(memoryKey(profile), memory.toJson());
     if (lines.isEmpty) {
       await s.remove(linesKey(profile));
