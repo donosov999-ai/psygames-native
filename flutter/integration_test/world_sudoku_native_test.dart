@@ -266,8 +266,9 @@ void main() {
         await t.tap(_service(Icons.lightbulb_outline));
         await t.pump(const Duration(milliseconds: 20));
       }
-      await t.pumpAndSettle();
+      // До ожидания: после победы игра сама уходит на следующий уровень.
       expect(s.won, isTrue);
+      await t.pumpAndSettle();
       expect(unlocked(mode), '2');
       expect(t.takeException(), isNull);
       expect(
