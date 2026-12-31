@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/game_hud.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -108,4 +109,75 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  // Дефект 31.12.2026: у счётчика без образца ширины было место на три цифры,
+  // и вместо «0/12» игрок видел «0…».
+  for (final value in ['0/12', '3/15', '0/60', '0 / 4', '120 / 500', '12500']) {
+    testWidgets('число «$value» в значке видно целиком', (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: GameHud(
+                aurora: true,
+                items: [
+                  HudItem(label: L.t('level'), value: '1', icon: Icons.flag),
+                  HudItem(
+                    key: const Key('chip'),
+                    label: 'счёт',
+                    value: value,
+                    icon: Icons.style,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final text = find.text(value);
+      expect(
+        t.renderObject<RenderParagraph>(text).didExceedMaxLines,
+        isFalse,
+      );
+      final chip = t.getRect(find.byKey(const Key('chip')));
+      final shown = t.getRect(text);
+      expect(shown.left, greaterThanOrEqualTo(chip.left));
+      expect(shown.right, lessThanOrEqualTo(chip.right));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('счёт в значке крупный и не двигает соседей', (t) async {
+    Future<Rect> chip(String value) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: GameHud(
+                aurora: true,
+                items: [
+                  HudItem(label: L.t('level'), value: '1', icon: Icons.flag),
+                  HudItem(
+                    key: const Key('chip'),
+                    label: 'счёт',
+                    value: value,
+                    icon: Icons.style,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      // Полный размер шрифта: образец ширины вместил счёт, сжимать не пришлось.
+      expect(
+        t.getSize(find.text(value)).width,
+        moreOrLessEquals(t.getRect(find.text(value)).width, epsilon: .5),
+      );
+      return t.getRect(find.byKey(const Key('chip')));
+    }
+
+    final before = await chip('9/12');
+    expect(await chip('10/12'), before);
+  });
 }

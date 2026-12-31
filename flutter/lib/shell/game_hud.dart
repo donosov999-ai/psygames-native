@@ -110,8 +110,22 @@ class _GameHudState extends State<GameHud> {
     if (item.label == L.t('mode') || item.label == L.t('puzzleHudBoard')) {
       return 'MMMMMMMM';
     }
+    // «Сделано/всего»: место под «0/12» считается по «всего», оно за раунд не
+    // меняется. Раньше счёт получал три цифры, и игрок видел «0…».
+    if (_ratio.firstMatch(item.value) case final match?) {
+      final side = '8' * match[2]!.length;
+      if (side.length > 1 || match[1]!.length > 1) {
+        return '$side${match[1]}$side';
+      }
+    }
     return '888';
   }
+
+  static final _ratio = RegExp(r'^\d+(\s*/\s*)(\d+)$');
+
+  /// Число без букв. Слово можно сократить многоточием, число нельзя: «12…»
+  /// вместо 1250 — это другое число. Не влезло — рисуется мельче.
+  static final _number = RegExp(r'^[\d\s/.,:%+−×-]+$');
 
   HudPriority _priority(HudItem item) {
     if (item.priority case final priority?) return priority;
@@ -304,13 +318,9 @@ class _GameHudState extends State<GameHud> {
                                 SizedBox(width: innerGap),
                               ],
                               Flexible(
-                                child: Text(
+                                child: _value(
                                   items[i].displayValue ?? items[i].value,
-                                  style: style,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
+                                  style,
                                 ),
                               ),
                             ],
@@ -361,6 +371,19 @@ class _GameHudState extends State<GameHud> {
         },
       ),
     );
+  }
+
+  static Widget _value(String value, TextStyle style) {
+    final number = _number.hasMatch(value);
+    final text = Text(
+      value,
+      style: style,
+      maxLines: 1,
+      softWrap: false,
+      overflow: number ? TextOverflow.visible : TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+    );
+    return number ? FittedBox(fit: BoxFit.scaleDown, child: text) : text;
   }
 
   static double _measure(
