@@ -18,6 +18,7 @@ import 'feedback_shot_upload.dart';
 
 import '../games/corsi/screen.dart';
 import '../games/puzzles/gardens.dart';
+import '../games/sudoku/hub_families.dart';
 import '../games/sudoku/rectangle_modes.dart';
 import '../games/puzzles/screen.dart';
 import '../games/diogen/game.dart';
@@ -642,12 +643,16 @@ class HybridApp extends StatefulWidget {
           if (game.parent == null) _diogenLogicCard(game),
       ],
       absorbedRoutes: const {'/games/puzzles?mode=Solo'},
+      cardOrder: [
+        for (final sections in sudokuHubSections.values)
+          sections.first.routes.first,
+      ],
       icon: Icons.apps,
       gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
       isNative: native.containsKey,
       standaloneHomes: StandaloneGameHomes.sudoku,
       modeHomes: true,
-      modeGroups: [
+      modeGroups: sudokuHubFamilies([
         HubModeGroup(
           'sudokuClassicStandalone',
           [
@@ -739,7 +744,7 @@ class HybridApp extends StatefulWidget {
         _diogenLogicFamily('puzzlesPattern', '/games/puzzles?mode=Pattern', setup: true),
         _diogenLogicFamily('diogenHoneycomb', '/games/honeycomb-differences'),
         _diogenLogicFamily('diogenAbcSecond', '/games/abc-second'),
-      ],
+      ]),
     ),
     '/games/sudoku-samurai': (s) =>
         SamuraiScreen(state: s, showLevelSetup: true),

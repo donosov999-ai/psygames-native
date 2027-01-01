@@ -23,6 +23,22 @@
     "worldLineLogicFamily": {
       "light": "assets/world_art/light/family-loops-and-paths.webp",
       "dark": "assets/world_art/dark/family-loops-and-paths.webp"
+    },
+    "sudokuHubSudoku": {
+      "light": "assets/world_art/light/family-sudoku-conditions.webp",
+      "dark": "assets/world_art/dark/family-sudoku-conditions.webp"
+    },
+    "sudokuHubShade": {
+      "light": "assets/world_art/light/family-shading-signs.webp",
+      "dark": "assets/world_art/dark/family-shading-signs.webp"
+    },
+    "sudokuHubNumbers": {
+      "light": "assets/world_art/light/family-digits-in-regions.webp",
+      "dark": "assets/world_art/dark/family-digits-in-regions.webp"
+    },
+    "sudokuHubRegions": {
+      "light": "assets/world_art/light/family-areas-and-rooms.webp",
+      "dark": "assets/world_art/dark/family-areas-and-rooms.webp"
     }
   },
   "byRoute": {

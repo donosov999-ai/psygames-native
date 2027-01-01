@@ -3,7 +3,7 @@ import '../../shell/hub_screen.dart';
 const sudokuTrailCard = HubCard(
   route: '/games/sudoku',
   icon: 'apps',
-  nameKey: 'sudoku',
+  nameKey: 'sudokuTrailTitle',
   descKey: 'levelMap',
   type: null,
   levelKey: 'sudoku',

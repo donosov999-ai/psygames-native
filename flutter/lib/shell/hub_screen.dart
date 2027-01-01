@@ -70,6 +70,7 @@ class HubScreen extends StatefulWidget {
     this.pinnedTrail,
     this.additionalCards = const [],
     this.absorbedRoutes = const {},
+    this.cardOrder = const [],
   });
 
   final SharedState state;
@@ -116,6 +117,10 @@ class HubScreen extends StatefulWidget {
   /// Игры, чьи уровни вошли в карту другой карточки раздела. Скрыты только
   /// здесь: состав тропы, зарядка и прямой адрес берут их как прежде.
   final Set<String> absorbedRoutes;
+
+  /// Постоянный порядок карточек (адрес первой игры семьи): когда их мало,
+  /// человек помнит место, и перестановка по игре только мешает.
+  final List<String> cardOrder;
   final List<HubGridSection> sections;
   final String? otherSectionTitle;
 
@@ -143,9 +148,13 @@ class HubModeGroup {
     this.nativeHomes = false,
     this.nativeHomeRoutes = const {},
     this.art = const {},
+    this.sections = const [],
   });
   final String titleKey;
   final List<String> routes;
+
+  /// Разделы длинного списка режимов: по ним список отбирают и читают.
+  final List<HubModeSection> sections;
   final List<HubCard> extras;
   final Map<String, String> modeLabels;
   /// Optional pedagogical order, independent of the parent/card route.
@@ -174,6 +183,14 @@ class HubModeGroup {
   final bool nativeHomes;
   final Set<String> nativeHomeRoutes;
   final Map<String, String> art;
+}
+
+/// Раздел внутри карточки семьи: подпись и игры в нём.
+class HubModeSection {
+  const HubModeSection(this.titleKey, this.routes);
+
+  final String titleKey;
+  final List<String> routes;
 }
 
 /// A visual band on the hub page. It never combines or rewrites game routes.
@@ -1287,6 +1304,10 @@ class _HubScreenState extends State<HubScreen> {
                     ? const {}
                     : HubModeHome.quickParams(mode, widget.state),
             options: options,
+            sections: [
+              for (final section in family?.sections ?? const <HubModeSection>[])
+                (title: L.t(section.titleKey), routes: section.routes.toSet()),
+            ],
             details: {
               for (final mode in group)
                 if (_modeDetails[mode.route] case final key?)
@@ -1864,6 +1885,14 @@ class _HubScreenState extends State<HubScreen> {
                 [card.route],
           );
     final pin = widget.pinnedTrail?.route;
+    final fixed = widget.cardOrder;
+    if (ranked != null && fixed.isNotEmpty) {
+      int at(HubCard card) => switch (fixed.indexOf(card.route)) {
+        -1 => fixed.length,
+        final found => found,
+      };
+      ranked.sort((a, b) => at(a).compareTo(at(b)));
+    }
     final cards = ranked == null || pin == null
         ? ranked
         : [
