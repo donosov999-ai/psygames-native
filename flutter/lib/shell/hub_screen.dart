@@ -1730,8 +1730,10 @@ class _HubScreenState extends State<HubScreen> {
     final run = runnerCardLevel(widget.state, card.route);
     final level = run ?? _levels[card.route] ?? 1;
     final total = run == null ? null : runnerCardTotal(card.route);
+    // Обложку по адресу получает только закреплённая тропа, а в шапке их бывает две.
+    final cover = _withTrailCover(card);
     final artwork =
-        card.coverAsset ??
+        cover.coverAsset ??
         HubArt.resolve(_hubArt, card.route, Theme.of(context).brightness);
     return (
       route: card.route,
@@ -1741,7 +1743,7 @@ class _HubScreenState extends State<HubScreen> {
       art: artwork == null
           ? Icon(hubIcon(card.icon), color: Colors.white)
           : _cover(
-              card,
+              cover,
               Image.asset(
                 artwork,
                 fit: BoxFit.cover,

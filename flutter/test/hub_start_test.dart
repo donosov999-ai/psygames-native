@@ -51,6 +51,11 @@ void main() {
       // Во втором месте тех же входов нет: сетка — только игры.
       for (final way in [...t.widget<HubStart>(start).trails, ...t.widget<HubStart>(start).runs]) {
         expect(find.byKey(ValueKey('hub-card-${way.route}')), findsOneWidget);
+        expect(
+          find.descendant(of: find.byKey(ValueKey('hub-icon-${way.route}')), matching: find.byType(Image)),
+          findsOneWidget,
+          reason: '${way.title}: в шапке обложка, а не значок',
+        );
       }
       expect(t.takeException(), isNull);
     });
