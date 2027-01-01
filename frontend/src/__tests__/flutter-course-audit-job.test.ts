@@ -30,7 +30,7 @@ test('the full anagram audit runs in a fresh CI job and is not dropped from the 
   );
 });
 
-test('all course UI probes run separately in the macOS job', () => {
+test('all course UI probes run separately on the pinned Ubuntu image', () => {
   const workflow = readFileSync(
     join(root, '.github/workflows/flutter-pilot.yml'),
     'utf8',
@@ -51,7 +51,8 @@ test('all course UI probes run separately in the macOS job', () => {
   expect(workflow).toContain('  course_ui:');
   expect(workflow).toContain('--tags course-ui');
 
-  expect(courseUi).toContain('runs-on: macos-latest');
+  // Новая Ubuntu роняет flutter_tester, а машину Mac GitHub не всегда даёт (28 ложно-красных прогонов).
+  expect(courseUi).toContain('runs-on: ubuntu-24.04');
   expect(
     courseUi.match(/flutter test --no-pub --tags course-ui/g),
   ).toHaveLength(3);
