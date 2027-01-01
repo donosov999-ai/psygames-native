@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/real_fonts.dart';
+import '../support/sudoku_hub.dart';
 
 void main() {
   const captureDir = String.fromEnvironment('CLAUDE_GAMES_CAPTURE_DIR');
@@ -135,7 +136,7 @@ void main() {
           (state) => HybridApp.native[entry.$2]!(state),
           brightness: brightness,
         );
-        final card = find.byKey(Key('hub-card-${entry.$3}'));
+        final card = hubCard(entry.$3);
         await tester.runAsync(() async {
           for (var i = 0; i < 80 && card.evaluate().isEmpty; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -145,10 +146,22 @@ void main() {
         expect(card, findsOneWidget);
         await tester.ensureVisible(card);
         await tester.pumpAndSettle();
+        // Первая игра даёт обложку всей карточке, у остальных картинка стоит в своей строке.
+        var place = card;
+        if (hubCardOf(entry.$3) != entry.$3) {
+          await tester.tap(card);
+          await tester.pumpAndSettle();
+          await showHubMode(tester, entry.$3);
+          place = find.byKey(Key('hub-mode-${entry.$3}'));
+          await tester.ensureVisible(place);
+          await tester.pumpAndSettle();
+        }
         final expected = 'assets/hub_art/${brightness.name}/${entry.$4}';
         expect(
           tester
-              .widgetList<Image>(find.byType(Image))
+              .widgetList<Image>(
+                find.descendant(of: place, matching: find.byType(Image)),
+              )
               .any(
                 (image) =>
                     image.image is AssetImage &&
@@ -212,7 +225,8 @@ void main() {
         (state) => HybridApp.native['/games/sorting-hub']!(state),
         brightness: brightness,
       );
-      final card = find.byKey(const Key('hub-card-/games/cake-place'));
+      const route = '/games/cake-place';
+      final card = hubCard(route);
       await tester.runAsync(() async {
         for (var i = 0; i < 80 && card.evaluate().isEmpty; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -222,6 +236,12 @@ void main() {
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
       await tester.tap(card);
+      await tester.pumpAndSettle();
+      await showHubMode(tester, route);
+      final gear = find.byKey(const Key('hub-mode-settings-$route'));
+      await tester.ensureVisible(gear);
+      await tester.pumpAndSettle();
+      await tester.tap(gear);
       await tester.pumpAndSettle();
       // Экран настройки: пример стола уровня и «Начать»; партия ещё не идёт.
       expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);

@@ -186,9 +186,10 @@ class _TrailSettingsSheetState extends State<_TrailSettingsSheet> {
       ListTile(
         key: ValueKey('trail-settings-family-${family.titleKey}'),
         contentPadding: EdgeInsets.zero,
-        horizontalTitleGap: 8,
+        horizontalTitleGap: 12,
         leading: Checkbox(
           key: ValueKey('trail-settings-family-all-${family.titleKey}'),
+          semanticLabel: L.t(family.titleKey),
           tristate: true,
           value: on == routes.length ? true : (on == 0 ? false : null),
           onChanged: (_) => _set(routes, on < routes.length),
