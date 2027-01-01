@@ -402,7 +402,11 @@ jobs:
           # sdkmanager на ubuntu-раннере не в PATH — берём из cmdline-tools SDK.
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
-          yes | "$SDKM" --install "ndk;$PSY_ANDROID_NDK_VERSION" > /dev/null
+          # Архив NDK приходит битым: 01.01.2027 задание упало на «Error reading Zip content».
+          for try in 1 2 3; do
+            yes | "$SDKM" --install "ndk;$PSY_ANDROID_NDK_VERSION" > /dev/null && break
+            echo "NDK не установился, попытка $try"; sleep $((try * 15))
+          done
           test -d "$ANDROID_HOME/ndk/$PSY_ANDROID_NDK_VERSION"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$PSY_ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
       # 🔴 ДВИЖОК ТЭТХЭМА ПОД ANDROID — .so на каждую архитектуру, ДО сборки APK.
