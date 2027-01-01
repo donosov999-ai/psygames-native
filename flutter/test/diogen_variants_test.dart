@@ -520,13 +520,16 @@ void main() {
       // Игра без родителя, но со своими режимами: карточка сначала спрашивает режим,
       // а после выхода развилка возвращает в тот же список.
       // В «Судоку» каждая игра лежит внутри карточки.
-      final inFamily = parent != null || hub == '/games/sudoku-hub';
+      final family = hubFamilies
+          .where((family) => family.routes.contains(game.route))
+          .firstOrNull;
+      final inFamily = parent != null || (family?.routes.length ?? 1) > 1;
       final ownModes = !inFamily &&
           diogenModalModes.any((mode) => mode.parent == game.route);
       Future<void> open({bool returning = false}) async {
         if (!returning || (!inFamily && !ownModes)) {
           final card = find.byKey(ValueKey(
-            'hub-card-${hub == '/games/sudoku-hub' ? sudokuHubCard(game.route) : parent ?? game.route}',
+            'hub-card-${family?.routes.first ?? parent ?? game.route}',
           ));
           await until(t, card);
           await t.ensureVisible(card);

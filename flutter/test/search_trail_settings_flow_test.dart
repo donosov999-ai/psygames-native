@@ -11,6 +11,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/trail_settings.dart';
 import 'support/game_clock_fake.dart';
 
 void main() {
@@ -57,14 +58,9 @@ void main() {
         await t.tap(gear);
         await t.pumpAndSettle();
         final cadenceField = find.byKey(const Key('trail-settings-cadence'));
-        final list = t.widget<ListView>(
-          find.ancestor(of: cadenceField, matching: find.byType(ListView)),
-        );
-        final games = (list.childrenDelegate as SliverChildListDelegate)
-            .children
-            .whereType<CheckboxListTile>()
-            .toList();
-        expect(games, hasLength(15));
+        final games = await trailSettingsGames(t);
+        // Все игры раздела, кроме забега «Поиск на ходу».
+        expect(games, hasLength(39));
         expect(games.every((game) => game.value == true), isTrue);
         final keys = games.map((game) => game.key);
         expect(

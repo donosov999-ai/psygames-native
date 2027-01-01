@@ -25,6 +25,8 @@ import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/trail_settings.dart';
+
 const _progress = 'psygames_span_grid_trail_level___shared__';
 const _task = 'spanTrailTask';
 const _start = Key('span-trail-start');
@@ -148,13 +150,10 @@ void main() {
       }) async {
         await _tap(t, 'hub-trail-settings');
         await t.pumpAndSettle();
-        final options = t
-            .widgetList<CheckboxListTile>(
-              find.byType(CheckboxListTile, skipOffstage: false),
-            )
-            .toList();
+        final options = await trailSettingsGames(t);
         if (defaults) {
-          expect(options, hasLength(9));
+          // Девять карточек раздела, у «Позиций» — три режима, каждый своей строкой.
+          expect(options, hasLength(11));
           expect(options.every((row) => row.value == true), isTrue);
           expect(
             t
@@ -170,21 +169,13 @@ void main() {
           final id = (option.key! as ValueKey<String>).value.substring(
             'trail-settings-game-'.length,
           );
-          if (enabled.contains(id) && option.value == false) {
-            await t.ensureVisible(find.byKey(option.key!));
-            await t.tap(find.byKey(option.key!));
-            await t.pump();
-          }
+          if (enabled.contains(id)) await setTrailGame(t, id, true);
         }
         for (final option in options) {
           final id = (option.key! as ValueKey<String>).value.substring(
             'trail-settings-game-'.length,
           );
-          if (!enabled.contains(id) && option.value == true) {
-            await t.ensureVisible(find.byKey(option.key!));
-            await t.tap(find.byKey(option.key!));
-            await t.pump();
-          }
+          if (!enabled.contains(id)) await setTrailGame(t, id, false);
         }
         if (every != null) {
           final count = find.byKey(const Key('trail-settings-cadence'));

@@ -5,13 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/dots_connect/level_bank.dart';
 import 'package:psygames_flutter/games/dots_connect/model.dart';
-import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/sudoku_hub.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -110,12 +111,13 @@ void main() {
         ),
       );
       const mode = DotsMode.multiFill;
-      final card = find.byKey(Key('hub-card-${DotsMode.classic.route}'));
+      final card = hubCard(DotsMode.classic.route);
       await waitFor(tester, card);
       await Scrollable.ensureVisible(tester.element(card), alignment: .5);
       await tester.pumpAndSettle();
       await tester.tap(card.hitTestable());
       await tester.pumpAndSettle();
+      await showHubMode(tester, DotsMode.classic.route);
       final rows = [
         for (final entry in DotsMode.progression)
           find.byKey(Key('hub-mode-${entry.route}')),
@@ -129,14 +131,6 @@ void main() {
           lessThan(tester.getTopLeft(rows[i]).dy),
         );
       }
-      expect(
-        tester
-            .widget<ListTile>(
-              find.byKey(Key('hub-mode-${spatialSnakeFamilyOrder.first}')),
-            )
-            .selected,
-        isTrue,
-      );
       final choice = find.byKey(Key('hub-mode-${mode.route}'));
       await tester.ensureVisible(choice);
       await tester.pumpAndSettle();

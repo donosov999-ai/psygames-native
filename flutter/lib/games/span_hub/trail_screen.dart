@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../hub_families.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
@@ -131,6 +132,8 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         idOf: (step) => step.id,
         gameOf: playable.gameOf,
         games: playable.games,
+        modes: playable.modes,
+        modeOf: playable.modeOf,
         defaultGames: playable.defaultGames,
         positionalProgress: true,
         keepDisabledTask: (step, index) => (_stars[index + 1] ?? 0) > 0 ||
@@ -170,6 +173,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         taskIds: route.map((step) => step.id).toList(),
         gameOf: playable.gameOfId,
         enabledGames: () => schedule.enabledGames,
+        enabledTask: schedule.isEnabledTask,
       );
       await _adaptive!.load();
       _stars = await _store.readStars(spanCreditHub);
@@ -207,7 +211,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
   bool _canContinue(SpanTrailStep step) {
     final schedule = _schedule;
     return schedule == null ||
-        schedule.enabledGames.contains(schedule.gameOf(step)) ||
+        schedule.isEnabledTask(step.id) ||
         _hasAttempt(step.id);
   }
 
@@ -250,6 +254,8 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         context,
         games: schedule.games,
         defaultGames: schedule.defaultGames,
+        modes: schedule.modes,
+        families: familiesOf('/games/span'),
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );

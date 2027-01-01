@@ -4,6 +4,7 @@ import '../../shell/hub_screen.dart';
 import '../authored_trails/registry.dart';
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
+import 'families.dart';
 import 'groups.dart';
 
 /// РАЗВИЛКА «ПОИСК ГЛАЗАМИ» — тонкий маршрут поверх общего хаба, как в вебе.
@@ -30,6 +31,7 @@ class SearchHubScreen extends StatelessWidget {
     gradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
     isNative: isNative,
     modeGroups: searchModeGroups,
+    families: searchFamilies,
     modeHomes: true,
     // Keep Schulte and proofreading's existing mode selectors and Mahjong's
     // personal-resume path until their own setup adapters are migrated.

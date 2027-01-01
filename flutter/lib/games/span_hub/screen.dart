@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shell/hub_screen.dart';
 import '../../shell/shared_state.dart';
 import '../authored_trails/existing_cards.dart';
+import 'families.dart';
 
 /// РАЗВИЛКА «ОБЪЁМ ПАМЯТИ» — тонкий маршрут поверх общего хаба, как в вебе
 /// (`app/games/span.tsx`).
@@ -30,5 +31,6 @@ class SpanHubScreen extends StatelessWidget {
         isNative: isNative,
         nativeModeSuites: const {'suite_positions'},
         pinnedTrail: spanTrailCard,
+        families: spanFamilies,
       );
 }

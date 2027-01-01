@@ -234,10 +234,6 @@ const countingModeGroups = [
 // The same modes are discoverable in the hub and the trail roster.
 const countingTrailModeGroups = [...countingModeGroups, coloredMinesGroup];
 
-final countingSections = [
-  HubGridSection([for (final group in countingModeGroups) group.routes.first]),
-];
-
 const coloredMinesGroup = HubModeGroup(
   'puzzlesMines',
   [

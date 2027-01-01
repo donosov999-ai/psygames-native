@@ -26,6 +26,8 @@ import 'support/victory_probe.dart';
 
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/games/anagrams/course/model.dart'
+    show anagramCourseContentVersion;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _classic = '/games/anagrams';
@@ -171,6 +173,8 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
                 '/games/anagrams?mode=linked-grid',
                 '/games/anagrams?mode=honeycomb',
                 '/games/anagrams?mode=hexa',
+                '/games/anagrams?course=native',
+                '/games/anagrams?course=foreign',
               ]),
             );
             expect(
@@ -183,6 +187,8 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
                 'anagrams_linked_grid_ru',
                 'anagrams_honeycomb_ru',
                 'anagrams_hexa_words_ru',
+                'anagrams-course-native-ru-ru-none-$anagramCourseContentVersion',
+                'anagrams-course-foreign-ru-en-none-$anagramCourseContentVersion',
               ]),
             );
             expect(

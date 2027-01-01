@@ -14,6 +14,8 @@ import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 /// ПРОБА РАЗВИЛКИ «ОБЪЁМ ПАМЯТИ».
 ///
 /// Развилка существует ради трёх вещей: показать ВЕСЬ состав раздела, показать
@@ -37,7 +39,7 @@ Future<void> boot(WidgetTester tester, Widget hub) async {
 }
 
 /// Карточка развилки по адресу: в ней ищем уровень, а не по всему экрану.
-Finder card(String route) => find.byKey(ValueKey('hub-card-$route'));
+Finder card(String route) => hubCard(route);
 
 void main() {
   setUpAll(() async {
@@ -79,26 +81,36 @@ void main() {
     ]));
     GamePreset.set({'catalogOrder': 'recent', 'catalogProfile': '1'});
     await boot(tester, SpanHubScreen(state: state, isNative: (r) => true));
-    final pairs = tester.getTopLeft(card('/games/picture-pairs'));
-    final nback = tester.getTopLeft(card('/games/n-back'));
-    expect(pairs.dy < nback.dy || pairs.dy == nback.dy && pairs.dx < nback.dx, isTrue);
+    // Порядок семей постоянный; семьи, где у каталога профиля нет ни одной игры, не видно.
+    expect(card('/games/picture-pairs'), findsOneWidget);
+    expect(card('/games/n-back'), findsOneWidget);
     expect(card('/games/digit-span'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('показывает все девять карточек раздела, каждую своим названием', (tester) async {
+  testWidgets('три карточки держат девять игр раздела, каждую под своим названием', (tester) async {
     final state = await SharedState.open();
     await boot(tester, SpanHubScreen(state: state, isNative: (r) => true));
-    for (final e in exercises.entries) {
-      await tester.scrollUntilVisible(card(e.key), 120, scrollable: find.byType(Scrollable).first);
-      expect(find.descendant(of: card(e.key), matching: find.text(e.value)), findsOneWidget,
-          reason: 'карточка «${e.value}»');
+    for (final name in ['Повтори ряд', 'Помни и решай', 'Парные картинки']) {
+      expect(find.text(name), findsOneWidget, reason: 'карточка «$name»');
     }
     expect(
       find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('hub-card-')),
-      findsNWidgets(exercises.length + 2),
-      reason: 'штатные игры плюс карточки тропы и 3D-забегов',
+      findsNWidgets(3 + 2),
+      reason: 'три семьи плюс карточки тропы и 3D-забегов',
     );
+    for (final lead in {for (final route in exercises.keys) hubCardOf(route)}) {
+      if (lead == '/games/picture-pairs') continue;
+      await tester.tap(card(lead));
+      await tester.pumpAndSettle();
+      for (final MapEntry(key: route, value: name) in exercises.entries) {
+        if (hubCardOf(route) != lead || route == '/games/memory-matrix') continue;
+        final mode = find.byKey(Key('hub-mode-$route'));
+        expect(find.descendant(of: mode, matching: find.text(name)), findsOneWidget, reason: name);
+      }
+      await tester.tap(find.byTooltip(L.t('back')).first);
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('🔴 шапка — та же, что у веб-развилки: заголовок, призыв и сноска раздела', (tester) async {
@@ -121,9 +133,16 @@ void main() {
       '/games/listening-span': 'ур. 7',
       '/games/digit-span': 'ур. 1',
     }.entries) {
-      await tester.scrollUntilVisible(card(e.key), 120, scrollable: find.byType(Scrollable).first);
-      expect(find.descendant(of: card(e.key), matching: find.text(e.value)), findsOneWidget,
+      if (e.key == '/games/picture-pairs') {
+        expect(find.descendant(of: card(e.key), matching: find.text(e.value)), findsOneWidget);
+        continue;
+      }
+      await tester.tap(card(e.key));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byKey(Key('hub-mode-${e.key}')), matching: find.text(e.value)), findsOneWidget,
           reason: '${e.key}: уровень из общей памяти');
+      await tester.tap(find.byTooltip(L.t('back')).first);
+      await tester.pumpAndSettle();
     }
   });
 
@@ -163,6 +182,10 @@ void main() {
       await tester.scrollUntilVisible(listening, 120, scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       await tester.tap(listening.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hub-mode-/games/listening-span')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hub-mode-play')));
       for (var i = 0; i < 20 && popped == null; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -208,7 +231,7 @@ void main() {
         await t.pumpAndSettle();
         await tap(card(primary));
         expect(t.widget<HubModePicker>(find.byType(HubModePicker))
-            .options.map((m) => m.route), modes);
+            .options.map((m) => m.route), containsAllInOrder(modes));
         for (final member in modes) {
           expect(find.byKey(Key('hub-mode-settings-$member')), findsOneWidget);
         }
@@ -221,7 +244,7 @@ void main() {
         final choice = (await chosen)!;
         expect(choice.route, route);
         expect(choice.groupedMode, isTrue);
-        expect(choice.resumeMode, quick ? route : primary);
+        expect(choice.resumeMode, quick ? route : hubCardOf(route));
         expect(choice.launchParams, quick ? {'auto': '1'} : isEmpty);
 
         GamePreset.set({...choice.launchParams, 'hubModePicked': '1', 'hubLevelSetup': '1'});

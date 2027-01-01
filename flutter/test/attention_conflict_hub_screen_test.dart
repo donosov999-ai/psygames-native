@@ -5,6 +5,8 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/sudoku_hub.dart';
 import 'package:psygames_flutter/shell/hub_start.dart';
 
 /// РАЗВИЛКА «КОНФЛИКТ ВНИМАНИЯ» — ЧТО ВИДИТ И ЧТО НАЖИМАЕТ ЧЕЛОВЕК.
@@ -67,7 +69,7 @@ void main() {
 
     // НАЗВАНИЯ, А НЕ КЛЮЧИ: ключ — тоже строка и проходит любую проверку
     // «карточка на месте». Сверка с переводом из того же словаря, что у экрана.
-    for (final k in ['suiteStroop', 'suiteArrows', 'suiteStream', 'wcst']) {
+    for (final k in ['suiteStroop', 'suiteArrows', 'suiteInhibition', 'suiteDecisions']) {
       final name = L.t(k);
       expect(name, isNot(k), reason: 'ключ $k не переведён');
       // С 07.10 над карточками стоит поиск (решение Дениса 04.10, 99628ecf) — нижние за краем.
@@ -93,7 +95,7 @@ void main() {
 
     // Все маршруты — с прокруткой: последние за краем экрана.
     for (final r in routes) {
-      final card = find.byKey(ValueKey('hub-card-$r'));
+      final card = hubCard(r);
       await tester.scrollUntilVisible(card, 120, scrollable: find.byType(Scrollable).first);
       expect(card, findsOneWidget, reason: 'карточка $r на экране');
     }
@@ -123,12 +125,19 @@ void main() {
     // Карточку сперва прокрутить в видимую зону, как выше: с 30.09.2026 шапка
     // развилки несёт описание из веба («Подавление автоматического…»), с 07.10 над
     // карточками ещё и поиск — последняя карточка не построена, пока до неё не долистали.
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('hub-card-/games/wcst')), 120,
+    await tester.scrollUntilVisible(hubCard('/games/wcst'), 120,
         scrollable: find.byType(Scrollable).first);
     // Построена — ещё не значит целиком на экране: середина могла остаться за краем.
-    await tester.ensureVisible(find.byKey(const ValueKey('hub-card-/games/wcst')));
+    await tester.ensureVisible(hubCard('/games/wcst'));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('hub-card-/games/wcst')));
+    await tester.tap(hubCard('/games/wcst'));
+    final wcst = find.byKey(const Key('hub-mode-/games/wcst'));
+    await settle(wcst);
+    await tester.ensureVisible(wcst);
+    await tester.pumpAndSettle();
+    await tester.tap(wcst);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-play')));
     await settle(find.text('open'));
 
     expect(picked, isA<HubCardTap>(), reason: 'развилка вернула выбор наверх');

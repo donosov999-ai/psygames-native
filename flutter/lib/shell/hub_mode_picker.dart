@@ -444,6 +444,7 @@ class HubModePicker extends StatefulWidget {
     this.showSetupShortcut = false,
     this.setupState,
     this.setupLevelLimits = const {},
+    this.standardSetup = false,
   });
 
   final String title;
@@ -475,6 +476,9 @@ class HubModePicker extends StatefulWidget {
   final bool showSetupShortcut;
   final SharedState? setupState;
   final Map<String, int> setupLevelLimits;
+
+  /// Общий экран настройки у каждой семьи раздела, а не только у семей с разделами и дорожкой.
+  final bool standardSetup;
 
   @override
   State<HubModePicker> createState() => _HubModePickerState();
@@ -653,6 +657,9 @@ class _HubModePickerState extends State<HubModePicker> {
                       Text(
                         option.description,
                         key: const Key('hub-mode-description'),
+                        // Длинное правило прятало список режимов; целиком оно — по кнопке правил.
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyMedium,
                       )
                     else if (data != null)
@@ -704,7 +711,9 @@ class _HubModePickerState extends State<HubModePicker> {
   Widget build(BuildContext context) {
     if (widget.setupState != null) {
       final last = widget.setupLevelLimits[_selected.route];
-      if (last != null || widget.sections.isNotEmpty) {
+      if (last != null ||
+          widget.sections.isNotEmpty ||
+          widget.standardSetup) {
         return _standardSetup(last);
       }
     }

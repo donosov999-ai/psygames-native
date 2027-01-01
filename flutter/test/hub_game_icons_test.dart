@@ -155,12 +155,12 @@ void main() {
       expect(find.byKey(const ValueKey('hub-icon-/games/stroop')), findsOneWidget);
     });
 
-    testWidgets('«Поиск»: «Найди отличия» рисует СВОЮ иконку', (tester) async {
+    testWidgets('«Поиск»: семья «Пары и тройки» рисует обложку своей первой игры', (tester) async {
       await boot(tester, '/games/search-hub');
-      final icon = find.byKey(const ValueKey('hub-icon-/games/find-differences'));
+      final icon = find.byKey(const ValueKey('hub-icon-/games/mahjong'));
       expect(icon, findsOneWidget);
       expect((tester.widget<Image>(find.descendant(of: icon, matching: find.byType(Image))).image as AssetImage).assetName,
-          hubArt['/games/find-differences']['light']);
+          hubArt['/games/mahjong']['light']);
     });
 
     testWidgets('🔴 EN: уровень на строке — словом языка, а не русским «ур.»', (tester) async {
@@ -185,7 +185,7 @@ void main() {
       });
       addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
       await boot(tester, '/games/search-hub');
-      final row = find.byKey(const ValueKey('hub-card-/games/find-differences'));
+      final row = find.byKey(const ValueKey('hub-card-/games/mahjong'));
       expect(row, findsOneWidget);
       expect(find.descendant(of: row, matching: find.byType(Icon)), findsWidgets);
       expect(find.descendant(of: row, matching: find.byType(Image)), findsNothing);

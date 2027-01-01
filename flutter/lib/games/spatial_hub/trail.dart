@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../hub_families.dart';
 import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_access.dart';
@@ -275,6 +276,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         idOf: (task) => task.id,
         gameOf: playable.gameOf,
         games: playable.games,
+        modes: playable.modes,
+        modeOf: playable.modeOf,
         defaultGames: playable.defaultGames,
         preferredFirst: '/games/mental-rotation',
         keepDisabledTask: (task, _) {
@@ -296,6 +299,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         taskIds: route.map((task) => task.id).toList(),
         gameOf: playable.gameOfId,
         enabledGames: () => _schedule!.enabledGames,
+        enabledTask: (id) => _schedule!.isEnabledTask(id),
       );
       await _adaptive!.load();
       await _schedule!.reconcileReached();
@@ -317,6 +321,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         context,
         games: schedule.games,
         defaultGames: schedule.defaultGames,
+        modes: schedule.modes,
+        families: familiesOf('/games/spatial-hub'),
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );

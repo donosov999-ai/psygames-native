@@ -14,6 +14,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/hub_playlist.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 void main() {
   test(
     'all authored variants are native, searchable modes with their own ladder',
@@ -114,13 +116,14 @@ void main() {
         }
       });
       const growth = '/games/counter?mode=growth-grid';
-      final parent = find.byKey(const Key('hub-card-/games/counter'));
+      final parent = hubCard(growth);
       expect(parent, findsOneWidget);
       expect(find.byKey(const Key('hub-card-$growth')), findsNothing);
       await t.ensureVisible(parent);
       await t.tap(parent);
       await t.pumpAndSettle();
       final option = find.byKey(const Key('hub-mode-$growth'));
+      await showHubMode(t, growth);
       await t.ensureVisible(option);
       await t.pumpAndSettle();
       await t.tap(option);

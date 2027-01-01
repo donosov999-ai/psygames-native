@@ -11,6 +11,8 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/sudoku_hub.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart' as wv;
 
 import 'hybrid_overlay_route_repro_test.dart' show FakeController, FakeWebViewPlatform, resetHarnessSingletons;
@@ -70,7 +72,7 @@ void main() {
     await until(t, () => find.byType(SpanHubScreen).evaluate().isNotEmpty);
     expect(find.byType(SpanHubScreen), findsOneWidget);
 
-    final matrixCard = find.byKey(const ValueKey('hub-card-/games/memory-matrix'));
+    final matrixCard = hubCard('/games/memory-matrix');
     await until(t, () => matrixCard.evaluate().isNotEmpty);
     // Строки «Классики» с картинкой выше прежних: картинки догружаются после первой прокрутки,
     // поэтому довести карточку до экрана ещё раз, когда кадр устоялся.
@@ -87,6 +89,9 @@ void main() {
       ('/games/corsi', CorsiScreen),
     ]) {
       final settings = find.byKey(Key('hub-mode-settings-$route'));
+      await until(t, () => settings.evaluate().isNotEmpty);
+      await t.ensureVisible(settings);
+      await t.pump(const Duration(milliseconds: 300));
       await until(t, () => settings.hitTestable().evaluate().isNotEmpty);
       expect(settings.hitTestable(), findsOneWidget);
       await t.tap(settings.hitTestable());

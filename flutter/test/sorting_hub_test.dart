@@ -11,6 +11,8 @@ import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 /// ПРОБА РАЗВИЛКИ «СОРТИРОВКА» — и заодно ОБЩЕГО хаба, на котором она стоит.
 ///
 /// Здесь проверяется то, ради чего хаб вообще существует: видно ли восемь игр
@@ -60,12 +62,17 @@ void main() {
     expect(find.text('Выбери упражнение'), findsOneWidget);
     // ⚠️ Список ПРОКРУЧИВАЕТСЯ, и нижние карточки не построены, пока не
     // показаны: проверять их надо с прокруткой, иначе проба врёт про «нет».
-    for (final name in [
-      'Сортировка товаров', 'Пробирки', 'Сортировка шариков', 'Сортировка гаек',
-      'Торты', 'Пицца', 'Блок-пазлы', 'Ханойская башня', 'Башня Лондона',
+    for (final (lead, name) in [
+      ('/games/goods-sort', 'Сортировка'),
+      ('/games/falling-blocks', 'Соединяй и убирай'),
+      ('/games/block-puzzles', 'Блоки и фигуры'),
+      ('/games/card-solitaire', 'Пасьянсы'),
+      ('/games/hanoi', 'Башни'),
+      ('/games/kids-sort', 'Для малышей'),
     ]) {
-      await tester.scrollUntilVisible(find.text(name), 120, scrollable: find.byType(Scrollable).first);
-      expect(find.text(name), findsOneWidget, reason: 'карточка «$name»');
+      await tester.scrollUntilVisible(hubCard(lead), 120, scrollable: find.byType(Scrollable).first);
+      expect(find.descendant(of: hubCard(lead), matching: find.text(name)), findsOneWidget,
+          reason: 'карточка «$name»');
     }
   });
 
@@ -74,14 +81,10 @@ void main() {
     // чтобы увидеть, где остановился.
     final state = await SharedState.open();
     await _boot(tester, state);
-    expect(find.text('ур. 1'), findsWidgets, reason: 'у нетронутых игр — первый');
-    await tester.scrollUntilVisible(find.text('Ханойская башня'), 120,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.text('ур. 12'), findsOneWidget, reason: 'и «Ханоя» — тоже из памяти');
-    final goods = find.byKey(const Key('hub-card-/games/goods-sort'));
-    await tester.scrollUntilVisible(goods, -120, scrollable: find.byType(Scrollable).first);
+    final goods = hubCard('/games/goods-sort');
     await tester.tap(goods);
     await tester.pumpAndSettle();
+    expect(find.text('ур. 1'), findsWidgets, reason: 'у нетронутых игр — первый');
     expect(
       find.descendant(
         of: find.byKey(const Key('hub-mode-/games/goods-sort')),
@@ -90,6 +93,14 @@ void main() {
       findsOneWidget,
       reason: 'уровень классики виден при выборе режима',
     );
+    await tester.tap(find.byTooltip(L.t('back')).first);
+    await tester.pumpAndSettle();
+    final towers = hubCard('/games/hanoi');
+    await tester.ensureVisible(towers);
+    await tester.pumpAndSettle();
+    await tester.tap(towers);
+    await tester.pumpAndSettle();
+    expect(find.text('ур. 12'), findsOneWidget, reason: 'и «Ханоя» — тоже из памяти');
   });
 
   testWidgets('🔴 нажатие ВОЗВРАЩАЕТ МАРШРУТ наверх, а не открывает игру само', (tester) async {
@@ -128,9 +139,14 @@ void main() {
        * не выполнится никогда, а проба скажет «хаб ничего не вернул».
        */
       // С 07.10 над карточками стоит поиск (решение Дениса 04.10, 99628ecf) — карточку довести до экрана.
-      await tester.ensureVisible(find.byKey(const ValueKey('hub-card-/games/nut-sort')));
+      await tester.ensureVisible(hubCard('/games/nut-sort'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('hub-card-/games/nut-sort')));
+      await tester.tap(hubCard('/games/nut-sort'));
+      await tester.pumpAndSettle();
+      final gear = find.byKey(const Key('hub-mode-settings-/games/nut-sort'));
+      await tester.ensureVisible(gear);
+      await tester.pumpAndSettle();
+      await tester.tap(gear);
       await tester.pumpAndSettle();
       expect(popped, isNull);
       await tester.tap(find.byKey(const Key('hub-mode-home-start')));
@@ -192,7 +208,7 @@ void main() {
         }
       });
       await tester.pumpAndSettle();
-      final tile = find.byKey(Key('hub-card-$route'));
+      final tile = hubCard(route);
       if (tile.evaluate().isEmpty) {
         await tester.scrollUntilVisible(tile, 110, scrollable: find.byType(Scrollable).first);
       }
@@ -212,6 +228,12 @@ void main() {
         expect(tester.getBottomLeft(find.byKey(const Key('hub-mode-preview'))).dy,
             lessThan(tester.getTopLeft(find.byKey(const Key('hub-mode-/games/goods-sort'))).dy));
         await tester.tap(find.byKey(const Key('hub-mode-play')));
+      } else {
+        await tester.pumpAndSettle();
+        final gear = find.byKey(Key('hub-mode-settings-$route'));
+        await tester.ensureVisible(gear);
+        await tester.pumpAndSettle();
+        await tester.tap(gear);
       }
       final path = Uri.parse(route).path;
       final level = switch (path) {
@@ -251,7 +273,7 @@ void main() {
       await tester.pumpAndSettle();
       final launched = await result;
       expect(launched?.route, route);
-      expect(launched?.groupedMode, route == '/games/goods-sort');
+      expect(launched?.groupedMode, isTrue);
       expect(launched?.launchParams, {
         'auto': '1',
         if (route == '/games/hanoi') 'menuReplayLevel': '1',
@@ -300,11 +322,11 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 15));
       }
     });
-    final goods = find.byKey(const Key('hub-card-$goodsClassicRoute'));
+    final goods = hubCard(goodsClassicRoute);
     if (goods.evaluate().isEmpty) {
       await tester.scrollUntilVisible(goods, 110, scrollable: find.byType(Scrollable).first);
     }
-    await tapKey('hub-card-$goodsClassicRoute');
+    await tapKey('hub-card-${hubCardOf(goodsClassicRoute)}');
     await tapKey('hub-mode-$goodsDailyRoute');
     await tapKey('hub-mode-play');
     expect(find.byType(LevelSetupTrail), findsNothing);

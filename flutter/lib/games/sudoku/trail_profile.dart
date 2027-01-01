@@ -55,6 +55,10 @@ class SudokuTrailProfile {
     return own == null || own.isEmpty ? defaultGames : own;
   }
 
+  bool isEnabledTask(String id) =>
+      enabledGames.contains(roster.gameOfId(id)) &&
+      !(settings?.offModes.contains(roster.routeByTask[id]) ?? false);
+
   Future<bool> updateSettings(
     SharedState state,
     TrailProfileScheduleState next,
