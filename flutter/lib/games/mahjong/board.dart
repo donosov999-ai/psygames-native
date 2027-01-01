@@ -412,7 +412,7 @@ class _TileView extends StatelessWidget {
                             padding: const EdgeInsets.all(2.5),
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: _Bone.busy.withValues(alpha: 0.78),
+                                color: _Bone.busy.withValues(alpha: 0.87),
                                 borderRadius: BorderRadius.circular(g.tile * 0.12),
                               ),
                             ),
