@@ -6,7 +6,7 @@ import 'towers_rule_example.dart';
 /// Хаб «Судоку»: шесть карточек вместо тридцати пяти. Состав утверждает Денис: игра кладётся туда,
 /// где её ищет человек, а не по тонкостям правила. Адреса, пройденное и тропа прежние.
 const sudokuHubSections = <String, List<HubModeSection>>{
-  'sudokuHubSudoku': [
+  'sudoku': [
     HubModeSection('sudokuHubMain', [
       '/games/sudoku-classic',
       '/games/sudoku-samurai',
@@ -437,7 +437,7 @@ const sudokuHubSections = <String, List<HubModeSection>>{
 
 /// Ключи стоят данными, а не вызовом `L.t`: этот список собирает их в словарь.
 const sudokuHubKeys = <String>[
-  'sudokuHubSudoku', 'sudokuHubMain', 'sudokuHubFields', 'sudokuHubSigns', 'sudokuHubRules',
+  'sudoku', 'sudokuHubMain', 'sudokuHubFields', 'sudokuHubSigns', 'sudokuHubRules',
   'sudokuHubShade', 'sudokuHubPictures', 'sudokuHubIslands', 'sudokuHubCaves', 'sudokuHubWalls',
   'sudokuHubPlace', 'sudokuHubStars', 'sudokuHubTents', 'sudokuHubLamps', 'sudokuHubShips',
   'sudokuHubOther', 'sudokuHubNumbers', 'sudokuHubKakuro', 'sudokuHubLetters',
@@ -451,7 +451,7 @@ final puzzleTrailRoutes = <String>{
   ..._puzzleOpening,
   for (final MapEntry(key: family, value: sections)
       in sudokuHubSections.entries)
-    if (family != 'sudokuHubSudoku')
+    if (family != 'sudoku')
       for (final section in sections) ...section.routes,
 };
 

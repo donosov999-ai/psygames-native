@@ -71,14 +71,14 @@ void main() {
     final elsewhere = {
       for (final MapEntry(key: family, value: sections)
           in sudokuHubSections.entries)
-        if (family != 'sudokuHubSudoku')
+        if (family != 'sudoku')
           for (final section in sections) ...section.routes,
     };
     expect([
       for (final route in elsewhere)
         if (route.contains('sudoku')) route,
     ], isEmpty);
-    final main = sudokuHubSections['sudokuHubSudoku']!.first.routes;
+    final main = sudokuHubSections['sudoku']!.first.routes;
     expect(main, containsAll(['/games/sudoku-samurai', '/games/sudoku-fractal', '/games/sudoku?mode=towers']));
   });
 

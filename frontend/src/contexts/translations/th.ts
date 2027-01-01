@@ -215,7 +215,6 @@ const t: Record<string, string> = {
   "trailLanguages": "เส้นทางภาษา",
   "trailSudoku": "เส้นทางซูโดกุ",
   "trailPuzzles": "เส้นทางปริศนา",
-  "sudokuHubSudoku": "ซูโดกุ",
   "sudokuHubMain": "เกมหลัก",
   "sudokuHubFields": "ตารางแปลกใหม่",
   "sudokuHubSigns": "อสมการและเครื่องหมาย",

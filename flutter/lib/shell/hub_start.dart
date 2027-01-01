@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'game_colors.dart';
 import 'l10n.dart';
 
 /// Вход в тропу или забеги из шапки раздела.
@@ -35,8 +36,8 @@ class HubStart extends StatelessWidget {
   /// иначе полосой снизу («Слова», «Слух»).
   final Widget? action;
 
-  static const _gold = Color(0xFFFFC94D);
-  static const _line = Color(0x40FFFFFF);
+  static const _gold = ChromePilot.controlGold;
+  static const _line = ChromePilot.hubLine;
 
   /// Цвета разделов бывают светлыми, а надписи белые: темним до читаемого контраста.
   static Color readable(Color color) {
@@ -220,7 +221,7 @@ class HubStart extends StatelessWidget {
     '${L.t('level')} ${way.level}',
     12,
     FontWeight.w500,
-    color: const Color(0xF2FFFFFF),
+    color: ChromePilot.hubSoftText,
   );
 
   Widget _text(
@@ -246,14 +247,14 @@ class HubStart extends StatelessWidget {
     child: LinearProgressIndicator(
       value: part.clamp(.04, 1),
       minHeight: 6,
-      backgroundColor: const Color(0x33FFFFFF),
+      backgroundColor: ChromePilot.hubTrack,
       color: _gold,
     ),
   );
 
   Widget _play(double size) => DecoratedBox(
     decoration: BoxDecoration(
-      color: const Color(0xFF0E6B4C),
+      color: ChromePilot.hubPlay,
       shape: BoxShape.circle,
       border: Border.all(color: _gold, width: 2),
     ),

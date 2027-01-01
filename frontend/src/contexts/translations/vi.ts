@@ -215,7 +215,6 @@ const t: Record<string, string> = {
   "trailLanguages": "Lộ trình Ngôn ngữ",
   "trailSudoku": "Lộ trình Sudoku",
   "trailPuzzles": "Lộ trình Câu đố",
-  "sudokuHubSudoku": "Sudoku",
   "sudokuHubMain": "Chính",
   "sudokuHubFields": "Lưới khác thường",
   "sudokuHubSigns": "Bất đẳng thức và dấu",

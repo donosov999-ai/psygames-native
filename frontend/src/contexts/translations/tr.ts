@@ -2047,7 +2047,6 @@ const t: Record<string, string> = {
   "trailLanguages": "Dil Yolu",
   "trailSudoku": "Sudoku Yolu",
   "trailPuzzles": "Bulmaca Yolu",
-  "sudokuHubSudoku": "Sudoku",
   "sudokuHubMain": "Ana oyunlar",
   "sudokuHubFields": "Sıra dışı alanlar",
   "sudokuHubSigns": "Eşitsizlikler ve işaretler",

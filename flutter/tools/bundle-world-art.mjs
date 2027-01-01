@@ -11,7 +11,7 @@ const source = process.argv[2] && resolve(process.argv[2]);
 if (!source) throw new Error('Supply the artwork sources directory');
 
 const families = [
-  ['sudokuHubSudoku', 'sudoku-conditions', 'Судоку'],
+  ['sudoku', 'sudoku-conditions', 'Судоку'],
   ['sudokuHubShade', 'shading-signs', 'Закраска'],
   ['sudokuHubNumbers', 'digits-in-regions', 'Числа и буквы'],
   ['sudokuHubRegions', 'areas-and-rooms', 'Области'],

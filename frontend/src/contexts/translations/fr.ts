@@ -1350,7 +1350,6 @@ const t: Record<string, string> = {
   "trailLanguages": "Parcours de langues",
   "trailSudoku": "Parcours de sudoku",
   "trailPuzzles": "Parcours de casse-têtes",
-  "sudokuHubSudoku": "Sudoku",
   "sudokuHubMain": "Principaux",
   "sudokuHubFields": "Grilles insolites",
   "sudokuHubSigns": "Inégalités et signes",

@@ -1,6 +1,6 @@
 {
   "byFamily": {
-    "sudokuHubSudoku": {
+    "sudoku": {
       "light": "assets/world_art/light/family-sudoku-conditions.webp",
       "dark": "assets/world_art/dark/family-sudoku-conditions.webp"
     },

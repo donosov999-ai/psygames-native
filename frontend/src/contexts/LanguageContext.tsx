@@ -5958,7 +5958,6 @@ const translations: Translations = {
   trailLanguages: { ru: 'Тропа языков', en: 'Language Trail' },
   trailSudoku: { ru: 'Тропа Судоку', en: 'Sudoku Trail' },
   trailPuzzles: { ru: 'Тропа пазлов', en: 'Puzzle Trail' },
-  sudokuHubSudoku: { ru: 'Судоку', en: 'Sudoku' },
   sudokuHubMain: { ru: 'Главные', en: 'Main' },
   sudokuHubFields: { ru: 'Необычные поля', en: 'Unusual grids' },
   sudokuHubSigns: { ru: 'Неравенства и знаки', en: 'Inequalities and signs' },

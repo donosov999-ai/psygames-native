@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 import '../../shell/shared_state.dart';
 import 'lang_names.dart';
@@ -196,7 +197,7 @@ class _LearningHubButtonState extends State<LearningHubButton> {
           onPressed: _open ? null : () => _choose(progress: true),
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0x99FFFFFF)),
+            side: const BorderSide(color: ChromePilot.hubOutline),
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 10),
           ),
