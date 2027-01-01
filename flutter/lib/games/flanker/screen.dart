@@ -17,6 +17,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/reaction_answer.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
@@ -351,6 +353,7 @@ class _FlankerScreenState extends State<FlankerScreen>
     }
     final home = showPersonalGameHome(_phase == FlankerPhase.ready);
     final shell = GameShell(
+      attentionPlayfield: _phase == FlankerPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
@@ -553,13 +556,17 @@ class _Field extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  vertical: 24,
-                  horizontal: 8,
+                  vertical: 25,
+                  horizontal: 9,
                 ),
-                decoration: BoxDecoration(
+                foregroundDecoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: flash == null ? Theme.of(context).dividerColor : fb,
+                    color: flash == null
+                        ? AttentionPlayfield.contains(context)
+                            ? Colors.transparent
+                            : Theme.of(context).dividerColor
+                        : fb,
                     width: flash == null ? 1 : 3,
                   ),
                 ),
@@ -578,7 +585,10 @@ class _Field extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 12),
-              Text(L.t('hint_center_arrow'), textAlign: TextAlign.center),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(L.t('hint_center_arrow'), textAlign: TextAlign.center),
+              ),
               const SizedBox(height: 12),
               SizedBox(
                 height: 28,
@@ -642,29 +652,32 @@ class FlankerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = trial.flankers;
-    Widget side(int from) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = from; i < from + 2; i++) ...[
-          f == null ? _dash() : _arrow(f[i], 36, _flankGrey),
+    Widget flank(int i) => f == null ? _dash() : _arrow(f[i], 36, _flankGrey);
+    // Shrink the full stimulus together, only when its native width doesn't fit.
+    // Never change just the target's size or the target-to-flank spacing.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        key: Key(preview ? 'setup-flanker-row' : 'flanker-row'),
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        textDirection: TextDirection.ltr,
+        children: [
+          flank(0),
           SizedBox(width: gapPx),
+          flank(1),
+          SizedBox(width: gapPx),
+          // Цель крупнее флангов: 56 против 36, как в веб-версии.
+          Container(
+            key: Key(preview ? 'setup-flanker-stimulus' : 'flanker-stimulus'),
+            child: _arrow(trial.center, 56, centerColor),
+          ),
+          SizedBox(width: gapPx),
+          flank(2),
+          SizedBox(width: gapPx),
+          flank(3),
         ],
-      ],
-    );
-    return Row(
-      key: Key(preview ? 'setup-flanker-row' : 'flanker-row'),
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        side(0),
-        // Цель крупнее флангов: 56 против 36, как в веб-версии.
-        Container(
-          key: Key(preview ? 'setup-flanker-stimulus' : 'flanker-stimulus'),
-          child: _arrow(trial.center, 56, centerColor),
-        ),
-        SizedBox(width: gapPx),
-        side(2),
-      ],
+      ),
     );
   }
 }
@@ -684,9 +697,11 @@ class _Answers extends StatelessWidget {
   Widget build(BuildContext context) => ReactionAnswerBar(children: [
     for (final side in FlankerDirection.values)
       AnswerMark(
+        radius: attentionControlRadius,
         feedback: feedback,
         value: side,
         child: ReactionAnswerButton.arrow(
+          attentionStyle: true,
           controlKey: Key('flanker-answer-${side.name}'),
           onPressed: () => onPick(side),
           latencySource: 'Flutter/Flanker',

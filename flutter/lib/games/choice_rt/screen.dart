@@ -19,6 +19,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import 'model.dart';
 import 'trail_replay.dart';
 import '../../shell/direction_pad.dart';
@@ -216,9 +218,13 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == ChoiceRtPhase.ready);
     final shell = GameShell(
+      attentionPlayfield: _phase == ChoiceRtPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
-      profilePlaySurface: true,
+      // The setup keeps its profile artwork. Regular live rounds use the same
+      // quiet stage as the other attention tasks.
+      profilePlaySurface:
+          _phase != ChoiceRtPhase.playing || GamePreset.isWarmup,
       directionControls: DirectionControlsPreference(
         widget.state, 'choice_rt', defaultVisible: true, requiredForPlay: true,
       ),
@@ -270,13 +276,15 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
       ),
         ),
       toolbar: _phase == ChoiceRtPhase.playing
-          ? Column(mainAxisSize: MainAxisSize.min, children: [
+          ? GamePreset.isWarmup
+            ? Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
               ),
               _Pad(game: g, onPick: _answer),
             ])
+            : _Pad(game: g, onPick: _answer)
           : null,
     );
     return _flow.withDepartureSave(shell);
@@ -424,9 +432,7 @@ class _Field extends StatelessWidget {
           _ => _bad,
         };
         final stim = game.stimulus;
-        return SizedBox(
-          height: height,
-          child: Center(
+        final signal = Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 180, maxHeight: 180),
               child: AspectRatio(
@@ -473,6 +479,36 @@ class _Field extends StatelessWidget {
                 ),
               ),
             ),
+        );
+        if (!AttentionPlayfield.contains(context)) {
+          return SizedBox(height: height, child: signal);
+        }
+        return SizedBox(
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Keep the stimulus on the actual field centre: moving it or
+              // changing its distance to the arrows between choice blocks
+              // would affect the reaction-time measurement.
+              Center(
+                child: SizedBox(
+                  height: max(0.0, height - 2 * (_Pad.upperReach + 6)),
+                  child: signal,
+                ),
+              ),
+              Positioned(
+                top: 12,
+                left: 16,
+                right: 16,
+                child: Text(
+                  L.t('choiceRtHint'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
         );
     }
@@ -492,15 +528,18 @@ class _Pad extends StatelessWidget {
   final ChoiceRtGame game;
   final void Function(ChoiceDirection) onPick;
 
-  static const double _cell = 64;
+  static const _cell = AttentionRoundBody.actionHeight;
+  static const _rowGap = 8.0;
+  static const upperReach = _cell + _rowGap;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: DirectionPad(
+          buttonStyle: attentionControlStyle(context),
           cell: _cell,
           gap: 8,
-          rowGap: 8,
+          rowGap: _rowGap,
           emptyKey: const Key('choicert-empty'),
           latencyTag: 'Flutter/ChoiceRt',
           slots: {

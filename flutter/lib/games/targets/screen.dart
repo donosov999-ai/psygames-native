@@ -17,6 +17,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/ability_wallet.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
@@ -81,6 +82,13 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
   int _levelErrorsAtStart = 0;
   int? _checkpointStartedAt;
   bool _counted = false;
+
+  /// Вторая жизнь из кошелька: одна на партию, лестницу не двигает (c66573de).
+  late final _wallet = AbilityWallet(widget.state);
+  bool _lifeSpent = false;
+  bool _deathOffer = false;
+  bool _spending = false;
+  int _offeredAt = 0;
   bool _trailLeaving = false;
   int? _trailWaitDue;
   bool _trailFeedback = false;
@@ -243,6 +251,8 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     _levelErrorsAtStart = 0;
     _counted = false;
     _checkpointStartedAt = null;
+    _lifeSpent = false;
+    _deathOffer = false;
   }
 
   void _start() {
@@ -296,7 +306,7 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     _timer?.cancel();
     final g = _game!;
     if (g.over) {
-      _finish();
+      _outOfLives();
       return;
     }
     if (_trailSeed != null) {
@@ -339,6 +349,42 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     _flushTrail();
   }
 
+  /// Жизни кончились. Штука в кошельке есть и в этой партии её не тратили — партия замирает
+  /// и спрашивает; иначе конец. Автосписания нет, как в вебе (`onOutOfLives`). В тропе не
+  /// предлагаем: её начатая партия восстанавливается по ответам и о покупке не знает.
+  void _outOfLives() {
+    if (!_lifeSpent && _trailSeed == null && _wallet.count(AbilityWallet.secondLife) > 0) {
+      _offeredAt = _now();
+      setState(() => _deathOffer = true);
+      return;
+    }
+    _finish();
+  }
+
+  Future<void> _takeLife() async {
+    if (_spending || _lifeSpent || !_deathOffer) return;
+    final g = _game!;
+    setState(() => _spending = true);
+    final ok = await _wallet.spend(AbilityWallet.secondLife);
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _spending = false;
+      if (!ok) return;
+      _lifeSpent = true;
+      _deathOffer = false;
+      g.revive();
+      // Раздумье над предложением временем партии не считается.
+      _startedAt += _now() - _offeredAt;
+    });
+    if (ok) unawaited(_completeRound());
+  }
+
+  void _declineLife() {
+    if (!_deathOffer || _spending) return;
+    setState(() => _deathOffer = false);
+    _finish();
+  }
+
   /// A stage in this endurance run is part of the same game. Pause at a
   /// certified unlock, then resume the same model with its score and lives.
   Future<void> _completeRound() async {
@@ -352,7 +398,9 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     }
     if (advanced) {
       _levelErrorsAtStart = g.errors;
-      if (GamePreset.progressive) {
+      if (_lifeSpent) {
+        // Купленная жизнь лестницу не двигает: ступень остаётся заработанной.
+      } else if (GamePreset.progressive) {
         await _ladder.pick(g.level);
       } else if (!GamePreset.isWarmup && !GamePreset.isTransit &&
           !LessonUsed.inRound && _ladder.level == played) {
@@ -394,15 +442,20 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
       await store.clear().onError((Object _, StackTrace _) {});
     }
     final seconds = ((_now() - _startedAt) / 1000).round();
+    final details = _lifeSpent ? const <String, Object?>{'second_life': true} : null;
     // В своём режиме это финиш всей сессии, в тропе — одной заданной ступени.
     var counted = false;
     if (g.lives > 0) {
       counted = await _ladder.win(
         score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name,
         stars: LevelLadder.starsForErrors(g.errors - _levelErrorsAtStart),
+        details: details, advance: !_lifeSpent,
       );
     } else {
-      await _ladder.fail(score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name);
+      await _ladder.fail(
+        score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name,
+        details: details, advance: !_lifeSpent,
+      );
     }
     if (!mounted || !identical(g, _game)) return;
     setState(() {
@@ -501,6 +554,7 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
         prevSymbol: _prevSymbol,
         completedLevel: _completedLevel,
         counted: _counted,
+        lifeSpent: _lifeSpent,
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/targets', state: widget.state, ladder: _ladder,
@@ -517,7 +571,15 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
         onMode: _pickMode,
       ),
         ),
-      toolbar: _phase == TargetsPhase.playing ? _TargetButton(onTap: _tap) : null,
+      toolbar: _phase != TargetsPhase.playing
+          ? null
+          : _deathOffer
+              ? SecondLifeOffer(
+                  left: _wallet.count(AbilityWallet.secondLife),
+                  onTake: _spending ? null : _takeLife,
+                  onDecline: _declineLife,
+                )
+              : _TargetButton(onTap: _tap),
       ),
     );
   }
@@ -636,6 +698,7 @@ class _Field extends StatelessWidget {
     required this.prevSymbol,
     required this.completedLevel,
     required this.counted,
+    required this.lifeSpent,
     required this.ladder,
     required this.setupLead,
     required this.height,
@@ -653,6 +716,7 @@ class _Field extends StatelessWidget {
   final int? prevSymbol;
   final int completedLevel;
   final bool counted;
+  final bool lifeSpent;
   final LevelLadder ladder;
   final Widget? setupLead;
 
@@ -708,6 +772,7 @@ class _Field extends StatelessWidget {
                   ? '${L.t('meanReaction')}: —'
                   : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
             ),
+            if (lifeSpent) Text(L.t('sudokuSecondLifeUsed'), key: const Key('targets-life-used')),
           ],
         );
         return SizedBox(

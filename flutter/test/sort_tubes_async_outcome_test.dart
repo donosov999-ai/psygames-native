@@ -133,6 +133,37 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  /*
+   * 🔴 ЗВЁЗДЫ — ПО ХОДАМ, А НЕ ВСЕГДА ТРИ. До 01.01.2027 экран не отдавал лестнице
+   * ничего, и та ставила три звезды за любую победу (b443ac87). Одна и та же доска
+   * решается кратчайшим путём или после лишних переливаний.
+   */
+  for (final (atLeast, stars) in [(0, 3), (12, 2), (18, 1)]) {
+    testWidgets('🔴 переливалки: решено за ${atLeast == 0 ? 'минимум' : '$atLeast+'} ходов — звёзд $stars', (
+      tester,
+    ) async {
+      final state = await SharedState.open();
+      await boot(tester, state, TubeSkin.balls, 'ball_sort');
+      TubeField field() => tester.widget<TubesField>(find.byType(TubesField)).field;
+      var made = 0;
+      // Уводим доску в сторону: каждый раз ход, после которого до решения дальше всего.
+      while (made + solution(field()).length < atLeast) {
+        final now = field();
+        int left(TubeMove m) => solution(sealDone(pour(now, m.from, m.to)!).field).length;
+        final move = legalMoves(now).reduce((a, b) => left(a) >= left(b) ? a : b);
+        await tester.tap(find.byKey(ValueKey('tube-${move.from}')));
+        await tester.pump();
+        await tester.tap(find.byKey(ValueKey('tube-${move.to}')));
+        await tester.pumpAndSettle();
+        expect(++made, lessThan(atLeast));
+      }
+      await solve(tester);
+      await tester.tap(find.widgetWithIcon(FilledButton, Icons.arrow_forward));
+      await tester.pumpAndSettle();
+      expect(jsonDecode(state.get('psygames_ball_sort_stars___shared__')!), {'1': stars});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   for (final skin in [
     (TubeSkin.water, 'water_sort'),
     (TubeSkin.balls, 'ball_sort'),

@@ -28,6 +28,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
 import '../../shell/trail_checkpoint.dart';
 import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
@@ -325,6 +326,7 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == InhibitionPhase.ready);
     return _timer.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == InhibitionPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('inhibition'),
@@ -605,21 +607,13 @@ class _GoButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: TapLatency(
-          where: 'Flutter/Inhibition',
-          child: SizedBox(
-            height: 56,
-            width: double.infinity,
-            child: FilledButton(
-              key: const Key('inhibition-press'),
-              onPressed: onTap,
-              child: FittedBox(
-                child: Text(L.t('goBtn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
-              ),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => AttentionActionRow(children: [
+    AttentionAction(
+      buttonKey: const Key('inhibition-press'),
+      onPressed: onTap,
+      label: L.t('demoPress'),
+      icon: Icons.touch_app_outlined,
+      latency: 'Flutter/Inhibition',
+    ),
+  ]);
 }

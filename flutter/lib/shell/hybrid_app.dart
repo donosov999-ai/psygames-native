@@ -200,6 +200,7 @@ import '../games/span_hub/screen.dart';
 import '../games/span_hub/trail_screen.dart';
 import '../games/attention_trail/screen.dart';
 import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
+import '../games/attention_trail/family_preview.dart';
 import '../games/authored_trails/existing_cards.dart';
 import '../games/languages/trail/screen.dart';
 import '../games/rectangle_count/screen.dart';
@@ -867,6 +868,8 @@ class HybridApp extends StatefulWidget {
       gradient: const [Color(0xFF7C3AED), Color(0xFFEC4899)],
       isNative: native.containsKey,
       nativeModeSuites: attentionHubModeSuites,
+      nativeModeSetupLevels: attentionFamilyLevels,
+      nativeModeSetupExamples: attentionFamilyExamples,
     ),
     '/games/iowa': (s) => IowaScreen(state: s),
     '/games/prl': (s) => PrlScreen(state: s),

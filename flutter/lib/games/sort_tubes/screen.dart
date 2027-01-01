@@ -283,6 +283,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     try {
       // Undo may review the same board; only _start creates a fresh claim.
       final counted = await (_resultFuture ??= _ladder.win(
+        stars: starsFor(_moves, _level!.reference, _level!.level),
         onConfirmedVictory: captureSortingVictory(
           context,
           state: widget.state,

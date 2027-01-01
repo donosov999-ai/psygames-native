@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.25',
+    date: '2027-01-01',
+    en: [
+      'Attention Conflict: the field and buttons no longer jump between rounds, and answer buttons have a new glass look.',
+      'Vocab SRS has “My words”. Add your own pairs and they come first in the next session.',
+      'In Targets, a second life you bought now works: the game asks if you want to go on. Your level stays as earned.',
+      'Anagrams and Spatial Span now save your score and time. Stars in Cake Sort, Pizza and tube sorting depend on your moves.',
+    ],
+    ru: [
+      '«Конфликт внимания»: поле и кнопки больше не прыгают между раундами, у кнопок ответов новый стеклянный вид.',
+      'В «Словаре SRS» появились «Мои слова». Добавьте свои пары, и они придут первыми в ближайшем занятии.',
+      'В «Мишенях» работает купленная вторая жизнь: игра спросит, продолжать ли. Уровень остаётся заработанным.',
+      '«Анаграммы» и «Пространственный ряд» сохраняют очки и время. Звёзды в «Тортах», «Пицце» и переливалках зависят от числа ходов.',
+    ],
+  },
+  {
     version: '2.75.24',
     date: '2027-01-01',
     en: [

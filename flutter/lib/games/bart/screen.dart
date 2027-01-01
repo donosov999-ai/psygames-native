@@ -27,7 +27,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'trail_replay.dart';
@@ -75,7 +76,10 @@ class BartScreen extends StatefulWidget {
 }
 
 class _BartScreenState extends State<BartScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const InlineAnswerFeedbackAdapter(keepInputHold: true),
+  );
   late LevelLadder _ladder;
   BartGame? _game;
   BartPhase _phase = BartPhase.ready;
@@ -223,8 +227,10 @@ class _BartScreenState extends State<BartScreen> {
   /// здесь нет: выигрывает стратегия. Подписать карточке «верно: так» значило бы
   /// соврать — человек сделает так и проиграет на следующем шаге.
   List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachBartPlan')),
-        DemoTrial(text: '', rule: L.t('teachBartScout')),
+        DemoTrial(text: '', art: const BartBalloon(pumps: 1, preview: true),
+          sub: '${L.t('bartPump')} · +1', rule: L.t('teachBartPlan')),
+        DemoTrial(text: '', art: const BartBalloon(pumps: 5, preview: true),
+          sub: L.t('bartCash'), rule: L.t('teachBartScout')),
       ];
 
   @override
@@ -240,6 +246,7 @@ class _BartScreenState extends State<BartScreen> {
       _start();
     }
     return _feedbackFlow.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == BartPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('bart'),
@@ -265,7 +272,7 @@ class _BartScreenState extends State<BartScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/bart', state: widget.state,
           ladder: g.useLevels ? _ladder : null,
-          preview: _BalloonFace(pumps: 5, preview: true),
+          preview: const BartBalloon(pumps: 5, preview: true),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -277,7 +284,12 @@ class _BartScreenState extends State<BartScreen> {
         onContinue: () => startLevel(null),
       ),
         ),
-      toolbar: _phase == BartPhase.playing ? _Buttons(onPump: _pump, onCash: _cash) : null,
+      toolbar: _phase == BartPhase.playing
+          ? _Buttons(
+              onPump: g.popped || g.cashed ? null : _pump,
+              onCash: g.popped || g.cashed ? null : _cash,
+            )
+          : null,
     ));
   }
 }
@@ -381,6 +393,9 @@ class _Field extends StatelessWidget {
       case BartPhase.playing:
         // Размер шара растёт с каждым нажатием — единственная подсказка о том,
         // сколько уже накачано. Про ПРЕДЕЛ она не говорит ничего.
+        final scale = MediaQuery.textScalerOf(context);
+        final balloonArea = min(240.0, max(0.0, height -
+            (scale.scale(28) + scale.scale(16) * 2 + 18)));
         return SizedBox(
           height: height,
           child: Center(
@@ -388,7 +403,7 @@ class _Field extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  height: 240,
+                  height: balloonArea,
                   child: Center(
                     child: game.popped
                         ? const Icon(Icons.local_fire_department,
@@ -396,7 +411,7 @@ class _Field extends StatelessWidget {
                         : (game.cashed
                             ? const Icon(Icons.check_circle,
                                 key: Key('bart-cashed'), size: 96, color: Color(0xFF22C55E))
-                            : _BalloonFace(pumps: game.pumps)),
+                            : BartBalloon(pumps: game.pumps, maxSize: balloonArea)),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -407,6 +422,9 @@ class _Field extends StatelessWidget {
                   game.popped ? L.t('bartPopped') : (game.cashed ? L.t('bartCashed') : L.t('hud_atRisk')),
                   key: const Key('bart-state'),
                   style: Theme.of(context).textTheme.bodySmall,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -416,63 +434,75 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _BalloonFace extends StatelessWidget {
-  const _BalloonFace({required this.pumps, this.preview = false});
+class BartBalloon extends StatelessWidget {
+  const BartBalloon({super.key, required this.pumps, this.preview = false, this.maxSize = 220});
 
   final int pumps;
   final bool preview;
+  final double maxSize;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox.square(
     key: Key(preview ? 'bart-setup-balloon' : 'bart-balloon'),
-    width: min(60.0 + pumps * 6.0, 220),
-    height: min(60.0 + pumps * 6.0, 220),
-    decoration: const BoxDecoration(
-      color: Color(0xFFF43F5E),
-      shape: BoxShape.circle,
+    dimension: min((preview ? 78.0 : 112.0) + pumps * 6.0, 220) *
+        min(1.0, maxSize / 220),
+    child: const AttentionIllustration(
+      asset: 'risk-balloon',
+      fallback: CustomPaint(painter: _BalloonPainter()),
     ),
   );
 }
 
-class _Buttons extends StatelessWidget {
-  const _Buttons({required this.onPump, required this.onCash});
-  final VoidCallback onPump;
-  final VoidCallback onCash;
+class _BalloonPainter extends CustomPainter {
+  const _BalloonPainter();
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: TapLatency(
-                where: 'Flutter/BART',
-                child: SizedBox(
-                  height: 56,
-                  child: FilledButton(
-                    key: const Key('bart-pump'),
-                    onPressed: onPump,
-                    child: FittedBox(child: Text(L.t('bartPump'), style: const TextStyle(fontWeight: FontWeight.w800))),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TapLatency(
-                where: 'Flutter/BART',
-                child: SizedBox(
-                  height: 56,
-                  child: FilledButton(
-                    key: const Key('bart-cash'),
-                    onPressed: onCash,
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF22C55E)),
-                    child: FittedBox(child: Text(L.t('bartCash'), style: const TextStyle(fontWeight: FontWeight.w800))),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width, size.height);
+    const skin = Color(0xFFF43F5E);
+    final body = Path()
+      ..moveTo(.5, .86)
+      ..cubicTo(.30, .85, .09, .58, .09, .36)
+      ..cubicTo(.09, -.10, .91, -.10, .91, .36)
+      ..cubicTo(.91, .58, .70, .85, .5, .86)
+      ..close();
+    canvas.drawPath(body, Paint()..color = skin);
+    canvas.drawOval(
+      const Rect.fromLTWH(.23, .16, .16, .23),
+      Paint()..color = Colors.white.withValues(alpha: .48),
+    );
+    canvas.drawPath(
+      Path()..moveTo(.5, .82)..lineTo(.43, .95)..lineTo(.57, .95)..close(),
+      Paint()..color = skin,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _BalloonPainter oldDelegate) => false;
+}
+
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.onPump, required this.onCash});
+  final VoidCallback? onPump;
+  final VoidCallback? onCash;
+
+  @override
+  Widget build(BuildContext context) => AttentionActionRow(children: [
+    AttentionAction(
+      buttonKey: const Key('bart-pump'),
+      onPressed: onPump,
+      label: L.t('bartPump'),
+      icon: Icons.air,
+      latency: 'Flutter/BART',
+    ),
+    AttentionAction(
+      buttonKey: const Key('bart-cash'),
+      onPressed: onCash,
+      label: L.t('bartCash'),
+      icon: Icons.savings_outlined,
+      latency: 'Flutter/BART',
+    ),
+  ]);
 }

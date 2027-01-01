@@ -17,6 +17,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import '../../shell/phased_trail_attempt.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
@@ -316,6 +318,7 @@ class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
     }
     final home = showPersonalGameHome(_phase == SimonPhase.ready);
     final shell = GameShell(
+      attentionPlayfield: _phase == SimonPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
@@ -436,7 +439,8 @@ class SimonStimulus extends StatelessWidget {
       width: c.hasBoundedWidth ? double.infinity : 320,
       height: 160,
       margin: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.all(1),
+      foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: border ?? Theme.of(context).dividerColor,
@@ -582,7 +586,8 @@ class _Field extends StatelessWidget {
           SimonOutcome.hit => _good,
           SimonOutcome.wrong => _bad,
           SimonOutcome.miss => _bad,
-          null => Theme.of(context).dividerColor,
+          null => AttentionPlayfield.contains(context)
+              ? Colors.transparent : Theme.of(context).dividerColor,
         };
         return SizedBox(
           height: height,
@@ -598,7 +603,7 @@ class _Field extends StatelessWidget {
                 thick: flash != null,
               ),
               const SizedBox(height: 12),
-              Text(L.t('hint_simon_color_rule'), textAlign: TextAlign.center),
+              const _SimonRuleHint(),
               const SizedBox(height: 12),
               SizedBox(
                 height: 28,
@@ -628,6 +633,38 @@ class _Field extends StatelessWidget {
   }
 }
 
+class _SimonRuleHint extends StatelessWidget {
+  const _SimonRuleHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final rule = L.t('hint_simon_color_rule');
+    final symbols = RegExp(r'🔵|🔴|⬅️?|➡️?');
+    final parts = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in symbols.allMatches(rule)) {
+      parts.add(TextSpan(text: rule.substring(cursor, match.start)));
+      final symbol = match.group(0)!;
+      parts.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: switch (symbol) {
+          '🔵' => Icon(Icons.circle, size: 12, color: _hex(simonBlueHex)),
+          '🔴' => Icon(Icons.circle, size: 12, color: _hex(simonRedHex)),
+          _ => Icon(symbol.startsWith('⬅') ? Icons.arrow_back : Icons.arrow_forward,
+              size: 14, color: attentionControlColors(context).onCell),
+        },
+      ));
+      cursor = match.end;
+    }
+    parts.add(TextSpan(text: rule.substring(cursor)));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Text.rich(TextSpan(children: parts), textAlign: TextAlign.center,
+        semanticsLabel: rule),
+    );
+  }
+}
+
 /// Кнопки ответа: синяя слева, красная справа.
 ///
 /// ⚠️ RTL-ПИН. Стимул ставится физическими сторонами и не зеркалится, поэтому и
@@ -642,34 +679,36 @@ class _Answers extends StatelessWidget {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.ltr,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
       child: Row(
         children: [
           for (final side in SimonSide.values)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: AnswerMark(
+                  radius: attentionControlRadius,
                   feedback: feedback,
                   value: side,
                   child: TapLatency(
                     where: 'Flutter/Simon',
                     child: SizedBox(
-                      height: 56,
+                      height: attentionActionHeightOf(context),
                       child: FilledButton(
                         key: Key('simon-answer-${side.name}'),
                         onPressed: () => onPick(side),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _hex(
+                        style: attentionControlStyle(context,
+                          signal: _hex(
                             side == SimonSide.left ? simonBlueHex : simonRedHex,
                           ),
-                          foregroundColor: Colors.white,
                         ),
                         child: Icon(
                           side == SimonSide.left
                               ? Icons.arrow_back
                               : Icons.arrow_forward,
                           size: 32,
+                          semanticLabel: side == SimonSide.left
+                              ? L.t('a11yLeft') : L.t('a11yRight'),
                         ),
                       ),
                     ),

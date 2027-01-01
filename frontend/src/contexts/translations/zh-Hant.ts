@@ -6184,5 +6184,9 @@ const t: Record<string, string> = {
   "zoomFit": "整個棋盤",
   "zoomIn": "放大",
   "goNoGoHint": "綠色就點，紅色忍住！",
+  "srsMyWords": "我的單字",
+  "srsAddWordsHint": "每行一組：單字 = 翻譯",
+  "srsAdded": "已新增",
+  "srsAddBtn": "新增",
 };
 export default t;

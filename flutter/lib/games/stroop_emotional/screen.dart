@@ -18,6 +18,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import 'model.dart';
 import 'trail_replay.dart';
 import 'words.dart';
@@ -242,6 +244,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     }
     final home = showPersonalGameHome(_phase == EmoPhase.ready);
     final shell = GameShell(
+      attentionPlayfield: _phase == EmoPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('stroopEmotional'),
@@ -267,14 +270,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/stroop-emotional', state: widget.state, ladder: _ladder,
-          preview: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: _EmotionalWord(
-              word: w.byValence[Valence.neutral]?.firstOrNull ??
-                  w.byValence.values.expand((words) => words).firstOrNull ?? '',
-              ink: 'blue',
-            ),
-          ),
+          preview: EmotionalStroopExample(words: w),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -306,6 +302,28 @@ Color _hex(String hex) => Color(int.parse(hex.substring(1), radix: 16) | 0xFF000
 
 const Color _good = Color(0xFF22C55E);
 const Color _bad = Color(0xFFEF4444);
+
+class EmotionalStroopExample extends StatelessWidget {
+  const EmotionalStroopExample({super.key, this.words});
+
+  final EmoWords? words;
+
+  Widget _example(EmoWords? sample) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: _EmotionalWord(
+      word: sample?.byValence[Valence.neutral]?.firstOrNull ?? '',
+      ink: 'blue',
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => words != null
+      ? _example(words)
+      : FutureBuilder<EmoWords>(
+          future: EmoWords.load(L.locale),
+          builder: (context, snapshot) => _example(snapshot.data),
+        );
+}
 
 class _EmotionalWord extends StatelessWidget {
   const _EmotionalWord({required this.word, required this.ink, this.wordKey});
@@ -438,7 +456,9 @@ class _Field extends StatelessWidget {
         final t = game.trial!;
         final border = switch (flash) {
           EmoOutcome.hit => _good,
-          null => Theme.of(context).dividerColor,
+          null => AttentionPlayfield.contains(context)
+              ? Colors.transparent
+              : Theme.of(context).dividerColor,
           _ => _bad,
         };
         return SizedBox(
@@ -489,7 +509,7 @@ class _Answers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
         child: Row(
           children: [
             for (final c in emoColors)
@@ -499,15 +519,20 @@ class _Answers extends StatelessWidget {
                   child: TapLatency(
                     where: 'Flutter/EmoStroop',
                     child: SizedBox(
-                      height: 56,
+                      height: attentionActionHeightOf(context),
                       child: FilledButton(
                         key: Key('emostroop-answer-$c'),
                         onPressed: () => onPick(c),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _hex(emoColorHex[c]!),
-                          padding: EdgeInsets.zero,
+                        style: attentionControlStyle(context, signal: _hex(emoColorHex[c]!)),
+                        child: Semantics(
+                          label: switch (c) {
+                            'red' => L.t('color_red'),
+                            'blue' => L.t('color_blue'),
+                            'green' => L.t('color_green'),
+                            _ => L.t('color_yellow'),
+                          },
+                          child: const SizedBox.expand(),
                         ),
-                        child: const SizedBox.shrink(),
                       ),
                     ),
                   ),

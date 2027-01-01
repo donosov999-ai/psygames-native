@@ -18,6 +18,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
 import '../../shell/trail_checkpoint.dart';
 import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
@@ -291,6 +292,7 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
     }
     final home = showPersonalGameHome(_phase == StopSignalPhase.ready);
     return _timer.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == StopSignalPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('stopSignal'),
@@ -343,21 +345,16 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
       ),
         ),
       toolbar: _phase == StopSignalPhase.playing
-          ? TapLatency(
-              where: 'Flutter/StopSignal',
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: FilledButton.icon(
-                  key: const Key('stopsignal-response'),
-                  // Не отключать при STOP: нажатие должно считаться срывом,
-                  // а не превращать задание на торможение в подсказку ответа.
-                  onPressed: _press,
-                  icon: const Icon(Icons.arrow_forward),
-                  label: Text(L.t('goBtn')),
-                ),
+          ? AttentionActionRow(children: [
+              AttentionAction(
+                buttonKey: const Key('stopsignal-response'),
+                // Не отключать при STOP: нажатие должно считаться срывом.
+                onPressed: _press,
+                icon: Icons.arrow_forward,
+                label: L.t('demoPress'),
+                latency: 'Flutter/StopSignal',
               ),
-            )
+            ])
           : null,
     ));
   }
@@ -553,19 +550,28 @@ class _Field extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox(
-                    height: 200,
-                    child: Center(
-                      child: !game.goShown
-                          // Пауза фиксации: крестик, куда смотреть.
-                          ? const Text('+', style: TextStyle(fontSize: 44))
-                          // Знак «стоп» приходит ПОВЕРХ GO: движение отменяют.
-                          : StopSignalStimulus(stop: game.stopShown),
+                  Flexible(
+                    child: SizedBox(
+                      height: 200,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: !game.goShown
+                              // Пауза фиксации: крестик, куда смотреть.
+                              ? const Text('+', style: TextStyle(fontSize: 44))
+                              // Знак «стоп» приходит ПОВЕРХ GO: движение отменяют.
+                              : StopSignalStimulus(stop: game.stopShown),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(text.t('ssdHidden'),
-                      style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(text.t('ssdHidden'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                        textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  ),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 28,

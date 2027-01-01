@@ -131,6 +131,62 @@ void main() {
     ),
   );
 
+  /*
+   * 🔴 «МОИ СЛОВА» ЗАВОДЯТСЯ НА ЭКРАНЕ. Разбор обещал «свои списки — добавь слова», счётчик
+   * «своих» стоял в шапке, а ни кнопки, ни поля не было (7131da25). Проба идёт путём человека:
+   * строка в настройке → окно → слова → занятие показывает добавленное.
+   */
+  testWidgets('🔴 «Мои слова»: добавил пары — они в счётчике, в колоде и в занятии', (t) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(320, 568);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app(clock: () => 1800000000000));
+    await t.pumpAndSettle();
+    final row = find.byKey(const Key('vocab-my-words'));
+    await showSetting(t, row);
+    expect(find.byKey(const Key('vocab-my-words-count')), findsNothing);
+    await t.tap(row);
+    await t.pumpAndSettle();
+
+    // Клавиатура открыта: поле и кнопка остаются на экране и нажимаются.
+    t.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await t.pumpAndSettle();
+    final input = find.byKey(const Key('vocab-my-words-input'));
+    final add = find.byKey(const Key('vocab-my-words-add'));
+    expect(t.widget<TextField>(input).decoration!.hintText, contains(' = '));
+    // Без разделителя пара не складывается: строка остаётся, её можно поправить.
+    await t.enterText(input, 'кот cat');
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.text('${L.t('srsAdded')}: 0'), findsOneWidget);
+    expect(find.text('кот cat'), findsOneWidget);
+
+    await t.enterText(input, 'кот = cat\nпёс — hound\nкот = cat');
+    await t.pumpAndSettle();
+    expect(add.hitTestable(), findsOneWidget);
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.text('${L.t('srsAdded')}: 2'), findsOneWidget, reason: 'повтор не добавляется');
+    expect(t.takeException(), isNull);
+    await t.tap(find.text(L.t('back')));
+    t.view.viewInsets = FakeViewPadding.zero;
+    await t.pumpAndSettle();
+
+    await showSetting(t, row);
+    expect(t.widget<Text>(find.byKey(const Key('vocab-my-words-count'))).data, '2');
+    final saved = savedCustomWords(deck.data[deckKeyFor('ru', 'en')]);
+    expect([for (final w in saved) (w.base, w.target)], [('кот', 'cat'), ('пёс', 'hound')]);
+
+    // Свои слова идут первыми: занятие начинается с только что добавленного.
+    await t.tap(find.byWidgetPredicate((w) => w.key == const Key('vocab-start') || w.key == const Key('game-start')).hitTestable().first);
+    await t.pumpAndSettle();
+    expect(find.text('cat'), findsOneWidget);
+    await t.tap(find.text('кот'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
   const captureDir = String.fromEnvironment('SRS_DESIGN_CAPTURE_DIR');
   for (final (profile, theme) in [('kids', 'kids'), ('free', 'adult')]) {
     for (final narrow in [false, true]) {
@@ -1045,6 +1101,7 @@ void main() {
     expect(find.byKey(const Key('vocab-dir-recognize')), findsNothing);
     expect(find.byKey(const Key('vocab-dir-recall')), findsNothing);
     expect(find.byKey(const Key('vocab-dir-typing')), findsNothing);
+    await showSetting(tester, find.text(L.t('srsRecognize')));
     expect(find.text(L.t('srsRecognize')), findsOneWidget);
 
     GamePreset.set({

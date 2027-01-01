@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'game_preset.dart';
+import 'attention_presentation.dart';
 import 'l10n.dart';
 import 'level_ladder.dart';
 import 'level_result.dart';
@@ -36,7 +37,11 @@ class AttentionHomeLead extends StatelessWidget {
     final field = Padding(
       key: ValueKey('attention-preview-$slug'),
       padding: const EdgeInsets.all(6),
-      child: preview,
+      child: AttentionPreviewPlate(
+        slug: slug,
+        example: preview,
+        objectArt: slug == 'bart' || slug == 'iowa' || slug == 'roll-and-bank',
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

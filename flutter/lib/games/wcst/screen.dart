@@ -25,6 +25,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'trail_replay.dart';
@@ -210,9 +211,24 @@ class _WcstScreenState extends State<WcstScreen> {
   /// здесь нет: выигрывает стратегия. Подписать карточке «верно: так» значило бы
   /// соврать — человек сделает так и проиграет на следующем шаге.
   List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachWcstHypothesis')),
-        DemoTrial(text: '', rule: L.t('teachWcstSwitch')),
-        DemoTrial(text: '', rule: L.t('teachWcstHold')),
+        for (final rule in [
+          L.t('teachWcstHypothesis'),
+          L.t('teachWcstSwitch'),
+          L.t('teachWcstHold'),
+        ])
+          DemoTrial(
+            text: '',
+            rule: rule,
+            art: SizedBox(
+              width: 330,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const _ReferenceCards(),
+                const SizedBox(height: 12),
+                _CardView(card: _setupTarget(_game!),
+                  keyName: 'wcst-demo-target', onTap: null, border: null),
+              ]),
+            ),
+          ),
       ];
 
   WcstCard _setupTarget(WcstGame game) {
@@ -237,6 +253,7 @@ class _WcstScreenState extends State<WcstScreen> {
       _start();
     }
     return _feedbackFlow.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == WcstPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('wcst'),
@@ -475,6 +492,7 @@ class _CardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = wcstColorHex[card.color]!;
+    final roles = attentionControlColors(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -483,9 +501,18 @@ class _CardView extends StatelessWidget {
         height: 96,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(width: border == null ? 1 : 3, color: border ?? Theme.of(context).dividerColor),
+          color: onTap == null
+              ? roles.cell
+              : Color.lerp(roles.cellAlt, roles.selected, .10),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        // Feedback is paint only. An implicit border inset can rewrap the
+        // symbols inside a card on a narrow screen.
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: border != null
+              ? Border.all(width: 3, color: border!)
+              : (onTap == null ? Border.all(color: roles.boardLine) : null),
         ),
         child: Wrap(
           alignment: WrapAlignment.center,

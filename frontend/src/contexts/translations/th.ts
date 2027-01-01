@@ -6184,5 +6184,9 @@ const t: Record<string, string> = {
   "zoomFit": "พอดีจอ",
   "zoomIn": "ซูม",
   "goNoGoHint": "แตะสีเขียว สีแดงห้ามแตะ!",
+  "srsMyWords": "คำของฉัน",
+  "srsAddWordsHint": "หนึ่งคู่ต่อหนึ่งบรรทัด: คำ = คำแปล",
+  "srsAdded": "เพิ่มแล้ว",
+  "srsAddBtn": "เพิ่ม",
 };
 export default t;

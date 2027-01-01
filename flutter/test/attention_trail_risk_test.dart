@@ -95,11 +95,27 @@ void main() {
       );
       await tester.pumpAndSettle();
       await start();
+      final field = find.byKey(const Key('attention-playfield-surface'));
+      final dock = find.byKey(const Key('attention-response-dock'));
+      final geometry = [for (final target in [field, dock, roll, bank]) tester.getRect(target)];
+      void expectStableRound({bool routeEntering = false}) {
+        // A fast reopen observes Navigator's horizontal slide, before the
+        // pending bot timer has had a chance to fire. Compare local geometry
+        // then; check absolute positions during play.
+        final delta = routeEntering ? tester.getRect(field).left - geometry.first.left : 0.0;
+        for (final (i, target) in [field, dock, roll, bank].indexed) {
+          final actual = tester.getRect(target).translate(-delta, 0);
+          expect((actual.topLeft - geometry[i].topLeft).distance, lessThan(.01));
+          expect((actual.bottomRight - geometry[i].bottomRight).distance, lessThan(.01));
+        }
+      }
       await tester.tap(roll);
       await tester.pump();
       expect(bankLabel(), endsWith('+6'));
+      expectStableRound();
       await tester.tap(bank);
       await tester.pump();
+      expectStableRound();
       await tester.pump(const Duration(seconds: 1));
       await leave();
       final pending = checkpoint();
@@ -110,6 +126,7 @@ void main() {
       expect(checkpoint(), pending);
       await start(fast: true);
       expect(tester.widget<FilledButton>(roll).onPressed, isNull);
+      expectStableRound(routeEntering: true);
       expect(checkpoint()['moves'], [6, 0]);
       await tester.pump(Duration(milliseconds: remaining - 80));
       expect(checkpoint()['moves'], [6, 0]);

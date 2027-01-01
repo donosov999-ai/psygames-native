@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/app_haptics.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -81,6 +82,8 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   final Map<String, int> _opened = {};
   bool _wrong = false;
   int _hintsUsed = 0;
+  int _misses = 0;
+  final _attemptTime = GameAttemptTime();
   bool _finishing = false;
   bool _continuing = false;
   int? _completedLevel;
@@ -144,6 +147,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
     try {
       if (widget.courseConfig != null) {
         setState(() => _started = _cw != null);
+        _attemptTime.restart();
         if (!_started) {
           await showCourseEmpty(
             context,
@@ -167,6 +171,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       setState(() {
         if (learning != null) _deal();
         _started = _cw != null;
+        _attemptTime.restart();
       });
       if (!_started && _generated) showLearningEmpty(context);
       if (_started) await _draftLanguage.save(widget.state, _lang);
@@ -222,6 +227,8 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
     _found.clear();
     _opened.clear();
     _hintsUsed = 0;
+    _misses = 0;
+    _attemptTime.restart();
     _wrong = false;
     _finishing = false;
     _completedLevel = null;
@@ -314,7 +321,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       }
       if (complete) {
         final played = _ladder.level;
-        final counted = await _ladder.win();
+        final counted = await _report();
         if (widget.courseConfig != null) {
           await CourseDraftStore(widget.state)
               .clear(widget.courseConfig!, AnagramMode.cross, played);
@@ -331,9 +338,27 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       }
     } else {
       _haptics.miss();
+      _misses++;
       setState(() => _wrong = true);
     }
     if (!_finishing) unawaited(_saveCourseDraft());
+  }
+
+  /// Итог партии: до 01.01.2027 победа уходила без полей, и в статистике стояло
+  /// «0 очков, 0 секунд» (8ad58eb1). Звёзды — правило веба: подсказка стоит как промах.
+  /// Шаг зарядки сверяет режим и сложность дословно — у него подпись ставит лестница.
+  Future<bool> _report() {
+    _attemptTime.stop();
+    final level = _ladder.level;
+    return _ladder.win(
+      score: _found.length * 100,
+      timeSeconds: _attemptTime.seconds,
+      errors: _misses,
+      stars: LevelLadder.starsForErrors(_hintsUsed),
+      mode: GamePreset.isPreset ? null : 'lvl$level',
+      difficulty: GamePreset.isPreset ? null : '${_found.length} words',
+      details: {'level': level, 'hits': _found.length, 'errors': _misses, 'hint_uses': _hintsUsed},
+    );
   }
 
   Future<void> _nextRound() async {

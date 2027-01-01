@@ -18,6 +18,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'trail_replay.dart';
@@ -367,6 +368,7 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
         if (popped) _sealDeparture();
       },
       child: GameShell(
+      attentionPlayfield: _phase == StroopPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -725,7 +727,7 @@ class _Answers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
     child: Row(
       children: [
         for (final c in game.palette)
@@ -733,25 +735,21 @@ class _Answers extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: AnswerMark(
+                radius: attentionControlRadius,
                 feedback: feedback,
                 value: c,
                 child: TapLatency(
                   where: 'Flutter/Stroop',
                   child: SizedBox(
-                    height: 56,
+                    height: attentionActionHeightOf(context),
                     child: FilledButton(
                       key: Key('stroop-answer-${c.name}'),
                       onPressed: () => onPick(c),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _hex(c.hex),
-                        // Подпись — по светлоте фона: белым по жёлтой кнопке контраст был 1,9 при норме 4,5.
-                        foregroundColor: _hex(stroopLabelColor(c.hex)),
-                        padding: EdgeInsets.zero,
-                      ),
+                      style: attentionControlStyle(context, signal: _hex(c.hex)),
                       child: FittedBox(
                         child: Text(
                           stroopWord(c),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                         ),
                       ),
                     ),

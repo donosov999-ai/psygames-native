@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/runner/answer_feedback_adapter.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
+import 'package:psygames_flutter/shell/app_haptics.dart';
 import 'package:psygames_flutter/shell/game_effect_audio.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -89,6 +90,29 @@ void main() {
     expect(AnswerFeedback.current.value, isNot(same(f)));
     expect(haptics, ['HapticFeedbackType.heavyImpact']);
     expect(sound.played, isEmpty);
+    await f.dispose();
+  });
+
+  testWidgets('delayed input clicks once; loss is felt only on reveal', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    final f = AnswerFeedback(state, adapter: const InlineAnswerFeedbackAdapter());
+    f.acceptedInput();
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+    await f.show('card', 'card', haptic: false);
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+    f.acceptedInput();
+    await f.show('card', null);
+    expect(haptics, [
+      'HapticFeedbackType.selectionClick',
+      'HapticFeedbackType.selectionClick',
+      'HapticFeedbackType.heavyImpact',
+    ]);
+    await state.set(hapticKey, 'false');
+    haptics.clear();
+    f.acceptedInput();
+    await f.show('card', null);
+    expect(haptics, isEmpty);
     await f.dispose();
   });
 

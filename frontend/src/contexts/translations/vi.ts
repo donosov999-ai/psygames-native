@@ -6184,5 +6184,9 @@ const t: Record<string, string> = {
   "zoomFit": "Vừa khung",
   "zoomIn": "Phóng to",
   "goNoGoHint": "Chạm vào màu xanh. Màu đỏ thì đừng!",
+  "srsMyWords": "Từ của tôi",
+  "srsAddWordsHint": "Mỗi dòng một cặp: từ = bản dịch",
+  "srsAdded": "Đã thêm",
+  "srsAddBtn": "Thêm",
 };
 export default t;

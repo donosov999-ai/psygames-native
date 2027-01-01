@@ -11,6 +11,7 @@ import 'package:psygames_flutter/shell/ability_wallet.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ПАРТИЯ ИГРАЕТСЯ ТЫЧКАМИ — И ПРОБА СМОТРИТ НА ВСПЫШКИ, КАК ЧЕЛОВЕК.
@@ -162,6 +163,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
     }
   }
+
+  testWidgets('🔴 партия уходит в статистику с охватом, очками, временем и ошибками', (tester) async {
+    final sent = <Map<String, dynamic>>[];
+    SessionReport.sink = (json) async => sent.add(jsonDecode(json) as Map<String, dynamic>);
+    addTearDown(() => SessionReport.sink = null);
+    await boot(tester, random: Random(42));
+    await playPassedRound(tester);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    final report = sent.single;
+    expect(report['game_type'], 'spatial_span');
+    expect(report['score'], 2 * 250 - 2 * 50, reason: 'охват 2, две ошибки');
+    expect(report['time_seconds'], greaterThan(2), reason: 'показ трёх рядов идёт секунды');
+    expect(report['errors'], 2);
+    expect(report['difficulty'], 'medium');
+    expect(report['mode'], '4x4-backward');
+    expect(report['details'], {'level': 1, 'span': 2, 'grid': 4});
+    // Две последние ошибки — способ закончить партию, звёзды за них не снимаются.
+    expect(state.get('psygames_spatial_span_stars___shared__'), contains('3'));
+  });
 
   Future<void> reboot(WidgetTester tester, Map<String, Object> prefs) async {
     SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48', ...prefs});

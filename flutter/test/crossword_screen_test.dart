@@ -10,6 +10,8 @@ import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/session_log.dart';
+
 /// Пробы экрана «Кроссворд» — партия играется НАЖАТИЯМИ по буквам колеса.
 ///
 /// Правила и сама сетка сверены с живым TS отдельно (`crossword_test.dart`,
@@ -140,6 +142,30 @@ void main() {
       hud.firstWhere((h) => h.label == L.t('label_found')).value,
       startsWith('1/'),
     );
+  });
+
+  testWidgets('🔴 победа уходит в статистику с очками, временем и ошибками', (tester) async {
+    final sent = listenSessions();
+    await _boot(tester, state);
+    final words = _board(tester).crossword.words.map((e) => e.word).toList();
+    // Промах: одна буква словом не бывает ни в наборе, ни в сетке.
+    await _spell(tester, words.first.substring(0, 1));
+    await tester.tap(find.byKey(const ValueKey('crossword-check')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('clear')));
+    await tester.pumpAndSettle();
+    for (final word in words) {
+      await _spell(tester, word);
+      await tester.tap(find.byKey(const ValueKey('crossword-check')));
+      await tester.pumpAndSettle();
+    }
+    final report = sent.single;
+    expect(report['game_type'], 'anagrams_cross');
+    expect(report['score'], words.length * 100);
+    expect(report['time_seconds'], greaterThan(0));
+    expect(report['errors'], 1);
+    expect(report['mode'], 'lvl1');
+    expect(report['details'], containsPair('hits', words.length));
   });
 
   testWidgets(

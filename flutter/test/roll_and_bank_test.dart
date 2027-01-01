@@ -380,7 +380,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 10)); // ходит бот
           continue;
         }
-        final bank = tester.widget<OutlinedButton>(find.byKey(const ValueKey('rb-bank')));
+        final bank = tester.widget<FilledButton>(find.byKey(const ValueKey('rb-bank')));
         final text = (tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('rb-bank')), matching: find.byType(Text))).data ?? '');
         final unbanked = int.tryParse(text.split('+').last) ?? 0;
         await tester.tap(find.byKey(ValueKey(unbanked >= 8 && bank.onPressed != null ? 'rb-bank' : 'rb-roll')));
@@ -442,7 +442,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 10));
           continue;
         }
-        final bank = tester.widget<OutlinedButton>(find.byKey(const ValueKey('rb-bank')));
+        final bank = tester.widget<FilledButton>(find.byKey(const ValueKey('rb-bank')));
         final text = (tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('rb-bank')), matching: find.byType(Text))).data ?? '');
         final unbanked = int.tryParse(text.split('+').last) ?? 0;
         await tester.tap(find.byKey(ValueKey(unbanked >= 20 && bank.onPressed != null ? 'rb-bank' : 'rb-roll')));
