@@ -97,9 +97,10 @@ jobs:
   course_ui:
     name: Анаграммы — UI и кадры курса
     # flutter_tester 3.47.5 на Ubuntu падает с segmentation fault после зелёных проб: и на 26.04,
-    # и на 24.04 (проверено 01.01.2027, PR 659). Поэтому Mac. Машину Mac GitHub даёт не всегда —
-    # такой прогон повторяет retry-no-runner.yml.
-    runs-on: macos-latest
+    # и на 24.04 (проверено 01.01.2027, PR 659). Поэтому Mac, и на Intel: на arm64 (macos-latest)
+    # GitHub раз за разом не давал машину — задание стояло 22 минуты и снималось. Случится и
+    # здесь — прогон повторит retry-no-runner.yml.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

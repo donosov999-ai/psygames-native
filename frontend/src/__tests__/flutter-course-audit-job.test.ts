@@ -51,7 +51,7 @@ test('all course UI probes run separately in the macOS job', () => {
   expect(workflow).toContain('  course_ui:');
   expect(workflow).toContain('--tags course-ui');
 
-  expect(courseUi).toContain('runs-on: macos-latest');
+  expect(courseUi).toContain('runs-on: macos-15-intel');
   expect(
     courseUi.match(/flutter test --no-pub --tags course-ui/g),
   ).toHaveLength(3);
