@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/game_hud.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -179,5 +182,47 @@ void main() {
 
     final before = await chip('9/12');
     expect(await chip('10/12'), before);
+  });
+
+  // «Фонемы», «Тоны», «Диктант»: в одном значке раунд и уровень.
+  testWidgets('раунд вместе с уровнем виден целиком на 18 языках и узком экране', (t) async {
+    addTearDown(() => L.load('ru'));
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    // Настоящий шрифт: у пробного каждая буква шириной с иероглиф. Проба последняя —
+    // шрифт остаётся до конца файла.
+    final fonts = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+    await t.runAsync(() async {
+      final roboto = FontLoader('Roboto');
+      for (final weight in ['Regular', 'Bold', 'Black']) {
+        final bytes = await File('$fonts/Roboto-$weight.ttf').readAsBytes();
+        roboto.addFont(Future.value(bytes.buffer.asByteData()));
+      }
+      await roboto.load();
+    });
+    final cut = <String>[];
+    for (final lang in [...L.locales, ...L.beta.keys]) {
+      await t.runAsync(() => L.load(lang));
+      for (final width in [320.0, 390.0]) {
+        t.view.physicalSize = Size(width, 700);
+        final value = '12/12 · ${L.t('label_level_short')}12';
+        await t.pumpWidget(MaterialApp(
+          key: ValueKey('$lang$width'),
+          home: Scaffold(
+            body: GameHud(
+              aurora: true,
+              items: [
+                HudItem(label: L.t('round'), value: value, icon: Icons.numbers),
+                HudItem(label: L.t('hud_correct'), value: '12', icon: Icons.check),
+              ],
+            ),
+          ),
+        ));
+        if (t.renderObject<RenderParagraph>(find.text(value)).didExceedMaxLines) {
+          cut.add('$lang, ${width.toInt()}: «$value»');
+        }
+      }
+    }
+    expect(cut, isEmpty);
   });
 }
