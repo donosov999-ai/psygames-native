@@ -22,11 +22,13 @@ import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
+import '../languages/learning_round.dart';
 import '../languages/learning_setup.dart';
 import '../languages/fresh_pool.dart';
 import 'model.dart';
 import 'basket_model.dart';
 import 'basket_field.dart';
+import 'learning_filler.dart';
 
 const _pilot =
     languageLearningPilot &&
@@ -61,9 +63,6 @@ String semanticCategoryName(String cat) => switch (cat) {
   'verbs' => L.t('catVocab_verbs'),
   _ => cat,
 };
-
-/// Короче этого раунд уровня не даёт.
-const _minLevelRounds = 5;
 
 class SemanticSortScreen extends StatefulWidget {
   const SemanticSortScreen({
@@ -344,38 +343,76 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     int count,
     int options,
   ) {
+    final baskets = _mode == SemanticPlayMode.baskets
+        ? _learningBaskets(pool, cats, langs, options)
+        : null;
+    if (baskets != null) {
+      pool = [
+        for (final word in pool)
+          if (baskets.contains(word['cat'])) word,
+      ];
+    }
     final byLang = <String, List<Map<String, String>>>{};
     final lookup = {for (final word in pool) vocabularyId(word): word};
     final eligible = lookup.keys.whereType<String>().toSet();
+    final filler = <String>{};
+    var seen = readSeen(widget.state, semanticFillerSeenPool);
     for (final (index, lang) in langs.indexed) {
-      final ids = _learning.select(
-        lang,
-        pool,
+      final round = learningRound(
+        store: _learning,
+        game: 'semantic_sort',
+        lang: lang,
+        catalog: pool,
         eligible: eligible,
+        count: count,
         newLimit: _learning.newWordLimit(langs.length, index, _learningRun),
+        rng: _rng,
+        // Добор здесь свой: слова подбираются под корзины партии.
+        fill: false,
+      ).ids;
+      final words = [for (final id in round) lookup[id]!];
+      final ranked = {
+        ..._learning.rank(lang, pool, _learning.read(lang)),
+        ...eligible,
+      };
+      final extra = semanticFiller(
+        ranked: [
+          for (final id in ranked)
+            if (!filler.contains(id)) lookup[id]!,
+        ],
+        round: [...byLang.values.expand((words) => words), ...words],
+        count: count - words.length,
+        seen: seen,
+        rng: _rng,
       );
-      final round = {...ids, ..._learning.known(lang, eligible)};
-      byLang[lang] = [for (final id in round) lookup[id]!];
+      seen = extra.seen;
+      filler.addAll(extra.words.map(vocabularyId).whereType<String>());
+      byLang[lang] = [...words, ...extra.words];
     }
+    if (filler.isNotEmpty) {
+      unawaited(writeSeen(widget.state, semanticFillerSeenPool, seen));
+    }
+    // Слово добора не изучаемое: без номера его не записывают ни показ, ни ответ.
+    String? studyId(Map<String, String> word) {
+      final id = vocabularyId(word);
+      return filler.contains(id) ? null : id;
+    }
+
     final ordered = langs.length == 1
         ? [
             for (final word in byLang[langs.first]!.take(count))
               (item: word, lang: langs.first),
           ]
         : spreadByRow(byLang, count, langs).items;
-    if (_mode == SemanticPlayMode.baskets) {
-      final used = ordered.map((entry) => entry.item['cat']!).toSet();
-      if (used.length == 1) {
-        used.add(cats.firstWhere((cat) => !used.contains(cat)));
-      }
+    if (baskets != null) {
       return [
         for (final entry in ordered)
           SemanticRound(
             word: entry.item[entry.lang]!,
             correctCat: entry.item['cat']!,
-            cats: used.toList(),
+            cats: baskets.toList(),
             lang: entry.lang,
-            wordId: vocabularyId(entry.item),
+            wordId: studyId(entry.item),
           ),
       ];
     }
@@ -383,6 +420,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
       for (final entry in ordered)
         ...buildSemanticRounds(
           picked: [entry.item],
+          study: studyId(entry.item) != null,
           rounds: 1,
           cats: cats,
           effCats: options,
@@ -394,6 +432,39 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
           rng: _rng,
         ),
     ];
+  }
+
+  /// Корзины учебной партии: сначала под слова к повтору и новые.
+  Set<String> _learningBaskets(
+    List<Map<String, String>> pool,
+    List<String> cats,
+    List<String> langs,
+    int options,
+  ) {
+    final lookup = {for (final word in pool) ?vocabularyId(word): word};
+    final now = _learning.now().millisecondsSinceEpoch;
+    final urgent = <Map<String, String>>[];
+    for (final (index, lang) in langs.indexed) {
+      final words = _learning.read(lang).words;
+      for (final id in _learning.select(
+        lang,
+        pool,
+        eligible: lookup.keys.toSet(),
+        newLimit: _learning.newWordLimit(langs.length, index, _learningRun),
+      )) {
+        final word = words[id];
+        if (word == null || word.dueAt <= now) urgent.add(lookup[id]!);
+      }
+    }
+    final next = semanticBaskets(
+      urgent: urgent,
+      cats: cats,
+      count: options,
+      seen: readSeen(widget.state, semanticBasketCatsPool),
+      rng: _rng,
+    );
+    unawaited(writeSeen(widget.state, semanticBasketCatsPool, next.seen));
+    return next.cats;
   }
 
   Future<void> _showCurrentLearningWords() async {
@@ -533,7 +604,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     if (passed) {
       counted = await _ladder.win(
         // Раунд из пары слов — повторение, а не уровень.
-        advance: !_pilot || total >= _minLevelRounds,
+        advance: !_pilot || total >= minLearningLevelRounds,
         score: args.score,
         timeSeconds: args.timeSeconds,
         errors: args.errors,
@@ -775,6 +846,8 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
               DropdownButtonFormField<SemanticPlayMode>(
                 key: const Key('semantic-mode'),
                 initialValue: _mode,
+                // Без этого длинная подпись вылезала за край на узком экране с крупным шрифтом.
+                isExpanded: true,
                 decoration: InputDecoration(labelText: L.t('mode')),
                 items: [
                   DropdownMenuItem(

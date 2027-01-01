@@ -93,6 +93,11 @@ class WordLearning {
     recallDays: (json['recallDays'] as List? ?? []).whereType<String>().toSet(),
   );
 
+  /// Слово выучено настолько, чтобы идти дальше: вписано по памяти в два разных дня или
+  /// [settledReviews] раз узнано по расписанию. Одного [mastered] мало: «Словарь SRS» по
+  /// умолчанию даёт выбор из вариантов, и следующий набор слов не открывался никогда.
+  bool get learned => mastered || reviews >= settledReviews;
+
   Map<String, Object?> toJson() => {
     'firstDay': firstDay,
     'firstShownAt': firstShownAt,
@@ -132,9 +137,7 @@ class LanguageLearning {
     'words': words.map((id, word) => MapEntry(id, word.toJson())),
   };
 
-  int get activeCount => words.values
-      .where((word) => !word.mastered && word.reviews < settledReviews)
-      .length;
+  int get activeCount => words.values.where((word) => !word.learned).length;
 
   int introducedToday(DateTime now) {
     final day = _day(now);
@@ -167,7 +170,9 @@ class LanguageLearning {
       final byDate = words[a]!.dueAt.compareTo(words[b]!.dueAt);
       return byDate == 0 ? a.compareTo(b) : byDate;
     });
-    return [...due, ...active, ...fresh];
+    // Новые — раньше знакомых: иначе, как только знакомых набиралось на раунд, до новых
+    // очередь не доходила и игра месяцами гоняла одни и те же 6–10 слов.
+    return [...due, ...fresh, ...active];
   }
 
   ({int tested, int recalled, int due}) pilotSummary(DateTime now) => (
@@ -455,7 +460,7 @@ class LearningStore {
   ) => course.progress(
     lang,
     learning.startGroup ?? 0,
-    (id) => learning.words[id]?.mastered == true,
+    (id) => learning.words[id]?.learned == true,
   );
 
   Set<String> _lockedWords(

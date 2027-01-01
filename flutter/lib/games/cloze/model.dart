@@ -22,7 +22,10 @@ String clozeSeenPool(String lang) => 'cloze_phrases_$lang';
     );
 
 class ClozePhrase {
-  const ClozePhrase(this.text, this.answerEn);
+  const ClozePhrase(this.text, this.answerEn, {this.study = true});
+
+  /// `false` — фраза добора: её слово игрок ещё не учит, номер слова в раунд не пишется.
+  final bool study;
   final String text;
   final String answerEn;
 }
@@ -115,7 +118,7 @@ List<ClozeRound> buildClozeRounds({
       options[i] = options[j];
       options[j] = t;
     }
-    out.add(ClozeRound(text: ph.p.text, answer: answer, options: options, lang: lang, wordId: 'v:${ph.p.answerEn}'));
+    out.add(ClozeRound(text: ph.p.text, answer: answer, options: options, lang: lang, wordId: ph.p.study ? 'v:${ph.p.answerEn}' : null));
   }
   return out;
 }

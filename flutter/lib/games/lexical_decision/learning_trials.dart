@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../languages/bilingual.dart';
 import '../languages/learning_profile.dart';
+import '../languages/learning_round.dart';
 import 'model.dart';
 
 final _singleWord = RegExp(r'^\p{L}[\p{L}\p{M}]*$', unicode: true);
@@ -50,15 +51,18 @@ List<LdTrial> buildLearningLexicalTrials({
         byId[id] = word;
       }
     }
-    final selected = store
-        .select(
-          lang,
-          vocabulary,
-          eligible: byId.keys.toSet(),
-          newLimit: store.newWordLimit(languages.length, index, runId),
-        )
-        .take(perLanguage)
-        .toList();
+    final round = learningRound(
+      store: store,
+      game: 'lexical_decision',
+      lang: lang,
+      catalog: vocabulary,
+      eligible: byId.keys.toSet(),
+      count: perLanguage,
+      newLimit: store.newWordLimit(languages.length, index, runId),
+      rng: random,
+      practiced: (word) => word.formRecognized == true,
+    );
+    final selected = round.ids.take(perLanguage).toList();
     if (selected.isEmpty) continue;
 
     final pseudo = learningPseudowords(
@@ -71,7 +75,12 @@ List<LdTrial> buildLearningLexicalTrials({
     final length = min(selected.length, pseudo.length);
     final trials = [
       for (final id in selected.take(length))
-        LdTrial(byId[id]!, true, lang, wordId: id),
+        LdTrial(
+          byId[id]!,
+          true,
+          lang,
+          wordId: round.filler.contains(id) ? null : id,
+        ),
       for (final word in pseudo.take(length)) LdTrial(word, false, lang),
     ];
     for (var end = trials.length - 1; end > 0; end--) {

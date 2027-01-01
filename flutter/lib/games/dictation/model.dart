@@ -16,7 +16,10 @@ import '../cloze/model.dart';
 import 'levels.dart';
 
 class DictationPhrase {
-  const DictationPhrase(this.text, this.answer, this.length, {this.answerEn});
+  const DictationPhrase(this.text, this.answer, this.length, {this.answerEn, this.study = true});
+
+  /// `false` — фраза добора: её слово игрок ещё не учит, в профиль оно не пишется.
+  final bool study;
   final String text;
   final String answer;
   final String? answerEn;
@@ -63,6 +66,10 @@ List<DictationPhrase> dictationPracticePhrases(int stage) {
 }
 
 int dictationLevelCount(int level) => level <= 3 ? 4 : (level <= 6 ? 5 : 6);
+
+/// Та же фраза, но словом добора.
+DictationPhrase dictationFiller(DictationPhrase phrase) =>
+    DictationPhrase(phrase.text, phrase.answer, phrase.length, answerEn: phrase.answerEn, study: false);
 
 class DictationLevelParams {
   const DictationLevelParams(this.count, this.rate, this.snrDb, this.delayMs);
