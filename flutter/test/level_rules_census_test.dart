@@ -36,8 +36,9 @@ void main() {
     '/games/ospan': 'ospan',
     '/games/switching-task': 'switching_task',
     '/games/visual-search': 'visual_search',
+    '/games/object-tracker': 'object_tracker',
   };
-  const startsBeforeRule = {'mahjong': 'mahjong-start', 'ospan': 'ospan-start'};
+  const startsBeforeRule = {'object_tracker': 'game-start', 'mahjong': 'mahjong-start', 'ospan': 'ospan-start'};
 
   setUpAll(() async {
     await L.load('ru');

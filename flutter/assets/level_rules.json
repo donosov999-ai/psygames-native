@@ -527,6 +527,28 @@
     "sealed"
    ]
   ],
+  "object_tracker": [
+   [
+    1,
+    11,
+    null
+   ],
+   [
+    12,
+    19,
+    "flash"
+   ],
+   [
+    20,
+    29,
+    "shutter"
+   ],
+   [
+    30,
+    null,
+    "swap"
+   ]
+  ],
   "ospan": [
    [
     1,
