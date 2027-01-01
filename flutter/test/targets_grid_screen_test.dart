@@ -40,4 +40,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('верный ответ: пара обведена, отметка одна и не закрывает цифры', (tester) async {
+    SharedPreferences.setMockInitialValues({'psygames_targets_level_nzt48': '20'});
+    final state = await SharedState.open();
+    await L.load('ru');
+    await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(4))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('start')));
+    final hit = find.byKey(const Key('targets-hit'));
+    final pair = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key! as ValueKey).value}'.startsWith('targets-match-'));
+    for (var i = 0; i < 120 && hit.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pair, findsNothing, reason: 'до ответа пара не выдана');
+      if (i % 5 == 4) {
+        await tester.tap(find.byKey(const Key('targets-press')), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      if (hit.evaluate().isEmpty) expect(pair, findsNothing, reason: 'неверный ответ пару не обводит');
+    }
+    expect(hit, findsOneWidget);
+    expect(pair, findsAtLeastNWidgets(2));
+    expect(find.byIcon(Icons.check_circle), findsOneWidget, reason: 'второй галочки поверх поля нет');
+    expect(tester.getRect(hit).overlaps(tester.getRect(find.byKey(const Key('targets-grid-6')))), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 8));
+  });
 }

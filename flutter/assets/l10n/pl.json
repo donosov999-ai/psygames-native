@@ -1545,6 +1545,7 @@
 "goHome":"Na ekran główny",
 "goNoGo":"Go / No-Go: hamowanie",
 "goNoGoDesc":"Dotykaj zielonego, przy czerwonym się powstrzymaj",
+"goNoGoHint":"Dotykaj zielonego. Czerwone — czekaj!",
 "goNoGoIntroDesc":"Dotykaj jak najszybciej przy zielonym bodźcu. NIE dotykaj przy czerwonym. Standardowy test neuropsychologiczny kontroli hamowania.",
 "goNoGoLvlParams":"Próby: {n} · ~{p}% NIE · {w} s na odpowiedź",
 "goalDayOf":"Dzień {n} z {m}",

@@ -6144,5 +6144,6 @@ const t: Record<string, string> = {
   "yes": "Có",
   "zoomFit": "Vừa khung",
   "zoomIn": "Phóng to",
+  "goNoGoHint": "Chạm vào màu xanh. Màu đỏ thì đừng!",
 };
 export default t;

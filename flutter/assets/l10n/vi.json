@@ -1545,6 +1545,7 @@
 "goHome":"Về trang chủ",
 "goNoGo":"Go / No-Go: Kìm chế",
 "goNoGoDesc":"Chạm khi xanh, giữ khi đỏ",
+"goNoGoHint":"Chạm vào màu xanh. Màu đỏ thì đừng!",
 "goNoGoIntroDesc":"Chạm nhanh nhất có thể khi có tín hiệu xanh. ĐỪNG chạm khi đỏ. Bài kiểm tra tâm lý thần kinh chuẩn về khả năng kìm hãm.",
 "goNoGoLvlParams":"{n} lượt · ~{p}% KHÔNG · trả lời trong {w} giây",
 "goalDayOf":"Ngày {n} trên {m}",

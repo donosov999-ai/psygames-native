@@ -6144,5 +6144,6 @@ const t: Record<string, string> = {
   "yes": "Ya",
   "zoomFit": "Paskan",
   "zoomIn": "Perbesar",
+  "goNoGoHint": "Ketuk yang hijau. Merah, tahan!",
 };
 export default t;

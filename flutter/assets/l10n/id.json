@@ -1545,6 +1545,7 @@
 "goHome":"Ke beranda",
 "goNoGo":"Go / No-Go: Menahan Diri",
 "goNoGoDesc":"Ketuk saat hijau, tahan saat merah",
+"goNoGoHint":"Ketuk yang hijau. Merah, tahan!",
 "goNoGoIntroDesc":"Ketuk secepat mungkin saat rangsangan hijau. JANGAN ketuk saat merah. Tes neuropsikologi baku untuk kendali penahanan.",
 "goNoGoLvlParams":"{n} percobaan · ~{p}% TIDAK · waktu jawab {w} dtk",
 "goalDayOf":"Hari {n} dari {m}",

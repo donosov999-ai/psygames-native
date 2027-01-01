@@ -150,6 +150,37 @@ class TargetsRound {
   TargetsRound withJitter(List<int> shifts) =>
       TargetsRound(circle: circle, squares: squares, isTarget: isTarget, dy: shifts,
         circleSymbol: circleSymbol, squareSymbols: squareSymbols, circleIndex: circleIndex);
+
+  /// Клетки показанного поля, где лежит верная пара: их обводим после верного ответа.
+  Set<int> matchingPositions(TargetsMode mode, {String? previousColor, int? previousSymbol}) {
+    if (!isTarget || circleSymbol == null) return const {};
+    final tokens = <({String color, int symbol})>[
+      for (var pos = 0; pos <= squares.length; pos++)
+        if (pos == circleIndex)
+          (color: circle, symbol: circleSymbol!)
+        else
+          (
+            color: squares[pos < circleIndex ? pos : pos - 1],
+            symbol: squareSymbols[pos < circleIndex ? pos : pos - 1],
+          ),
+    ];
+    if (mode == TargetsMode.joker) {
+      return {
+        for (final (index, token) in tokens.indexed)
+          if (index != circleIndex &&
+              token.color == previousColor && token.symbol == previousSymbol) index,
+      };
+    }
+    final duplicates = <({String color, int symbol})>{};
+    final seen = <({String color, int symbol})>{};
+    for (final token in tokens) {
+      if (!seen.add(token)) duplicates.add(token);
+    }
+    return {
+      for (final (index, token) in tokens.indexed)
+        if (duplicates.contains(token)) index,
+    };
+  }
 }
 
 /// Перемешивание палитры.

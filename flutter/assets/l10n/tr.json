@@ -1545,6 +1545,7 @@
 "goHome":"Ana sayfaya dön",
 "goNoGo":"Go / No-Go: Ketleme",
 "goNoGoDesc":"Yeşile dokun, kırmızıda dur",
+"goNoGoHint":"Yeşile dokun. Kırmızıda bekle!",
 "goNoGoIntroDesc":"Yeşil belirince olabildiğince hızlı dokun. Kırmızıya DOKUNMA. Ketleyici denetimin standart nöropsikoloji testi.",
 "goNoGoLvlParams":"{n} deneme · ~%{p} DUR · yanıt için {w} sn",
 "goalDayOf":"{m} günün {n}. günü",
