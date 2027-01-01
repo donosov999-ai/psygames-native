@@ -267,17 +267,17 @@ jobs:
           flutter analyze
           flutter test --reporter expanded
 
-  # 🔴 ПОЛНЫЙ НАБОР — НА КАЖДОМ ЗАПРОСЕ, НО НА ПЯТИ МАШИНАХ.
+  # 🔴 ПОЛНЫЙ НАБОР — НА КАЖДОМ ЗАПРОСЕ, НО НА ШЕСТИ МАШИНАХ.
   # Замер 01.01.2027, четыре прогона: один шаг «все зелёные» шёл 48-66 минут, и за ним ждала
   # сборка Android. Делим по файлам; `--check` краснеет, если файл потерян, попал в две части
   # или часть пуста (scripts/flutter-test-shards.py).
   all_probes:
-    name: Пробы — все зелёные, часть ${{ matrix.part }} из 5
+    name: Пробы — все зелёные, часть ${{ matrix.part }} из 6
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -312,11 +312,11 @@ jobs:
           PUZZLES_SRC="$HOME/puzzles" tool/build_tatham.sh
           ls -l build/tatham/
       - name: Части складываются в полный набор
-        run: python3 ../scripts/flutter-test-shards.py --total 5 --check
+        run: python3 ../scripts/flutter-test-shards.py --total 6 --check
       - name: Пробы — все зелёные
         # Два флага не складываются: второй перекрывает первый. Нужно одно выражение.
         run: |
-          python3 ../scripts/flutter-test-shards.py --total 5 --part ${{ matrix.part }} > "$RUNNER_TEMP/part.txt"
+          python3 ../scripts/flutter-test-shards.py --total 6 --part ${{ matrix.part }} > "$RUNNER_TEMP/part.txt"
           mapfile -t files < "$RUNNER_TEMP/part.txt"
           flutter test --reporter expanded --exclude-tags 'course-audit || course-ui' "${files[@]}"
 
