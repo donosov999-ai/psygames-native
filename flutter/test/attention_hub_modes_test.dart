@@ -7,6 +7,7 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/suite_switch.dart';
@@ -100,6 +101,26 @@ void main() {
     nav.push(MaterialPageRoute<void>(builder: (_) => page(state)));
     await tester.pumpAndSettle();
   }
+
+  // 📍 793cf59e: карточки нет в общем списке раздела, есть только в двух раскладках.
+  // Видно её или нет, решает экран, поэтому спрашиваем экран — у каждого профиля.
+  testWidgets('🔴 «Рискни и сохрани» видна в разделе у каждого профиля', (tester) async {
+    final profiles = (await tester.runAsync(Profiles.load))!.list;
+    expect(profiles.length, greaterThan(10));
+    final hidden = <String>[];
+    for (final profile in profiles) {
+      await state.set('psygames_active_profile', profile.id);
+      final nav = await host(tester);
+      final closed = openHub(nav);
+      await _hubReady(tester, _card('/games/stroop'));
+      final card = _card('/games/roll-and-bank');
+      if (card.evaluate().isEmpty) hidden.add(profile.id);
+      nav.pop();
+      await tester.pumpAndSettle();
+      await closed;
+    }
+    expect(hidden, isEmpty);
+  });
 
   testWidgets(
     'five cards; all 14 original modes have native settings and quick start',

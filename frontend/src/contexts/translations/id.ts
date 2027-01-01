@@ -6184,5 +6184,9 @@ const t: Record<string, string> = {
   "zoomFit": "Paskan",
   "zoomIn": "Perbesar",
   "goNoGoHint": "Ketuk yang hijau. Merah, tahan!",
+  "srsMyWords": "Kata-kata saya",
+  "srsAddWordsHint": "Satu pasangan per baris: kata = terjemahan",
+  "srsAdded": "Ditambahkan",
+  "srsAddBtn": "Tambah",
 };
 export default t;

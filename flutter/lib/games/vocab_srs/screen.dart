@@ -553,6 +553,24 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     if (mounted && request == _statsRequest) setState(() => _stats = s);
   }
 
+  /// «Мои слова»: окно с полем, по строке на пару. Слова ложатся в колоду ВЫБРАННОГО языка
+  /// и приходят в занятие вместе со словарными. Счётчик «своих» был и раньше, а завести
+  /// слово было негде: у `addCustomWords` не было ни одного вызова (7131da25).
+  Future<void> _openMyWords() async {
+    if (_starting) return;
+    final lang = _targetLang;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _MyWordsDialog(
+        example: '${_names.name(_baseLang)} = ${_names.name(lang)}',
+        add: _engineFor(lang).addCustomWords,
+      ),
+    );
+    if (!mounted) return;
+    await _refreshStats();
+    if (mounted) _refreshSetupPreview();
+  }
+
   void _refreshSetupPreview() {
     if (!showPersonalGameHome(_wordBank != null)) return;
     // Read the same queue as Start. Do not prepare/grade its first card,
@@ -1498,6 +1516,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                   )
                 : null,
             learningStatus: _learningStatus,
+            onMyWords: _preset.isEmpty ? _openMyWords : null,
             bilingual: _bilingual,
             autoPronounce: _autoPronounce,
             pronounceBoth: _pronounceBoth,
@@ -1602,6 +1621,7 @@ class _Config extends StatelessWidget {
     this.modePicker,
     this.anchorPicker,
     this.onChooseStart,
+    this.onMyWords,
     this.learningStatus,
   });
 
@@ -1612,6 +1632,7 @@ class _Config extends StatelessWidget {
   final Widget? modePicker;
   final Widget? anchorPicker;
   final VoidCallback? onChooseStart;
+  final VoidCallback? onMyWords;
   final String? learningStatus;
   final int newLimit;
   final VocabDirection direction;
@@ -1688,6 +1709,21 @@ class _Config extends StatelessWidget {
                 key: const Key('vocab-choose-start'),
                 onPressed: onChooseStart,
                 child: Text(L.t('pgStudyWhereToStart')),
+              ),
+            ),
+
+          if (onMyWords != null)
+            Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                key: const Key('vocab-my-words'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.add_circle_outline),
+                title: Text(L.t('srsMyWords')),
+                trailing: s == null || s.customCount == 0
+                    ? null
+                    : Text('${s.customCount}', key: const Key('vocab-my-words-count')),
+                onTap: onMyWords,
               ),
             ),
 
@@ -1817,6 +1853,90 @@ class _Config extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Окно «Мои слова»: пары строками «слово = перевод», как в вебе.
+///
+/// Порядок в паре — свой язык, потом изучаемый; его показывает подсказка поля
+/// названиями самих языков: слова «слово» и «перевод» порядок не объясняют.
+class _MyWordsDialog extends StatefulWidget {
+  const _MyWordsDialog({required this.example, required this.add});
+
+  final String example;
+  final Future<int> Function(String raw) add;
+
+  @override
+  State<_MyWordsDialog> createState() => _MyWordsDialogState();
+}
+
+class _MyWordsDialogState extends State<_MyWordsDialog> {
+  final _text = TextEditingController();
+  bool _busy = false;
+  int? _added;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    if (_busy || _text.text.trim().isEmpty) return;
+    setState(() => _busy = true);
+    final added = await widget.add(_text.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _added = added;
+      // Ничего не принято — строки остаются: их поправляют, а не набирают заново.
+      if (added > 0) _text.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const Key('vocab-my-words-dialog'),
+    scrollable: true,
+    title: Text(L.t('srsMyWords')),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(L.t('srsAddWordsHint')),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('vocab-my-words-input'),
+          controller: _text,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          keyboardType: TextInputType.multiline,
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            hintText: widget.example,
+          ),
+        ),
+        if (_added case final n?) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text('${L.t('srsAdded')}: $n', key: const Key('vocab-my-words-added')),
+          ),
+        ],
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(L.t('back')),
+      ),
+      FilledButton(
+        key: const Key('vocab-my-words-add'),
+        onPressed: _busy ? null : _add,
+        child: Text(L.t('srsAddBtn')),
+      ),
+    ],
+  );
 }
 
 /// Render just the prompts from the queue, not the controls, answers or clock.
