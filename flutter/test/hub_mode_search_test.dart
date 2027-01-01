@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/hub_mode_picker.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Решение Дениса 01.01.2027: в «Судоку с условиями» 129 режимов, и найти нужный было нечем.
 void main() {
@@ -75,6 +77,44 @@ void main() {
       t.widget<ListTile>(find.byKey(const ValueKey('hub-mode-/games/sudoku?mode=world-rule-7'))).selected,
       isTrue,
     );
+  });
+
+  testWidgets('с открытой клавиатурой найденное видно, выбор её закрывает', (t) async {
+    for (final size in [const Size(390, 844), const Size(320, 568)]) {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final options = modes(129);
+      await t.pumpWidget(MaterialApp(
+        key: ValueKey(size),
+        home: HubModePicker(
+          title: 'Семья',
+          options: options,
+          initialRoute: options.first.route,
+          tabAccent: Colors.amber,
+          setupState: state,
+          setupLevelLimits: {for (final mode in options) mode.route: 10},
+        ),
+      ));
+      await t.pumpAndSettle();
+      await t.ensureVisible(search);
+      await t.pumpAndSettle();
+      await t.tap(search);
+      await t.pumpAndSettle();
+      t.view.viewInsets = FakeViewPadding(bottom: size.height > 600 ? 336 : 253);
+      await t.pumpAndSettle();
+      await t.enterText(search, 'стрел');
+      await t.pumpAndSettle();
+      expect(rows, findsOneWidget);
+      expect(rows.hitTestable(), findsOneWidget, reason: '$size: найденное под клавиатурой');
+      expect(search.hitTestable(), findsOneWidget, reason: '$size');
+      await t.tap(rows);
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+      t.view.resetViewInsets();
+    }
   });
 
   testWidgets('узкий экран и крупный шрифт: ничего не вылезает', (t) async {

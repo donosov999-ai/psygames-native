@@ -144,12 +144,31 @@ class _GameModeListState extends State<GameModeList> {
           Text(L.t('mode'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           if (widget.options.length >= GameModeList.searchFrom) ...[
-            TextField(
-              key: const ValueKey('hub-mode-search'),
-              style: WebTheme.fieldText(context),
-              textInputAction: TextInputAction.search,
-              decoration: WebTheme.field(context, hint: L.t('catalogSearch')),
-              onChanged: (value) => setState(() => _query = value),
+            Builder(
+              // Клавиатура закрывает низ: поле уходит наверх, чтобы найденное было под ним.
+              builder: (field) => Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onFocusChange: (typing) {
+                  if (!typing) return;
+                  unawaited(
+                    Scrollable.ensureVisible(
+                      field,
+                      duration: const Duration(milliseconds: 200),
+                    ),
+                  );
+                },
+                child: TextField(
+                  key: const ValueKey('hub-mode-search'),
+                  style: WebTheme.fieldText(context),
+                  textInputAction: TextInputAction.search,
+                  decoration: WebTheme.field(
+                    context,
+                    hint: L.t('catalogSearch'),
+                  ),
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+              ),
             ),
             const SizedBox(height: 8),
           ],
@@ -245,7 +264,10 @@ class _GameModeListState extends State<GameModeList> {
                         ),
                     ],
                   ),
-                  onTap: () => widget.onSelect(mode),
+                  onTap: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    widget.onSelect(mode);
+                  },
                 ),
               ),
             ),
