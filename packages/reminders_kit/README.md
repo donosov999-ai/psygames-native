@@ -45,3 +45,6 @@ UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterD
 - `build.gradle.kts`: `compileSdk = 37`, `isCoreLibraryDesugaringEnabled = true` и `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")`.
 - `AndroidManifest.xml`: разрешение `RECEIVE_BOOT_COMPLETED` и два приёмника `ScheduledNotificationReceiver`, `ScheduledNotificationBootReceiver`. Без второго план пропадёт после перезагрузки.
 - `res/drawable/ic_reminder.xml`: одноцветный значок, цветную иконку Android покажет белым квадратом.
+- `res/raw/keep.xml` с `tools:keep="@drawable/ic_reminder"`. Значок зовут только по имени из Dart, и релизная сборка выбрасывает его как лишний: системный вопрос не появляется, `save()` возвращает `false`. В отладочной сборке и в тестах этого не видно.
+- Android Gradle Plugin не ниже 9.1.0.
+- Проверка готового пакета: `python3 scripts/check_android_reminder_icon.py app-release.aab` или `aapt2 dump resources app.apk | grep ic_reminder`.

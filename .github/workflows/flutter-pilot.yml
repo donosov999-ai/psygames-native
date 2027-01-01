@@ -19,6 +19,8 @@ on:
       - 'flutter/**'
       - 'scripts/check_android_16k.py'
       - 'scripts/tests/test_android_16k.py'
+      - 'scripts/check_android_reminder_icon.py'
+      - 'scripts/tests/test_android_reminder_icon.py'
       - 'scripts/flutter-test-shards.py'
       - 'scripts/tests/test_flutter_test_shards.py'
       - 'packages/practice_kit/**'
@@ -41,6 +43,8 @@ on:
       - 'flutter/**'
       - 'scripts/check_android_16k.py'
       - 'scripts/tests/test_android_16k.py'
+      - 'scripts/check_android_reminder_icon.py'
+      - 'scripts/tests/test_android_reminder_icon.py'
       - 'scripts/flutter-test-shards.py'
       - 'scripts/tests/test_flutter_test_shards.py'
       - 'packages/practice_kit/**'
@@ -468,7 +472,12 @@ jobs:
           [ -n "$NSC" ] \
             || { echo "::error title=Сеть::в релизном манифесте нет android:networkSecurityConfig — WebView не откроет http://127.0.0.1, пустой экран"; exit 1; }
       - name: AAB (release, без подписи)
-        run: flutter build appbundle --release
+        run: |
+          flutter build appbundle --release
+          # Сжатие ресурсов есть только в релизе: без значка напоминания не включаются.
+          python3 ../scripts/tests/test_android_reminder_icon.py
+          python3 ../scripts/check_android_reminder_icon.py \
+            build/app/outputs/bundle/release/app-release.aab build/app/outputs/flutter-apk/app-release.apk
       - name: Вес — числом в отчёт
         run: |
           APK=$(du -k build/app/outputs/flutter-apk/app-release.apk | cut -f1)

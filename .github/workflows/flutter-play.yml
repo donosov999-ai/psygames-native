@@ -318,6 +318,8 @@ jobs:
             *android.permission.INTERNET*) ;;
             *) echo "::error title=Сеть::в манифесте пакета нет android.permission.INTERNET — приложение упадёт на старте"; exit 1 ;;
           esac
+          # Значок напоминаний зовут только по имени, сжатие ресурсов его выбрасывало.
+          python3 ../scripts/check_android_reminder_icon.py "$AAB"
           echo "AAB_PATH=$PWD/$AAB" >> "$GITHUB_ENV"
 
       - name: Универсальный APK той же подписи — для проверки на эмуляторе
@@ -400,6 +402,7 @@ jobs:
           ls -l aab
           # Reject old incompatible artifacts as well as new build regressions.
           python3 scripts/check_android_16k.py --require-abi arm64-v8a aab/app-release.aab aab/app-release.apk
+          python3 scripts/check_android_reminder_icon.py aab/app-release.aab aab/app-release.apk
           VERSION=$(cat aab/version.txt)
           npm install --no-save --prefix "$RUNNER_TEMP/play" googleapis
           AAB_PATH=aab/app-release.aab VERSION_NAME="$VERSION" NODE_PATH="$RUNNER_TEMP/play/node_modules" node .github/scripts/deploy_play.js
