@@ -48,7 +48,7 @@ Future<void> showGameRules(
         FilledButton(
           key: const Key('game-rules-close'),
           onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(L.t(intro ? 'ctaGotIt' : 'close')),
+          child: Text(L.t('btn_got_it')),
         ),
       ],
     ),
@@ -59,7 +59,8 @@ Future<void> showGameRules(
 class GameRuleText extends InheritedWidget {
   const GameRuleText({super.key, required this.text, required super.child});
 
-  final String text;
+  /// `null` — правило игры по её адресу.
+  final String? text;
 
   static String? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<GameRuleText>()?.text;

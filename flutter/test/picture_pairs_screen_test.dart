@@ -506,8 +506,8 @@ void main() {
       await boot(tester, level: 13);
       await tester.tap(find.text(L.t('start')));
       await tester.pump(const Duration(milliseconds: 300));
-      if (find.text(L.t('ctaGotIt')).evaluate().isNotEmpty) {
-        await tester.tap(find.text(L.t('ctaGotIt')));
+      if (find.text(L.t('btn_got_it')).evaluate().isNotEmpty) {
+        await tester.tap(find.text(L.t('btn_got_it')));
         await tester.pump(const Duration(milliseconds: 300));
       }
       await tester.pump(Duration(milliseconds: LevelCfg.of(13).previewMs + 50));

@@ -95,8 +95,8 @@ void main() {
       SessionReport.sink = (body) async =>
           reports.add(jsonDecode(body) as Map<String, dynamic>);
       await open(tester, route);
-      if (find.text(L.t('ctaGotIt')).evaluate().isNotEmpty) {
-        await tester.tap(find.text(L.t('ctaGotIt')));
+      if (find.text(L.t('btn_got_it')).evaluate().isNotEmpty) {
+        await tester.tap(find.text(L.t('btn_got_it')));
         await tester.pump(const Duration(seconds: 1));
       }
       final level = tester.widget<GoodsField>(find.byType(GoodsField)).level;
@@ -112,8 +112,8 @@ void main() {
         for (var i = 0; i < 4; i++) {
           await tester.pump(const Duration(milliseconds: 300));
         }
-        if (find.text(L.t('ctaGotIt')).evaluate().isNotEmpty) {
-          await tester.tap(find.text(L.t('ctaGotIt')));
+        if (find.text(L.t('btn_got_it')).evaluate().isNotEmpty) {
+          await tester.tap(find.text(L.t('btn_got_it')));
           await tester.pump(const Duration(seconds: 1));
         }
       }

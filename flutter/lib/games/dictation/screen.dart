@@ -31,6 +31,7 @@ import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
+import '../languages/learning_round.dart';
 import '../languages/learning_setup.dart';
 import '../vocab_srs/typing.dart';
 import 'lesson.dart';
@@ -302,13 +303,20 @@ class _DictationScreenState extends State<DictationScreen> {
             byWord.putIfAbsent(id, () => phrase);
           }
         }
-        final selected = _learning.select(
-          target,
-          _vocab,
+        final round = learningRound(
+          store: _learning,
+          game: 'dictation',
+          lang: target,
+          catalog: _vocab,
           eligible: byWord.keys.toSet(),
+          count: p.count,
           newLimit: _learning.newWordLimit(1, 0, _learningRun),
+          rng: _rng,
         );
-        fit = [for (final id in selected) byWord[id]!];
+        fit = [
+          for (final id in round.ids)
+            round.filler.contains(id) ? dictationFiller(byWord[id]!) : byWord[id]!,
+        ];
       } finally {
         if (mounted) setState(() => _preparing = false);
       }
@@ -376,7 +384,7 @@ class _DictationScreenState extends State<DictationScreen> {
       setState(() => _typing = null);
       while (_idx < _phrases.length) {
         final phrase = _phrases[_idx];
-        final accepted = await _learning.show((
+        final accepted = !phrase.study || await _learning.show((
           lang: _target,
           id: 'v:${phrase.answerEn}',
         ), runId: _learningRun);
@@ -509,7 +517,9 @@ class _DictationScreenState extends State<DictationScreen> {
       final word = (lang: _target, id: 'v:${_phrases[_idx].answerEn}');
       _sound.clear();
       setState(() => _typing = null);
-      await _learning.answer(word, WordEvidence.listening, typos == 0);
+      if (_phrases[_idx].study) {
+        await _learning.answer(word, WordEvidence.listening, typos == 0);
+      }
       if (!mounted) return;
     }
     _chars += _phrases[_idx].length;

@@ -2898,8 +2898,10 @@ class _HybridAppState extends State<HybridApp> {
           resumeHubMode: result.resumeMode,
         );
       }
+      HubPlace.forget();
       return false;
     }
+    HubPlace.forget();
     await _c.loadRequest(Uri.parse('${widget.server.origin}$next'));
     return false;
   }

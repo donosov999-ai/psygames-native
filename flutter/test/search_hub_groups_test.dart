@@ -75,6 +75,8 @@ void main() {
         final state = await makeState(profile);
         final before = state.snapshot();
         for (final route in modes) {
+          // Каждый круг — новый вход в раздел, а не возврат из игры на прежнее место.
+          HubPlace.forget();
           final result = nav.currentState!.push<HubCardTap>(
             MaterialPageRoute(builder: (_) => SearchHubScreen(state: state)),
           );

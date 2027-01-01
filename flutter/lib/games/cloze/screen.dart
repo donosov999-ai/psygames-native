@@ -23,6 +23,7 @@ import '../languages/lang_picker.dart';
 import '../languages/pronunciation.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
+import '../languages/learning_round.dart';
 import '../languages/learning_setup.dart';
 import 'model.dart';
 import 'bank.dart';
@@ -236,13 +237,32 @@ class _ClozeScreenState extends State<ClozeScreen> {
         for (final phrase in order.ordered) {
           firstByWord.putIfAbsent('v:${phrase.answerEn}', () => phrase);
         }
-        final candidates = _learning.select(
-          l,
-          vocabulary,
-          eligible: firstByWord.keys.toSet(),
+        final round = learningRound(
+          store: _learning,
+          game: 'cloze',
+          lang: l,
+          catalog: vocabulary,
+          eligible: {
+            for (final word in vocabulary)
+              if ((word[l] ?? '').isNotEmpty &&
+                  firstByWord.containsKey(vocabularyId(word)))
+                vocabularyId(word)!,
+          },
+          count: rounds,
           newLimit: _learning.newWordLimit(langs.length, index, _learningRun),
+          rng: _rng,
         );
-        byLang[l] = [for (final id in candidates) firstByWord[id]!];
+        byLang[l] = [
+          for (final id in round.ids)
+            if (round.filler.contains(id))
+              ClozePhrase(
+                firstByWord[id]!.text,
+                firstByWord[id]!.answerEn,
+                study: false,
+              )
+            else
+              firstByWord[id]!,
+        ];
       } else {
         await writeSeen(widget.state, clozeSeenPool(l), order.seen);
         byLang[l] = order.ordered;
@@ -476,6 +496,8 @@ class _ClozeScreenState extends State<ClozeScreen> {
     var counted = false;
     if (passed) {
       counted = await _ladder.win(
+        // Раунд из пары фраз — повторение, а не уровень.
+        advance: !_pilot || total >= minLearningLevelRounds,
         score: score,
         timeSeconds: secs,
         errors: errors,

@@ -10,6 +10,7 @@ import '../../shell/aurora_scope.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -507,20 +508,7 @@ class _DiogenScreenState extends State<DiogenScreen>
 
   void _showRules() {
     unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          key: const Key('diogen-rules-dialog'),
-          title: Text(L.t(_nameKey)),
-          content: SingleChildScrollView(child: Text(L.t(_ruleKey))),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(L.t('close')),
-            ),
-          ],
-        ),
-      ),
+      showGameRules(context, title: L.t(_nameKey), ruleKey: _ruleKey),
     );
   }
 

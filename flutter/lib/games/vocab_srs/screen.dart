@@ -766,6 +766,11 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       if (q.cards.isEmpty) {
         if (_pilot) showLearningEmpty(context);
         await _showResult(hasNext: false);
+        // Слова на сегодня кончились — дневная норма выполнена, шаг тропы пройден. Без
+        // итога тропа стояла на «Словаре» до завтра: играть нечего, а дальше не пускает.
+        if (_pilot && mounted && GamePreset.isTransit) {
+          await _runs.win(advance: false, report: false);
+        }
         return;
       }
       setState(() {

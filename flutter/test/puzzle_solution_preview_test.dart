@@ -55,7 +55,7 @@ void main() {
           }
         });
         await tester.pumpAndSettle();
-        final gotIt = find.text(L.t('ctaGotIt'));
+        final gotIt = find.text(L.t('btn_got_it'));
         if (gotIt.evaluate().isNotEmpty) {
           await tester.tap(gotIt);
           await tester.pumpAndSettle();

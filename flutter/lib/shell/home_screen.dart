@@ -305,23 +305,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 )),
               ],
             ),
-            Wrap(
-              spacing: 8,
-              children: [
-                TextButton.icon(
-                  key: const ValueKey('home-login-workout'),
-                  onPressed: () => widget.onTab('/warmup-picker'),
-                  icon: const Icon(Icons.bolt_outlined),
-                  label: Text(L.t('warmupPickerTitle')),
-                ),
-                if (favourite != null)
-                  TextButton(
-                    key: const ValueKey('home-login-favourite'),
-                    onPressed: () => widget.onOpen(favourite.route),
-                    child: Text(L.f('homePlayFavourite', {'game': favourite.name})),
-                  ),
-              ],
-            ),
+            if (favourite != null)
+              TextButton(
+                key: const ValueKey('home-login-favourite'),
+                onPressed: () => widget.onOpen(favourite.route),
+                child: Text(L.f('homePlayFavourite', {'game': favourite.name})),
+              ),
           ],
         ),
       ),
@@ -553,7 +542,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case 'practices':
         // «Все игры ›» и у «Практик», как на рефе 30.10 — тот же переход на вкладку «Игры».
         if (_isAurora(context)) {
-          return _AuroraMiniBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'leaf-outline', kit: _kit,
+          // Зарядка уже стоит большой карточкой вверху ([_auroraHero]) и вкладкой внизу.
+          final rest = {...b, 'cards': [for (final c in _list(b['cards'])) if (c['id'] != 'warmup') c]};
+          return _AuroraMiniBlock(b: rest, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'leaf-outline', kit: _kit,
               onAll: () => widget.onTab('/games'));
         }
         return _HeroBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'leaf-outline', iconSize: 19, accent: const Color(0xFF10B981));

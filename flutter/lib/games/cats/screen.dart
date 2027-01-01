@@ -556,7 +556,7 @@ class _CatsScreenState extends State<CatsScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(L.t('start'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(L.t('btn_got_it'))),
         ],
       ),
     );

@@ -139,7 +139,7 @@ Future<void> _ready(
         '${GamePreset.str('trailTask')}, visible boards: ${field.evaluate().length}',
   );
   await t.pumpAndSettle();
-  final gotIt = find.text(L.t('ctaGotIt'));
+  final gotIt = find.text(L.t('btn_got_it'));
   if (gotIt.evaluate().isNotEmpty) {
     await t.tap(gotIt);
     await t.pumpAndSettle();

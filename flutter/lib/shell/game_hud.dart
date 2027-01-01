@@ -96,9 +96,14 @@ class _GameHudState extends State<GameHud> {
   final _widths = <String, double>{};
   (TextStyle, TextScaler, TextDirection)? _textMetrics;
 
-  String _sample(HudItem item) {
+  /// [brief] — ряд не помещается: приписка уступает место соседним показателям.
+  String _sample(HudItem item, {required bool brief}) {
     if (item.widthSample case final sample?) return sample;
     if (item.displayValue case final compact?) return compact;
+    // «Раунд · уровень» одним значком: место и под приписку, она за раунд не меняется.
+    if (_noted.firstMatch(item.value) case final match? when !brief) {
+      return '88/88${match[1]!.replaceAll(RegExp(r'\d+'), '88')}';
+    }
     if (item.label == L.t('round') ||
         item.label == L.t('level') ||
         item.meaning == HudMeaning.trailStep) {
@@ -121,6 +126,7 @@ class _GameHudState extends State<GameHud> {
     return '888';
   }
 
+  static final _noted = RegExp(r'^\d+/\d+( · .{1,10})$');
   static final _ratio = RegExp(r'^\d+(\s*/\s*)(\d+)$');
 
   /// Число без букв. Слово можно сократить многоточием, число нельзя: «12…»
@@ -190,8 +196,8 @@ class _GameHudState extends State<GameHud> {
       _textMetrics = metrics;
       _widths.clear();
     }
-    double textWidth(HudItem item) {
-      final sample = _sample(item);
+    double textWidth(HudItem item, {bool brief = false}) {
+      final sample = _sample(item, brief: brief);
       return _widths.putIfAbsent(
         sample,
         () => _measure(sample, style, scaler, direction),
@@ -224,7 +230,7 @@ class _GameHudState extends State<GameHud> {
           final standardGap = aurora ? 12.0 : 8.0;
           final standardPadding = aurora ? 16.0 : 10.0;
 
-          final textWidths = items.map(textWidth).toList();
+          var textWidths = [for (final item in items) textWidth(item)];
           double chipWidth(int i, double padding, double innerGap) =>
               textWidths[i] +
               2 * padding +
@@ -237,6 +243,9 @@ class _GameHudState extends State<GameHud> {
               ].fold(0.0, (sum, width) => sum + width) +
               gap * math.max(0, items.length + (trailing == null ? 0 : 1) - 1);
 
+          if (rowWidth(compactPadding, compactGap, 4) > available) {
+            textWidths = [for (final item in items) textWidth(item, brief: true)];
+          }
           final compact = rowWidth(standardPadding, standardGap, 8) > available;
           final overflow = rowWidth(compactPadding, compactGap, 4) > available;
           final gap = compact ? compactGap : standardGap;

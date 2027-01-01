@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../languages/fresh_pool.dart';
 import '../languages/json_asset.dart';
 import '../languages/learning_profile.dart';
 
@@ -30,6 +33,7 @@ class LearningFluency {
   FluencyPractice prepare(
     String language,
     LearningStore store, {
+    required double Function() random,
     String? runId,
   }) {
     final byTopic = {
@@ -58,13 +62,40 @@ class LearningFluency {
       eligible: eligible,
       newLimit: store.newWordLimit(1, 0, runId),
     );
-    final topic = selected.isEmpty
-        ? fluencyTopics.first
-        : fluencyTopics.firstWhere(
-            (topic) => byTopic[topic]!.values.any(
-              (ids) => ids.length == 1 && ids.single == selected.first,
-            ),
-          );
+    // Темы чередуются. Раньше тему задавало первое слово очереди, а называние слова срок
+    // повтора не двигает — и человеку месяцами доставалась одна и та же тема.
+    List<String> topicsOf(Iterable<String> ids) => [
+      for (final topic in fluencyTopics)
+        if (byTopic[topic]!.values.any(
+          (forms) => forms.length == 1 && ids.contains(forms.single),
+        ))
+          topic,
+    ];
+    final words = store.read(language).words;
+    final pool = 'language_fluency_topic_$language';
+    final seen = readSeen(store.state, pool);
+    // Впереди темы с изучаемыми словами, которые здесь ещё не называли.
+    final waiting = [
+      for (final topic in topicsOf({
+        for (final id in selected)
+          if (words[id] case final word? when word.formRecognized != true) id,
+      }))
+        if (!seen.contains(topic)) topic,
+    ];
+    final withWords = topicsOf(selected.toSet());
+    final next = pickFreshWeb(
+      waiting.isNotEmpty
+          ? waiting
+          : withWords.isEmpty
+          ? fluencyTopics
+          : withWords,
+      1,
+      seen,
+      (topic) => topic,
+      random,
+    );
+    unawaited(writeSeen(store.state, pool, next.seen));
+    final topic = next.picked.single;
     return FluencyPractice(topic, byTopic[topic]!, selected.toSet());
   }
 }

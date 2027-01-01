@@ -658,7 +658,53 @@ class HubCardRoster {
   }
 }
 
+/// Где человек остановился в разделе. Раздел закрывается на время игры и открывается заново
+/// (`hybrid_app.dart`), поэтому место, поиск, фильтр и порядок плиток живут здесь до возврата.
+/// Вышел из раздела сам или ушёл во вкладку — места нет, раздел откроется сверху.
+class HubPlace {
+  const HubPlace._({
+    required this.state,
+    required this.profile,
+    required this.offset,
+    required this.query,
+    required this.skill,
+    required this.affinity,
+    required this.ranking,
+  });
+
+  final SharedState state;
+  final String profile;
+  final double offset;
+  final String query;
+  final String? skill;
+
+  /// Порядок плиток прежний: сыгранная игра иначе переезжала бы вверх прямо под пальцем.
+  final PlayingAffinity affinity;
+  final CatalogRanking? ranking;
+
+  static final _places = <String, HubPlace>{};
+
+  /// Место этого раздела — один раз и только тому, кто его оставил.
+  static HubPlace? _take(SharedState state, String hub) {
+    final place = _places.remove(hub);
+    return identical(place?.state, state) && place?.profile == state.activeProfile
+        ? place
+        : null;
+  }
+
+  /// Из игры в раздел уже не вернутся.
+  static void forget() => _places.clear();
+}
+
 class _HubScreenState extends State<HubScreen> {
+  late final HubPlace? _place = HubPlace._take(widget.state, widget.hubRoute);
+  late final _scroll = ScrollController(
+    initialScrollOffset: _place?.offset ?? 0,
+  );
+  late final _queryText = TextEditingController(text: _place?.query);
+  late final PlayingAffinity _affinity =
+      _place?.affinity ?? PlayingAffinity.from(widget.state);
+  late CatalogRanking? _ranking = _place?.ranking;
   List<HubCard>? _cards;
   bool _adaptiveOrder = true;
   final _groupMembers = <String, List<HubCard>>{};
@@ -681,8 +727,8 @@ class _HubScreenState extends State<HubScreen> {
   /// Поиск и фильтр внутри развилки (задача f5025027): строки ищутся тем же [Catalog], что
   /// и во вкладке «Игры», — на языке экрана, по-английски и по-русски.
   Catalog? _catalog;
-  String _query = '';
-  String? _skill;
+  late String _query = _place?.query ?? '';
+  late String? _skill = _place?.skill;
   late final CatalogOrder? _catalogOrder;
   late final ProfileSelection? _catalogProfile;
 
@@ -696,6 +742,26 @@ class _HubScreenState extends State<HubScreen> {
         ? ProfileSelection(widget.state)
         : null;
     _boot();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _queryText.dispose();
+    super.dispose();
+  }
+
+  void _left(Object? result) {
+    if (result is! HubCardTap || result.tab) return;
+    HubPlace._places[widget.hubRoute] = HubPlace._(
+      state: widget.state,
+      profile: widget.state.activeProfile,
+      offset: _scroll.hasClients ? _scroll.offset : 0,
+      query: _query,
+      skill: _skill,
+      affinity: _affinity,
+      ranking: _ranking,
+    );
   }
 
   Future<void> _boot() async {
@@ -877,6 +943,7 @@ class _HubScreenState extends State<HubScreen> {
     setState(() {
       _cards = cards;
       _catalog = catalog;
+      if (!_skills(cards).contains(_skill)) _skill = null;
       _suites = suites;
       _icons = icons;
       _hubArt = artwork;
@@ -1190,6 +1257,11 @@ class _HubScreenState extends State<HubScreen> {
           builder: (_) => HubModePicker(
             title: c.name,
             initialRoute: matched,
+            resumed: initialModeRoute != null || q.isNotEmpty,
+            aliases: {
+              for (final mode in group)
+                mode.route: ?_catalog?.aliases[mode.route],
+            },
             tabAccent: WebTheme.accent(widget.state),
             nativeSetupRoutes: nativeHomes,
             openSetup: widget.modeHomes
@@ -1353,6 +1425,7 @@ class _HubScreenState extends State<HubScreen> {
   Widget _search(List<String> skills) {
     final field = TextField(
       key: const ValueKey('hub-search'),
+      controller: _queryText,
       style: WebTheme.fieldText(context),
       textInputAction: TextInputAction.search,
       decoration: WebTheme.field(context, hint: L.t('catalogSearch')),
@@ -1737,7 +1810,18 @@ class _HubScreenState extends State<HubScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope<Object?>(
+    onPopInvokedWithResult: (left, result) {
+      if (left) _left(result);
+    },
+    child: PrimaryScrollController(
+      controller: _scroll,
+      automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+      child: Builder(builder: _page),
+    ),
+  );
+
+  Widget _page(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final all = _cards;
     final seen = <String>{};
@@ -1754,7 +1838,7 @@ class _HubScreenState extends State<HubScreen> {
                   ))
                 _groupRepresentatives[card.route] ?? card,
           ];
-    final affinity = PlayingAffinity.from(widget.state);
+    final affinity = _affinity;
     final adaptive = visible == null || !_adaptiveOrder
         ? visible
         : PlayingAffinity.promote(visible, (card) {
@@ -1769,7 +1853,7 @@ class _HubScreenState extends State<HubScreen> {
     final order = _catalogOrder;
     final ranked = adaptive == null || catalog == null || order == null
         ? adaptive
-        : CatalogRanking(widget.state, catalog).sort(
+        : (_ranking ??= CatalogRanking(widget.state, catalog)).sort(
             adaptive,
             order,
             title: (card) => card.name,
@@ -1825,6 +1909,7 @@ class _HubScreenState extends State<HubScreen> {
                 if (_catalog != null) ...[
                   TextField(
                     key: const ValueKey('hub-search'),
+                    controller: _queryText,
                     // Рисунок — поле поиска веба (`HomeCatalogSearch.tsx`), как во вкладке «Игры».
                     style: WebTheme.fieldText(context),
                     textInputAction: TextInputAction.search,

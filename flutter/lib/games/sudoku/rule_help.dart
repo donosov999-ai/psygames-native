@@ -196,7 +196,7 @@ Future<void> showSudokuRuleHelp(
           FilledButton(
             key: const Key('sudoku-rule-ok'),
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(L.t('ctaGotIt')),
+            child: Text(L.t('btn_got_it')),
           ),
         ],
       );

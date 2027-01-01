@@ -2275,7 +2275,7 @@ void main() {
         reason: 'правило уровня объявлено в спокойный момент',
       );
       expect(find.text(L.t('lr_n_back_dual_title')), findsWidgets);
-      await tester.tap(find.text(L.t('ctaGotIt')));
+      await tester.tap(find.text(L.t('btn_got_it')));
       await tester.pumpAndSettle();
       expect(
         find.text(L.t('start')),
@@ -2295,7 +2295,7 @@ void main() {
         findsWidgets,
         reason: 'новая механика объявлена до партии',
       );
-      await tester.tap(find.text(L.t('ctaGotIt')));
+      await tester.tap(find.text(L.t('btn_got_it')));
       await tester.pumpAndSettle();
       expect(find.text(L.t('start')), findsOneWidget);
     },

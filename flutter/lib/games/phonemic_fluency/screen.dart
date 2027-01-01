@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_rules.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -200,7 +201,12 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
         );
         if (!ready || !mounted) return;
         _runId = learningWorkoutId(GamePreset.flag('bilingual'));
-        final practice = fluency.prepare(_wordLang, _learning, runId: _runId);
+        final practice = fluency.prepare(
+          _wordLang,
+          _learning,
+          runId: _runId,
+          random: _rng,
+        );
         await _saveLanguageDraft();
         if (!mounted) return;
         _beginRound(topic: practice);
@@ -403,7 +409,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     }
     final valid = _said.where((w) => w.valid).length;
     final home = showPersonalGameHome(_phase == PhonemicPhase.config);
-    return GameShell(
+    // Правило игры говорит про букву; по теме — своё.
+    return GameRuleText(text: _study ? _practiceHint : null, child: GameShell(
       title: L.t('phonemic'),
       levelMap: false,
       allowPause: !home,
@@ -428,7 +435,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
         },
       ),
       toolbar: _phase == PhonemicPhase.playing ? _answer() : null,
-    );
+    ));
   }
 
   Widget _choice(Key key, String label, bool selected, VoidCallback onTap) => ChoiceChip(
@@ -458,7 +465,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
             ),
           Text(L.t('phonemic'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
-          Text(L.t('phonemicDesc'), style: theme.textTheme.bodySmall),
+          if (!_study)
+            Text(L.t('phonemicDesc'), style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
           if (_fluency != null) ...[
             Wrap(
@@ -571,7 +579,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   }
 
   String _promptHint(String label, {required bool byTopic}) =>
-      byTopic ? _practiceHint : L.t('phonemicHint').replaceAll('{L}', label);
+      (byTopic ? L.t('phonemicTopicHint') : L.t('phonemicHint'))
+          .replaceAll('{L}', label);
 
   Widget _promptCard(String label, {required bool byTopic, bool preview = false}) => Container(
     width: byTopic ? 240 : 96,

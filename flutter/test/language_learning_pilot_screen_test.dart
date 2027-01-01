@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/languages/learning_hub_button.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/languages/word_bank.dart';
 import 'package:psygames_flutter/games/lexical_decision/screen.dart';
+import 'package:psygames_flutter/games/semantic_sort/basket_field.dart';
 import 'package:psygames_flutter/games/semantic_sort/basket_model.dart';
 import 'package:psygames_flutter/games/semantic_sort/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart' show deckKeyFor;
@@ -530,7 +531,8 @@ void main() {
       await tester.tap(find.byKey(const Key('ld-start')));
       await tester.pumpAndSettle();
 
-      for (var index = 0; index < 2; index++) {
+      // Раунд полный: «вода» изучается и потому в нём есть, остальные слова — добор.
+      while (find.byKey(const Key('ld-word')).evaluate().isNotEmpty) {
         final word = tester.widget<Text>(find.byKey(const Key('ld-word'))).data;
         await tester.tap(find.byKey(Key(word == '水' ? 'ld-yes' : 'ld-no')));
         await tester.pump();
@@ -586,7 +588,7 @@ void main() {
     expect(store.read('es').words.length, introduced, reason: 'лимит новых не тронут');
   }, skip: !languageLearningPilot);
 
-  testWidgets('раунд из одного слова уровня не даёт', (tester) async {
+  testWidgets('раунд из одного слова добирается, добор не становится изучаемым', (tester) async {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     final state = await SharedState.open();
     await L.load('ru');
@@ -609,13 +611,58 @@ void main() {
       distractorsOverride: const {},
     )));
     await tester.pumpAndSettle();
-    expect(find.text('1/1'), findsOneWidget);
-    await tester.tap(find.text(L.t('catVocab_food')).last);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    expect(find.text('1/6'), findsOneWidget);
+    final learning = {...store.read('es').words.keys};
+    for (var i = 0; i < 6; i++) {
+      final shown = tester.widget<Text>(find.byKey(const Key('semantic-word'))).data!;
+      final cat = int.parse(shown.substring(2)).isEven ? 'food' : 'animals';
+      await tester.tap(find.text(L.t('catVocab_$cat')).last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
     expect(find.byKey(const Key('semantic-word')), findsNothing);
-    expect(state.get('psygames_semantic_sort_level___shared__'), anyOf(isNull, '1'));
+    expect(state.get('psygames_semantic_sort_level___shared__'), '2');
+    expect(store.read('es').words.keys.toSet(), learning, reason: 'новых слов сверх лимита нет');
+  }, skip: !languageLearningPilot);
+
+  // Решение Дениса 01.01.2027: надпись «2 категории», а корзин бывало до пяти.
+  testWidgets('на первом уровне ровно две корзины, сколько бы категорий ни было у слов', (tester) async {
+    const cats = ['food', 'animals', 'nature', 'home', 'places'];
+    final words = [
+      for (var i = 0; i < 60; i++)
+        {'en': 'en$i', 'es': 'es$i', 'ru': 'ру$i', 'cat': cats[i % cats.length]},
+    ];
+    await L.load('ru');
+    addTearDown(GamePreset.clear);
+    final now = DateTime(2026, 12, 1, 12);
+    for (final known in [0, 4, 30]) {
+      SharedPreferences.setMockInitialValues({'language': 'ru'});
+      final state = await SharedState.open();
+      final store = LearningStore(state, now: () => now);
+      await store.setStart('es', 0);
+      for (var i = 0; i < known; i++) {
+        await store.show((lang: 'es', id: 'v:en$i'));
+      }
+      GamePreset.set({'targetLang': 'es', 'auto': '1', 'mode': 'baskets'});
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(known),
+        home: SemanticSortScreen(
+          state: state,
+          clock: () => now.millisecondsSinceEpoch,
+          vocabOverride: words,
+          distractorsOverride: const {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final baskets = [
+        for (final cat in cats)
+          if (find.byKey(Key('semantic-basket-$cat')).evaluate().isNotEmpty) cat,
+      ];
+      expect(baskets, hasLength(2), reason: 'знакомых слов $known');
+      final field = tester.widget<SemanticBasketField>(find.byType(SemanticBasketField));
+      expect(field.party.rounds, hasLength(10), reason: 'раунд полный');
+    }
   }, skip: !languageLearningPilot);
 
   testWidgets('словарь не гоняет по кругу слово, в котором ошиблись', (tester) async {

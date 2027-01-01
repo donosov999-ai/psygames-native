@@ -318,13 +318,17 @@ void main() {
       for (final lang in L.locales) {
         for (var group = 0; group < 3; group++) {
           await store.setStart(lang, group);
-          final practice = catalog.prepare(lang, store);
+          final practice = catalog.prepare(lang, store, random: () => 0);
           expect(
             practice.forms.length,
             greaterThan(5),
             reason: '$lang group $group',
           );
-          final actual = practice.selected.first;
+          final actual = practice.selected.firstWhere(
+            (id) =>
+                store.course.bands[lang]![group].contains(id) &&
+                practice.unambiguousCard(byId[id]![lang]!) == id,
+          );
           expect(store.course.bands[lang]![group], contains(actual));
           final headword = byId[actual]![lang]!;
           expect(practice.accepts(headword), isTrue);

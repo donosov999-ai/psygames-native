@@ -59,7 +59,7 @@ void main() {
         'lr_corsi_reverse_title': 'Обратный порядок',
         'lr_corsi_reverse_rule': 'Повторяй ряд с конца.',
         'lr_corsi_reverse_example': 'Показали 1-2-3 — жми 3-2-1.',
-        'ctaGotIt': 'Понятно',
+        'btn_got_it': 'Понятно',
       });
       LevelRules.debugSetTable({
         'corsi': [

@@ -71,6 +71,7 @@ List<SemanticRound> buildSemanticRounds({
   required bool bilingual,
   required Map<String, List<String>> distractors,
   required double Function() rng,
+  bool study = true,
 }) {
   final out = <SemanticRound>[];
   for (var r = 0; r < rounds; r += 1) {
@@ -100,7 +101,7 @@ List<SemanticRound> buildSemanticRounds({
       roundCats[i] = roundCats[j];
       roundCats[j] = t;
     }
-    out.add(SemanticRound(word: word, correctCat: correctCat, cats: roundCats, lang: lang, wordId: entry['en'] == null ? null : 'v:${entry['en']}'));
+    out.add(SemanticRound(word: word, correctCat: correctCat, cats: roundCats, lang: lang, wordId: !study || entry['en'] == null ? null : 'v:${entry['en']}'));
   }
   return out;
 }

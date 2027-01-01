@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/phonemic_fluency/screen.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
@@ -157,6 +158,20 @@ void main() {
     expect(sent.single['errors'], 2);
     expect(state.get(SharedState.levelKey('phonemic_fluency_vocabulary', 'nzt48')), '2');
     expect(state.get(SharedState.levelKey('phonemic_fluency', 'nzt48')), isNull);
+  }, skip: !languageLearningPilot);
+
+  // Решение Дениса 01.01.2027: выбрано «По теме», а экран говорил «Слова на букву».
+  testWidgets('по теме экран и правило говорят про тему, а не про букву', (tester) async {
+    await boot(tester, () => 1000);
+    final letter = find.textContaining('на букву');
+    expect(find.text('Слова на тему: ${L.t('catVocab_animals')}'), findsOneWidget);
+    expect(letter, findsNothing);
+    final rule = GameRuleText.of(tester.element(find.byType(GameSetupPreview)));
+    expect(rule, isNot(contains('на букву')));
+    await tester.tap(find.byKey(const Key('pf-start')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Слова на тему: '), findsOneWidget);
+    expect(letter, findsNothing);
   }, skip: !languageLearningPilot);
 
   testWidgets('pilot keeps the original letter exercise available', (

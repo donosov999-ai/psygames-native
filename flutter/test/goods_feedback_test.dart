@@ -169,8 +169,8 @@ void main() {
       }
     });
     await t.pumpAndSettle();
-    if (find.text(L.t('ctaGotIt')).evaluate().isNotEmpty) {
-      await t.tap(find.text(L.t('ctaGotIt')));
+    if (find.text(L.t('btn_got_it')).evaluate().isNotEmpty) {
+      await t.tap(find.text(L.t('btn_got_it')));
       await t.pumpAndSettle();
     }
     expect(find.byType(GoodsField), findsOneWidget);

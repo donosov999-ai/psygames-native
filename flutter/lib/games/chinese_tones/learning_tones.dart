@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../languages/json_asset.dart';
 import '../languages/learning_profile.dart';
+import '../languages/learning_round.dart';
 import 'model.dart';
 
 typedef LearningToneBank = ({
@@ -54,12 +55,19 @@ List<CtTrial> buildLearningToneTrials({
     for (final entry in idsByHanzi.entries)
       if (entry.value.length == 1) entry.value.single: byHanzi[entry.key]!,
   };
-  final selected = store.select(
-    'zh',
-    vocabulary,
+  final selected = learningRound(
+    store: store,
+    game: 'chinese_tones',
+    lang: 'zh',
+    catalog: vocabulary,
     eligible: byId.keys.toSet(),
+    // С запасом: в раунд идёт по одному слову на тон.
+    count: dailyWordLimit * 2,
     newLimit: store.newWordLimit(1, 0, runId),
-  );
+    rng: random,
+    practiced: (word) => word.toneRecognized == true,
+    fill: false,
+  ).ids;
   final tones = <int>{};
   final focused = <CtTrial>[];
   final limit = min(params.trials, 4);

@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.23',
+    date: '2027-01-01',
+    en: [
+      'After a game, the section opens where you left it. Long families such as “Sudoku with a twist” now have a mode search.',
+      'Less clutter: one Workout card on the home screen, the 10 and 15 min choices are easy to read, and rules always close with “Got it”.',
+      'Language games bring new words every day and full rounds. Word Sort has exactly two baskets on the first levels.',
+      'In Targets and Go/No-Go, the answer mark no longer covers the field.',
+    ],
+    ru: [
+      'Вышли из игры — раздел открывается там же, где вы были. В больших семьях, например «Судоку с условиями», появился поиск режима.',
+      'Меньше лишнего: «Зарядка» на главной стоит одной карточкой, «10 мин» и «15 мин» хорошо видны, правила всегда закрываются кнопкой «Понятно».',
+      'Языковые игры каждый день приносят новые слова, раунды полные. В «Сортировке слов» на первых уровнях ровно две корзины.',
+      'В «Мишенях» и Go/No-Go отметка ответа больше не закрывает поле.',
+    ],
+  },
+  {
     version: '2.75.22',
     date: '2027-01-01',
     en: [
