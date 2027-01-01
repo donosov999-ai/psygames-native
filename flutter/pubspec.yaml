@@ -79,15 +79,19 @@ dependencies:
   # Напоминания без сервера — общий модуль приложений (решение Дениса 01.01.2027).
   reminders_kit:
     path: ../packages/reminders_kit
-  # 🗨 Синапс — ядро реплик питомца по фактам партии, ОБЩЕЕ для четырёх приложений (решение Дениса
-  # 07.10, задача 852e4b4a). Копия КАК ЕСТЬ из donosov999-ai/mascot-engine (packages/synapse_advisor,
-  # коммит cbab3cb): правки — владельцу слоя питомцев mascot-claude-mac, не сюда. Банк фраз — 12 языков.
+  # 🐱 Синапс — кот, его уход, облик и 999 фраз. ТОЛЬКО ссылкой на закрытый mascot-engine: этот репозиторий
+  # открыт всем, поэтому код и рисунки кота сюда не копируются. Правки — чату
+  # mascot-claude-mac. Оба ref меняются вместе. На GitHub пакет скачивает .github/actions/mascot-access.
   synapse_advisor:
-    path: ../packages/synapse_advisor
-  # 🐱 Сам кот — векторные движения, облик по уходу, цвет шерсти и вещи. Та же копия КАК ЕСТЬ, коммит e0b8885
-  # (без старых растровых файлов, служебных заметок и tool/). Рисует lib/shell/pet_cat.dart.
+    git:
+      url: https://github.com/donosov999-ai/mascot-engine.git
+      path: packages/synapse_advisor
+      ref: 1e0d6a18c4f6b4c1dec191aaa69f243dccd07408
   synapse_pet:
-    path: ../packages/synapse_pet
+    git:
+      url: https://github.com/donosov999-ai/mascot-engine.git
+      path: packages/synapse_pet
+      ref: 1e0d6a18c4f6b4c1dec191aaa69f243dccd07408
   package_info_plus: ^10.2.1
   share_plus: ^13.3.0
   file_picker: ^13.1.0

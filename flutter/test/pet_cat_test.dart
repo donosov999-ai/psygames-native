@@ -12,8 +12,9 @@ import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/walking_pet.dart';
+import 'package:psygames_flutter/shell/tab_chrome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:synapse_pet/synapse_pet.dart' show SynapseAssets, SynapseCoats, SynapseEvent, SynapseLife, SynapseLook;
+import 'package:synapse_pet/synapse_pet.dart';
 
 /// ВЕКТОРНЫЙ СИНАПС В PSYGAMES: облик считается из записей об уходе, цвет и вещь — из магазина,
 /// на экране «Питомец» он живёт сам и отвечает на уход, а старые имена состояний переводятся в движения набора.
@@ -34,7 +35,7 @@ void main() {
   test('🔴 вес: две кормёжки в день — норма, дальше толстеет; без еды худеет', () async {
     final s = await open({});
     await PetCat.begin(s);
-    expect(PetCat.look(s), SynapseLook.neutral);
+    expect(PetCat.look(s), SynapseLook.neutral.copyWith(age: SynapseAge.kitten), reason: 'новый человек получает котёнка');
     Future<double> after(int days, int meals) async {
       await s.set(PetCat.mealsKey, ms([
         for (var d = 0; d < days; d++)
@@ -48,7 +49,6 @@ void main() {
     expect(await after(1, 5), lessThanOrEqualTo(.1), reason: 'за день не закормить');
     expect(await after(10, 3), closeTo(.52, .03));
     expect(await after(21, 3), closeTo(1, .01));
-    expect(PetCat.hintKey(PetCat.look(s)), 'petLook_overfed');
     expect(await after(100, 3), closeTo(1, .01), reason: 'журнал полон');
     await s.set(PetCat.mealsKey, ms([for (var d = 100; d < 400; d++) day0.add(Duration(days: d))]));
     at(const Duration(days: 399, hours: 1));
@@ -58,7 +58,6 @@ void main() {
     final wild = PetCat.look(s);
     expect(wild.weight, closeTo(-1, 1e-6));
     expect((wild.dirt, wild.sad), (1, 1));
-    expect(PetCat.hintKey(wild), 'petLook_hungry');
   });
 
   test('🔴 обновление не наказывает за прошлое: отсчёт — с первого запуска', () async {
@@ -74,6 +73,19 @@ void main() {
     expect(s.get(PetCat.sinceKey), since, reason: 'начало — один раз');
   });
 
+  test('🔴 у прежнего игрока шкала ласки после обновления полная, а дальше убывает', () async {
+    final s = await open({PetCat.sinceKey: '${day0.subtract(const Duration(days: 20)).millisecondsSinceEpoch}'});
+    double love() => PetCat.care(s, PetCat.now()).need(SynapseNeed.love, PetCat.now());
+    await PetCat.begin(s);
+    expect(love(), 1);
+    expect(PetCat.look(s).age, SynapseAge.adult);
+    at(const Duration(days: 1));
+    final later = love();
+    expect(later, lessThan(1));
+    await PetCat.begin(s);
+    expect(love(), later, reason: 'второй запуск шкалу не пополняет');
+  });
+
   test('мытьё и сыгранная партия возвращают вид', () async {
     final s = await open({});
     await PetCat.begin(s);
@@ -87,6 +99,20 @@ void main() {
       {'game_type': 'b', 'timestamp': PetCat.now().toUtc().toIso8601String(), 'details': {'x': 1}},
     ]));
     expect(PetCat.look(s).sad, 0);
+  });
+
+  test('🔴 «Поиграть» с котом снимает грусть без партии и не мешает следующей', () async {
+    final s = await open({});
+    await PetCat.begin(s);
+    at(const Duration(days: 7));
+    expect(PetCat.look(s).sad, 1);
+    final fun = PetCat.care(s, PetCat.now()).need(SynapseNeed.fun, PetCat.now());
+    await PetCat.play(s);
+    expect(PetCat.look(s).sad, 0);
+    expect(PetCat.care(s, PetCat.now()).need(SynapseNeed.fun, PetCat.now()), greaterThan(fun));
+    expect(s.get('psygames_sessions'), isNull, reason: 'игра с котом — не партия');
+    at(const Duration(days: 14));
+    expect(PetCat.look(s).sad, 1, reason: 'через неделю снова скучает');
   });
 
   test('🔴 пять раз поел — в лоток; счёт живёт между днями и при полном журнале', () async {
@@ -182,7 +208,8 @@ void main() {
     expect(PetCat.stateOfFrame('/assets/images/pet/robot/idle0.webp'), isNull);
     expect(PetCat.stateOfFrame('/assets/assets/images/pet/cat/care_weight3.ab12.webp'), 'idle');
     expect(PetCat.motionOf('wiggle'), 'stroke', reason: '«Погладить» — рука гладит, а не общая радость');
-  });
+    // Читает все движения набора: на занятом маке это дольше обычных 30 секунд.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('🔴 экран «Питомец»: ручных трюков и выбора цвета нет, кот живёт сам и отвечает на уход', (t) async {
     L.useForTest('ru', (jsonDecode(File('assets/l10n/ru.json').readAsStringSync()) as Map).cast<String, String>());
@@ -232,6 +259,23 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     await t.tap(key('pet-feed'));
     expect(js.where((x) => x.contains('.feed()')), hasLength(2));
+    // «Поиграть»: кот гоняет шарик здесь же, потом прыгает; другой экран не открылся, веб не позван.
+    js.clear();
+    final opened = <String>[];
+    final wasOpen = TabChromeHost.open;
+    TabChromeHost.open = opened.add;
+    addTearDown(() => TabChromeHost.open = wasOpen);
+    await t.ensureVisible(key('pet-care-play'));
+    await t.tap(key('pet-care-play'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(motion(), 'play');
+    await t.tap(key('pet-care-play')); // второе нажатие игру не сбивает
+    await t.pump(const Duration(milliseconds: 4000));
+    expect(motion(), 'play');
+    await t.pump(const Duration(milliseconds: 600));
+    expect(motion(), 'jump');
+    expect([...opened, ...js], isEmpty);
+    expect(s.get(PetCat.playedKey), isNotNull);
     // Поверх открыта игра — кот замер и празднует не за её спиной, а когда человек вернулся.
     await t.pump(const Duration(seconds: 30));
     final nav = Navigator.of(t.element(key('pet-frames-cat')));

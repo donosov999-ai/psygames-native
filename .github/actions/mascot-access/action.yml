@@ -1,0 +1,40 @@
+# Скачивает кота Синапса из закрытого donosov999-ai/mascot-engine. Звать после установки Flutter, до проб и сборки.
+# Ключ — deploy key ТОЛЬКО на чтение и только этого репозитория; лежит в секрете MASCOT_DEPLOY_KEY.
+#
+# 🔴 Пакеты кладутся в $RUNNER_TEMP, а не в ~/.pub-cache: тот flutter-action сохраняет в общий кэш, а кэш открытого
+# репозитория читают и сборки чужих PR — туда уехало бы всё закрытое хранилище. Ключ стирается сразу после скачивания:
+# дальше пакет берётся с диска.
+name: Закрытый пакет кота
+inputs:
+  key:
+    description: secrets.MASCOT_DEPLOY_KEY
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ github.workspace }}/flutter
+      env:
+        KEY: ${{ inputs.key }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KEY" ]; then
+          echo "::error::Нет секрета MASCOT_DEPLOY_KEY: пакет кота Синапса закрыт, без ключа его не скачать."
+          exit 1
+        fi
+        umask 077
+        dir="$(mktemp -d "$RUNNER_TEMP/mascot-key.XXXXXX")"
+        trap 'rm -rf "$dir"' EXIT
+        printf '%s\n' "$KEY" > "$dir/key"
+        unset KEY
+        ssh-keyscan -t ed25519 github.com 2>/dev/null > "$dir/hosts"
+        # Открытый отпечаток GitHub: https://docs.github.com/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+        ssh-keygen -lf "$dir/hosts" | grep -q 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'
+        export PUB_CACHE="$RUNNER_TEMP/pub-cache"
+        echo "PUB_CACHE=$PUB_CACHE" >> "$GITHUB_ENV"
+        export GIT_SSH_COMMAND="ssh -i $dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/hosts"
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="url.git@github.com:donosov999-ai/mascot-engine.git.insteadOf"
+        export GIT_CONFIG_VALUE_0="https://github.com/donosov999-ai/mascot-engine.git"
+        umask 022
+        flutter pub get

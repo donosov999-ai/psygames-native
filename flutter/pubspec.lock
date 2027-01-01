@@ -1215,16 +1215,20 @@ packages:
   synapse_advisor:
     dependency: "direct main"
     description:
-      path: "../packages/synapse_advisor"
-      relative: true
-    source: path
+      path: "packages/synapse_advisor"
+      ref: "1e0d6a18c4f6b4c1dec191aaa69f243dccd07408"
+      resolved-ref: "1e0d6a18c4f6b4c1dec191aaa69f243dccd07408"
+      url: "https://github.com/donosov999-ai/mascot-engine.git"
+    source: git
     version: "0.1.1"
   synapse_pet:
     dependency: "direct main"
     description:
-      path: "../packages/synapse_pet"
-      relative: true
-    source: path
+      path: "packages/synapse_pet"
+      ref: "1e0d6a18c4f6b4c1dec191aaa69f243dccd07408"
+      resolved-ref: "1e0d6a18c4f6b4c1dec191aaa69f243dccd07408"
+      url: "https://github.com/donosov999-ai/mascot-engine.git"
+    source: git
     version: "0.2.0"
   sync_http:
     dependency: transitive
