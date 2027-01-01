@@ -555,6 +555,15 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
           )
         else
           Text(L.t(level != null ? 'sudokuModeLevels' : 'sudokuModeFree'), style: text.titleLarge),
+        if (widget.openRunners case final open?) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('nr-runners'),
+            onPressed: () => open(context),
+            icon: const Icon(Icons.map_outlined),
+            label: Text(L.t('runnersHubTitle')),
+          ),
+        ],
         const SizedBox(height: 12),
         Text(duration, key: const Key('nr-duration'), style: text.titleSmall),
         const SizedBox(height: 10),
@@ -566,15 +575,6 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
         ),
         const SizedBox(height: 12),
         Text(L.t('numberRunRule'), key: const Key('nr-rule'), style: text.bodyLarge),
-        if (widget.openRunners case final open?) ...[
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            key: const Key('nr-runners'),
-            onPressed: () => open(context),
-            icon: const Icon(Icons.map_outlined),
-            label: Text(L.t('runnersHubTitle')),
-          ),
-        ],
       ],
     );
   }

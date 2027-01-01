@@ -290,8 +290,8 @@ void main() {
     expect(trail.current, 5);
     expect(trail.stars, {1: 3});
     final runs = find.byKey(const Key('nr-runners'));
-    await tester.ensureVisible(runs);
-    await tester.pumpAndSettle();
+    // Выход к остальным забегам виден сразу, без прокрутки.
+    expect(runs.hitTestable(), findsOneWidget);
     await tester.tap(runs);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

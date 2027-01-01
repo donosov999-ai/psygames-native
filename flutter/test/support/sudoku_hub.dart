@@ -35,8 +35,16 @@ String hubCardOf(String route) =>
         .first ??
     route;
 
-Finder hubCard(String route) =>
-    find.byKey(ValueKey('hub-card-${hubCardOf(route)}'));
+/// Сама карточка: на языке, где первой игры семьи нет, её держит следующая.
+Finder hubCard(String route) {
+  final family = hubFamilies
+      .where((family) => family.routes.contains(route))
+      .firstOrNull;
+  final keys = {
+    for (final game in family?.routes ?? [route]) ValueKey('hub-card-$game'),
+  };
+  return find.byWidgetPredicate((widget) => keys.contains(widget.key));
+}
 
 /// Карточка хаба «Судоку», в которой лежит игра: её адрес — первая игра карточки.
 String sudokuHubCard(String route) {
