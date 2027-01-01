@@ -25,6 +25,7 @@ import 'l10n.dart';
 import 'profile_picker.dart';
 import 'profiles.dart';
 import 'progress_transfer.dart';
+import 'reminders.dart';
 import 'shared_state.dart';
 import 'update_check.dart';
 import 'app_theme.dart';
@@ -148,9 +149,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Profiles _profiles = Profiles.current;
   bool _updChecking = false;
   _SettingsPane _pane = _SettingsPane.root;
+
+  /// Человек не разрешил уведомления: раздел говорит, где их включить.
+  bool _remindersDenied = false;
   bool _paletteSaving = false;
 
-  void _showPane(_SettingsPane pane) => setState(() => _pane = pane);
+  void _showPane(_SettingsPane pane) {
+    setState(() => _pane = pane);
+    if (pane == _SettingsPane.reminders) unawaited(_checkReminders());
+  }
+
+  Future<void> _checkReminders() async {
+    final reminders = PsyGamesReminders.instance;
+    _remindersDenied =
+        reminders != null && reminders.prefs.on && !await reminders.allowed();
+    _redraw();
+  }
   void _redraw() { if (mounted) setState(() {}); }
 
   @override
@@ -852,6 +866,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ]),
               ])),
               toggle('haptic', Icons.vibration, L.t('label_vibration'), _haptic, (v) => _put(SettingsScreen.haptic, '$v')),
+              if (PsyGamesReminders.instance?.prefs case final saved?) ...[
+                toggle('remind-workout', Icons.bolt_outlined, L.t('remindWorkout'), saved.daily,
+                    (v) => _saveReminders(saved.copyWith(daily: v)),
+                    hint: L.t(_remindersDenied ? 'remindDenied' : 'remindOnceADay')),
+                if (saved.daily) card(_reminderHour(saved, text, tok('card'))),
+                toggle('remind-comeback', Icons.replay, L.t('remindComeback'), saved.comeback,
+                    (v) => _saveReminders(saved.copyWith(comeback: v)),
+                    hint: L.t('remindComebackHint')),
+              ],
               toggle('colorblind', Icons.visibility_outlined, L.t('colorblindMode'), _colorblind,
                   (v) => _put(SettingsScreen.colorblind, '$v'),
                   hint: L.t('colorblindWhere')),

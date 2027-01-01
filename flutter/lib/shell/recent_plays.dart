@@ -12,7 +12,13 @@ import 'shared_state.dart';
 /// One history for both tabs. Menu visits, recommendations and launches are
 /// deliberately not inputs; some real boards record a zero duration.
 class RecentPlays {
-  RecentPlays._(this.latest, this.mostPlayed, this.favourite, this.activity);
+  RecentPlays._(
+    this.latest,
+    this.mostPlayed,
+    this.favourite,
+    this.activity,
+    this.comeback,
+  );
 
   factory RecentPlays.read(
     SharedState state,
@@ -150,6 +156,31 @@ class RecentPlays {
         for (final (index, route) in ranked.keys.indexed)
           route: (recency: ranked.length - index, rounds: counts[route]!),
       },
+      _comeback(rows),
+    );
+  }
+
+  /// Куда звать после перерыва: игра, в которой за последние сутки занятий больше всего
+  /// партий, поровну — более свежая. Шаги зарядки не в счёт: их выбрал не человек.
+  /// [last] — последнее занятие вообще, от него считается тишина.
+  static ({CatalogEntry entry, DateTime last})? _comeback(
+    List<({CatalogEntry entry, double at, int order, bool warmup})> rows,
+  ) {
+    final own = rows.where((row) => !row.warmup);
+    if (own.isEmpty) return null;
+    final since = own.first.at - const Duration(hours: 24).inMilliseconds;
+    final counts = <String, int>{};
+    for (final row in own) {
+      if (row.at < since) break;
+      counts.update(row.entry.route, (n) => n + 1, ifAbsent: () => 1);
+    }
+    var best = own.first;
+    for (final row in own) {
+      if ((counts[row.entry.route] ?? 0) > counts[best.entry.route]!) best = row;
+    }
+    return (
+      entry: best.entry,
+      last: DateTime.fromMillisecondsSinceEpoch(rows.first.at.toInt()),
     );
   }
 
@@ -157,6 +188,7 @@ class RecentPlays {
   final List<CatalogEntry> mostPlayed;
   final CatalogEntry? favourite;
   final Map<String, ({int recency, int rounds})> activity;
+  final ({CatalogEntry entry, DateTime last})? comeback;
 
   static String? _savedMode(String game, Object? raw) {
     if (raw is! String) return null;

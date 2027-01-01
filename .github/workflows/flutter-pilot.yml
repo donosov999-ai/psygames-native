@@ -20,6 +20,7 @@ on:
       - 'scripts/check_android_16k.py'
       - 'scripts/tests/test_android_16k.py'
       - 'packages/practice_kit/**'
+      - 'packages/reminders_kit/**'
       - 'packages/ecosystem_account/**'
       - 'packages/ecosystem_coach/**'
       - 'packages/ecosystem_cloud/**'
@@ -39,6 +40,7 @@ on:
       - 'scripts/check_android_16k.py'
       - 'scripts/tests/test_android_16k.py'
       - 'packages/practice_kit/**'
+      - 'packages/reminders_kit/**'
       - 'packages/ecosystem_account/**'
       - 'packages/ecosystem_coach/**'
       - 'packages/ecosystem_cloud/**'
@@ -249,6 +251,13 @@ jobs:
       # уходит в оба приложения, и проверяться должна до слияния, а не после.
       - name: Пакет practice_kit — анализатор и пробы
         working-directory: packages/practice_kit
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test --reporter expanded
+      # Напоминания без сервера — общий модуль приложений.
+      - name: Пакет reminders_kit — анализатор и пробы
+        working-directory: packages/reminders_kit
         run: |
           flutter pub get
           flutter analyze
