@@ -106,10 +106,11 @@ void main() {
     await t.ensureVisible(tile);
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(tile);
-    await t.pump(const Duration(milliseconds: 300));
+    // «Начать» ждёт уровень выбранного режима.
+    await until(t, () => find.byKey(ValueKey('hub-family-trail-$deep')).evaluate().isNotEmpty);
     await t.tap(find.byKey(const Key('hub-mode-play')));
-    await until(t, () => find.byType(HubScreen).evaluate().isEmpty);
-    expect(find.byType(HubScreen), findsNothing, reason: 'игра открыта, раздел закрыт');
+    await until(t, () => find.byType(HubScreen, skipOffstage: false).evaluate().isEmpty);
+    expect(find.byType(HubScreen, skipOffstage: false), findsNothing, reason: 'игра открыта, раздел закрыт');
 
     await leaveGame(t);
     await until(t, () => tile.hitTestable().evaluate().isNotEmpty);

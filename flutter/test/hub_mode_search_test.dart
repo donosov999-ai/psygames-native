@@ -99,7 +99,8 @@ void main() {
         ),
       ));
       await t.pumpAndSettle();
-      await t.ensureVisible(search);
+      // Поле у нижнего края — как у человека, который домотал до списка режимов.
+      await Scrollable.ensureVisible(t.element(search), alignment: 1);
       await t.pumpAndSettle();
       await t.tap(search);
       await t.pumpAndSettle();
