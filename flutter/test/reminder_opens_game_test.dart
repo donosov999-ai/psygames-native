@@ -89,6 +89,15 @@ void main() {
     expect(PsyGamesReminders.instance!.opened.value, isNull);
   });
 
+  testWidgets('запуск нажатием на зарядку: страницу ведут туда же, Главная не перебивает', (t) async {
+    PsyGamesReminders.instance!.opened.value = remindersWorkoutRoute;
+    await start(t);
+    await pageLoads(t);
+    final go = HybridApp.pageGoJs(server.origin, remindersWorkoutRoute);
+    expect(web.controllers.first.js, contains(go));
+    expect(PsyGamesReminders.instance!.opened.value, isNull);
+  });
+
   testWidgets('приложение осталось на настройках: нажатие ведёт в игру', (t) async {
     await start(t);
     await pageLoads(t);
