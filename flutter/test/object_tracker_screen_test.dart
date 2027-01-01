@@ -63,7 +63,7 @@ void main() {
     expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
     expect(find.byKey(const Key('поле')), findsNothing);
     final toggle = find.byKey(const Key('tracker-gentle-toggle'));
-    await tester.ensureVisible(toggle);
+    await Scrollable.ensureVisible(tester.element(toggle), alignment: 0.5);
     await tester.pump();
     await tester.tap(toggle.hitTestable());
     await tester.pump();

@@ -7,6 +7,9 @@ import '../../shell/l10n.dart';
 import 'circle.dart';
 import 'model.dart';
 
+/// Шары фиолетовые у всех профилей: золотое кольцо цели на оранжевой теме терялось.
+final Color _tone = MagicPuzzlePalette.gem(0);
+
 enum TrackerStage { preview, moving, selection, answer }
 
 /// Поле «Трекера»: объёмные шары на тёмной подложке, одинаковой в обеих темах.
@@ -48,7 +51,6 @@ class TrackerField extends StatelessWidget {
   Widget build(BuildContext context) {
     // Подложка тёмная всегда, и роли берутся тёмные: светлые на ней не читаются.
     const roles = GameColors.auroraDark;
-    final base = Theme.of(context).colorScheme.primary;
     final ms = world.timeMs;
     final targets = circle.round.targetIds.toSet();
     final answer = circle.answer.targetIds.toSet();
@@ -91,7 +93,7 @@ class TrackerField extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: live ? () => onTap!(object.id) : null,
-              child: CustomPaint(size: Size.square(ball), painter: _Ball(base, roles, mark)),
+              child: CustomPaint(size: Size.square(ball), painter: _Ball(roles, mark)),
             ),
           ),
         );
@@ -112,7 +114,7 @@ class TrackerField extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color.lerp(roles.stimulusField, base, 0.28)!, roles.stimulusField],
+                colors: [Color.lerp(roles.cellAlt, _tone, 0.22)!, roles.stimulusField],
               ),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: roles.reward, width: 2),
@@ -165,9 +167,8 @@ enum TrackerMark { none, target, flash, right, wrong, missed }
 
 /// Шар: свет сверху слева, тень под ним, знак — кольцом поверх.
 class _Ball extends CustomPainter {
-  const _Ball(this.base, this.roles, this.mark);
+  const _Ball(this.roles, this.mark);
 
-  final Color base;
   final GameColors roles;
   final TrackerMark mark;
 
@@ -177,7 +178,7 @@ class _Ball extends CustomPainter {
     final center = Offset(r, r);
     final body = r * 0.86;
     final light = roles.onCell, dark = roles.stimulusField;
-    final tone = mark == TrackerMark.right ? roles.correct : base;
+    final tone = mark == TrackerMark.right ? roles.correct : _tone;
     canvas.drawOval(
       Rect.fromCenter(center: center + Offset(r * 0.14, r * 0.80), width: body * 1.7, height: body * 0.6),
       Paint()
@@ -233,5 +234,5 @@ class _Ball extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Ball old) => old.mark != mark || old.base != base;
+  bool shouldRepaint(_Ball old) => old.mark != mark;
 }

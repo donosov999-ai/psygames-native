@@ -159,8 +159,9 @@ void main() {
             findsOneWidget,
           );
           await tester.tap(find.byKey(const Key('level-result-next')));
-          await settle(tester);
-          await selectRound(tester, passed: passed);
+          await tester.pumpAndSettle();
+          // Личная победа ведёт на следующий уровень, остальное — повтор того же.
+          await selectRound(tester, passed: passed, level: kind == 'ordinary' && passed ? 2 : 1);
           await settle(tester);
           expect(
             reports,

@@ -495,6 +495,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     final inPlay = _phase != _Phase.result;
     return GameShell(
       title: _title,
+      profilePlaySurface: true,
       // Полоса стоит весь круг, а не только пока шары едут: появляясь, она сдвигала поле.
       timeProgress: inPlay && !_reduced
           ? GameTimeProgress(
@@ -565,16 +566,18 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
             ),
         ),
       auxRow: inPlay ? AuxBar(children: [
-        if (_phase == _Phase.preview && _index == 0)
+        // Кнопка стоит весь круг и только гаснет: исчезая, она меняла высоту ряда и двигала поле.
           AuxAction(
             key: const Key('tracker-gentle-action'),
             icon: Icons.slow_motion_video,
             label: L.t('trkGentle'),
             active: _reduced,
-            onPressed: () {
-              setState(() => _reduced = !_reduced);
-              saveAuthoredAttempt();
-            },
+            onPressed: _phase == _Phase.preview && _index == 0
+                ? () {
+                    setState(() => _reduced = !_reduced);
+                    saveAuthoredAttempt();
+                  }
+                : null,
           ),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'),
           onPressed: () => _restart(play: true)),
