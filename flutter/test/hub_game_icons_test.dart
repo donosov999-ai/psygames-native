@@ -105,18 +105,10 @@ void main() {
   test('🔴 у КАЖДОЙ строки нативных развилок есть иконка игры', () {
     final hubs = (jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map<String, dynamic>)['hubs'] as Map<String, dynamic>;
     final missing = <String>[];
-    // Ждут картинку с 31.12.2026 вместе с обложкой (`design/hub_art_test.dart`).
-    // Список можно только сокращать.
-    const awaiting = {
-      '/games/sudoku-linked',
-      '/games/sudoku-hex-flower',
-      '/games/sudoku-parity-polyomino',
-    };
     var rows = 0;
     for (final e in hubs.entries) {
       for (final c in (e.value as List).cast<Map<String, dynamic>>()) {
         rows++;
-        if (awaiting.contains(c['route'])) continue;
         final card = HubCard(route: c['route'] as String, icon: 'apps', nameKey: c['nameKey'] as String, descKey: '', type: null);
         final f = hubIconFile(index, card);
         if (f == null || !File('assets/game_icons/$f').existsSync()) missing.add('${e.key} → ${card.route}');
