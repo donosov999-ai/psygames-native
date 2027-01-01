@@ -444,7 +444,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsOneWidget, reason: 'правило уровня объявлено в спокойный момент');
     expect(find.text(L.t('lr_reading_span_load_title')), findsWidgets);
-    await tester.tap(find.text(L.t('ctaGotIt')));
+    await tester.tap(find.text(L.t('btn_got_it')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('rspan-start')), findsOneWidget, reason: 'после «Понятно» — экран старта');
   });

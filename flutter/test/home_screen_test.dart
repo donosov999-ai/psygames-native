@@ -218,9 +218,9 @@ void main() {
     expect(key('goal-sheet'), findsNothing);
     expect(find.text('Бонус за вход: +20 ⭐'), findsOneWidget);
     expect(key('recent-/games/corsi'), findsOneWidget);
-    await t.tap(key('home-login-workout'));
     await t.tap(key('home-login-favourite'));
-    expect(tabs, ['/warmup-picker']);
+    expect(key('home-login-workout'), findsNothing, reason: 'зарядка на Главной уже есть карточкой и вкладкой');
+    expect(tabs, isEmpty);
     expect(opened, ['/games/corsi']);
   });
 

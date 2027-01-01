@@ -52,6 +52,39 @@ void main() {
         field: (_, _) => const SizedBox.expand(),
       );
 
+  // Решение Дениса 01.01.2027: «Закрыть», «ПОНЯТНО», «Начать» на одном и том же окне.
+  testWidgets('окно правил закрывается одной кнопкой «Понятно»: первый вход и справка', (t) async {
+    await boot(t);
+    for (final intro in [true, false]) {
+      late BuildContext host;
+      await t.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+        host = context;
+        return const Scaffold();
+      })));
+      showGameRules(host, title: 'Игра', ruleText: 'Правило', intro: intro);
+      await t.pumpAndSettle();
+      expect(find.descendant(of: window, matching: find.text('Понятно')), findsOneWidget, reason: 'intro=$intro');
+      await t.tap(find.text('Понятно'));
+      await t.pumpAndSettle();
+      expect(window, findsNothing);
+    }
+  });
+
+  test('игра, которая рисует окно правил сама, закрывает его той же кнопкой', () {
+    for (final (file, rule) in [
+      ('lib/games/cats/screen.dart', "L.t('catsRuleTouch')"),
+      ('lib/games/spatial_lab/screen.dart', "Key('правила-текст')"),
+      ('lib/games/mental_rotation/screen.dart', 'prismReview() : reviewHint(kind)'),
+      ('lib/games/sudoku/rule_help.dart', "Key('sudoku-rule-ok')"),
+      ('lib/shell/level_rules.dart', "Key('level-rule-ok')"),
+    ]) {
+      final code = File(file).readAsStringSync();
+      final at = code.indexOf(rule);
+      expect(at, greaterThan(0), reason: file);
+      expect(code.substring(at, at + 400), contains("L.t('btn_got_it')"), reason: file);
+    }
+  });
+
   testWidgets('🔴 «Морской бой»: первый вход говорит, что нажимать; второй — молчит', (t) async {
     await boot(t);
     await show(t, SubmarinesScreen(state: state));

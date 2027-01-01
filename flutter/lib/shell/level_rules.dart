@@ -130,7 +130,7 @@ Future<void> showLevelRule(BuildContext context, String gameId, String ruleKey) 
           FilledButton(
             key: const Key('level-rule-ok'),
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(L.t('ctaGotIt')),
+            child: Text(L.t('btn_got_it')),
           ),
         ],
       );

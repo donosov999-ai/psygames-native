@@ -563,9 +563,9 @@ void main() {
         final header = find.byIcon(Icons.school_outlined).hitTestable();
         await t.tap(header.first);
       }
-      await until(t, find.byKey(const Key('diogen-rules-dialog')));
+      await until(t, find.byKey(const Key('game-rules')));
       expect(find.text(L.t(game.ruleKey)), findsOneWidget);
-      await t.tap(find.text(L.t('close')));
+      await t.tap(find.text(L.t('btn_got_it')));
       await t.pump(const Duration(milliseconds: 350));
 
       await play(t, game, firstPart: true);

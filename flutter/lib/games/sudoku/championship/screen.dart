@@ -8,6 +8,7 @@ import '../../../shell/app_haptics.dart';
 import '../../../shell/aux_action.dart';
 import '../../../shell/game_clock.dart';
 import '../../../shell/game_preset.dart';
+import '../../../shell/game_rules.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../../shell/lesson.dart';
@@ -450,18 +451,10 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
   }
 
   void _rules() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(L.t(widget.variant.titleKey)),
-        content: SingleChildScrollView(child: Text(_rule)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(L.t('close')),
-          ),
-        ],
-      ),
+    showGameRules(
+      context,
+      title: L.t(widget.variant.titleKey),
+      ruleText: _rule,
     );
   }
 

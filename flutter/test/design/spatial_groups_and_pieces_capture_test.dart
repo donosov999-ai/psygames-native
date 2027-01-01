@@ -1662,7 +1662,7 @@ void main() {
               : 'nzt48',
         },
       );
-      final gotIt = find.text(L.t('ctaGotIt')).hitTestable();
+      final gotIt = find.text(L.t('btn_got_it')).hitTestable();
       if (gotIt.evaluate().isNotEmpty) {
         await tester.tap(gotIt);
         await tester.pumpAndSettle();

@@ -194,18 +194,19 @@ void main() {
     // Значок игры — цветной из каталога (как на рефе), у практики без игры — глиф модели.
     final icon = t.widget<Image>(find.descendant(of: key('home-card-icon-schulte_table'), matching: find.byType(Image)));
     expect((icon.image as AssetImage).assetName, 'assets/game_icons/schulte_table.webp');
-    expect(key('home-card-icon-warmup'), findsNothing);
+    // Решение Дениса 01.01.2027: зарядка на Главной одна — большая карточка (и вкладка внизу).
+    expect(key('home-card-warmup'), findsNothing, reason: 'плитка повторяла карточку');
+    expect(find.text('Зарядка'), findsOneWidget);
     // Причина рекомендации видна под названием, не только чтецу экрана.
     expect(find.descendant(of: key('home-card-hanoi'), matching: find.text('Сегодня сыграно')), findsOneWidget);
-    // ▶ — только у прямого запуска, у зарядки и релаксации › к выбору.
+    // ▶ — только у прямого запуска, у релаксации › к выбору.
     expect(find.descendant(of: key('home-card-schulte_table'), matching: find.byIcon(Icons.play_arrow_rounded)), findsOneWidget);
-    expect(find.descendant(of: key('home-card-warmup'), matching: find.byIcon(Icons.chevron_right)), findsOneWidget);
-    expect(find.descendant(of: key('home-card-warmup'), matching: find.byIcon(Icons.play_arrow_rounded)), findsNothing);
+    expect(find.descendant(of: key('home-card-relaxation'), matching: find.byIcon(Icons.chevron_right)), findsOneWidget);
     expect(find.descendant(of: key('home-card-relaxation'), matching: find.byIcon(Icons.play_arrow_rounded)), findsNothing);
-    for (final id in ['schulte_table', 'warmup', 'relaxation']) {
+    for (final id in ['schulte_table', 'relaxation']) {
       await t.tap(key('home-card-$id'));
     }
-    expect(opened, ['/games/schulte?calm=1', '/warmup-picker', '/games/relaxation-hub']);
+    expect(opened, ['/games/schulte?calm=1', '/games/relaxation-hub']);
   });
 
   testWidgets('«Аврора»: цель «Как прошло?» — два ответа в одну строку, нажатие уходит в модель', (t) async {
@@ -229,7 +230,7 @@ void main() {
   testWidgets('«Аврора»: плитки нажимаются и из чтеца экрана (действие нажатия в подписи)', (t) async {
     final handle = t.ensureSemantics();
     await mount(t, template: UiTemplate.aurora, size: const Size(780, 6000));
-    for (final id in ['schulte_table', 'warmup', 'relaxation', 'challenge']) {
+    for (final id in ['schulte_table', 'relaxation', 'challenge']) {
       expect(t.getSemantics(key('home-card-$id')), isSemantics(isButton: true, hasTapAction: true), reason: id);
     }
     handle.dispose();
@@ -274,6 +275,11 @@ void main() {
     expect(key('aurora-home-top'), findsNothing);
     expect(key('aurora-home-stats'), findsNothing);
     expect(key('home-header'), findsOneWidget);
+  });
+
+  testWidgets('Classic: большой карточки нет, плитка зарядки остаётся', (t) async {
+    await mount(t, template: UiTemplate.classic, size: const Size(780, 6000));
+    expect(key('home-card-warmup'), findsOneWidget);
   });
 
   testWidgets('«Аврора»: 320 pt и шрифт ×2 — ничего не вылезает за края', (t) async {

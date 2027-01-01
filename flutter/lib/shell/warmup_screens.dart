@@ -306,6 +306,9 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     String field,
     String action, {
     bool compact = false,
+
+    /// Цвет надписи на тёмной шапке: цвет темы на ней не читается.
+    Color? ink,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -337,7 +340,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                     border: Border.all(
                       color: d['selected'] == true
                           ? ChromeArt.selection(context)
-                          : scheme.outlineVariant,
+                          : ink?.withValues(alpha: .6) ?? scheme.outlineVariant,
                       width: 1.5,
                     ),
                     borderRadius: BorderRadius.circular(22),
@@ -349,7 +352,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                       fontWeight: FontWeight.w800,
                       color: d['selected'] == true
                           ? ChromePilot.onGoldAction
-                          : scheme.onSurface,
+                          : ink ?? scheme.onSurface,
                     ),
                   ),
                 ),
@@ -649,7 +652,13 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                 final wide =
                     box.maxWidth >= 310 &&
                     MediaQuery.textScalerOf(context).scale(1) < 1.35;
-                final durations = _chips(card, 'durs', 'dur', compact: true);
+                final durations = _chips(
+                  card,
+                  'durs',
+                  'dur',
+                  compact: true,
+                  ink: ink,
+                );
                 final heading = Text(
                   title,
                   style: TextStyle(
@@ -926,13 +935,6 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                                 14, 0, 14, 16,
                               ),
                               children: [
-                                if (m['editor'] case final Map editor)
-                                  WorkoutTrailEditorButton(
-                                    model: Map<String, Object?>.from(editor),
-                                    onSave: (slot, ids) => WarmupUi.act(
-                                      'picker', 'saveTrail', [slot, ids],
-                                    ),
-                                  ),
                                 if (aurora) ...[
                                   _slotChoices(_list(m['slots'])),
                                 ] else
@@ -941,6 +943,17 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                                       padding: const EdgeInsets.only(bottom: 10),
                                       child: _card(c),
                                     ),
+                                // Под составом зарядки: сначала начать, потом настраивать.
+                                if (m['editor'] case final Map editor)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: WorkoutTrailEditorButton(
+                                      model: Map<String, Object?>.from(editor),
+                                      onSave: (slot, ids) => WarmupUi.act(
+                                        'picker', 'saveTrail', [slot, ids],
+                                      ),
+                                    ),
+                                  ),
                                 _head(m['seriesHead']),
                                 for (final c in _list(m['series']))
                                   Padding(

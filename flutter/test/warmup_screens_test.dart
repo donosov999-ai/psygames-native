@@ -236,6 +236,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('🔴 «Настроить тропу зарядки» ниже состава, а не над выбором', (tester) async {
+      // Решение Дениса 01.01.2027: сначала начать зарядку, настройка — потом.
+      for (final aurora in [true, false]) {
+        WarmupUi.picker.value = {
+          ...picker(),
+          'editor': {'label': 'Настроить тропу зарядки', 'busy': false},
+        };
+        tester.view.physicalSize = const Size(390, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          key: ValueKey(aurora),
+          theme: applyUiTemplate(
+            classicShellTheme(Brightness.dark),
+            aurora ? UiTemplate.aurora : UiTemplate.classic,
+          ),
+          home: const WarmupPickerScreen(),
+        ));
+        await tester.pump();
+        final editor = tester.getTopLeft(find.byKey(const Key('workout-trail-editor'))).dy;
+        final last = aurora
+            ? find.byKey(const ValueKey('workout-step-grid'))
+            : find.byKey(const Key('warmup-card-night'));
+        expect(editor, greaterThan(tester.getBottomLeft(last).dy), reason: 'aurora=$aurora');
+      }
+    });
+
     testWidgets('погашенный слот не выбирается', (tester) async {
       WarmupUi.picker.value = picker();
       await pump(tester, const WarmupPickerScreen());

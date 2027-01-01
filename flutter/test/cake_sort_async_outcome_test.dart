@@ -49,8 +49,8 @@ Future<void> _boot(WidgetTester tester, Widget screen, Type boardType) async {
     }
   });
   await tester.pumpAndSettle();
-  if (find.text(L.t('ctaGotIt')).evaluate().isNotEmpty) {
-    await tester.tap(find.text(L.t('ctaGotIt')));
+  if (find.text(L.t('btn_got_it')).evaluate().isNotEmpty) {
+    await tester.tap(find.text(L.t('btn_got_it')));
     await tester.pumpAndSettle();
   }
   expect(find.byType(boardType), findsOneWidget);

@@ -650,7 +650,7 @@ void main() {
         reason: 'правило уровня объявлено в спокойный момент',
       );
       expect(find.text(L.t('lr_listening_span_span8_title')), findsWidgets);
-      await tester.tap(find.text(L.t('ctaGotIt')));
+      await tester.tap(find.text(L.t('btn_got_it')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('lspan-start')),

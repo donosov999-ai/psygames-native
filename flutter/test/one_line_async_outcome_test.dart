@@ -25,8 +25,8 @@ Future<void> boot(WidgetTester tester, SharedState state) async {
     }
   });
   await tester.pumpAndSettle();
-  if (find.text(L.t('ctaGotIt')).evaluate().isNotEmpty) {
-    await tester.tap(find.text(L.t('ctaGotIt')));
+  if (find.text(L.t('btn_got_it')).evaluate().isNotEmpty) {
+    await tester.tap(find.text(L.t('btn_got_it')));
     await tester.pumpAndSettle();
   }
   final start = find.byKey(const Key('game-start')).hitTestable();

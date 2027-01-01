@@ -1,0 +1,104 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/crystal_palette.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_screens.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Решение Дениса 01.01.2027: «10 мин» и «15 мин» были тёмными на тёмной шапке зарядки.
+/// Меряется нарисованный кадр: надпись против того, что под ней, у каждого профиля в обеих темах.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => WarmupUi.run = (_) async {});
+  tearDown(() {
+    WarmupUi.run = null;
+    WarmupUi.picker.value = null;
+  });
+
+  Map<String, Object?> slot(String key, bool on) => {
+    'key': key,
+    'title': key,
+    'on': on,
+    'durs': on
+        ? [
+            for (final minutes in [5, 10, 15])
+              {'value': minutes, 'label': '$minutes мин', 'selected': minutes == 5},
+          ]
+        : null,
+    'steps': <String>[],
+  };
+
+  double ratio(Color a, Color b) {
+    final (x, y) = (a.computeLuminance() + .05, b.computeLuminance() + .05);
+    return x > y ? x / y : y / x;
+  }
+
+  final profiles = [for (final gem in CrystalPalette.selectableProfiles) gem.profileId];
+
+  testWidgets('длина зарядки читается на шапке: ${profiles.length} профилей, обе темы', (t) async {
+    expect(profiles, isNotEmpty);
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final weak = <String>[];
+    for (final crystal in ['0', '1']) {
+      for (final profile in crystal == '0' ? profiles.take(1) : profiles) {
+        for (final brightness in Brightness.values) {
+          final at = '$profile · ${brightness.name} · камень $crystal';
+          SharedPreferences.setMockInitialValues({
+            'psygames_active_profile': profile!,
+            crystalEnabledKey: crystal,
+          });
+          final state = await SharedState.open();
+          WarmupUi.picker.value = {
+            'slots': [slot('morning', true), slot('day', false)],
+            'start': {'label': 'Начать', 'disabled': false},
+          };
+          final shot = GlobalKey();
+          await t.pumpWidget(MaterialApp(
+            key: ValueKey(at),
+            theme: appShellTheme(state, brightness: brightness, templateOverride: UiTemplate.aurora),
+            home: RepaintBoundary(key: shot, child: const WarmupPickerScreen()),
+          ));
+          await t.runAsync(() async {
+            for (var i = 0; i < 4; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 12));
+              await t.pump();
+            }
+          });
+          final (bytes, width) = (await t.runAsync(() async {
+            final image = await (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+            final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            final size = image.width;
+            image.dispose();
+            return (data!, size);
+          }))!;
+          Color pixel(Offset p) {
+            final i = (p.dy.toInt() * width + p.dx.toInt()) * 4;
+            return Color.fromARGB(255, bytes.getUint8(i), bytes.getUint8(i + 1), bytes.getUint8(i + 2));
+          }
+
+          for (final minutes in [10, 15]) {
+            final chip = find.byKey(Key('warmup-durs-morning-$minutes'));
+            final text = find.descendant(of: chip, matching: find.byType(Text));
+            final ink = t.widget<Text>(text).style!.color!;
+            final (box, word) = (t.getRect(chip), t.getRect(text));
+            // Над и под надписью, внутри рамки: там только шапка.
+            final under = [
+              for (final y in [box.top + 5, box.bottom - 5])
+                for (var x = word.left; x < word.right; x += 4) ratio(ink, pixel(Offset(x, y))),
+            ]..sort();
+            if (under.first < 4.5) weak.add('$at · $minutes мин: ${under.first.toStringAsFixed(1)}');
+          }
+        }
+      }
+    }
+    expect(weak, isEmpty);
+  });
+}
