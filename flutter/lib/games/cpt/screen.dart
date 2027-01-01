@@ -18,6 +18,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
@@ -74,6 +75,9 @@ const Map<StimColor, Color> cptColorHex = {
   StimColor.green: Color(0xFF15803D),
   StimColor.ink: Color(0xFF1F2937),
 };
+
+Color cptStimulusInk(BuildContext context, StimColor color) =>
+    color == StimColor.ink ? GameColors.of(context).onCell : cptColorHex[color]!;
 
 class CptScreen extends StatefulWidget {
   const CptScreen({super.key, required this.state, this.clock, this.rnd, this.durationSec});
@@ -314,7 +318,7 @@ class _CptScreenState extends State<CptScreen> {
       for (final e in cptDemoTrials(p))
         DemoTrial(
           text: e.stim.letter,
-          color: cptColorHex[e.stim.color],
+          color: cptStimulusInk(context, e.stim.color),
           sub: ax ? L.t('cptPrevLetter').replaceAll('{letter}', e.prev) : null,
           answer: e.stim.isTarget ? L.t('demoPress') : L.t('demoHold'),
           rule: rule,
@@ -338,6 +342,7 @@ class _CptScreenState extends State<CptScreen> {
       _start();
     }
     return _timer.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == CptPhase.playing,
       allowPause: !home,
       timeProgress: _phase == CptPhase.playing
           ? GameTimeProgress(
@@ -563,7 +568,7 @@ class _CptGlyph extends StatelessWidget {
     style: TextStyle(
       fontSize: 120,
       fontWeight: FontWeight.w800,
-      color: cptColorHex[color],
+      color: cptStimulusInk(context, color),
     ),
   );
 }
@@ -575,6 +580,7 @@ class _TapButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ReactionAnswerBar(children: [
     ReactionAnswerButton.target(
+      attentionStyle: true,
       controlKey: const Key('cpt-tap'),
       onPressed: onTap,
       latencySource: 'Flutter/CPT',

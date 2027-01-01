@@ -68,6 +68,8 @@ class HubScreen extends StatefulWidget {
     this.otherSectionTitle,
     this.modeHomes = false,
     this.nativeModeSuites = const {},
+    this.nativeModeSetupLevels = const {},
+    this.nativeModeSetupExamples = const {},
     this.standaloneHomes = const {},
     this.pinnedTrail,
     this.additionalCards = const [],
@@ -110,6 +112,10 @@ class HubScreen extends StatefulWidget {
   /// Families from the canonical suite registry whose members render their
   /// actual setup themselves. Used only when entering through this hub.
   final Set<String> nativeModeSuites;
+  /// Opt-in for authored, ranked native suites; the suite registry still owns
+  /// membership and profile visibility.
+  final Map<String, int> nativeModeSetupLevels;
+  final Map<String, Widget> nativeModeSetupExamples;
 
   /// Only the hub button uses these homes. The game routes still open
   /// directly from workouts, history, deep links and ladder crossovers.
@@ -872,7 +878,10 @@ class _HubScreenState extends State<HubScreen> {
         route: primary.route,
         icon: primary.icon,
         nameKey: group.titleKey,
-        descKey: group.routes.length == 1 ? primary.descKey : '',
+        descKey: group.routes.length == 1 ||
+                widget.nativeModeSetupLevels.containsKey(primary.route)
+            ? primary.descKey
+            : '',
         type: null,
         levelKey: primary.levelKey,
       );
@@ -1026,6 +1035,10 @@ class _HubScreenState extends State<HubScreen> {
           [for (final mode in modes) mode.route],
           nativeHomes: true,
           modeLabels: {for (final mode in modes) mode.route: mode.labelKey},
+          modeExamples: {
+            for (final mode in modes)
+              mode.route: ?widget.nativeModeSetupExamples[mode.route],
+          },
           extras: [
             for (final mode in modes)
               if (!cards.containsKey(mode.route))
@@ -1052,7 +1065,7 @@ class _HubScreenState extends State<HubScreen> {
       if (c.desc.isNotEmpty) c.desc,
     ].join(' · ');
     final modes = _modeNames(c);
-    if (modes.length < 2) {
+    if (modes.length < 2 || widget.nativeModeSetupLevels.containsKey(c.route)) {
       // ⚠️ ДВЕ СТРОКИ, А НЕ СКОЛЬКО ВЫЙДЕТ. На снимке описания растягивали карточку на четыре
       // строки, и в экран помещалось три с половиной карточки из восьми — то есть развилка
       // перестала показывать выбор.
@@ -1303,7 +1316,8 @@ class _HubScreenState extends State<HubScreen> {
             setupOnPlayRoutes: family?.setupOnPlayRoutes ?? const {},
             showSetupShortcut: family?.showSetupShortcut ?? false,
             setupState: widget.state,
-            setupLevelLimits: family?.setupLevelLimits ?? const {},
+            setupLevelLimits:
+                family?.setupLevelLimits ?? widget.nativeModeSetupLevels,
             quickParams: !(widget.modeHomes ||
                     group.any((mode) => _nativeModeRoutes.contains(mode.route)))
                 ? null

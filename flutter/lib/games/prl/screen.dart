@@ -31,6 +31,7 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'trail_replay.dart';
@@ -61,7 +62,10 @@ class PrlScreen extends StatefulWidget {
 }
 
 class _PrlScreenState extends State<PrlScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const InlineAnswerFeedbackAdapter(keepInputHold: true),
+  );
   late LevelLadder _ladder;
   PrlGame? _game;
   PrlPhase _phase = PrlPhase.ready;
@@ -145,6 +149,7 @@ class _PrlScreenState extends State<PrlScreen> {
     if (!_feedbackFlow.accepts) return;
     final g = _game!;
     if (g.choose(c) == null) return;
+    if (g.params.feedbackDelayMs > 0) _answerFeedback.acceptedInput();
     setState(() {});
     _feedbackFlow.waitForPayout(g.params.feedbackDelayMs);
   }
@@ -153,7 +158,10 @@ class _PrlScreenState extends State<PrlScreen> {
     final g = _game!;
     setState(g.revealPending);
     final right = g.pending?.rewarded == true;
-    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    unawaited(_answerFeedback.show(
+      'answer', right ? 'answer' : null,
+      right: right, haptic: !right || g.params.feedbackDelayMs == 0,
+    ));
   }
 
   void _closeTrial() {
@@ -235,7 +243,8 @@ class _PrlScreenState extends State<PrlScreen> {
   /// здесь нет: выигрывает стратегия. Подписать карточке «верно: так» значило бы
   /// соврать — человек сделает так и проиграет на следующем шаге.
   List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachPrlNoise')),
+        DemoTrial(text: '', rule: L.t('teachPrlNoise'),
+          art: const SizedBox(width: 260, child: PrlChoices())),
       ];
 
   @override
@@ -251,6 +260,7 @@ class _PrlScreenState extends State<PrlScreen> {
       _start();
     }
     final shell = GameShell(
+      attentionPlayfield: _phase == PrlPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('prl'),
@@ -274,12 +284,19 @@ class _PrlScreenState extends State<PrlScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/prl', state: widget.state,
           ladder: _classic ? null : _ladder,
-          preview: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${L.t('hud_bank')}: ${g.bank}',
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            const _Choices(),
-          ]),
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 185,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${L.t('hud_bank')}: ${g.bank}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const PrlChoices(),
+              ]),
+            ),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -295,7 +312,7 @@ class _PrlScreenState extends State<PrlScreen> {
         onDiff: _pickDiff,
       ),
         ),
-      toolbar: _phase == PrlPhase.playing ? _Choices(onPick: _choose) : null,
+      toolbar: _phase == PrlPhase.playing ? PrlChoices(onPick: _choose) : null,
     );
     return _feedbackFlow.withDepartureSave(shell);
   }
@@ -453,11 +470,11 @@ class _Field extends StatelessWidget {
                 SizedBox(
                   height: 72,
                   child: revealed
-                      ? Icon(
-                          t.rewarded ? Icons.add_circle : Icons.remove_circle,
+                      ? Text(
+                          t.rewarded ? '+${t.bankDelta}' : '${t.bankDelta}',
                           key: Key(t.rewarded ? 'prl-reward' : 'prl-punish'),
-                          size: 56,
-                          color: t.rewarded ? const Color(0xFF22C55E) : const Color(0xFFEF4444),
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w900),
                         )
                       : const SizedBox.shrink(key: Key('prl-waiting')),
                 ),
@@ -474,8 +491,8 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _Choices extends StatelessWidget {
-  const _Choices({this.onPick});
+class PrlChoices extends StatelessWidget {
+  const PrlChoices({super.key, this.onPick});
   final void Function(Choice)? onPick;
 
   /// Цвета карточек постоянны и к правилу отношения не имеют: «хорошая»
@@ -487,34 +504,19 @@ class _Choices extends StatelessWidget {
     final pick = onPick;
     Widget card(Choice c) {
       final button = SizedBox(
-        height: 56,
+        height: attentionActionHeightOf(context),
         child: FilledButton(
           key: Key('${pick == null ? 'setup-' : ''}prl-choice-${c.name}'),
           onPressed: pick == null ? null : () => pick(c),
-          style: FilledButton.styleFrom(
-            backgroundColor: _colors[c],
-            disabledBackgroundColor: _colors[c],
-            padding: EdgeInsets.zero,
+          style: attentionControlStyle(context, signal: _colors[c]).copyWith(
+            backgroundColor: WidgetStatePropertyAll(_colors[c]),
           ),
-          child: const SizedBox.shrink(),
+          child: Semantics(label: c.name.toUpperCase(), child: const SizedBox.expand()),
         ),
       );
       return pick == null ? button : TapLatency(where: 'Flutter/PRL', child: button);
     }
 
-    return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Row(
-          children: [
-            for (final c in Choice.values)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: card(c),
-                ),
-              ),
-          ],
-        ),
-      );
+    return AttentionActionRow(children: [for (final c in Choice.values) card(c)]);
   }
 }

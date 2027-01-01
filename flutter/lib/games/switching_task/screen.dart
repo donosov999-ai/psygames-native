@@ -31,6 +31,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/attention_controls.dart';
 import 'model.dart';
 import 'trail_replay.dart';
 
@@ -312,6 +313,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     final meta = g.trial == null ? null : taskMeta(_mode, g.trial!.taskIdx);
     final home = showPersonalGameHome(_phase == SwitchPhase.ready);
     final shell = GameShell(
+      attentionPlayfield: _phase == SwitchPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Пока показан итог, на экране ещё сыгранный уровень. Правило нового
@@ -343,21 +345,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/switching-task', state: widget.state, ladder: _ladder,
-          preview: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _CueBadge(meta: taskMeta(_mode, 0), isSwitch: false, preview: true),
-                const SizedBox(height: 8),
-                _SwitchStimulus(
-                  stimulusKey: const Key('switching-setup-stimulus'),
-                  text: genStim(_mode, () => .31).full,
-                  border: Theme.of(context).dividerColor,
-                ),
-              ],
-            ),
-          ),
+          preview: SwitchingSetupExample(mode: _mode),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -558,6 +546,29 @@ class _Field extends StatelessWidget {
   }
 }
 
+class SwitchingSetupExample extends StatelessWidget {
+  const SwitchingSetupExample({super.key, this.mode = StimMode.mix});
+
+  final StimMode mode;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _CueBadge(meta: taskMeta(mode, 0), isSwitch: false, preview: true),
+        const SizedBox(height: 8),
+        _SwitchStimulus(
+          stimulusKey: const Key('switching-setup-stimulus'),
+          text: genStim(mode, () => .31).full,
+          border: Theme.of(context).dividerColor,
+        ),
+      ],
+    ),
+  );
+}
+
 class _SwitchStimulus extends StatelessWidget {
   const _SwitchStimulus({required this.text, required this.border, this.stimulusKey});
 
@@ -672,12 +683,12 @@ class _Btn extends StatelessWidget {
   Widget build(BuildContext context) => TapLatency(
         where: 'Flutter/SwitchingTask',
         child: SizedBox(
-          height: 56,
+          height: attentionActionHeightOf(context),
           child: FilledButton(
             key: Key('switching-answer-$slot'),
             onPressed: onTap,
-            style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-            child: FittedBox(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+            style: attentionControlStyle(context),
+            child: FittedBox(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
           ),
         ),
       );

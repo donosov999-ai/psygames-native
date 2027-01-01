@@ -8,6 +8,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/attention_haptic_probe.dart';
+
 /// ПАРТИЯ В PRL ИГРАЕТСЯ НАЖАТИЯМИ.
 ///
 /// 🔴 Проба НЕ знает, какая карточка «хорошая», — как и человек. Она играет по
@@ -99,14 +101,20 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
 
+    final pulses = recordAttentionHaptics();
     await tester.tap(find.byKey(const Key('prl-choice-a')));
     await tester.pump();
     await tester.pump(Duration(milliseconds: delay - 100));
     expect(find.byKey(const Key('prl-waiting')), findsOneWidget, reason: 'исход показан раньше срока');
     expect(liveBank(), 0, reason: 'счёт двинулся до обратной связи');
+    expect(pulses, ['HapticFeedbackType.selectionClick']);
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byKey(const Key('prl-waiting')), findsNothing, reason: 'исход не пришёл в срок');
     expect(liveBank(), isNot(0), reason: 'счёт не двинулся вместе с исходом');
+    expect(pulses, [
+      'HapticFeedbackType.selectionClick',
+      if (!rewardShown()) 'HapticFeedbackType.heavyImpact',
+    ]);
   });
 
   testWidgets('🔴 замок: нажатия во время задержки не берут новых проб', (tester) async {

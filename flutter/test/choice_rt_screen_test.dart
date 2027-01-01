@@ -14,6 +14,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/boss_probe.dart';
 import 'support/slow_write_state.dart';
 
+class _LastDirection implements Random {
+  @override
+  double nextDouble() => .9;
+  @override
+  int nextInt(int max) => max - 1;
+  @override
+  bool nextBool() => true;
+}
+
 /// ПАРТИЯ В «ВЫБОР-РЕАКЦИЮ» ИГРАЕТСЯ НАЖАТИЯМИ ПО КРЕСТОВИНЕ.
 ///
 /// 🔴 Главное свойство экрана, которое проба обязана стеречь: крестовина держит
@@ -157,6 +166,45 @@ void main() {
     expect(neutralShown() || ChoiceDirection.values.any((d) => shown(d.name)), isTrue,
         reason: '«Дальше» обязано сразу начать партию, а не вернуть на экран «Начать»');
     expect(state.get('${SharedState.prefix}choice_rt_level___shared__'), '2', reason: 'начать уровень — не ещё одна победа');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('верхняя стрелка доступна на узком поле и не двигает нижние', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(312, 680);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: ChoiceRtScreen(state: state, rnd: _LastDirection()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+    const bottom = Key('choicert-answer-left');
+    const up = Key('choicert-answer-up');
+    const field = Key('attention-playfield-surface');
+    final lowerRect = tester.getRect(find.byKey(bottom));
+    final fieldRect = tester.getRect(find.byKey(field));
+    var pressedUp = false;
+    for (var i = 0; i < 12; i++) {
+      await waitStimulus(tester);
+      expect(tester.getRect(find.byKey(bottom)), lowerRect);
+      expect(tester.getRect(find.byKey(field)), fieldRect);
+      if (shown('up')) {
+        expect(fieldRect.contains(tester.getCenter(find.byKey(up))), isTrue);
+        await tester.tap(find.byKey(up).hitTestable());
+        await tester.pump();
+        expect(find.byKey(const Key('choicert-hit')), findsOneWidget);
+        pressedUp = true;
+        break;
+      }
+      final direction = ChoiceDirection.values.where((d) => shown(d.name)).firstOrNull;
+      if (direction != null) {
+        await tester.tap(find.byKey(Key('choicert-answer-${direction.name}')));
+        await tester.pump();
+      }
+      await waitTrialEnd(tester);
+    }
+    expect(pressedUp, isTrue, reason: 'the seeded game reaches the third direction');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

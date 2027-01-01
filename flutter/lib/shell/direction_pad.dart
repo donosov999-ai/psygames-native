@@ -57,6 +57,7 @@ class DirectionPad extends StatelessWidget {
     this.rowGap = 2,
     this.emptyKey,
     this.latencyTag,
+    this.buttonStyle,
   });
 
   final Map<PadDirection, DirectionPadAction> slots;
@@ -65,6 +66,7 @@ class DirectionPad extends StatelessWidget {
   final double rowGap;
   final Key? emptyKey;
   final String? latencyTag;
+  final ButtonStyle? buttonStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +94,7 @@ class DirectionPad extends StatelessWidget {
         message: action.label ?? direction!.label,
         child: FilledButton(
           key: action.key,
-          style: FilledButton.styleFrom(
+          style: buttonStyle ?? FilledButton.styleFrom(
             backgroundColor: fill,
             foregroundColor: ink,
             side: BorderSide(color: outline, width: 1.3),

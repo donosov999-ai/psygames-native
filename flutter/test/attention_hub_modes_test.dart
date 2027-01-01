@@ -150,7 +150,17 @@ void main() {
             }
             await _tap(tester, _card(primary));
             expect(find.byType(HubModePicker), findsOneWidget);
+            expect(find.byKey(const Key('hub-mode-preview')), findsOneWidget);
+            expect(
+              find.byKey(ValueKey('attention-family-example-$primary')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(ValueKey('hub-family-trail-$primary')),
+              findsOneWidget,
+            );
             for (final sibling in suite.modes) {
+              await tester.ensureVisible(_mode(sibling.route));
               expect(_mode(sibling.route), findsOneWidget);
               expect(_gear(sibling.route), findsOneWidget);
             }
@@ -229,12 +239,50 @@ void main() {
       final resumed = openHub(nav, resume: chosen.resumeMode);
       await _hubReady(tester, _mode(route));
       expect(tester.widget<ListTile>(_mode(route)).selected, isTrue);
-      await _tap(tester, find.byKey(const Key('hub-mode-back')));
+      await _tap(tester, find.byTooltip(L.t('back')));
       expect(find.byType(HubModePicker), findsNothing);
       expect(_card('/games/prl'), findsOneWidget);
       nav.pop();
       await tester.pumpAndSettle();
       expect(await resumed, isNull);
+    },
+  );
+
+  testWidgets(
+    'mode map reads individual progress and replays without writing it',
+    (tester) async {
+      final nav = await host(tester);
+      final closed = openHub(nav);
+      const prl = '/games/prl', bart = '/games/bart';
+      await _hubReady(tester, _card(prl));
+      await _tap(tester, _card(prl));
+      Finder trail(String route) =>
+          find.byKey(ValueKey('hub-family-trail-$route'));
+      expect(tester.widget<LevelSetupTrail>(trail(prl)).current, 4);
+      await _tap(tester, _mode(bart));
+      expect(trail(prl), findsNothing);
+      final setup = tester.widget<LevelSetupTrail>(trail(bart));
+      expect(setup.current, 5);
+      expect(setup.stars, {1: 3});
+      final before = state.snapshot();
+      final node = find.descendant(of: trail(bart), matching: find.text('2'));
+      await tester.ensureVisible(trail(bart));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        node,
+        -100,
+        scrollable: find.descendant(
+          of: trail(bart),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await _tap(tester, node);
+      expect(tester.widget<LevelSetupTrail>(trail(bart)).current, 2);
+      await _tap(tester, find.byKey(const Key('hub-mode-play')));
+      final tap = (await closed)!;
+      expect(tap.route, bart);
+      expect(tap.launchParams, {'auto': '1', 'menuReplayLevel': '2'});
+      expect(state.snapshot(), before);
     },
   );
 }

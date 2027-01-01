@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'answer_feedback.dart';
 import 'arcade_announcer.dart';
+import 'attention_presentation.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'aurora_scope.dart';
@@ -107,6 +108,7 @@ class GameShell extends StatelessWidget {
     this.fieldOnlyPauseBottom = false,
     this.auroraTransparentField = false,
     this.fieldBackground,
+    this.attentionPlayfield = false,
     this.auroraJewelPause = true,
     this.practice,
   });
@@ -121,6 +123,7 @@ class GameShell extends StatelessWidget {
   final bool intermission;
   /// A game may supply continuous artwork under the existing shared chrome.
   final Decoration? fieldBackground;
+  final bool attentionPlayfield;
   final bool suppressAnswerCue;
   final bool allowPause;
 
@@ -272,9 +275,31 @@ class GameShell extends StatelessWidget {
         if (hud.isNotEmpty) 'hud': {for (final h in hud) h.label: h.value},
       };
 
+  bool get _stableAttention => attentionPlayfield && !GamePreset.isWarmup;
+
+  Widget _gameBody(Widget field) => _stableAttention
+      ? AttentionRoundBody(
+          field: KeyedSubtree(key: const Key('game-field'), child: field),
+          toolbar: toolbar == null ? null : _GameToolbarSlot(child: toolbar!),
+        )
+      : field;
+
+  Widget _progressSlot(BuildContext context) {
+    final progress = _headerProgress(context);
+    return _stableAttention
+        ? SizedBox(height: GameProgressRail.height, child: progress)
+        : progress;
+  }
+
   /// Поле игры; при плашках набора — под ними, с остатком высоты.
   Widget _fieldArea() {
-    Widget game() => LayoutBuilder(builder: (context, c) => field(context, c.maxHeight));
+    Widget game() => LayoutBuilder(builder: (context, c) {
+      final board = field(context, c.maxHeight);
+      if (!_stableAttention) {
+        return board;
+      }
+      return AttentionPlayfield(child: board);
+    });
     final plates = suiteSwitch;
     final ladder = setupLadder;
     final trail = ladder != null &&
@@ -449,18 +474,18 @@ class GameShell extends StatelessWidget {
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),
             if (!immersive) _practiceHud(),
-            _headerProgress(context),
+            _progressSlot(context),
             Expanded(
               // Ключ нужен пробам: по нему меряется, вписалась ли доска в поле.
               // Без него проверить это снаружи нечем — `Wrap` и `Stack` о
               // переполнении молчат и просто рисуют поверх нижних полос.
-              key: const Key('game-field'),
+              key: _stableAttention ? null : const Key('game-field'),
               // 🔴 Высота поля отдаётся игре числом. Игра НЕ считает доску от окна:
               // окно не знает про шапку, счётчики, ряд значков и липкий низ.
-              child: _fieldArea(),
+              child: _gameBody(_fieldArea()),
             ),
             ?auxRow,
-            if (toolbar != null)
+            if (!_stableAttention && toolbar != null)
               Container(
                 width: double.infinity,
                 color: fieldBackground == null ? scheme.surface : Colors.transparent,
@@ -700,7 +725,11 @@ class GameShell extends StatelessWidget {
       ];
       return items.isEmpty && hudTrailing == null
           ? const SizedBox.shrink()
-          : GameHud(items: items, trailing: fieldOnly ? null : hudTrailing);
+          : GameHud(
+              items: items,
+              trailing: fieldOnly ? null : hudTrailing,
+              stableHeight: _stableAttention && !fieldOnly,
+            );
     },
   );
 
@@ -804,16 +833,21 @@ class GameShell extends StatelessWidget {
     final column = Column(children: [
       if (!immersive) chrome(header),
       if (!immersive && (hud.isNotEmpty || hudTrailing != null))
-        chrome(GameHud(items: _effectiveHud, aurora: true, trailing: hudTrailing)),
-      chrome(_headerProgress(context)),
+        chrome(GameHud(
+          items: _effectiveHud,
+          aurora: true,
+          trailing: hudTrailing,
+          stableHeight: _stableAttention,
+        )),
+      chrome(_progressSlot(context)),
       Expanded(
-        key: const Key('game-field'),
+        key: _stableAttention ? null : const Key('game-field'),
         child: Material(
           color: transparent ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
-          child: _fieldArea(),
+          child: _gameBody(_fieldArea()),
         ),
       ),
-      if (toolbar != null)
+      if (!_stableAttention && toolbar != null)
         Container(
             width: double.infinity,
             color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
@@ -827,6 +861,7 @@ class GameShell extends StatelessWidget {
         favorite: _favoriteAction(),
         jewelPause: auroraJewelPause,
         start: startAction,
+        stableActionGeometry: _stableAttention,
       )),
     ]);
     // Полный экран без своей паузы внизу: пауза плавает над полем — иначе из игры не выйти.
@@ -2035,7 +2070,7 @@ class _AuroraHelpMenu extends StatelessWidget {
 /// «Пауза» занимает фиксированный левый слот; кнопки игры делят место справа.
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.favorite, this.jewelPause = false, this.start, this.showPause = true, this.controlsOnly = false});
+  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.favorite, this.jewelPause = false, this.start, this.showPause = true, this.controlsOnly = false, this.stableActionGeometry = false});
   final VoidCallback onPause;
   final VoidCallback? onSkip;
   final Widget? aux;
@@ -2044,6 +2079,7 @@ class _AuroraGameBar extends StatelessWidget {
   final GameStartAction? start;
   final bool showPause;
   final bool controlsOnly;
+  final bool stableActionGeometry;
 
   @override
   Widget build(BuildContext context) {
@@ -2052,7 +2088,7 @@ class _AuroraGameBar extends StatelessWidget {
     final m = ChromeMetrics.of(context);
     // Theme/locale font metrics must not shift the common hit targets,
     // including when a single breathing step temporarily switches theme.
-    final captionHeight = onSkip == null ? null
+    final captionHeight = onSkip == null && !stableActionGeometry ? null
         : MediaQuery.textScalerOf(context).scale(m.barLabel) * 1.4;
     final pause = Semantics(
       button: true,

@@ -255,6 +255,7 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == GoNoGoPhase.ready);
     return _timer.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == GoNoGoPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря (L.t), а не зашиты: экран обязан говорить на всех

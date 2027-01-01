@@ -6,6 +6,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/attention_haptic_probe.dart';
+
 /// ПАРТИЯ В IGT ИГРАЕТСЯ НАЖАТИЯМИ.
 ///
 /// 🔴 Партия здесь ДЕТЕРМИНИРОВАНА: расписание потерь предзадано, случайности
@@ -69,6 +71,7 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
 
+    final pulses = recordAttentionHaptics();
     await tester.tap(find.byKey(const Key('iowa-deck-b')));
     await tester.pump();
     // ⚠️ Всю задержку банк стоит на месте: прыгнувшее число выдавало бы исход
@@ -76,9 +79,11 @@ void main() {
     await tester.pump(Duration(milliseconds: delay - 100));
     expect(find.byKey(const Key('iowa-waiting')), findsOneWidget, reason: 'исход показан раньше срока');
     expect(liveBank(), 2000, reason: 'банк двинулся до обратной связи');
+    expect(pulses, ['HapticFeedbackType.selectionClick']);
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byKey(const Key('iowa-feedback')), findsOneWidget, reason: 'исход не пришёл в срок');
     expect(liveBank(), 2100, reason: 'банк не двинулся вместе с исходом');
+    expect(pulses, ['HapticFeedbackType.selectionClick'], reason: 'нет второго лёгкого щелчка');
   });
 
   testWidgets('🔴 замок: нажатия во время задержки не берут новых карт', (tester) async {

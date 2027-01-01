@@ -15,6 +15,8 @@ import 'victory_style.dart';
 /// Раздел добавляет сюда маршрут ТЕМ ЖЕ PR, где поле переведено на общие
 /// цвета и сверено с листом референса (`flutter/DESIGN_SYSTEM.md`).
 const Set<String> auroraReadyRoutes = {
+  // Only the catalogue; each reaction task keeps its own stimulus theme.
+  '/games/attention-conflict',
   // Word Sort: neutral paper/wicker objects; theme roles for selection and shared chrome.
   '/games/semantic-sort',
   '/games/card-solitaire?mode=freecell',

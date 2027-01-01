@@ -84,11 +84,19 @@ const spokenAnswerFeedback = StandardAnswerFeedbackAdapter(sound: false);
 /// restoring the stimulus. Deliver sound and haptics, but don't draw a second
 /// central or HUD badge on top of that slot.
 class InlineAnswerFeedbackAdapter implements AnswerFeedbackAdapter {
-  const InlineAnswerFeedbackAdapter();
+  const InlineAnswerFeedbackAdapter({this.keepInputHold = false});
+
+  /// Keep the existing hold when replacing standard feedback with an inline
+  /// amount or outcome in a game that used the standard answer hold before.
+  final bool keepInputHold;
 
   @override
-  AnswerFeedbackDelivery adapt(AnswerMarkState signal) =>
-      const AnswerFeedbackDelivery(haptic: true, sound: true);
+  AnswerFeedbackDelivery adapt(AnswerMarkState signal) => AnswerFeedbackDelivery(
+    haptic: true,
+    sound: true,
+    hold: keepInputHold ? AnswerFeedback.hold : Duration.zero,
+    blockInput: keepInputHold,
+  );
 }
 
 /// The single cue in a reaction game's timed feedback slot.
@@ -174,8 +182,14 @@ class AnswerFeedback {
 
   /// Отклик на ответ: подсветка, вибрация, звук; вернётся через [hold], когда подсветка снята.
   /// `right` — для игр, где «верно» не сводится к равенству (несколько верных вариантов).
-  Future<void> show(Object? picked, Object? correct, {bool? right}) =>
-      _present(picked, correct, right: right);
+  Future<void> show(Object? picked, Object? correct, {bool? right, bool haptic = true}) =>
+      _present(picked, correct, right: right, haptic: haptic);
+
+  /// A delayed outcome can acknowledge the accepted input without revealing
+  /// whether it was right. On reveal, suppress the second light click.
+  void acceptedInput() {
+    if (!_disposed) unawaited(_haptics.hit());
+  }
 
   /// Finish cue for an earned result, separate from the sound of the last move.
   void victory({bool sound = true, bool haptics = true}) {
@@ -191,7 +205,7 @@ class AnswerFeedback {
       _present(picked, correct, right: right, remaining: remaining);
 
   Future<void> _present(Object? picked, Object? correct,
-      {bool? right, Duration? remaining}) async {
+      {bool? right, Duration? remaining, bool haptic = true}) async {
     if (_disposed) return;
     _cancelWait();
     final ok = right ?? picked == correct;
@@ -215,7 +229,7 @@ class AnswerFeedback {
     } else if (identical(current.value, this)) {
       current.value = null;
     }
-    if (remaining == null && delivery.haptic) {
+    if (remaining == null && delivery.haptic && haptic) {
       unawaited(ok ? _haptics.hit() : _haptics.miss());
     }
     if (remaining == null && delivery.sound) {

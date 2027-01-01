@@ -110,6 +110,7 @@ class PrlTrial {
   /// Пришла ли награда. ⚠️ НЕ то же самое, что «выбор верный»: исход
   /// вероятностный, и верный выбор иногда наказывается.
   final bool rewarded;
+  int get bankDelta => rewarded ? 10 : -5;
 
   final bool isError;
 
@@ -306,7 +307,7 @@ class PrlGame {
   void revealPending() {
     final t = pending;
     if (t == null || revealed) return;
-    bank += t.rewarded ? 10 : -5;
+    bank += t.bankDelta;
     revealed = true;
   }
 

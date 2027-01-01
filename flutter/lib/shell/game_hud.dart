@@ -79,11 +79,13 @@ class GameHud extends StatefulWidget {
     required this.items,
     this.trailing,
     this.aurora = false,
+    this.stableHeight = false,
   });
 
   final List<HudItem> items;
   final Widget? trailing;
   final bool aurora;
+  final bool stableHeight;
 
   @override
   State<GameHud> createState() => _GameHudState();
@@ -366,7 +368,9 @@ class _GameHudState extends State<GameHud> {
                   ? 'game-hud-compact'
                   : 'game-hud-standard',
             ),
-            height: hidden.isEmpty ? height : math.max(height, moreTarget),
+            height: hidden.isEmpty && !widget.stableHeight
+                ? height
+                : math.max(height, moreTarget),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

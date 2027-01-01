@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'answer_controls.dart';
+import 'attention_controls.dart';
+import 'attention_presentation.dart';
 import 'game_shell.dart';
 import 'l10n.dart';
 import 'tap_latency.dart';
@@ -15,6 +17,10 @@ class ReactionAnswerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final frame = GameShell.auroraFrameOf(context);
+    if (AttentionRoundBody.contains(context)) {
+      final row = AttentionActionRow(physicalOrder: true, children: children);
+      return frame == null ? row : Theme(data: frame, child: row);
+    }
     final row = Directionality(
       textDirection: TextDirection.ltr,
       child: Padding(
@@ -41,6 +47,7 @@ class ReactionAnswerButton extends StatelessWidget {
     required this.controlKey,
     required this.onPressed,
     required this.latencySource,
+    this.attentionStyle = false,
   }) : left = null;
 
   const ReactionAnswerButton.arrow({
@@ -49,16 +56,32 @@ class ReactionAnswerButton extends StatelessWidget {
     required this.onPressed,
     required this.latencySource,
     required bool this.left,
+    this.attentionStyle = false,
   });
 
   final Key controlKey;
   final VoidCallback onPressed;
   final String latencySource;
   final bool? left;
+  final bool attentionStyle;
 
   @override
   Widget build(BuildContext context) {
     final direction = left;
+    if (attentionStyle) {
+      return AttentionAction(
+        buttonKey: controlKey,
+        onPressed: onPressed,
+        latency: latencySource,
+        label: direction == null ? L.t('cptTapBtn') : null,
+        icon: direction == null
+            ? Icons.adjust
+            : (direction ? Icons.arrow_back : Icons.arrow_forward),
+        semanticLabel: direction == null
+            ? null
+            : (direction ? L.t('a11yLeft') : L.t('a11yRight')),
+      );
+    }
     return TapLatency(
       where: latencySource,
       child: SizedBox(

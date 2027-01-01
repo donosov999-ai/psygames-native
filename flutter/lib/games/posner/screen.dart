@@ -261,6 +261,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == PosnerPhase.ready);
     return _timer.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == PosnerPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
@@ -490,7 +491,10 @@ class _Field extends StatelessWidget {
                 targetShown: game.targetShown,
               ),
               const SizedBox(height: 12),
-              Text(L.t('posnerHint'), textAlign: TextAlign.center),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(L.t('posnerHint'), textAlign: TextAlign.center),
+              ),
               const SizedBox(height: 12),
               SizedBox(
                 height: 28,
@@ -520,6 +524,7 @@ class _Answers extends StatelessWidget {
   Widget build(BuildContext context) => ReactionAnswerBar(children: [
     for (final side in PosnerSide.values)
       ReactionAnswerButton.arrow(
+        attentionStyle: true,
           controlKey: Key('posner-answer-${side.name}'),
           onPressed: () => onPick(side),
           latencySource: 'Flutter/Posner',

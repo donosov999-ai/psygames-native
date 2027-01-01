@@ -18,6 +18,8 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -54,7 +56,10 @@ class IowaScreen extends StatefulWidget {
 }
 
 class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const InlineAnswerFeedbackAdapter(keepInputHold: true),
+  );
   late LevelLadder _runs;
   IowaGame? _game;
   IowaPhase _phase = IowaPhase.ready;
@@ -176,6 +181,7 @@ class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
     if (_phase != IowaPhase.playing || _leaving || _finishing || isGameHeld()) return;
     final g = _game!;
     if (g.pick(d) == null) return;
+    if (g.params.feedbackDelayMs > 0) _answerFeedback.acceptedInput();
     setState(() {});
     _arm(g.params.feedbackDelayMs, _reveal);
   }
@@ -184,7 +190,10 @@ class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
     final g = _game!;
     setState(g.revealPending);
     final right = (g.pending?.net ?? 0) >= 0;
-    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    unawaited(_answerFeedback.show(
+      'answer', right ? 'answer' : null,
+      right: right, haptic: !right || g.params.feedbackDelayMs == 0,
+    ));
     _arm(iowaFeedbackMs, _closeFeedback);
   }
 
@@ -215,8 +224,10 @@ class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
   /// здесь нет: выигрывает стратегия. Подписать карточке «верно: так» значило бы
   /// соврать — человек сделает так и проиграет на следующем шаге.
   List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachIowaTotal')),
-        DemoTrial(text: '', rule: L.t('teachIowaSwitch')),
+        DemoTrial(text: '', rule: L.t('teachIowaTotal'),
+          art: const SizedBox(width: 312, child: IowaDecks())),
+        DemoTrial(text: '', rule: L.t('teachIowaSwitch'),
+          art: const SizedBox(width: 312, child: IowaDecks())),
       ];
 
   @override
@@ -225,6 +236,7 @@ class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == IowaPhase.ready);
     final shell = GameShell(
+      attentionPlayfield: _phase == IowaPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('iowa'),
@@ -247,7 +259,7 @@ class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
             Text('${L.t('hud_bank')}: ${g.bank}',
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            const _Decks(),
+            const IowaDecks(),
           ]),
           onPick: (level) => setState(() {
             _runs.selectForSetup(level);
@@ -257,9 +269,9 @@ class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
         height: h,
         onStart: _start,
         onAgain: () => setState(_reset),
+        onPick: _pick,
       ),
         ),
-      toolbar: _phase == IowaPhase.playing ? _Decks(onPick: _pick) : null,
     );
     return _trail == null ? shell : PopScope<void>(
       onPopInvokedWithResult: (popped, _) {
@@ -278,6 +290,7 @@ class _Field extends StatelessWidget {
     required this.height,
     required this.onStart,
     required this.onAgain,
+    required this.onPick,
   });
 
   final IowaGame game;
@@ -288,6 +301,7 @@ class _Field extends StatelessWidget {
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
+  final ValueChanged<Deck> onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -345,34 +359,37 @@ class _Field extends StatelessWidget {
         return SizedBox(
           height: height,
           child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${L.t('hud_bank')}: ${game.bank}',
-                    key: const Key('iowa-live-bank'),
-                    style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 24),
-                // Пока задержка идёт, коробка исхода ПУСТА — и это не «экран
-                // завис»: в этом и состоит ось сложности.
-                SizedBox(
-                  height: 72,
-                  child: revealed
-                      ? Column(
-                          key: const Key('iowa-feedback'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('+${p.win}',
-                                key: const Key('iowa-win'),
-                                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF22C55E))),
-                            if (p.loss != 0)
-                              Text('${p.loss}',
-                                  key: const Key('iowa-loss'),
-                                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
-                          ],
-                        )
-                      : const SizedBox.shrink(key: Key('iowa-waiting')),
-                ),
-              ],
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${L.t('hud_bank')}: ${game.bank}',
+                      key: const Key('iowa-live-bank'),
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 14),
+                  IowaDecks(onPick: onPick),
+                  // Место исхода остаётся пустым, пока идёт задержка.
+                  SizedBox(
+                    height: 72,
+                    child: revealed
+                        ? Column(
+                            key: const Key('iowa-feedback'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('+${p.win}',
+                                  key: const Key('iowa-win'),
+                                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF22C55E))),
+                              if (p.loss != 0)
+                                Text('${p.loss}',
+                                    key: const Key('iowa-loss'),
+                                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                            ],
+                          )
+                        : const SizedBox.shrink(key: Key('iowa-waiting')),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -380,8 +397,8 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _Decks extends StatelessWidget {
-  const _Decks({this.onPick});
+class IowaDecks extends StatelessWidget {
+  const IowaDecks({super.key, this.onPick});
   final void Function(Deck)? onPick;
 
   /// ⚠️ Буквы колод — НЕ текст интерфейса и переводу не подлежат: это имена
@@ -391,21 +408,81 @@ class _Decks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pick = onPick;
-    final colors = Theme.of(context).colorScheme;
+    final colors = attentionControlColors(context);
+    final tone = attentionControlTone(context);
     Widget deck(Deck d) {
       final button = SizedBox(
-        height: 56,
+        height: pick == null ? 68 : 94,
         child: FilledButton(
           key: Key('${pick == null ? 'setup-' : ''}iowa-deck-${d.name}'),
           // In a round the model handles the lock, not the button.
           onPressed: pick == null ? null : () => pick(d),
           style: FilledButton.styleFrom(
             padding: EdgeInsets.zero,
-            disabledBackgroundColor: colors.primary,
-            disabledForegroundColor: colors.onPrimary,
+            backgroundColor: Colors.transparent,
+            foregroundColor: tone.ink,
+            disabledBackgroundColor: Colors.transparent,
+            disabledForegroundColor: tone.ink,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
-          child: Text(_labels[d]!,
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
+          child: Stack(
+            alignment: Alignment.center,
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                left: 5,
+                top: 6,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    color: Color.lerp(colors.cellAlt, colors.selected, .29),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                right: 4,
+                bottom: 6,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    color: tone.face,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      fit: StackFit.expand,
+                      children: [
+                        const AttentionIllustration(asset: 'deck-backs'),
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: tone.face,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(_labels[d]!, style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 17,
+                                  )),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
       return pick == null ? button : TapLatency(where: 'Flutter/Iowa', child: button);
