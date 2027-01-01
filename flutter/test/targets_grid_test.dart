@@ -120,4 +120,22 @@ void main() {
     expect(resumed.over, isTrue);
     expect(resumed.level, 16, reason: 'тропа не продолжает личную лестницу');
   });
+
+  test('после верного ответа обводится ровно верная пара, у ложной — ничего', () {
+    for (final mode in TargetsMode.values) {
+      final game = TargetsGame(startLevel: 30, mode: mode, rnd: Random(4));
+      var targets = 0;
+      for (var i = 0; i < roundsPerLevel; i++) {
+        final previousColor = game.current?.circle, previousSymbol = game.current?.circleSymbol;
+        expect(game.nextRound(), isTrue);
+        final r = game.current!;
+        final marked = r.matchingPositions(mode, previousColor: previousColor, previousSymbol: previousSymbol);
+        expect(marked.isNotEmpty, r.isTarget, reason: '$mode, ход $i');
+        if (r.isTarget) targets++;
+        r.isTarget ? game.tap() : game.timeout();
+        game.advance();
+      }
+      expect(targets, greaterThan(0));
+    }
+  });
 }

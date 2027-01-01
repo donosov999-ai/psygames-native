@@ -6144,5 +6144,6 @@ const t: Record<string, string> = {
   "yes": "是",
   "zoomFit": "整個棋盤",
   "zoomIn": "放大",
+  "goNoGoHint": "綠色就點，紅色忍住！",
 };
 export default t;

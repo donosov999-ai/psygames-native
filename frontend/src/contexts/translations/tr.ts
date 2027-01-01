@@ -6284,5 +6284,6 @@ const t: Record<string, string> = {
   "wcstIntroDesc": "Altta: bir kart. Üstte: 4 örnek kart. GİZLİ bir kurala göre diz: renk, biçim ya da sayı. Kural yalnızca ✓/✗ geri bildiriminden öğrenilir. Bir dizi doğru cevaptan sonra kural sessizce değişir. ⚠️ Değişimden sonraki ilk seçim bilinemez — buradaki hata NORMALDİR: yeni kuralı tam da böyle bulursun. Klasik Wisconsin Kart Eşleme testi.",
   "wordPairsIntroDesc": "Kelimeler arasındaki bağları ezberle, sonra çiftleri yeniden kur. Çağrışım belleğini, yani bilgileri birbirine bağlama yeteneğini çalıştırır.",
   "wordsGroupIntroDesc": "Tanımaktan hatırlamaya altı kelime alıştırması. Bir kelimeyi listede görmek kolaydır: cevap önündedir. Onu yardımsız hatırlamak başka bir iştir — akıcı konuşmayı taşıyan da odur.\n\nBölümde zorluk sırasıyla dizilirler: aralıklı tekrar, anlama göre ayırma, cümlede eksik kelime, kelime mi değil mi kararı, anagramlar ve sonunda akıcılık — bir dakikada bir harfle bulabildiğin kadar çok kelime.",
+  "goNoGoHint": "Yeşile dokun. Kırmızıda bekle!",
 };
 export default t;

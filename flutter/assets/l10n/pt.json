@@ -1545,6 +1545,7 @@
 "goHome":"Ir para o Início",
 "goNoGo":"Go / No-Go: Inibição",
 "goNoGoDesc":"Toque no verde, segure no vermelho",
+"goNoGoHint":"Toque no verde. Segure no vermelho!",
 "goNoGoIntroDesc":"Toque o mais rápido que puder no estímulo verde. NÃO toque no vermelho. Teste neuropsicológico padrão de controle inibitório.",
 "goNoGoLvlParams":"{n} tentativas · ~{p}% NO · janela de resposta {w} s",
 "goalDayOf":"Dia {n} de {m}",

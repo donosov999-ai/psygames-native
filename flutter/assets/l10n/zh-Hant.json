@@ -1545,6 +1545,7 @@
 "goHome":"返回首頁",
 "goNoGo":"Go / No-Go：抑制",
 "goNoGoDesc":"見綠就點，見紅則忍",
+"goNoGoHint":"綠色就點，紅色忍住！",
 "goNoGoIntroDesc":"盡可能快地點按綠色刺激。不要點按紅色。抑制控制的標準神經心理學測試。",
 "goNoGoLvlParams":"{n} 次 · ~{p}% NO · 作答時限 {w} 秒",
 "goalDayOf":"第 {n} 天，共 {m} 天",

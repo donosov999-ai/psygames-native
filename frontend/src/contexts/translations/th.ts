@@ -6144,5 +6144,6 @@ const t: Record<string, string> = {
   "yes": "ใช่",
   "zoomFit": "พอดีจอ",
   "zoomIn": "ซูม",
+  "goNoGoHint": "แตะสีเขียว สีแดงห้ามแตะ!",
 };
 export default t;
