@@ -170,40 +170,42 @@ class _LearningHubButtonState extends State<LearningHubButton> {
         label: Text(L.t('pgStudyChooseALanguage')),
       );
     }
-    return Card(
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              L.t('pgStudyWhereToStart'),
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              L.t('pgStudyCheckYourVocabularyOrChoose'),
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const Key('languages-choose-start'),
-              onPressed: _open ? null : _choose,
-              icon: const Icon(Icons.translate),
-              label: Text(L.t('pgStudyChooseALanguage')),
-            ),
-            TextButton.icon(
-              key: const Key('languages-progress'),
-              onPressed: _open ? null : () => _choose(progress: true),
-              icon: const Icon(Icons.book_outlined),
-              label: Text(L.t('pgStudyMyVocabulary')),
-            ),
-          ],
+    // «Языки»: рядом с тропой, в той же шапке, что у остальных разделов.
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FilledButton(
+          key: const Key('languages-choose-start'),
+          onPressed: _open ? null : _choose,
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.surface,
+            foregroundColor: theme.colorScheme.onSurface,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+          ),
+          child: Text(
+            L.t('pgStudyChooseALanguage'),
+            textAlign: TextAlign.center,
+          ),
         ),
-      ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          key: const Key('languages-progress'),
+          onPressed: _open ? null : () => _choose(progress: true),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0x99FFFFFF)),
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+          ),
+          child: Text(
+            L.t('pgStudyMyVocabulary'),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
     );
   }
 }

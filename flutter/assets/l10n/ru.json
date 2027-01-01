@@ -6171,5 +6171,7 @@
 "sudokuHubNeighbours":"Числа и соседи",
 "sudokuHubRegions":"Области",
 "sudokuHubShapes":"Фигуры",
-"sudokuTrailTitle":"Тропа Судоку"
+"sudokuTrailTitle":"Тропа Судоку",
+"puzzleTrailTitle":"Тропа пазлов",
+"hubTrailTitle":"Тропа уровней"
 }

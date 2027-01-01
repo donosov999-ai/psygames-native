@@ -1084,16 +1084,8 @@ class HybridApp extends StatefulWidget {
       pinnedTrail: HubTrailKind.languages.previewCard,
       icon: Icons.translate,
       gradient: const [_languagesAccent, Color(0xFFA855F7)],
-      header: languageLearningPilot
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LearningHubButton(state: s),
-                const SizedBox(height: 12),
-                _languagesWarmup,
-              ],
-            )
-          : _languagesWarmup,
+      heroAction: languageLearningPilot ? LearningHubButton(state: s) : null,
+      header: _languagesWarmup,
       isNative: native.containsKey,
     ),
     /*

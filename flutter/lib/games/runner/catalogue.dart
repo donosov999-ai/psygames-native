@@ -252,6 +252,14 @@ int? runnerCardLevel(SharedState state, String route) {
   return null;
 }
 
+/// Сколько забегов в разделе; не наша карточка — null.
+int? runnerCardTotal(String route) {
+  for (final hub in RunnerHub.values) {
+    if (runnerListRoute(hub) == route) return runnersOf(hub).length;
+  }
+  return null;
+}
+
 String runnerListRoute(RunnerHub hub) => '/games/${hub.id}-3d';
 
 List<RunnerEntry> runnersOf(RunnerHub hub) => [

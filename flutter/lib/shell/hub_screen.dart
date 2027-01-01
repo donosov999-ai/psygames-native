@@ -7,7 +7,8 @@ import '../games/cats/one_map.dart';
 import '../games/diogen/modal_catalog.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
 import '../games/puzzles/one_map.dart';
-import '../games/runner/catalogue.dart' show runnerCardLevel, runnerCardsOf;
+import '../games/runner/catalogue.dart'
+    show runnerCardLevel, runnerCardTotal, runnerCardsOf;
 import '../games/sudoku/modes.dart';
 import '../games/sudoku/one_map.dart';
 import 'aurora_glass.dart';
@@ -16,6 +17,7 @@ import 'catalog_options.dart';
 import 'chrome_art.dart';
 import 'game_preset.dart';
 import 'hub_art.dart';
+import 'hub_start.dart';
 import 'game_search_aliases.dart';
 import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
@@ -71,6 +73,7 @@ class HubScreen extends StatefulWidget {
     this.additionalCards = const [],
     this.absorbedRoutes = const {},
     this.cardOrder = const [],
+    this.moreTrails = const {},
   });
 
   final SharedState state;
@@ -121,6 +124,9 @@ class HubScreen extends StatefulWidget {
   /// Постоянный порядок карточек (адрес первой игры семьи): когда их мало,
   /// человек помнит место, и перестановка по игре только мешает.
   final List<String> cardOrder;
+
+  /// Остальные тропы раздела: в шапке они стоят рядом с главной.
+  final Set<String> moreTrails;
   final List<HubGridSection> sections;
   final String? otherSectionTitle;
 
@@ -1710,6 +1716,65 @@ class _HubScreenState extends State<HubScreen> {
     );
   }
 
+  /// Тропы и забеги раздела стоят в шапке, а не среди плиток. Пока человек ищет,
+  /// шапки нет и они лежат в найденном вместе со всеми.
+  bool get _searching => _query.trim().isNotEmpty || _skill != null;
+
+  bool _startsHere(HubCard card) =>
+      card.route == widget.pinnedTrail?.route ||
+      widget.moreTrails.contains(card.route) ||
+      runnerCardLevel(widget.state, card.route) != null;
+
+  HubWay _way(HubCard card, {required bool alone}) {
+    final run = runnerCardLevel(widget.state, card.route);
+    final level = run ?? _levels[card.route] ?? 1;
+    final total = run == null ? null : runnerCardTotal(card.route);
+    final artwork =
+        card.coverAsset ??
+        HubArt.resolve(_hubArt, card.route, Theme.of(context).brightness);
+    return (
+      route: card.route,
+      // Имя раздела уже стоит в заголовке: тропа здесь называется тропой.
+      title: run == null && alone ? L.t('hubTrailTitle') : card.name,
+      level: level,
+      part: total == null ? ((level - 1) % 10) / 10 : (level - 1) / total,
+      art: artwork == null
+          ? Icon(hubIcon(card.icon), color: Colors.white)
+          : _cover(
+              card,
+              Image.asset(
+                artwork,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) =>
+                    Icon(hubIcon(card.icon), color: Colors.white),
+              ),
+            ),
+      open: () => _openCard(card),
+    );
+  }
+
+  Widget? _start(List<HubCard> cards) {
+    final here = cards.where(_startsHere).toList();
+    if (here.isEmpty) return null;
+    final runs = [
+      for (final card in here)
+        if (runnerCardLevel(widget.state, card.route) != null) card,
+    ];
+    final trails = [
+      for (final card in here)
+        if (!runs.contains(card)) card,
+    ];
+    return HubStart(
+      trails: [
+        for (final card in trails) _way(card, alone: trails.length == 1),
+      ],
+      runs: [for (final card in runs) _way(card, alone: false)],
+      colors: widget.gradient,
+      action: widget.heroAction,
+    );
+  }
+
   Widget _hero() => Container(
     key: const ValueKey('hub-gradient-header'),
     padding: const EdgeInsets.all(16),
@@ -1746,7 +1811,7 @@ class _HubScreenState extends State<HubScreen> {
     ),
   );
 
-  Widget _aurora(List<HubCard>? cards, List<String> skills) => Scaffold(
+  Widget _aurora(List<HubCard>? cards, Widget? start, List<String> skills) => Scaffold(
     bottomNavigationBar: NativeTabs.tabs.isEmpty
         ? null
         : NativeTabBar(
@@ -1785,7 +1850,10 @@ class _HubScreenState extends State<HubScreen> {
                             key: const ValueKey('hub-grid-scroll'),
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
                             children: [
-                              if (widget.heroAction != null) ...[
+                              if (start != null) ...[
+                                start,
+                                const SizedBox(height: 12),
+                              ] else if (widget.heroAction != null) ...[
                                 _hero(),
                                 const SizedBox(height: 12),
                               ],
@@ -1900,7 +1968,14 @@ class _HubScreenState extends State<HubScreen> {
             ...ranked.where((card) => card.route != pin),
           ];
     final skills = all == null ? const <String>[] : _skills(all);
-    if (ChromeArt.aurora(context)) return _aurora(cards, skills);
+    final start = cards == null || _searching ? null : _start(cards);
+    final grid = start == null
+        ? cards
+        : [
+            for (final card in cards!)
+              if (!_startsHere(card)) card,
+          ];
+    if (ChromeArt.aurora(context)) return _aurora(grid, start, skills);
     return Scaffold(
       appBar: AppBar(
         title: Text(_title.isEmpty ? 'Развилка' : _title),
@@ -1917,7 +1992,8 @@ class _HubScreenState extends State<HubScreen> {
               children: [
                 // Language controls stay above the bridge; other hubs keep
                 // their existing workout-first order.
-                if (widget.heroAction != null) ...[
+                if (start != null) ...[start, const SizedBox(height: 12)]
+                else if (widget.heroAction != null) ...[
                   _hero(),
                   const SizedBox(height: 12),
                 ],
@@ -1925,8 +2001,10 @@ class _HubScreenState extends State<HubScreen> {
                   widget.header!,
                   const SizedBox(height: 12),
                 ],
-                if (widget.heroAction == null) _hero(),
-                const SizedBox(height: 16),
+                if (start == null && widget.heroAction == null && !_searching) ...[
+                  _hero(),
+                  const SizedBox(height: 16),
+                ],
                 /*
                  * 🔴 ПОИСК НАД КАРТОЧКАМИ, ФИЛЬТР НИЖЕ — РЕШЕНИЕ ДЕНИСА 04.10.2026 (99628ecf, п. 4):
                  * «в каждом хабе также видимый поиск над карточками, ниже фильтр… не подменять этот UX
@@ -1982,7 +2060,7 @@ class _HubScreenState extends State<HubScreen> {
                 ],
                 Text(_pick, style: TextStyle(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
-                if (cards!.isEmpty)
+                if (grid!.isEmpty)
                   Padding(
                     key: const ValueKey('hub-nothing'),
                     padding: const EdgeInsets.symmetric(vertical: 24),
@@ -1991,7 +2069,7 @@ class _HubScreenState extends State<HubScreen> {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                _cardGrid(cards),
+                _cardGrid(grid),
                 if (_footnote.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
