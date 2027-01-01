@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:synapse_pet/synapse_pet.dart' show SynapseBubble;
 
 import 'aurora_scope.dart';
 import 'arcade_announcer.dart';
@@ -36,6 +37,7 @@ import 'level_map.dart';
 import 'lesson.dart';
 import 'reward_effects.dart';
 import 'shared_state.dart';
+import '../synapse/synapse_feed.dart';
 import 'trail_result_control.dart';
 import 'ui_kit/aurora_button.dart';
 import 'ui_kit/game_result.dart';
@@ -630,6 +632,8 @@ class _LevelResultState extends State<LevelResult>
     super.didUpdateWidget(oldWidget);
     if (widget.level != oldWidget.level || widget.passed != oldWidget.passed) {
       _announcedOutcome = false;
+      _asked = false;
+      _words = null;
       if (_celebrating) _celebration.reset();
       _celebrating = false;
       _celebrationShown = false;
@@ -955,10 +959,12 @@ class _LevelResultState extends State<LevelResult>
         return fallback;
       }
       if (GamePet.skin(state) == 'cat') {
+        // Он говорит с человеком, поэтому виден так же крупно, как в победе.
+        final side = math.min(size * 1.9, MediaQuery.sizeOf(context).height * .16);
         return SizedBox.square(
           key: const Key('level-result-retry-synapse'),
-          dimension: size,
-          child: PetCatBody(state: state, motion: 'sad', size: size),
+          dimension: side,
+          child: PetCatBody(state: state, motion: 'sad', size: side),
         );
       }
       final url = GamePet.retryFrameUrl(origin, state);
@@ -1019,7 +1025,43 @@ class _LevelResultState extends State<LevelResult>
     );
   }
 
+  /// Что кот сказал об ЭТОМ итоге: спрашиваем один раз, пересборка окна фразу не меняет.
+  String? _words;
+  bool _asked = false;
+
+  void _askSynapse(SharedState state) {
+    if (_asked) return;
+    _asked = true;
+    unawaited(
+      SynapseFeed.wordsAfterGame(state, won: widget.passed).then((line) {
+        if (mounted) setState(() => _words = line);
+      }).catchError((Object _) {}),
+    );
+  }
+
+  Widget _bubble(BuildContext context) {
+    final words = _words;
+    // Место занято сразу: кнопки не прыгают под пальцем, когда фраза появится.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: MediaQuery.textScalerOf(context).scale(48) + 20),
+      child: words == null
+          ? null
+          : Align(
+              alignment: Alignment.topCenter,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SynapseBubble(key: const Key('level-result-synapse-words'), text: words),
+            ),
+    );
+  }
+
   Widget? _encouragement(BuildContext context) {
+    // Синапс говорит после каждой партии, а не только когда записан новый уровень.
+    final state = PetHost.state;
+    if (!_pendingWin && !GamePreset.isWarmup && !GamePreset.isTransit && SynapseFeed.canTalk(state)) {
+      _askSynapse(state!);
+      return Padding(padding: const EdgeInsets.only(top: 6), child: Center(child: _bubble(context)));
+    }
     if (widget.report != null ||
         _pendingWin ||
         widget.level == null ||
@@ -1309,8 +1351,12 @@ class _LevelResultState extends State<LevelResult>
                 Expanded(child: _inlineTitle(context)),
               ],
             )
-          else
+          else ...[
+            // Поражение: кот рядом, фраза под ним — его слова.
+            if (centered && !widget.passed && widget.report == null && _winCat != null)
+              _badge(48, GameColors.of(context).reward, GameColors.of(context).muted),
             _inlineTitle(context, emphasized: centered),
+          ],
         if (centered) const SizedBox(height: 10),
         if (_unlock == null || _manualAfterMap)
           if (widget.score case final score?)

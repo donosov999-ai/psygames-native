@@ -4,7 +4,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:synapse_pet/synapse_pet.dart'
-    show SynapseCare, SynapseCareRules, SynapseCoats, SynapseEvent, SynapseFace, SynapseLife, SynapseLook, SynapseMotion, SynapseWear;
+    show
+        SynapseAge,
+        SynapseCare,
+        SynapseCareRules,
+        SynapseCoats,
+        SynapseEvent,
+        SynapseFace,
+        SynapseLife,
+        SynapseLook,
+        SynapseMotion,
+        SynapseNeed,
+        SynapseWear;
 
 import 'shared_state.dart';
 
@@ -148,12 +159,56 @@ abstract final class PetCat {
     for (final m in eaten) {
       care = care.fed(m);
     }
+    final json = care.toJson(), washed = from(_at(s.get('${_p}pet_washed_at'), now)), played = math.max(from(lastPlayed(s, now)), from(_at(s.get(playedKey), now)));
+    final needs = _json(s.get(needsKey)), days = _json(s.get(daysKey));
     return SynapseCare.fromJson({
-      ...care.toJson(),
-      'washed': from(_at(s.get('${_p}pet_washed_at'), now)),
-      'played': from(lastPlayed(s, now)),
+      ...json,
+      'washed': washed,
+      'played': played,
+      'needs': {
+        'food': (json['needs']! as Map)['food'],
+        'clean': [1, washed],
+        'fun': needs is Map && needs['fun'] is List ? needs['fun'] : [1, played],
+        'love': needs is Map && needs['love'] is List ? needs['love'] : [1, from(null)],
+      },
+      // Записи нет — человек с нами давно: его кот уже взрослый.
+      'days': days is List && days.isNotEmpty && days.first is int ? days.first : SynapseAge.adultFrom,
+      'lastDay': days is List && days.length > 1 ? '${days[1]}' : '',
     })!;
   }
+
+  /// Шкалы веселья и ласки: сами по себе они ни из каких записей не выводятся.
+  static const needsKey = '${_p}pet_needs';
+
+  /// Сколько дней человек и кот провели вместе: `[дней, последний день]`. От них возраст кота.
+  static const daysKey = '${_p}pet_days';
+
+  /// Когда с питомцем играли кнопкой «Поиграть». Грусть снимает и она, и сыгранная партия.
+  static const playedKey = '${_p}pet_played_at';
+
+  static Future<void> play(SharedState s) async {
+    await s.set(playedKey, '${now().millisecondsSinceEpoch}');
+    await mark(s, SynapseNeed.fun);
+  }
+
+  /// Сделано для кота что-то сейчас: день засчитан, шкала веселья или ласки пополнена.
+  static Future<void> mark(SharedState s, [SynapseNeed? need]) async {
+    final at = now(), was = care(s, at);
+    final json = switch (need) {
+      SynapseNeed.fun => was.played(at),
+      SynapseNeed.love => was.petted(at),
+      _ => was.washed(at),
+    }.toJson();
+    final needs = json['needs']! as Map;
+    await s.set(needsKey, jsonEncode({'fun': needs['fun'], 'love': needs['love']}));
+    await s.set(daysKey, jsonEncode([json['days'], json['lastDay']]));
+  }
+
+  /// Сколько съедено после лотка — для шкалы «Лоток».
+  static int belly(SharedState s) => switch (_json(s.get(bellyKey))) {
+    [final int c, ...] => c,
+    _ => 0,
+  };
 
   /// Сколько кот съел после лотка и последняя учтённая кормёжка: `[сколько, мс]`.
   static const bellyKey = '${_p}pet_belly';
@@ -177,7 +232,15 @@ abstract final class PetCat {
   }
 
   /// Начало отсчёта — один раз; зовёт оболочка при старте.
+  ///
+  /// Кто ставит приложение впервые, получает котёнка. У кого уже есть партии или кормёжки, кот взрослый.
   static Future<void> begin(SharedState s) async {
+    if (s.get(daysKey) == null) {
+      final veteran = s.get(sinceKey) != null || lastPlayed(s, now()) != null || meals(s, now()).isNotEmpty;
+      await s.set(daysKey, jsonEncode([veteran ? SynapseAge.adultFrom : 0, '']));
+      // Шкалы ласки раньше не было: после обновления она полная, а не пустая за прошлые недели.
+      if (s.get(needsKey) == null) await s.set(needsKey, jsonEncode({'love': [1, now().millisecondsSinceEpoch]}));
+    }
     if (s.get(sinceKey) == null) await s.set(sinceKey, '${now().millisecondsSinceEpoch}');
   }
 
@@ -198,17 +261,6 @@ abstract final class PetCat {
     final at = now();
     return care(s, at).look(at, base: SynapseLook(coat: coat(s), wear: wear(s))).stepped;
   }
-
-  /// Что подсказать под котом — ключ словаря; `null` — всё хорошо.
-  static String? hintKey(SynapseLook l) => l.weight <= -.2
-      ? 'petLook_hungry'
-      : l.weight >= .2
-      ? 'petLook_overfed'
-      : l.dirt >= .4
-      ? 'petLook_dirty'
-      : l.sad >= .95
-      ? 'petLook_lonely'
-      : null;
 }
 
 /// Облик из общей памяти: пересчитывается по каждой записи (покормили, помыли, сыграли, перекрасили).

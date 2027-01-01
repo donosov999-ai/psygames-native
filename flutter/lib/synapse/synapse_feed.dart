@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:synapse_advisor/synapse_advisor.dart';
+import 'package:synapse_pet/synapse_pet.dart' show SynapseCare, SynapseNeed;
 
 import '../games/world_loops/catalogue.dart';
 import '../shell/catalog.dart';
 import '../shell/game_pet.dart' show GamePet;
 import '../shell/l10n.dart';
+import '../shell/pet_cat.dart' show PetCat;
 import '../shell/profiles.dart';
 import '../shell/sessions.dart';
 import '../shell/shared_state.dart';
@@ -24,6 +26,8 @@ import '../shell/training_history.dart' show StatsRules;
 ///   · реплики и память ядра — в общей памяти по профилю: [linesKey], [memoryKey].
 /// Молчит всегда: питомец выключен (`pet_on`), урок, исход неизвестен. Показывает экран «Питомец»
 /// (пузырь, «Следующая фраза», «Закрыть»); во время партии экрана питомца нет.
+///
+/// В окне победы и поражения кот говорит фразой из 999 ([wordsAfterGame]); на экране питомца вместо пузыря — шкалы.
 ///
 /// Языки: банк ядра — RU/EN; для остальных ядро отдаёт английский, пока помощник локализации не
 /// переведёт банк (схема владельца, §2).
@@ -103,12 +107,16 @@ class SynapseFeed {
   static Future<void> _onSession(Map<String, Object?> body) async {
     final next = _next;
     _next = null;
+    _fact = null;
+    _before = null;
     final s = state;
     if (s == null || next == null || !GamePet.enabled(s)) return;
     final profile = _profile(s);
     final rules = _rules ??= await StatsRules.load();
     final catalog = _catalog ??= await Catalog.load();
     final at = now();
+    _before = PetCat.care(s, at);
+    await PetCat.mark(s, SynapseNeed.fun);
     final fact = factOf(body, rules, outcome: next.outcome, level: next.level, levelBefore: next.levelBefore, at: at);
     if (fact == null || !fact.counts) {
       await s.remove(linesKey(profile));
@@ -148,6 +156,10 @@ class SynapseFeed {
         .where((l) => nameKey != null || !l.text.contains(fact.gameId))
         .toList();
     await s.set(memoryKey(profile), memory.toJson());
+    _fact = [
+      for (final l in lines)
+        if (l.kind == LineKind.praise) l.text,
+    ].firstOrNull;
     if (lines.isEmpty) {
       await s.remove(linesKey(profile));
       return;
@@ -163,6 +175,63 @@ class SynapseFeed {
       }),
     );
   }
+
+  // ── Фраза в окне победы и поражения: 999 фраз без повторов (`SynapseTalk`) ──
+
+  /// Факт только что записанной партии (рекорд, уровень) и каким кот был до неё.
+  static String? _fact;
+  static SynapseCare? _before;
+
+  static String talkKey(String profile) => '${SharedState.prefix}synapse_talk_$profile';
+
+  /// `[неудач подряд, когда была последняя партия, мс]`.
+  static String runKey(String profile) => '${SharedState.prefix}synapse_run_$profile';
+
+  /// Кот стоит в окне итога и на языке приложения ему есть что сказать.
+  static bool canTalk(SharedState? s) =>
+      s != null && GamePet.enabled(s) && GamePet.skin(s) == 'cat' && SynapseTalk(locale: L.locale).ready;
+
+  /// Одна фраза на одно окно. Ждёт запись партии недолго: факт приятен, но окно важнее.
+  static Future<String?> wordsAfterGame(SharedState s, {required bool won}) async {
+    await _last.timeout(const Duration(milliseconds: 350), onTimeout: () {}).catchError((Object _) {});
+    final profile = _profile(s), at = now(), care = _before ?? PetCat.care(s, at);
+    final memory = TalkMemory.fromJson(s.get(talkKey(profile)));
+    var losses = 0, away = 0;
+    try {
+      final run = jsonDecode(s.get(runKey(profile)) ?? '[]') as List;
+      if (run.length == 2) {
+        losses = run[0] as int;
+        away = at.difference(DateTime.fromMillisecondsSinceEpoch(run[1] as int)).inDays;
+      }
+    } catch (_) {} // испорченная запись — как первая партия
+    final need = care.urgent(at, belly: PetCat.belly(s));
+    final line = SynapseTalk(locale: L.locale).afterGame(
+      TalkMoment(
+        now: at,
+        age: TalkAge.values[care.age.index],
+        need: _topics[need],
+        content: need == null,
+        lossesBefore: losses,
+        daysAway: away,
+        fact: won ? _fact : null,
+      ),
+      memory,
+      won: won,
+    );
+    _fact = null;
+    await s.set(talkKey(profile), memory.toJson());
+    await s.set(runKey(profile), jsonEncode([won ? 0 : losses + 1, at.millisecondsSinceEpoch]));
+    return line;
+  }
+
+  static const _topics = {
+    SynapseNeed.food: 'hungry',
+    SynapseNeed.sleep: 'sleepy',
+    SynapseNeed.clean: 'dirty',
+    SynapseNeed.fun: 'bored',
+    SynapseNeed.love: 'lonely',
+    SynapseNeed.toilet: 'toilet',
+  };
 
   /// Реплики для экрана питомца: свежие и не закрытые; иначе пусто (пузырь — приветствие веба).
   static List<String> linesFor(SharedState s) {
@@ -188,6 +257,9 @@ class SynapseFeed {
   @visibleForTesting
   static void resetForTest() {
     _next = null;
+    _fact = null;
+    _before = null;
+    _last = Future<void>.value();
     _catalog = null;
     _rules = null;
     state = null;
