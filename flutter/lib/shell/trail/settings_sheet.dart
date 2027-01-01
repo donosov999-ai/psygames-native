@@ -160,7 +160,10 @@ class _TrailSettingsSheetState extends State<_TrailSettingsSheet> {
     final on = selected.contains(id);
     return CheckboxListTile(
       key: ValueKey('trail-settings-game-$id'),
-      contentPadding: EdgeInsetsDirectional.only(start: family == null ? 0 : 20),
+      // Галочка стоит на одной вертикали с галочками семей.
+      contentPadding: EdgeInsetsDirectional.only(
+        start: family != null ? 20 : (_families.isEmpty ? 0 : 4),
+      ),
       controlAffinity: ListTileControlAffinity.leading,
       title: Text(
         _label(_rows[id]!, family),
