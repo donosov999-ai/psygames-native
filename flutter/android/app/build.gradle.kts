@@ -6,11 +6,15 @@ plugins {
 
 android {
     namespace = "pro.psygames.psygames_flutter"
-    compileSdk = flutter.compileSdkVersion
+    // 37, а не `flutter.compileSdkVersion` (36): этого требует androidx.core пакета уведомлений.
+    // На каких телефонах работает приложение, решают minSdk и targetSdk, они прежние.
+    compileSdk = 37
     // Same pinned toolchain as the native Tatham build in Android workflows.
     ndkVersion = "28.2.13676358"
 
     compileOptions {
+        // Нужен flutter_local_notifications.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -85,6 +89,10 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

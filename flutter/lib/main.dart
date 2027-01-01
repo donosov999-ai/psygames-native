@@ -19,6 +19,7 @@ import 'shell/l10n.dart';
 import 'shell/legacy_import.dart';
 import 'shell/level_rules.dart';
 import 'shell/hybrid_app.dart';
+import 'shell/reminders.dart';
 import 'shell/shared_state.dart';
 import 'shell/web_game_screen.dart';
 import 'shell/cloud_runtime.dart';
@@ -101,6 +102,11 @@ Future<void> main() async {
   server.reviveOnResume();
   // Приложение ушло в фон — часы партии стоят (как скрытая вкладка в вебе), задача 430d1299.
   installGameClockLifecycle();
+  // Напоминания: раздел в настройках есть только на телефоне, до включения ничего не спрашивает.
+  if (SystemReminderPhone.supported) {
+    PsyGamesReminders.instance = PsyGamesReminders.open(state);
+    unawaited(PsyGamesReminders.instance!.start());
+  }
   final cloud = PsyGamesCloudRuntime.fromEnvironment(
     state,
     links?.uriLinkStream,

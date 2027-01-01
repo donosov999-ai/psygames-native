@@ -4,6 +4,7 @@ import 'aurora_scope.dart';
 import 'aurora_readability.dart';
 import 'main_tab_backdrop.dart';
 import 'level_ladder.dart';
+import 'reminders.dart';
 import 'settings_screen.dart';
 
 import 'dart:async';
@@ -1750,6 +1751,35 @@ class _HybridAppState extends State<HybridApp> {
 
   /// Игра из нативного каталога: перенесённая — нативно поверх, остальная — страницей В ИСТОРИЮ
   /// (`router.push`), чтобы «назад» из неё вернул на вкладку «Игры».
+  /// Нажали на напоминание: открыть ровно то, о чём оно, даже если приложение осталось на
+  /// настройках или в другой игре. Та же игра уже открыта — ничего не трогаем.
+  void _openReminder() {
+    final opened = PsyGamesReminders.instance?.opened;
+    final route = opened?.value;
+    if (route == null || !mounted || _loading || _firstProfile) return;
+    opened!.value = null;
+    if (_openedPage != null) {
+      if (HybridApp.routeOf('${widget.server.origin}$route') == _openedRoute) return;
+      _closeNativeBecausePageMoved();
+    }
+    unawaited(
+      NativeTabs.tabs.any((tab) => tab.route == route)
+          ? _selectTab(route)
+          : _openReminderGame(route),
+    );
+  }
+
+  /// Приложение запустили нажатием: страница под игрой ещё только докладывает, что она на
+  /// Главной. Это не уход с игры — как и у первой игры нового человека.
+  Future<void> _openReminderGame(String route) async {
+    _nativeFirstGame = true;
+    try {
+      await _openFromCatalog(route);
+    } finally {
+      _nativeFirstGame = false;
+    }
+  }
+
   Future<void> _openFromCatalog(String route) async {
     if (!HybridApp.webOnly && route == HybridApp.nightWorkoutRoute) {
       await _startNightWorkout();
@@ -1924,6 +1954,7 @@ class _HybridAppState extends State<HybridApp> {
       widget.server.assetRevision,
     );
     TabChromeHost.bind(this, _openFromCatalog);
+    PsyGamesReminders.instance?.opened.addListener(_openReminder);
     Leaderboard.bind(widget.state);
     // Синапс (852e4b4a) пишет реплики по партиям в общую память — ту же, что у веба.
     SynapseFeed.state = widget.state;
@@ -2013,6 +2044,7 @@ class _HybridAppState extends State<HybridApp> {
               _c.runJavaScript(webStimulusMarkJs());
             }
             if (mounted) setState(() => _loading = false);
+            _openReminder();
           },
         ),
       );
@@ -2093,6 +2125,7 @@ class _HybridAppState extends State<HybridApp> {
     SessionReport.sink = null;
     PetHost.unbind(this);
     TabChromeHost.unbind(this);
+    PsyGamesReminders.instance?.opened.removeListener(_openReminder);
     Leaderboard.unbind(widget.state);
     if (SynapseFeed.state == widget.state) SynapseFeed.state = null;
     GameExit.home = null;

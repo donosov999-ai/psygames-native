@@ -7,6 +7,7 @@ enum _SettingsPane {
   sound,
   synapse,
   language,
+  reminders,
   data,
   help,
 }
@@ -26,6 +27,7 @@ extension _SettingsRedesign on _SettingsScreenState {
     _SettingsPane.sound => L.t('settingsSoundHaptics'),
     _SettingsPane.synapse => L.t('petName'),
     _SettingsPane.language => L.t('settingsLanguageAccess'),
+    _SettingsPane.reminders => L.t('label_reminders'),
     _SettingsPane.data => L.t('settingsCloudBackups'),
     _SettingsPane.help => L.t('settingsHelpAbout'),
   };
@@ -504,6 +506,7 @@ extension _SettingsRedesign on _SettingsScreenState {
     _SettingsPane.sound => _soundPane(context),
     _SettingsPane.synapse => _synapsePane(context),
     _SettingsPane.language => _languagePane(context),
+    _SettingsPane.reminders => _remindersPane(context),
     _SettingsPane.data => _dataPane(context),
     _SettingsPane.help => _helpPane(context),
   };
@@ -551,6 +554,18 @@ extension _SettingsRedesign on _SettingsScreenState {
           L.t('settingsLanguageAccess'),
           _names.name(L.ui),
         ),
+        if (PsyGamesReminders.instance != null)
+          _paneLink(
+            context,
+            _SettingsPane.reminders,
+            Icons.notifications_none,
+            L.t('label_reminders'),
+            switch (PsyGamesReminders.instance!.prefs) {
+              ReminderPrefs(daily: true, :final hour) =>
+                '${L.t('warmupPickerTitle')} · ${_hour(hour)}',
+              final saved => on(saved.comeback),
+            },
+          ),
       ]),
       _sectionLabel(L.t('settingsDataSupport')),
       _settingsPanel(context, [
@@ -1016,6 +1031,83 @@ extension _SettingsRedesign on _SettingsScreenState {
         ),
     ]),
   ];
+
+  static String _hour(int hour) => '${'$hour'.padLeft(2, '0')}:00';
+
+  Future<void> _saveReminders(ReminderPrefs next) async {
+    final allowed = await PsyGamesReminders.instance!.save(next);
+    _remindersDenied = !allowed;
+    _redraw();
+  }
+
+  /// Час напоминания: один выбор для обоих видов настроек.
+  Widget _reminderHour(ReminderPrefs saved, Color ink, Color? menu) =>
+      DropdownButton<int>(
+        key: const Key('settings-remind-hour'),
+        value: saved.hour,
+        isExpanded: true,
+        style: TextStyle(color: ink, fontSize: 16),
+        dropdownColor: menu,
+        // Список часов не должен закрывать весь экран.
+        menuMaxHeight: 320,
+        items: [
+          for (
+            var hour = ReminderPrefs.firstHour;
+            hour <= ReminderPrefs.lastHour;
+            hour++
+          )
+            DropdownMenuItem(value: hour, child: Text(_hour(hour))),
+        ],
+        onChanged: (hour) => _saveReminders(saved.copyWith(hour: hour)),
+      );
+
+  List<Widget> _remindersPane(BuildContext context) {
+    final saved = PsyGamesReminders.instance!.prefs;
+    return [
+      _settingsPanel(context, [
+        _settingSwitch(
+          context,
+          'remind-workout',
+          Icons.bolt_outlined,
+          L.t('remindWorkout'),
+          saved.daily,
+          (v) => _saveReminders(saved.copyWith(daily: v)),
+        ),
+        if (saved.daily)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(43, 0, 8, 6),
+            child: _reminderHour(
+              saved,
+              _ink,
+              Theme.of(context).colorScheme.surfaceContainerHigh,
+            ),
+          ),
+        _settingSwitch(
+          context,
+          'remind-comeback',
+          Icons.replay,
+          L.t('remindComeback'),
+          saved.comeback,
+          (v) => _saveReminders(saved.copyWith(comeback: v)),
+          hint: L.t('remindComebackHint'),
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          _remindersDenied ? L.t('remindDenied') : L.t('remindOnceADay'),
+          key: const Key('settings-remind-note'),
+          style: TextStyle(
+            color: _remindersDenied
+                ? Theme.of(context).colorScheme.error
+                : _secondary,
+            fontSize: 13,
+            height: 1.35,
+          ),
+        ),
+      ),
+    ];
+  }
 
   List<Widget> _languagePane(BuildContext context) => [
     _settingsPanel(context, [

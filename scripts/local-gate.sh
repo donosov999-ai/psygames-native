@@ -200,7 +200,7 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   [ -d "$LOG" ] && ls "$ROOT/flutter/assets/web" >/dev/null 2>&1 && \
     echo "⚠️  flutter/assets/web лежит на диске — в CI его нет; пробы, зависящие от веб-сборки, тут пройдут, а там могут упасть"
 fi
-for pkg in practice_kit ecosystem_coach; do
+for pkg in practice_kit ecosystem_coach reminders_kit; do
   if has "^packages/$pkg/"; then
     step "пакет $pkg: анализатор + пробы" "packages/$pkg" bash -c 'flutter pub get >/dev/null && flutter analyze && flutter test'
   fi
