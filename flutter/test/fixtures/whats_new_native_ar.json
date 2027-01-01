@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "التحقق من التحديثات",
  "recentVersions": [
+  "v2.75.25",
   "v2.75.24",
-  "v2.75.23",
-  "v2.75.22"
+  "v2.75.23"
  ],
  "entries": [
+  {
+   "version": "v2.75.25",
+   "date": "2027-01-01",
+   "items": [
+    "Attention Conflict: the field and buttons no longer jump between rounds, and answer buttons have a new glass look.",
+    "Vocab SRS has “My words”. Add your own pairs and they come first in the next session.",
+    "In Targets, a second life you bought now works: the game asks if you want to go on. Your level stays as earned.",
+    "Anagrams and Spatial Span now save your score and time. Stars in Cake Sort, Pizza and tube sorting depend on your moves."
+   ]
+  },
   {
    "version": "v2.75.24",
    "date": "2027-01-01",
