@@ -115,6 +115,13 @@ void main() {
             1,
             reason: 'закрытая доска не должна оставаться тупиком на 4/4',
           );
+          // Две стороны взяты самим человеком, две открыты подсказкой.
+          expect(reports.single['score'], 200);
+          expect(reports.single['time_seconds'], greaterThan(0));
+          expect(reports.single['errors'], 0);
+          expect(reports.single['details'], containsPair('hint_uses', 2));
+          // Шаг зарядки сверяет режим дословно — свою подпись экран туда не ставит.
+          expect(reports.single['mode'], preset ? isNot('lvl1') : 'lvl1');
           final title = find.byKey(const Key('level-result-title'));
           if (preset) {
             expect(

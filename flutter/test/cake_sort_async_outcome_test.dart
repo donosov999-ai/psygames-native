@@ -166,6 +166,37 @@ void main() {
     expect(state.levelWrites, 1);
   });
 
+  /*
+   * 🔴 ЗВЁЗДЫ — ПО ХОДАМ, А НЕ ВСЕГДА ТРИ. До 01.01.2027 экран не отдавал лестнице
+   * ничего, и та ставила три звезды за любую победу (b443ac87). Одна и та же доска
+   * решается записанным путём, а перед ним — лишние перекладывания туда и обратно.
+   */
+  for (final (waste, stars) in [(0, 3), (2, 2), (5, 1)]) {
+    testWidgets('🔴 «Торты»: лишних ходов ${waste * 2} — звёзд $stars', (t) async {
+      final state = await SharedState.open();
+      await _boot(
+        t,
+        CakeSortScreen(state: state, gameId: 'cake_sort', title: 'Торты', skin: CakeSkin.cake),
+        CakeTable,
+      );
+      // Первый ход кладёт куски на пустую тарелку; лишние гоняют их на вторую и обратно.
+      final first = _solution.first;
+      await _move(t, first);
+      for (var i = 0; i < waste; i++) {
+        final empty = _board(t).plates.indexWhere((p) => p.isEmpty);
+        await _move(t, (from: first.to, type: first.type, to: empty));
+        await _move(t, (from: empty, type: first.type, to: first.to));
+      }
+      for (final move in _solution.skip(1)) {
+        await _move(t, move);
+      }
+      await t.tap(_next);
+      await t.pumpAndSettle();
+      expect(jsonDecode(state.get('psygames_cake_sort_stars___shared__')!), {'1': stars});
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   for (final alias in [
     (CakeSkin.cake, 'cake_sort'),
     (CakeSkin.pizza, 'pizza_sort'),
