@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.23] — 2027-01-01
+
+- After a game, the section opens where you left it. Long families such as “Sudoku with a twist” now have a mode search.
+- Less clutter: one Workout card on the home screen, the 10 and 15 min choices are easy to read, and rules always close with “Got it”.
+- Language games bring new words every day and full rounds. Word Sort has exactly two baskets on the first levels.
+- In Targets and Go/No-Go, the answer mark no longer covers the field.
+
 ## [2.75.22] — 2027-01-01
 
 - Sudoku opens on the level you have reached. After Skip on an old level it could open near the start. Your progress was kept.
