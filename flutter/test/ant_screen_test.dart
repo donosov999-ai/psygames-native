@@ -304,10 +304,15 @@ void main() {
       await tester.tap(find.text(L.t('start')));
       await tester.pump();
 
-      final roles = GameColors.of(tester.element(find.byType(AntScreen)));
-      final answer = tester.widget<FilledButton>(find.byKey(const Key('ant-answer-left')));
-      expect(answer.style?.backgroundColor?.resolve({}), roles.cell);
-      expect(answer.style?.foregroundColor?.resolve({}), roles.onCell);
+      final answer = find.byKey(const Key('ant-answer-left'));
+      final style = tester.widget<FilledButton>(answer).style!;
+      final roles = ChromePalette.of(brightness == Brightness.dark);
+      expect(style.backgroundColor!.resolve({}), roles.glass);
+      expect(style.foregroundColor!.resolve({}), roles.text);
+      final paint = style.backgroundBuilder!(
+        tester.element(answer), {}, const SizedBox(),
+      ) as Ink;
+      expect((paint.decoration as BoxDecoration).gradient, isA<LinearGradient>());
     });
   }
 }

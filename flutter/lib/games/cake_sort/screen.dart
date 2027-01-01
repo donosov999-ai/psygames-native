@@ -215,6 +215,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
     final generation = _generation;
     try {
       final counted = await (_resultFuture ??= _ladder.win(
+        stars: starsFor(_moves, _level!.circles + _level!.queue.length, _level!.min, _level!.path),
         onConfirmedVictory: captureSortingVictory(
           context, state: widget.state, profile: _creditProfile,
           bank: _creditBank, actualLevel: _level!.level,

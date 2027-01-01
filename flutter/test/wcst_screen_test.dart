@@ -44,7 +44,7 @@ void main() {
 
   bool hitShown(WidgetTester tester, int idx) {
     final c = tester.widget<Container>(find.byKey(Key('wcst-ref-$idx')));
-    final b = (c.decoration! as BoxDecoration).border! as Border;
+    final b = (c.foregroundDecoration! as BoxDecoration).border! as Border;
     return b.top.color == const Color(0xFF22C55E);
   }
 

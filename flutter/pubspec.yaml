@@ -250,6 +250,7 @@ flutter:
     - assets/world_art/dark/
     - assets/aurora_hubs/
     - assets/aurora_sections/
+    - assets/attention_studio/
     # Превью игр фоном плиток вкладки «Игры» — копия веба (`flutter-catalog-asset-fresh.test.ts`), не править руками.
     - assets/game_thumbs/
     - assets/level_rules.json

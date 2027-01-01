@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/posner/model.dart';
 import 'package:psygames_flutter/games/posner/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/attention_controls.dart';
 import 'package:psygames_flutter/shell/game_colors.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -235,12 +236,14 @@ void main() {
       await tester.tap(find.text(L.t('start')));
       await tester.pump();
 
-      final roles = GameColors.of(tester.element(find.byType(PosnerBoxes)));
+      final context = tester.element(find.byType(PosnerBoxes));
       final box = tester.widget<Container>(find.byKey(const Key('posner-box-left')));
-      expect((box.decoration! as BoxDecoration).color, roles.cell);
+      expect((box.decoration! as BoxDecoration).color, attentionControlColors(context).cell);
       final answer = tester.widget<FilledButton>(find.byKey(const Key('posner-answer-left')));
-      expect(answer.style?.backgroundColor?.resolve({}), roles.cell);
-      expect(answer.style?.foregroundColor?.resolve({}), roles.onCell);
+      final roles = ChromePalette.of(brightness == Brightness.dark);
+      expect(answer.style?.backgroundColor?.resolve({}), roles.glass);
+      expect(answer.style?.foregroundColor?.resolve({}), roles.text);
+      expect(answer.style?.backgroundBuilder, isNotNull);
     });
   }
 }

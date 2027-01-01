@@ -5,6 +5,7 @@ import 'package:psygames_flutter/games/prl/screen.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -61,7 +62,11 @@ void main() {
     await until(t, () => card.evaluate().isNotEmpty);
     expect(card, findsOneWidget, reason: 'карточка набора «Решения» в развилке');
     // Карточка называет режимы: иначе не видно, что внутри есть Iowa и BART.
-    expect(find.byKey(const ValueKey('hub-modes-/games/prl')), findsOneWidget);
+    final badge = find.byKey(const ValueKey('hub-modes-badge-/games/prl'));
+    expect(badge, findsOneWidget);
+    final modeList = t.widget<Tooltip>(find.ancestor(of: badge, matching: find.byType(Tooltip)));
+    expect(modeList.message, contains(L.t('suiteModeBalloon')));
+    expect(modeList.message, contains(L.t('suiteModeDecks')));
 
     await t.ensureVisible(card);
     await t.tap(card);

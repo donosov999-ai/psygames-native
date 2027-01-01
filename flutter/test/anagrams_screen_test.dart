@@ -15,6 +15,8 @@ import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/session_log.dart';
+
 /// Пробы экрана «Анаграммы» — партия играется НАЖАТИЯМИ, а не вызовом правил.
 ///
 /// Правила сверены отдельно с эталонами живого TS (`anagrams_test.dart`). Но
@@ -267,6 +269,35 @@ void main() {
     final hud = tester.widget<GameShell>(find.byType(GameShell)).hud;
     final solved = hud.firstWhere((h) => h.label == L.t('hud_correct')).value;
     expect(solved, '1', reason: 'собранное слово обязано попасть в счётчик');
+  });
+
+  testWidgets('🔴 итог партии уходит в статистику с очками, временем и ошибками', (tester) async {
+    final sent = listenSessions();
+    await _boot(tester, state);
+    // Одна неверная сборка, одно пропущенное слово, остальные взяты.
+    await tester.tap(find.byKey(const ValueKey('letter-0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('anagrams-check')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(L.t('skip')));
+    await tester.pumpAndSettle();
+    var solved = 0;
+    while (solved < 20 && find.byType(AnagramBoard).evaluate().isNotEmpty) {
+      await _spell(tester, _board(tester).target);
+      await tester.pumpAndSettle();
+      solved++;
+    }
+    final report = sent.single;
+    expect(report['game_type'], 'anagrams');
+    expect(report['score'], solved * 100);
+    expect(report['time_seconds'], greaterThan(0));
+    expect(report['errors'], 1, reason: 'ошибка — не взятое слово');
+    expect(report['mode'], 'lvl1');
+    expect(report['difficulty'], endsWith(' letters'));
+    final details = report['details'] as Map;
+    expect(details, containsPair('trials', solved + 1));
+    expect(details, containsPair('hits', solved));
+    expect(details, containsPair('wrong_tries', 1));
   });
 
   testWidgets(

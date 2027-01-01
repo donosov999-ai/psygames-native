@@ -22,7 +22,7 @@ import '../../shell/boss_round.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
-import '../../shell/design_template.dart';
+import '../../shell/attention_controls.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -274,6 +274,7 @@ class _AntScreenState extends State<AntScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == AntPhase.ready);
     return _timer.withDepartureSave(GameShell(
+      attentionPlayfield: _phase == AntPhase.playing,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('ant'),
@@ -558,54 +559,44 @@ class _Arrows extends StatelessWidget {
   final AntTrial trial;
   final String slot;
 
-  static const _left = '◀';
-  static const _right = '▶';
-  static const _flat = '—';
-
-  String _glyph(Direction d) => d == Direction.left ? _left : _right;
-
   @override
   Widget build(BuildContext context) {
     final f = trial.flankers;
     // Нейтральная проба: вместо флангов чёрточки. Флангов НЕТ, а не «они
     // смотрят куда-то» — отсутствие флангов и есть отсутствие конфликта.
-    final side = f == null ? [_flat, _flat] : [_glyph(f[0]), _glyph(f[1])];
-    final side2 = f == null ? [_flat, _flat] : [_glyph(f[2]), _glyph(f[3])];
     return Row(
       key: Key('ant-target-$slot'),
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        for (final g in side) _Glyph(g),
-        _Glyph(_glyph(trial.dir), key: Key('ant-center-${trial.dir.name}')),
-        for (final g in side2) _Glyph(g),
+        _Glyph(f?[0]),
+        _Glyph(f?[1]),
+        _Glyph(trial.dir, key: Key('ant-center-${trial.dir.name}')),
+        _Glyph(f?[2]),
+        _Glyph(f?[3]),
       ],
     );
   }
 }
 
 class _Glyph extends StatelessWidget {
-  const _Glyph(this.text, {super.key});
-  final String text;
+  const _Glyph(this.side, {super.key});
+  final Direction? side;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text(
-          text,
-          style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: GameColors.of(context).onCell),
+        // Font fallbacks can render ◀/▶ as boxes. Keep the same triangular
+        // signal and equal slots for all five symbols using vector glyphs.
+        child: SizedBox.square(
+          dimension: 30,
+          child: side == null
+              ? Center(child: Container(width: 24, height: 2, color: GameColors.of(context).onCell))
+              : RotatedBox(
+                  quarterTurns: side == Direction.left ? 2 : 0,
+                  child: Icon(Icons.play_arrow, size: 30, color: GameColors.of(context).onCell),
+                ),
         ),
       );
-}
-
-ButtonStyle _answerStyle(BuildContext context) {
-  final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
-  final roles = GameColors.of(context);
-  return FilledButton.styleFrom(
-    padding: EdgeInsets.zero,
-    backgroundColor: aurora ? roles.cell : null,
-    foregroundColor: aurora ? roles.onCell : null,
-    side: aurora ? BorderSide(color: roles.boardLine) : null,
-  );
 }
 
 class _Answers extends StatelessWidget {
@@ -613,35 +604,17 @@ class _Answers extends StatelessWidget {
   final void Function(Direction) onPick;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Row(
-          children: [
-            Expanded(child: _Btn(label: '◀', side: Direction.left, onPick: onPick)),
-            const SizedBox(width: 8),
-            Expanded(child: _Btn(label: '▶', side: Direction.right, onPick: onPick)),
-          ],
+  Widget build(BuildContext context) => AttentionActionRow(
+    physicalOrder: true,
+    children: [
+      for (final side in Direction.values)
+        AttentionAction(
+          buttonKey: Key('ant-answer-${side.name}'),
+          onPressed: () => onPick(side),
+          icon: side == Direction.left ? Icons.arrow_back : Icons.arrow_forward,
+          semanticLabel: side == Direction.left ? L.t('a11yLeft') : L.t('a11yRight'),
+          latency: 'Flutter/ANT',
         ),
-      );
-}
-
-class _Btn extends StatelessWidget {
-  const _Btn({required this.label, required this.side, required this.onPick});
-  final String label;
-  final Direction side;
-  final void Function(Direction) onPick;
-
-  @override
-  Widget build(BuildContext context) => TapLatency(
-        where: 'Flutter/ANT',
-        child: SizedBox(
-          height: 56,
-          child: FilledButton(
-            key: Key('ant-answer-${side.name}'),
-            onPressed: () => onPick(side),
-            style: _answerStyle(context),
-            child: FittedBox(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22))),
-          ),
-        ),
-      );
+    ],
+  );
 }

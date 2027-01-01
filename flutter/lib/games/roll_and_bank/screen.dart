@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_controls.dart';
+import '../../shell/attention_presentation.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
@@ -49,7 +51,10 @@ class RollAndBankScreen extends StatefulWidget {
 
 class _RollAndBankScreenState extends State<RollAndBankScreen>
     with WidgetsBindingObserver {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const InlineAnswerFeedbackAdapter(keepInputHold: true),
+  );
   late final LevelLadder _ladder;
   late final math.Random _rnd;
   RollAndBank? _game;
@@ -386,6 +391,7 @@ class _RollAndBankScreenState extends State<RollAndBankScreen>
       );
     }
     final shell = GameShell(
+      attentionPlayfield: !g.over,
       title: L.t('rollAndBank'),
       onLesson: g.over ? null : _openLesson,
       hud: [
@@ -418,12 +424,16 @@ class _RollAndBankScreenState extends State<RollAndBankScreen>
             )
           : Column(
         children: [
-          Padding(
+          Container(
+            height: MediaQuery.textScalerOf(context).scale(20) * 2 + 12,
+            alignment: Alignment.center,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: Text(
               _note,
               key: const ValueKey('rb-note'),
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: _burnt ? const Color(0xFFDC2626) : null,
                     fontWeight: FontWeight.w700,
@@ -437,34 +447,25 @@ class _RollAndBankScreenState extends State<RollAndBankScreen>
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_deal)),
       ]),
-      toolbar: Padding(
-        padding: const EdgeInsets.all(12),
-        child: g.over
-            // На итоге кнопки рисует общий [LevelResult] в поле.
-            ? const SizedBox.shrink()
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const ValueKey('rb-roll'),
-                      onPressed: _myTurn ? _roll : null,
-                      icon: const Icon(Icons.casino_outlined),
-                      label: Text(L.t('rbRoll')),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('rb-bank'),
-                      onPressed: _myTurn && g.unbanked(0) > 0 ? _bank : null,
-                      icon: const Icon(Icons.savings_outlined),
-                      label: Text('${L.t('rbBank')} +${g.unbanked(0)}'),
-                    ),
-                  ),
-                ],
+      toolbar: g.over
+          // На итоге кнопки рисует общий LevelResult.
+          ? const SizedBox.shrink()
+          : AttentionActionRow(children: [
+              AttentionAction(
+                buttonKey: const ValueKey('rb-roll'),
+                onPressed: _myTurn ? _roll : null,
+                icon: Icons.casino_outlined,
+                label: L.t('rbRoll'),
               ),
-      ),
+              AttentionAction(
+                buttonKey: const ValueKey('rb-bank'),
+                onPressed: _myTurn && g.unbanked(0) > 0 ? _bank : null,
+                icon: Icons.savings_outlined,
+                label: g.unbanked(0) > 0
+                    ? '${L.t('rbBank')} +${g.unbanked(0)}'
+                    : L.t('rbBank'),
+              ),
+            ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_deal)),
       ],
@@ -507,7 +508,13 @@ class _Board extends StatelessWidget {
               key: ValueKey(preview ? 'rb-setup-die' : 'rb-die'),
               width: die,
               height: die,
-              child: CustomPaint(painter: _DiePainter(preview ? 4 : game.lastRoll, burnt)),
+              child: preview
+                  ? const AttentionIllustration(asset: 'ivory-die')
+                  : CustomPaint(
+                      painter: _DiePainter(
+                        game.lastRoll, burnt, attentionControlTone(context).face,
+                      ),
+                    ),
             ),
             _Lane(
               label: L.t('rbBot'),
@@ -615,23 +622,42 @@ class _Lane extends StatelessWidget {
 
 /// Грань кубика: точки как на настоящем; единица — красным, она сжигает.
 class _DiePainter extends CustomPainter {
-  const _DiePainter(this.value, this.burnt);
+  const _DiePainter(this.value, this.burnt, this.rim);
   final int? value;
   final bool burnt;
+  final Color rim;
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = math.min(size.width, size.height);
-    final rect = RRect.fromRectAndRadius(Offset.zero & Size(s, s), Radius.circular(s * 0.18));
-    canvas.drawRRect(rect, Paint()..color = burnt ? const Color(0xFFFEE2E2) : Colors.white);
+    final face = Rect.fromLTWH(s * .025, s * .025, s * .95, s * .91);
+    final radius = Radius.circular(s * .18);
+    final rect = RRect.fromRectAndRadius(face, radius);
+    final edge = burnt ? const Color(0xFFB63438) : rim;
+    canvas.drawRRect(rect.shift(Offset(0, s * .045)), Paint()..color = edge);
+    canvas.drawRRect(
+      rect,
+      Paint()..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Colors.white, burnt ? const Color(0xFFFEE2E2) : const Color(0xFFDCEAF2)],
+      ).createShader(face),
+    );
     canvas.drawRRect(
         rect,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = s * 0.04
-          ..color = burnt ? const Color(0xFFDC2626) : Colors.black54);
+          ..color = edge);
     final v = value;
-    if (v == null) return;
+    if (v == null) {
+      // No pips until a real roll. A dash is a state, not a made-up face.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(s * .36, s * .455, s * .28, s * .05), radius),
+        Paint()..color = const Color(0xFF547386),
+      );
+      return;
+    }
     final pip = Paint()..color = v == 1 ? const Color(0xFFDC2626) : Colors.black87;
     final r = s * 0.09;
     final a = s * 0.27, m = s * 0.5, b = s * 0.73;
@@ -650,5 +676,6 @@ class _DiePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DiePainter old) => old.value != value || old.burnt != burnt;
+  bool shouldRepaint(_DiePainter old) =>
+      old.value != value || old.burnt != burnt || old.rim != rim;
 }

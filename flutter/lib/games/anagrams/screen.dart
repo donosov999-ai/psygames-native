@@ -124,6 +124,19 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   static const _hintsPerGame = 3;
   int _hintsLeft = _hintsPerGame;
 
+  /// Неверные сборки: слово при этом не закрыто, человек собирает его дальше.
+  int _wrongTries = 0;
+  final _attemptTime = GameAttemptTime();
+
+  /// Новая партия: счёт, подсказки и часы с нуля.
+  void _resetCounters() {
+    _trial = 0;
+    _solved = 0;
+    _hintsLeft = _hintsPerGame;
+    _wrongTries = 0;
+    _attemptTime.restart();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -205,6 +218,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     } else if (languageLearningPilot) {
       if (GamePreset.autostart) await _startLearning();
     } else {
+      _attemptTime.restart();   // автозапуск начинает партию сразу, мимо «Старта»
       _nextWord();
     }
   }
@@ -259,6 +273,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
           return;
         }
         setState(() => _started = true);
+        _attemptTime.restart();
         await _courseContent!.record(deal, _ladder.level);
         if (!mounted) return;
         if (_round == null) _nextWord();
@@ -284,6 +299,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         await _startBilingual();
       } else {
         setState(() => _started = true);
+        _attemptTime.restart();
         if (changed) {
           _nextWord();
         } else {
@@ -316,9 +332,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
               word: prompt.answer,
             ),
         ];
-        _trial = 0;
-        _solved = 0;
-        _hintsLeft = _hintsPerGame;
+        _resetCounters();
         await _presentLearning();
         return;
       }
@@ -346,9 +360,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         wordThemes: _themeMap,
         runId: _learningRun,
       );
-      _trial = 0;
-      _solved = 0;
-      _hintsLeft = _hintsPerGame;
+      _resetCounters();
       await _presentLearning();
     } finally {
       _learningBusy = false;
@@ -435,9 +447,9 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     setState(() => _finishing = true);
     var counted = false;
     if (passed) {
-      counted = await _ladder.win();
+      counted = await _report(total, passed: true);
     } else {
-      await _ladder.fail();
+      await _report(total, passed: false);
     }
     if (!mounted) return;
     setState(() {
@@ -449,6 +461,39 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         counted: counted,
       );
     });
+  }
+
+  /// Итог партии — те же поля, что у веба (`anagrams.tsx`, `finish`): до 01.01.2027 победа
+  /// уходила без них, и в статистике стояло «0 очков, 0 секунд» (8ad58eb1).
+  ///
+  /// Ошибка — НЕ ВЗЯТОЕ слово, как в вебе; неверные сборки по дороге лежат отдельно.
+  /// Шаг зарядки сверяет режим и сложность дословно — у него подпись ставит лестница.
+  Future<bool> _report(int total, {required bool passed}) async {
+    _attemptTime.stop();
+    final missed = total - _solved;
+    final details = <String, Object?>{
+      'level': _ladder.level,
+      'hits': _solved,
+      'errors': missed,
+      'trials': total,
+      'accuracy': total > 0 ? (_solved * 100 / total).round() : 0,
+      'hint_uses': _hintsPerGame - _hintsLeft,
+      'wrong_tries': _wrongTries,
+      if (!_bilingualActive && _level.wordSec > 0) 'word_sec': _level.wordSec,
+    };
+    final mode = GamePreset.isPreset ? null : 'lvl${_ladder.level}';
+    final difficulty = GamePreset.isPreset ? null : '${_level.length} letters';
+    if (passed) {
+      return _ladder.win(
+        score: _solved * 100, timeSeconds: _attemptTime.seconds, errors: missed,
+        mode: mode, difficulty: difficulty, details: details,
+      );
+    }
+    await _ladder.fail(
+      score: _solved * 100, timeSeconds: _attemptTime.seconds, errors: missed,
+      mode: mode, difficulty: difficulty, details: details,
+    );
+    return false;
   }
 
   Future<void> _startBilingual() async {
@@ -466,18 +511,14 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     _bilingualSteps = game.steps;
     if (!_bilingualActive) {
       setState(() {
-        _trial = 0;
-        _solved = 0;
-        _hintsLeft = _hintsPerGame;
+        _resetCounters();
         _game = _classicGame();
         _started = true;
       });
       _nextWord();
       return;
     }
-    _trial = 0;
-    _solved = 0;
-    _hintsLeft = _hintsPerGame;
+    _resetCounters();
     setState(() => _started = true);
     _nextBilingualStep();
   }
@@ -627,6 +668,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       if (correct) {
         unawaited(_advanceLearning(solved: true));
       } else {
+        _wrongTries++;
         setState(() => _wrong = true);
       }
       return;
@@ -651,6 +693,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       _solved++;
       _advance();
     } else {
+      _wrongTries++;
       setState(() => _wrong = true);
       unawaited(_saveCourseDraft());
     }
@@ -676,9 +719,9 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       // Партия сыграна: половина слов и больше — уровень засчитан.
       var counted = false;
       if (passed) {
-        counted = await _ladder.win();
+        counted = await _report(total, passed: true);
       } else {
-        await _ladder.fail();
+        await _report(total, passed: false);
       }
       if (widget.courseConfig != null) {
         // Раунд завершён — победой или проигрышем: черновик середины партии
@@ -736,9 +779,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         _roundOutcome = null;
         _started = false;
         _round = null;
-        _trial = 0;
-        _solved = 0;
-        _hintsLeft = _hintsPerGame;
+        _resetCounters();
         _courseDeal = null;
       });
       await _start();
@@ -770,9 +811,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     setState(() {
       _finishing = false;
       _roundOutcome = null;
-      _trial = 0;
-      _solved = 0;
-      _hintsLeft = _hintsPerGame;
+      _resetCounters();
       _game = _classicGame();
     });
     _nextWord();

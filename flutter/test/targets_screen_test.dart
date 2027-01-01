@@ -1,14 +1,17 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
+import 'package:psygames_flutter/shell/ability_wallet.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -155,6 +158,91 @@ void main() {
     for (var i = 0; i < f!.squares.length; i++) {
       expect(shapeOf('targets-shape-$i-'), BoxShape.rectangle, reason: 'квадрат $i нарисован не квадратом');
     }
+  });
+
+  /*
+   * 🔴 КУПЛЕННАЯ «ВТОРАЯ ЖИЗНЬ» РАБОТАЕТ И ЗДЕСЬ. Магазин называет «Мишени» среди игр,
+   * где она тратится, а нативный экран о кошельке не знал: партия просто кончалась (c66573de).
+   */
+  group('вторая жизнь', () {
+    final sent = <Map<String, dynamic>>[];
+
+    Future<void> open(WidgetTester tester, {int lives = 1}) async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+        _levelKey: '3',
+        if (lives > 0)
+          AbilityWallet.key: jsonEncode({'nzt48': {AbilityWallet.secondLife: lives}}),
+      });
+      state = await SharedState.open();
+      sent.clear();
+      SessionReport.sink = (json) async => sent.add(jsonDecode(json) as Map<String, dynamic>);
+      addTearDown(() => SessionReport.sink = null);
+      await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(17))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(L.t('start')));
+      await tester.pump();
+    }
+
+    /// Ошибаться в каждом раунде: жать мимо мишени, а мишень пропускать.
+    Future<void> loseAllLives(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        final f = await waitField(tester);
+        if (f == null || find.byKey(const Key('targets-press')).evaluate().isEmpty) return;
+        final all = [f.circle, ...f.squares];
+        if (all.length == all.toSet().length) await tester.tap(find.byKey(const Key('targets-press')));
+        for (var ms = 0; ms < 2400 && find.byKey(const Key('targets-press')).evaluate().isNotEmpty; ms += 100) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+    }
+
+    final offer = find.byKey(const Key('life-offer'));
+    final verdict = find.byKey(const Key('targets-verdict'));
+    int left() => AbilityWallet(state).count(AbilityWallet.secondLife);
+
+    testWidgets('🔴 жизни кончились — партия спрашивает, продолжает с одной жизнью и ступень не двигает', (tester) async {
+      await open(tester);
+      await loseAllLives(tester);
+      expect(offer, findsOneWidget);
+      expect(verdict, findsNothing);
+      await tester.pump(const Duration(seconds: 30));
+      expect(offer, findsOneWidget, reason: 'пока человек думает, партия стоит');
+      expect(left(), 1, reason: 'без нажатия штуку не списываем');
+
+      await tester.tap(find.byKey(const Key('life-take')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(offer, findsNothing);
+      expect(left(), 0);
+      expect(find.byKey(const Key('targets-press')), findsOneWidget);
+
+      await loseAllLives(tester);
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing, reason: 'вторая жизнь — одна на партию');
+      expect(find.byKey(const Key('targets-life-used')), findsOneWidget);
+      expect(state.get(_levelKey), '3', reason: 'за штуку ступень не покупается и не теряется');
+      expect(sent.single['details'], containsPair('second_life', true));
+      expect(sent.single['time_seconds'], lessThan(25), reason: 'раздумье в время партии не входит');
+    });
+
+    testWidgets('отказ: партия кончена, штука цела', (tester) async {
+      await open(tester);
+      await loseAllLives(tester);
+      await tester.tap(find.byKey(const Key('life-decline')));
+      await tester.pumpAndSettle();
+      expect(verdict, findsOneWidget);
+      expect(left(), 1);
+      expect(sent, hasLength(1));
+    });
+
+    testWidgets('кошелёк пуст — вопроса нет, партия кончается как раньше', (tester) async {
+      await open(tester, lives: 0);
+      await loseAllLives(tester);
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing);
+      expect(verdict, findsOneWidget);
+    });
   });
 
   Future<void> playCleanStage(WidgetTester tester) async {

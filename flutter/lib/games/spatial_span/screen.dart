@@ -65,6 +65,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
   int _lit = -1;
   bool? _lastAnswer;
   GameTimer? _timer;
+  final _attemptTime = GameAttemptTime();
   _SpanBeat? _beat;
   int? _due;
   int _flashIndex = 0;
@@ -134,6 +135,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
     final g = _game!;
     // Пробный заход решается ДО первого стимула; в шаге зарядки его не бывает.
     _practice.decide(allowed: _trail == null && !GamePreset.isPreset);
+    _attemptTime.restart();
     _show(g.params.startSpan);
   }
 
@@ -148,6 +150,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
       'level': g.level, 'phase': _phase.name, 'beat': _beat?.name,
       'remaining': due == null ? null : math.max(0, due - gameNow()),
       'index': _flashIndex, 'completed': _completedRows, 'current': g.entered,
+      'elapsed': _attemptTime.elapsedMs,
     });
   }
 
@@ -200,6 +203,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
       }
       g.recalling = phase == Phase.recall && !verdict;
       if (saved['lesson'] == true) LessonUsed.mark();
+      _attemptTime.restart(elapsedMs: saved['elapsed'] as int? ?? 0);
       setState(() {
         _game = g;
         _phase = phase;
@@ -292,6 +296,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
 
   Future<void> _finish() async {
     _trail?.clear();
+    _attemptTime.stop();
     final g = _game!;
     setState(() {
       _phase = Phase.done;
@@ -302,11 +307,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
     if (!identical(_game, g)) return;
     var counted = false;
     if (!practice) {
-      if (g.passed) {
-        counted = await _ladder.win();
-      } else {
-        await _ladder.fail();
-      }
+      counted = await _report(g);
     }
     if (mounted && identical(_game, g)) {
       setState(() {
@@ -314,6 +315,30 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen>
         _settled = true;
       });
     }
+  }
+
+  /// Итог партии — те же поля, что у веба (`spatial-span.tsx`): до 01.01.2027 он уходил
+  /// пустым, и в статистике стояло «0 очков, 0 секунд» (399bc938).
+  /// Шаг зарядки сверяет режим и сложность дословно — у него подпись ставит лестница.
+  Future<bool> _report(SpatialSpanGame g) async {
+    final score = math.max(0, g.span * 250 - g.totalErrors * 50);
+    final mode = GamePreset.isPreset ? null : '${g.params.gridSize}x${g.params.gridSize}-backward';
+    final difficulty = GamePreset.isPreset ? null : 'medium';
+    final details = <String, Object?>{'level': g.level, 'span': g.span, 'grid': g.params.gridSize};
+    if (g.passed) {
+      return _ladder.win(
+        score: score, timeSeconds: _attemptTime.seconds, errors: g.totalErrors,
+        mode: mode, difficulty: difficulty, details: details,
+        // Партия ВСЕГДА кончается двумя ошибками на последней длине: посчитай звёзды
+        // по ним — и три звезды стали бы недостижимы. Остаются как были.
+        stars: 3,
+      );
+    }
+    await _ladder.fail(
+      score: score, timeSeconds: _attemptTime.seconds, errors: g.totalErrors,
+      mode: mode, difficulty: difficulty, details: details,
+    );
+    return false;
   }
 
   /// Заголовок один на экран и на разбор. Все подписи экрана — из общего с вебом словаря

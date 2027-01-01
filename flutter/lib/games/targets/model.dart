@@ -445,6 +445,13 @@ class TargetsGame {
     }
   }
 
+  /// Купленная вторая жизнь: партия продолжается с одной жизнью (веб `takeSecondLife`).
+  void revive() {
+    if (!over || lives > 0) return;
+    lives = 1;
+    over = false;
+  }
+
   /// Закрыть раунд и, если набралось десять, шагнуть на уровень выше.
   /// true — уровень вырос.
   bool advance() {

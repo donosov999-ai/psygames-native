@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/bart/model.dart';
 import 'package:psygames_flutter/games/bart/screen.dart';
+import 'package:psygames_flutter/shell/app_haptics.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -38,10 +40,8 @@ void main() {
 
   /// Диаметр шара на экране. Размер — единственная подсказка о том, сколько
   /// накачано; про ПРЕДЕЛ он не говорит ничего.
-  double balloonSize() {
-    final c = find.byKey(const Key('bart-balloon')).evaluate().first.widget as Container;
-    return c.constraints!.maxWidth;
-  }
+  double balloonSize(WidgetTester tester) =>
+      tester.getSize(find.byKey(const Key('bart-balloon'))).width;
 
   testWidgets('🔴 шар растёт с каждым нажатием и предел НЕ показывается', (tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -51,12 +51,12 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     expect(pumpsOnScreen(), 0);
-    final first = balloonSize();
+    final first = balloonSize(tester);
 
     await tester.tap(find.byKey(const Key('bart-pump')));
     await tester.pump();
     expect(pumpsOnScreen(), 1);
-    expect(balloonSize(), greaterThan(first), reason: 'шар не вырос после нажатия');
+    expect(balloonSize(tester), greaterThan(first), reason: 'шар не вырос после нажатия');
     // ⚠️ На экране нет ни одного числа, равного пределу шара: узнать его можно
     // только взрывом. Сам предел лежит в модели и в кадр не попадает.
     expect(find.textContaining(L.t('hud_atRisk')), findsWidgets);
@@ -129,6 +129,55 @@ void main() {
     expect(st.data, L.t('bartPopped'), reason: 'лопнувший шар объявлен обналиченным');
     expect(cashed(), isFalse);
   });
+
+  for (final enabled in [true, false]) {
+    testWidgets('вибрация накачки, банка и взрыва: $enabled', (tester) async {
+      await state.set(hapticKey, '$enabled');
+      await tester.pumpWidget(MaterialApp(
+        home: BartScreen(state: state, rnd: Random(3)),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(L.t('start')));
+      await tester.pump();
+
+      final pulses = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          pulses.add('${call.arguments}');
+        }
+        return null;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final pump = find.byKey(const Key('bart-pump'));
+      final cash = find.byKey(const Key('bart-cash'));
+      await tester.tap(pump);
+      await tester.pump();
+      expect(popped(), isFalse);
+      await tester.tap(cash);
+      await tester.pump();
+      expect(cashed(), isTrue);
+      expect(pulses, enabled ? List.filled(2, 'HapticFeedbackType.selectionClick') : isEmpty);
+      await tester.pump(const Duration(milliseconds: bartCashMs + 35));
+
+      for (var i = 0; i < 100 && !popped(); i++) {
+        pulses.clear();
+        await tester.tap(pump);
+        await tester.pump();
+        expect(pulses, enabled
+            ? [popped() ? 'HapticFeedbackType.heavyImpact' : 'HapticFeedbackType.selectionClick']
+            : isEmpty);
+      }
+      expect(popped(), isTrue);
+      pulses.clear();
+      expect(tester.widget<FilledButton>(pump).onPressed, isNull);
+      expect(tester.widget<FilledButton>(cash).onPressed, isNull);
+      await tester.pump(const Duration(milliseconds: bartPopMs + 35));
+      expect(pulses, isEmpty, reason: 'переход к следующему шару не вибрирует');
+    });
+  }
 
   testWidgets('🔴 на L15 предел у КАЖДОГО шара свой: одного числа не выучить', (tester) async {
     SharedPreferences.setMockInitialValues({_levelKey: '15'});
