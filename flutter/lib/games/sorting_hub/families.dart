@@ -4,7 +4,7 @@ import '../../shell/hub_screen.dart' show HubModeSection;
 /// Карточки раздела: состав утвердил Денис 01.01.2027. Адреса, пройденное и тропа от него не
 /// зависят. Новая игра раздела ставится сюда же, иначе `test/hub_families_test.dart` краснеет.
 const sortingFamilies = <HubFamily>[
-  HubFamily('familySort', [
+  HubFamily('sortingGroup', [
     HubModeSection('goodsSort', [
       '/games/goods-sort',
       '/games/goods-sort-daily',
@@ -81,8 +81,8 @@ const sortingFamilies = <HubFamily>[
       '/games/card-layout',
     ]),
   ]),
-  HubFamily('familyTowers', [
-    HubModeSection('familyTowers', [
+  HubFamily('towersGroup', [
+    HubModeSection('towersGroup', [
       '/games/hanoi',
       '/games/tower-london',
     ]),
@@ -97,7 +97,7 @@ const sortingFamilies = <HubFamily>[
 
 /// Ключи стоят данными, а не вызовом `L.t`: этот список собирает их в словарь.
 const sortingFamilyKeys = <String>[
-  'familySort',
+  'sortingGroup',
   'goodsSort',
   'familyTubes',
   'familyFood',
@@ -110,6 +110,6 @@ const sortingFamilyKeys = <String>[
   'blockPuzzles',
   'pentomino',
   'solitaireFamily',
-  'familyTowers',
+  'towersGroup',
   'familyKids',
 ];

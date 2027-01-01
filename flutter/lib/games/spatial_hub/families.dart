@@ -95,7 +95,7 @@ const spatialFamilies = <HubFamily>[
       '/games/spatial-four-winds',
     ]),
   ]),
-  HubFamily('familyRoutes', [
+  HubFamily('routesGroup', [
     HubModeSection('navigator', [
       '/games/navigator',
       '/games/navigator-hex-cycle',
@@ -196,7 +196,7 @@ const spatialFamilyKeys = <String>[
   'spatialSnakeLinesFamily',
   'familyBridges',
   'familyOtherLines',
-  'familyRoutes',
+  'routesGroup',
   'navigator',
   'puzzlesCube',
   'sudokuHubOther',
