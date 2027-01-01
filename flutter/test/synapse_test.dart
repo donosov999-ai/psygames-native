@@ -13,6 +13,7 @@ import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/synapse/synapse_feed.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:synapse_pet/synapse_pet.dart' show SynapseNeed;
 
 /// 🗨 СИНАПС ГОВОРИТ ПОСЛЕ ПАРТИИ (задача 852e4b4a; схема владельца — COMMON_OPTIONS §6).
 ///
@@ -125,12 +126,16 @@ void main() {
   });
 
   group('пузырь «Питомца»', () {
-    Future<void> mount(WidgetTester t, SharedState s, {Size size = const Size(780, 6000), double text = 1}) async {
+    // Пузырь остался Роботу и Созвездию; Синапс говорит в окнах итога, а здесь у него шкалы.
+    Map<String, Object?> robot() =>
+        (jsonDecode(jsonEncode(load('test/fixtures/pet_model.json')).replaceAll('/pet/cat/', '/pet/robot/')) as Map).cast();
+
+    Future<void> mount(WidgetTester t, SharedState s, {Size size = const Size(780, 6000), double text = 1, bool cat = false}) async {
       t.view.physicalSize = size * 2;
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
       ScreenUi.reset();
-      ScreenUi.model(PetScreen.route).value = load('test/fixtures/pet_model.json');
+      ScreenUi.model(PetScreen.route).value = cat ? load('test/fixtures/pet_model.json') : robot();
       await t.pumpWidget(
         MediaQuery(
           data: MediaQueryData(size: size, textScaler: TextScaler.linear(text)),
@@ -174,6 +179,20 @@ void main() {
       expect(bubble.right <= 320 && bubble.left >= 0, isTrue, reason: '$bubble');
       expect(bubble.top, greaterThanOrEqualTo(pet.bottom));
     });
+
+    for (final (size, text) in [(const Size(402, 874), 1.0), (const Size(320, 568), 2.0)]) {
+      testWidgets('Синапс: вместо пузыря шесть шкал, нажатие ухаживает ($size, шрифт $text)', (t) async {
+        final s = await stateWith({});
+        await mount(t, s, size: size, text: text, cat: true);
+        expect(t.takeException(), isNull);
+        expect(find.byKey(const ValueKey('pet-bubble')), findsNothing);
+        expect(find.byKey(const ValueKey('pet-synapse-next')), findsNothing);
+        for (final n in SynapseNeed.values) {
+          final r = t.getRect(find.byKey(ValueKey('synapse-need-${n.name}')));
+          expect(r.left >= 0 && r.right <= size.width, isTrue, reason: '$n $r');
+        }
+      });
+    }
 
     testWidgets('без общей памяти — пузырь как был', (t) async {
       ScreenUi.reset();

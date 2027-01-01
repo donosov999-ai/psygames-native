@@ -197,7 +197,7 @@ void main() {
           expect(t.takeException(), isNull);
           js.clear();
           await t.tap(key('pet-care-play'));
-          expect(paths, ['/shop', '/games'], reason: 'Play ведёт в игру; без своей модели — в каталог');
+          expect(paths, ['/shop'], reason: 'Play — игра с самим котом, другой экран не открывается');
           expect(js, isEmpty);
         },
       );
@@ -341,7 +341,8 @@ void main() {
         ],
       }),
     );
-    ScreenUi.model('/pet').value = pet();
+    // У Синапса здесь шкалы; реплики листает Робот.
+    ScreenUi.model('/pet').value = (jsonDecode(jsonEncode(pet()).replaceAll('/pet/cat/', '/pet/robot/')) as Map).cast<String, Object?>();
     await mount(
       t,
       PetScreen(origin: 'http://127.0.0.1:1', ownModel: false, state: s),

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:synapse_pet/synapse_pet.dart' show SynapseEvent, SynapseLife, SynapseLook;
+import 'package:synapse_pet/synapse_pet.dart' show SynapseEvent, SynapseLife, SynapseLook, SynapseNeed, SynapseNeedBars;
 
 import 'feedback_fab.dart' show FabRules;
 import 'info_screens.dart' show ModelPage, circleBack;
@@ -12,7 +12,6 @@ import 'pet_cat.dart';
 import 'pet_model.dart';
 import 'pet_materialization.dart';
 import 'pet_gem_console.dart';
-import 'pet_quick_game.dart';
 import 'design_template.dart';
 import 'chrome_art.dart';
 import 'aurora_readability.dart';
@@ -406,6 +405,7 @@ class _PetScreenState extends State<PetScreen>
     }
     _debounce?.cancel();
     _holdEnd?.cancel();
+    _playEnd?.cancel();
     _life.dispose();
     _own.dispose();
     _name.dispose();
@@ -445,6 +445,9 @@ class _PetScreenState extends State<PetScreen>
     if (state == _seenState) return;
     _seenState = state;
     if (state.isEmpty || state == 'idle') return;
+    if (widget.state case final s? when state == 'eat' || state == 'groom' || state == 'wiggle') {
+      unawaited(PetCat.mark(s, state == 'wiggle' ? SynapseNeed.love : null));
+    }
     _holdEnd?.cancel();
     _life.act(
       PetCat.motionOf(state),
@@ -464,6 +467,38 @@ class _PetScreenState extends State<PetScreen>
 
   /// Сам по себе кот живёт, пока экран на виду. Под открытой игрой замирает,
   /// иначе праздновал бы за её спиной. Пришли сразу с тренировки — радуется ей.
+  Widget _needs(Map<String, Object?> m, WebColors web) {
+    final s = widget.state!;
+    bool can(String id) => id == 'feed'
+        ? _map(m['feed'])['fed'] != true
+        : _list(m['care']).any((c) => c['id'] == id && c['enabled'] == true);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: SynapseNeedBars(
+          key: const ValueKey('pet-needs'),
+          care: PetCat.care(s, PetCat.now()),
+          belly: PetCat.belly(s),
+          locale: s.language,
+          clock: PetCat.now,
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: web.text),
+          track: web.border,
+          onTap: (n) {
+            final id = switch (n) {
+              SynapseNeed.food => 'feed',
+              SynapseNeed.clean => 'wash',
+              SynapseNeed.love => 'stroke',
+              SynapseNeed.fun => 'play',
+              SynapseNeed.sleep || SynapseNeed.toilet => null,
+            };
+            if (id != null && can(id)) _act(id);
+          },
+        ),
+      ),
+    );
+  }
+
   void _syncLife(bool cat, bool onTop) {
     final on = cat && onTop && widget.active && _foreground && !MediaQuery.disableAnimationsOf(context);
     _life.run(on);
@@ -477,19 +512,24 @@ class _PetScreenState extends State<PetScreen>
 
   void _act(String a, [List<Object?> args = const []]) {
     if (a == 'feed' || a == 'wash') _hold();
-    if (a == 'play') return _playGame();
+    if (a == 'play') return _playWithPet();
     ScreenUi.actWhenReady(PetScreen.route, a, args);
   }
 
-  /// «Поиграть» — настоящая короткая партия: только она снимает грусть. Вернулся — кот радуется ([_syncLife]).
-  void _playGame() {
-    final open = TabChromeHost.open, state = widget.state, data = _data;
-    if (open == null) {
-      ScreenUi.act(PetScreen.route, 'play');
-    } else {
-      open(state == null || data == null ? PetQuickGame.catalog : PetQuickGame.route(state, data, Profiles.current));
-    }
+  /// «Поиграть» — с самим питомцем: кот гоняет шарик и перестаёт грустить, другой экран не открывается
+  /// (одинаково во всех приложениях). Веб об этой кнопке не знает.
+  void _playWithPet() {
+    if (_playing) return;
+    if (widget.state case final s?) unawaited(PetCat.play(s));
+    setState(() => _playing = true);
+    _playEnd = Timer(SynapseLife.cycle('play'), () {
+      if (mounted) setState(() => _playing = false);
+    });
+    _life.act('play', event: SynapseEvent.trained);
   }
+
+  bool _playing = false;
+  Timer? _playEnd;
 
   void _save() {
     setState(() => _editing = false);
@@ -529,7 +569,8 @@ class _PetScreenState extends State<PetScreen>
             );
       final p = _map(m['portrait']);
       final specs = _map(p['specs']);
-      final state = _s(p['state']);
+      // У робота и созвездия своего шарика нет: пока играют, они радуются.
+      final state = _playing && PetSpec.fromJson(specs['idle'])?.catMotion == null ? 'wiggle' : _s(p['state']);
       final spec =
           PetSpec.fromJson(specs[state]) ?? PetSpec.fromJson(specs['idle']);
       final cat = spec?.catMotion != null;
@@ -878,11 +919,14 @@ class _PetScreenState extends State<PetScreen>
           PetAction(
             id: 'pet-care-${c['id']}',
             // Прозрачные пузыри на светлой плашке не видны.
-            emoji: c['id'] == 'wash' ? '🧼' : _s(c['emoji']),
+            emoji: switch (c['id']) {
+              'wash' => '🧼',
+              'play' => '🎾', // тот же мячик, что на шкале «Веселье»
+              _ => _s(c['emoji']),
+            },
             title: _s(c['label']),
             badge: switch (c['id']) {
               'wash' when c['enabled'] != true => '✓',
-              'play' => L.t('eye1min'),
               _ => null,
             },
             semantics: _s(c['a11y']),
@@ -1085,7 +1129,7 @@ class _PetScreenState extends State<PetScreen>
               style: TextStyle(fontWeight: FontWeight.w700, color: web.text),
             ),
           ),
-          IconButton(
+          if (!cat || widget.state == null) IconButton(
             key: const ValueKey('pet-synapse-next'),
             tooltip: L.t('synapseNextLine'),
             onPressed: sayNext,
@@ -1112,7 +1156,8 @@ class _PetScreenState extends State<PetScreen>
           SizedBox(height: portrait, child: selector),
           lookRow,
         ],
-        speechBox,
+        // У кота вместо случайных фраз — его шкалы: говорит он в окнах победы и поражения.
+        if (cat && widget.state != null) _needs(m, web) else speechBox,
         if (!aurora) ...[
           Padding(
             padding: const EdgeInsets.only(top: 2),
@@ -1138,10 +1183,8 @@ class _PetScreenState extends State<PetScreen>
             hint(feed['needMore'], key: const ValueKey('pet-feed-hint')),
           careRow,
         ],
-        if (cat && widget.state != null) ...[
-          if (PetCat.hintKey(PetCat.look(widget.state!)) case final key?)
-            hint(L.t(key), key: const ValueKey('pet-look-reason')),
-        ] else if (m['lookReason'] != null)
+        // У кота это говорят шкалы и он сам: «Перекормлен» рядом с пустой сытостью только путает.
+        if ((!cat || widget.state == null) && m['lookReason'] != null)
           hint(m['lookReason'], key: const ValueKey('pet-look-reason')),
         _PetStages(total: int.tryParse(_s(m['total'])) ?? 0),
         Padding(

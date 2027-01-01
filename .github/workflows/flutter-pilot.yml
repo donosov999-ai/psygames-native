@@ -80,6 +80,10 @@ jobs:
           flutter-version: 3.47.5
           channel: stable
           cache: true
+      - name: Доступ к закрытому пакету кота
+        uses: ./.github/actions/mascot-access
+        with:
+          key: ${{ secrets.MASCOT_DEPLOY_KEY }}
       - name: Зависимости
         run: flutter pub get
       - name: Все уровни языка — отдельный чистый процесс
@@ -97,6 +101,10 @@ jobs:
           flutter-version: 3.47.5
           channel: stable
           cache: true
+      - name: Доступ к закрытому пакету кота
+        uses: ./.github/actions/mascot-access
+        with:
+          key: ${{ secrets.MASCOT_DEPLOY_KEY }}
       - name: Зависимости
         run: flutter pub get
       - name: Переводы — отдельный чистый процесс
@@ -124,6 +132,10 @@ jobs:
           flutter-version: 3.47.5
           channel: stable
           cache: true
+      - name: Доступ к закрытому пакету кота
+        uses: ./.github/actions/mascot-access
+        with:
+          key: ${{ secrets.MASCOT_DEPLOY_KEY }}
       - run: flutter pub get
       - name: Карта языковых уровней
         run: |
@@ -287,6 +299,10 @@ jobs:
           flutter-version: 3.47.5
           channel: stable
           cache: true
+      - name: Доступ к закрытому пакету кота
+        uses: ./.github/actions/mascot-access
+        with:
+          key: ${{ secrets.MASCOT_DEPLOY_KEY }}
       - run: flutter pub get
       - name: Pinned Android NDK
         run: |
