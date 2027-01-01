@@ -491,7 +491,6 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     if (_phase == _Phase.setup) return _setup();
     final round = _round!;
     final world = _world!;
-    final left = round.durationMs - world.timeMs;
     final inPlay = _phase != _Phase.result;
     return GameShell(
       title: _title,
@@ -517,12 +516,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         HudItem(label: L.t('level'), value: '$_levelPlayed', icon: Icons.flag_outlined),
         HudItem(label: L.t('round'), value: '${_index + 1}/$trackerCircles', icon: Icons.repeat),
         HudItem(label: L.t('trkTargets'), value: '${round.targetCount}', icon: Icons.adjust),
+        // Счётчик один на весь раунд: время показывает полоса, а смена подписи
+        // меняла высоту строки и двигала поле.
         HudItem(
-          label: _phase == _Phase.moving ? L.t('timeLeftLabel') : L.t('puzzleHudMarked'),
-          value: _phase == _Phase.moving
-              ? '${(left / 1000).ceil()} ${L.t('secShort')}'
-              : '${_selected.length}/${round.targetCount}',
-          icon: _phase == _Phase.moving ? Icons.timer_outlined : Icons.check_circle_outline,
+          label: L.t('puzzleHudMarked'),
+          value: '${_selected.length}/${round.targetCount}',
+          icon: Icons.check_circle_outline,
         ),
       ] : const [],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень, а снимок
