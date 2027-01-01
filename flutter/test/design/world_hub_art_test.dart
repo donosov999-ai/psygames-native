@@ -144,6 +144,7 @@ void main() {
         await t.pumpAndSettle();
         if (index != 0) {
           final row = find.byKey(ValueKey('hub-mode-$route'));
+          await showHubMode(t, route);
           await t.ensureVisible(row);
           await t.pumpAndSettle();
           await t.tap(row.hitTestable());

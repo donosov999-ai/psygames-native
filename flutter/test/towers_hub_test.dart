@@ -69,6 +69,7 @@ void main() {
           },
         );
         final row = find.byKey(ValueKey('hub-mode-$route'));
+        await showHubMode(tester, route);
         await Scrollable.ensureVisible(tester.element(row), alignment: .4);
         await tester.pumpAndSettle();
         await tester.tap(row);
@@ -127,6 +128,7 @@ void main() {
         expect(menu.options.map((mode) => mode.route), contains(card));
         expect(menu.options.map((mode) => mode.route), isNot(contains(old)));
         final row = find.byKey(ValueKey('hub-mode-$card'));
+        await showHubMode(tester, card);
         await Scrollable.ensureVisible(tester.element(row), alignment: .4);
         await tester.pumpAndSettle();
         await tester.tap(row);

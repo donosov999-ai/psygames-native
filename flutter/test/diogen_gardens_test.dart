@@ -121,6 +121,7 @@ void main() {
           await t.tap(card.hitTestable());
         }
         final mode = find.byKey(const Key('hub-mode-$route'));
+        await showHubMode(t, route);
         await until(t, mode);
         await t.ensureVisible(mode);
         await t.pump(const Duration(milliseconds: 350));

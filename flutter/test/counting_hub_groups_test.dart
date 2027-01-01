@@ -531,6 +531,7 @@ void main() {
         await t.tap(card);
         await t.pumpAndSettle();
         final own = find.byKey(Key('hub-mode-$route'));
+        await showHubMode(t, route);
         await t.ensureVisible(own);
         await t.pumpAndSettle();
         await t.tap(own);

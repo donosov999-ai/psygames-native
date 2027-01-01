@@ -63,6 +63,10 @@ class GameModeList extends StatefulWidget {
   /// Со скольких режимов над списком стоит поиск: двенадцать видно и так.
   static const searchFrom = 13;
 
+  /// По сколько строк список достраивается. Двести строк разом замораживали экран
+  /// на каждом нажатии (замер в симуляторе 01.01.2027).
+  static const page = 24;
+
   final List<HubModeOption> options;
   final String selectedRoute;
   final ValueChanged<HubModeOption> onSelect;
@@ -91,6 +95,38 @@ class _GameModeListState extends State<GameModeList> {
   late final _startRoute = widget.selectedRoute;
   String _query = '';
   int? _section;
+  ScrollPosition? _scroll;
+
+  /// Сколько строк уже построено; открытый режим виден сразу, остальные растут с прокруткой.
+  late int _built =
+      GameModeList.page +
+      math.max(
+        0,
+        widget.options.indexWhere((mode) => mode.route == _startRoute),
+      );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scroll = Scrollable.maybeOf(context)?.position;
+    if (identical(scroll, _scroll)) return;
+    _scroll?.removeListener(_grow);
+    _scroll = scroll?..addListener(_grow);
+  }
+
+  @override
+  void dispose() {
+    _scroll?.removeListener(_grow);
+    super.dispose();
+  }
+
+  void _grow() {
+    final scroll = _scroll;
+    if (!mounted || scroll == null || !scroll.hasContentDimensions) return;
+    if (scroll.extentAfter > scroll.viewportDimension) return;
+    if (_built >= _found.length) return;
+    setState(() => _built += GameModeList.page);
+  }
 
   @override
   void initState() {
@@ -121,20 +157,21 @@ class _GameModeListState extends State<GameModeList> {
             mode,
       ];
     }
-    final ranked = [
-      for (final (index, mode) in widget.options.indexed)
-        if (gameSearchRank(
-              route: mode.route,
-              name: mode.name,
-              query: _query,
-              aliases: widget.aliases[mode.route] ?? const [],
-            )
-            case final rank?)
-          (rank: rank, index: index, mode: mode),
-    ]..sort((a, b) {
-        final byRank = a.rank.compareTo(b.rank);
-        return byRank == 0 ? a.index.compareTo(b.index) : byRank;
-      });
+    final ranked =
+        [
+          for (final (index, mode) in widget.options.indexed)
+            if (gameSearchRank(
+                  route: mode.route,
+                  name: mode.name,
+                  query: _query,
+                  aliases: widget.aliases[mode.route] ?? const [],
+                )
+                case final rank?)
+              (rank: rank, index: index, mode: mode),
+        ]..sort((a, b) {
+          final byRank = a.rank.compareTo(b.rank);
+          return byRank == 0 ? a.index.compareTo(b.index) : byRank;
+        });
     return [for (final row in ranked) row.mode];
   }
 
@@ -145,6 +182,12 @@ class _GameModeListState extends State<GameModeList> {
     final settingsFor = widget.settingsFor;
     final details = widget.details;
     final found = _found;
+    // Без прокрутки достраивать нечем: там список виден целиком.
+    final shown = _scroll == null ? found : found.take(_built);
+    if (_scroll != null && _built < found.length) {
+      // Высокому экрану или короткой выборке первой порции может не хватить.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _grow());
+    }
     final theme = AuroraFrame.of(context) ?? Theme.of(context);
     final scheme = theme.colorScheme;
     final aurora =
@@ -181,7 +224,10 @@ class _GameModeListState extends State<GameModeList> {
                     context,
                     hint: L.t('catalogSearch'),
                   ),
-                  onChanged: (value) => setState(() => _query = value),
+                  onChanged: (value) => setState(() {
+                    _query = value;
+                    _built = GameModeList.page;
+                  }),
                 ),
               ),
             ),
@@ -198,8 +244,10 @@ class _GameModeListState extends State<GameModeList> {
                     key: ValueKey('hub-mode-section-$index'),
                     label: Text('${section.title} · ${section.routes.length}'),
                     selected: _section == index,
-                    onSelected: (on) =>
-                        setState(() => _section = on ? index : null),
+                    onSelected: (on) => setState(() {
+                      _section = on ? index : null;
+                      _built = GameModeList.page;
+                    }),
                   ),
               ],
             ),
@@ -211,7 +259,7 @@ class _GameModeListState extends State<GameModeList> {
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(L.t('catalogNothing'), textAlign: TextAlign.center),
             ),
-          for (final mode in found) ...[
+          for (final mode in shown) ...[
             if (_query.trim().isEmpty)
               if (widget.sections
                       .where((section) => section.routes.first == mode.route)
@@ -560,11 +608,11 @@ class _HubModePickerState extends State<HubModePicker> {
             // Без своей дорожки ждать нечего: уровни покажет вход самой игры.
             onTap: last == null
                 ? () => _setupOnPlay(option) && widget.openSetup != null
-                    ? _settings(option)
-                    : _start(
-                        option,
-                        widget.quickParams?.call(option) ?? const {},
-                      )
+                      ? _settings(option)
+                      : _start(
+                          option,
+                          widget.quickParams?.call(option) ?? const {},
+                        )
                 : data == null
                 ? null
                 : () => _start(option, {

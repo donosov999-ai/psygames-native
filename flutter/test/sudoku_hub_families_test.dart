@@ -169,4 +169,29 @@ void main() {
     expect(samurai, findsOneWidget);
     expect(toroidal, findsNothing);
   });
+
+  testWidgets('двести режимов не строятся разом, но до последнего можно долистать', (t) async {
+    await hub(t);
+    await t.tap(find.byKey(const ValueKey('hub-card-/games/sudoku-classic')));
+    await t.pumpAndSettle();
+    int rows() => find.byType(ListTile).evaluate().length;
+    expect(rows(), lessThan(60));
+    final extra = find.byKey(const ValueKey('hub-mode-section-4'));
+    await t.ensureVisible(extra);
+    await t.pumpAndSettle();
+    await t.tap(extra);
+    await t.pumpAndSettle();
+    expect(rows(), lessThan(60));
+    final last = sudokuHubSections['sudoku']!.last.routes.last;
+    final end = find.byKey(ValueKey('hub-mode-$last'));
+    expect(end, findsNothing);
+    await t.scrollUntilVisible(
+      end,
+      900,
+      scrollable: find
+          .descendant(of: find.byKey(const Key('hub-family-setup-scroll')), matching: find.byType(Scrollable))
+          .first,
+    );
+    expect(end, findsOneWidget);
+  });
 }

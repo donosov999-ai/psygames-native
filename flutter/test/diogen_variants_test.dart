@@ -535,6 +535,7 @@ void main() {
         }
         if (inFamily) {
           final mode = find.byKey(ValueKey('hub-mode-${game.route}'));
+          await showHubMode(t, game.route);
           await until(t, mode);
           await t.ensureVisible(mode);
           await t.pump(const Duration(milliseconds: 200));

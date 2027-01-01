@@ -72,11 +72,18 @@ void main() {
     expect(find.text(L.t('catalogNothing')), findsOneWidget);
     await t.enterText(search, '');
     await t.pumpAndSettle();
-    expect(rows, findsNWidgets(129));
+    // Список вернулся целиком: строки достраиваются с прокруткой, последняя достижима.
+    expect(rows.evaluate().length, inInclusiveRange(20, 60));
     expect(
       t.widget<ListTile>(find.byKey(const ValueKey('hub-mode-/games/sudoku?mode=world-rule-7'))).selected,
       isTrue,
     );
+    await t.scrollUntilVisible(
+      find.text('Правило 129'),
+      900,
+      scrollable: find.ancestor(of: search, matching: find.byType(Scrollable)).last,
+    );
+    expect(find.text('Правило 129'), findsOneWidget);
   });
 
   testWidgets('с открытой клавиатурой найденное видно, выбор её закрывает', (t) async {

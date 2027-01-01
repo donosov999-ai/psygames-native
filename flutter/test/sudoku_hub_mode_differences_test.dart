@@ -62,6 +62,7 @@ void main() {
     await tester.tap(tile);
     await tester.pumpAndSettle();
     final mode = find.byKey(ValueKey('hub-mode-$card'));
+    await showHubMode(tester, card);
     await Scrollable.ensureVisible(tester.element(mode), alignment: .4);
     await tester.pumpAndSettle();
     await tester.tap(mode);
@@ -111,6 +112,7 @@ void main() {
       expect(picker.options.map((mode) => mode.route),
           containsAll(variants.keys));
       for (final entry in variants.entries) {
+        await showHubMode(tester, entry.key);
         expectDetailShown(tester, entry.key, picker);
         // Подпись — конкретная проверенная строка, а не любой текст:
         // отличия только про наборы досок, размер, лесенку и управление.

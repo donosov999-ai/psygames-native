@@ -1616,7 +1616,10 @@ class _HubScreenState extends State<HubScreen> {
                         top: 6,
                         end: 6,
                         child: Tooltip(
-                          message: modes.join(' · '),
+                          // Двести названий подряд не нужны ни глазу, ни экранному диктору.
+                          message: modes.length <= 12
+                              ? modes.join(' · ')
+                              : '${modes.take(8).join(' · ')}…',
                           child: DecoratedBox(
                             key: ValueKey('hub-modes-badge-${c.route}'),
                             decoration: BoxDecoration(

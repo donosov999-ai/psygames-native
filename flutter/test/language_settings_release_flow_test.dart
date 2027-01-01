@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_start.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -49,7 +50,7 @@ void main() {
         );
         await t.pumpAndSettle();
         final button = find.descendant(
-          of: find.byKey(const Key('hub-gradient-header')),
+          of: find.byType(HubStart),
           matching: find.byKey(const Key('hub-language-settings')),
         );
         expect(button.hitTestable(), findsOneWidget);

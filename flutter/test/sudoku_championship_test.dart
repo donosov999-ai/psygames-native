@@ -291,6 +291,7 @@ void main() {
             expect(card.hitTestable(), findsWidgets);
             await t.tap(card.hitTestable().first);
           }
+          await showHubMode(t, kind.route);
           await _until(t, mode);
           await t.ensureVisible(mode);
           await t.pump(const Duration(milliseconds: 150));
