@@ -83,6 +83,7 @@ class AdaptiveTrailController {
     required this.taskIds,
     required this.gameOf,
     this.enabledGames,
+    this.enabledTask,
     this.earnedSteps,
     this.pilotThreshold = 5,
   });
@@ -98,7 +99,12 @@ class AdaptiveTrailController {
   /// Функцией: шестерёнку меняют, пока тропа открыта.
   final Set<String> Function()? enabledGames;
 
-  bool _enabled(String taskId) => enabledGames?.call().contains(gameOf(taskId)) ?? true;
+  /// То же по одной ступени: режим внутри включённой игры выключают отдельно.
+  final bool Function(String taskId)? enabledTask;
+
+  bool _enabled(String taskId) =>
+      (enabledGames?.call().contains(gameOf(taskId)) ?? true) &&
+      (enabledTask?.call(taskId) ?? true);
 
   /// Сколько первых ступеней уже позади по сохранённому личному уровню. Даёт только тропа со
   /// своей лестницей: у остальных пройденное видно лишь по звёздам.

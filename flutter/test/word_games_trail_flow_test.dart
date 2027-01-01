@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/anagrams/hub_group.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/games/cloze/screen.dart';
@@ -33,7 +32,10 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
+import 'package:psygames_flutter/games/words_hub/families.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/trail_settings.dart';
 
 const _words = 'words_hub_trail_ru_en';
 const _profile = 'nzt48';
@@ -217,19 +219,13 @@ void main() {
       await _tap(t, 'hub-trail-settings');
       await t.pumpAndSettle();
       await _capture(t, frame, 'words-settings-default');
-      // Список строится по мере прокрутки, а без Arial (Linux) строки выше и последняя
-      // игра остаётся за краем. Высокое окно показывает состав целиком на любой машине.
-      final phone = t.view.physicalSize;
-      t.view.physicalSize = Size(phone.width, phone.height * 6);
-      await t.pumpAndSettle();
-      final options = t
-          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
-          .toList();
-      // Семь прежних игр и каждая словесная игра, у которой есть банк для этого языка.
-      expect(
-        options,
-        hasLength(7 + wordsHubCards('ru', trailLanguage: 'ru').length),
-      );
+      final options = await trailSettingsGames(t);
+      // Каждая игра раздела своей строкой; два курса анаграмм — отдельные тропы.
+      expect(await trailSettingsRoutes(t), {
+        for (final family in wordsFamilies)
+          for (final route in family.routes)
+            if (!route.contains('?course=')) route,
+      });
       expect(
         options.map((option) => option.key),
         contains(const ValueKey('trail-settings-game-/games/word-connections')),
@@ -243,21 +239,20 @@ void main() {
       for (final option in options) {
         expect(option.value, typingGame(option) ? isFalse : isTrue);
       }
-      for (final option in options.where(typingGame)) {
-        final item = find.byKey(option.key!);
-        await t.ensureVisible(item);
-        await t.tap(item);
-        await t.pump();
-      }
-      for (final option in options.where((option) => !typingGame(option))) {
-        final item = find.byKey(option.key!);
-        await t.ensureVisible(item);
-        await t.tap(item);
-        await t.pump();
+      for (final option in [
+        ...options.where(typingGame),
+        ...options.where((option) => !typingGame(option)),
+      ]) {
+        await setTrailGame(
+          t,
+          (option.key! as ValueKey<String>).value.substring(
+            'trail-settings-game-'.length,
+          ),
+          typingGame(option),
+        );
       }
       expect(
-        t
-            .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+        (await trailSettingsGames(t))
             .where((option) => option.value == true)
             .map((option) => option.key.toString()),
         unorderedEquals([
@@ -266,7 +261,6 @@ void main() {
         ]),
       );
       await _tap(t, 'trail-settings-apply');
-      t.view.physicalSize = phone;
       await t.pumpAndSettle();
       await start('pf-input');
       expect(GamePreset.str('trailTask'), _fluency);
@@ -602,25 +596,14 @@ void main() {
         'dictation',
         'rhythm-pitch',
       ]) {
-        final finder = find.byKey(Key('trail-settings-game-/games/$slug'));
-        if (finder.evaluate().isEmpty) {
-          await t.scrollUntilVisible(
-            finder,
-            210,
-            scrollable: find
-                .descendant(
-                  of: find.byType(BottomSheet),
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-        }
-        await t.ensureVisible(finder);
-        expect(t.widget<CheckboxListTile>(finder).value, isTrue);
-        if (slug != 'story-recall') {
-          await t.tap(finder);
-          await t.pump();
-        }
+        expect(await trailSettingsRoutes(t), contains('/games/$slug'));
+      }
+      for (final option in await trailSettingsGames(t)) {
+        expect(option.value, isTrue);
+        final route = (option.key! as ValueKey<String>).value.substring(
+          'trail-settings-game-'.length,
+        );
+        if (route != '/games/story-recall') await setTrailGame(t, route, false);
       }
       await _tap(t, 'trail-settings-apply');
       await t.pumpAndSettle();

@@ -11,6 +11,9 @@ abstract final class TrailProfileSchedule {
   /// [eligibleGames] comes from the hub's playable trail sources, not its
   /// translated labels. [defaultGames] and [selectedGames] use the same keys.
   ///
+  /// [isOff] drops a single mode the player switched off inside a selected
+  /// game. The game keeps its place in the rotation.
+  ///
   /// [protectedPrefix] contains IDs from the previous route, in route order,
   /// through the last position that must not move (including a saved attempt).
   /// The caller must persist this prefix before applying a different schedule.
@@ -27,6 +30,7 @@ abstract final class TrailProfileSchedule {
     required Iterable<String> eligibleGames,
     required Iterable<String> defaultGames,
     Iterable<String>? selectedGames,
+    bool Function(T task)? isOff,
     List<String> protectedPrefix = const [],
     int? levelsPerGame,
     int? defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
@@ -84,7 +88,9 @@ abstract final class TrailProfileSchedule {
     final tail = catalog
         .where(
           (task) =>
-              !pinned.contains(idOf(task)) && selected.contains(gameOf(task)),
+              !pinned.contains(idOf(task)) &&
+              selected.contains(gameOf(task)) &&
+              !(isOff?.call(task) ?? false),
         )
         .toList();
     if (batch == null) return List.unmodifiable([...prefix, ...tail]);

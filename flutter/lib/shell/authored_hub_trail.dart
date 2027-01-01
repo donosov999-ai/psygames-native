@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../games/hub_families.dart';
 import 'game_shell.dart';
 import 'hub_screen.dart' show HubCard, HubModeGroup;
 import 'hub_trail_setup.dart';
@@ -319,7 +320,8 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       // A protected task can remain displayed on the map after its game
       // is disabled. The live selection still gates its workout launch.
       final selected = schedule.saved.selectedGames ?? schedule.enabledGames;
-      if (!selected.contains(game)) {
+      if (!selected.contains(game) ||
+          schedule.saved.offModes.contains(workout.route)) {
         await workout.finish(TransitOutcome.skipped);
         return;
       }
@@ -440,6 +442,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           taskIds: steps.map((s) => s.id).toList(),
           gameOf: playable.gameOfId,
           enabledGames: () => _schedule?.enabledGames ?? defaultGames,
+          enabledTask: (id) => _schedule?.isEnabledTask(id) ?? true,
         );
         await _adaptive!.load();
         await _adaptive!.selectLocomotive(
@@ -454,6 +457,8 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         idOf: (step) => step.id,
         gameOf: playable.gameOf,
         games: playable.games,
+        modes: playable.modes,
+        modeOf: playable.modeOf,
         defaultGames: defaultGames,
         preferredFirst: composition.preferredFirst,
         defaultLevelsPerGame: composition.defaultLevelsPerGame,
@@ -580,6 +585,8 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         context,
         games: schedule.games,
         defaultGames: schedule.defaultGames,
+        modes: schedule.modes,
+        families: familiesOf(widget.composition?.hubRoute),
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );

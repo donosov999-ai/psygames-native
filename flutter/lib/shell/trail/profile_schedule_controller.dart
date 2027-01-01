@@ -13,6 +13,8 @@ class TrailProfileScheduleController<T> {
     required this.gameOf,
     required Iterable<TrailSettingsGame> games,
     required Iterable<String> defaultGames,
+    this.modes = const {},
+    this.modeOf,
     this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
     List<String> Function()? legacyReached,
@@ -45,6 +47,10 @@ class TrailProfileScheduleController<T> {
   final String Function(T) gameOf;
   final List<TrailSettingsGame> games;
   final Set<String> defaultGames;
+
+  /// Режимы внутри игр — строки настроек; [modeOf] говорит, чей это уровень.
+  final Map<String, List<TrailSettingsGame>> modes;
+  final String Function(T)? modeOf;
   final String? preferredFirst;
   final int? defaultLevelsPerGame;
   final GameMastery Function(String gameId)? mastery;
@@ -64,7 +70,14 @@ class TrailProfileScheduleController<T> {
 
   /// Игры, из которых сейчас собирается тропа: выбор игрока, без него — начальный список.
   Set<String> get enabledGames => _enabledGames(_saved);
-  bool isEnabledTask(String id) => enabledGames.contains(_taskGames[id]);
+  late final _taskModes = {
+    for (final task in catalog) idOf(task): modeOf?.call(task),
+  };
+  bool isEnabledTask(String id) => _isEnabled(_saved, id);
+
+  bool _isEnabled(TrailProfileScheduleState state, String id) =>
+      _enabledGames(state).contains(_taskGames[id]) &&
+      !state.offModes.contains(_taskModes[id]);
 
   Set<String> _enabledGames(TrailProfileScheduleState state) {
     final own = state.selectedGames?.intersection({
@@ -86,6 +99,9 @@ class TrailProfileScheduleController<T> {
       },
       defaultGames: defaultGames,
       selectedGames: value.selectedGames,
+      isOff: value.offModes.isEmpty
+          ? null
+          : (task) => value.offModes.contains(modeOf?.call(task)),
       protectedPrefix: value.protectedPrefix,
       levelsPerGame: value.levelsPerGame,
       defaultLevelsPerGame: defaultLevelsPerGame,
@@ -108,6 +124,7 @@ class TrailProfileScheduleController<T> {
   Future<bool> apply(TrailProfileScheduleState choices) async {
     final next = _saved.withChoices(
       selectedGames: choices.selectedGames,
+      offModes: choices.offModes,
       levelsPerGame: choices.levelsPerGame,
     );
     final projected = _reconcile(next);
@@ -116,13 +133,15 @@ class TrailProfileScheduleController<T> {
 
   TrailProfileScheduleState _reconcile(TrailProfileScheduleState state) {
     final keep = keepDisabledTask;
-    if (keep == null || state.selectedGames == null) return state;
-    final enabled = _enabledGames(state);
+    if (keep == null ||
+        (state.selectedGames == null && state.offModes.isEmpty)) {
+      return state;
+    }
     final route = _project(state);
     final prefixLength = state.protectedPrefix.length;
     final dropped = {
       for (var i = 0; i < prefixLength; i++)
-        if (!enabled.contains(gameOf(route[i])) && !keep(route[i], i)) i,
+        if (!_isEnabled(state, idOf(route[i])) && !keep(route[i], i)) i,
     };
     if (dropped.isEmpty) return state;
     final prefix = <String>[];
@@ -155,6 +174,7 @@ class TrailProfileScheduleController<T> {
     }
     return state.withChoices(
       selectedGames: state.selectedGames,
+      offModes: state.offModes,
       levelsPerGame: state.levelsPerGame,
       protectedPrefix: prefix,
     );

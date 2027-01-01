@@ -92,7 +92,9 @@ class _WorkoutTrailGuestState extends State<WorkoutTrailGuest> {
       return (
         kind: null,
         route: sudokuRoute,
-        allowed: defaults.allows(sudokuRoute, enabled),
+        allowed:
+            defaults.allows(sudokuRoute, enabled) &&
+            !(saved?.offModes.contains(sudokuRoute) ?? false),
       );
     }
 
@@ -131,7 +133,10 @@ class _WorkoutTrailGuestState extends State<WorkoutTrailGuest> {
       return (
         kind: kind,
         route: card.route,
-        allowed: game != null && selected.contains(game),
+        allowed:
+            game != null &&
+            selected.contains(game) &&
+            !(saved?.offModes.contains(card.route) ?? false),
       );
     }
     // These trails have their own task runners. Reuse their actual settings
@@ -179,7 +184,9 @@ class _WorkoutTrailGuestState extends State<WorkoutTrailGuest> {
       return (
         kind: null,
         route: address,
-        allowed: (saved?.selectedGames ?? roster.defaultGames).contains(game),
+        allowed:
+            (saved?.selectedGames ?? roster.defaultGames).contains(game) &&
+            !(saved?.offModes.contains(address) ?? false),
       );
     }
     return null;

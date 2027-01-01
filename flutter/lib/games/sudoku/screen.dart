@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../hub_families.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/design_template.dart';
@@ -702,6 +703,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         taskIds: steps.map((step) => step.taskId).toList(),
         gameOf: playable.gameOfId,
         enabledGames: () => trail!.enabledGames,
+        enabledTask: (id) => trail!.isEnabledTask(id),
         earnedSteps: () => _ladder.best - 1,
       );
       await adaptive.load();
@@ -2837,6 +2839,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     try {
       final next = await showTrailSettings(
         context, games: roster.games, defaultGames: trail.defaultGames,
+        modes: roster.modes, families: familiesOf('/games/sudoku-hub'),
         current: trail.settings ?? TrailProfileScheduleState(),
         defaultLevelsPerGame: null,
       );

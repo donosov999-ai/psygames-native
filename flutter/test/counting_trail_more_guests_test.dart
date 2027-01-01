@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'design/tatham_independent_win_audit_test.dart'
     show countingPuzzlePointerMoves;
+import 'support/trail_settings.dart';
 import 'support/game_clock_fake.dart';
 
 const _hub = HubTrailKind.counting;
@@ -169,12 +170,7 @@ void main() {
       await t.tap(gear);
       await t.pumpAndSettle();
       final cadence = _key('trail-settings-cadence');
-      final list = t.widget<ListView>(
-        find.ancestor(of: cadence, matching: find.byType(ListView)),
-      );
-      final games = (list.childrenDelegate as SliverChildListDelegate).children
-          .whereType<CheckboxListTile>()
-          .toList();
+      final games = await trailSettingsGames(t);
       final ids = games
           .map(
             (game) => (game.key! as ValueKey<String>).value.substring(

@@ -11,6 +11,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/trail_settings.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const profile = 'nzt48';
@@ -84,15 +86,7 @@ void main() {
       await t.tap(settings);
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('trail-settings-cadence')), '2');
-      final item = find.byKey(const ValueKey('trail-settings-game-$junior'));
-      final list = find
-          .descendant(
-            of: find.byType(BottomSheet),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await t.scrollUntilVisible(item, 160, scrollable: list);
-      await t.tap(item);
+      await setTrailGame(t, junior, false);
       await t.tap(find.byKey(const Key('trail-settings-apply')));
       await t.pumpAndSettle();
       await ready(settings);

@@ -33,6 +33,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/trail_settings.dart';
+
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   await tester.runAsync(() async {
     for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
@@ -118,12 +120,7 @@ void main() {
       await t.tap(gear);
       await t.pumpAndSettle();
       final cadence = find.byKey(const Key('trail-settings-cadence'));
-      final list = t.widget<ListView>(
-        find.ancestor(of: cadence, matching: find.byType(ListView)),
-      );
-      final games = (list.childrenDelegate as SliverChildListDelegate).children
-          .whereType<CheckboxListTile>()
-          .toList();
+      final games = await trailSettingsGames(t);
       final roster = await t.runAsync(() => HubTrailRoster.forHub(
         state: state,
         hubRoute: '/games/spatial-hub',
