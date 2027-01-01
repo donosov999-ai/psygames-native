@@ -1,0 +1,39 @@
+# GitHub не дал машину — прогон повторяется сам. Упавшую пробу этот файл НЕ повторяет.
+#
+# 📍 С 18.12.2026 «Пилот Flutter» 28 раз покраснел без нашей ошибки: «The job was not acquired by
+# Runner of type hosted» (macOS arm64). Остальные задания в этих прогонах были зелёными.
+#
+# Решает scripts/retry-no-runner.py (пробы рядом, scripts/tests): повтор — только если все
+# незелёные задания остались без машины. Не больше трёх попыток.
+name: Повтор, если GitHub не дал машину
+
+on:
+  workflow_run:
+    workflows: ['Пилот Flutter (пробы + сборка Android)']
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Повторить, если все незелёные задания остались без машины
+        run: |
+          set -euo pipefail
+          what=$(python3 scripts/retry-no-runner.py "$GITHUB_REPOSITORY" "$RUN" "$ATTEMPT")
+          echo "Решение: $what"
+          case "$what" in
+            no) ;;
+            failed) gh run rerun "$RUN" --failed -R "$GITHUB_REPOSITORY" ;;
+            *) gh run rerun --job "$what" -R "$GITHUB_REPOSITORY" ;;
+          esac

@@ -29,11 +29,13 @@ void main() {
     final found = <String, String>{};
     for (final f in dir.listSync().whereType<File>()) {
       if (!f.path.endsWith('.yml') && !f.path.endsWith('.yaml')) continue;
-      final m = pin.firstMatch(f.readAsStringSync());
-      if (m != null) found[f.uri.pathSegments.last] = m.group(1)!;
+      // В одном процессе движок собирают несколько заданий (пробы, тропы, Android) — метка у каждого.
+      for (final (i, m) in pin.allMatches(f.readAsStringSync()).indexed) {
+        found['${f.uri.pathSegments.last} #${i + 1}'] = m.group(1)!;
+      }
     }
 
-    expect(found.length, greaterThanOrEqualTo(2),
+    expect({for (final k in found.keys) k.split(' ').first}.length, greaterThanOrEqualTo(2),
         reason: 'движок собирают меньше чем в двух процессах — проверь, не потерялся ли шаг: '
             'нашлось ${found.keys.join(", ")}');
     expect(found.values.toSet().length, 1,

@@ -19,6 +19,8 @@ on:
       - 'flutter/**'
       - 'scripts/check_android_16k.py'
       - 'scripts/tests/test_android_16k.py'
+      - 'scripts/flutter-test-shards.py'
+      - 'scripts/tests/test_flutter_test_shards.py'
       - 'packages/practice_kit/**'
       - 'packages/reminders_kit/**'
       - 'packages/ecosystem_account/**'
@@ -39,6 +41,8 @@ on:
       - 'flutter/**'
       - 'scripts/check_android_16k.py'
       - 'scripts/tests/test_android_16k.py'
+      - 'scripts/flutter-test-shards.py'
+      - 'scripts/tests/test_flutter_test_shards.py'
       - 'packages/practice_kit/**'
       - 'packages/reminders_kit/**'
       - 'packages/ecosystem_account/**'
@@ -58,7 +62,8 @@ on:
 
 concurrency:
   group: flutter-pilot-${{ github.ref }}
-  cancel-in-progress: false
+  # Новый коммит в запросе отменяет прогон старого; на main каждый прогон доводится до конца.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -91,7 +96,10 @@ jobs:
 
   course_ui:
     name: Анаграммы — UI и кадры курса
-    # flutter_tester 3.47.5 на ubuntu-26.04 падает с segmentation fault после зелёных проб.
+    # Только Mac на arm64. Замер 01.01.2027 (PR 659): на ubuntu-24.04, ubuntu-26.04 и
+    # macos-15-intel пробы зелёные, но flutter_tester 3.47.5 рушится при закрытии (segmentation
+    # fault, на Intel код -10), и задание красное. Машину arm64 GitHub даёт не всегда — такой
+    # прогон повторяет retry-no-runner.yml.
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -123,7 +131,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Android alignment checker negative fixtures
         working-directory: .
-        run: python3 -m unittest discover -s scripts/tests -p 'test_android_16k.py' -v
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
       - name: Изолированные проверки облачного backend и коррекции уровней
         working-directory: .
         run: node --test scripts/cloud-support/build-defines.test.mjs scripts/cloud-support/sudoku-correction.test.mjs supabase/functions/ecosystem-account-delete/handler.test.mjs
@@ -236,28 +244,6 @@ jobs:
           flutter test --no-pub --dart-define=PSYGAMES_HUB_TRAILS_PREVIEW=true test/authored_hub_trail_test.dart
       - name: Анализатор — чисто
         run: flutter analyze
-      - name: Тропы — общий итог, диктор и переход
-        run: bash tool/check_trail_gamification.sh
-      - name: Мягкий старт Тэтхэма — реальные победы и переход в обычные уровни
-        run: >-
-          flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true
-          test/tatham_soft_entry_completion_test.dart test/tatham_soft_entry_deals_test.dart
-          test/tatham_soft_entry_phases_test.dart test/tatham_soft_entry_matrix_test.dart
-      - name: Восемь игр Судоку — реальные победы и сохранения после переноса
-        run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/sudoku_counting_wave1_test.dart
-      - name: Анаграммы — реальный ответ и переход с настройками релиза
-        run: flutter test --reporter expanded --dart-define-from-file=config/approved-ui.json test/anagram_course_release_flow_test.dart
-      - name: Слова — пройденные ступени, разные игры и рост сложности
-        run: >-
-          flutter test --reporter expanded --dart-define-from-file=config/approved-ui.json
-          test/words_playlists_test.dart test/word_games_trail_flow_test.dart
-      - name: Языки — общие настройки подхабов и переход на новый словарь
-        run: >-
-          flutter test --reporter expanded --dart-define-from-file=config/approved-ui.json
-          test/language_settings_release_flow_test.dart
-      - name: Пробы — все зелёные
-        # Два флага не складываются: второй перекрывает первый. Нужно одно выражение.
-        run: flutter test --reporter expanded --exclude-tags 'course-audit || course-ui'
       # Практики — общий пакет с «Умным будильником» (packages/practice_kit): ядро,
       # каталог, вибрация с нативной частью. Его пробы — здесь же: починка пакета
       # уходит в оба приложения, и проверяться должна до слияния, а не после.
@@ -282,9 +268,117 @@ jobs:
           flutter analyze
           flutter test --reporter expanded
 
+  # 🔴 ПОЛНЫЙ НАБОР — НА КАЖДОМ ЗАПРОСЕ, НО НА ШЕСТИ МАШИНАХ.
+  # Замер 01.01.2027, четыре прогона: один шаг «все зелёные» шёл 48-66 минут, и за ним ждала
+  # сборка Android. Делим по файлам; `--check` краснеет, если файл потерян, попал в две части
+  # или часть пуста (scripts/flutter-test-shards.py).
+  all_probes:
+    name: Пробы — все зелёные, часть ${{ matrix.part }} из 6
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - name: Доступ к закрытому пакету кота
+        uses: ./.github/actions/mascot-access
+        with:
+          key: ${{ secrets.MASCOT_DEPLOY_KEY }}
+      - run: flutter pub get
+      - name: Метка канона Тэтхэма
+        id: tatham
+        run: echo TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f >> "$GITHUB_OUTPUT"
+      - name: Кеш канона Тэтхэма
+        uses: actions/cache@v4
+        with:
+          path: ~/puzzles
+          key: tatham-src-${{ steps.tatham.outputs.TATHAM_SHA }}
+      - name: Канон Тэтхэма (по метке) и сборка движка
+        run: |
+          set -eu
+          TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f
+          for try in 1 2 3 4 5; do
+            [ -d "$HOME/puzzles/.git" ] && break
+            git clone --quiet https://git.tartarus.org/simon/puzzles.git "$HOME/puzzles" && break
+            rm -rf "$HOME/puzzles"; echo "tartarus недоступен, попытка $try"; sleep $((try * 30))
+          done
+          git -C "$HOME/puzzles" checkout --quiet "$TATHAM_SHA"
+          echo "канон: $(git -C "$HOME/puzzles" rev-parse --short HEAD) · $(git -C "$HOME/puzzles" log -1 --format=%ad --date=short)"
+          PUZZLES_SRC="$HOME/puzzles" tool/build_tatham.sh
+          ls -l build/tatham/
+      - name: Части складываются в полный набор
+        run: python3 ../scripts/flutter-test-shards.py --total 6 --check
+      - name: Пробы — все зелёные
+        # Два флага не складываются: второй перекрывает первый. Нужно одно выражение.
+        run: |
+          python3 ../scripts/flutter-test-shards.py --total 6 --part ${{ matrix.part }} > "$RUNNER_TEMP/part.txt"
+          mapfile -t files < "$RUNNER_TEMP/part.txt"
+          flutter test --reporter expanded --exclude-tags 'course-audit || course-ui' "${files[@]}"
+
+  release_gates:
+    name: Тропы и настройки релиза
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - name: Доступ к закрытому пакету кота
+        uses: ./.github/actions/mascot-access
+        with:
+          key: ${{ secrets.MASCOT_DEPLOY_KEY }}
+      - run: flutter pub get
+      - name: Метка канона Тэтхэма
+        id: tatham
+        run: echo TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f >> "$GITHUB_OUTPUT"
+      - name: Кеш канона Тэтхэма
+        uses: actions/cache@v4
+        with:
+          path: ~/puzzles
+          key: tatham-src-${{ steps.tatham.outputs.TATHAM_SHA }}
+      - name: Канон Тэтхэма (по метке) и сборка движка
+        run: |
+          set -eu
+          TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f
+          for try in 1 2 3 4 5; do
+            [ -d "$HOME/puzzles/.git" ] && break
+            git clone --quiet https://git.tartarus.org/simon/puzzles.git "$HOME/puzzles" && break
+            rm -rf "$HOME/puzzles"; echo "tartarus недоступен, попытка $try"; sleep $((try * 30))
+          done
+          git -C "$HOME/puzzles" checkout --quiet "$TATHAM_SHA"
+          echo "канон: $(git -C "$HOME/puzzles" rev-parse --short HEAD) · $(git -C "$HOME/puzzles" log -1 --format=%ad --date=short)"
+          PUZZLES_SRC="$HOME/puzzles" tool/build_tatham.sh
+          ls -l build/tatham/
+      - name: Тропы — общий итог, диктор и переход
+        run: bash tool/check_trail_gamification.sh
+      - name: Мягкий старт Тэтхэма — реальные победы и переход в обычные уровни
+        run: >-
+          flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true
+          test/tatham_soft_entry_completion_test.dart test/tatham_soft_entry_deals_test.dart
+          test/tatham_soft_entry_phases_test.dart test/tatham_soft_entry_matrix_test.dart
+      - name: Восемь игр Судоку — реальные победы и сохранения после переноса
+        run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/sudoku_counting_wave1_test.dart
+      - name: Анаграммы — реальный ответ и переход с настройками релиза
+        run: flutter test --reporter expanded --dart-define-from-file=config/approved-ui.json test/anagram_course_release_flow_test.dart
+      - name: Слова — пройденные ступени, разные игры и рост сложности
+        run: >-
+          flutter test --reporter expanded --dart-define-from-file=config/approved-ui.json
+          test/words_playlists_test.dart test/word_games_trail_flow_test.dart
+      - name: Языки — общие настройки подхабов и переход на новый словарь
+        run: >-
+          flutter test --reporter expanded --dart-define-from-file=config/approved-ui.json
+          test/language_settings_release_flow_test.dart
+
   android:
     name: Сборка Android (вес для замера)
-    needs: probes
     runs-on: ubuntu-latest
     env:
       PSY_ANDROID_NDK_VERSION: 28.2.13676358
@@ -309,7 +403,11 @@ jobs:
           # sdkmanager на ubuntu-раннере не в PATH — берём из cmdline-tools SDK.
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
-          yes | "$SDKM" --install "ndk;$PSY_ANDROID_NDK_VERSION" > /dev/null
+          # Архив NDK приходит битым: 01.01.2027 задание упало на «Error reading Zip content».
+          for try in 1 2 3; do
+            yes | "$SDKM" --install "ndk;$PSY_ANDROID_NDK_VERSION" > /dev/null && break
+            echo "NDK не установился, попытка $try"; sleep $((try * 15))
+          done
           test -d "$ANDROID_HOME/ndk/$PSY_ANDROID_NDK_VERSION"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$PSY_ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
       # 🔴 ДВИЖОК ТЭТХЭМА ПОД ANDROID — .so на каждую архитектуру, ДО сборки APK.
