@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
 import '../authored_trails/registry.dart';
+import '../runner/catalogue.dart' show numberRunRoute;
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
+import 'families.dart';
 import 'groups.dart';
 
 /// РАЗВИЛКА «СЧЁТ» — тонкий маршрут поверх общего хаба, как в вебе.
@@ -30,9 +32,10 @@ class CountingHubScreen extends StatelessWidget {
     gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
     isNative: isNative,
     modeGroups: countingTrailModeGroups,
+    families: countingFamilies,
+    // Забег лежит среди 3D-забегов раздела; в тропе и поиске он прежний.
+    absorbedRoutes: const {numberRunRoute},
     modeHomes: true,
     standaloneHomes: StandaloneGameHomes.counting,
-    sections: countingSections,
-    otherSectionTitle: 'countingBlockOther',
   );
 }

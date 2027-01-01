@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -14,6 +15,7 @@ import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 
 import '../support/real_fonts.dart';
+import '../support/sudoku_hub.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -62,6 +64,8 @@ void main() {
     Map<String, Object> prefs = const {},
     ValueChanged<String>? onCard,
     bool spatial = false,
+    // Раздел без семей: общий выбор режима каркаса.
+    bool plainGroups = false,
   }) async {
     t.view.physicalSize = Size(width * 2, 844 * 2);
     t.view.devicePixelRatio = 2;
@@ -103,6 +107,8 @@ void main() {
                   icon: Icons.apps,
                   gradient: const [Colors.blue, Colors.purple],
                   onCardTap: onCard,
+                  modeGroups: plainGroups ? spatialModeGroups : const [],
+                  modeHomes: plainGroups,
                 ),
         ),
       );
@@ -189,11 +195,12 @@ void main() {
           .data,
       '${L.t('unitLevelShort')} 7',
     );
-    final pipes = find.byKey(const ValueKey('hub-card-/games/spatial-lab?mode=net'));
+    final pipes = hubCard('/games/spatial-lab?mode=net');
     await t.ensureVisible(pipes);
     await t.pumpAndSettle();
     await t.tap(pipes);
     await t.pumpAndSettle();
+    await showHubMode(t, '/games/spatial-lab?mode=net');
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('hub-mode-/games/spatial-lab?mode=net')),
@@ -266,7 +273,16 @@ void main() {
     final state = t.widget<hub.HubScreen>(find.byType(hub.HubScreen)).state;
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);
     final result = nav.push<hub.HubCardTap>(
-      MaterialPageRoute(builder: (_) => SpatialHubScreen(state: state)),
+      MaterialPageRoute(
+        builder: (_) => hub.HubScreen(
+          state: state,
+          hubRoute: '/games/spatial-hub',
+          icon: Icons.apps,
+          gradient: const [Colors.blue, Colors.purple],
+          modeGroups: spatialModeGroups,
+          modeHomes: true,
+        ),
+      ),
     );
     await t.runAsync(() async {
       for (var i = 0; i < 20; i++) {
@@ -297,7 +313,7 @@ void main() {
     var reports = 0;
     GameExit.feedback = () => reports++;
     addTearDown(() => GameExit.feedback = null);
-    await boot(t, '/games/spatial-hub', spatial: true, width: 320, scale: 1.5);
+    await boot(t, '/games/spatial-hub', plainGroups: true, width: 320, scale: 1.5);
     final group = find.byKey(const Key('hub-card-/games/puzzles?mode=Slide'));
     await t.ensureVisible(group);
     await t.pumpAndSettle();

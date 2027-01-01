@@ -10,6 +10,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 /// ПРОБЫ ДВУХ РАЗВИЛОК РАЗДЕЛА — «Поиск глазами» и «Счёт».
 ///
 /// Развилка существует ради трёх вещей: показать ВЕСЬ состав раздела, показать
@@ -53,27 +55,24 @@ void main() {
     });
   });
 
-  testWidgets('«Поиск глазами» показывает все восемь упражнений раздела', (tester) async {
+  testWidgets('«Поиск глазами» показывает шесть карточек раздела', (tester) async {
     final state = await SharedState.open();
     await boot(tester, SearchHubScreen(state: state, isNative: (r) => true));
     expect(find.text('Поиск глазами'), findsWidgets, reason: 'заголовок развилки');
     // ⚠️ Список ПРОКРУЧИВАЕТСЯ: нижние карточки не построены, пока не показаны, —
     // проверка без прокрутки врала бы про «нет такой карточки».
     await seeAll(tester, [
-      'Визуальный поиск', 'Найди отличия', 'Маджонг', 'Шульте: внимание',
-      'Трекер объектов', 'SDMT: символ→цифра', 'SET: тройки признаков',
-      // 07.10.2026: переезды по решению Дениса 18.09 (задача 668bcc73): «Быстрый счёт» уехал в «Счёт», «Корректура» приехала из «Конфликта внимания».
-      'Корректура: фокус',
+      'Шульте: внимание', 'Найди на поле', 'Пары и тройки',
+      'Следи за движением', 'Морской бой', 'Головоломки',
     ]);
   });
 
-  testWidgets('«Счёт» показывает семьи как карточки, отдельные игры — отдельно', (tester) async {
+  testWidgets('«Счёт» показывает четыре карточки, забег — среди 3D-забегов', (tester) async {
     final state = await SharedState.open();
     await boot(tester, CountingHubScreen(state: state, isNative: (r) => true));
     expect(find.text('Счёт'), findsWidgets, reason: 'заголовок развилки');
     await seeAll(tester, [
-      'Собери сумму', 'Вычисление и оценка', 'Числовой забег',
-      'Паттерны: мышление',
+      'Считай быстро', 'Числа на поле', 'Загадки с числами', 'Сапёр',
     ]);
   });
 
@@ -91,13 +90,13 @@ void main() {
     await boot(tester, SearchHubScreen(state: state, isNative: (r) => true));
     await tester.scrollUntilVisible(find.text('Шульте: внимание'), 120, scrollable: find.byType(Scrollable).first);
     expect(find.text('ур. 9'), findsOneWidget, reason: 'уровень Шульте из общей памяти');
-    expect(find.text('ур. 1'), findsWidgets, reason: 'у нетронутых игр — первый');
 
     await boot(tester, CountingHubScreen(state: state, isNative: (r) => true));
     // У набора несколько лестниц: уровень должен стоять рядом со своим режимом.
-    await tester.scrollUntilVisible(find.text('Собери сумму'), 120, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.byKey(const Key('hub-card-/games/counter')));
+    await tester.scrollUntilVisible(hubCard('/games/counter'), 120, scrollable: find.byType(Scrollable).first);
+    await tester.tap(hubCard('/games/counter'));
     await tester.pumpAndSettle();
+    expect(find.text('ур. 1'), findsWidgets, reason: 'у нетронутых игр — первый');
     final speed = find.byKey(const Key('hub-mode-/games/counter'));
     expect(find.descendant(of: speed, matching: find.text('ур. 14')), findsOneWidget,
         reason: 'уровень режима «На скорость» из общей памяти');
@@ -134,13 +133,17 @@ void main() {
       }
       // ⚠️ Нажатие и ожидание — ВНУТРИ runAsync: продолжение await push живёт в
       // настоящем асинхронном мире, выйди раньше — и оно не выполнится никогда.
-      final numberRun = find.byKey(const ValueKey('hub-card-/games/number-run'));
-      await Scrollable.ensureVisible(tester.element(numberRun), alignment: .5);
+      const route = '/games/mobile-balance';
+      await Scrollable.ensureVisible(tester.element(hubCard(route)), alignment: .5);
       await tester.pumpAndSettle();
-      await tester.tap(numberRun);
+      await tester.tap(hubCard(route));
       await tester.pumpAndSettle();
       expect(popped, isNull, reason: 'открытие выбора режима не запускает игру');
-      expect(find.byKey(const Key('hub-mode-/games/number-run')), findsOneWidget);
+      final mode = find.byKey(const Key('hub-mode-$route'));
+      await tester.ensureVisible(mode);
+      await tester.pumpAndSettle();
+      await tester.tap(mode);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hub-mode-play')));
       for (var i = 0; i < 20 && popped == null; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -151,7 +154,7 @@ void main() {
     expect(popped, isA<HubCardTap>());
     final tap = popped! as HubCardTap;
     expect(tap.groupedMode, isTrue);
-    expect(tap.route, '/games/number-run',
+    expect(tap.route, '/games/mobile-balance',
         reason: 'маршрут обязан уходить ЦЕЛИКОМ — срежь его, и карточки откроют не то');
   });
 }

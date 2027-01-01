@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/number_run/screen.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/runner/pilot_run.dart';
 import 'package:psygames_flutter/games/runner/runner_hubs.dart';
@@ -25,17 +27,18 @@ class _Run implements PilotRun {
 }
 
 void main() {
-  test('в приложении все 122 забега из описи и «Орбита», каждый открывается по адресу', () {
+  test('в приложении все 122 забега из описи, «Орбита» и «Числовой забег», каждый открывается по адресу', () {
     final inventory = jsonDecode(
       File('lib/games/runner/rollout_inventory.json').readAsStringSync(),
     ) as Map;
     final expected = {
       for (final p in inventory['playablePilots'] as List)
         (p as Map)['entry'] as String,
+      numberRunRoute,
     };
     final routes = [for (final e in runnerCatalogue) e.route];
     expect(routes.toSet(), expected);
-    expect(routes.length, 123, reason: 'без повторов');
+    expect(routes.length, 124, reason: 'без повторов');
     for (final route in routes) {
       expect(HybridApp.native, contains(route));
     }
@@ -248,6 +251,58 @@ void main() {
       expect(runnerLevelOf(state, hub), entries.length);
     },
   );
+
+  test('«Числовой забег» последний: текущий забег раздела ни у кого не сдвинулся', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    final hub = RunnerHub.counting;
+    final entries = runnersOf(hub);
+    expect(entries.last.route, numberRunRoute);
+    for (var done = 0; done < entries.length - 1; done++) {
+      expect(runnerLevelOf(state, hub), done + 1);
+      await saveRunnerStars(state, entries[done].gameId, 1);
+    }
+    expect(runnerLevelOf(state, hub), entries.length);
+  });
+
+  testWidgets('«Числовой забег» среди забегов: свои уровни на месте, к остальным есть выход', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'language': 'ru',
+      '${SharedState.prefix}number_run_level___shared__': '5',
+      '${SharedState.prefix}number_run_stars___shared__': '{"1":3}',
+    });
+    await L.load('ru');
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = await SharedState.open();
+    final hub = RunnerHub.counting;
+    final entries = runnersOf(hub);
+    for (final e in entries.take(entries.length - 1)) {
+      await saveRunnerStars(state, e.gameId, 1);
+    }
+    await tester.pumpWidget(
+      MaterialApp(home: RunnerJourneyScreen(state: state, hub: hub)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NumberRunScreen), findsOneWidget);
+    final trail = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+    expect(trail.current, 5);
+    expect(trail.stars, {1: 3});
+    final runs = find.byKey(const Key('nr-runners'));
+    await tester.ensureVisible(runs);
+    await tester.pumpAndSettle();
+    await tester.tap(runs);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('level-map')), findsOneWidget);
+    await tester.tap(find.byKey(Key('level-node-${entries.length - 1}')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NumberRunScreen), findsNothing);
+    expect(find.text(L.t(entries[entries.length - 2].titleKey)), findsWidgets);
+    expect(state.get('${SharedState.prefix}number_run_level___shared__'), '5');
+  });
 
   test('у каждого хаба своя обложка забегов, и она лежит в сборке', () {
     final seen = <String>{};

@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.26',
+    date: '2027-01-02',
+    en: [
+      'Eight sections are simpler: 38 cards instead of 122. Every game is still there, grouped inside its card, with filters and search.',
+      'Every card opens the same way: pick a game, see its level and press Start. Your levels and stars are unchanged.',
+      'Number Run is now one of the 3D runs in Counting and keeps its own levels.',
+      'Clearer names: games that shared a name now have their own, and pentomino puzzles are named in your language.',
+    ],
+    ru: [
+      'Восемь разделов стали проще: 38 карточек вместо 122. Все игры на месте: они внутри карточек, с группами и поиском.',
+      'Каждая карточка открывается одинаково: выберите игру, посмотрите уровень и нажмите «Начать». Уровни и звёзды прежние.',
+      '«Числовой забег» теперь среди 3D-забегов раздела «Счёт». Его уровни остались на месте.',
+      'Имена понятнее: игры с одинаковыми названиями теперь зовутся по-разному, а пентамино подписано на вашем языке.',
+    ],
+  },
+  {
     version: '2.75.25',
     date: '2027-01-01',
     en: [

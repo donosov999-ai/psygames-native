@@ -9,6 +9,7 @@ import '../vowel_pairs/screen.dart';
 import '../word_fill/screen.dart';
 import '../word_crossword/screen.dart';
 import '../word_search/screen.dart';
+import 'course/model.dart';
 import 'letter_grids/hexa_bank.dart';
 import 'mode_switch.dart';
 import 'mode_thumbs.dart';
@@ -136,19 +137,29 @@ HubModeGroup anagramHubGroup(
       type: null,
       levelKey: wordPuzzleProgressId('anagrams_links', language),
     ),
-    const HubCard(
+    HubCard(
       route: '/games/anagrams?course=native',
       icon: 'shuffle',
       nameKey: 'anagramNativeCourse',
       descKey: 'anagramNativeCourseDesc',
       type: null,
+      levelKey: AnagramCourseConfig(
+        kind: AnagramCourseKind.native,
+        baseLanguage: language,
+        targetLanguage: language,
+      ).progressId,
     ),
-    const HubCard(
+    HubCard(
       route: '/games/anagrams?course=foreign',
       icon: 'translate',
       nameKey: 'anagramForeignCourse',
       descKey: 'anagramForeignCourseDesc',
       type: null,
+      levelKey: AnagramCourseConfig(
+        kind: AnagramCourseKind.foreign,
+        baseLanguage: language,
+        targetLanguage: language == 'en' ? 'es' : 'en',
+      ).progressId,
     ),
     for (final mode in anagramModesInOrder)
       if (mode != AnagramMode.classic)

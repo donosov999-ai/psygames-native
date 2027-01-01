@@ -8,6 +8,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 /// 🔴 РАЗВИЛКА ПОКАЗЫВАЕТ ТО ЖЕ, ЧТО И ВЕБ, — ПРИ ЛЮБОМ ПРОФИЛЕ.
 ///
 /// ПОЙМАНО 24.09.2026 отчётом Дениса: «в хабах лагает — то старый хаб без Тэтхэма,
@@ -99,12 +101,16 @@ void main() {
      */
     // 07.10.2026: «Мосты» уехали в «Пространство» (задача 62eea286) — берём «Заливку», её тоже нет
     // в заводском списке «Сортировки».
+    const flood = '/games/puzzles?mode=Flood';
+    await tester.ensureVisible(hubCard(flood));
+    await tester.pumpAndSettle();
+    await tester.tap(hubCard(flood));
+    await tester.pumpAndSettle();
+    await showHubMode(tester, flood);
     final onlyFromLayout = find.byKey(
-      const ValueKey('hub-card-/games/puzzles?mode=Flood'),
+      const ValueKey('hub-mode-$flood'),
       skipOffstage: false,
     );
-    await tester.scrollUntilVisible(onlyFromLayout, 200,
-        scrollable: find.byType(Scrollable).first);
     expect(onlyFromLayout, findsOneWidget,
         reason: 'нативная развилка снова показывает заводской список, а не состав профиля');
   });

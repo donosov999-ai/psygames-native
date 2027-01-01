@@ -5,6 +5,7 @@ import '../../shell/hub_screen.dart' as shared;
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/l10n.dart';
 import '../../shell/shared_state.dart';
+import 'families.dart';
 import 'groups.dart';
 import '../spatial_pyramid/screen.dart';
 import '../spatial_polyhedron/screen.dart';
@@ -41,6 +42,7 @@ class SpatialHubScreen extends StatelessWidget {
     isNative: HybridApp.native.containsKey,
     onCardTap: onOpen,
     modeGroups: spatialModeGroups,
+    families: spatialFamilies,
     additionalCards: spatialDiogenGames,
     modeHomes: true,
     // The legacy callback only conveys a route, not a setup selection.

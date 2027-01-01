@@ -8,6 +8,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/sudoku_hub.dart';
+
 Finder key(String value) => find.byKey(ValueKey(value));
 
 void main() {
@@ -72,10 +74,25 @@ void main() {
 
         await t.pumpWidget(MaterialApp(home: hub));
         await waitFor(key('hub-search'));
-        await tap(key('hub-card-${routes.first}'));
-        // The legacy Dots card now opens the nine-mode Snake and Lines
-        // family. It starts on Hidden Snake, not on the first Dots mode.
-        final first = index == 1 ? '/games/spatial-hidden-snake' : routes.first;
+        await tap(hubCard(routes.first));
+        // «Соедини точки» лежит в «Линиях и петлях»: до режима ещё раздел внутри семьи.
+        if (index == 1) {
+          await showHubMode(t, routes.first);
+          await tap(key('hub-mode-${routes.first}'));
+          t
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: key('hub-family-setup-scroll'),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              )
+              .position
+              .jumpTo(0);
+          await t.pumpAndSettle();
+        }
+        final first = routes.first;
         await waitFor(key('hub-mode-field-$first'));
         final snapshot = state.snapshot();
         for (final route in routes) {
@@ -111,15 +128,11 @@ void main() {
             findsWidgets,
           );
           final shell = find.byType(GameShell);
-          if (index == 1) {
-            expect(shell, findsOneWidget);
-            expect(
-              t.widget<GameShell>(shell).startAction?.key,
-              const Key('hub-mode-play'),
-            );
-          } else {
-            expect(shell, findsNothing);
-          }
+          expect(shell, findsOneWidget);
+          expect(
+            t.widget<GameShell>(shell).startAction?.key,
+            const Key('hub-mode-play'),
+          );
           expect(find.byKey(const Key('hub-mode-home-start')), findsNothing);
           expect(state.snapshot(), snapshot);
           expect(t.takeException(), isNull);

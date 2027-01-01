@@ -24,6 +24,7 @@ import '../pentomino/pentonuri_course.dart';
 import '../pentomino/statue_park_screen.dart';
 import '../pentomino/placement_variants.dart';
 import 'course_groups.dart';
+import 'families.dart';
 import '../number_chains/model.dart';
 import '../number_chains/screen.dart';
 import '../number_slide/model.dart';
@@ -255,6 +256,7 @@ class SortingHubScreen extends StatelessWidget {
     gradient: const [Color(0xFFF7971E), Color(0xFF0EA5E9)],
     isNative: isNative,
     standaloneHomes: homeRoutes,
+    families: sortingFamilies,
     additionalCards: [
       _fallingCards.first,
       _chainCards.first,

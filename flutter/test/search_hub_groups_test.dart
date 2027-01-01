@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/monster_traits/missing_screen.dart';
 import 'package:psygames_flutter/games/monster_traits/screen.dart';
 import 'package:psygames_flutter/games/proofreading/screen.dart';
 import 'package:psygames_flutter/games/schulte/series_screen.dart';
+import 'package:psygames_flutter/games/search_hub/families.dart';
 import 'package:psygames_flutter/games/search_hub/groups.dart';
 import 'package:psygames_flutter/games/search_hub/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -16,6 +17,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/sudoku_hub.dart';
 
 void main() {
   tearDown(GamePreset.clear);
@@ -62,7 +65,7 @@ void main() {
   }
 
   testWidgets(
-    'all 17 entries remain reachable: 15 solo cards and two Monster choices',
+    'шесть карточек держат все прежние входы раздела, монстры — внутри «Найди на поле»',
     (t) async {
       t.view.physicalSize = const Size(390, 844);
       t.view.devicePixelRatio = 1;
@@ -91,7 +94,7 @@ void main() {
           expect(
             cardRoutes,
             unorderedEquals({
-              ...originalRoutes.difference({modes.last}),
+              for (final family in searchFamilies) family.routes.first,
               if (const bool.fromEnvironment(
                 'PSYGAMES_HUB_TRAILS_PREVIEW',
                 defaultValue: true,
@@ -106,11 +109,22 @@ void main() {
             await t.enterText(search, L.t('monsterMissing'));
             await t.pumpAndSettle();
           }
-          final group = find.byKey(Key('hub-card-${modes.first}'));
+          expect(
+            searchFamilies.expand((family) => family.routes),
+            containsAll(originalRoutes),
+          );
+          final group = hubCard(modes.first);
           await t.ensureVisible(group);
           await t.pumpAndSettle();
           await t.tap(group);
           await t.pumpAndSettle();
+          if (route == modes.first) {
+            final option = find.byKey(Key('hub-mode-$route'));
+            await t.ensureVisible(option);
+            await t.pumpAndSettle();
+            await t.tap(option);
+            await t.pumpAndSettle();
+          }
           for (final (i, mode) in modes.indexed) {
             final option = find.byKey(Key('hub-mode-$mode'));
             expect(
@@ -127,13 +141,14 @@ void main() {
             );
           }
           final settings = profile == 'nzt48';
-          await t.tap(
-            find.byKey(
-              settings
-                  ? Key('hub-mode-settings-$route')
-                  : const Key('hub-mode-play'),
-            ),
+          final go = find.byKey(
+            settings
+                ? Key('hub-mode-settings-$route')
+                : const Key('hub-mode-play'),
           );
+          await t.ensureVisible(go);
+          await t.pumpAndSettle();
+          await t.tap(go);
           await t.pumpAndSettle();
           final launched = (await result)!;
           expect(launched.route, route);
@@ -205,7 +220,7 @@ void main() {
         MaterialPageRoute(builder: (_) => SearchHubScreen(state: state)),
       );
       await load(t);
-      final group = find.byKey(const Key('hub-card-/games/logical-fleet'));
+      final group = hubCard('/games/logical-fleet');
       await t.enterText(
         find.byKey(const Key('hub-search')),
         L.t('logicalFleet'),
@@ -255,12 +270,11 @@ void main() {
         L.t('visualSearch'),
       );
       await t.pumpAndSettle();
-      await t.tap(
-        find.byKey(const Key('hub-card-/games/visual-search')).hitTestable(),
-      );
+      await t.tap(hubCard('/games/visual-search').hitTestable());
       await t.pumpAndSettle();
       final settings = find.byKey(Key('hub-mode-settings-$route'));
       await t.ensureVisible(settings);
+      await t.pumpAndSettle();
       await t.tap(settings);
       await t.pumpAndSettle();
       expect((await launch)?.route, route);

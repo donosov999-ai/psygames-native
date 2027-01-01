@@ -16,7 +16,7 @@ import '../spatial_hub/native_lesson.dart';
 class SegmentMultiplicationScreen extends StatefulWidget {
   const SegmentMultiplicationScreen({super.key});
 
-  static String get title => L.t('lr_math_sprint_mult_title');
+  static String get title => L.t('segmentMultiplication');
 
   static void open(BuildContext context) {
     openDiogenMode(context, 'segment_multiplication');

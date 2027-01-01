@@ -35,10 +35,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => L.load('ru'));
   late List<Map<String, dynamic>> reports;
+  late List<int> passed;
 
   setUp(() {
     LevelLadder.newScreen();
     reports = [];
+    passed = [];
     SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
   });
   tearDown(() {
@@ -57,7 +59,8 @@ void main() {
       if (level != 1) '${SharedState.prefix}number_run_level___shared__': '$level',
     });
     final state = await SharedState.open();
-    final game = NumberRunScreen(key: UniqueKey(), state: state, seed: seed);
+    final game = NumberRunScreen(key: UniqueKey(), state: state, seed: seed,
+        onPassed: (stars) async => passed.add(stars));
     await tester.pumpWidget(MaterialApp(
       builder: (_, child) => AnswerFeedbackOverlay(child: child!),
       home: workout == null
@@ -239,6 +242,7 @@ void main() {
     final ladder = LevelLadder.current!;
     final savedStars = await ladder.stars();
     expect(savedStars[1], isPositive);
+    expect(passed, [savedStars[1]], reason: 'среди 3D-забегов игра засчитана теми же звёздами');
     expect(ladder.lastUnlock, (from: 1, to: 2, stars: savedStars[1]!));
     final result = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(result.requireCertifiedAdvance, isTrue);
@@ -275,6 +279,7 @@ void main() {
     expect(await LevelLadder.current!.stars(), isEmpty);
     expect(state.snapshot(), before);
     expect(reports.single['details']['lesson'], isTrue);
+    expect(passed, isEmpty, reason: 'партия с разбором не засчитана и среди забегов');
   });
 
   testWidgets('replay on the setup trail keeps personal progress and creates no journey', (tester) async {
@@ -324,6 +329,7 @@ void main() {
     expect(shadow.failure?['kind'], 'fall');
     final d = reports.single['details'] as Map<String, dynamic>;
     expect([d['reason'], d['walls']], ['fell', 0]);
+    expect(passed, isEmpty);
     expect(find.byKey(const Key('nr-finale')), findsNothing, reason: 'после падения финала нет');
     expect(find.text(L.t('retry')), findsWidgets, reason: 'итог каркаса: «Ещё раз» на том же уровне');
   });

@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/runner/runner_hubs.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/puzzle_cover_art.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +16,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUpAll(() async => L.load('ru'));
 
-  Future<Map<String, ({String asset, bool night})>> covers(WidgetTester tester, Brightness brightness) async {
+  Future<Map<String, ({String asset, bool night})>> covers(
+    WidgetTester tester,
+    Brightness brightness, {
+    RunnerHub hub = RunnerHub.sorting,
+    String game = '/games/goods-sort',
+  }) async {
     tester.view.physicalSize = const Size(800, 9000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -30,10 +36,10 @@ void main() {
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: brightness),
         ),
-        home: HybridApp.native['/games/sorting-hub']!(state),
+        home: HybridApp.native['/games/${hub.id}']!(state),
       ),
     );
-    final runner = find.byKey(ValueKey('hub-card-${runnerListRoute(RunnerHub.sorting)}'));
+    final runner = find.byKey(ValueKey('hub-card-${runnerListRoute(hub)}'));
     for (var i = 0; i < 60 && runner.evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 50));
@@ -53,9 +59,9 @@ void main() {
     }
 
     final result = {
-      'trail': of('/games/sorting-trail'),
-      'runner': of(runnerListRoute(RunnerHub.sorting)),
-      'game': of('/games/goods-sort'),
+      if (hub == RunnerHub.sorting) 'trail': of('/games/sorting-trail'),
+      'runner': of(runnerListRoute(hub)),
+      'game': of(game),
     };
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
@@ -70,6 +76,17 @@ void main() {
     expect(night['runner']!.night, isTrue);
     expect(night['game']!.night, isFalse);
     expect(night['game']!.asset, contains('/dark/'));
+  });
+
+  testWidgets('тёмная тема притеняет и обложку головоломки, нарисованную одной картинкой', (tester) async {
+    final night = await covers(
+      tester,
+      Brightness.dark,
+      hub: RunnerHub.counting,
+      game: '/games/matchstick-math',
+    );
+    expect(night['game']!.asset, startsWith(PuzzleCoverArt.directory));
+    expect(night['game']!.night, isTrue);
   });
 
   testWidgets('светлая тема ничего не притеняет', (tester) async {
