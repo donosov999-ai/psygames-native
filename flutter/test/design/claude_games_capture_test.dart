@@ -163,9 +163,13 @@ void main() {
                 find.descendant(of: place, matching: find.byType(Image)),
               )
               .any(
-                (image) =>
-                    image.image is AssetImage &&
-                    (image.image as AssetImage).assetName == expected,
+                // В строке списка картинка уменьшена, поэтому лежит внутри обёртки.
+                (image) => switch (image.image) {
+                  final AssetImage asset => asset.assetName == expected,
+                  ResizeImage(imageProvider: final AssetImage asset) =>
+                    asset.assetName == expected,
+                  _ => false,
+                },
               ),
           isTrue,
         );
