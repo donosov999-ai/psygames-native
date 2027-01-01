@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hub_mode_picker.dart';
@@ -13,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart' as wv;
 
 import 'hybrid_overlay_route_repro_test.dart' show FakeController, FakeWebViewPlatform, resetHarnessSingletons;
+import 'package:psygames_flutter/games/sudoku/hub_families.dart';
 
 /// Решение Дениса 01.01.2027: вышел из игры — раздел там же, где был, а не с начала списка.
 /// Настоящая оболочка: раздел закрывается на время игры и открывается заново.
@@ -49,13 +49,14 @@ void main() {
   final search = find.byKey(const ValueKey('hub-search'));
   double offset(WidgetTester t) => t
       .stateList<ScrollableState>(list)
-      .firstWhere((s) => s.position.axis == Axis.vertical && s.position.maxScrollExtent > 300)
+      .firstWhere((s) => s.position.axis == Axis.vertical && s.position.maxScrollExtent > 200)
       .position
       .pixels;
   NavigatorState nav(WidgetTester t) => t.state<NavigatorState>(find.byType(Navigator).first);
 
   Future<void> start(WidgetTester t) async {
-    t.view.physicalSize = const Size(780, 1688);
+    // Восемь карточек «Судоку» входят в обычный экран: на низком есть что прокручивать.
+    t.view.physicalSize = const Size(780, 1000);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(home: HybridApp(state: state, server: server)));
@@ -82,7 +83,7 @@ void main() {
   }
 
   /// Самая нижняя карточка-семья раздела: до неё надо мотать.
-  Finder family() => find.byKey(ValueKey('hub-card-${worldSudokuFamily.first.route}'));
+  Finder family() => find.byKey(ValueKey('hub-card-${sudokuHubSections['worldLineLogicFamily']!.first.routes.first}'));
 
   testWidgets('игра закрыта — раздел и список режимов там же; «Назад» — раздел сверху', (t) async {
     await start(t);
@@ -95,7 +96,7 @@ void main() {
     }
     final was = offset(t);
     final spot = t.getTopLeft(family());
-    expect(was, greaterThan(200), reason: 'проба пустая: карточка видна и без прокрутки');
+    expect(was, greaterThan(100), reason: 'проба пустая: карточка видна и без прокрутки');
     await t.tap(family());
     await until(t, () => find.byType(HubModePicker).evaluate().isNotEmpty);
 
@@ -132,7 +133,7 @@ void main() {
   testWidgets('поиск раздела переживает игру', (t) async {
     await start(t);
     await openHub(t);
-    final name = L.t('worldSudokuFamily');
+    final name = L.t('worldLineLogicFamily');
     await t.enterText(search, name);
     await t.pump(const Duration(milliseconds: 300));
     final cards = find.byWidgetPredicate((w) => w.key is ValueKey<String> &&

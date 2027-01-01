@@ -85,6 +85,7 @@ class AuthoredTrailComposition {
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
     this.rosterFromPlayable = false,
     this.nonDefaultGames = const {},
+    this.only,
   });
 
   final String hubRoute;
@@ -97,6 +98,9 @@ class AuthoredTrailComposition {
   final int? defaultLevelsPerGame;
   final bool rosterFromPlayable;
   final Set<String> nonDefaultGames;
+
+  /// Тропа берёт не весь раздел, а эти его игры, в этом порядке.
+  final Set<String>? only;
 
   String routeOf(AuthoredTrailStep step) =>
       step.rosterRoute ?? sourceRoute?.call(step) ?? step.preview!.route;
@@ -394,6 +398,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               displayGroups: composition.displayGroups,
               additional: composition.additionalCards,
               modeGroups: composition.modeGroups,
+              only: composition.only,
             );
       steps = [
         ...steps,

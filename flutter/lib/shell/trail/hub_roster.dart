@@ -17,6 +17,7 @@ class HubTrailRoster {
     Set<String> suiteIds = const {},
     Iterable<HubModeGroup> modeGroups = const [],
     Map<String, TrailSettingsGame> displayGroups = const {},
+    Set<String>? only,
   }) async {
     final catalog = await HubCardRoster.loadCatalog();
     final hubs = (catalog['hubs'] as Map).keys.cast<String>().toSet();
@@ -99,7 +100,7 @@ class HubTrailRoster {
       }
     }
     return HubTrailRoster(
-      cards.values,
+      only == null ? cards.values : [for (final route in only) ?cards[route]],
       trailRoute: trailRoute,
       displayGroups: {...groups, ...displayGroups},
     );

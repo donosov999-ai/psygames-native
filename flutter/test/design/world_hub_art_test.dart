@@ -8,15 +8,29 @@ import 'package:psygames_flutter/games/world_loops/catalogue.dart';
 import 'package:psygames_flutter/shell/hub_art.dart';
 
 import '../support/spatial_frame_capture.dart';
+import 'package:psygames_flutter/games/sudoku/hub_families.dart';
+
+import '../support/sudoku_hub.dart';
 
 const _output = String.fromEnvironment('WORLD_ART_REVIEW_DIR');
+
+/// В длинном списке обложки ужаты под размер плитки.
+String? _assetOf(ImageProvider image) => switch (image) {
+  ResizeImage(:final AssetImage imageProvider) => imageProvider.assetName,
+  AssetImage(:final assetName) => assetName,
+  _ => null,
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Every new mode and family has bundled art in both themes', () async {
     final art = await HubArt.load();
-    final families = sudokuModeGroups.skip(1).toList();
+    // У «Расставь по полю» своей картинки нет: там обложка «Кошек».
+    final families = [
+      for (final group in sudokuHubFamilies)
+        if (group.titleKey != 'sudokuHubPlace') group,
+    ];
     expect(
       (art['byFamily'] as Map).keys,
       unorderedEquals(families.map((g) => g.titleKey)),
@@ -59,7 +73,7 @@ void main() {
 
   for (final look in Brightness.values) {
     testWidgets(
-      '${look.name}: six cards and actual mode icon appear in the hub',
+      '${look.name}: every card and actual mode icon appear in the hub',
       (t) async {
         final shots = SpatialFrameCapture(t, _output);
         await shots.prepare();
@@ -68,7 +82,7 @@ void main() {
             : const Size(402, 874);
         await shots.open('/games/sudoku-hub', look, autoStart: false);
         final data = (await t.runAsync(HubArt.load))!;
-        for (final group in sudokuModeGroups.skip(1)) {
+        for (final group in sudokuHubFamilies) {
           final route = group.routes.first;
           final card = find.byKey(ValueKey('hub-card-$route'));
           await t.scrollUntilVisible(
@@ -82,13 +96,15 @@ void main() {
             of: root,
             matching: find.byWidgetPredicate(
               (widget) =>
-                  widget is Image &&
-                  widget.image is AssetImage &&
-                  (widget.image as AssetImage).assetName == file,
+                  widget is Image && _assetOf(widget.image) == file,
             ),
           );
-          expect(artIn(card, asset), findsOneWidget);
-          if (group.titleKey == 'worldSudokuFamily') {
+          // У «Расставь по полю» своей общей картинки нет, стоит обложка первой игры.
+          expect(
+            artIn(card, asset ?? HubArt.resolve(data, route, look)),
+            findsOneWidget,
+          );
+          if (group.titleKey == 'worldLineLogicFamily') {
             if (_output.isNotEmpty) await shots.save('hub-${look.name}');
             await t.tap(card.hitTestable());
             await t.pumpAndSettle();
@@ -116,7 +132,7 @@ void main() {
       for (final (index, route) in rectangleModes.routes.indexed) {
         await shots.open('/games/sudoku-hub', look, autoStart: false);
         final card = find.byKey(
-          ValueKey('hub-card-${rectangleModes.routes.first}'),
+          ValueKey('hub-card-${sudokuHubCard(route)}'),
         );
         await t.scrollUntilVisible(
           card,
@@ -128,11 +144,9 @@ void main() {
         await t.pumpAndSettle();
         if (index != 0) {
           final row = find.byKey(ValueKey('hub-mode-$route'));
-          await t.scrollUntilVisible(
-            row,
-            100,
-            scrollable: find.byType(Scrollable).first,
-          );
+          await showHubMode(t, route);
+          await t.ensureVisible(row);
+          await t.pumpAndSettle();
           await t.tap(row.hitTestable());
           await t.pumpAndSettle();
         }

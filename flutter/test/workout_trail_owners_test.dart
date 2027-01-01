@@ -51,7 +51,12 @@ void main() {
       for (final kind in HubTrailKind.values) {
         final trail = kind.build(state);
         final composition = trail.composition;
-        if (kind == HubTrailKind.unified || composition == null) continue;
+        // «Тропа пазлов» — вторая в разделе: зарядка засчитывает свои игры прежним тропам.
+        if (kind == HubTrailKind.unified ||
+            kind == HubTrailKind.puzzles ||
+            composition == null) {
+          continue;
+        }
         add(
           trail.host,
           await HubTrailRoster.forHub(

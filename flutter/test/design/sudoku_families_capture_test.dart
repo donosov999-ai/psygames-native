@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/sudoku/rectangle_modes.dart';
+import 'package:psygames_flutter/games/sudoku/hub_families.dart';
 import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/games/world_loops/mode.dart';
 import 'package:psygames_flutter/games/world_loops/screen.dart';
@@ -18,7 +18,7 @@ import '../support/spatial_frame_capture.dart';
 const _out = String.fromEnvironment('WORLD_CAPTURE_DIR');
 
 void main() {
-  for (final group in sudokuModeGroups) {
+  for (final group in sudokuHubFamilies) {
     testWidgets('семья ${group.titleKey} открывается из хаба', (t) async {
       final shots = SpatialFrameCapture(t, _out);
       await shots.prepare();

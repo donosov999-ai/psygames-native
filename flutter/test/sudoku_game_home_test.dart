@@ -196,7 +196,7 @@ void main() {
           await waitFor(t, card);
           await t.pumpAndSettle();
           expect(find.text('Судоку и логика'), findsWidgets);
-          expect(find.text('Общая тропа и логические игры'), findsOneWidget);
+          expect(find.text('Тропа Судоку'), findsOneWidget);
           expect(find.text('Выбери игру'), findsOneWidget);
           expect(find.text('Судоку: три доски'), findsNothing);
           final cards = find.byWidgetPredicate(

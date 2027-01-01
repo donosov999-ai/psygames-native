@@ -1,22 +1,18 @@
 {
   "byFamily": {
-    "worldSudokuFamily": {
+    "sudoku": {
       "light": "assets/world_art/light/family-sudoku-conditions.webp",
       "dark": "assets/world_art/dark/family-sudoku-conditions.webp"
     },
-    "worldFieldFamily": {
-      "light": "assets/world_art/light/family-linked-fields.webp",
-      "dark": "assets/world_art/dark/family-linked-fields.webp"
-    },
-    "worldLogicShadeFamily": {
+    "sudokuHubShade": {
       "light": "assets/world_art/light/family-shading-signs.webp",
       "dark": "assets/world_art/dark/family-shading-signs.webp"
     },
-    "worldLogicDigitFamily": {
+    "sudokuHubNumbers": {
       "light": "assets/world_art/light/family-digits-in-regions.webp",
       "dark": "assets/world_art/dark/family-digits-in-regions.webp"
     },
-    "worldRegionLogicFamily": {
+    "sudokuHubRegions": {
       "light": "assets/world_art/light/family-areas-and-rooms.webp",
       "dark": "assets/world_art/dark/family-areas-and-rooms.webp"
     },

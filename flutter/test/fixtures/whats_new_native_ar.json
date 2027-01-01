@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "التحقق من التحديثات",
  "recentVersions": [
+  "v2.75.24",
   "v2.75.23",
-  "v2.75.22",
-  "v2.75.21"
+  "v2.75.22"
  ],
  "entries": [
+  {
+   "version": "v2.75.24",
+   "date": "2027-01-01",
+   "items": [
+    "The Sudoku section is simpler: six cards instead of thirty-five. All sudoku is in one card, with groups and a search inside.",
+    "The trail and 3D runs now sit at the top of every section and start with one tap. New Puzzle Trail: 169 puzzles and over 1,600 levels.",
+    "Synapse grows up: new players start with a kitten. He has six care bars and says a kind word after each round.",
+    "Reminders for your workout and “Shall we continue?” after a break. Turn them on in Settings: once a day at most, and silent."
+   ]
+  },
   {
    "version": "v2.75.23",
    "date": "2027-01-01",
@@ -691,7 +701,7 @@
    "items": [
     "“Aurora” look in games: the game actions under the board are tiles with captions next to the yellow pause; “Continue” on the pause screen is orange",
     "“Aurora” look: games that are already redesigned use the Aurora game colours",
-    "Profile list: the ODV999 profile shows its number of games again"
+    "The profile list shows the number of games again"
    ]
   },
   {

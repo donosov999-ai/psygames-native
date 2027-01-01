@@ -20,6 +20,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'diogen_variants_test.dart' show tap, until;
 import 'hybrid_overlay_route_repro_test.dart'
     show FakeWebViewPlatform, resetHarnessSingletons;
+import 'support/sudoku_hub.dart';
 
 const fixedRegions = [(0, 6), (2, 14), (10, 10), (11, 11), (24, 24), (19, 19)];
 
@@ -112,7 +113,7 @@ void main() {
       Future<void> open({bool returning = false}) async {
         if (!returning) {
           final card = find.byKey(
-            const Key('hub-card-/games/puzzles?mode=Rectangles'),
+            Key('hub-card-${sudokuHubCard(route)}'),
           );
           await until(t, card);
           await t.ensureVisible(card);
@@ -120,6 +121,7 @@ void main() {
           await t.tap(card.hitTestable());
         }
         final mode = find.byKey(const Key('hub-mode-$route'));
+        await showHubMode(t, route);
         await until(t, mode);
         await t.ensureVisible(mode);
         await t.pump(const Duration(milliseconds: 350));

@@ -102,7 +102,8 @@ void main() {
     'all eight authored maps load with the expected sizes and unique IDs',
     () async {
       final authored = HubTrailKind.values
-          .where((t) => t != HubTrailKind.unified)
+          // «Тропу пазлов» собирает плейлист: её состав держит sudoku_hub_families_test.
+          .where((t) => t != HubTrailKind.unified && t != HubTrailKind.puzzles)
           .toList();
       for (final (i, trail) in authored.indexed) {
         final steps = await trail.load();
@@ -1109,6 +1110,9 @@ void main() {
   );
 
   testWidgets('every authored trail exposes Skip before Start', (t) async {
+    final resolver = LevelTransition.resolve;
+    LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+    addTearDown(() => LevelTransition.resolve = resolver);
     for (final kind in HubTrailKind.values) {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'aurora',

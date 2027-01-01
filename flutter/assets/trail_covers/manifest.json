@@ -82,5 +82,11 @@
     "hubRoute": null,
     "trailRoute": "/games/unified-trail",
     "file": "covers/14-multis-final.webp"
+  },
+  {
+    "title": "Тропа пазлов",
+    "hubRoute": "/games/sudoku-hub",
+    "trailRoute": "/games/puzzle-trail",
+    "file": "covers/15-puzzles-final.webp"
   }
 ]
