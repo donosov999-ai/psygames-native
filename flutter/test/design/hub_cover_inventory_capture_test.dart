@@ -62,7 +62,7 @@ void main() {
           });
           expect(material, findsWidgets);
           final inventory = <String, String>{};
-          for (final tile in tester.widgetList<KeyedSubtree>(
+          for (final tile in tester.widgetList<Widget>(
             starts('hub-icon-'),
           )) {
             const prefix = 'hub-icon-';
