@@ -585,7 +585,19 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
       toolbar: inPlay ? Padding(
         padding: const EdgeInsets.all(12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_line, key: Key('tracker-line-${_phase.name}'), textAlign: TextAlign.center),
+          // Две строки отведены всегда: длинная подпись переносилась и двигала поле.
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(20) * 2,
+            child: Center(
+              child: Text(
+                _line,
+                key: Key('tracker-line-${_phase.name}'),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           // Место кнопки занято всегда: без него поле прыгало бы между показом,
           // движением и выбором.
