@@ -941,6 +941,18 @@
     "/games/submarines?duel=friend": {
       "light": "assets/hub_art/light/submarines-duel.webp",
       "dark": "assets/hub_art/dark/submarines-duel.webp"
+    },
+    "/games/sudoku-linked": {
+      "light": "assets/hub_art/light/sudoku-linked.webp",
+      "dark": "assets/hub_art/dark/sudoku-linked.webp"
+    },
+    "/games/sudoku-hex-flower": {
+      "light": "assets/hub_art/light/sudoku-hex-flower.webp",
+      "dark": "assets/hub_art/dark/sudoku-hex-flower.webp"
+    },
+    "/games/sudoku-parity-polyomino": {
+      "light": "assets/hub_art/light/sudoku-parity-polyomino.webp",
+      "dark": "assets/hub_art/dark/sudoku-parity-polyomino.webp"
     }
   }
 }
