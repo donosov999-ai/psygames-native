@@ -23,6 +23,7 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hub_mode_home.dart';
+import 'package:psygames_flutter/shell/hub_mode_picker.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -34,6 +35,8 @@ import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/standalone_game_homes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/sudoku_hub.dart';
 
 const _output = String.fromEnvironment('PSYGAMES_HOME_AUDIT_OUTPUT');
 const _filter = String.fromEnvironment('PSYGAMES_HOME_AUDIT_ROUTE');
@@ -437,7 +440,7 @@ Future<void> _auditWrapper(
             builder: (_) => HybridApp.native[HybridApp.routeOf(origin)]!(state),
           ),
         );
-  final cardRoute = group?.$2.routes.first ?? route;
+  final cardRoute = hubCardOf(group?.$2.routes.first ?? route);
   final card = origin == null
       ? find.byWidgetPredicate(
           (w) =>
@@ -450,7 +453,8 @@ Future<void> _auditWrapper(
   await tester.pumpAndSettle();
   await tester.tap(card.hitTestable());
   await tester.pumpAndSettle();
-  if (group != null) {
+  if (find.byType(HubModePicker).evaluate().isNotEmpty) {
+    await showHubMode(tester, route);
     final gear = find.byKey(Key('hub-mode-settings-$route'));
     if (gear.evaluate().isEmpty) {
       await tester.scrollUntilVisible(

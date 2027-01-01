@@ -68,6 +68,9 @@ class SudokuTrailPlan {
       final route = step.route == sudoku ? standaloneClassic : step.route;
       return groupOf?.call(route) ?? route;
     }
+    final off = settings?.offModes ?? const <String>{};
+    bool isOff(SudokuTrailStep step) =>
+        off.contains(step.route == sudoku ? standaloneClassic : step.route);
     final games = catalog.map(gameOf).toSet();
     final defaults = initial.enabledGames ?? games;
     final order = TrailProfileSchedule.build(
@@ -77,6 +80,7 @@ class SudokuTrailPlan {
       eligibleGames: games,
       defaultGames: defaults,
       selectedGames: settings?.selectedGames,
+      isOff: isOff,
       protectedPrefix: pinned.map((step) => step.taskId).toList(),
       levelsPerGame: settings?.levelsPerGame,
       defaultLevelsPerGame: null,
@@ -90,7 +94,7 @@ class SudokuTrailPlan {
         index < preserve &&
         !completed.contains(index + 1) &&
         step.route != sudoku &&
-        !own.contains(gameOf(step));
+        (!own.contains(gameOf(step)) || isOff(step));
     final dropped = {
       for (final (index, step) in order.indexed)
         if (drop(index, step)) index,
@@ -129,7 +133,7 @@ class SudokuTrailPlan {
     final enabled = chosen.isEmpty ? defaults : chosen;
     return List.unmodifiable([
       for (final (index, step) in placed.indexed)
-        index < preserve ? step : step._withBossFrom(initial, enabled),
+        index < preserve ? step : step._withBossFrom(initial, enabled, off),
     ]);
   }
 
@@ -306,9 +310,13 @@ class SudokuTrailStep {
   SudokuTrailStep _withBossFrom(
     TrailDefaultSettings initial,
     Set<String> enabled,
+    Set<String> off,
   ) {
     final game = boss['bossGame'];
-    if (game is! String || initial.allows(game, enabled)) return this;
+    if (game is! String ||
+        (initial.allows(game, enabled) && !off.contains(game))) {
+      return this;
+    }
     return SudokuTrailStep(route, level, track, {
       if (boss['boss'] case final Object value) 'boss': value,
     });

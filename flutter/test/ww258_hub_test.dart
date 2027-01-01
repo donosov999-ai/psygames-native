@@ -13,6 +13,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 void main() {
   for (final (family, variants) in [
     (
@@ -56,9 +58,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final card = find.byKey(ValueKey('hub-card-$family'));
+        final card = hubCard(family);
         if (locale == 'de') {
-          expect(card, findsNothing);
+          // Игры без банка нет ни карточкой, ни строкой: своей семьи у неё теперь нет.
+          expect(find.byKey(ValueKey('hub-card-$family')), findsNothing);
+          for (final route in variants) {
+            expect(find.byKey(ValueKey('hub-card-$route')), findsNothing);
+          }
           navigator.currentState!.pop();
           await tester.pumpAndSettle();
           expect(await selected, isNull);
@@ -140,9 +146,15 @@ void main() {
         return;
       }
       await tap(option);
-      expect(
+      await t.scrollUntilVisible(
         find.byKey(const ValueKey('hub-family-trail-$hexaWordsRoute')),
-        findsOneWidget,
+        -200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('hub-family-setup-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await t.tap(find.byKey(const Key('hub-mode-play')));
       await t.pumpAndSettle();

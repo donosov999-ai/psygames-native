@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/counting_hub/families.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
@@ -107,7 +108,7 @@ void main() {
   });
 
   testWidgets(
-    'Counting trail has its own card; all twenty-four grouped modes launch',
+    'четыре карточки раздела: каждый режим прежних групп запускается из своей семьи',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
@@ -115,6 +116,8 @@ void main() {
       expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(24));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
+          // «Числовой забег» стоит среди 3D-забегов: `test/runner_catalogue_test.dart`.
+          if (route.startsWith('/games/number-run')) continue;
           // Каждый круг — новый вход: после игры раздел встаёт на прежнее место, а там шапка уже выше экрана.
           HubPlace.forget();
           var chosen = launch();
@@ -131,61 +134,20 @@ void main() {
                     'PSYGAMES_HUB_TRAILS_PREVIEW',
                     defaultValue: true,
                   )
-                  ? 12
-                  : 11,
+                  ? 6
+                  : 5,
             ),
           );
-          for (final other in [
-            '/games/counter',
-            '/games/number-run',
-            '/games/mobile-balance',
-            '/games/matchstick-math',
-            '/games/number-triplets',
-            '/games/math-slider',
-            '/games/pattern',
-            '/games/puzzles?mode=Mines',
-            '/games/puzzles?mode=Guess',
-          ]) {
-            expect(find.byKey(Key('hub-card-$other')), findsOneWidget);
+          for (final family in countingFamilies) {
+            expect(hubCard(family.routes.first), findsOneWidget);
           }
-          for (final nested in [
-            '/games/quick-count',
-            '/games/math-sprint',
-            '/games/long-division',
-            '/games/dice-poker',
-            '/games/poker-divider',
-            '/games/invisible-mathrax',
-            '/games/balanced-parity',
-            '/games/number-pyramid',
-            '/games/suguru-dice',
-            '/games/matchstick-math?mode=roman',
-            '/games/puzzles?mode=Mosaic',
-            '/games/puzzles?mode=Rectangles',
-            '/games/puzzles?mode=Range',
-            '/games/puzzles?mode=Light%20Up',
-            '/games/puzzles?mode=Tents',
-            '/games/puzzles?mode=Magnets',
-            '/games/puzzles?mode=Pattern',
-            '/games/puzzles?mode=Palisade',
-          ]) {
-            expect(find.byKey(Key('hub-card-$nested')), findsNothing);
-          }
-          for (final title in ['Estimate', 'Placement']) {
-            expect(
-              find.byKey(Key('hub-section-countingBlock$title')),
-              findsNothing,
-            );
-          }
-          final groupCard = find.byKey(Key('hub-card-${group.routes.first}'));
+          final groupCard = hubCard(route);
           await t.ensureVisible(groupCard);
           await t.pumpAndSettle();
           await t.tap(groupCard);
           await t.pumpAndSettle();
           final mode = find.byKey(Key('hub-mode-$route'));
           expect(mode, findsOneWidget, reason: route);
-          if (route == numberRunFreeRoute) {
-            expect(t.widget<ListTile>(mode).subtitle, isNull);
-          }
           final settings = find.byKey(Key('hub-mode-settings-$route'));
           await t.ensureVisible(settings);
           await t.pumpAndSettle();
@@ -196,7 +158,7 @@ void main() {
             final setup = await chosen;
             expect(setup?.route, route);
             expect(setup?.launchParams, isEmpty);
-            expect(setup?.resumeMode, group.routes.first);
+            expect(setup?.resumeMode, hubCardOf(route));
             chosen = launch();
             await load(t);
             await t.ensureVisible(groupCard);
@@ -242,7 +204,8 @@ void main() {
       final launch = await mount(t);
       const slide = '/games/math-slider';
       const sprint = '/games/math-sprint';
-      final family = find.byKey(const Key('hub-card-$slide'));
+      assert(hubCardOf(slide) == hubCardOf(sprint));
+      final family = hubCard(slide);
       final options = find.byKey(const Key('hub-mode-$slide'));
       final gear = find.byKey(const Key('hub-mode-settings-$sprint'));
       final start = find.byKey(const Key('начать'));
@@ -259,8 +222,14 @@ void main() {
           await t.ensureVisible(family);
           await t.tap(family);
           await t.pumpAndSettle();
+          await t.ensureVisible(options);
+          await t.pumpAndSettle();
+          await t.tap(options);
+          await t.pumpAndSettle();
         }
         expect(t.widget<ListTile>(options).selected, isTrue);
+        await t.ensureVisible(gear);
+        await t.pumpAndSettle();
         expect(gear.hitTestable(), findsOneWidget);
         await t.tap(gear.hitTestable());
         await t.pumpAndSettle();
@@ -421,7 +390,7 @@ void main() {
         HubCardTap? choice;
         unawaited(launch().then((value) => choice = value));
         await load(t);
-        final card = find.byKey(Key('hub-card-$route'));
+        final card = hubCard(route);
         await t.ensureVisible(card);
         await t.pumpAndSettle();
         expect(card.hitTestable(), findsOneWidget);
@@ -429,7 +398,10 @@ void main() {
         await t.pumpAndSettle();
         // У игры есть второй режим, поэтому карточка сначала спрашивает, во что играть.
         expect(find.byKey(Key('hub-mode-$route')), findsOneWidget);
-        await t.tap(find.byKey(Key('hub-mode-settings-$route')).hitTestable());
+        final gear = find.byKey(Key('hub-mode-settings-$route'));
+        await t.ensureVisible(gear);
+        await t.pumpAndSettle();
+        await t.tap(gear.hitTestable());
         await t.pumpAndSettle();
         await t.runAsync(() async {
           for (var i = 0; i < 20 && choice == null; i++) {

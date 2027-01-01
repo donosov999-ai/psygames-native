@@ -68,6 +68,7 @@ import '../games/anagrams/letter_grids/hexa_bank.dart';
 import '../games/anagrams/letter_grids/model.dart';
 import '../games/anagrams/letter_grids/screen.dart';
 import '../games/word_connections/screen.dart';
+import '../games/words_hub/families.dart';
 import '../games/common_letters/screen.dart';
 import '../games/alphabet_link/screen.dart';
 import '../games/letter_walk/screen.dart';
@@ -198,6 +199,7 @@ import 'workout_trail_guest.dart';
 import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
 import '../games/span_hub/trail_screen.dart';
+import '../games/attention_trail/families.dart';
 import '../games/attention_trail/screen.dart';
 import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
 import '../games/attention_trail/family_preview.dart';
@@ -870,6 +872,7 @@ class HybridApp extends StatefulWidget {
       nativeModeSuites: attentionHubModeSuites,
       nativeModeSetupLevels: attentionFamilyLevels,
       nativeModeSetupExamples: attentionFamilyExamples,
+      families: attentionFamilies,
     ),
     '/games/iowa': (s) => IowaScreen(state: s),
     '/games/prl': (s) => PrlScreen(state: s),
@@ -966,6 +969,7 @@ class HybridApp extends StatefulWidget {
         ?letterWalkGroup(s.wordLanguage),
         ?wordCrosswordGroup(s.wordLanguage),
       ],
+      families: wordsFamilies,
     ),
     '/games/languages-hub': (s) => HubScreen(
       state: s,

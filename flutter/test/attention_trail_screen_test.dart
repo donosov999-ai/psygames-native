@@ -11,6 +11,8 @@ import 'package:psygames_flutter/games/simon/model.dart' as simon;
 import 'package:psygames_flutter/games/simon/screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/trail_settings.dart';
 import 'package:psygames_flutter/games/stroop/model.dart';
 import 'package:psygames_flutter/games/stroop/screen.dart';
 import 'package:psygames_flutter/games/stroop_emotional/screen.dart';
@@ -73,13 +75,8 @@ void main() {
       expect(find.text(L.t('stroop')), findsNothing);
       await tester.tap(find.byKey(const Key('hub-trail-settings')));
       await tester.pumpAndSettle();
-      final cadence = find.byKey(const Key('trail-settings-cadence'));
-      final list = tester.widget<ListView>(
-        find.ancestor(of: cadence, matching: find.byType(ListView)),
-      );
-      final games = (list.childrenDelegate as SliverChildListDelegate).children
-          .whereType<CheckboxListTile>();
-      expect(games, hasLength(8));
+      final games = await trailSettingsGames(tester);
+      expect(games, hasLength(17));
       expect(games.every((game) => game.value == true), isTrue);
       expect(
         games.map((game) => game.key),
@@ -225,9 +222,8 @@ void main() {
 
       await t.tap(gear);
       await t.pumpAndSettle();
-      await t.tap(
-        find.byKey(const ValueKey('trail-settings-game-/games/stroop')),
-      );
+      await setTrailGame(t, '/games/stroop', false);
+      await setTrailGame(t, '/games/stroop-emotional', false);
       final pace = find.byKey(const Key('trail-settings-cadence'));
       await t.enterText(pace, '2');
       await t.pumpAndSettle();

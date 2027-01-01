@@ -13,6 +13,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/suite_switch.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 const _hub = '/games/attention-conflict';
 const _families = {
   'suite_stroop',
@@ -22,7 +24,7 @@ const _families = {
   'suite_decisions',
 };
 
-Finder _card(String route) => find.byKey(ValueKey('hub-card-$route'));
+Finder _card(String route) => hubCard(route);
 Finder _mode(String route) => find.byKey(ValueKey('hub-mode-$route'));
 Finder _gear(String route) => find.byKey(ValueKey('hub-mode-settings-$route'));
 
@@ -113,8 +115,10 @@ void main() {
       final nav = await host(tester);
       final closed = openHub(nav);
       await _hubReady(tester, _card('/games/stroop'));
-      final card = _card('/games/roll-and-bank');
-      if (card.evaluate().isEmpty) hidden.add(profile.id);
+      await _tap(tester, _card('/games/roll-and-bank'));
+      if (_mode('/games/roll-and-bank').evaluate().isEmpty) hidden.add(profile.id);
+      nav.pop();
+      await tester.pumpAndSettle();
       nav.pop();
       await tester.pumpAndSettle();
       await closed;
@@ -123,7 +127,7 @@ void main() {
   });
 
   testWidgets(
-    'five cards; all 14 original modes have native settings and quick start',
+    'четыре карточки; у всех 14 прежних режимов своя настройка и быстрый старт',
     (tester) async {
       final nav = await host(tester);
       final configured = HybridApp.native[_hub]!(state) as HubScreen;
@@ -140,15 +144,23 @@ void main() {
           for (final quick in [false, true]) {
             final closed = openHub(nav);
             await _hubReady(tester, _card(primary));
-            expect(find.text(L.t(suite.titleKey)), findsOneWidget);
-            for (final sibling in suite.modes.skip(1)) {
+            // «Долгий поток» лежит в «Стоп и запрет»: своей карточки у него больше нет.
+            expect(
+              find.text(L.t(suite.titleKey)),
+              suite.id == 'suite_stream' ? findsNothing : findsOneWidget,
+            );
+            for (final sibling in suite.modes) {
+              if (sibling.route == hubCardOf(primary)) continue;
               expect(
-                _card(sibling.route),
+                find.byKey(ValueKey('hub-card-${sibling.route}')),
                 findsNothing,
                 reason: 'duplicate visible card',
               );
             }
             await _tap(tester, _card(primary));
+            if (primary != hubCardOf(primary)) {
+              await _tap(tester, _mode(primary));
+            }
             expect(find.byType(HubModePicker), findsOneWidget);
             expect(find.byKey(const Key('hub-mode-preview')), findsOneWidget);
             expect(

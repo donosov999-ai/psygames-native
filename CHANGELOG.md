@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.26] — 2027-01-02
+
+- Eight sections are simpler: 38 cards instead of 122. Every game is still there, grouped inside its card, with filters and search.
+- Every card opens the same way: pick a game, see its level and press Start. Your levels and stars are unchanged.
+- Trail settings now list every game, grouped the same way. Turn any game or mode on or off.
+- Number Run moved to the 3D runs in Counting and keeps its levels. Games that shared a name now have their own, and pentomino puzzles are named in your language.
+
 ## [2.75.25] — 2027-01-01
 
 - Attention Conflict: the field and buttons no longer jump between rounds, and answer buttons have a new glass look.

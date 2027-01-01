@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart' show HubCard;
 import '../../shell/l10n.dart';
+import '../../shell/level_map.dart';
 import '../../shell/shared_state.dart';
+import '../number_run/screen.dart';
 import 'cognitive_runner_kind.dart';
 import 'followup_runner_kind.dart';
 import 'lab_runner_kind.dart';
@@ -54,6 +56,49 @@ class RunnerEntry {
     onNext: onNext,
     onPick: onPick,
     child: _screen(state),
+  );
+}
+
+const numberRunRoute = '/games/number-run';
+
+/// «Числовой забег» — забег раздела «Счёт» со своей лестницей уровней и «Свободно». Среди забегов
+/// он засчитан с первой победы, а к остальным ведёт кнопка на его экране настройки.
+class _NumberRunEntry extends RunnerEntry {
+  _NumberRunEntry()
+    : super(
+        numberRunRoute,
+        RunnerHub.counting,
+        'numberRun',
+        (s) => NumberRunScreen(state: s),
+      );
+
+  @override
+  Widget screen(
+    SharedState state, {
+    VoidCallback? onNext,
+    ValueChanged<int>? onPick,
+    List<String>? journeyIds,
+    int journeyLevel = 1,
+  }) => NumberRunScreen(
+    state: state,
+    onPassed: (stars) => saveRunnerStars(state, gameId, stars),
+    openRunners: onPick == null || journeyIds == null
+        ? null
+        : (context) async {
+            final stars = await RunnerProgressStore(
+              state,
+              journeyIds,
+            ).readStars('');
+            if (!context.mounted) return;
+            final picked = await showLevelMap(
+              context,
+              current: journeyLevel,
+              best: journeyIds.length,
+              last: journeyIds.length,
+              stars: stars,
+            );
+            if (picked != null && context.mounted) onPick(picked);
+          },
   );
 }
 
@@ -226,6 +271,8 @@ final List<RunnerEntry> runnerCatalogue = List.unmodifiable([
       (s) => FollowupRunnerEntry(kind: kind, state: s),
       kind.descriptionKey,
     ),
+  // Последним: текущий забег раздела ни у кого не сдвигается.
+  _NumberRunEntry(),
 ]);
 
 /// Ключи, которые едут в карточку хаба полем, а не вызовом `L.t`: сборщик словарей берёт их отсюда.

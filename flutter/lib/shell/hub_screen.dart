@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -17,11 +18,13 @@ import 'catalog_options.dart';
 import 'chrome_art.dart';
 import 'game_preset.dart';
 import 'hub_art.dart';
+import 'hub_family.dart';
 import 'hub_start.dart';
 import 'game_search_aliases.dart';
 import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
 import 'hub_setup_fields.dart';
+import 'puzzle_cover_art.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
 import 'level_ladder.dart' show LevelStore;
@@ -64,8 +67,7 @@ class HubScreen extends StatefulWidget {
     this.isNative,
     this.onCardTap,
     this.modeGroups = const [],
-    this.sections = const [],
-    this.otherSectionTitle,
+    this.families = const [],
     this.modeHomes = false,
     this.nativeModeSuites = const {},
     this.nativeModeSetupLevels = const {},
@@ -107,6 +109,11 @@ class HubScreen extends StatefulWidget {
   /// Optional groups for display only; launch and save identifiers stay on
   /// each original card. The same hub search also sees the nested modes.
   final List<HubModeGroup> modeGroups;
+
+  /// Витрина из нескольких карточек-семей поверх прежних групп ([HubFamily]). Порядок карточек —
+  /// порядок семей; семья из одной игры остаётся обычной карточкой. Игра, которой нет ни в одной
+  /// семье, видна своей карточкой: забытая не пропадает.
+  final List<HubFamily> families;
   final bool modeHomes;
 
   /// Families from the canonical suite registry whose members render their
@@ -133,8 +140,6 @@ class HubScreen extends StatefulWidget {
 
   /// Остальные тропы раздела: в шапке они стоят рядом с главной.
   final Set<String> moreTrails;
-  final List<HubGridSection> sections;
-  final String? otherSectionTitle;
 
   @override
   State<HubScreen> createState() => _HubScreenState();
@@ -146,6 +151,7 @@ class HubModeGroup {
     this.routes, {
     this.extras = const [],
     this.modeLabels = const {},
+    this.modePrefixes = const {},
     this.pickerProgression = const [],
     this.modeDescriptions = const {},
     this.modeDetails = const {},
@@ -169,6 +175,7 @@ class HubModeGroup {
   final List<HubModeSection> sections;
   final List<HubCard> extras;
   final Map<String, String> modeLabels;
+  final Map<String, String> modePrefixes;
   /// Optional pedagogical order, independent of the parent/card route.
   /// The first visible step is selected on a normal entry from the hub.
   final List<String> pickerProgression;
@@ -205,14 +212,6 @@ class HubModeSection {
   final List<String> routes;
 }
 
-/// A visual band on the hub page. It never combines or rewrites game routes.
-class HubGridSection {
-  const HubGridSection(this.routes, {this.titleKey});
-
-  final List<String> routes;
-  final String? titleKey;
-}
-
 /// Карточка развилки: куда ведёт, как называется, чем отличается.
 class HubCard {
   const HubCard({
@@ -224,6 +223,7 @@ class HubCard {
     this.levelKey,
     this.coverAsset,
     this.standaloneOnly = false,
+    this.prefixKey,
   });
 
   factory HubCard.fromJson(Map<String, dynamic> j) => HubCard(
@@ -256,7 +256,12 @@ class HubCard {
   final String? coverAsset;
   final bool standaloneOnly;
 
-  String get name => nameKey.isEmpty ? route : L.t(nameKey);
+  /// Имя игры перед именем режима: «Цепочки чисел · Легко» в семье разных игр.
+  final String? prefixKey;
+
+  String get name => nameKey.isEmpty
+      ? route
+      : [if (prefixKey case final key?) L.t(key), L.t(nameKey)].join(' · ');
   String get desc => descKey.isEmpty ? '' : L.t(descKey);
 }
 
@@ -740,6 +745,9 @@ class _HubScreenState extends State<HubScreen> {
   final _groupMembers = <String, List<HubCard>>{};
   final _pickerProgressions = <String, List<String>>{};
   final _groupRepresentatives = <String, HubCard>{};
+  final _groups = <String, HubModeGroup>{};
+  late List<String> _cardOrder = widget.cardOrder;
+  bool get _modeHomes => widget.modeHomes || widget.families.isNotEmpty;
   final _nativeModeRoutes = <String>{};
   final _modeArtwork = <String, String>{};
   final _modeDetails = <String, String>{};
@@ -844,7 +852,22 @@ class _HubScreenState extends State<HubScreen> {
             modalModes.containsKey(card.route))
           HubModeGroup(card.nameKey, [card.route]),
     ];
-    for (final group in [...defaultGroups, ...newGroups]) {
+    final placed = {for (final family in widget.families) ...family.routes};
+    var groups = [...defaultGroups, ...newGroups];
+    if (placed.isNotEmpty) {
+      // Игра без семьи остаётся на виду своей карточкой.
+      for (final group in groups) {
+        if (!group.routes.any(placed.contains)) continue;
+        for (final extra in group.extras) {
+          if (!placed.contains(extra.route) &&
+              cards.every((card) => card.route != extra.route)) {
+            cards.add(extra);
+          }
+        }
+      }
+      groups = _familyGroups(groups, allModes, modalModes, placed);
+    }
+    for (final group in groups) {
       final byRoute = {
         for (final extra in group.extras) extra.route: extra,
         ...allModes,
@@ -852,18 +875,27 @@ class _HubScreenState extends State<HubScreen> {
       if (!group.routes.every(byRoute.containsKey)) continue;
       final modes = <HubCard>[
         for (final route in group.routes)
-          if (group.modeLabels[route] case final label?)
+          if (group.modeLabels[route] ??
+                  (group.modePrefixes.containsKey(route)
+                      ? byRoute[route]!.nameKey
+                      : null)
+              case final label?)
             HubCard(
               route: route,
               icon: byRoute[route]!.icon,
               nameKey: label,
+              prefixKey: group.modePrefixes[route],
               descKey: group.modeDescriptions[route] ?? byRoute[route]!.descKey,
               type: byRoute[route]!.type,
               levelKey: byRoute[route]!.levelKey,
             )
           else
             byRoute[route]!,
-        for (final owner in group.routes) ...?modalModes[owner],
+        for (final owner in group.routes)
+          for (final mode in modalModes[owner] ?? const <HubCard>[])
+            if (!group.routes.contains(mode.route) &&
+                !placed.contains(mode.route))
+              mode,
       ];
       _unrankedModes.addAll(group.unrankedRoutes);
       if (group.nativeHomes) _nativeModeRoutes.addAll(group.routes);
@@ -879,13 +911,15 @@ class _HubScreenState extends State<HubScreen> {
         icon: primary.icon,
         nameKey: group.titleKey,
         descKey: group.routes.length == 1 ||
-                widget.nativeModeSetupLevels.containsKey(primary.route)
+                (widget.families.isEmpty &&
+                    widget.nativeModeSetupLevels.containsKey(primary.route))
             ? primary.descKey
             : '',
         type: null,
         levelKey: primary.levelKey,
       );
       _groupMembers[primary.route] = modes;
+      _groups[primary.route] = group;
       if (group.pickerProgression.isNotEmpty) {
         _pickerProgressions[primary.route] = group.pickerProgression;
       }
@@ -1009,6 +1043,51 @@ class _HubScreenState extends State<HubScreen> {
       await CatsMapStore(widget.state).readInt('cats.level') ?? 1,
     _ => null,
   };
+
+  /// Прежние группы раздела, пересобранные в семьи. Одиночная карточка — группа из одной игры:
+  /// вход у неё тот же, что и с витрины.
+  List<HubModeGroup> _familyGroups(
+    List<HubModeGroup> groups,
+    Map<String, HubCard> cards,
+    Map<String, List<HubCard>> modal,
+    Set<String> placed,
+  ) {
+    final known = {
+      ...cards.keys,
+      for (final group in groups)
+        for (final extra in group.extras) extra.route,
+      for (final modes in modal.values)
+        for (final mode in modes) mode.route,
+    };
+    final grouped = {for (final group in groups) ...group.routes};
+    final from = [
+      ...groups,
+      for (final card in [
+        ...cards.values,
+        for (final group in groups)
+          for (final extra in group.extras)
+            if (!cards.containsKey(extra.route)) extra,
+      ])
+        if (!grouped.contains(card.route) || modal.containsKey(card.route))
+          HubModeGroup(
+            card.nameKey,
+            [card.route],
+            nativeHomes: !_standaloneHome(card.route),
+          ),
+      for (final modes in modal.values)
+        HubModeGroup('', [for (final mode in modes) mode.route], extras: modes),
+    ];
+    final shown = [
+      for (final family in widget.families) family.only(known.contains),
+    ].where((family) => family.sections.isNotEmpty).toList();
+    _cardOrder = [for (final family in shown) family.routes.first];
+    return [
+      for (final family in shown)
+        if (family.routes.length > 1) family.group(from),
+      for (final group in groups)
+        if (!group.routes.any(placed.contains)) group,
+    ];
+  }
 
   List<HubModeGroup> _nativeGroups(
     List<GameSuite> suites,
@@ -1186,10 +1265,17 @@ class _HubScreenState extends State<HubScreen> {
 
   int? _searchRank(HubCard card) {
     final entry = _entry(card);
-    return entry == null
-        ? gameSearchRank(route: card.route, name: card.name, query: _query,
-            aliases: _catalog?.aliases[card.route] ?? const [])
-        : _catalog!.searchRank(entry, _query);
+    // Ищут и то имя, что человек видит в списке режимов: в каталоге игра может зваться иначе.
+    final ranks = [
+      ?gameSearchRank(
+        route: card.route,
+        name: card.name,
+        query: _query,
+        aliases: _catalog?.aliases[card.route] ?? const [],
+      ),
+      if (entry != null) ?_catalog!.searchRank(entry, _query),
+    ];
+    return ranks.isEmpty ? null : ranks.reduce(math.min);
   }
 
   bool _shows(HubCard c) {
@@ -1262,7 +1348,7 @@ class _HubScreenState extends State<HubScreen> {
           if (_nativeModeRoutes.contains(mode.route) ||
               diogenModeByRoute.containsKey(mode.route) ||
               // Игра, у которой появились режимы, сохраняет свой вход с дорожкой уровней.
-              (widget.modeHomes &&
+              (_modeHomes &&
                   mode.route == c.route &&
                   !_standaloneHome(c.route) &&
                   group.any((other) =>
@@ -1284,9 +1370,7 @@ class _HubScreenState extends State<HubScreen> {
                     return rank != null && (best == null || rank < _searchRank(best)!)
                         ? candidate : best;
                   }) ?? group.firstWhere(_shows, orElse: () => group.first)).route);
-      final family = widget.modeGroups
-          .where((family) => family.routes.first == c.route)
-          .firstOrNull;
+      final family = _groups[c.route];
       final previewAboveModes = family?.previewAboveModes ?? false;
       final options = group.map(_modeOption).toList();
       final selected = await Navigator.of(context).push<HubModeChoice>(
@@ -1301,24 +1385,34 @@ class _HubScreenState extends State<HubScreen> {
             },
             tabAccent: WebTheme.accent(widget.state),
             nativeSetupRoutes: nativeHomes,
-            openSetup: widget.modeHomes
-                ? (context, mode) => _openModeHome(
-                    context,
-                    mode,
-                    levelLimit: family?.setupLevelLimits[mode.route],
-                    fieldExample:
-                        family?.setupLevelLimits.containsKey(mode.route) == true
-                        ? _modeExamples[mode.route]
-                        : null,
-                  )
+            openSetup: _modeHomes
+                ? (context, mode) async =>
+                      // Раздел, где настройку показывала сама игра, и в семьях отдаёт её ей.
+                      !widget.modeHomes && nativeHomes.contains(mode.route)
+                      ? (tab: null, params: const <String, String>{})
+                      : await _openModeHome(
+                          context,
+                          mode,
+                          levelLimit: family?.setupLevelLimits[mode.route],
+                          fieldExample:
+                              family?.setupLevelLimits.containsKey(
+                                    mode.route,
+                                  ) ==
+                                  true
+                              ? _modeExamples[mode.route]
+                              : null,
+                        )
                 : null,
             setupOnPlay: family?.setupOnPlay ?? false,
             setupOnPlayRoutes: family?.setupOnPlayRoutes ?? const {},
             showSetupShortcut: family?.showSetupShortcut ?? false,
             setupState: widget.state,
-            setupLevelLimits:
-                family?.setupLevelLimits ?? widget.nativeModeSetupLevels,
-            quickParams: !(widget.modeHomes ||
+            standardSetup: widget.families.isNotEmpty,
+            setupLevelLimits: {
+              ...widget.nativeModeSetupLevels,
+              ...?family?.setupLevelLimits,
+            },
+            quickParams: !(_modeHomes ||
                     group.any((mode) => _nativeModeRoutes.contains(mode.route)))
                 ? null
                 : (mode) => diogenModeByRoute.containsKey(mode.route)
@@ -1363,7 +1457,7 @@ class _HubScreenState extends State<HubScreen> {
       final newlyGroupedParent = route == c.route &&
           group.every((mode) =>
               mode.route == route || diogenModeByRoute[mode.route]?.parent == route);
-      if (newlyGroupedParent && !widget.modeHomes && _standaloneHome(route)) {
+      if (newlyGroupedParent && !_modeHomes && _standaloneHome(route)) {
         final owner = group.firstWhere((mode) => mode.route == route);
         final choice = await _openModeHome(context, _modeOption(owner));
         if (choice == null || !mounted) return;
@@ -1407,57 +1501,13 @@ class _HubScreenState extends State<HubScreen> {
           : 3;
       final side = (grid.maxWidth - (columns - 1) * 10) / columns;
       final height = columns == 1 ? side * .75 : side * 1.22;
-      Widget render(List<HubCard> group, {Key? key}) => Wrap(
-        key: key,
+      return Wrap(
+        key: ValueKey('hub-grid-$columns'),
         spacing: 10,
         runSpacing: 10,
         children: [
-          for (final card in group)
+          for (final card in cards)
             SizedBox(width: side, height: height, child: _gridCard(card)),
-        ],
-      );
-      final key = ValueKey('hub-grid-$columns');
-      if (widget.sections.isEmpty) return render(cards, key: key);
-      final named = <String>{};
-      final bands = <(String?, List<HubCard>)>[
-        for (final (index, section) in widget.sections.indexed)
-          (
-            section.titleKey,
-            [
-              for (final card in cards)
-                if ((section.routes.contains(card.route) ||
-                        (index == 0 &&
-                            card.route == widget.pinnedTrail?.route)) &&
-                    named.add(card.route))
-                  card,
-            ],
-          ),
-        (
-          widget.otherSectionTitle,
-          [
-            for (final card in cards)
-              if (!named.contains(card.route)) card,
-          ],
-        ),
-      ];
-      return Column(
-        key: key,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (title, group) in bands)
-            if (group.isNotEmpty) ...[
-              if (title != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    L.t(title),
-                    key: ValueKey('hub-section-$title'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              render(group),
-              const SizedBox(height: 14),
-            ],
         ],
       );
     },
@@ -1554,8 +1604,12 @@ class _HubScreenState extends State<HubScreen> {
   String _levelLabel(HubCard c) =>
       '${L.t('unitLevelShort')} ${runnerCardLevel(widget.state, c.route) ?? _levels[c.route] ?? 1}';
 
-  Widget _cover(HubCard card, Widget image) =>
-      card.coverAsset == null ? image : HubArt.atNight(context, image);
+  /// Обложки троп, забегов и головоломок нарисованы одной картинкой на обе темы.
+  Widget _cover(HubCard card, Widget image, {String? asset}) =>
+      card.coverAsset == null &&
+          !(asset?.startsWith(PuzzleCoverArt.directory) ?? false)
+      ? image
+      : HubArt.atNight(context, image);
 
   Widget _gridCard(HubCard c) {
     final theme = Theme.of(context);
@@ -1605,6 +1659,7 @@ class _HubScreenState extends State<HubScreen> {
                             excludeFromSemantics: true,
                             errorBuilder: (_, _, _) => fallback(),
                           ),
+                          asset: artwork,
                         ),
                       )
                     else
@@ -1680,17 +1735,8 @@ class _HubScreenState extends State<HubScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            c.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              height: 1.15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (!group || !widget.modeHomes)
+                          _TileName(c.name),
+                          if (!group || !_modeHomes)
                             DefaultTextStyle.merge(
                               style: TextStyle(
                                 fontSize: 9.5,
@@ -1970,7 +2016,7 @@ class _HubScreenState extends State<HubScreen> {
                 [card.route],
           );
     final pin = widget.pinnedTrail?.route;
-    final fixed = widget.cardOrder;
+    final fixed = _cardOrder;
     if (ranked != null && fixed.isNotEmpty) {
       int at(HubCard card) => switch (fixed.indexOf(card.route)) {
         -1 => fixed.length,
@@ -2137,4 +2183,48 @@ class HubModeResume extends InheritedWidget {
 
   @override
   bool updateShouldNotify(HubModeResume oldWidget) => route != oldWidget.route;
+}
+
+/// Имя на карточке: слово длиннее строки не рвётся посередине («Головоломк-и»), а мельчает.
+class _TileName extends StatelessWidget {
+  const _TileName(this.name);
+
+  final String name;
+
+  static const _style = TextStyle(
+    fontSize: 12.5,
+    height: 1.15,
+    fontWeight: FontWeight.w800,
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+      var widest = 0.0;
+      for (final word in name.split(RegExp(r'\s+'))) {
+        painter
+          ..text = TextSpan(
+            text: word,
+            style: DefaultTextStyle.of(context).style.merge(_style),
+          )
+          ..layout();
+        widest = math.max(widest, painter.width);
+      }
+      painter.dispose();
+      final fit = widest > box.maxWidth ? box.maxWidth / widest : 1.0;
+      return Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        // Полпикселя запаса: ширина строки и сумма букв округляются порознь.
+        style: _style.copyWith(
+          fontSize: fit == 1 ? null : math.max(9, 12.5 * fit - .5),
+        ),
+      );
+    },
+  );
 }

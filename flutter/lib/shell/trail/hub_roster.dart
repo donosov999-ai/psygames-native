@@ -1,4 +1,5 @@
 import '../hub_screen.dart';
+import '../l10n.dart';
 import '../profiles.dart';
 import '../shared_state.dart';
 import '../suite_switch.dart';
@@ -41,6 +42,12 @@ class HubTrailRoster {
     }
 
     collect(hubRoute);
+    final modeLabels = <String, String>{
+      for (final group in modeGroups)
+        for (final MapEntry(key: route, value: label)
+            in group.modeLabels.entries)
+          route: L.t(label),
+    };
     for (final group in modeGroups) {
       final byRoute = {
         for (final card in group.extras) card.route: card,
@@ -86,6 +93,7 @@ class HubTrailRoster {
         final group = (id: representative.route, label: representative.name);
         for (final mode in modes) {
           groups[mode.route] = group;
+          modeLabels[mode.route] = L.t(mode.labelKey);
           cards.putIfAbsent(
             mode.route,
             () => HubCard(
@@ -103,6 +111,7 @@ class HubTrailRoster {
       only == null ? cards.values : [for (final route in only) ?cards[route]],
       trailRoute: trailRoute,
       displayGroups: {...groups, ...displayGroups},
+      modeLabels: modeLabels,
     );
   }
 
@@ -110,6 +119,7 @@ class HubTrailRoster {
     Iterable<HubCard> cards, {
     required String trailRoute,
     Map<String, TrailSettingsGame> displayGroups = const {},
+    this.modeLabels = const {},
     bool includeRunners = false,
   }) {
     final games = <String, TrailSettingsGame>{};
@@ -129,6 +139,8 @@ class HubTrailRoster {
     this.games = List.unmodifiable(games.values);
   }
 
+  /// Имя режима внутри своей игры, если оно не совпадает с именем карточки.
+  final Map<String, String> modeLabels;
   final _byRoute = <String, String>{};
   final _labels = <String, String>{};
   late final List<TrailSettingsGame> games;
@@ -167,9 +179,19 @@ class HubTrailRoster {
       final id = ids[idOf(task)]!;
       shown.putIfAbsent(id, () => (id: id, label: labelOf(task)));
     }
+    final modes = <String, List<TrailSettingsGame>>{};
+    for (final route in {...routes.where(playable.contains), ...playable}) {
+      (modes[gameOf(route) ?? route] ??= []).add((
+        id: route,
+        label: modeLabels[route] ?? _labels[route] ?? route,
+      ));
+    }
+    modes.removeWhere((_, routes) => routes.length < 2);
     return PlayableTrailRoster._(
       idOf,
       games: List.unmodifiable(shown.values),
+      modes: Map.unmodifiable(modes),
+      routeByTask: Map.unmodifiable(addressed),
       byTask: Map.unmodifiable(ids),
       complete: coveredExactlyBy(playable),
     );
@@ -199,16 +221,22 @@ class PlayableTrailRoster<T> {
   const PlayableTrailRoster._(
     this._idOf, {
     required this.games,
+    required this.modes,
+    required this.routeByTask,
     required this.byTask,
     required this.complete,
   });
 
   final String Function(T) _idOf;
   final List<TrailSettingsGame> games;
+  /// Игры, в которых режимов больше одного: у каждого своя строка настроек.
+  final Map<String, List<TrailSettingsGame>> modes;
+  final Map<String, String> routeByTask;
   final Map<String, String> byTask;
   final bool complete;
   Set<String> get routes => byTask.values.toSet();
   Set<String> get defaultGames => {for (final game in games) game.id};
   String gameOf(T task) => gameOfId(_idOf(task));
   String gameOfId(String id) => byTask[id] ?? 'unavailable-trail-task';
+  String modeOf(T task) => routeByTask[_idOf(task)] ?? '';
 }

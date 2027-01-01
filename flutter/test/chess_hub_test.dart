@@ -6,6 +6,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 /// ПРОБА РАЗВИЛКИ «ШАХМАТЫ».
 ///
 /// Развилка собрана ради одного: человек, пришедший тренировать шахматы, не
@@ -52,8 +54,9 @@ void main() {
     await _boot(tester, state);
     expect(find.text('Шахматы'), findsWidgets, reason: 'заголовок развилки');
     expect(find.text('Выбери упражнение'), findsOneWidget);
-    expect(find.text('Детский мат'), findsOneWidget);
-    expect(find.text('Доска в уме'), findsOneWidget);
+    for (final name in ['Шахматные задачи', 'Доска в уме', 'Фигуры на доске', 'Другие доски']) {
+      expect(find.text(name), findsOneWidget);
+    }
   });
 
   testWidgets('🔴 НА КАРТОЧКЕ СТОИТ УРОВЕНЬ ИЗ ОБЩЕЙ ПАМЯТИ, а не единица', (
@@ -63,12 +66,16 @@ void main() {
     // общий с веб-половиной, иначе прогресс поедет двумя путями.
     final state = await SharedState.open();
     await _boot(tester, state);
+    expect(find.text('ур. 4'), findsOneWidget, reason: 'уровень «Доски в уме»');
+    await tester.ensureVisible(hubCard('/games/scholars-mate'));
+    await tester.pumpAndSettle();
+    await tester.tap(hubCard('/games/scholars-mate'));
+    await tester.pumpAndSettle();
     expect(
       find.text('ур. 9'),
       findsOneWidget,
       reason: 'уровень «Детского мата»',
     );
-    expect(find.text('ур. 4'), findsOneWidget, reason: 'уровень «Доски в уме»');
   });
 
   test('🔴 перехват включён ВМЕСТЕ с зарядкой: развилка — с мостом к шахматной зарядке', () {

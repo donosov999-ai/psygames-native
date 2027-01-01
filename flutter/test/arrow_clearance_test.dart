@@ -19,6 +19,8 @@ import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/sudoku_hub.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -115,7 +117,7 @@ void main() {
         ),
       ),
     );
-    final card = find.byKey(const Key('hub-card-$arrowClearanceRoute'));
+    final card = hubCard(arrowClearanceRoute);
     for (var i = 0; i < 40 && card.evaluate().isEmpty; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -125,6 +127,14 @@ void main() {
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
     await tester.tap(card);
+    await tester.pumpAndSettle();
+    await showHubMode(tester, arrowClearanceRoute);
+    final gear = find.byKey(
+      const Key('hub-mode-settings-$arrowClearanceRoute'),
+    );
+    await tester.ensureVisible(gear);
+    await tester.pumpAndSettle();
+    await tester.tap(gear);
     await tester.pumpAndSettle();
     expect(find.byType(ArrowClearanceScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('game-start')));

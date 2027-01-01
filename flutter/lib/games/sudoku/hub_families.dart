@@ -1,3 +1,4 @@
+import '../../shell/hub_family.dart';
 import '../../shell/hub_screen.dart';
 import '../diogen/logic_game.dart';
 import 'rectangle_modes.dart';
@@ -481,7 +482,7 @@ const _puzzleOpening = [
 /// Собирает карточки хаба из прежних семей: у каждой игры остаются её вход, лесенка, поле и подписи.
 final sudokuHubFamilies = <HubModeGroup>[
   for (final MapEntry(key: title, value: sections) in sudokuHubSections.entries)
-    _family(title, sections, sudokuHubSources),
+    HubFamily(title, sections).group(sudokuHubSources),
 ];
 
 /// Карточки, которых нет в общем `hubs.json`.
@@ -604,49 +605,5 @@ HubModeGroup _logicFamily(String title, String parent, {bool setup = false}) {
     [parent, ...children.map((game) => game.route)],
     extras: children.map(_logicCard).toList(),
     nativeHomeRoutes: setup ? {parent} : const {},
-  );
-}
-
-HubModeGroup _family(
-  String title,
-  List<HubModeSection> sections,
-  List<HubModeGroup> from,
-) {
-  final routes = [for (final section in sections) ...section.routes];
-  final mine = routes.toSet();
-  Map<String, T> pick<T>(Map<String, T> Function(HubModeGroup) of) => {
-    for (final group in from)
-      for (final MapEntry(:key, :value) in of(group).entries)
-        if (mine.contains(key)) key: value,
-  };
-  return HubModeGroup(
-    title,
-    routes,
-    pickerProgression: routes,
-    sections: sections.length > 1 ? sections : const [],
-    extras: [
-      for (final group in from)
-        for (final card in group.extras)
-          if (mine.contains(card.route)) card,
-    ],
-    modeDetails: pick((g) => g.modeDetails),
-    modeExamples: pick((g) => g.modeExamples),
-    setupLevelLimits: pick((g) => g.setupLevelLimits),
-    previewAboveModes: true,
-    previewRoutes: {
-      for (final group in from)
-        if (group.previewAboveModes)
-          for (final route in group.routes)
-            if (mine.contains(route) &&
-                (group.previewRoutes?.contains(route) ?? true))
-              route,
-    },
-    nativeHomeRoutes: {
-      for (final group in from)
-        for (final route in group.routes)
-          if (mine.contains(route) &&
-              (group.nativeHomes || group.nativeHomeRoutes.contains(route)))
-            route,
-    },
   );
 }

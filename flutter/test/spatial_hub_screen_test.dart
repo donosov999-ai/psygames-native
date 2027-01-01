@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/spatial_hub/families.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/world_loops/families.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
@@ -60,6 +61,38 @@ void main() {
     return opened;
   }
 
+  /// Раздел → семья → игра → «Начать», а где нужно — ещё и её настройка.
+  Future<void> openFromHub(WidgetTester tester, String route) async {
+    final card = hubCard(route);
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    if (find.byType(HubModePicker).evaluate().isEmpty) return;
+    await showHubMode(tester, route);
+    final requested = find.byKey(ValueKey('hub-mode-$route'));
+    await Scrollable.ensureVisible(tester.element(requested), alignment: .45);
+    await tester.pumpAndSettle();
+    expect(requested.hitTestable(), findsOneWidget);
+    await tester.tap(requested.hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-play')));
+    await tester.pumpAndSettle();
+    final group = spatialModeGroups
+        .where((group) => group.routes.contains(route))
+        .firstOrNull;
+    if (group == null ||
+        !group.opensSetupOnPlay(route) ||
+        group.setupLevelLimits.isNotEmpty) {
+      return;
+    }
+    final start = find.byKey(const Key('hub-mode-home-start'));
+    expect(start, findsOneWidget, reason: route);
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('🔴 состав развилки — тот же и в том же порядке, что в вебе', (tester) async {
     await boot(tester);
     expect(find.text('Пространство'), findsWidgets);
@@ -81,49 +114,11 @@ void main() {
   testWidgets('🔴 каждая карточка уходит хосту своим маршрутом целиком', (tester) async {
     final opened = await boot(tester);
     for (final card in spatialHubCards) {
-      await tester.ensureVisible(find.byKey(Key('hub-card-${card.route}')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(Key('hub-card-${card.route}')));
-      await tester.pumpAndSettle();
-      final group = spatialModeGroups.where((group) => group.routes.first == card.route).firstOrNull;
-      if (group != null) {
-        // The initial mode can differ from the representative card route.
-        final requested = find.byKey(ValueKey('hub-mode-${card.route}'));
-        await Scrollable.ensureVisible(tester.element(requested), alignment: .45);
-        await tester.pumpAndSettle();
-        expect(requested.hitTestable(), findsOneWidget);
-        await tester.tap(requested.hitTestable());
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('hub-mode-play')));
-        await tester.pumpAndSettle();
-        if (group.opensSetupOnPlay(card.route) && group.setupLevelLimits.isEmpty) {
-          final start = find.byKey(const Key('hub-mode-home-start'));
-          expect(start, findsOneWidget, reason: card.route);
-          await tester.ensureVisible(start);
-          await tester.tap(start);
-          await tester.pumpAndSettle();
-        }
-      }
+      await openFromHub(tester, card.route);
     }
     for (final game in spatialDiogenGames) {
       expect(HybridApp.native.containsKey(HybridApp.routeOf(game.route)), isTrue);
-      final card = find.byKey(Key('hub-card-${game.route}'));
-      await tester.ensureVisible(card);
-      await tester.pumpAndSettle();
-      await tester.tap(card);
-      await tester.pumpAndSettle();
-      final group = spatialModeGroups.where((group) => group.routes.first == game.route).firstOrNull;
-      if (group != null) {
-        await tester.tap(find.byKey(const Key('hub-mode-play')));
-        await tester.pumpAndSettle();
-        if (group.opensSetupOnPlay(game.route) && group.setupLevelLimits.isEmpty) {
-          final start = find.byKey(const Key('hub-mode-home-start'));
-          expect(start, findsOneWidget, reason: game.route);
-          await tester.ensureVisible(start);
-          await tester.tap(start);
-          await tester.pumpAndSettle();
-        }
-      }
+      await openFromHub(tester, game.route);
     }
     expect(opened, [...spatialHubCards.map((c) => c.route), ...spatialDiogenGames.map((c) => c.route)],
         reason: 'маршрут уходит как написан — с запросом режима');
@@ -133,12 +128,12 @@ void main() {
       (tester) async {
     await boot(tester);
     expect(find.text('ур. 7'), findsOneWidget, reason: 'уровень «Ротации» из ключа веб-стороны');
-    expect(find.text('ур. 1'), findsWidgets);
-    final pipes = find.byKey(const Key('hub-card-/games/spatial-lab?mode=net'));
+    final pipes = hubCard('/games/spatial-lab?mode=net');
     await Scrollable.ensureVisible(tester.element(pipes), alignment: .5);
     await tester.pumpAndSettle();
     await tester.tap(pipes.hitTestable());
     await tester.pumpAndSettle();
+    await showHubMode(tester, '/games/spatial-lab?mode=net');
     final network = find.byKey(const Key('hub-mode-/games/spatial-lab?mode=net'));
     expect(find.descendant(of: network, matching: find.text('ур. 3')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('hub-mode-/games/puzzles?mode=Net')),
@@ -151,10 +146,10 @@ void main() {
     expect(find.byWidgetPredicate((w) =>
         w is InkWell && w.key is ValueKey<String> &&
         (w.key as ValueKey<String>).value.startsWith('hub-card-')),
-        findsNWidgets(23 + spatialDiogenGames.length));
+        findsNWidgets(spatialFamilies.length + 2));
     final expected = <String>[];
     for (final group in spatialModeGroups) {
-      final card = find.byKey(Key('hub-card-${group.routes.first}'));
+      final card = hubCard(group.routes.first);
       for (final route in group.routes) {
         expect(HybridApp.native.containsKey(HybridApp.routeOf(route)), isTrue,
             reason: 'the picker must hand off a real Flutter route: $route');
@@ -165,7 +160,7 @@ void main() {
         final mode = find.byKey(Key('hub-mode-$route'));
         await showHubMode(tester, route);
         if (route == '/games/spatial-fewest-cuts') {
-          expect(find.text('Разрезание фигур'), findsOneWidget, reason: 'family header');
+          expect(find.text('Разрежь на части'), findsOneWidget, reason: 'family header');
           expect(
             find.descendant(of: mode, matching: find.text('Равные части')),
             findsOneWidget,
@@ -176,7 +171,7 @@ void main() {
         await tester.pumpAndSettle();
         final gear = find.byKey(Key('hub-mode-settings-$route'));
         final showGear = group.showSetupShortcut || !group.opensSetupOnPlay(route);
-        expect(gear, showGear ? findsOneWidget : findsNothing);
+        expect(gear, findsOneWidget);
         if (showGear && (group.setupLevelLimits.isNotEmpty ||
             !group.nativeHomeRoutes.contains(route))) {
           await tester.tap(gear);
@@ -239,8 +234,9 @@ void main() {
     await state.set('psygames_cube_face_route_level___shared__', '7');
     final before = state.snapshot();
     final opened = await boot(tester);
-    final card = find.byKey(const ValueKey('hub-card-$classic'));
+    final card = hubCard(classic);
     expect(card, findsOneWidget);
+    expect(find.byKey(const ValueKey('hub-card-$classic')), findsNothing);
     expect(find.byKey(const ValueKey('hub-card-$dots')), findsNothing);
     expect(find.byKey(const ValueKey('hub-card-$numbers')), findsNothing);
     await Scrollable.ensureVisible(tester.element(card), alignment: .45);
@@ -248,7 +244,11 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
 
-    final options = tester.widget<GameModeList>(find.byType(GameModeList)).options;
+    final options = [
+      for (final mode in tester.widget<GameModeList>(find.byType(GameModeList)).options)
+        if ({classic, dots, numbers}.contains(mode.route)) mode,
+    ];
+    await showHubMode(tester, classic);
     expect(options.map((o) => o.route), [classic, dots, numbers]);
     expect(options.map((o) => o.name), ['Куб по полю', 'Путь кубика', 'Путь кубика II']);
     expect(options.map((o) => o.level), [2, 4, 7]);
@@ -261,6 +261,18 @@ void main() {
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
       await tester.tap(row.hitTestable());
+      await tester.pumpAndSettle();
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byKey(const Key('hub-family-setup-scroll')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(0);
       await tester.pumpAndSettle();
       final label = tester.widget<Text>(
         find.byKey(const Key('hub-mode-active-label')),
@@ -291,16 +303,22 @@ void main() {
       'Соедини точки',
     ];
     final opened = await boot(tester);
-    Future<List<HubModeOption>> options(String route) async {
-      final card = find.byKey(ValueKey('hub-card-$route'));
-      await Scrollable.ensureVisible(tester.element(card), alignment: .5);
-      await tester.pumpAndSettle();
-      await tester.tap(card.hitTestable());
-      await tester.pumpAndSettle();
-      return tester.widget<GameModeList>(find.byType(GameModeList)).options;
+    final card = hubCard(loopCard);
+    await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(card.hitTestable());
+    await tester.pumpAndSettle();
+    // Обе лежат в «Линиях и петлях», каждая своим разделом.
+    List<HubModeOption> options(String route) {
+      final list = tester.widget<GameModeList>(find.byType(GameModeList));
+      final section = list.sections.singleWhere((s) => s.routes.contains(route));
+      return [
+        for (final mode in list.options)
+          if (section.routes.contains(mode.route)) mode,
+      ];
     }
 
-    final snakes = await options(spatialSnakeFamilyRoute);
+    final snakes = options(spatialSnakeFamilyRoute);
     // Чемпионатные режимы стоят после девяти прежних и их не двигают.
     expect(snakes.take(9).map((mode) => mode.name), names);
     expect(snakes.map((mode) => mode.route), [
@@ -309,9 +327,7 @@ void main() {
     ]);
     expect(snakes.map((mode) => mode.levelKey).toSet(), hasLength(9 + worldLineFamily.length));
     expect(snakes.every((mode) => mode.levelKey != null), isTrue);
-    Navigator.of(tester.element(find.byType(GameModeList))).pop();
-    await tester.pumpAndSettle();
-    final loops = await options(loopCard);
+    final loops = options(loopCard);
     expect(loops, hasLength(9 + worldLoopFamily.length));
     expect(loops.map((mode) => mode.route).toSet().intersection(spatialSnakeFamilyOrder.toSet()), isEmpty);
     expect(opened, isEmpty);
@@ -348,7 +364,7 @@ void main() {
     final launch = nav.currentState!.push<HubCardTap>(
       MaterialPageRoute(builder: (_) => SpatialHubScreen(state: state)),
     );
-    final card = find.byKey(const Key('hub-card-$spatialSnakeFamilyRoute'));
+    final card = hubCard(spatialSnakeFamilyRoute);
     await tester.runAsync(() async {
       for (var i = 0; i < 40 && card.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 40));
@@ -362,11 +378,7 @@ void main() {
 
     Future<void> select(String route) async {
       final row = find.byKey(ValueKey('hub-mode-$route'));
-      if (row.evaluate().isEmpty) {
-        await tester.scrollUntilVisible(row, 280,
-          scrollable: find.byWidgetPredicate((w) =>
-            w is Scrollable && w.axisDirection == AxisDirection.down).first);
-      }
+      await showHubMode(tester, route);
       await Scrollable.ensureVisible(tester.element(row), alignment: .5);
       await tester.pumpAndSettle();
       await tester.tap(row.hitTestable());
@@ -424,14 +436,22 @@ void main() {
     const net = '/games/spatial-lab?mode=net';
     const shift = '/games/spatial-lab?mode=netslide';
     const checked = '/games/puzzles?mode=Net';
-    final pipes = find.byKey(const Key('hub-card-$net'));
+    final pipes = hubCard(net);
     await Scrollable.ensureVisible(tester.element(pipes), alignment: .5);
     await tester.pumpAndSettle();
     await tester.tap(pipes.hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hub-mode-$checked')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hub-mode-settings-$shift')));
+    Future<void> press(String key) async {
+      final target = find.byKey(Key(key));
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await showHubMode(tester, checked);
+    await press('hub-mode-$checked');
+    await press('hub-mode-settings-$shift');
     await tester.pumpAndSettle();
     final result = await launch;
     expect(result?.route, shift);
@@ -454,7 +474,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(tester.widget<ListTile>(find.byKey(const Key('hub-mode-$checked'))).selected, isTrue);
-    await tester.tap(find.byKey(const Key('hub-mode-back')));
+    await tester.tap(find.byTooltip(L.t('back')).first);
     await tester.pumpAndSettle();
     nav.currentState!.pop();
     await tester.pumpAndSettle();
@@ -479,7 +499,7 @@ void main() {
   testWidgets('🔴 без хоста нажатие не роняет экран', (tester) async {
     HybridApp.open = null;
     await boot(tester, withReceiver: false);
-    final card = find.byKey(const Key('hub-card-/games/navigator'));
+    final card = hubCard('/games/navigator');
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
     await tester.tap(card);
@@ -487,22 +507,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('🔴 у каждой из девяти карточек — иллюстрация игры из общей карты', (tester) async {
+  testWidgets('🔴 у каждой карточки — иллюстрация первой игры семьи из общей карты', (tester) async {
     final hubArt = (jsonDecode(File('assets/hub_art/index.json').readAsStringSync())
         as Map<String, dynamic>)['byRoute'] as Map<String, dynamic>;
     await boot(tester);
-    for (final card in spatialHubCards) {
-      final row = find.byKey(Key('hub-card-${card.route}'));
+    for (final route in [for (final f in spatialFamilies) f.routes.first]) {
+      // У «Равных частей» обложка нарисована под самой карточкой, а не в карте адресов.
+      if (!hubArt.containsKey(route)) continue;
+      final row = find.byKey(Key('hub-card-$route'));
       await tester.ensureVisible(row);
       await tester.pump();
-      final icon = find.descendant(of: row, matching: find.byKey(ValueKey('hub-icon-${card.route}')));
-      expect(icon, findsOneWidget, reason: '${card.route}: карточка без иллюстрации');
+      final icon = find.descendant(of: row, matching: find.byKey(ValueKey('hub-icon-$route')));
+      expect(icon, findsOneWidget, reason: '$route: карточка без иллюстрации');
       final image = tester.widget<Image>(find.descendant(of: icon, matching: find.byType(Image)));
-      final artwork = (hubArt[card.route] as Map<String, dynamic>)['light'] as String;
+      final artwork = (hubArt[route] as Map<String, dynamic>)['light'] as String;
       expect((image.image as AssetImage).assetName, artwork,
-          reason: '${card.route}: иллюстрация чужой игры');
+          reason: '$route: иллюстрация чужой игры');
       expect(File(artwork).existsSync(), isTrue,
-          reason: '${card.route}: файла иллюстрации нет — экран показал бы запасной значок');
+          reason: '$route: файла иллюстрации нет — экран показал бы запасной значок');
     }
   });
 

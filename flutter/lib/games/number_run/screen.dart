@@ -47,12 +47,24 @@ import 'task_cards.dart';
 ///
 /// Настройки и итоги принадлежат каркасу; полотно забега остаётся полноэкранным.
 class NumberRunScreen extends StatefulWidget {
-  const NumberRunScreen({super.key, required this.state, this.seed});
+  const NumberRunScreen({
+    super.key,
+    required this.state,
+    this.seed,
+    this.onPassed,
+    this.openRunners,
+  });
 
   final SharedState state;
 
   /// Зерно для проб; без него — случайное на каждую партию, как в вебе.
   final int? seed;
+
+  /// Пройденный уровень или забег «Свободно» — со звёздами: среди 3D-забегов игра засчитана.
+  final Future<void> Function(int stars)? onPassed;
+
+  /// Карта остальных 3D-забегов раздела; пусто — игра открыта сама по себе.
+  final Future<void> Function(BuildContext context)? openRunners;
 
   @override
   State<NumberRunScreen> createState() => _NumberRunScreenState();
@@ -413,6 +425,10 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
         details: details,
       );
     }
+    final stars = o.level == null
+        ? (o.reached && !GamePreset.isWarmup && !GamePreset.isTransit ? 3 : null)
+        : (o.passed ? _ladder.lastSavedWin?.stars : null);
+    if (stars != null) await widget.onPassed?.call(stars);
     if (mounted && identical(_outcome, o)) {
       setState(() {
         _countedWin = counted;
@@ -539,6 +555,15 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
           )
         else
           Text(L.t(level != null ? 'sudokuModeLevels' : 'sudokuModeFree'), style: text.titleLarge),
+        if (widget.openRunners case final open?) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('nr-runners'),
+            onPressed: () => open(context),
+            icon: const Icon(Icons.map_outlined),
+            label: Text(L.t('runnersHubTitle')),
+          ),
+        ],
         const SizedBox(height: 12),
         Text(duration, key: const Key('nr-duration'), style: text.titleSmall),
         const SizedBox(height: 10),

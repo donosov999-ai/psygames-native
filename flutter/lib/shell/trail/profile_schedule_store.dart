@@ -7,11 +7,13 @@ import '../shared_state.dart';
 class TrailProfileScheduleState {
   TrailProfileScheduleState({
     Iterable<String>? selectedGames,
+    Iterable<String> offModes = const [],
     this.levelsPerGame,
     Iterable<String> protectedPrefix = const [],
   }) : selectedGames = selectedGames == null
            ? null
            : Set.unmodifiable(selectedGames),
+       offModes = Set.unmodifiable(offModes),
        protectedPrefix = List.unmodifiable(protectedPrefix) {
     if ((this.selectedGames?.isEmpty ?? false) ||
         (this.selectedGames?.any((id) => id.isEmpty) ?? false)) {
@@ -27,6 +29,9 @@ class TrailProfileScheduleState {
   }
 
   final Set<String>? selectedGames;
+
+  /// Режимы (адреса), которые игрок выключил по одному внутри включённой игры.
+  final Set<String> offModes;
   final int? levelsPerGame;
   final List<String> protectedPrefix;
 
@@ -34,9 +39,11 @@ class TrailProfileScheduleState {
   TrailProfileScheduleState withChoices({
     required Iterable<String>? selectedGames,
     required int? levelsPerGame,
+    Iterable<String> offModes = const [],
     Iterable<String>? protectedPrefix,
   }) => TrailProfileScheduleState(
     selectedGames: selectedGames,
+    offModes: offModes,
     levelsPerGame: levelsPerGame,
     protectedPrefix: protectedPrefix ?? this.protectedPrefix,
   );
@@ -51,6 +58,7 @@ class TrailProfileScheduleState {
     if (index < protectedPrefix.length) return this;
     return TrailProfileScheduleState(
       selectedGames: selectedGames,
+      offModes: offModes,
       levelsPerGame: levelsPerGame,
       protectedPrefix: route.take(index + 1),
     );
@@ -66,6 +74,7 @@ class TrailProfileScheduleState {
 
   String _encode() => jsonEncode({
     'games': selectedGames?.toList(),
+    if (offModes.isNotEmpty) 'off': offModes.toList(),
     'levelsPerGame': levelsPerGame,
     'reached': protectedPrefix,
   });
@@ -76,9 +85,12 @@ class TrailProfileScheduleState {
       throw const FormatException('Invalid trail schedule');
     }
     final games = data['games'];
+    final off = data['off'] ?? const <String>[];
     final levels = data['levelsPerGame'];
     final reached = data['reached'];
     if ((games != null && (games is! List || games.any((v) => v is! String))) ||
+        off is! List ||
+        off.any((v) => v is! String) ||
         (levels != null && levels is! int) ||
         reached is! List ||
         reached.any((v) => v is! String)) {
@@ -87,6 +99,7 @@ class TrailProfileScheduleState {
     try {
       return TrailProfileScheduleState(
         selectedGames: (games as List?)?.cast<String>(),
+        offModes: off.cast<String>(),
         levelsPerGame: levels as int?,
         protectedPrefix: reached.cast<String>(),
       );

@@ -15,6 +15,7 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
+import 'package:psygames_flutter/shell/hub_mode_picker.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -23,6 +24,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/diogen_words_answers.dart';
+import '../test/support/sudoku_hub.dart';
 
 const links = '/games/anagrams?mode=links';
 
@@ -81,12 +83,12 @@ void registerWordScenarios({
   for (final level in expanded ? [1, 11, 20] : [1]) {
     for (final language in languages) {
       final russian = language == 'ru';
-      for (final (id, group, route) in [
-        ('052', '/games/anagrams', links),
-        ('039', '/games/semantic-sort', '/games/semantic-sort?mode=odd-word'),
-        ('028', '/games/word-connections', '/games/word-connections'),
-        ('110', '/games/anagrams', '/games/anagrams?mode=linked-grid'),
-        ('134', '/games/anagrams', '/games/anagrams?mode=honeycomb'),
+      for (final (id, route) in [
+        ('052', links),
+        ('039', '/games/semantic-sort?mode=odd-word'),
+        ('028', '/games/word-connections'),
+        ('110', '/games/anagrams?mode=linked-grid'),
+        ('134', '/games/anagrams?mode=honeycomb'),
       ]) {
         if (localized && !hostMatrix && !allModes) {
           final selected = localizedAnagrams
@@ -159,18 +161,18 @@ void registerWordScenarios({
             ),
           );
           await t.pumpAndSettle();
-          if (group != route) {
-            await tap(t, 'hub-card-$group');
+          final card = hubCard(route);
+          await t.ensureVisible(card);
+          await t.pumpAndSettle();
+          expect(card.hitTestable(), findsOneWidget);
+          final inFamily = find.byType(HubModePicker);
+          if (level == 1) await capture('$capturePrefix-$language-$id-entry');
+          await t.tap(card);
+          await t.pumpAndSettle();
+          if (inFamily.evaluate().isNotEmpty) {
+            await showHubMode(t, route);
             await tap(t, 'hub-mode-$route');
-            if (level == 1) await capture('$capturePrefix-$language-$id-entry');
             await tap(t, 'hub-mode-play');
-          } else {
-            final card = find.byKey(ValueKey('hub-card-$group'));
-            await t.ensureVisible(card);
-            await t.pumpAndSettle();
-            expect(card.hitTestable(), findsOneWidget);
-            if (level == 1) await capture('$capturePrefix-$language-$id-entry');
-            await tap(t, 'hub-card-$group');
           }
           final chosen = (await selection)!;
           expect(chosen.route, route);

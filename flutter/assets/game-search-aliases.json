@@ -64,5 +64,76 @@
   ],
   "/games/puzzles?mode=Net": [
     "Net"
+  ],
+  "/games/number-slide": [
+    "Сдвиг чисел",
+    "Number Shift"
+  ],
+  "/games/spatial-four-winds": [
+    "Четыре ветра",
+    "Four winds"
+  ],
+  "/games/world-sudoku-sequences": [
+    "Ровный шаг"
+  ],
+  "/games/broken-calculator?mode=segment-multiplication": [
+    "Умножение",
+    "Multiplication"
+  ],
+  "/games/puzzles?mode=Unruly": [
+    "Чёт-нечет",
+    "Чет-нечет",
+    "Odd or Even"
+  ],
+  "/games/world-sudoku-coded": [
+    "Шифр",
+    "Coded"
+  ],
+  "/games/exact-differences": [
+    "Разности"
+  ],
+  "/games/sudoku?mode=regionsum": [
+    "Равные суммы"
+  ],
+  "/games/pentomino?mode=blokus": [
+    "Blokus"
+  ],
+  "/games/pentomino?mode=kissing-polyominoes": [
+    "Kissing Polyominoes"
+  ],
+  "/games/pentomino?mode=pentasight": [
+    "Pentasight"
+  ],
+  "/games/pentomino?mode=tetrasight": [
+    "Tetrasight"
+  ],
+  "/games/pentomino?mode=pentasight-tetrasight": [
+    "Pentasight + Tetrasight"
+  ],
+  "/games/pentomino?mode=shape-filler": [
+    "Shape Filler"
+  ],
+  "/games/pentomino?mode=pento-paint": [
+    "Pento Paint"
+  ],
+  "/games/pentomino?mode=choco-banana-neptune": [
+    "Choco Banana (Neptune)",
+    "Choco Banana",
+    "Neptune"
+  ],
+  "/games/pentomino?mode=pentominous-venus": [
+    "Pentominous (Venus)",
+    "Venus"
+  ],
+  "/games/pentomino?mode=pentonuri-romanis": [
+    "Pentonuri Romanis",
+    "Pentonuri"
+  ],
+  "/games/pentomino?mode=double-statue-park": [
+    "Double Statue Park"
+  ],
+  "/games/pentomino?mode=quad-statue-park": [
+    "Quad Statue Park",
+    "Quad Statue Park (Toroidal)"
   ]
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../hub_families.dart';
 import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
@@ -118,6 +119,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
                       .firstOrNull ??
                   'unavailable-trail-task',
               enabledGames: () => schedule.enabledGames,
+              enabledTask: schedule.isEnabledTask,
             );
       await adaptive?.load();
       _stars = stars;
@@ -186,6 +188,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       idOf: (step) => step.key,
       gameOf: playable.gameOf,
       games: playable.games,
+      modes: playable.modes,
+      modeOf: playable.modeOf,
       defaultGames: playable.defaultGames,
       preferredFirst: roster.gameOf('/games/stroop'),
       legacyReached: () => legacyReached,
@@ -206,7 +210,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
     for (var position = from; position >= 1 && position <= order.length; position++) {
       final step = order[position - 1];
       if (schedule == null ||
-          schedule.enabledGames.contains(schedule.gameOf(step)) ||
+          schedule.isEnabledTask(step.key) ||
           (profile != null && _hasAttempt(step, profile))) {
         return position;
       }
@@ -230,6 +234,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         context,
         games: schedule.games,
         defaultGames: schedule.defaultGames,
+        modes: schedule.modes,
+        families: familiesOf('/games/attention-conflict'),
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );
