@@ -2357,7 +2357,6 @@
 "mentalRotationDesc":"Find the rotated copy of a shape",
 "mentalRotationIntroDesc":"The reference is at the top, the answer options below. In the main task, “Rotation”, pick the same shape, just turned: the other options are its mirror image or a different shape. As you level up, new tasks join in: “Projection”, “Cube net”, “Viewpoint”, “Same figure”, “Assembly”, “Memory”, “Three views”, “Slice”, “Missing piece” and “Cross-section”; each one’s question is written above the reference. Trains spatial reasoning and mental rotation. Before a round you can pick one task kind and practise just that.",
 "mixedMode":"Mixed",
-"mjCleared":"Board cleared, {errors} errors",
 "mjShufflesLeft":"Shuffles",
 "mjTileA11y":"tile {face}",
 "mjTileFreeA11y":"tile {face}, free",
