@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
-import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/sudoku/hub_families.dart';
+import 'package:psygames_flutter/games/world_loops/boards.dart';
+import 'package:psygames_flutter/games/world_loops/catalogue.dart';
+import 'package:psygames_flutter/games/world_loops/screen.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -99,10 +101,18 @@ void main() {
     }
     expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
     expect(steps.every((s) => !s.label.startsWith('/')), isTrue);
-    expect(steps.first.rosterRoute, '/games/puzzles?mode=Pattern');
+    // Новичка встречают маленькие поля, а кроссворд 10×10 ждёт в конце разминки (решение Дениса 01.01.2027).
+    final order = {for (final step in steps) step.rosterRoute!}.toList();
+    expect(order.take(3), ['/games/world-sheep-and-wolf', '/games/world-suguru', '/games/world-yin-yang']);
+    expect(order.indexOf('/games/puzzles?mode=Pattern'), greaterThan(order.indexOf('/games/puzzles?mode=Tents')));
+    for (final (route, side) in [(order[0], 4), (order[1], 5), (order[2], 5)]) {
+      final mode = worldModes.singleWhere((mode) => mode.route == route);
+      final board = worldBoards(mode).first;
+      expect((board.grid.w, board.grid.h), (side, side), reason: route);
+    }
   });
 
-  testWidgets('тропа открывается, и первый уровень — «Японский кроссворд»', (t) async {
+  testWidgets('тропа открывается, и первый уровень — «Овцы и волки» 4×4', (t) async {
     final state = await open();
     t.view.physicalSize = const Size(402, 874);
     t.view.devicePixelRatio = 1;
@@ -115,12 +125,12 @@ void main() {
     expect(find.byKey(const Key('authored-trail-start')), findsOneWidget);
     expect(find.text('Тропа пазлов'), findsWidgets);
     await t.tap(find.byKey(const Key('authored-trail-start')));
-    final game = find.byType(PuzzlesScreen);
+    final game = find.byType(WorldLoopScreen);
     for (var i = 0; i < 80 && game.evaluate().isEmpty; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await t.pump(const Duration(milliseconds: 50));
     }
-    expect(t.widget<PuzzlesScreen>(game).mode, 'Pattern');
+    expect(t.widget<WorldLoopScreen>(game).rule.route, '/games/world-sheep-and-wolf');
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 3));

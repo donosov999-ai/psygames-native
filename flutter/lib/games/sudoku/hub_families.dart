@@ -446,7 +446,7 @@ const sudokuHubKeys = <String>[
 ];
 
 /// Игры «Тропы пазлов»: все головоломки раздела, кроме самих судоку (решение Дениса 01.01.2027:
-/// тропа — это все игры и все уровни). Открывают её самые знакомые, по одной из каждой карточки.
+/// тропа — это все игры и все уровни). Открывают её самые маленькие поля.
 final puzzleTrailRoutes = <String>{
   ..._puzzleOpening,
   for (final MapEntry(key: family, value: sections)
@@ -455,23 +455,27 @@ final puzzleTrailRoutes = <String>{
       for (final section in sections) ...section.routes,
 };
 
+/// Порядок — от маленьких первых полей к большим (решение Дениса 01.01.2027: новичка
+/// не встречать японским кроссвордом). Размер указан у первого уровня, не у обучения.
+/// Первая игра ещё и «локомотив»: к ней тропа возвращает после трудной.
 const _puzzleOpening = [
-  '/games/puzzles?mode=Pattern',
-  '/games/puzzles?mode=Tents',
-  '/games/puzzles?mode=Rectangles',
-  '/games/world-sheep-and-wolf',
-  '/games/world-suguru',
-  '/games/puzzles?mode=Mosaic',
-  '/games/puzzles?mode=Light%20Up',
-  '/games/puzzles?mode=Filling',
-  '/games/honeycomb-differences',
-  '/games/nurikabe',
-  '/games/puzzles?mode=Magnets',
-  '/games/puzzles?mode=Palisade',
-  '/games/puzzles?mode=Singles',
-  '/games/puzzles?mode=Undead',
-  '/games/puzzles?mode=Unruly',
-  '/games/abc-second',
+  '/games/world-sheep-and-wolf', // 4×4
+  '/games/world-suguru', // 5×5
+  '/games/world-yin-yang', // 5×5
+  '/games/puzzles?mode=Undead', // 4×4
+  '/games/puzzles?mode=Mosaic', // 3×3
+  '/games/puzzles?mode=Singles', // 5×5
+  '/games/puzzles?mode=Palisade', // 5×5
+  '/games/nurikabe', // 5×5
+  '/games/honeycomb-differences', // 13 клеток
+  '/games/puzzles?mode=Magnets', // 6×5
+  '/games/puzzles?mode=Rectangles', // 7×7
+  '/games/puzzles?mode=Light%20Up', // 7×7
+  '/games/abc-second', // 7×7
+  '/games/puzzles?mode=Tents', // 8×8
+  '/games/puzzles?mode=Unruly', // 8×8
+  '/games/puzzles?mode=Filling', // 9×7
+  '/games/puzzles?mode=Pattern', // 10×10
 ];
 
 /// Собирает карточки хаба из прежних семей: у каждой игры остаются её вход, лесенка, поле и подписи.
