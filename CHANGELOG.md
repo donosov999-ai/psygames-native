@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.24] — 2027-01-01
+
+- The Sudoku section is simpler: six cards instead of thirty-five. All sudoku is in one card, with groups and a search inside.
+- The trail and 3D runs now sit at the top of every section and start with one tap. New Puzzle Trail: 169 puzzles and over 1,600 levels.
+- Synapse grows up: new players start with a kitten. He has six care bars and says a kind word after each round.
+- Reminders for your workout and “Shall we continue?” after a break. Turn them on in Settings: once a day at most, and silent.
+
 ## [2.75.23] — 2027-01-01
 
 - After a game, the section opens where you left it. Long families such as “Sudoku with a twist” now have a mode search.

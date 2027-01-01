@@ -5,6 +5,7 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:psygames_flutter/shell/hub_start.dart';
 
 /// РАЗВИЛКА «КОНФЛИКТ ВНИМАНИЯ» — ЧТО ВИДИТ И ЧТО НАЖИМАЕТ ЧЕЛОВЕК.
 /// Состав и переводы стережёт `attention_conflict_hub_test.dart`, здесь — экран.
@@ -59,8 +60,9 @@ void main() {
     await tester.runAsync(() => tester.pumpWidget(MaterialApp(home: HybridApp.native[hub]!(state))));
     await settle(find.byType(ListView));
 
-    // Шапка и заголовок плюс ровно одна игровая карточка тропы.
-    expect(find.text('Конфликт внимания'), findsNWidgets(3), reason: 'развилка загрузилась');
+    // Имя раздела — в заголовке, в шапке тропа под своим именем (01.01.2027).
+    expect(find.text('Конфликт внимания'), findsOneWidget, reason: 'развилка загрузилась');
+    expect(find.text('Тропа внимания'), findsOneWidget);
     expect(find.byKey(const ValueKey('hub-card-/games/attention-trail')), findsOneWidget);
 
     // НАЗВАНИЯ, А НЕ КЛЮЧИ: ключ — тоже строка и проходит любую проверку
@@ -83,7 +85,10 @@ void main() {
     // Порог — «построились», а не «сколько влезло»: с 07.10 над карточками поиск и фильтр
     // (решение Дениса 04.10), на первом экране их три. Все девять проверяются прокруткой ниже.
     expect(visible, greaterThan(1), reason: 'карточки вообще построились');
-    expect(find.byIcon(Icons.bolt), findsNWidgets(visible),
+    // Тропа и забеги стоят в шапке, значка «нативно» у них нет: он только у карточек игр.
+    final inStart = find.descendant(of: find.byType(HubStart), matching: cards).evaluate().length;
+    expect(inStart, 2);
+    expect(find.byIcon(Icons.bolt), findsNWidgets(visible - inStart),
         reason: 'значок «нативно» у каждой видимой карточки');
 
     // Все маршруты — с прокруткой: последние за краем экрана.

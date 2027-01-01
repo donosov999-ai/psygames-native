@@ -557,15 +557,16 @@ class _HubModePickerState extends State<HubModePicker> {
           startAction: GameStartAction(
             key: const Key('hub-mode-play'),
             announceRound: false,
-            onTap: data == null
-                ? null
-                : last == null
+            // Без своей дорожки ждать нечего: уровни покажет вход самой игры.
+            onTap: last == null
                 ? () => _setupOnPlay(option) && widget.openSetup != null
                     ? _settings(option)
                     : _start(
                         option,
                         widget.quickParams?.call(option) ?? const {},
                       )
+                : data == null
+                ? null
                 : () => _start(option, {
                     ...?widget.quickParams?.call(option),
                     'auto': '1',

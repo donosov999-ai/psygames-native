@@ -11,11 +11,10 @@ const source = process.argv[2] && resolve(process.argv[2]);
 if (!source) throw new Error('Supply the artwork sources directory');
 
 const families = [
-  ['worldSudokuFamily', 'sudoku-conditions', 'Судоку с условиями'],
-  ['worldFieldFamily', 'linked-fields', 'Необычные и связанные поля'],
-  ['worldLogicShadeFamily', 'shading-signs', 'Закраска и знаки'],
-  ['worldLogicDigitFamily', 'digits-in-regions', 'Числа в областях'],
-  ['worldRegionLogicFamily', 'areas-and-rooms', 'Области и комнаты'],
+  ['sudokuHubSudoku', 'sudoku-conditions', 'Судоку'],
+  ['sudokuHubShade', 'shading-signs', 'Закраска'],
+  ['sudokuHubNumbers', 'digits-in-regions', 'Числа и буквы'],
+  ['sudokuHubRegions', 'areas-and-rooms', 'Области'],
   ['worldLineLogicFamily', 'loops-and-paths', 'Петли и пути'],
 ];
 const manifest = { byFamily: {}, byRoute: {} };

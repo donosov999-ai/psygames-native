@@ -427,7 +427,7 @@ void main() {
         home: Scaffold(body: LearningHubButton(state: state)),
       ),
     );
-    expect(find.text('С чего начать?'), findsOneWidget);
+    expect(find.byKey(const Key('languages-progress')), findsOneWidget);
     final choose = find.byKey(const Key('languages-choose-start'));
     await tester.tap(choose);
     await tester.pumpAndSettle();

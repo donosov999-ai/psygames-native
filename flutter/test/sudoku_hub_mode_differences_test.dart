@@ -6,6 +6,7 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/sudoku_hub.dart';
 
 /// SDK-03 (21.12.2026): на выборе «Небоскрёбы» и
 /// «Неравенства» у каждого варианта — 1–2 строки, чем он отличается (наборы
@@ -55,10 +56,21 @@ void main() {
     String card,
   ) async {
     await openHub(tester, nav);
-    final tile = find.byKey(ValueKey('hub-card-$card'));
+    final tile = find.byKey(ValueKey('hub-card-${sudokuHubCard(card)}'));
     await waitForTile(tester, tile);
     await tester.ensureVisible(tile);
     await tester.tap(tile);
+    await tester.pumpAndSettle();
+    final mode = find.byKey(ValueKey('hub-mode-$card'));
+    await Scrollable.ensureVisible(tester.element(mode), alignment: .4);
+    await tester.pumpAndSettle();
+    await tester.tap(mode);
+    await tester.pumpAndSettle();
+    // Пример правила стоит над списком.
+    await tester.drag(
+      find.byKey(const Key('hub-family-setup-scroll')),
+      const Offset(0, 4000),
+    );
     await tester.pumpAndSettle();
     return tester.widget<HubModePicker>(find.byType(HubModePicker));
   }
@@ -179,7 +191,7 @@ void main() {
         ),
       );
       final tile = find.byKey(
-        const ValueKey('hub-card-/games/sudoku?mode=towers'),
+        ValueKey('hub-card-${sudokuHubCard('/games/sudoku?mode=towers')}'),
       );
       await waitForTile(tester, tile);
       await tester.ensureVisible(tile);
@@ -187,10 +199,14 @@ void main() {
       await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(find.byType(HubModePicker), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('towers-rule-example')),
-        120,
-        scrollable: find.byType(Scrollable).last,
+      final mode = find.byKey(const ValueKey('hub-mode-/games/sudoku?mode=towers'));
+      await Scrollable.ensureVisible(tester.element(mode), alignment: .4);
+      await tester.pumpAndSettle();
+      await tester.tap(mode);
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byKey(const Key('hub-family-setup-scroll')),
+        const Offset(0, 4000),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('towers-rule-example')), findsOneWidget);

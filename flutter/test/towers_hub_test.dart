@@ -6,6 +6,7 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/sudoku_hub.dart';
 
 void main() {
   setUpAll(() => L.load('ru'));
@@ -36,7 +37,7 @@ void main() {
             builder: (_) => HybridApp.native['/games/sudoku-hub']!(state),
           ),
         );
-        final tile = find.byKey(const ValueKey('hub-card-$native'));
+        final tile = find.byKey(ValueKey('hub-card-${sudokuHubCard(native)}'));
         await tester.runAsync(() async {
           for (var i = 0; i < 80 && tile.evaluate().isEmpty; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 8));
@@ -45,16 +46,21 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('hub-card-$tatham')), findsNothing);
-        expect(
-          find.byKey(const ValueKey('hub-card-/games/puzzles?mode=Keen')),
-          findsOneWidget,
-        );
         await tester.ensureVisible(tile);
         await tester.tap(tile);
         await tester.pumpAndSettle();
         final picker = tester.widget<HubModePicker>(find.byType(HubModePicker));
         expect(
-          {for (final mode in picker.options) mode.route: mode.level},
+          {
+            for (final mode in picker.options)
+              if (const {
+                native,
+                tatham,
+                '/games/tower-product',
+                '/games/tower-minimax',
+              }.contains(mode.route))
+                mode.route: mode.level,
+          },
           {
             native: 7,
             tatham: 3,
@@ -62,7 +68,10 @@ void main() {
             '/games/tower-minimax': 1,
           },
         );
-        await tester.tap(find.byKey(ValueKey('hub-mode-$route')));
+        final row = find.byKey(ValueKey('hub-mode-$route'));
+        await Scrollable.ensureVisible(tester.element(row), alignment: .4);
+        await tester.pumpAndSettle();
+        await tester.tap(row);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('hub-mode-play')));
         await tester.pumpAndSettle();
@@ -100,7 +109,7 @@ void main() {
           builder: (_) => HybridApp.native['/games/sudoku-hub']!(state),
         ),
       );
-      final tile = find.byKey(ValueKey('hub-card-$card'));
+      final tile = find.byKey(ValueKey('hub-card-${sudokuHubCard(card)}'));
       await tester.runAsync(() async {
         for (var i = 0; i < 80 && tile.evaluate().isEmpty; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 8));
@@ -115,8 +124,13 @@ void main() {
       final picker = find.byType(HubModePicker);
       if (picker.evaluate().isNotEmpty) {
         final menu = tester.widget<HubModePicker>(picker);
-        expect(menu.initialRoute, card);
+        expect(menu.options.map((mode) => mode.route), contains(card));
         expect(menu.options.map((mode) => mode.route), isNot(contains(old)));
+        final row = find.byKey(ValueKey('hub-mode-$card'));
+        await Scrollable.ensureVisible(tester.element(row), alignment: .4);
+        await tester.pumpAndSettle();
+        await tester.tap(row);
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('hub-mode-play')));
         await tester.pumpAndSettle();
       }
@@ -126,7 +140,7 @@ void main() {
     });
   }
 
-  testWidgets('a returning player sees the map position on the card', (
+  testWidgets('a returning player sees the map position on the mode row', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -141,23 +155,27 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: HybridApp.native['/games/sudoku-hub']!(state)),
     );
-    final cats = find.byKey(const ValueKey('hub-card-/games/cats'));
-    await tester.runAsync(() async {
-      for (var i = 0; i < 80 && cats.evaluate().isEmpty; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 8));
-        await tester.pump(const Duration(milliseconds: 30));
-      }
-    });
-    await tester.pumpAndSettle();
+    Future<void> open(String game) async {
+      final card = find.byKey(ValueKey('hub-card-${sudokuHubCard(game)}'));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 80 && card.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 8));
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+    }
+
     Finder level(Finder card, String n) =>
         find.descendant(of: card, matching: find.textContaining(n));
-    expect(level(cats, '13'), findsOneWidget);
-    expect(
-      level(
-        find.byKey(const ValueKey('hub-card-/games/sudoku?mode=junior')),
-        '11',
-      ),
-      findsOneWidget,
-    );
+    Finder row(String game) => find.byKey(ValueKey('hub-mode-$game'));
+    await open('/games/cats');
+    expect(level(row('/games/cats'), '13'), findsOneWidget);
+    Navigator.of(tester.element(row('/games/cats'))).pop();
+    await tester.pumpAndSettle();
+    await open('/games/sudoku?mode=junior');
+    expect(level(row('/games/sudoku?mode=junior'), '11'), findsOneWidget);
   });
 }

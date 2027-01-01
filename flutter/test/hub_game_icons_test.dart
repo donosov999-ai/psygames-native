@@ -163,18 +163,18 @@ void main() {
       expect(find.byKey(const ValueKey('hub-icon-/games/stroop')), findsOneWidget);
     });
 
-    testWidgets('«Судоку»: режим «Башни» рисует СВОЮ иконку', (tester) async {
-      await boot(tester, '/games/sudoku-hub');
-      final icon = find.byKey(const ValueKey('hub-icon-/games/sudoku?mode=towers'));
+    testWidgets('«Поиск»: «Найди отличия» рисует СВОЮ иконку', (tester) async {
+      await boot(tester, '/games/search-hub');
+      final icon = find.byKey(const ValueKey('hub-icon-/games/find-differences'));
       expect(icon, findsOneWidget);
       expect((tester.widget<Image>(find.descendant(of: icon, matching: find.byType(Image))).image as AssetImage).assetName,
-          hubArt['/games/sudoku?mode=towers']['light']);
+          hubArt['/games/find-differences']['light']);
     });
 
     testWidgets('🔴 EN: уровень на строке — словом языка, а не русским «ур.»', (tester) async {
       // До 01.10.2026 подпись была вшита строкой 'ур. N' во все нативные развилки.
       await L.load('en');
-      await boot(tester, '/games/sudoku-hub');
+      await boot(tester, '/games/search-hub');
       expect(find.textContaining('ур.'), findsNothing);
       expect(find.text('${L.t('unitLevelShort')} 1'), findsWidgets);
     });
@@ -192,8 +192,8 @@ void main() {
         return f.existsSync() ? ByteData.sublistView(f.readAsBytesSync()) : null;
       });
       addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
-      await boot(tester, '/games/sudoku-hub');
-      final row = find.byKey(const ValueKey('hub-card-/games/sudoku?mode=towers'));
+      await boot(tester, '/games/search-hub');
+      final row = find.byKey(const ValueKey('hub-card-/games/find-differences'));
       expect(row, findsOneWidget);
       expect(find.descendant(of: row, matching: find.byType(Icon)), findsWidgets);
       expect(find.descendant(of: row, matching: find.byType(Image)), findsNothing);

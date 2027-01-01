@@ -269,6 +269,7 @@ const _trailCoverAssets = <String, String>{
   '/games/hearing-trail': '12-hearing-final.webp',
   '/games/languages-trail': '13-languages-final.webp',
   '/games/unified-trail': '14-multis-final.webp',
+  '/games/puzzle-trail': '15-puzzles-final.webp',
 };
 
 HubCard _withTrailCover(HubCard card) {
@@ -1725,7 +1726,7 @@ class _HubScreenState extends State<HubScreen> {
       widget.moreTrails.contains(card.route) ||
       runnerCardLevel(widget.state, card.route) != null;
 
-  HubWay _way(HubCard card, {required bool alone}) {
+  HubWay _way(HubCard card) {
     final run = runnerCardLevel(widget.state, card.route);
     final level = run ?? _levels[card.route] ?? 1;
     final total = run == null ? null : runnerCardTotal(card.route);
@@ -1734,8 +1735,7 @@ class _HubScreenState extends State<HubScreen> {
         HubArt.resolve(_hubArt, card.route, Theme.of(context).brightness);
     return (
       route: card.route,
-      // Имя раздела уже стоит в заголовке: тропа здесь называется тропой.
-      title: run == null && alone ? L.t('hubTrailTitle') : card.name,
+      title: card.name,
       level: level,
       part: total == null ? ((level - 1) % 10) / 10 : (level - 1) / total,
       art: artwork == null
@@ -1766,10 +1766,8 @@ class _HubScreenState extends State<HubScreen> {
         if (!runs.contains(card)) card,
     ];
     return HubStart(
-      trails: [
-        for (final card in trails) _way(card, alone: trails.length == 1),
-      ],
-      runs: [for (final card in runs) _way(card, alone: false)],
+      trails: [for (final card in trails) _way(card)],
+      runs: [for (final card in runs) _way(card)],
       colors: widget.gradient,
       action: widget.heroAction,
     );

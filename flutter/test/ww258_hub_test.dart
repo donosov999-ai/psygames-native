@@ -65,6 +65,7 @@ void main() {
         } else {
           expect(card, findsOneWidget);
           await tester.ensureVisible(card);
+          await tester.pumpAndSettle();
           await tester.tap(card);
           await tester.pumpAndSettle();
           for (final route in variants) {

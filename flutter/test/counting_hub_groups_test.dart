@@ -13,7 +13,7 @@ import 'package:psygames_flutter/games/puzzles/one_map.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart'
-    show HubCardTap, HubModeResume;
+    show HubCardTap, HubPlace, HubModeResume;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -21,6 +21,7 @@ import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/sudoku_hub.dart';
 
 void main() {
   setUpAll(() => L.load('ru'));
@@ -114,6 +115,8 @@ void main() {
       expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(24));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
+          // Каждый круг — новый вход: после игры раздел встаёт на прежнее место, а там шапка уже выше экрана.
+          HubPlace.forget();
           var chosen = launch();
           await load(t);
           expect(
@@ -521,18 +524,23 @@ void main() {
       for (final (i, route) in routes.indexed) {
         final picked = openSudoku();
         await load(t);
-        final card = find.byKey(Key('hub-card-$route'));
+        final card = find.byKey(Key('hub-card-${sudokuHubCard(route)}'));
         expect(card, findsOneWidget, reason: route);
-        if (modes[i] == 'Mosaic') {
-          expect(
-            find.descendant(of: card, matching: find.text('ур. 3')),
-            findsOneWidget,
-          );
-        }
         await t.ensureVisible(card);
         await t.pumpAndSettle();
         await t.tap(card);
         await t.pumpAndSettle();
+        final own = find.byKey(Key('hub-mode-$route'));
+        await t.ensureVisible(own);
+        await t.pumpAndSettle();
+        await t.tap(own);
+        await t.pumpAndSettle();
+        if (modes[i] == 'Mosaic') {
+          expect(
+            find.descendant(of: own, matching: find.text('ур. 3')),
+            findsOneWidget,
+          );
+        }
         if (modes[i] == 'Pattern') {
           // Group tiles show the number of modes. The selected mode, not the
           // group tile, displays its level on the current unified map.

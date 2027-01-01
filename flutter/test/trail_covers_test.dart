@@ -23,7 +23,7 @@ void main() {
       final rows = (jsonDecode(
         File('assets/trail_covers/manifest.json').readAsStringSync(),
       ) as List).cast<Map<String, dynamic>>();
-      expect(rows, hasLength(14));
+      expect(rows, hasLength(15));
       for (final row in rows) {
         final route = row['trailRoute'] as String;
         expect(

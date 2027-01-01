@@ -20,6 +20,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import 'hybrid_overlay_route_repro_test.dart'
     show FakeWebViewPlatform, resetHarnessSingletons;
+import 'support/sudoku_hub.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -265,30 +266,37 @@ void main() {
           'url': '${server.origin}/games/sudoku-hub',
         });
         await _until(t, find.byType(HubScreen));
-        final card = find.text(L.t(kind.titleKey));
+        final card = find.byKey(ValueKey('hub-card-${sudokuHubCard(kind.route)}'));
         Future<void> open() async {
-          if (card.evaluate().isEmpty) {
-            await t.scrollUntilVisible(
-              card,
-              240,
-              scrollable: find
-                  .descendant(
-                    of: find.byType(HubScreen),
-                    matching: find.byType(Scrollable),
-                  )
-                  .first,
-            );
+          final mode = find.byKey(ValueKey('hub-mode-${kind.route}'));
+          // После игры раздел возвращает сразу в список режимов.
+          if (mode.evaluate().isEmpty) {
+            if (card.evaluate().isEmpty) {
+              await t.scrollUntilVisible(
+                card,
+                240,
+                scrollable: find
+                    .descendant(
+                      of: find.byType(HubScreen),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              );
+            }
+            for (var attempt = 0; attempt < 8; attempt++) {
+              await t.ensureVisible(card.first);
+              await t.pump(const Duration(milliseconds: 150));
+              if (card.hitTestable().evaluate().isNotEmpty) break;
+            }
+            expect(card.hitTestable(), findsWidgets);
+            await t.tap(card.hitTestable().first);
           }
-          for (var attempt = 0; attempt < 8; attempt++) {
-            await t.ensureVisible(card.first);
-            await t.pump(const Duration(milliseconds: 150));
-            if (card.hitTestable().evaluate().isNotEmpty) break;
-          }
-          expect(card.hitTestable(), findsWidgets);
-          await t.tap(card.hitTestable().first);
-          final start = find.byKey(const Key('game-start'));
-          await _until(t, start);
-          await t.tap(start);
+          await _until(t, mode);
+          await t.ensureVisible(mode);
+          await t.pump(const Duration(milliseconds: 150));
+          await t.tap(mode);
+          await t.pump(const Duration(milliseconds: 300));
+          await t.tap(find.byKey(const Key('hub-mode-play')));
           await _until(t, find.byType(ChampionshipBoard));
           await t.pump(const Duration(milliseconds: 400));
         }
@@ -338,7 +346,7 @@ void main() {
         navigator.pop();
         await t.pump();
         await t.pump(const Duration(milliseconds: 600));
-        await _until(t, card);
+        await _until(t, find.byKey(ValueKey('hub-mode-${kind.route}')));
         await open();
         expect(
           t

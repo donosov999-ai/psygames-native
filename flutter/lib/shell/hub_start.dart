@@ -141,7 +141,11 @@ class HubStart extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(11),
-                  child: SizedBox.square(dimension: 50, child: way.art),
+                  child: SizedBox.square(
+                    key: ValueKey('hub-icon-${way.route}'),
+                    dimension: 50,
+                    child: way.art,
+                  ),
                 ),
                 _play(40),
               ],
@@ -163,7 +167,7 @@ class HubStart extends StatelessWidget {
   Widget _strip(BuildContext context, HubWay way) {
     // Узкий телефон или крупный шрифт: полоска уступает место названию.
     final tight =
-        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.sizeOf(context).width < 390 ||
         MediaQuery.textScalerOf(context).scale(15) > 17;
     return _tap(
       way,
@@ -173,21 +177,37 @@ class HubStart extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: SizedBox.square(dimension: 38, child: way.art),
+              child: SizedBox.square(
+                key: ValueKey('hub-icon-${way.route}'),
+                dimension: 38,
+                child: way.art,
+              ),
             ),
             const SizedBox(width: 10),
             if (tight)
-              Expanded(child: _text(way.title, 15, FontWeight.w700, lines: 2))
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _text(way.title, 15, FontWeight.w700, lines: 2),
+                    const SizedBox(height: 2),
+                    _level(way),
+                  ],
+                ),
+              )
             else ...[
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 150),
+                constraints: const BoxConstraints(maxWidth: 130),
                 child: _text(way.title, 15, FontWeight.w700),
               ),
               const SizedBox(width: 12),
               Expanded(child: _bar(way.part)),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 90),
+                child: _level(way),
+              ),
             ],
-            const SizedBox(width: 12),
-            _level(way),
             const SizedBox(width: 10),
             _play(34),
           ],

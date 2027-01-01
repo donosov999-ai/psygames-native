@@ -156,14 +156,14 @@ class _LearningHubButtonState extends State<LearningHubButton> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
     if (widget.compact) {
       return FilledButton.icon(
         key: const Key('hub-language-settings'),
         onPressed: _open ? null : _choose,
         style: FilledButton.styleFrom(
-          backgroundColor: theme.colorScheme.surface,
-          foregroundColor: theme.colorScheme.onSurface,
+          backgroundColor: colors.surface,
+          foregroundColor: colors.onSurface,
           minimumSize: const Size(0, 48),
         ),
         icon: const Icon(Icons.settings_outlined),
@@ -180,8 +180,8 @@ class _LearningHubButtonState extends State<LearningHubButton> {
           key: const Key('languages-choose-start'),
           onPressed: _open ? null : _choose,
           style: FilledButton.styleFrom(
-            backgroundColor: theme.colorScheme.surface,
-            foregroundColor: theme.colorScheme.onSurface,
+            backgroundColor: colors.surface,
+            foregroundColor: colors.onSurface,
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 10),
           ),

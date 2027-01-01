@@ -1,4 +1,7 @@
 import '../../shell/hub_screen.dart';
+import '../diogen/logic_game.dart';
+import 'rectangle_modes.dart';
+import 'towers_rule_example.dart';
 
 /// Хаб «Судоку»: шесть карточек вместо тридцати пяти. Состав утверждает Денис: игра кладётся туда,
 /// где её ищет человек, а не по тонкостям правила. Адреса, пройденное и тропа прежние.
@@ -58,7 +61,7 @@ const sudokuHubSections = <String, List<HubModeSection>>{
       '/games/jigsaw-latin',
       '/games/magic-pieces',
     ]),
-    HubModeSection('sudokuHubTowers', [
+    HubModeSection('sudokuTowersTitle', [
       '/games/world-singular-skyscrapers',
       '/games/world-quad-skyscrapers',
       '/games/world-invisible-skyscrapers',
@@ -402,7 +405,7 @@ const sudokuHubSections = <String, List<HubModeSection>>{
     ]),
   ],
   'worldLineLogicFamily': [
-    HubModeSection('', [
+    HubModeSection('worldLineLogicFamily', [
       '/games/world-kurarin',
       '/games/world-kurarin-kurotto',
       '/games/world-bhai-bahan',
@@ -432,11 +435,173 @@ const sudokuHubSections = <String, List<HubModeSection>>{
   ],
 };
 
-/// Собирает карточки хаба из прежних семей: у каждой игры остаются её вход, лесенка, поле и подписи.
-List<HubModeGroup> sudokuHubFamilies(List<HubModeGroup> from) => [
-  for (final MapEntry(key: title, value: sections) in sudokuHubSections.entries)
-    _family(title, sections, from),
+/// Ключи стоят данными, а не вызовом `L.t`: этот список собирает их в словарь.
+const sudokuHubKeys = <String>[
+  'sudokuHubSudoku', 'sudokuHubMain', 'sudokuHubFields', 'sudokuHubSigns', 'sudokuHubRules',
+  'sudokuHubShade', 'sudokuHubPictures', 'sudokuHubIslands', 'sudokuHubCaves', 'sudokuHubWalls',
+  'sudokuHubPlace', 'sudokuHubStars', 'sudokuHubTents', 'sudokuHubLamps', 'sudokuHubShips',
+  'sudokuHubOther', 'sudokuHubNumbers', 'sudokuHubKakuro', 'sudokuHubLetters',
+  'sudokuHubNeighbours', 'sudokuHubRegions', 'sudokuHubShapes', 'sudokuTowersTitle',
+  'puzzlesMagnets', 'puzzlesRectangles', 'worldLineLogicFamily',
 ];
+
+/// Игры «Тропы пазлов»: все головоломки раздела, кроме самих судоку (решение Дениса 01.01.2027:
+/// тропа — это все игры и все уровни). Открывают её самые знакомые, по одной из каждой карточки.
+final puzzleTrailRoutes = <String>{
+  ..._puzzleOpening,
+  for (final MapEntry(key: family, value: sections)
+      in sudokuHubSections.entries)
+    if (family != 'sudokuHubSudoku')
+      for (final section in sections) ...section.routes,
+};
+
+const _puzzleOpening = [
+  '/games/puzzles?mode=Pattern',
+  '/games/puzzles?mode=Tents',
+  '/games/puzzles?mode=Rectangles',
+  '/games/world-sheep-and-wolf',
+  '/games/world-suguru',
+  '/games/puzzles?mode=Mosaic',
+  '/games/puzzles?mode=Light%20Up',
+  '/games/puzzles?mode=Filling',
+  '/games/honeycomb-differences',
+  '/games/nurikabe',
+  '/games/puzzles?mode=Magnets',
+  '/games/puzzles?mode=Palisade',
+  '/games/puzzles?mode=Singles',
+  '/games/puzzles?mode=Undead',
+  '/games/puzzles?mode=Unruly',
+  '/games/abc-second',
+];
+
+/// Собирает карточки хаба из прежних семей: у каждой игры остаются её вход, лесенка, поле и подписи.
+final sudokuHubFamilies = <HubModeGroup>[
+  for (final MapEntry(key: title, value: sections) in sudokuHubSections.entries)
+    _family(title, sections, sudokuHubSources),
+];
+
+/// Карточки, которых нет в общем `hubs.json`.
+final sudokuHubExtraCards = <HubCard>[
+  for (final game in diogenLogicGames)
+    if (game.parent == null) _logicCard(game),
+];
+
+/// Откуда у игр раздела берутся вход, лесенка, поле и подписи: прежние семьи.
+final sudokuHubSources = <HubModeGroup>[
+    HubModeGroup(
+      'sudokuClassicStandalone',
+      [
+        '/games/sudoku-classic', '/games/sudoku-creasing', '/games/sudoku-alternating-stripes',
+        '/games/sudoku-flame-path',
+        '/games/sudoku-pinocchio',
+        '/games/sudoku-clone',
+        '/games/sudoku-anti-clone',
+        ..._logicModes('/games/sudoku-classic').map((game) => game.route),
+      ],
+      nativeHomeRoutes: const {'/games/sudoku-classic'},
+      extras: [
+        ..._logicModes('/games/sudoku-classic').map(_logicCard),
+        const HubCard(route: '/games/sudoku-flame-path', icon: 'grid',
+            nameKey: 'diogenFlame', descKey: 'diogenFlameRule', type: null),
+        const HubCard(route: '/games/sudoku-pinocchio', icon: 'grid',
+            nameKey: 'diogenPinocchio', descKey: 'diogenPinocchioRule', type: null),
+        const HubCard(route: '/games/sudoku-clone', icon: 'grid',
+            nameKey: 'diogenClone', descKey: 'diogenCloneRule', type: null),
+        const HubCard(route: '/games/sudoku-anti-clone', icon: 'grid',
+            nameKey: 'diogenAntiClone', descKey: 'diogenAntiCloneRule', type: null),
+        const HubCard(route: '/games/sudoku-creasing', icon: 'grid',
+            nameKey: 'diogenCreasing', descKey: 'diogenCreasingRule', type: null),
+        const HubCard(route: '/games/sudoku-alternating-stripes', icon: 'grid',
+            nameKey: 'diogenStripe', descKey: 'diogenStripeRule', type: null),
+      ],
+    ),
+    ...sudokuModeGroups,
+    const HubModeGroup(
+      'puzzlesTents', ['/games/puzzles?mode=Tents', '/games/tent-pairs'],
+      nativeHomes: true,
+      extras: [
+        HubCard(route: '/games/tent-pairs', icon: 'extension-puzzle',
+            nameKey: 'diogenTentPairs', descKey: 'diogenTentPairsRule', type: null),
+      ],
+    ),
+    const HubModeGroup(
+      'puzzlesMagnets', ['/games/puzzles?mode=Magnets', '/games/strip-magnets'],
+      nativeHomes: true,
+      extras: [
+        HubCard(route: '/games/strip-magnets', icon: 'extension-puzzle',
+            nameKey: 'diogenStripMagnets', descKey: 'diogenStripMagnetsRule',
+            type: null),
+      ],
+    ),
+    const HubModeGroup(
+      'sudokuTowersTitle',
+      [
+        '/games/sudoku?mode=towers',
+        '/games/puzzles?mode=Towers',
+        '/games/tower-product',
+        '/games/tower-minimax',
+      ],
+      extras: [
+        HubCard(route: '/games/tower-minimax', icon: 'business',
+            nameKey: 'diogenMinimax', descKey: 'diogenMinimaxRule', type: null),
+        HubCard(route: '/games/tower-product', icon: 'business',
+            nameKey: 'diogenTowerProduct', descKey: 'diogenTowerProductRule',
+            type: null),
+      ],
+      nativeHomeRoutes: {'/games/sudoku?mode=towers'},
+      modeDetails: {
+        '/games/sudoku?mode=towers': 'sudokuHubDiffTowersNative',
+        '/games/puzzles?mode=Towers': 'sudokuHubDiffTowersTatham',
+      },
+      modeExamples: {
+        '/games/sudoku?mode=towers': TowersRuleExample(),
+        '/games/puzzles?mode=Towers': TowersRuleExample(),
+      },
+    ),
+    HubModeGroup(
+      'sudokuUnequalTitle',
+      [
+        '/games/sudoku?mode=unequal',
+        '/games/puzzles?mode=Unequal',
+        ..._logicModes('/games/sudoku?mode=unequal').map((game) => game.route),
+      ],
+      extras: _logicModes('/games/sudoku?mode=unequal').map(_logicCard).toList(),
+      nativeHomeRoutes: const {'/games/sudoku?mode=unequal'},
+      modeDetails: const {
+        '/games/sudoku?mode=unequal': 'sudokuHubDiffUnequalNative',
+        '/games/puzzles?mode=Unequal': 'sudokuHubDiffUnequalTatham',
+      },
+    ),
+    _logicFamily('sudokuModeKiller', '/games/sudoku?mode=killer', setup: true),
+    _logicFamily('puzzlesKeen', '/games/puzzles?mode=Keen', setup: true),
+    _logicFamily('puzzlesRange', '/games/puzzles?mode=Range', setup: true),
+    _logicFamily('puzzlesFilling', '/games/puzzles?mode=Filling', setup: true),
+    _logicFamily('puzzlesPattern', '/games/puzzles?mode=Pattern', setup: true),
+    _logicFamily('diogenHoneycomb', '/games/honeycomb-differences'),
+    _logicFamily('diogenAbcSecond', '/games/abc-second'),
+];
+
+HubCard _logicCard(DiogenLogicGame game) => HubCard(
+  route: game.route,
+  icon: game.icon,
+  nameKey: game.nameKey,
+  descKey: game.ruleKey,
+  levelKey: game.gameId,
+  type: null,
+);
+
+Iterable<DiogenLogicGame> _logicModes(String parent) =>
+    diogenLogicGames.where((game) => game.parent == parent);
+
+HubModeGroup _logicFamily(String title, String parent, {bool setup = false}) {
+  final children = _logicModes(parent).toList();
+  return HubModeGroup(
+    title,
+    [parent, ...children.map((game) => game.route)],
+    extras: children.map(_logicCard).toList(),
+    nativeHomeRoutes: setup ? {parent} : const {},
+  );
+}
 
 HubModeGroup _family(
   String title,
