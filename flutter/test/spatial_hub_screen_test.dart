@@ -16,6 +16,7 @@ import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/hub_roster.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/sudoku_hub.dart';
 
 /// РАЗВИЛКА ВЕДЁТ ТУДА, КУДА НАПИСАНО — И ТУДА, ЧЕГО ЕЩЁ НЕТ НАТИВНО.
 ///
@@ -162,6 +163,7 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         final mode = find.byKey(Key('hub-mode-$route'));
+        await showHubMode(tester, route);
         if (route == '/games/spatial-fewest-cuts') {
           expect(find.text('Разрезание фигур'), findsOneWidget, reason: 'family header');
           expect(

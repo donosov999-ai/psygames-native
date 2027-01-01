@@ -98,6 +98,7 @@ class _WorkoutTrailGuestState extends State<WorkoutTrailGuest> {
 
     for (final kind in HubTrailKind.values) {
       if (kind == HubTrailKind.unified ||
+          kind == HubTrailKind.puzzles ||
           kind == HubTrailKind.relaxation ||
           kind == HubTrailKind.languages) {
         continue;

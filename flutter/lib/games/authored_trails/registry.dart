@@ -11,9 +11,12 @@ import '../../shell/level_transition.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/generator.dart';
+import '../../shell/trail/hub_playlist.dart';
+import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/credit_service.dart';
 import '../../shell/trail_step_preview.dart';
 import '../chess_blind/screen.dart';
+import 'existing_cards.dart';
 import '../chess_trail/source.dart';
 import '../chess_trail/puzzles.dart';
 import '../counter/model.dart' show counterLevelParams;
@@ -37,6 +40,7 @@ import '../unified_trail/trail.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
+import '../sudoku/hub_families.dart';
 import '../sorting_hub/trail_task.dart';
 import '../sorting_hub/course_groups.dart';
 import '../sorting_hub/trail_siblings.dart';
@@ -55,10 +59,11 @@ enum HubTrailKind {
   search('/games/search-trail', 'search_hub_trail', 'authoredSearchTrail'),
   chess('/games/chess-trail', 'chess_hub_trail', 'authoredChessTrail'),
   sorting('/games/sorting-trail', 'sorting_hub_trail', 'authoredSortingTrail'),
-  mnemonics('/games/mnemonics-trail', 'mnemonics_trail', 'mnemonicsGroup'),
-  hearing('/games/hearing-trail', 'hearing_trail', 'hearingGroup'),
-  relaxation('/games/relaxation-trail', 'relaxation_trail', 'relaxationGroup'),
-  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup'),
+  mnemonics('/games/mnemonics-trail', 'mnemonics_trail', 'trailMnemonics'),
+  hearing('/games/hearing-trail', 'hearing_trail', 'trailHearing'),
+  relaxation('/games/relaxation-trail', 'relaxation_trail', 'trailRelax'),
+  languages('/games/languages-trail', 'languages_hub_trail', 'trailLanguages'),
+  puzzles('/games/puzzle-trail', 'puzzle_trail', 'trailPuzzles'),
   unified('/games/unified-trail', 'unified_trail', 'unifiedTrail');
 
   const HubTrailKind(this.route, this.host, this.titleKey);
@@ -78,12 +83,17 @@ enum HubTrailKind {
       search => L.t('authoredSearchTrail'),
       chess => L.t('authoredChessTrail'),
       sorting => L.t('authoredSortingTrail'),
-      mnemonics => L.t('mnemonicsGroup'),
-      hearing => L.t('hearingGroup'),
-      relaxation => L.t('relaxationGroup'),
-      languages => L.t('languagesGroup'),
+      mnemonics => L.t('trailMnemonics'),
+      hearing => L.t('trailHearing'),
+      relaxation => L.t('trailRelax'),
+      languages => L.t('trailLanguages'),
+      puzzles => L.t('trailPuzzles'),
       unified => L.t('unifiedTrail'),
-    }, load: this == HubTrailKind.unified ? () => loadUnifiedTrail(state) : load,
+    }, load: switch (this) {
+      unified => () => loadUnifiedTrail(state),
+      puzzles => () => _puzzles(state),
+      _ => load,
+    },
     composition: switch (this) {
       counting => AuthoredTrailComposition(
         hubRoute: '/games/counting-hub',
@@ -123,6 +133,7 @@ enum HubTrailKind {
         trailRoute: route,
         sourceRoute: (step) => Uri.parse(step.preview!.route).path,
       ),
+      puzzles => _puzzleComposition,
       unified => AuthoredTrailComposition(
         hubRoute: '/games/unified-hub',
         trailRoute: route,
@@ -195,8 +206,35 @@ enum HubTrailKind {
     languages => _languages(),
     // Экран подменяет загрузчик на loadUnifiedTrail(state), потому что общей
     // тропе нужен живой уровень каждой игры из единого прогресса.
-    unified => const <AuthoredTrailStep>[],
+    // «Тропу пазлов» собирает плейлист хаба: ему нужен профиль игрока.
+    unified || puzzles => const <AuthoredTrailStep>[],
   };
+}
+
+final _puzzleComposition = AuthoredTrailComposition(
+  hubRoute: '/games/sudoku-hub',
+  trailRoute: HubTrailKind.puzzles.route,
+  additionalCards: [classicalSudokuCard, ...sudokuHubExtraCards],
+  modeGroups: sudokuHubSources,
+  only: puzzleTrailRoutes,
+  preferredFirst: puzzleTrailRoutes.first,
+);
+
+/// Все головоломки раздела и все их уровни. Своего списка заданий нет: игры берёт состав
+/// карточек, уровни — плейлист хаба.
+Future<List<AuthoredTrailStep>> _puzzles(SharedState state) async {
+  final roster = await HubTrailRoster.forHub(
+    state: state,
+    hubRoute: _puzzleComposition.hubRoute,
+    trailRoute: _puzzleComposition.trailRoute,
+    additional: _puzzleComposition.additionalCards,
+    modeGroups: _puzzleComposition.modeGroups,
+    only: _puzzleComposition.only,
+  );
+  return [
+    for (final step in await HubPlaylist.stepsFor(roster, const []))
+      AuthoredTrailStep.fromPlaylist(step),
+  ];
 }
 
 Future<List<AuthoredTrailStep>> _sorting() async {

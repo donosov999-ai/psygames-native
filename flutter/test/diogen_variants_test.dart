@@ -28,6 +28,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import 'hybrid_overlay_route_repro_test.dart'
     show FakeWebViewPlatform, resetHarnessSingletons;
+import 'support/sudoku_hub.dart';
 
 const tentsAnswer = {1, 8, 10, 17, 19, 20};
 const mineAnswer = {9: 2, 10: 1, 14: 2, 15: 1};
@@ -518,18 +519,23 @@ void main() {
 
       // Игра без родителя, но со своими режимами: карточка сначала спрашивает режим,
       // а после выхода развилка возвращает в тот же список.
-      final ownModes = parent == null &&
+      // В «Судоку» каждая игра лежит внутри карточки.
+      final inFamily = parent != null || hub == '/games/sudoku-hub';
+      final ownModes = !inFamily &&
           diogenModalModes.any((mode) => mode.parent == game.route);
       Future<void> open({bool returning = false}) async {
-        if (!returning || (parent == null && !ownModes)) {
-          final card = find.byKey(ValueKey('hub-card-${parent ?? game.route}'));
+        if (!returning || (!inFamily && !ownModes)) {
+          final card = find.byKey(ValueKey(
+            'hub-card-${hub == '/games/sudoku-hub' ? sudokuHubCard(game.route) : parent ?? game.route}',
+          ));
           await until(t, card);
           await t.ensureVisible(card);
           await t.pump(const Duration(milliseconds: 350));
           await t.tap(card.hitTestable());
         }
-        if (parent != null) {
+        if (inFamily) {
           final mode = find.byKey(ValueKey('hub-mode-${game.route}'));
+          await showHubMode(t, game.route);
           await until(t, mode);
           await t.ensureVisible(mode);
           await t.pump(const Duration(milliseconds: 200));

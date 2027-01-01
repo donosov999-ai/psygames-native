@@ -744,6 +744,13 @@ class ChromePilot {
   static const jewelStar = Color(0xFFFFC85B);
   static const selectedSkin = Color(0xFFFFCF78);
   static const controlGold = Color(0xFFFFBE58);
+
+  /// Шапка раздела (выбор Дениса 01.01.2027): белое на цвете раздела, кнопка «играть».
+  static const hubPlay = Color(0xFF0E6B4C);
+  static const hubSoftText = Color(0xF2FFFFFF);
+  static const hubLine = Color(0x40FFFFFF);
+  static const hubTrack = Color(0x33FFFFFF);
+  static const hubOutline = Color(0x99FFFFFF);
   static const onGoldAction = Color(0xFF201300);
   static const headerGlint = Color(0x22FFF3C4);
   static const materializationGold = Color(0xFFFFD77E);

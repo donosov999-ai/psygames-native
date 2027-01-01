@@ -941,6 +941,222 @@
     "/games/submarines?duel=friend": {
       "light": "assets/hub_art/light/submarines-duel.webp",
       "dark": "assets/hub_art/dark/submarines-duel.webp"
+    },
+    "/games/word-search?mode=skip": {
+      "light": "assets/hub_art/light/word-search-skip.webp",
+      "dark": "assets/hub_art/dark/word-search-skip.webp"
+    },
+    "/games/word-search?mode=restore": {
+      "light": "assets/hub_art/light/word-search-restore.webp",
+      "dark": "assets/hub_art/dark/word-search-restore.webp"
+    },
+    "/games/common-letters": {
+      "light": "assets/hub_art/light/common-letters.webp",
+      "dark": "assets/hub_art/dark/common-letters.webp"
+    },
+    "/games/letter-weights": {
+      "light": "assets/hub_art/light/letter-weights.webp",
+      "dark": "assets/hub_art/dark/letter-weights.webp"
+    },
+    "/games/alphabet-link": {
+      "light": "assets/hub_art/light/alphabet-link.webp",
+      "dark": "assets/hub_art/dark/alphabet-link.webp"
+    },
+    "/games/vowel-letter-pairs": {
+      "light": "assets/hub_art/light/vowel-letter-pairs.webp",
+      "dark": "assets/hub_art/dark/vowel-letter-pairs.webp"
+    },
+    "/games/kropki-loop-crossword": {
+      "light": "assets/hub_art/light/kropki-loop-crossword.webp",
+      "dark": "assets/hub_art/dark/kropki-loop-crossword.webp"
+    },
+    "/games/word-crossword?mode=diagramless": {
+      "light": "assets/hub_art/light/word-crossword-diagramless.webp",
+      "dark": "assets/hub_art/dark/word-crossword-diagramless.webp"
+    },
+    "/games/word-crossword?mode=scrabble": {
+      "light": "assets/hub_art/light/word-crossword-scrabble.webp",
+      "dark": "assets/hub_art/dark/word-crossword-scrabble.webp"
+    },
+    "/games/word-crossword?mode=kropki": {
+      "light": "assets/hub_art/light/word-crossword-kropki.webp",
+      "dark": "assets/hub_art/dark/word-crossword-kropki.webp"
+    },
+    "/games/word-crossword?mode=x": {
+      "light": "assets/hub_art/light/word-crossword-x.webp",
+      "dark": "assets/hub_art/dark/word-crossword-x.webp"
+    },
+    "/games/word-crossword?mode=fragments": {
+      "light": "assets/hub_art/light/word-crossword-fragments.webp",
+      "dark": "assets/hub_art/dark/word-crossword-fragments.webp"
+    },
+    "/games/word-crossword?mode=jumping": {
+      "light": "assets/hub_art/light/word-crossword-jumping.webp",
+      "dark": "assets/hub_art/dark/word-crossword-jumping.webp"
+    },
+    "/games/word-crossword?mode=double": {
+      "light": "assets/hub_art/light/word-crossword-double.webp",
+      "dark": "assets/hub_art/dark/word-crossword-double.webp"
+    },
+    "/games/word-labyrinth": {
+      "light": "assets/hub_art/light/word-labyrinth.webp",
+      "dark": "assets/hub_art/dark/word-labyrinth.webp"
+    },
+    "/games/word-crossword?mode=snakes": {
+      "light": "assets/hub_art/light/word-crossword-snakes.webp",
+      "dark": "assets/hub_art/dark/word-crossword-snakes.webp"
+    },
+    "/games/letter-walk?mode=boggle": {
+      "light": "assets/hub_art/light/letter-walk-boggle.webp",
+      "dark": "assets/hub_art/dark/letter-walk-boggle.webp"
+    },
+    "/games/letter-walk?mode=cocktail": {
+      "light": "assets/hub_art/light/letter-walk-cocktail.webp",
+      "dark": "assets/hub_art/dark/letter-walk-cocktail.webp"
+    },
+    "/games/letter-walk?mode=tangled": {
+      "light": "assets/hub_art/light/letter-walk-tangled.webp",
+      "dark": "assets/hub_art/dark/letter-walk-tangled.webp"
+    },
+    "/games/number-pyramid": {
+      "light": "assets/hub_art/light/number-pyramid.webp",
+      "dark": "assets/hub_art/dark/number-pyramid.webp"
+    },
+    "/games/products": {
+      "light": "assets/hub_art/light/products.webp",
+      "dark": "assets/hub_art/dark/products.webp"
+    },
+    "/games/suguru-dice": {
+      "light": "assets/hub_art/light/suguru-dice.webp",
+      "dark": "assets/hub_art/dark/suguru-dice.webp"
+    },
+    "/games/summon": {
+      "light": "assets/hub_art/light/summon.webp",
+      "dark": "assets/hub_art/dark/summon.webp"
+    },
+    "/games/tomtom": {
+      "light": "assets/hub_art/light/tomtom.webp",
+      "dark": "assets/hub_art/dark/tomtom.webp"
+    },
+    "/games/poker-divider": {
+      "light": "assets/hub_art/light/poker-divider.webp",
+      "dark": "assets/hub_art/dark/poker-divider.webp"
+    },
+    "/games/domino-construction": {
+      "light": "assets/hub_art/light/domino-construction.webp",
+      "dark": "assets/hub_art/dark/domino-construction.webp"
+    },
+    "/games/domino-hitori": {
+      "light": "assets/hub_art/light/domino-hitori.webp",
+      "dark": "assets/hub_art/dark/domino-hitori.webp"
+    },
+    "/games/domino-square": {
+      "light": "assets/hub_art/light/domino-square.webp",
+      "dark": "assets/hub_art/dark/domino-square.webp"
+    },
+    "/games/arithmetic-square": {
+      "light": "assets/hub_art/light/arithmetic-square.webp",
+      "dark": "assets/hub_art/dark/arithmetic-square.webp"
+    },
+    "/games/balanced-parity": {
+      "light": "assets/hub_art/light/balanced-parity.webp",
+      "dark": "assets/hub_art/dark/balanced-parity.webp"
+    },
+    "/games/darts": {
+      "light": "assets/hub_art/light/darts.webp",
+      "dark": "assets/hub_art/dark/darts.webp"
+    },
+    "/games/dice-poker": {
+      "light": "assets/hub_art/light/dice-poker.webp",
+      "dark": "assets/hub_art/dark/dice-poker.webp"
+    },
+    "/games/invisible-mathrax": {
+      "light": "assets/hub_art/light/invisible-mathrax.webp",
+      "dark": "assets/hub_art/dark/invisible-mathrax.webp"
+    },
+    "/games/kakurasu": {
+      "light": "assets/hub_art/light/kakurasu.webp",
+      "dark": "assets/hub_art/dark/kakurasu.webp"
+    },
+    "/games/kakuro": {
+      "light": "assets/hub_art/light/kakuro.webp",
+      "dark": "assets/hub_art/dark/kakuro.webp"
+    },
+    "/games/largest-number": {
+      "light": "assets/hub_art/light/largest-number.webp",
+      "dark": "assets/hub_art/dark/largest-number.webp"
+    },
+    "/games/long-division": {
+      "light": "assets/hub_art/light/long-division.webp",
+      "dark": "assets/hub_art/dark/long-division.webp"
+    },
+    "/games/linesweeper": {
+      "light": "assets/hub_art/light/linesweeper.webp",
+      "dark": "assets/hub_art/dark/linesweeper.webp"
+    },
+    "/games/linesweeper-pair": {
+      "light": "assets/hub_art/light/linesweeper-pair.webp",
+      "dark": "assets/hub_art/dark/linesweeper-pair.webp"
+    },
+    "/games/mine-field": {
+      "light": "assets/hub_art/light/mine-field.webp",
+      "dark": "assets/hub_art/dark/mine-field.webp"
+    },
+    "/games/sudoku-linked": {
+      "light": "assets/hub_art/light/sudoku-linked.webp",
+      "dark": "assets/hub_art/dark/sudoku-linked.webp"
+    },
+    "/games/sudoku-hex-flower": {
+      "light": "assets/hub_art/light/sudoku-hex-flower.webp",
+      "dark": "assets/hub_art/dark/sudoku-hex-flower.webp"
+    },
+    "/games/sudoku-parity-polyomino": {
+      "light": "assets/hub_art/light/sudoku-parity-polyomino.webp",
+      "dark": "assets/hub_art/dark/sudoku-parity-polyomino.webp"
+    },
+    "/games/pyramid-climbers": {
+      "light": "assets/hub_art/light/pyramid-climbers.webp",
+      "dark": "assets/hub_art/dark/pyramid-climbers.webp"
+    },
+    "/games/pointing-crowd": {
+      "light": "assets/hub_art/light/pointing-crowd.webp",
+      "dark": "assets/hub_art/dark/pointing-crowd.webp"
+    },
+    "/games/open-pairs": {
+      "light": "assets/hub_art/light/open-pairs.webp",
+      "dark": "assets/hub_art/dark/open-pairs.webp"
+    },
+    "/games/rectangle-count": {
+      "light": "assets/hub_art/light/rectangle-count.webp",
+      "dark": "assets/hub_art/dark/rectangle-count.webp"
+    },
+    "/games/fish-ships": {
+      "light": "assets/hub_art/light/fish-ships.webp",
+      "dark": "assets/hub_art/dark/fish-ships.webp"
+    },
+    "/games/logical-fleet?mode=quad": {
+      "light": "assets/hub_art/light/fleet-quad.webp",
+      "dark": "assets/hub_art/dark/fleet-quad.webp"
+    },
+    "/games/logical-fleet?mode=retrograde": {
+      "light": "assets/hub_art/light/fleet-retrograde.webp",
+      "dark": "assets/hub_art/dark/fleet-retrograde.webp"
+    },
+    "/games/logical-fleet?mode=shapes": {
+      "light": "assets/hub_art/light/fleet-shapes.webp",
+      "dark": "assets/hub_art/dark/fleet-shapes.webp"
+    },
+    "/games/logical-fleet?mode=garland": {
+      "light": "assets/hub_art/light/fleet-garland.webp",
+      "dark": "assets/hub_art/dark/fleet-garland.webp"
+    },
+    "/games/logical-fleet?mode=lighthouse": {
+      "light": "assets/hub_art/light/fleet-lighthouse.webp",
+      "dark": "assets/hub_art/dark/fleet-lighthouse.webp"
+    },
+    "/games/logical-fleet?mode=minesweeper": {
+      "light": "assets/hub_art/light/fleet-minesweeper.webp",
+      "dark": "assets/hub_art/dark/fleet-minesweeper.webp"
     }
   }
 }

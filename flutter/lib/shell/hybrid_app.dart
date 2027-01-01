@@ -18,6 +18,7 @@ import 'feedback_shot_upload.dart';
 
 import '../games/corsi/screen.dart';
 import '../games/puzzles/gardens.dart';
+import '../games/sudoku/hub_families.dart';
 import '../games/sudoku/rectangle_modes.dart';
 import '../games/puzzles/screen.dart';
 import '../games/diogen/game.dart';
@@ -168,7 +169,6 @@ import '../games/spatial_unique_route/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
 import '../games/sudoku/variant_modes.dart' show sudokuVariantRoute;
-import '../games/sudoku/towers_rule_example.dart';
 import '../games/cats/screen.dart';
 import '../games/sudoku/screen.dart';
 import '../games/sudoku/championship/puzzle.dart';
@@ -306,28 +306,6 @@ const sudokuHubDetailKeys = <String>[
 
 /// ГИБРИД: снаружи Flutter, внутри — НЫНЕШНЕЕ ПРИЛОЖЕНИЕ ЦЕЛИКОМ.
 ///
-HubCard _diogenLogicCard(DiogenLogicGame game) => HubCard(
-  route: game.route,
-  icon: game.icon,
-  nameKey: game.nameKey,
-  descKey: game.ruleKey,
-  levelKey: game.gameId,
-  type: null,
-);
-
-Iterable<DiogenLogicGame> _diogenModes(String parent) =>
-    diogenLogicGames.where((game) => game.parent == parent);
-
-HubModeGroup _diogenLogicFamily(String title, String parent, {bool setup = false}) {
-  final children = _diogenModes(parent).toList();
-  return HubModeGroup(
-    title,
-    [parent, ...children.map((game) => game.route)],
-    extras: children.map(_diogenLogicCard).toList(),
-    nativeHomeRoutes: setup ? {parent} : const {},
-  );
-}
-
 /// 🔴 ПОЧЕМУ НЕ СВОЙ СПИСОК ИГР. Первый вариант пилота рисовал собственное меню
 /// из перенесённых игр. Для замеров этого хватало, но продукту не годится: у
 /// человека пропали бы главная, каталог, питомец, зарядки, статистика — всё, что
@@ -636,110 +614,23 @@ class HybridApp extends StatefulWidget {
       state: s,
       hubRoute: '/games/sudoku-hub',
       pinnedTrail: sudokuTrailCard,
+      moreTrails: {HubTrailKind.puzzles.route},
       additionalCards: [
+        ?HubTrailKind.puzzles.previewCard,
         classicalSudokuCard,
-        for (final game in diogenLogicGames)
-          if (game.parent == null) _diogenLogicCard(game),
+        ...sudokuHubExtraCards,
       ],
       absorbedRoutes: const {'/games/puzzles?mode=Solo'},
+      cardOrder: [
+        for (final sections in sudokuHubSections.values)
+          sections.first.routes.first,
+      ],
       icon: Icons.apps,
       gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
       isNative: native.containsKey,
       standaloneHomes: StandaloneGameHomes.sudoku,
       modeHomes: true,
-      modeGroups: [
-        HubModeGroup(
-          'sudokuClassicStandalone',
-          [
-            '/games/sudoku-classic', '/games/sudoku-creasing', '/games/sudoku-alternating-stripes',
-            '/games/sudoku-flame-path',
-            '/games/sudoku-pinocchio',
-            '/games/sudoku-clone',
-            '/games/sudoku-anti-clone',
-            ..._diogenModes('/games/sudoku-classic').map((game) => game.route),
-          ],
-          nativeHomeRoutes: const {'/games/sudoku-classic'},
-          extras: [
-            ..._diogenModes('/games/sudoku-classic').map(_diogenLogicCard),
-            const HubCard(route: '/games/sudoku-flame-path', icon: 'grid',
-                nameKey: 'diogenFlame', descKey: 'diogenFlameRule', type: null),
-            const HubCard(route: '/games/sudoku-pinocchio', icon: 'grid',
-                nameKey: 'diogenPinocchio', descKey: 'diogenPinocchioRule', type: null),
-            const HubCard(route: '/games/sudoku-clone', icon: 'grid',
-                nameKey: 'diogenClone', descKey: 'diogenCloneRule', type: null),
-            const HubCard(route: '/games/sudoku-anti-clone', icon: 'grid',
-                nameKey: 'diogenAntiClone', descKey: 'diogenAntiCloneRule', type: null),
-            const HubCard(route: '/games/sudoku-creasing', icon: 'grid',
-                nameKey: 'diogenCreasing', descKey: 'diogenCreasingRule', type: null),
-            const HubCard(route: '/games/sudoku-alternating-stripes', icon: 'grid',
-                nameKey: 'diogenStripe', descKey: 'diogenStripeRule', type: null),
-          ],
-        ),
-        ...sudokuModeGroups,
-        const HubModeGroup(
-          'puzzlesTents', ['/games/puzzles?mode=Tents', '/games/tent-pairs'],
-          nativeHomes: true,
-          extras: [
-            HubCard(route: '/games/tent-pairs', icon: 'extension-puzzle',
-                nameKey: 'diogenTentPairs', descKey: 'diogenTentPairsRule', type: null),
-          ],
-        ),
-        const HubModeGroup(
-          'puzzlesMagnets', ['/games/puzzles?mode=Magnets', '/games/strip-magnets'],
-          nativeHomes: true,
-          extras: [
-            HubCard(route: '/games/strip-magnets', icon: 'extension-puzzle',
-                nameKey: 'diogenStripMagnets', descKey: 'diogenStripMagnetsRule',
-                type: null),
-          ],
-        ),
-        const HubModeGroup(
-          'sudokuTowersTitle',
-          [
-            '/games/sudoku?mode=towers',
-            '/games/puzzles?mode=Towers',
-            '/games/tower-product',
-            '/games/tower-minimax',
-          ],
-          extras: [
-            HubCard(route: '/games/tower-minimax', icon: 'business',
-                nameKey: 'diogenMinimax', descKey: 'diogenMinimaxRule', type: null),
-            HubCard(route: '/games/tower-product', icon: 'business',
-                nameKey: 'diogenTowerProduct', descKey: 'diogenTowerProductRule',
-                type: null),
-          ],
-          nativeHomeRoutes: {'/games/sudoku?mode=towers'},
-          modeDetails: {
-            '/games/sudoku?mode=towers': 'sudokuHubDiffTowersNative',
-            '/games/puzzles?mode=Towers': 'sudokuHubDiffTowersTatham',
-          },
-          modeExamples: {
-            '/games/sudoku?mode=towers': TowersRuleExample(),
-            '/games/puzzles?mode=Towers': TowersRuleExample(),
-          },
-        ),
-        HubModeGroup(
-          'sudokuUnequalTitle',
-          [
-            '/games/sudoku?mode=unequal',
-            '/games/puzzles?mode=Unequal',
-            ..._diogenModes('/games/sudoku?mode=unequal').map((game) => game.route),
-          ],
-          extras: _diogenModes('/games/sudoku?mode=unequal').map(_diogenLogicCard).toList(),
-          nativeHomeRoutes: const {'/games/sudoku?mode=unequal'},
-          modeDetails: const {
-            '/games/sudoku?mode=unequal': 'sudokuHubDiffUnequalNative',
-            '/games/puzzles?mode=Unequal': 'sudokuHubDiffUnequalTatham',
-          },
-        ),
-        _diogenLogicFamily('sudokuModeKiller', '/games/sudoku?mode=killer', setup: true),
-        _diogenLogicFamily('puzzlesKeen', '/games/puzzles?mode=Keen', setup: true),
-        _diogenLogicFamily('puzzlesRange', '/games/puzzles?mode=Range', setup: true),
-        _diogenLogicFamily('puzzlesFilling', '/games/puzzles?mode=Filling', setup: true),
-        _diogenLogicFamily('puzzlesPattern', '/games/puzzles?mode=Pattern', setup: true),
-        _diogenLogicFamily('diogenHoneycomb', '/games/honeycomb-differences'),
-        _diogenLogicFamily('diogenAbcSecond', '/games/abc-second'),
-      ],
+      modeGroups: sudokuHubFamilies,
     ),
     '/games/sudoku-samurai': (s) =>
         SamuraiScreen(state: s, showLevelSetup: true),
@@ -1079,16 +970,8 @@ class HybridApp extends StatefulWidget {
       pinnedTrail: HubTrailKind.languages.previewCard,
       icon: Icons.translate,
       gradient: const [_languagesAccent, Color(0xFFA855F7)],
-      header: languageLearningPilot
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LearningHubButton(state: s),
-                const SizedBox(height: 12),
-                _languagesWarmup,
-              ],
-            )
-          : _languagesWarmup,
+      heroAction: languageLearningPilot ? LearningHubButton(state: s) : null,
+      header: _languagesWarmup,
       isNative: native.containsKey,
     ),
     /*

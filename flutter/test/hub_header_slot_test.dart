@@ -4,6 +4,7 @@ import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:psygames_flutter/shell/hub_start.dart';
 
 /// У РАЗВИЛКИ ЕСТЬ МЕСТО ПОД ШАПКУ РАЗДЕЛА — И ОНО НАД КАРТОЧКАМИ.
 ///
@@ -42,21 +43,17 @@ void main() {
     await t.pumpWidget(hub());
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    // ⚠️ Название раздела встречается ДВАЖДЫ — в строке приложения и в градиентном
-    // заголовке. Это не дубль и не дефект, просто finder обязан это знать.
-    expect(find.text('Шахматы'), findsNWidgets(2), reason: 'развилка загрузилась');
+    // Имя раздела стоит один раз, в строке приложения: шапка занята тропой и забегами (01.01.2027).
+    expect(find.text('Шахматы'), findsOneWidget, reason: 'развилка загрузилась');
     expect(find.text('зарядка раздела'), findsNothing, reason: 'без шапки её и нет');
 
     await t.pumpWidget(hub(header: const Text('зарядка раздела')));
     await t.pump();
     expect(find.text('зарядка раздела'), findsOneWidget);
 
-    // Порядок не косметика: зарядка — действие, заголовок только называет раздел.
+    // Порядок не косметика: сверху продолжение тропы и забегов, под ним зарядка, ниже игры.
     final header = t.getTopLeft(find.text('зарядка раздела')).dy;
-    // ⚠️ Якорь — ОПИСАНИЕ раздела, а не его название: название встречается дважды,
-    // и одно из них в строке приложения, которая законно выше всего на экране.
-    final title = t.getTopLeft(find.textContaining('Доска, поля и фигуры')).dy;
-    expect(header, lessThan(title),
-        reason: 'шапка обязана быть ВЫШЕ градиентного заголовка');
+    expect(header, greaterThan(t.getTopLeft(find.byType(HubStart)).dy));
+    expect(header, lessThan(t.getTopLeft(find.byKey(const ValueKey('hub-card-/games/chess-blind'))).dy));
   });
 }

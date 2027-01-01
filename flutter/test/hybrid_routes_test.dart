@@ -355,6 +355,7 @@ void main() {
       for (final mode in worldModes) mode.route,
       for (final mode in sudokuVariantModes) sudokuVariantRoute(mode),
       // 31.12.2026: пакеты «Сортировки», «Слова», «Счёт», «Поиск глазами» и три «Судоку».
+      '/games/puzzle-trail',
       '/games/alphabet-link',
       '/games/anagrams?mode=hexa',
       '/games/arithmetic-square',

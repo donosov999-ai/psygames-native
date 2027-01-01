@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.75.24",
+   "date": "2027-01-01",
+   "en": [
+    "The Sudoku section is simpler: six cards instead of thirty-five. All sudoku is in one card, with groups and a search inside.",
+    "The trail and 3D runs now sit at the top of every section and start with one tap. New Puzzle Trail: 169 puzzles and over 1,600 levels.",
+    "Synapse grows up: new players start with a kitten. He has six care bars and says a kind word after each round.",
+    "Reminders for your workout and “Shall we continue?” after a break. Turn them on in Settings: once a day at most, and silent."
+   ],
+   "ru": [
+    "Раздел «Судоку» стал проще: шесть карточек вместо тридцати пяти. Всё судоку лежит в одной, внутри разделы и поиск.",
+    "Тропа и 3D-забеги теперь вверху каждого раздела, запуск в одно касание. Новая «Тропа пазлов»: 169 головоломок, больше 1600 уровней.",
+    "Синапс растёт: у новых игроков он котёнок. Появились шесть шкал ухода, а после партии он поддержит словом.",
+    "Напоминания о зарядке и «Продолжим?» после перерыва. Включаются в Настройках, приходят не чаще раза в день и без звука."
+   ]
+  },
+  {
    "version": "2.75.23",
    "date": "2027-01-01",
    "en": [
@@ -1051,12 +1067,12 @@
    "en": [
     "“Aurora” look in games: the game actions under the board are tiles with captions next to the yellow pause; “Continue” on the pause screen is orange",
     "“Aurora” look: games that are already redesigned use the Aurora game colours",
-    "Profile list: the ODV999 profile shows its number of games again"
+    "The profile list shows the number of games again"
    ],
    "ru": [
     "Оформление «Аврора» в играх: действия игры под полем — плитки с подписями рядом с жёлтой паузой; «Продолжить игру» в паузе — оранжевая",
     "Оформление «Аврора»: уже перерисованные игры берут цвета «Авроры»",
-    "Список профилей: у ODV999 снова видно число игр"
+    "В списке профилей снова видно число игр"
    ]
   },
   {
