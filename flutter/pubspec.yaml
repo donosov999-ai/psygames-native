@@ -171,6 +171,14 @@ flutter:
     - assets/aurora_game_chrome/home_icons_approved/
     - assets/aurora_game_chrome/home_nav_extraction_trial/
     - assets/game_sfx_pilot/
+    # Звуковые наборы магазина (tools/gen-sound-packs.py).
+    - assets/game_sfx_packs/retro/
+    - assets/game_sfx_packs/soft/
+    - assets/game_sfx_packs/arcade/
+    - assets/game_sfx_packs/crystal/
+    - assets/game_sfx_packs/deep/
+    - assets/game_sfx_packs/chipbass/
+    - assets/game_sfx_packs/buzz/
     - assets/arcade_announcer/en/
     - assets/coach_voice/ru/
     - assets/coach_voice/en/

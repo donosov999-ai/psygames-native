@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import 'shared_state.dart';
+import 'sound_pack.dart';
 
 /// ВИБРАЦИЯ ПРИЛОЖЕНИЯ — один выключатель на веб и нативные экраны.
 ///
@@ -21,9 +22,13 @@ bool appHapticOn(SharedState s) {
 }
 
 class AppHaptics {
-  AppHaptics(this._state);
+  AppHaptics(this._state, {SoundPack? pack}) : _try = pack;
 
   final SharedState _state;
+
+  /// Набор, который пробуют в магазине до покупки; обычно `null` — берётся надетый.
+  final SoundPack? _try;
+  int _turn = 0;
 
   bool get on => appHapticOn(_state);
 
@@ -38,12 +43,31 @@ class AppHaptics {
   // ошибка или проигранный раунд — тяжёлый. Игры зовут эти три, а не толчок по вкусу: так одно и то же
   // событие ощущается одинаково во всём приложении. Тумблер «Вибрация» глушит их, как и остальное.
 
+  // Надет звуковой набор из магазина — у этих же трёх событий свой рисунок ([SoundPack]).
+
   /// Ход принят: верная клетка, верный ответ, найденный предмет.
-  Future<void> hit() => selection();
+  Future<void> hit() => _pattern((p) => p.hit, selection);
 
   /// Раунд или уровень собран.
-  Future<void> win() => medium();
+  Future<void> win() => _pattern((p) => p.win, medium);
 
   /// Ошибка: неверная клетка или ответ, проигранный раунд.
-  Future<void> miss() => heavy();
+  Future<void> miss() => _pattern((p) => p.miss, heavy);
+
+  Future<void> _pattern(HapticPattern Function(SoundPack) pick, Future<void> Function() plain) async {
+    final pack = _try ?? SoundPack.of(_state);
+    final turn = ++_turn; // новый ответ обрывает дробь прежнего
+    if (pack == null) return plain();
+    final pattern = pick(pack);
+    for (final (i, beat) in pattern.beats.indexed) {
+      if (i > 0) await Future<void>.delayed(pattern.gap);
+      if (!on || turn != _turn) return;
+      await switch (beat) {
+        HapticBeat.click => HapticFeedback.selectionClick(),
+        HapticBeat.light => HapticFeedback.lightImpact(),
+        HapticBeat.medium => HapticFeedback.mediumImpact(),
+        HapticBeat.heavy => HapticFeedback.heavyImpact(),
+      };
+    }
+  }
 }
