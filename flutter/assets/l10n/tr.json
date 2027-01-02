@@ -2400,7 +2400,6 @@
 "mentalRotationDesc":"Şeklin döndürülmüş kopyasını bul",
 "mentalRotationIntroDesc":"Örnek üstte, seçenekler altta. Ana görev “Döndürme”de aynı şeklin yalnızca döndürülmüş hâlini seç: öteki seçenekler ya onun ayna görüntüsü ya da başka bir şekildir. Seviye yükseldikçe yeni görevler katılır: “İzdüşüm”, “Küp açılımı”, “Bakış noktası”, “Aynı şekil”, “Birleştirme”, “Bellek”, “Üç görünüş”, “Dilim”, “Eksik parça” ve “Kesit”; her birinin sorusu örneğin üstünde yazar. Uzamsal düşünmeyi ve zihinde döndürmeyi çalıştırır. Turdan önce tek bir görev türü seçip yalnızca onu çalışabilirsin.",
 "mixedMode":"Karışık",
-"mjCleared":"Tahta temizlendi, hata: {errors}",
 "mjShufflesLeft":"Karıştırma",
 "mjTileA11y":"taş {face}",
 "mjTileFreeA11y":"taş {face}, serbest",

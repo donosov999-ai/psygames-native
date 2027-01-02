@@ -1947,7 +1947,6 @@ void main() {
       final board = tester.widget<MahjongBoard>(
         find.byType(MahjongBoard).first,
       );
-      expect(board.tileArt, endsWith('.webp'));
       final digits = '0/${board.tiles.length ~/ 2}';
       final counter = find.descendant(
         of: find.text(digits),

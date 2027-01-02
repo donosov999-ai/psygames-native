@@ -158,6 +158,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // 🔴 Звёзды — по ходам, а не всегда три (b443ac87): минимум 7 ходов,
+  // каждая пара «туда и обратно» добавляет два лишних.
+  for (final (pairs, stars) in [(0, 3), (2, 2), (3, 1)]) {
+    testWidgets('🔴 Ханой: ${7 + 2 * pairs} ходов при минимуме 7 — звёзд $stars', (tester) async {
+      final state = await SharedState.open();
+      await _boot(tester, HanoiScreen(state: state), HanoiBoard);
+      for (var i = 0; i < pairs; i++) {
+        await _move(tester, (from: 0, to: 2));
+        await _move(tester, (from: 2, to: 0));
+      }
+      await _solve(tester);
+      await tester.tap(_next);
+      await tester.pumpAndSettle();
+      expect(jsonDecode(state.get('psygames_hanoi_stars___shared__')!), {'1': stars});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('replaying Hanoi 1 keeps the saved level 2 and still shows the earned win', (
     tester,
   ) async {

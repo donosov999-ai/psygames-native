@@ -2400,7 +2400,6 @@
 "mentalRotationDesc":"Znajdź obróconą kopię figury",
 "mentalRotationIntroDesc":"Wzór jest u góry, odpowiedzi poniżej. W głównym zadaniu „Obrót” wybierz tę samą figurę, tylko obróconą: pozostałe odpowiedzi to jej lustrzane odbicie albo inna figura. Z kolejnymi poziomami dochodzą nowe zadania: „Rzut”, „Siatka sześcianu”, „Punkt widzenia”, „Ta sama figura”, „Składanie”, „Pamięć”, „Trzy widoki”, „Cięcie”, „Brakujący element” i „Przekrój”; pytanie każdego jest zapisane nad wzorem. Ćwiczy myślenie przestrzenne i obracanie w wyobraźni. Przed rundą można wybrać jeden rodzaj zadania i ćwiczyć tylko go.",
 "mixedMode":"Mieszany",
-"mjCleared":"Plansza czysta, błędy: {errors}",
 "mjShufflesLeft":"Tasowania",
 "mjTileA11y":"kamień {face}",
 "mjTileFreeA11y":"kamień {face}, wolny",

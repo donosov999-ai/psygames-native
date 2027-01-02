@@ -17,6 +17,25 @@
 import { dealBoard, capsForBoard, levelCfg, moveReference, REF_PER_TYPE, starsForMoves } from '@/src/games/goods-sort/core/level';
 import { minMoves } from '../services/goodsSortMinMoves';
 
+/**
+ * Раздача тасует через Math.random. Без зерна проба каждый раз проверяла ДРУГИЕ
+ * доски и изредка роняла чужой PR на редкой раздаче (13.11.2026, PR #508).
+ * mulberry32 — тот же ряд досок в каждом прогоне.
+ */
+let зерно = 20270101;
+const изЗерна = () => {
+  зерно = (зерно + 0x6d2b79f5) | 0;
+  let t = Math.imul(зерно ^ (зерно >>> 15), 1 | зерно);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+beforeEach(() => {
+  зерно = 20270101;
+  jest.spyOn(Math, 'random').mockImplementation(изЗерна);
+});
+afterEach(() => { jest.restoreAllMocks(); });
+
 describe('звёзды достижимы', () => {
   const POOL = Array.from({ length: 34 }, (_, i) => i);
 

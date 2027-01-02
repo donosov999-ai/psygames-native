@@ -2400,7 +2400,6 @@
 "mentalRotationDesc":"Trova la copia ruotata della figura",
 "mentalRotationIntroDesc":"In alto c’è la figura di riferimento, in basso le risposte. Nel compito principale, «Rotazione», scegli la stessa figura, solo ruotata: le altre risposte sono il suo riflesso o una figura diversa. Salendo di livello arrivano nuovi compiti: «Proiezione», «Sviluppo», «Punto di vista», «Stessa figura», «Assemblaggio», «Memoria», «Tre viste», «Sezione», «Pezzo mancante» e «Sezione obliqua»; la domanda di ciascuno è scritta sopra il riferimento. Allena il ragionamento spaziale e la rotazione mentale. Prima di iniziare puoi scegliere un tipo di esercizio e allenarti solo su quello.",
 "mixedMode":"Mix",
-"mjCleared":"Tavola liberata, {errors} errori",
 "mjShufflesLeft":"Rimescolate",
 "mjTileA11y":"tessera {face}",
 "mjTileFreeA11y":"tessera {face}, libera",

@@ -2400,7 +2400,6 @@
 "mentalRotationDesc":"Trouve la copie pivotée de la figure",
 "mentalRotationIntroDesc":"En haut, la figure de référence ; en bas, les réponses. Dans la tâche principale, « Rotation », choisissez la même figure, seulement tournée : les autres réponses sont son reflet ou une autre figure. En montant de niveau, de nouvelles tâches s’ajoutent : « Projection », « Patron », « Point de vue », « Même figure », « Assemblage », « Mémoire », « Trois vues », « Coupe », « Pièce manquante » et « Section » ; la question de chacune est écrite au-dessus de la référence. Entraîne le raisonnement spatial et la rotation mentale. Avant de commencer, vous pouvez choisir un type de tâche et vous entraîner uniquement sur celui-ci.",
 "mixedMode":"Mixte",
-"mjCleared":"Plateau vidé, {errors} erreurs",
 "mjShufflesLeft":"Mélanges",
 "mjTileA11y":"tuile {face}",
 "mjTileFreeA11y":"tuile {face}, libre",

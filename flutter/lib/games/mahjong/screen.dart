@@ -2,12 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show AssetManifest, rootBundle;
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../shell/answer_feedback.dart';
-import '../../shell/design_template.dart';
-import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_time_strip.dart';
@@ -26,8 +22,11 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/seeded_random.dart';
 import '../../shell/trail_checkpoint.dart';
+import 'board.dart';
 import 'model.dart';
 import 'resume.dart';
+
+export 'board.dart' show MahjongBoard;
 
 /// МАДЖОНГ на общем каркасе — вторая перенесённая тап-игра раздела.
 ///
@@ -75,7 +74,6 @@ class _MahjongScreenState extends State<MahjongScreen>
   String? _trailId;
   MahjongLayouts? _layouts;
   LevelLayout? _picked;
-  String? _tileArt;
   late bool _settingUp = _personal;
   int? _setupLevel;
   MahjongResume? _savedAttempt;
@@ -105,6 +103,13 @@ class _MahjongScreenState extends State<MahjongScreen>
   int _boardShownAt = 0;
   int _shufflesUsed = 0;
   int _undosUsed = 0;
+
+  /// Пара, которую показала подсказка; живёт до следующего действия.
+  List<int> _hint = const [];
+  int _hintsUsed = 0;
+
+  /// Помощь за партию — по ней, а не по перевыбору плитки, считаются звёзды.
+  int get _help => _hintsUsed + _shufflesUsed;
   bool _won = false;
   bool? _countedWin;
   Timer? _blockersTimer;
@@ -178,18 +183,6 @@ class _MahjongScreenState extends State<MahjongScreen>
         _restoreTrail();
       }
     });
-    // A cosmetic texture is optional and must not block opening or
-    // restoring a real board while the platform manifest is still loading.
-    unawaited(_loadOptionalTileArt());
-  }
-
-  Future<void> _loadOptionalTileArt() async {
-    try {
-      final art = await _loadTileArt();
-      if (mounted && art != null) setState(() => _tileArt = art);
-    } catch (error) {
-      debugPrint('Mahjong tile art unavailable: ${error.runtimeType}');
-    }
   }
 
   String get _resumeKey =>
@@ -285,20 +278,6 @@ class _MahjongScreenState extends State<MahjongScreen>
     });
   }
 
-  Future<String?> _loadTileArt() async {
-    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-    return manifest
-        .listAssets()
-        .where(
-          (asset) =>
-              asset.startsWith(
-                'assets/web/assets/assets/images/games/mahjong-tile.',
-              ) &&
-              asset.endsWith('.webp'),
-        )
-        .firstOrNull;
-  }
-
   MahjongLevelCfg get _cfg => mahjongLevel(_ladder.level);
   bool get _hidden => mahjongHidden(_ladder.level);
   void _deal({bool generate = true, List<Tile>? prepared}) {
@@ -328,6 +307,8 @@ class _MahjongScreenState extends State<MahjongScreen>
     _boardShownAt = gameNow();
     _shufflesUsed = 0;
     _undosUsed = 0;
+    _hint = const [];
+    _hintsUsed = 0;
     _won = false;
     _countedWin = null;
     _dirty = false;
@@ -360,6 +341,7 @@ class _MahjongScreenState extends State<MahjongScreen>
     _planRevisions = saved.planRevisions;
     _shufflesUsed = saved.shufflesUsed;
     _undosUsed = saved.undosUsed;
+    _hintsUsed = saved.hintsUsed;
     _score = saved.score;
     _levelBaseScore = max(0, _score - _matched * mahjongPairScore);
     _startedAt = gameNow() - saved.elapsedMs;
@@ -389,8 +371,14 @@ class _MahjongScreenState extends State<MahjongScreen>
     });
     if (full == null) return;
     final aliveIds = saved.tiles.map((tile) => tile.id).toSet();
-    final fresh = {for (final tile in _tiles) tile.id: (tile.x, tile.y, tile.layer)};
-    if (full.tiles.any((tile) => fresh[tile.id] != (tile.x, tile.y, tile.layer)) ||
+    // Шаг, начатый до смены раскладок (02.01.2027), доигрывается на своей доске.
+    bool laidOn(List<Place> places) => full.tiles.every((tile) =>
+        tile.id >= 0 &&
+        tile.id < places.length &&
+        (places[tile.id].x, places[tile.id].y, places[tile.id].layer) ==
+            (tile.x, tile.y, tile.layer));
+    final former = _layouts?.formerLevel(_levelPlayed)?.places ?? const <Place>[];
+    if (!(laidOn(_picked?.places ?? const []) || laidOn(former)) ||
         !full.tiles.map((tile) => tile.id).toSet().containsAll(aliveIds)) {
       return;
     }
@@ -446,6 +434,7 @@ class _MahjongScreenState extends State<MahjongScreen>
             score: _score,
             shufflesUsed: _shufflesUsed,
             undosUsed: _undosUsed,
+            hintsUsed: _hintsUsed,
             elapsedMs: _elapsedMs,
             extent: _frame!,
             practice: LessonUsed.inRound,
@@ -529,6 +518,9 @@ class _MahjongScreenState extends State<MahjongScreen>
       'layers': _cfg.layers,
       if (timedOut) 'timed_out': true,
       if (stuck) 'stuck': true,
+      'hints': _hintsUsed,
+      'shuffles': _shufflesUsed,
+      'undos': _undosUsed,
       if (_hidden) ...{
         'hidden_info': true,
         'time_to_first_move_ms': _firstMoveMs,
@@ -547,6 +539,7 @@ class _MahjongScreenState extends State<MahjongScreen>
           score: _score,
           timeSeconds: seconds ~/ 1000,
           errors: _errors,
+          stars: mahjongStars(_help),
           mode: mode,
           difficulty: difficulty,
           details: info,
@@ -609,7 +602,7 @@ class _MahjongScreenState extends State<MahjongScreen>
     openPairs: _openPairs,
     shufflesLeft: shufflesLeft(_cfg.shuffles, _shufflesUsed),
     shuffleDeals: _shuffleDeals,
-    canUndo: _history.isNotEmpty && _undosUsed < undosPerLevel,
+    canUndo: _history.isNotEmpty,
   );
 
   void _tap(int i) {
@@ -620,6 +613,7 @@ class _MahjongScreenState extends State<MahjongScreen>
       return;
     }
     _startClock();
+    _hint = const [];
     if (!isFree(_tiles, _alive, i)) {
       // Отказ без объяснения читается как «не нажалось», а не как «правило не пускает»:
       // показываем тех, кто держит.
@@ -674,7 +668,7 @@ class _MahjongScreenState extends State<MahjongScreen>
         setState(() {
           _won = true;
           _endedAt = gameNow();
-          _score += max(60, (500 - _errors * 20 - _elapsedMs * 0.002).round());
+          _score += max(60, (500 - (_errors + _help) * 20 - _elapsedMs * 0.002).round());
           _history = []; // уровень собран — отменять уже нечего
         });
         _finish(passed: true).ignore();
@@ -683,11 +677,25 @@ class _MahjongScreenState extends State<MahjongScreen>
       }
       return;
     }
-    // Не совпали — ошибка и перевыбор на новую плитку, как в вебе.
-    unawaited(_answerFeedback.show('answer', null, right: false));
+    // Другая свободная плитка — человек передумал, а не ошибся (Денис 02.01.2027).
+    setState(() => _selected = i);
+    _recordMove();
+  }
+
+  /// Подсветить пару. Повторное нажатие, пока пара видна, второй подсказкой не считается.
+  void _showHint() {
+    if (_won || _timedOut || _settling || _hint.isNotEmpty) return;
+    if (!_inTime) {
+      _timeUp();
+      return;
+    }
+    final pair = mahjongHint(_tiles, _alive);
+    if (pair == null) return;
+    _startClock();
     setState(() {
-      _errors += 1;
-      _selected = i;
+      _hint = pair;
+      _hintsUsed += 1;
+      _selected = null;
     });
     _recordMove();
   }
@@ -709,6 +717,7 @@ class _MahjongScreenState extends State<MahjongScreen>
         _tiles[idx[k]].symbol = deal[k].symbol;
       }
       _selected = null;
+      _hint = const [];
       _shufflesUsed += 1;
       _history = []; // доска стала другой: старые снимки к ней не относятся
       _forgetShuffle();
@@ -717,9 +726,10 @@ class _MahjongScreenState extends State<MahjongScreen>
   }
 
   void _undo() {
-    if (_settling || _history.isEmpty || _undosUsed >= undosPerLevel) return;
+    if (_settling || _history.isEmpty) return;
     setState(() {
       _alive = _history.removeLast();
+      _hint = const [];
       _undosUsed += 1;
       if (_hidden) _planRevisions++;
       _matched = max(0, _matched - 1);
@@ -789,7 +799,6 @@ class _MahjongScreenState extends State<MahjongScreen>
       hidden: mahjongHidden(level),
       won: false,
       height: 224,
-      tileArt: _tileArt,
       frame: saved?.extent,
       preview: true,
     );
@@ -894,7 +903,7 @@ class _MahjongScreenState extends State<MahjongScreen>
 
   Widget _result() {
     final score = _won
-        ? '${L.f('mjCleared', {'errors': '$_errors'})} · ${L.t('score')}: $_score'
+        ? '${L.t('btn_hint')}: $_hintsUsed · ${L.t('shuffleBtn')}: $_shufflesUsed · ${L.t('score')}: $_score'
         : L.f('mjTimeUp', {'limit': _mmss(_limitSec!.round())});
     if (_settling ||
         (_won &&
@@ -930,23 +939,8 @@ class _MahjongScreenState extends State<MahjongScreen>
     );
   }
 
-  List<int>? _freePair() {
-    final free = freeFlags(_tiles, _alive);
-    final seen = <int, int>{};
-    // Пара из ВЕРХНЕГО слоя полезнее: каждая верхняя плитка держит нижние.
-    final order = [for (var i = 0; i < _tiles.length; i += 1) i]
-      ..sort((x, y) => _tiles[y].layer.compareTo(_tiles[x].layer));
-    for (final i in order) {
-      if (!_alive[i] || !free[i]) continue;
-      final twin = seen[_tiles[i].symbol];
-      if (twin != null) return [twin, i];
-      seen[_tiles[i].symbol] = i;
-    }
-    return null;
-  }
-
   Future<void> _openLesson() async {
-    final pair = _freePair();
+    final pair = mahjongHint(_tiles, _alive);
     final steps = <LessonStep>[
       LessonStep(text: L.t('teachMahjongFree'), payload: const <int>[]),
       if (pair != null)
@@ -966,14 +960,12 @@ class _MahjongScreenState extends State<MahjongScreen>
             return MahjongBoard(
               tiles: _tiles,
               alive: _alive,
-              selected: mark.isEmpty ? null : mark.first,
-              // Вторая плитка пары подсвечивается тем же способом, которым игра
-              // показывает «кто держит»: свой цвет ради разбора заводить незачем.
-              blockers: mark.length > 1 ? [mark[1]] : const [],
+              selected: null,
+              blockers: const [],
+              hint: mark,
               hidden: false,
               won: false,
               height: side,
-              tileArt: _tileArt,
               frame: _frame,
               onTap: (_) {},
             );
@@ -1068,11 +1060,11 @@ class _MahjongScreenState extends State<MahjongScreen>
                 alive: _alive,
                 selected: _selected,
                 blockers: _blockers,
+                hint: _hint,
                 hidden: _hidden,
                 won: _won,
                 height: h,
                 onTap: _tap,
-                tileArt: _tileArt,
                 frame: _frame,
               ),
       ),
@@ -1084,16 +1076,18 @@ class _MahjongScreenState extends State<MahjongScreen>
             onPressed: !_won && !_timedOut && _shuffleDeals ? _shuffle : null,
           ),
           AuxAction(
+            key: const Key('mahjong-hint'),
+            icon: Icons.lightbulb_outline,
+            label: L.t('btn_hint'),
+            onPressed: !_won && !_timedOut && !_settling && _openPairs > 0
+                ? _showHint
+                : null,
+          ),
+          AuxAction(
             key: const Key('mahjong-undo'),
             icon: Icons.undo,
-            label: '${L.t('btn_undo')} (${undosPerLevel - _undosUsed})',
-            onPressed:
-                !_won &&
-                    !_timedOut &&
-                    _history.isNotEmpty &&
-                    _undosUsed < undosPerLevel
-                ? _undo
-                : null,
+            label: L.t('btn_undo'),
+            onPressed: !_won && !_timedOut && _history.isNotEmpty ? _undo : null,
           ),
         ],
       ),
@@ -1129,307 +1123,3 @@ class _MahjongScreenState extends State<MahjongScreen>
     );
   }
 }
-
-/// Доска: плитки лежат стопками, поэтому рисуются слоями снизу вверх.
-class MahjongBoard extends StatelessWidget {
-  const MahjongBoard({
-    super.key,
-    required this.tiles,
-    required this.alive,
-    required this.selected,
-    required this.blockers,
-    required this.hidden,
-    required this.won,
-    required this.height,
-    this.onTap,
-    this.preview = false,
-    this.tileArt,
-    this.frame,
-    this.numbered = false,
-  });
-
-  final List<Tile> tiles;
-  final List<bool> alive;
-  final int? selected;
-  final List<int> blockers;
-  final bool hidden;
-  final bool won;
-  final double height;
-  final void Function(int)? onTap;
-  final bool preview;
-  final String? tileArt;
-  final MahjongExtent? frame;
-  final bool numbered;
-
-  static String face(int symbol) =>
-      _TileView._faces[symbol.abs() % _TileView._faces.length];
-
-  @override
-  Widget build(BuildContext context) {
-    final (halfX: halfX, halfY: halfY, layer: maxLayer) =
-        frame ?? mahjongExtent(tiles);
-    final offset = layerOffsetFor(maxLayer);
-    final tap = onTap;
-
-    return LayoutBuilder(
-      builder: (context, c) {
-        // 🔴 Размер полуклетки — от МЕНЬШЕГО из «что дал каркас» и ширины, с запасом
-        // под подъём слоёв. Доска не знает про окно: окно не знает про шапку и ряд значков.
-        final byWidth = (c.maxWidth - 8 - maxLayer * offset) / max(1, halfX);
-        final byHeight = (height - 8 - (maxLayer + 1) * offset) / halfY;
-        final half = max(preview ? 1.0 : 6.0, min(byWidth, byHeight));
-        final tileW = half * 2;
-        final tileH = half * 2;
-        final boardW = halfX * half + maxLayer * offset;
-        final boardH = halfY * half + (maxLayer + 1) * offset;
-
-        // Порядок отрисовки: нижние слои первыми, иначе верхние окажутся под ними.
-        final order = [for (var i = 0; i < tiles.length; i += 1) i]
-          ..sort((a, b) {
-            final byLayer = tiles[a].layer.compareTo(tiles[b].layer);
-            if (byLayer != 0) return byLayer;
-            final byY = tiles[a].y.compareTo(tiles[b].y);
-            return byY != 0 ? byY : tiles[a].x.compareTo(tiles[b].x);
-          });
-
-        return Center(
-          child: SizedBox(
-            width: boardW,
-            height: boardH,
-            child: Stack(
-              children: [
-                for (final i in order)
-                  if (alive[i])
-                    _TileView(
-                      key: Key('${preview ? 'setup-' : ''}плитка$i'),
-                      index: i,
-                      tile: tiles[i],
-                      maxLayer: maxLayer,
-                      half: half,
-                      offset: offset,
-                      width: tileW,
-                      height: tileH,
-                      tileArt: tileArt,
-                      numbered: numbered,
-                      preview: preview,
-                      free: isFree(tiles, alive, i),
-                      selected: selected == i,
-                      blocking: blockers.contains(i),
-                      // Скрытая информация: лицо видно, только когда сверху никто не лежит.
-                      faceUp: !hidden || !coveredFromAbove(tiles, alive, i),
-                      onTap: won || tap == null ? null : () => tap(i),
-                    ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _TileView extends StatelessWidget {
-  const _TileView({
-    super.key,
-    required this.index,
-    required this.tile,
-    required this.maxLayer,
-    required this.half,
-    required this.offset,
-    required this.width,
-    required this.height,
-    required this.free,
-    required this.selected,
-    required this.blocking,
-    required this.faceUp,
-    required this.onTap,
-    required this.tileArt,
-    required this.preview,
-    required this.numbered,
-  });
-
-  final int index;
-  final Tile tile;
-  final int maxLayer;
-  final double half;
-  final int offset;
-  final double width;
-  final double height;
-  final bool free;
-  final bool selected;
-  final bool blocking;
-  final bool faceUp;
-  final VoidCallback? onTap;
-  final String? tileArt;
-  final bool preview;
-  final bool numbered;
-
-  // The original web deck, in the same order: a saved symbol id therefore
-  // restores the same artwork instead of being remapped to a different face.
-  static const _faces = [
-    '🀄',
-    '🎋',
-    '🌸',
-    '🐉',
-    '🀙',
-    '⭐',
-    '🍀',
-    '🔥',
-    '💎',
-    '🌙',
-    '🎴',
-    '🐲',
-    '🍁',
-    '🌊',
-    '⚡',
-    '❄️',
-    '☀️',
-    '🍎',
-    '🍇',
-    '🍋',
-    '🐟',
-    '🦋',
-    '🐢',
-    '🐧',
-    '🐝',
-    '🌺',
-    '🌵',
-    '🍄',
-    '🎯',
-    '🎲',
-    '🔔',
-    '⚓',
-    '🎵',
-    '🌈',
-    '🎈',
-    '🍒',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = tileScaleFor(tile.layer, maxLayer);
-    final actualWidth = width * scale, actualHeight = height * scale;
-    final dx = (width - actualWidth) / 2, dy = (height - actualHeight) / 2;
-    final left = tile.x * half + tile.layer * offset + dx;
-    final top = tile.y * half + (maxLayer - tile.layer) * offset + dy;
-    final shade = tileShadeFor(tile.layer, maxLayer, free);
-    final face = faceUp ? MahjongBoard.face(tile.symbol) : '?';
-    return Positioned(
-      left: left,
-      top: top,
-      width: actualWidth,
-      height: actualHeight,
-      child: Semantics(
-        label: free
-            ? L.f('mjTileFreeA11y', {
-                'face': faceUp ? face : L.t('mjTileHidden'),
-              })
-            : L.f('mjTileA11y', {'face': faceUp ? face : L.t('mjTileHidden')}),
-        value: numbered ? '${index + 1}' : '${left.round()},${top.round()}',
-        child: Material(
-          color: const Color(0xFFFFFDF7),
-          // A compact preview has very little space between layers. Keep the
-          // real layer offsets and shading but leave out the full-size shadow.
-          elevation: preview ? 0 : 1.0 + 1.7 * tile.layer,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(6),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: selected
-                      ? _auroraOr(
-                          context,
-                          GameColors.of(context).selected,
-                          Theme.of(context).colorScheme.primary,
-                        )
-                      : blocking
-                      ? _auroraOr(
-                          context,
-                          GameColors.of(context).wrong,
-                          Theme.of(context).colorScheme.error,
-                        )
-                      : const Color(0x22000000),
-                  width: selected || blocking ? 2.5 : 1,
-                ),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (tileArt != null)
-                    Image.asset(
-                      tileArt!,
-                      fit: BoxFit.fill,
-                      excludeFromSemantics: true,
-                    ),
-                  Center(
-                    child: ExcludeSemantics(
-                      child: faceUp
-                          ? SvgPicture.asset(
-                              'assets/mahjong_faces/emoji_u${face.runes.first.toRadixString(16)}.svg',
-                              width: actualWidth * 0.60,
-                              height: actualHeight * 0.60,
-                              excludeFromSemantics: true,
-                            )
-                          : Text(
-                              '?',
-                              style: TextStyle(
-                                fontSize: actualWidth * 0.60,
-                                color: const Color(0xFF1F2937),
-                                height: 1,
-                              ),
-                            ),
-                    ),
-                  ),
-                  IgnorePointer(
-                    child: ColoredBox(
-                      color: const Color(0xFF262A34)
-                          .withValues(alpha: shade * 0.70),
-                    ),
-                  ),
-                  if (numbered)
-                    Positioned(
-                      left: 1,
-                      bottom: 1,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0xff283946),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Text(
-                              '${index + 1}',
-                              style: TextStyle(
-                                fontSize: (actualWidth * .24).clamp(8, 13),
-                                color: Colors.white,
-                                height: 1.15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// «Аврора» — роль `GameColors`, Classic — прежний цвет игры: Classic до ворот Г3/Г4 не меняется
-/// (`flutter/DESIGN_SYSTEM.md`, правило 6). Там, где classic-значение роли совпадает с прежним цветом,
-/// роль стоит напрямую.
-Color _auroraOr(BuildContext context, Color role, Color classic) =>
-    Theme.of(context).extension<UiTemplateTheme>()?.template ==
-        UiTemplate.aurora
-    ? role
-    : classic;

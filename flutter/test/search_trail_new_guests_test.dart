@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/hidden_character/model.dart' as hidden;
 import 'package:psygames_flutter/games/kids_find/model.dart' as kids;
 import 'package:psygames_flutter/games/mahjong/model.dart' as mahjong;
+import 'package:psygames_flutter/games/mahjong/screen.dart' show MahjongBoard;
 import 'package:psygames_flutter/games/monster_traits/model.dart' as monsters;
 import 'package:psygames_flutter/games/object_tracker/circle.dart';
 import 'package:psygames_flutter/games/proofreading/model.dart' as proof;
@@ -252,6 +253,32 @@ void main() {
       }
     }
     await game.expectVictory();
+  });
+
+  testWidgets('🔴 шаг «Маджонга», начатый на прежней раскладке, доигрывается на ней', (t) async {
+    final layouts = mahjong.MahjongLayouts.fromJson(
+      File('assets/levels/mahjong_layouts.json').readAsStringSync(),
+    );
+    const level = 20;
+    final former = layouts.formerLevel(level)!;
+    expect(layouts.forLevel(level)!.layout.id, isNot(former.layout.id));
+    final game = _GuestRun(t, '/games/mahjong', 'mahjong', level: level);
+    await game.mount();
+    final tiles = mahjong.dealSolvable(
+      former.places, 36, rnd: TrailSeededRandom(game.current.taskId).nextDouble,
+    ).tiles;
+    final rows = [
+      for (final x in tiles) {'id': x.id, 'x': x.x, 'y': x.y, 'layer': x.layer, 'symbol': x.symbol},
+    ];
+    await game.checkpoint.save({
+      'level': level, 'tiles': rows, 'pairsTotal': tiles.length ~/ 2, 'matched': 0, 'errors': 0,
+      'score': 0, 'shufflesUsed': 0, 'undosUsed': 0, 'elapsed': 30, 'trailVersion': 1,
+      'trailTiles': rows, 'trailHistory': <Object?>[], 'trailSelected': null,
+    });
+    await game.start('плитка0');
+    final board = t.widget<MahjongBoard>(find.byType(MahjongBoard));
+    expect([for (final x in board.tiles) (x.x, x.y, x.layer, x.symbol)],
+        [for (final x in tiles) (x.x, x.y, x.layer, x.symbol)]);
   });
 
   testWidgets(

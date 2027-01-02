@@ -2400,7 +2400,6 @@
 "mentalRotationDesc":"Finde die gedrehte Kopie einer Form",
 "mentalRotationIntroDesc":"Oben steht die Referenzfigur, unten die Antworten. In der Hauptaufgabe „Drehung“ wählst du dieselbe Figur, nur gedreht: Die übrigen Antworten sind ihr Spiegelbild oder eine andere Figur. Mit steigendem Level kommen neue Aufgaben hinzu: „Projektion“, „Würfelnetz“, „Blickpunkt“, „Gleiche Figur“, „Zusammenbau“, „Gedächtnis“, „Drei Ansichten“, „Schnitt“, „Fehlendes Teil“ und „Querschnitt“; die Frage jeder Aufgabe steht über der Referenz. Trainiert räumliches Denken und mentale Rotation. Vor dem Start kannst du eine Aufgabenart wählen und nur sie üben.",
 "mixedMode":"Gemischt",
-"mjCleared":"Brett geräumt, {errors} Fehler",
 "mjShufflesLeft":"Mischen",
 "mjTileA11y":"Stein {face}",
 "mjTileFreeA11y":"Stein {face}, frei",
