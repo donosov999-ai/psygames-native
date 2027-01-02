@@ -2389,7 +2389,6 @@
 "mentalRotationDesc":"Tìm bản xoay của một hình",
 "mentalRotationIntroDesc":"Mẫu ở phía trên, các phương án ở dưới. Trong nhiệm vụ chính “Xoay”, chọn đúng hình đó nhưng đã xoay: các phương án khác là ảnh gương hoặc hình khác. Khi lên cấp, có thêm nhiệm vụ mới: “Hình chiếu”, “Khai triển lập phương”, “Điểm nhìn”, “Cùng một hình”, “Lắp ráp”, “Trí nhớ”, “Ba góc nhìn”, “Lát cắt”, “Mảnh còn thiếu” và “Mặt cắt”; câu hỏi của từng nhiệm vụ được ghi phía trên mẫu. Rèn tư duy không gian và xoay hình trong đầu. Trước ván bạn có thể chọn một loại nhiệm vụ và chỉ luyện loại đó.",
 "mixedMode":"Hỗn hợp",
-"mjCleared":"Đã dọn sạch bàn, {errors} lỗi",
 "mjShufflesLeft":"Lượt xáo",
 "mjTileA11y":"quân {face}",
 "mjTileFreeA11y":"quân {face}, tự do",

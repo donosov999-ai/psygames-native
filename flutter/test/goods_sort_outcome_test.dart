@@ -207,6 +207,42 @@ void main() {
     expect(tester.widget<GoodsField>(find.byType(GoodsField)).level.level, 2);
   });
 
+  // 🔴 В уровень пишутся те же звёзды, что видит игрок: по ходам, а не всегда
+  // три (b443ac87). Лишние ходы — верхний товар в соседнюю нишу и обратно.
+  for (final (atLeast, stars) in [(0, 3), (12, 2), (16, 1)]) {
+    testWidgets('🔴 «Товары»: ${atLeast == 0 ? 'кратчайшее решение' : '$atLeast+ ходов'} — звёзд $stars', (tester) async {
+      final state = await SharedState.open();
+      await state.set('psygames_goods_sort_level___shared__', '1');
+      await boot(tester, state);
+      final level = tester.widget<GoodsField>(find.byType(GoodsField)).level;
+      expect(level.reference, 9);
+      final start = GoodsPlay.start(level);
+      final cells = jsonEncode(start.board.cells);
+      final shuttle = [
+        for (var from = 0; from < start.board.cells.length; from++)
+          if (start.board.cells[from].isNotEmpty)
+            for (var to = 0; to < start.board.cells.length; to++)
+              if (to != from)
+                if (start.moveTopOf(from, to)?.moveTopOf(to, from) case final back?)
+                  if (jsonEncode(back.board.cells) == cells) (from: from, to: to),
+      ].first;
+      var made = 0;
+      final shortest = solveStrict(start).path.length;
+      while (made + shortest < atLeast) {
+        for (final (from, to) in [(shuttle.from, shuttle.to), (shuttle.to, shuttle.from)]) {
+          final now = tester.widget<GoodsField>(find.byType(GoodsField)).board.cells;
+          await tapMove(tester, 'item-$from-${now[from].length - 1}', to);
+          made++;
+        }
+      }
+      await solveRound(tester);
+      await tester.tap(find.byKey(const Key('goods-confirm-win')));
+      await tester.pumpAndSettle();
+      expect(jsonDecode(state.get('psygames_goods_sort_stars___shared__')!), {'1': stars});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('Undo before submission removes provisional win and writes nothing', (tester) async {
     final state = await SharedState.open();
     await state.set('psygames_goods_sort_level___shared__', '1');

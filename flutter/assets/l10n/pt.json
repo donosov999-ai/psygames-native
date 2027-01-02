@@ -2389,7 +2389,6 @@
 "mentalRotationDesc":"Encontre a cópia rotacionada de uma forma",
 "mentalRotationIntroDesc":"No alto fica a figura de referência; embaixo, as opções. Na tarefa principal, “Rotação”, escolha a mesma figura, só que girada: as outras opções são o reflexo dela ou uma figura diferente. Conforme você sobe de nível, entram tarefas novas: “Projeção”, “Planificação”, “Ponto de vista”, “Mesma figura”, “Montagem”, “Memória”, “Três vistas”, “Corte”, “Peça que falta” e “Seção”; a pergunta de cada uma aparece acima da referência. Treina o raciocínio espacial e a rotação mental. Antes de começar, você pode escolher um tipo de tarefa e praticar só ele.",
 "mixedMode":"Misto",
-"mjCleared":"Tabuleiro limpo, {errors} erros",
 "mjShufflesLeft":"Embaralhadas",
 "mjTileA11y":"peça {face}",
 "mjTileFreeA11y":"peça {face}, livre",

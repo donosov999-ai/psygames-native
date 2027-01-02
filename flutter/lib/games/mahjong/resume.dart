@@ -36,6 +36,7 @@ class MahjongResume {
     this.movesBeforeFirstReveal,
     this.moves = 0,
     this.boardWaitMs = 0,
+    this.hintsUsed = 0,
   });
 
   final int level,
@@ -50,7 +51,7 @@ class MahjongResume {
   final MahjongExtent extent;
   final bool practice;
   final int? firstMoveMs, movesBeforeFirstReveal;
-  final int planRevisions, moves, boardWaitMs;
+  final int planRevisions, moves, boardWaitMs, hintsUsed;
 
   Map<String, Object?> toJson() => {
     'level': level,
@@ -64,6 +65,7 @@ class MahjongResume {
     'score': score,
     'shufflesUsed': shufflesUsed,
     'undosUsed': undosUsed,
+    'hintsUsed': hintsUsed,
     'elapsed': elapsedMs / 1000,
     // Optional fields read only in Flutter: keep the draw bounds after higher
     // layers disappear, and keep a lesson non-counting across a reopen.
@@ -109,7 +111,6 @@ class MahjongResume {
         shuffles < 0 ||
         undos is! int ||
         undos < 0 ||
-        undos > undosPerLevel ||
         seconds is! num ||
         !seconds.isFinite ||
         seconds < 0 ||
@@ -178,6 +179,7 @@ class MahjongResume {
       score: score,
       shufflesUsed: shuffles,
       undosUsed: undos,
+      hintsUsed: optionalInt(json['hintsUsed']) ?? 0,
       elapsedMs: (seconds * 1000).round(),
       extent: extent,
       practice: json['practice'] == true,

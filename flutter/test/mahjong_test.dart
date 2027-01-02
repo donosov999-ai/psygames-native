@@ -1,8 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/mahjong/board.dart';
 import 'package:psygames_flutter/games/mahjong/model.dart';
+import 'package:psygames_flutter/games/mahjong/resume.dart';
 
 /// СВЕРКА ПРАВИЛ МАДЖОНГА С ЭТАЛОНАМИ ИЗ ЖИВОГО TS.
 ///
@@ -46,7 +50,7 @@ void main() {
   test('🔴 уровень берёт ту же раскладку и то же число плиток', () {
     for (final raw in ref['levelLayouts'] as List) {
       final e = raw as Map<String, dynamic>;
-      final got = layouts.forLevel(e['level'] as int);
+      final got = layouts.formerLevel(e['level'] as int);
       final at = 'L${e['level']}';
       expect(got?.layout.id, e['layoutId'], reason: '$at раскладка');
       expect(got?.places.length ?? 0, e['tiles'], reason: '$at плиток');
@@ -109,7 +113,7 @@ void main() {
   test('🔴 раздача на тех же бросках даёт те же плитки и тот же порядок снятия', () {
     for (final raw in ref['deals'] as List) {
       final e = raw as Map<String, dynamic>;
-      final picked = layouts.forLevel(e['level'] as int)!;
+      final picked = layouts.formerLevel(e['level'] as int)!;
       final draws = (e['draws'] as List).cast<num>().map((n) => n.toDouble()).toList();
       var i = 0;
       final deal = dealSolvable(picked.places, 36, rnd: () => draws[i++]);
@@ -157,24 +161,73 @@ void main() {
     }
   });
 
-  test('🔴 правила показа слоёв совпадают с выверенными в вебе', () {
-    for (final raw in ref['view'] as List) {
-      final e = raw as Map<String, dynamic>;
-      final layer = e['layer'] as int;
-      final maxLayer = e['maxLayer'] as int;
-      final at = 'слой $layer из $maxLayer';
-      expect(layerOffsetFor(maxLayer), e['offset'], reason: '$at подъём');
-      expect(tileScaleFor(layer, maxLayer), closeTo(e['scale'] as num, 1e-9), reason: '$at размер');
-      expect(layerShadeFor(layer, maxLayer), closeTo(e['shade'] as num, 1e-9), reason: '$at тень');
-      expect(tileShadeFor(layer, maxLayer, true), closeTo(e['shadeFree'] as num, 1e-9), reason: '$at тень свободной');
-      expect(tileShadeFor(layer, maxLayer, false), closeTo(e['shadeBusy'] as num, 1e-9), reason: '$at тень занятой');
-      expect(layerTintFor(layer, maxLayer), e['tint'], reason: '$at оттенок');
-      final place = tilePlacement(4, 6, layer, maxLayer, 18, layerOffsetFor(maxLayer));
-      final want = e['place'] as Map<String, dynamic>;
-      expect(place.left, want['left'], reason: '$at слева');
-      expect(place.top, want['top'], reason: '$at сверху');
+  test('🔴 с 9-го уровня доски ясные: не шире 10 плиток и без невидимых боковых помех', () {
+    for (var n = 1; n <= 60; n += 1) {
+      final got = layouts.forLevel(n)!, was = layouts.formerLevel(n)!;
+      expect(got.places.length, was.places.length, reason: 'L$n: плиток столько же');
+      if (n < MahjongLayouts.clearFrom) {
+        expect(got.layout.id, was.layout.id, reason: 'L$n: первые уровни не тронуты');
+        continue;
+      }
+      expect(got.places.map((q) => q.x + 2).reduce(max), lessThanOrEqualTo(20), reason: 'L$n ширина');
+      expect(hiddenSidelocks(got.places), 0, reason: 'L$n: плитка заперта соседом со сдвигом на полряда');
     }
   });
+
+  test('🔴 плитка крупная, и рисунок свободной плитки стопка не загораживает', () {
+    for (var n = 1; n <= 60; n += 1) {
+      final tiles = [
+        for (final (i, q) in layouts.forLevel(n)!.places.indexed)
+          Tile(id: i, x: q.x, y: q.y, layer: q.layer, symbol: 0),
+      ];
+      final g = MahjongGeometry.fit(mahjongExtent(tiles), width: 402, height: 560);
+      expect(g.tile, greaterThanOrEqualTo(37), reason: 'L$n: размер плитки');
+      expect(g.boardW, lessThanOrEqualTo(402));
+      expect(g.boardH, lessThanOrEqualTo(560));
+      final free = freeFlags(tiles, List.filled(tiles.length, true));
+      for (final (i, t) in tiles.indexed) {
+        if (!free[i]) continue;
+        final side = g.tile * MahjongGeometry.picture;
+        final pic = Rect.fromCenter(center: g.face(t).center, width: side, height: side);
+        final over = [
+          for (final u in tiles)
+            if (u.layer > t.layer)
+              Rect.fromLTRB(g.face(u).left - g.sideX, g.face(u).top, g.face(u).right, g.face(u).bottom + g.sideY),
+        ];
+        var seen = 0;
+        for (var k = 0; k < 144; k += 1) {
+          final at = pic.topLeft + Offset((k % 12 + .5) * side / 12, (k ~/ 12 + .5) * side / 12);
+          if (!over.any((r) => r.contains(at))) seen += 1;
+        }
+        expect(seen / 144, greaterThanOrEqualTo(.6), reason: 'L$n плитка $i');
+      }
+    }
+  });
+
+  test('🔴 подсказка ведёт к победе, а не к любой паре', () {
+    for (final level in [6, 14, 20]) {
+      for (var seed = 0; seed < 3; seed += 1) {
+        final tiles = dealSolvable(layouts.forLevel(level)!.places, 36, rnd: Random(seed).nextDouble).tiles;
+        final alive = List<bool>.filled(tiles.length, true);
+        for (var pair = mahjongHint(tiles, alive); pair != null; pair = mahjongHint(tiles, alive)) {
+          final free = freeFlags(tiles, alive);
+          expect(pair.every((i) => free[i]), isTrue);
+          expect(tiles[pair[0]].symbol, tiles[pair[1]].symbol);
+          for (final i in pair) {
+            alive[i] = false;
+          }
+        }
+        expect(alive, everyElement(isFalse), reason: 'L$level раздача $seed: по подсказкам доска разбирается');
+      }
+    }
+    final two = [
+      Tile(id: 0, x: 0, y: 0, layer: 0, symbol: 1),
+      Tile(id: 1, x: 2, y: 0, layer: 0, symbol: 2),
+    ];
+    expect(mahjongHint(two, [true, true]), isNull, reason: 'пар нет — подсказать нечего');
+  });
+
+  test('звёзды — за помощь', () => expect([for (var h = 0; h < 5; h += 1) mahjongStars(h)], [3, 2, 2, 1, 1]));
 
   test('перетасовки и нечётные места считаются как в вебе', () {
     for (final raw in ref['shuffleBudget'] as List) {

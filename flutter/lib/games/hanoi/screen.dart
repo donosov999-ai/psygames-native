@@ -245,7 +245,9 @@ class _HanoiScreenState extends State<HanoiScreen> {
     _cancelNext();
     final generation = _generation;
     try {
-      final counted = await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win(
+        stars: hanoiStars(_moves, _minimum),
+      ));
       if (!mounted || generation != _generation || !_won) return;
       final mayContinue = await LevelResult.presentSavedBoardWin(
         context, _ladder, counted: counted, score: _moveScore,

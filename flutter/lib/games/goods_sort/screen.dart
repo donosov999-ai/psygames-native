@@ -650,7 +650,13 @@ class _GoodsSortScreenState extends State<GoodsSortScreen>
     final mode = GamePreset.isPreset ? null : _setKey;
     final difficulty = GamePreset.isPreset ? null : '${level.level}';
     return _resultFuture = passed
-        ? _ladder.win(score: _score, mode: mode, difficulty: difficulty, details: details)
+        ? _ladder.win(
+            score: _score,
+            stars: starsForMoves(_moves, level.reference),
+            mode: mode,
+            difficulty: difficulty,
+            details: details,
+          )
         : _ladder.fail(score: _score, mode: mode, difficulty: difficulty, details: details).then((_) => false);
   }
 

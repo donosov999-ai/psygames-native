@@ -313,7 +313,37 @@ class MahjongLayouts {
   /// КАКАЯ РАСКЛАДКА У УРОВНЯ. Детерминированно: уровень 7 сегодня и через месяц
   /// выглядит одинаково, иначе поднятая из хранилища партия оживала бы другой доской.
   /// Шаг 29 (простое) по списку годных — соседние уровни почти никогда не совпадают.
+  ///
+  /// С [clearFrom]-го уровня — только ЯСНЫЕ доски (решение Дениса 02.01.2027): не шире
+  /// [clearHalfX] полуклеток и без плиток, запертых соседом со сдвигом на полряда, —
+  /// такую помеху глазом не видно. До него раскладки прежние.
   LevelLayout? forLevel(int level) {
+    final n = level < 1 ? 1 : level;
+    return _clear[n] ??= (n < clearFrom ? null : _clearLevel(n)) ?? formerLevel(n);
+  }
+
+  static const int clearFrom = 9;
+  static const int clearHalfX = 20;
+  final Map<int, LevelLayout?> _clear = {};
+
+  LevelLayout? _clearLevel(int n) {
+    final p = mahjongLevel(n);
+    final need = p.pairs * 2;
+    final fit = all.where((l) => _eligible(l, p.layers, need)).toList();
+    for (var k = 0; k < fit.length; k += 1) {
+      final layout = fit[(n * 29 + k) % fit.length];
+      final kept = reduceLayout(layout.places, p.layers, need);
+      if (kept == null) continue;
+      final places = normalize(kept);
+      if (places.every((q) => q.x + 2 <= clearHalfX) && hiddenSidelocks(places) == 0) {
+        return LevelLayout(layout: layout, places: places);
+      }
+    }
+    return null;
+  }
+
+  /// Раскладка уровня до 02.01.2027: уровни до [clearFrom] и шаги тропы, начатые на ней.
+  LevelLayout? formerLevel(int level) {
     final n = level < 1 ? 1 : level;
     if (_perLevel.containsKey(n)) return _perLevel[n];
 
@@ -344,6 +374,28 @@ class MahjongLayouts {
     _perLevel[n] = answer;
     return answer;
   }
+}
+
+/// Сколько открытых сверху плиток заперто боком, которого не видно: сосед слева или справа
+/// есть только со сдвигом на полряда.
+int hiddenSidelocks(List<Place> places) {
+  var n = 0;
+  for (final a in places) {
+    var covered = false;
+    var left = 0, right = 0; // 0 — пусто, 1 — только со сдвигом, 2 — вровень
+    for (final b in places) {
+      if (b.layer > a.layer && overlaps(a.x, a.y, b.x, b.y)) {
+        covered = true;
+        break;
+      }
+      if (b.layer != a.layer || (b.y - a.y).abs() >= 2) continue;
+      final side = b.y == a.y ? 2 : 1;
+      if (b.x == a.x - 2) left = max(left, side);
+      if (b.x == a.x + 2) right = max(right, side);
+    }
+    if (!covered && left > 0 && right > 0 && (left == 1 || right == 1)) n += 1;
+  }
+  return n;
 }
 
 /// Прижать доску к нулю: пустые строки сверху и колонки слева отбирают у плиток пиксели.
@@ -440,53 +492,53 @@ List<Place>? reduceLayout(List<Place> places, int maxLayers, int need) {
   return [for (var i = 0; i < n; i += 1) if (alive[i]) keep[i]];
 }
 
-// ── ПОКАЗ СЛОЁВ ────────────────────────────────────────────────────────────
-//
-// 🔴 Формулы перенесены, а не подобраны на глаз. Доступность считается по СЕТКЕ,
-// а рисуется плитка со сдвигом, который о сетке не знает и накапливается по слоям:
-// стоит сдвигу набежать больше полуклетки — картинка начинает врать. Замер веба по
-// всем 40 уровням: прежняя формула давала 4283 плитки «выглядит накрытой, но
-// свободна» и 369 «накрыта, но не видно»; эта — 0 и 0.
+// ── ПОМОЩЬ ──────────────────────────────────────────────────────────────────
 
-/// На сколько пикселей поднимать каждый слой.
-int layerOffsetFor(int maxLayer) => max(1, 6 ~/ max(1, maxLayer));
+/// Сколько разборов пробует подсказка. Замер 02.01.2027 на досках 9–40 уровней: выигрышный
+/// порядок нашёлся у 104 раздач из 108 за 60 попыток, попытка — до 5 мс на Маке.
+const int mahjongHintRuns = 40;
 
-/// Чем выше слой, тем плитка мельче — но не мельче 0,7 от базовой.
-double tileScaleFor(int layer, int maxLayer) {
-  if (maxLayer <= 0) return 1;
-  final step = min(0.07, 0.1 / maxLayer);
-  return max(0.7, 1 - layer * step);
+/// Пара для подсказки: первый ход порядка, который РАЗБИРАЕТ доску до конца. Не нашёлся —
+/// верхняя свободная пара (верхние держат нижние). `null` — ходов нет.
+List<int>? mahjongHint(List<Tile> tiles, List<bool> alive, {int seed = 1}) {
+  final random = Random(seed);
+  List<List<int>> groups(List<bool> now) {
+    final free = freeFlags(tiles, now);
+    final by = <int, List<int>>{};
+    for (var i = 0; i < tiles.length; i += 1) {
+      if (free[i]) (by[tiles[i].symbol] ??= []).add(i);
+    }
+    return [
+      for (final g in by.values)
+        if (g.length > 1) g,
+    ];
+  }
+
+  final first = groups(alive);
+  if (first.isEmpty) return null;
+  for (var run = 0; run < mahjongHintRuns; run += 1) {
+    final now = List<bool>.of(alive);
+    List<int>? opening;
+    for (var options = first; options.isNotEmpty; options = groups(now)) {
+      final pick = List<int>.of(options[random.nextInt(options.length)])..shuffle(random);
+      opening ??= pick.sublist(0, 2);
+      now[pick[0]] = false;
+      now[pick[1]] = false;
+    }
+    if (!now.contains(true)) return opening;
+  }
+  int height(List<int> g) => tiles[g[0]].layer + tiles[g[1]].layer;
+  for (final g in first) {
+    g.sort((a, b) => tiles[b].layer.compareTo(tiles[a].layer));
+  }
+  first.sort((a, b) => height(b).compareTo(height(a)));
+  return first.first.sublist(0, 2);
 }
 
-/// Затемнение слоя: нижние этажи глубже в тени.
-double layerShadeFor(int layer, int maxLayer) {
-  if (maxLayer <= 0) return 0;
-  final fromTop = maxLayer - layer;
-  return (fromTop / maxLayer) * 0.36;
-}
+/// Звёзды — за помощь (подсказки и перетасовки), а не за перевыбор плитки.
+int mahjongStars(int help) => help <= 0 ? 3 : help <= 2 ? 2 : 1;
 
-/// Занятая плитка темнее свободной. Потолок 0,92 — за ним кость перестаёт
-/// просвечивать вовсе и плитка становится чёрным прямоугольником.
-const double busyShade = 0.3;
-
-double tileShadeFor(int layer, int maxLayer, bool free) =>
-    min(0.92, layerShadeFor(layer, maxLayer) + (free ? 0 : busyShade));
-
-/// Оттенок слоя: чем выше, тем светлее.
-String layerTintFor(int layer, int maxLayer) {
-  if (maxLayer <= 0) return '#f8fafc';
-  const tones = ['#ffffff', '#eef2f7', '#dde5ef', '#ccd7e6', '#bccadd'];
-  final fromTop = maxLayer - layer;
-  return tones[min(fromTop, tones.length - 1)];
-}
-
-/// Где рисовать плитку. Подъём считается ОТ САМОГО ВЕРХНЕГО слоя вниз, поэтому
-/// отрицательных координат не бывает по построению: раньше верхняя плитка верхней
-/// строки уезжала за край контейнера и обрезалась.
-({int left, int top}) tilePlacement(int x, int y, int layer, int maxLayer, int half, int layerOffset) =>
-    (left: x * half + layer * layerOffset, top: y * half + (maxLayer - layer) * layerOffset);
-
-/// Отмен на уровень — бюджет, как в вебе.
+/// Отмен в 3D-забеге. В самой игре отмена без ограничения (Денис 02.01.2027).
 const int undosPerLevel = 3;
 
 // ── РАЗДАЧА, РЕШАЕМАЯ ПО ПОСТРОЕНИЮ ────────────────────────────────────────
