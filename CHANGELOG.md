@@ -16,6 +16,12 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.29] — 2027-01-02
+
+- Level map themes from the shop now work. Put one on and its picture appears behind the level map. All 12 are there.
+- Sound packs now change the sounds of answers, wins and runs. Each pack has its own vibration.
+- You can listen to a sound pack in the shop before you buy it. Tap the button next to its name.
+
 ## [2.75.28] — 2027-01-02
 
 - Quick Count and Object Tracker have two modes: in a grid and scattered. Each mode has its own levels and stars.
