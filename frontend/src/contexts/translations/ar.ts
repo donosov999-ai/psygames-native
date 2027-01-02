@@ -3526,7 +3526,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "أنيق",
   "cosName_profile_item": "نمط الملف",
   "cosDesc_digits_generic": "أرقام مرسومة للسودوكو — اخترها من إعدادات الجولة",
-  "cosDesc_theme_generic": "خلفية خريطة المستويات بنمط ملف آخر",
+  "cosDesc_theme_generic": "خلفية خريطة المستويات بنمط الملف",
   "cosDesc_background_generic": "خلفية الشاشة الرئيسية بنمط ملف آخر",
   "cosDesc_badge_generic": "شارة ملف آخر على شريحتك الرئيسية",
   "digitsLockedShop": "طقم الأرقام هذا يُباع في المتجر",

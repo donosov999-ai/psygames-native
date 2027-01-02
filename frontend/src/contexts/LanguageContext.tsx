@@ -6148,7 +6148,7 @@ const translations: Translations = {
   cosName_digits_elegant: { ru: 'Элегант', en: 'Elegant' },
   cosName_profile_item: { ru: 'Стиль профиля', en: 'Profile style' },
   cosDesc_digits_generic: { ru: 'Рисованные цифры для судоку — выбор в настройках партии', en: 'Hand-drawn sudoku digits — pick them in match settings' },
-  cosDesc_theme_generic: { ru: 'Подложка карты уровней в стиле другого профиля', en: 'Level map backdrop in another profile’s style' },
+  cosDesc_theme_generic: { ru: 'Подложка карты уровней в стиле профиля', en: 'Level map backdrop in the profile’s style' },
   cosDesc_background_generic: { ru: 'Фон главного экрана в стиле другого профиля', en: 'Home screen background in another profile’s style' },
   cosDesc_badge_generic: { ru: 'Значок другого профиля в твоём чипе на главной', en: 'Another profile’s badge on your home chip' },
   digitsLockedShop: { ru: 'Этот набор цифр продаётся в магазине', en: 'This digit set is sold in the shop' },

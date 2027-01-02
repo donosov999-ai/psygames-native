@@ -798,7 +798,7 @@ const t: Record<string, string> = {
   "cosDesc_sound_deep": "เสียงต่ำนุ่ม — สงบและมั่นคง",
   "cosDesc_sound_retro": "ซินธ์คลื่นสี่เหลี่ยม 8 บิต — เครื่องเกมยุคเก่า",
   "cosDesc_sound_soft": "เสียงสามเหลี่ยมอุ่น — นุ่มกว่า",
-  "cosDesc_theme_generic": "พื้นหลังแผนที่ระดับในสไตล์ของโปรไฟล์อื่น",
+  "cosDesc_theme_generic": "พื้นหลังแผนที่ระดับในสไตล์ของโปรไฟล์",
   "cosDesc_title_cyberbrain": "ฉายาตกแต่งตามชื่ออันดับโปรไฟล์ที่ 10",
   "cosDesc_title_generic": "ฉายาที่แสดงใต้ชื่อโปรไฟล์",
   "cosName_accent_copper": "ทองแดง",

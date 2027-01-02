@@ -3525,7 +3525,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "Élégant",
   "cosName_profile_item": "Style de profil",
   "cosDesc_digits_generic": "Chiffres dessinés pour le sudoku — choix dans les réglages de partie",
-  "cosDesc_theme_generic": "Fond de la carte des niveaux au style d’un autre profil",
+  "cosDesc_theme_generic": "Fond de la carte des niveaux au style du profil",
   "cosDesc_background_generic": "Fond de l’écran d’accueil au style d’un autre profil",
   "cosDesc_badge_generic": "Badge d’un autre profil sur ta puce d’accueil",
   "digitsLockedShop": "Ce set de chiffres est vendu en boutique",

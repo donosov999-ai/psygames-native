@@ -306,7 +306,7 @@ class _ShopScreenState extends State<ShopScreen> {
             return ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: box(
-                child: Image.network(url(_s(s['uri'])), width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+                child: Image(image: _picture(_s(s['uri']), url), width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
               ),
             );
           case 'coat':
@@ -661,6 +661,11 @@ class _ShopScreenState extends State<ShopScreen> {
     },
   );
 }
+
+/// Темы карты лежат в приложении: их миниатюра не ждёт сеть.
+ImageProvider _picture(String uri, String Function(String) url) => uri.contains('/level-map-themes/')
+    ? AssetImage('assets/map-themes/${uri.split('/').last}')
+    : NetworkImage(url(uri)) as ImageProvider;
 
 Map<String, Object?> _map(Object? v) => v is Map ? Map<String, Object?>.from(v) : const {};
 List<Map<String, Object?>> _list(Object? v) => v is List ? [for (final x in v) _map(x)] : const [];

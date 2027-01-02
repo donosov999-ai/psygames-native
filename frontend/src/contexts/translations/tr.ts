@@ -2555,7 +2555,7 @@ const t: Record<string, string> = {
   "cosDesc_sound_deep": "Alçak kadifemsi ton: sakin ve sağlam",
   "cosDesc_sound_retro": "8 bit kare sentez: retro konsol",
   "cosDesc_sound_soft": "Sıcak üçgen ton: daha yumuşak",
-  "cosDesc_theme_generic": "Başka profilin tarzında seviye haritası arka planı",
+  "cosDesc_theme_generic": "Profilin tarzında seviye haritası arka planı",
   "cosDesc_title_cyberbrain": "Adını 10. profil rütbesinden alan süs unvanı",
   "cosDesc_title_generic": "Profil adının altında görünen unvan",
   "cosName_accent_copper": "Bakır",

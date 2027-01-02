@@ -3533,7 +3533,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "एलिगेंट",
   "cosName_profile_item": "प्रोफ़ाइल शैली",
   "cosDesc_digits_generic": "सुडोकू के लिए बनाए गए अंक — मैच सेटिंग में चुनें",
-  "cosDesc_theme_generic": "किसी और प्रोफ़ाइल की शैली में स्तर-मानचित्र की पृष्ठभूमि",
+  "cosDesc_theme_generic": "प्रोफ़ाइल की शैली में स्तर-मानचित्र की पृष्ठभूमि",
   "cosDesc_background_generic": "किसी और प्रोफ़ाइल की शैली में होम स्क्रीन की पृष्ठभूमि",
   "cosDesc_badge_generic": "आपकी होम चिप पर किसी और प्रोफ़ाइल का बैज",
   "digitsLockedShop": "यह अंक सेट दुकान में बिकता है",

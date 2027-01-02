@@ -3530,7 +3530,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "典雅",
   "cosName_profile_item": "档案风格",
   "cosDesc_digits_generic": "手绘数独数字——在对局设置中选择",
-  "cosDesc_theme_generic": "其他档案风格的关卡地图底图",
+  "cosDesc_theme_generic": "档案风格的关卡地图底图",
   "cosDesc_background_generic": "其他档案风格的主页背景",
   "cosDesc_badge_generic": "在你的主页芯片上显示其他档案的徽章",
   "digitsLockedShop": "该数字套装在商店有售",

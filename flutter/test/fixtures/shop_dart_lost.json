@@ -14,7 +14,7 @@
   "language": "ar",
   "psygames_abilities_v1": "{\"kids\":{\"streak_shield\":2}}",
   "psygames_active_profile": "kids",
-  "psygames_hub_visible": "{\"profile\":\"kids\",\"hubs\":{\"/games/span\":[\"/games/picture-pairs\",\"/games/targets\",\"/games/memory-matrix\",\"/games/digit-span\",\"/games/listening-span\",\"/games/reading-span\",\"/games/n-back\",\"/games/ospan\",\"/games/mnemonics\"],\"/games/sudoku-hub\":[\"/games/cats\",\"/games/sudoku?mode=junior\",\"/games/sudoku\",\"/games/sudoku-samurai\",\"/games/sudoku-fractal\",\"/games/sudoku?mode=towers\",\"/games/sudoku?mode=unequal\",\"/games/sudoku?mode=killer\",\"/games/sudoku?mode=free\",\"/games/puzzles?mode=Solo\",\"/games/puzzles?mode=Towers\",\"/games/puzzles?mode=Unequal\",\"/games/puzzles?mode=Keen\",\"/games/puzzles?mode=Singles\",\"/games/puzzles?mode=Filling\",\"/games/puzzles?mode=Undead\",\"/games/puzzles?mode=Unruly\",\"/games/puzzles?mode=Tents\",\"/games/puzzles?mode=Rectangles\",\"/games/puzzles?mode=Palisade\",\"/games/puzzles?mode=Mosaic\",\"/games/puzzles?mode=Pattern\",\"/games/puzzles?mode=Range\",\"/games/puzzles?mode=Light%20Up\",\"/games/puzzles?mode=Magnets\",\"/games/counting-circles\",\"/games/honeycomb-differences\",\"/games/abc-second\",\"/games/nurikabe\"],\"/games/attention-conflict\":[\"/games/stroop\",\"/games/flanker\",\"/games/cpt\",\"/games/wcst\",\"/games/inhibition\",\"/games/posner\",\"/games/prl\",\"/games/roll-and-bank\"],\"/games/relaxation-hub\":[\"/games/breathing\",\"/games/pause\",\"/games/eye-gym\",\"/warmup-night\"],\"/games/counting-hub\":[\"/games/number-run\",\"/games/math-sprint\",\"/games/counter\",\"/games/math-slider\",\"/games/pattern\",\"/games/puzzles?mode=Mines\",\"/games/puzzles?mode=Guess\",\"/games/broken-calculator\",\"/games/mobile-balance\",\"/games/matchstick-math\",\"/games/number-triplets\"],\"/games/words-hub\":[\"/games/anagrams\",\"/games/vocab-srs\",\"/games/lexical-decision\",\"/games/story-recall\",\"/games/semantic-sort\",\"/games/cloze\",\"/games/phonemic-fluency\"],\"/games/hearing-hub\":[\"/games/phoneme-pairs\",\"/games/chinese-tones\",\"/games/pseudoword-echo\",\"/games/dictation\",\"/games/rhythm-pitch\"],\"/games/search-hub\":[\"/games/find-differences\",\"/games/object-tracker\",\"/games/visual-search\",\"/games/mahjong\",\"/games/schulte\",\"/games/sdmt\",\"/games/set-game\",\"/games/monster-traits\",\"/games/monster-traits?mode=missing\",\"/games/kids-find\",\"/games/submarines\",\"/games/puzzles?mode=Dominosa\",\"/games/puzzles?mode=Map\",\"/games/proofreading\",\"/games/hidden-character\",\"/games/logical-fleet\",\"/games/search-runner\"],\"/games/mnemonics-hub\":[\"/games/memory-palace\",\"/games/faces-names\",\"/games/word-pairs\",\"/games/rmet\"],\"/games/languages-hub\":[\"/games/words-hub\",\"/games/hearing-hub\"],\"/games/chess-hub\":[\"/games/scholars-mate\",\"/games/chess-blind\",\"/games/find-move\",\"/games/solitaire-chess\",\"/games/knights-queens\",\"/games/puzzles?mode=Pegs\",\"/games/puzzles?mode=Signpost\",\"/games/puzzles?mode=Inertia\"],\"/games/sorting-hub\":[\"/games/cake-sort\",\"/games/hanoi\",\"/games/goods-sort\",\"/games/water-sort\",\"/games/ball-sort\",\"/games/nut-sort\",\"/games/pizza-sort\",\"/games/cake-place\",\"/games/tower-london\",\"/games/block-puzzles\",\"/games/card-solitaire\",\"/games/animal-queue\",\"/games/kids-sort\",\"/games/puzzles?mode=Flood\",\"/games/puzzles?mode=Same%20Game\",\"/games/card-layout\",\"/games/pentomino\",\"/games/falling-blocks\",\"/games/number-chains\",\"/games/number-slide\"],\"/games/spatial-hub\":[\"/games/dots-connect\",\"/games/one-line\",\"/games/trail-making\",\"/games/mental-rotation\",\"/games/spatial-lab?mode=twiddle\",\"/games/spatial-lab?mode=net\",\"/games/puzzles?mode=Slide\",\"/games/puzzles?mode=Sokoban\",\"/games/traffic-jam\",\"/games/navigator\",\"/games/puzzles?mode=Net\",\"/games/puzzles?mode=Netslide\",\"/games/puzzles?mode=Twiddle\",\"/games/puzzles?mode=Cube\",\"/games/puzzles?mode=Flip\",\"/games/puzzles?mode=Sixteen\",\"/games/puzzles?mode=Fifteen\",\"/games/puzzles?mode=Untangle\",\"/games/puzzles?mode=Loopy\",\"/games/puzzles?mode=Pearl\",\"/games/puzzles?mode=Bridges\",\"/games/puzzles?mode=Train%20Tracks\",\"/games/puzzles?mode=Galaxies\",\"/games/puzzles?mode=Slant\",\"/games/puzzles?mode=Black%20Box\",\"/games/program-robot\",\"/games/rolling-maze\",\"/games/arrow-clearance\"]},\"suites\":{\"suite_stroop\":[\"/games/stroop\",\"/games/stroop-emotional\"],\"suite_arrows\":[\"/games/flanker\",\"/games/simon\",\"/games/choice-rt\",\"/games/ant\"],\"suite_positions\":[\"/games/memory-matrix\",\"/games/corsi\",\"/games/spatial-span\"],\"suite_stream\":[\"/games/cpt\",\"/games/switching-task\"],\"suite_inhibition\":[\"/games/inhibition\",\"/games/go-no-go\",\"/games/stop-signal\"],\"suite_decisions\":[\"/games/prl\",\"/games/iowa\",\"/games/bart\"],\"suite_sum\":[\"/games/counter\",\"/games/number-bonds\"]},\"catalog\":[\"span_group\",\"sudoku_group\",\"attention_conflict\",\"relaxation_group\",\"counting_group\",\"search_group\",\"mnemonics_group\",\"languages_group\",\"chess_group\",\"sorting_group\",\"spatial_group\"]}",
+  "psygames_hub_visible": "{\"profile\":\"kids\",\"hubs\":{\"/games/span\":[\"/games/picture-pairs\",\"/games/targets\",\"/games/memory-matrix\",\"/games/object-tracker\",\"/games/digit-span\",\"/games/listening-span\",\"/games/reading-span\",\"/games/n-back\",\"/games/ospan\",\"/games/mnemonics\",\"/games/quick-count\"],\"/games/sudoku-hub\":[\"/games/cats\",\"/games/sudoku?mode=junior\",\"/games/sudoku\",\"/games/sudoku-samurai\",\"/games/sudoku-fractal\",\"/games/sudoku?mode=towers\",\"/games/sudoku?mode=unequal\",\"/games/sudoku?mode=killer\",\"/games/sudoku?mode=free\",\"/games/puzzles?mode=Solo\",\"/games/puzzles?mode=Towers\",\"/games/puzzles?mode=Unequal\",\"/games/puzzles?mode=Keen\",\"/games/puzzles?mode=Singles\",\"/games/puzzles?mode=Filling\",\"/games/puzzles?mode=Undead\",\"/games/puzzles?mode=Unruly\",\"/games/puzzles?mode=Tents\",\"/games/puzzles?mode=Rectangles\",\"/games/puzzles?mode=Palisade\",\"/games/puzzles?mode=Mosaic\",\"/games/puzzles?mode=Pattern\",\"/games/puzzles?mode=Range\",\"/games/puzzles?mode=Light%20Up\",\"/games/puzzles?mode=Magnets\",\"/games/counting-circles\",\"/games/honeycomb-differences\",\"/games/abc-second\",\"/games/nurikabe\",\"/games/sudoku-linked\",\"/games/sudoku-hex-flower\",\"/games/sudoku-parity-polyomino\"],\"/games/attention-conflict\":[\"/games/stroop\",\"/games/flanker\",\"/games/cpt\",\"/games/wcst\",\"/games/inhibition\",\"/games/posner\",\"/games/prl\",\"/games/roll-and-bank\"],\"/games/relaxation-hub\":[\"/games/breathing\",\"/games/pause\",\"/games/eye-gym\",\"/warmup-night\"],\"/games/counting-hub\":[\"/games/number-run\",\"/games/math-sprint\",\"/games/counter\",\"/games/math-slider\",\"/games/pattern\",\"/games/puzzles?mode=Mines\",\"/games/puzzles?mode=Guess\",\"/games/broken-calculator\",\"/games/mobile-balance\",\"/games/matchstick-math\",\"/games/number-triplets\"],\"/games/words-hub\":[\"/games/anagrams\",\"/games/vocab-srs\",\"/games/lexical-decision\",\"/games/story-recall\",\"/games/semantic-sort\",\"/games/cloze\",\"/games/phonemic-fluency\"],\"/games/hearing-hub\":[\"/games/phoneme-pairs\",\"/games/chinese-tones\",\"/games/pseudoword-echo\",\"/games/dictation\",\"/games/rhythm-pitch\"],\"/games/search-hub\":[\"/games/find-differences\",\"/games/visual-search\",\"/games/mahjong\",\"/games/schulte\",\"/games/sdmt\",\"/games/set-game\",\"/games/monster-traits\",\"/games/monster-traits?mode=missing\",\"/games/kids-find\",\"/games/submarines\",\"/games/puzzles?mode=Dominosa\",\"/games/puzzles?mode=Map\",\"/games/proofreading\",\"/games/hidden-character\",\"/games/logical-fleet\",\"/games/search-runner\"],\"/games/mnemonics-hub\":[\"/games/memory-palace\",\"/games/faces-names\",\"/games/word-pairs\",\"/games/rmet\"],\"/games/languages-hub\":[\"/games/words-hub\",\"/games/hearing-hub\"],\"/games/chess-hub\":[\"/games/scholars-mate\",\"/games/chess-blind\",\"/games/find-move\",\"/games/solitaire-chess\",\"/games/knights-queens\",\"/games/puzzles?mode=Pegs\",\"/games/puzzles?mode=Signpost\",\"/games/puzzles?mode=Inertia\"],\"/games/sorting-hub\":[\"/games/cake-sort\",\"/games/hanoi\",\"/games/goods-sort\",\"/games/water-sort\",\"/games/ball-sort\",\"/games/nut-sort\",\"/games/pizza-sort\",\"/games/cake-place\",\"/games/tower-london\",\"/games/block-puzzles\",\"/games/card-solitaire\",\"/games/animal-queue\",\"/games/kids-sort\",\"/games/puzzles?mode=Flood\",\"/games/puzzles?mode=Same%20Game\",\"/games/card-layout\",\"/games/pentomino\",\"/games/falling-blocks\",\"/games/number-chains\",\"/games/number-slide\"],\"/games/spatial-hub\":[\"/games/dots-connect\",\"/games/one-line\",\"/games/trail-making\",\"/games/mental-rotation\",\"/games/spatial-lab?mode=twiddle\",\"/games/spatial-lab?mode=net\",\"/games/puzzles?mode=Slide\",\"/games/puzzles?mode=Sokoban\",\"/games/traffic-jam\",\"/games/navigator\",\"/games/puzzles?mode=Net\",\"/games/puzzles?mode=Netslide\",\"/games/puzzles?mode=Twiddle\",\"/games/puzzles?mode=Cube\",\"/games/puzzles?mode=Flip\",\"/games/puzzles?mode=Sixteen\",\"/games/puzzles?mode=Fifteen\",\"/games/puzzles?mode=Untangle\",\"/games/puzzles?mode=Loopy\",\"/games/puzzles?mode=Pearl\",\"/games/puzzles?mode=Bridges\",\"/games/puzzles?mode=Train%20Tracks\",\"/games/puzzles?mode=Galaxies\",\"/games/puzzles?mode=Slant\",\"/games/puzzles?mode=Black%20Box\",\"/games/program-robot\",\"/games/rolling-maze\",\"/games/arrow-clearance\"]},\"suites\":{\"suite_stroop\":[\"/games/stroop\",\"/games/stroop-emotional\"],\"suite_arrows\":[\"/games/flanker\",\"/games/simon\",\"/games/choice-rt\",\"/games/ant\"],\"suite_positions\":[\"/games/memory-matrix\",\"/games/corsi\",\"/games/spatial-span\"],\"suite_stream\":[\"/games/cpt\",\"/games/switching-task\"],\"suite_inhibition\":[\"/games/inhibition\",\"/games/go-no-go\",\"/games/stop-signal\"],\"suite_decisions\":[\"/games/prl\",\"/games/iowa\",\"/games/bart\"],\"suite_sum\":[\"/games/counter\",\"/games/number-bonds\"]},\"catalog\":[\"span_group\",\"sudoku_group\",\"attention_conflict\",\"relaxation_group\",\"counting_group\",\"search_group\",\"mnemonics_group\",\"languages_group\",\"chess_group\",\"sorting_group\",\"spatial_group\"]}",
   "psygames_tokens_v1": "{\"kids\":350}",
   "psygames_wager_v1": "{\"women\":{\"stake\":300,\"start\":\"2026-10-20\",\"lastSeen\":\"2026-10-20\",\"daysDone\":1}}"
  },
@@ -1344,7 +1344,7 @@
      {
       "id": "theme_odv999",
       "name": "ODV999",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1361,7 +1361,7 @@
      {
       "id": "theme_chess",
       "name": "Шахматист",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1378,7 +1378,7 @@
      {
       "id": "theme_vasilyeva",
       "name": "Скорочтение",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1395,7 +1395,7 @@
      {
       "id": "theme_nzt48",
       "name": "NZT-48",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1412,7 +1412,7 @@
      {
       "id": "theme_free",
       "name": "Стандарт",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1429,7 +1429,7 @@
      {
       "id": "theme_drivers",
       "name": "Реакция",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1446,7 +1446,7 @@
      {
       "id": "theme_seniors",
       "name": "50+ Активный ум",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1463,7 +1463,7 @@
      {
       "id": "theme_execs",
       "name": "Предприниматели",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1480,7 +1480,7 @@
      {
       "id": "theme_students",
       "name": "Студенты",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1497,7 +1497,7 @@
      {
       "id": "theme_women",
       "name": "Микро-релакс",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,
@@ -1514,7 +1514,7 @@
      {
       "id": "theme_polyglot",
       "name": "Языки / Полиглот",
-      "desc": "خلفية خريطة المستويات بنمط ملف آخر",
+      "desc": "خلفية خريطة المستويات بنمط الملف",
       "price": "2400 ⭐",
       "owned": false,
       "on": false,

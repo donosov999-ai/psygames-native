@@ -41,6 +41,12 @@ void main() {
       final wager = await peekShopWager(state, pid, now: (f['now']! as num).toInt(), wall: wallOf((f['tzOffsetMinutes']! as num).toInt()));
       final dart = shopModelFrom(state, data, profiles: profiles, language: language, wager: wager, cat: f['cat'] as String?);
       final got = (jsonDecode(jsonEncode(dart)) as Map).cast<String, Object?>();
+      // Тему своего профиля приложение продаёт, веб надевал её сам (Денис, 02.01.2027: «Все 12»).
+      for (final section in (got['sections']! as List).cast<Map>()) {
+        if (section['type'] != 'theme') continue;
+        expect(section['items'], hasLength(12));
+        (section['items'] as List).removeWhere((item) => (item as Map)['id'] == 'theme_$pid');
+      }
       for (final k in want.keys) {
         expect(got[k], want[k], reason: 'поле $k');
       }

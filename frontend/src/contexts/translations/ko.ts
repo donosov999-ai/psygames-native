@@ -3525,7 +3525,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "엘레강트",
   "cosName_profile_item": "프로필 스타일",
   "cosDesc_digits_generic": "손그림 스도쿠 숫자 — 대국 설정에서 선택",
-  "cosDesc_theme_generic": "다른 프로필 스타일의 레벨 맵 배경",
+  "cosDesc_theme_generic": "프로필 스타일의 레벨 맵 배경",
   "cosDesc_background_generic": "다른 프로필 스타일의 홈 화면 배경",
   "cosDesc_badge_generic": "홈 칩에 다른 프로필의 배지를 표시",
   "digitsLockedShop": "이 숫자 세트는 상점에서 판매합니다",
