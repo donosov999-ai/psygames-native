@@ -2786,6 +2786,10 @@ class _HybridAppState extends State<HybridApp> {
     if (mounted && tab != null && ScreenUi.routes.contains(tab)) {
       await ScreenUi.act(tab, 'refresh');
     }
+    // Партия позади, новая не начата — самое время спросить про напоминания.
+    if (mounted && !goingOn && step == null && route.startsWith('/games/')) {
+      unawaited(PsyGamesReminders.askAfterGame());
+    }
     /*
      * 🔴 РАЗВИЛКА ВЕРНУЛА ВЫБРАННЫЙ МАРШРУТ. Перенесённую игру открываем
      * нативно, остальные — в веб-половине: хаб про это ничего не знает и знать

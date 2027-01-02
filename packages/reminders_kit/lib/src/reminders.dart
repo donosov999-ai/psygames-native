@@ -34,6 +34,7 @@ class Reminders {
     this.clock = DateTime.now,
     this.keyPrefix = '',
     this.ahead = remindersAhead,
+    this.defaults = const ReminderPrefs(comeback: true),
   }) {
     phone.onOpen = (open) => opened.value = open;
   }
@@ -46,7 +47,12 @@ class Reminders {
   /// Запас напоминаний на дни вперёд, см. [planReminders].
   final int ahead;
 
+  /// Что включено, пока человек сам не выбрал (Денис 02.01.2027: напоминания возвращают в игру,
+  /// поэтому включены у всех). Выключил сам — его выбор сохранён и главнее.
+  final ReminderPrefs defaults;
+
   String get _prefsKey => '${keyPrefix}reminders_v1';
+  String get _askedKey => '${keyPrefix}reminders_asked_v1';
 
   /// Что уже поставлено: по нему видно, было ли уведомление сегодня.
   String get _planKey => '${keyPrefix}reminders_plan_v1';
@@ -58,9 +64,15 @@ class Reminders {
   bool _again = false;
   Future<void>? _running;
 
-  ReminderPrefs get prefs => ReminderPrefs.fromJson(_json(_prefsKey));
+  ReminderPrefs get prefs {
+    final saved = _json(_prefsKey);
+    return saved is Map ? ReminderPrefs.fromJson(saved) : defaults;
+  }
 
-  /// Один раз при запуске. Пока ничего не включено, телефон не трогаем.
+  /// Телефон уже спрашивал разрешение: второй раз сами не просим.
+  bool get asked => source.read(_askedKey) == '1';
+
+  /// Один раз при запуске. Разрешения здесь не просим: человек ещё не знает, зачем оно.
   Future<void> start() async {
     _life ??= AppLifecycleListener(
       onResume: () => unawaited(refresh()),
@@ -75,13 +87,33 @@ class Reminders {
     await refresh();
   }
 
-  /// Сохранить выбор. Система спрашивает разрешение, только когда человек сам включил
-  /// напоминание; отказ ничего не включает. Возвращает, разрешены ли уведомления.
-  Future<bool> save(ReminderPrefs next) async {
-    if (next.on && !await allowed() && !await _ask()) return false;
-    await source.write(_prefsKey, jsonEncode(next.toJson()));
+  /// Спросить разрешение самим — один раз за всё время. Зовёт приложение, когда человек вернулся
+  /// из первой игры или урока, и раздел настроек. Возвращает, разрешены ли уведомления.
+  /// Человек выключил всё сам — не спрашиваем и не отмечаем: включит, тогда и спросим.
+  Future<bool> askOnce() async {
+    final ok = await allowed();
+    if (!prefs.on) return ok;
+    if (ok) {
+      if (!asked) await source.write(_askedKey, '1');
+      return true;
+    }
+    if (asked || !await _ask()) return false;
     await refresh();
     return true;
+  }
+
+  /// Сохранить выбор. Включил — система спросит разрешение; отказ ничего не включает.
+  /// Выключить можно всегда. Возвращает, разрешены ли уведомления.
+  Future<bool> save(ReminderPrefs next) async {
+    final now = prefs;
+    final more = next.daily && !now.daily || next.comeback && !now.comeback;
+    final less = now.daily && !next.daily || now.comeback && !next.comeback;
+    var ok = await allowed();
+    if (!ok && next.on) ok = await _ask();
+    if (!ok && next.on && (more || !less)) return false;
+    await source.write(_prefsKey, jsonEncode(next.toJson()));
+    await refresh();
+    return ok || !next.on;
   }
 
   /// Разрешение могли отобрать в настройках телефона.
@@ -94,6 +126,7 @@ class Reminders {
   }
 
   Future<bool> _ask() async {
+    await source.write(_askedKey, '1');
     try {
       return await phone.ask();
     } catch (_) {
@@ -123,6 +156,8 @@ class Reminders {
     final saved = prefs;
     final before = _planned();
     if (!saved.on && before.isEmpty) return;
+    // Без разрешения ставить нечего, а записанный план занял бы эти дни зря.
+    if (saved.on && !await allowed()) return;
     final back = saved.comeback ? await source.comeback() : null;
     final plan = planReminders(
       now: now,
