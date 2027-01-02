@@ -153,8 +153,8 @@ void main() {
         await t.pumpAndSettle();
         final options = await trailSettingsGames(t);
         if (defaults) {
-          // Девять карточек раздела, у «Позиций» — три режима, каждый своей строкой.
-          expect(options, hasLength(11));
+          // Одиннадцать карточек раздела, у «Позиций» — три режима, каждый своей строкой.
+          expect(options, hasLength(13));
           expect(options.every((row) => row.value == true), isTrue);
           expect(
             t

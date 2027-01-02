@@ -105,7 +105,14 @@ class _TrailSettingsSheetState extends State<_TrailSettingsSheet> {
   late final _loose = _rows.keys.toSet().difference({
     for (final family in _families) ...family.routes,
   });
-  late final _open = <HubFamily>{if (_families.length == 1) _families.single};
+
+  /// 🔴 ИГРЫ СЕМЬИ ВИДНЫ СРАЗУ. Свёрнутая «Стрелки 5/5» читалась как одна игра: «нельзя настроить,
+  /// какая игра попадает в тропу» (Денис 02.01.2027). Короткий список раскрыт целиком, у длинного
+  /// под именем семьи написано, что внутри.
+  static const _openUpTo = 24;
+  late final _open = <HubFamily>{
+    if (_families.length == 1 || _rows.length <= _openUpTo) ..._families,
+  };
 
   Set<String> _rowsOf(Set<String> games) => {
     for (final row in _rows.values)
@@ -197,6 +204,15 @@ class _TrailSettingsSheetState extends State<_TrailSettingsSheet> {
         title: Text(
           L.t(family.titleKey),
           style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: open || on == 0 ? null : Text(
+          [
+            for (final id in routes)
+              if (selected.contains(id)) _label(_rows[id]!, family),
+          ].join(', '),
+          key: ValueKey('trail-settings-family-games-${family.titleKey}'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

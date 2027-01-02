@@ -20,7 +20,7 @@ to a GitHub Release automatically.
 
 - Quick Count and Object Tracker have two modes: in a grid and scattered. Each mode has its own levels and stars.
 - Both games are now in Memory Span, on the “Repeat the sequence” card. Your levels are saved.
-- A level you have passed stays passed. Trails no longer go back after Skip, an unfinished replay or a change of profile.
+- Every game you turned on now comes up in a trail within one round. Passed levels no longer come back after Skip or a change of profile.
 - After a break the game can invite you back, once a day at most. You can turn this off in Settings.
 
 ## [2.75.27] — 2027-01-02

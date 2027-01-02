@@ -22,13 +22,13 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     en: [
       'Quick Count and Object Tracker have two modes: in a grid and scattered. Each mode has its own levels and stars.',
       'Both games are now in Memory Span, on the “Repeat the sequence” card. Your levels are saved.',
-      'A level you have passed stays passed. Trails no longer go back after Skip, an unfinished replay or a change of profile.',
+      'Every game you turned on now comes up in a trail within one round. Passed levels no longer come back after Skip or a change of profile.',
       'After a break the game can invite you back, once a day at most. You can turn this off in Settings.',
     ],
     ru: [
       'В «Быстром счёте» и «Трекере объектов» теперь два режима: «Сетка» и «Вразброс». У каждого свои уровни и звёзды.',
       'Обе игры стоят в разделе «Объём памяти», в карточке «Повтори ряд». Ваши уровни сохранились.',
-      'Пройденный уровень остаётся пройденным. Тропы больше не возвращаются назад после «Пропустить», брошенной партии или смены профиля.',
+      'В тропу входит каждая включённая игра: за один круг встречаются все. Пройденные уровни больше не открываются снова после «Пропустить» или смены профиля.',
       'После перерыва игра может позвать вас продолжить, не чаще одного раза в день. Выключить это можно в настройках.',
     ],
   },

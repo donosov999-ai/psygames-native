@@ -134,7 +134,8 @@ void main() {
 
     test('его ступени уходят, остальные стоят как стояли, выбор переживает перезапуск', () async {
       final schedule = open();
-      expect(schedule.route, ['a/1', 'b/1', 'a+/1', 'b/2', 'a/2', 'a+/2']);
+      // За круг — каждая строка настроек по разу, семьи чередуются.
+      expect(schedule.route, ['a/1', 'b/1', 'a+/1', 'a/2', 'b/2', 'a+/2']);
       await schedule.apply(
         schedule.saved.withChoices(
           selectedGames: const ['a', 'b'],

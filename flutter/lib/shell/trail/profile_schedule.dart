@@ -14,6 +14,11 @@ abstract final class TrailProfileSchedule {
   /// [isOff] drops a single mode the player switched off inside a selected
   /// game. The game keeps its place in the rotation.
   ///
+  /// 🔴 [modeOf]: ОЧЕРЕДЬ У КАЖДОЙ ИГРЫ СВОЯ, А НЕ ОДНА НА СЕМЬЮ. Семья («Стрелки», пять игр)
+  /// стояла в очереди одной строкой, и до второй игры дело доходило на 20–30-м уровне: «в тропу
+  /// входит только родитель семьи» (Денис 02.01.2027, 2.75.27). Теперь за круг каждая включённая
+  /// строка настроек встречается один раз, соседние шаги — из разных семей.
+  ///
   /// [protectedPrefix] contains IDs from the previous route, in route order,
   /// through the last position that must not move (including a saved attempt).
   /// The caller must persist this prefix before applying a different schedule.
@@ -31,6 +36,7 @@ abstract final class TrailProfileSchedule {
     required Iterable<String> defaultGames,
     Iterable<String>? selectedGames,
     bool Function(T task)? isOff,
+    String Function(T task)? modeOf,
     List<String> protectedPrefix = const [],
     int? levelsPerGame,
     int? defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
@@ -95,44 +101,61 @@ abstract final class TrailProfileSchedule {
         .toList();
     if (batch == null) return List.unmodifiable([...prefix, ...tail]);
 
-    final queues = {for (final game in selected) game: <T>[]};
-    for (final task in tail) {
-      queues[gameOf(task)]!.add(task);
+    // Строка настроек: режим внутри игры, а без режимов — сама игра.
+    String unitOf(T task) => '${gameOf(task)}\n${modeOf?.call(task) ?? ''}';
+    final units = {for (final game in selected) game: <String>{}};
+    for (final task in catalog) {
+      if (!(isOff?.call(task) ?? false)) units[gameOf(task)]?.add(unitOf(task));
     }
-    final order = _adaptiveOrder(
+    final queues = {
+      for (final rows in units.values)
+        for (final unit in rows) unit: <T>[],
+    };
+    for (final task in tail) {
+      queues[unitOf(task)]!.add(task);
+    }
+    // Круг: по одной игре из каждой семьи, потом по второй — пока не встретятся все.
+    final families = _adaptiveOrder(
       selected,
       mastery: mastery,
       locomotive: locomotive,
       preferredFirst: preferredFirst,
     );
-    final lastGame = prefix.isEmpty ? null : gameOf(prefix.last);
-    final lastIndex = lastGame == null ? -1 : order.indexOf(lastGame);
-    if (lastIndex >= 0) {
+    final order = <String>[
+      ...TrailGenerator.interleave(
+        [for (final game in families) units[game]!.toList()],
+        List.filled(families.length, 1),
+      ),
+    ];
+    // Continue the rotation after the last reached game that is still on.
+    final last = prefix.reversed.map(unitOf).where(queues.containsKey).firstOrNull;
+    if (last != null) {
       final consecutive = prefix.reversed
-          .takeWhile((task) => gameOf(task) == lastGame)
+          .takeWhile((task) => unitOf(task) == last)
           .length;
-      if (consecutive < batch) {
-        final queue = queues[lastGame]!;
+      if (consecutive > 0 && consecutive < batch) {
+        final queue = queues[last]!;
         final fill = queue.take(batch - consecutive).toList();
         prefix.addAll(fill);
         queue.removeRange(0, fill.length);
       }
-      // Continue the rotation after the reached block, not from its start.
-      order.addAll(order.sublist(0, lastIndex + 1));
-      order.removeRange(0, lastIndex + 1);
+      final at = order.indexOf(last) + 1;
+      order.addAll(order.sublist(0, at));
+      order.removeRange(0, at);
     }
 
+    final locomotiveUnits = {...?units[locomotive]};
     final tailTasks = mastery != null
         ? _interleaveAdaptiveTail(
             queues: queues,
             order: order,
             batch: batch,
             introLevelsPerGame: introLevelsPerGame,
-            locomotive: locomotive,
+            locomotive: locomotiveUnits,
             locomotiveBatch: locomotiveBatch,
           )
         : TrailGenerator.interleave(
-            order.map((game) => queues[game]!).toList(),
+            order.map((unit) => queues[unit]!).toList(),
             List.filled(order.length, batch),
           );
     return List.unmodifiable([...prefix, ...tailTasks]);
@@ -176,7 +199,7 @@ abstract final class TrailProfileSchedule {
     required List<String> order,
     required int batch,
     required int introLevelsPerGame,
-    required String? locomotive,
+    required Set<String> locomotive,
     required int locomotiveBatch,
   }) {
     final intros = <String, List<T>>{};
@@ -209,7 +232,7 @@ abstract final class TrailProfileSchedule {
       final batches = <int>[
         for (final game in order)
           if (rests[game]!.isNotEmpty)
-            (game == locomotive ? locomotiveBatch : batch),
+            (locomotive.contains(game) ? locomotiveBatch : batch),
       ];
       result.addAll(TrailGenerator.interleave(restQueues, batches));
     }
