@@ -783,6 +783,25 @@ void main() {
         if (settings.holdMs > 0) {
           await step(settings.holdMs);
         }
+        if (round == 1) {
+          // Ошибка, и выход посреди разбора: он доигрывается с того же места, ответ не теряется.
+          final miss = find.byKey(Key('ответ${count + 1}')).evaluate().isNotEmpty ? count + 1 : count - 1;
+          await t.tap(find.byKey(Key('ответ$miss')));
+          await t.pump();
+          await step(AnswerFeedback.hold.inMilliseconds);
+          final back = [
+            for (var i = 0; i < count; i++) t.getCenter(find.byKey(Key('qc-review-$i'))),
+          ];
+          await step(100);
+          await leave();
+          await open();
+          expect([
+            for (var i = 0; i < count; i++) t.getCenter(find.byKey(Key('qc-review-$i'))),
+          ], back);
+          await step(1300 + 250 * (count / 3).ceil() - 100);
+          expect(find.byKey(const Key('qc-review-0')), findsNothing);
+          continue;
+        }
         await t.tap(find.byKey(Key('ответ$count')));
         await t.pump();
         if (round == 0) {

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/object_tracker/ball.dart';
+import 'package:psygames_flutter/games/quick_count/free.dart';
 import 'package:psygames_flutter/games/quick_count/model.dart';
 import 'package:psygames_flutter/games/quick_count/screen.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
@@ -145,6 +147,14 @@ void main() {
     });
   }
 
+  /// После ошибки шары возвращаются и сосчитаны: последний номер — верный ответ.
+  Future<void> watchReview(WidgetTester tester, int n) async {
+    expect(find.byKey(const Key('qc-review-0')), findsOneWidget, reason: 'шары вернулись');
+    expect(find.byKey(Key('qc-count-$n')), findsOneWidget, reason: 'qc-count- по тройкам дошёл до $n');
+    await tester.pump(Duration(milliseconds: 1300 + 250 * (n / 3).ceil() + 1));
+    await tester.pump();
+  }
+
   /// Проходит одну пробу: смотрит, сколько точек, ждёт показ и задержку, отвечает.
   Future<int> playTrial(WidgetTester tester, LevelParams p, {bool correct = true}) async {
     final n = dotsOnScreen(tester);
@@ -164,6 +174,7 @@ void main() {
     if (!correct) expect(find.byKey(const Key('answer-mark-good')), findsOneWidget, reason: 'при ошибке верный — зелёным');
     await tester.pump(AnswerFeedback.hold);
     await tester.pump();
+    if (!correct) await watchReview(tester, n);
     return n;
   }
 
@@ -251,11 +262,12 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
-    // Девять верных и три мимо — это 75 %, порога 80 % не хватает.
-    for (var i = 0; i < trialsPerRound; i += 1) {
-      await playTrial(tester, p, correct: i >= 3);
+    // Три мимо из двенадцати — уже не больше 75 %: партия кончается сразу, доигрывать нечего.
+    for (final right in [false, true, false, true, false]) {
+      expect(find.text(L.t('retry')), findsNothing);
+      await playTrial(tester, p, correct: right);
     }
-    expect(find.text(L.t('retry')), findsOneWidget, reason: '75% — уровень не взят');
+    expect(find.text(L.t('retry')), findsOneWidget, reason: 'после третьей ошибки уровень не взят');
     expect(find.textContaining('нужно 80%'), findsOneWidget);
   });
 
@@ -321,8 +333,8 @@ void main() {
   }
 
   Color colorOf(WidgetTester tester, Finder f) {
-    final box = tester.widget<Container>(find.descendant(of: f, matching: find.byType(Container), matchRoot: true).first);
-    return (box.decoration! as BoxDecoration).color!;
+    final paint = tester.widget<CustomPaint>(find.descendant(of: f, matching: find.byType(CustomPaint)).first);
+    return (paint.painter! as GlossyBall).ball;
   }
 
   /// Самая большая разница по каналу между двумя цветами, 0…255.
@@ -388,10 +400,11 @@ void main() {
     final p = levelParams(44);
     await open(tester, level: 44, seed: 44);
     expect(find.text(L.t('qcOwnColorHint')), findsOneWidget, reason: 'подсказка — считать только свой цвет');
-    final sample = colorOf(tester, find.byKey(const Key('образец')));
+    final legend = tester.widget<Container>(find.byKey(const Key('образец')));
+    final sample = (legend.decoration! as BoxDecoration).color;
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
-    final primary = Theme.of(tester.element(find.byKey(const Key('поле')))).colorScheme.primary;
+    final primary = ballViolet;
     expect(sample, primary, reason: 'образец — того же цвета, что свои точки');
     var longest = 0;
     final places = <int>{};
@@ -419,7 +432,7 @@ void main() {
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
     var byLure = 0;
-    for (var i = 0; i < trialsPerRound; i += 1) {
+    while (find.text(L.t('retry')).evaluate().isEmpty) {
       final seen = await watchSeries(tester, p);
       await tester.pump(Duration(milliseconds: p.holdMs + 1));
       final lure = seen.decoys.first;
@@ -428,8 +441,10 @@ void main() {
       await tester.tap(find.byKey(Key('ответ${canLure ? lure : seen.own}')));
       await tester.pump();
       await tester.pump(AnswerFeedback.hold); // отклик на ответ (5d4d04bb)
+      await tester.pump();
+      if (canLure) await watchReview(tester, seen.own);
     }
-    expect(byLure, greaterThanOrEqualTo(3), reason: 'проба осмысленна: по приманке отвечено $byLure раз');
+    expect(byLure, qcWrongLimit, reason: 'проба осмысленна: по приманке отвечено $byLure раз');
     expect(find.text(L.t('retry')), findsOneWidget, reason: 'ответы по приманке засчитаны ошибками');
     expect(state.get('${SharedState.prefix}quick_count_level___shared__'), '44', reason: 'лестница не шагнула');
   });
@@ -441,7 +456,7 @@ void main() {
       await open(tester, level: level, seed: level);
       await tester.tap(find.byKey(const Key('начать')));
       await tester.pump();
-      final primary = Theme.of(tester.element(find.byKey(const Key('поле')))).colorScheme.primary;
+      final primary = ballViolet;
       final seen = await watchSeries(tester, p);
       gaps[level] = channelGap(seen.lureColor!, primary);
     }
@@ -488,5 +503,114 @@ void main() {
     await tester.pump();
     expect(find.text(L.t('lr_quick_count_decoys_title')), findsOneWidget,
         reason: 'новая механика объявлена до партии, как у остальных игр с правилами уровня');
+  });
+
+  // ─────── Режим «Вразброс» (задача 09aa6496) ───────
+
+  final answers = find.byKey(const Key('ряд-ответов'));
+
+  /// Играет пробу «Вразброс» глазами: считает вспышки, читает вопрос, отвечает.
+  Future<CountTask> playFree(WidgetTester tester, {bool correct = true}) async {
+    final seen = <(int, int)>[];
+    List<Offset> places = const [];
+    for (var i = 0; i < 400 && answers.evaluate().isEmpty; i += 1) {
+      final now = (keysOnScreen(tester, 'точка'), keysOnScreen(tester, 'чужая'));
+      if (now.$1 + now.$2 > 0) {
+        if (seen.isEmpty || places.isEmpty) seen.add(now);
+        places = [
+          for (var k = 0; k < now.$1; k += 1) tester.getCenter(find.byKey(Key('точка$k'))),
+          for (var k = 0; k < now.$2; k += 1) tester.getCenter(find.byKey(Key('чужая$k'))),
+        ];
+      } else if (seen.length < 2) {
+        places = const [];
+      }
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(answers, findsOneWidget);
+    final line = tester.widget<Text>(find.byKey(const Key('строка'))).data;
+    final (task, want) = switch (line) {
+      _ when line == L.t('qcAskColour') => (
+        CountTask.colour,
+        colorOf(tester, find.byKey(const Key('qc-asked'))) == ballAmber ? seen.single.$2 : seen.single.$1,
+      ),
+      _ when line == L.t('qcAskMore') => (CountTask.more, seen.single.$2 > seen.single.$1 ? 1 : 0),
+      _ when line == L.t('qcAskSum') => (CountTask.sum, seen[0].$1 + seen[1].$1),
+      _ => (CountTask.count, seen.single.$1),
+    };
+    expect(find.byKey(Key('ответ$want')), findsOneWidget, reason: '$task: верный ответ среди кнопок');
+    final wrong = find.descendant(of: answers, matching: find.byWidgetPredicate(
+      (w) => w is FilledButton && w.key != Key('ответ$want')));
+    await tester.tap(correct ? find.byKey(Key('ответ$want')) : wrong.first);
+    await tester.pump();
+    expect(find.byKey(Key(correct ? 'answer-mark-good' : 'answer-mark-bad')), findsOneWidget);
+    await tester.pump(AnswerFeedback.hold);
+    await tester.pump();
+    if (!correct) {
+      if (task != CountTask.sum) {
+        expect([for (var k = 0; k < places.length; k += 1) tester.getCenter(find.byKey(Key('qc-review-$k')))],
+            places, reason: 'в разборе шары на тех же местах');
+      }
+      for (var i = 0; i < 400 && find.byKey(const Key('qc-review-0')).evaluate().isNotEmpty; i += 1) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+    return task;
+  }
+
+  Future<void> openFree(WidgetTester tester, int level, {int seed = 5}) async {
+    await open(tester, level: 7, seed: seed, screen: const Size(390, 844));
+    await state.set('${SharedState.prefix}quick_count_free_level___shared__', '$level');
+    await tester.pumpWidget(MaterialApp(
+      home: QuickCountScreen(key: ValueKey('вразброс${opens += 1}'), state: state, rnd: math.Random(seed)),
+    ));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text(L.t('layoutScatter')));
+    await tester.pump();
+  }
+
+  testWidgets('🔴 у режимов свои уровни, выбор запоминается', (tester) async {
+    await openFree(tester, 1);
+    expect(LevelLadder.current!.gameId, 'quick_count_free');
+    expect(LevelLadder.current!.level, 1);
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    for (var i = 0; i < trialsPerRound; i += 1) {
+      await playFree(tester);
+    }
+    expect(state.get('${SharedState.prefix}quick_count_free_level___shared__'), '2');
+    expect(state.get('${SharedState.prefix}quick_count_level___shared__'), '7', reason: '«Сетка» не тронута');
+    await tester.pumpWidget(MaterialApp(home: QuickCountScreen(key: const Key('снова'), state: state)));
+    await tester.pump();
+    await tester.pump();
+    expect(LevelLadder.current!.gameId, 'quick_count_free', reason: 'режим запомнен');
+  });
+
+  testWidgets('🔴 «Вразброс» на 25-м: все четыре вопроса играются по увиденному', (tester) async {
+    final met = <CountTask>{};
+    for (var seed = 1; seed < 5 && met.length < 4; seed += 1) {
+      await openFree(tester, 25, seed: seed);
+      await tester.tap(find.byKey(const Key('начать')));
+      await tester.pump();
+      for (var i = 0; i < trialsPerRound; i += 1) {
+        met.add(await playFree(tester));
+      }
+      expect(state.get('${SharedState.prefix}quick_count_free_level___shared__'), '26');
+    }
+    expect(met, CountTask.values.toSet());
+  });
+
+  testWidgets('🔴 «Вразброс»: разбор на месте вспышки, третья ошибка кончает уровень', (tester) async {
+    for (final seed in [1, 2, 3, 4]) {
+      await openFree(tester, 25, seed: seed);
+      await tester.tap(find.byKey(const Key('начать')));
+      await tester.pump();
+      final at = tester.getRect(find.byKey(const Key('поле')));
+      for (var i = 0; i < qcWrongLimit; i += 1) {
+        expect(tester.getRect(find.byKey(const Key('поле'))), at, reason: 'поле не прыгает');
+        await playFree(tester, correct: false);
+      }
+      expect(find.text(L.t('retry')), findsOneWidget);
+    }
   });
 }

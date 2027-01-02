@@ -52,7 +52,20 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   static const Duration _revealFor = Duration(milliseconds: 1200);
   static const double _reducedStepMs = 250;
 
-  late LevelLadder _ladder;
+  /// У режимов свои уровни и звёзды; прежний прогресс игры — у «Вразброс».
+  late final _ladders = {
+    for (final layout in TrackerLayout.values)
+      layout: LevelLadder(
+        gameId: layout == TrackerLayout.grid ? 'object_tracker_grid' : 'object_tracker',
+        sessionType: 'object_tracker',
+        store: SharedLevelStore(widget.state),
+        // Потолка нет (правило Дениса 06.09): выше 41-го растёт скорость.
+        maxLevel: 999,
+      ),
+  };
+  TrackerLayout _layout = TrackerLayout.free;
+  LevelLadder get _ladder => _ladders[_layout]!;
+  String get _layoutKey => SharedState.gamePreferenceKey('object_tracker_layout');
   late Ticker _ticker;
   late final VoidCallback _stopListeningToHold;
   Duration _lastTick = Duration.zero;
@@ -86,8 +99,10 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   void initState() {
     super.initState();
     watchAuthoredAttempt(widget.state);
-    // Потолка нет (правило Дениса 06.09): выше 41-го растёт скорость — см. model.dart.
-    _ladder = LevelLadder(gameId: 'object_tracker', store: SharedLevelStore(widget.state), maxLevel: 999);
+    // Шаг тропы и зарядки несёт режим сам (`layout=grid`), личный выбор его не меняет.
+    final own = showPersonalGameHome(true);
+    final name = own ? widget.state.get(_layoutKey) : GamePreset.str('layout');
+    _layout = TrackerLayout.values.asNameMap()[name] ?? TrackerLayout.free;
     _ticker = createTicker(_onTick);
     _stopListeningToHold = onGameHold((held) {
       if (!held) _lastTick = Duration.zero;
@@ -106,6 +121,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   }
 
   Future<void> _boot() async {
+    if (showPersonalGameHome(true)) {
+      for (final layout in TrackerLayout.values) {
+        if (layout != _layout) await _ladders[layout]!.load();
+      }
+    }
+    // Выбранная грузится последней: она и есть «текущая» для паузы и карты уровней.
     await _ladder.load();
     if (!mounted) return;
     setState(() {
@@ -126,7 +147,8 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
       ? GamePreset.num('level', _ladder.level).clamp(1, _ladder.maxLevel)
       : _ladder.level;
 
-  String get _seed => authoredTaskId ?? 'object-tracker-$_playLevel';
+  String get _seed => authoredTaskId ??
+      (_layout == TrackerLayout.grid ? 'object-tracker-grid-$_playLevel' : 'object-tracker-$_playLevel');
 
   void _preview({bool restoreTrail = false}) {
     _attempt += 1;
@@ -152,7 +174,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     _queued = null;
     _submitted = false;
     _index = index;
-    _circle = TrackerCircle.deal(_seed, _levelPlayed, index);
+    _circle = TrackerCircle.deal(_seed, _levelPlayed, index, layout: _layout);
     _world = _round!.initialWorld.copy();
     _lastTick = Duration.zero;
     _carryMs = 0;
@@ -168,11 +190,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     // Ответ уже показан: возвращаться надо к следующему кругу, а не к тому же выбору.
     final answered = _phase == _Phase.reveal;
     final shown = answered
-        ? TrackerCircle.deal(_seed, _levelPlayed, _index + 1).round.initialWorld
+        ? TrackerCircle.deal(_seed, _levelPlayed, _index + 1, layout: _layout).round.initialWorld
         : world;
     return {
       'v': 2,
       'level': _levelPlayed,
+      'layout': _layout.name,
       'circle': answered ? _index + 1 : _index,
       'sum': [_wins, _losses, _hits, _total, _extra],
       'phase': answered ? _Phase.preview.name : _phase.name,
@@ -190,7 +213,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   /// начинается заново (терялось бы три секунды игры).
   void _restoreTrail() {
     final saved = savedAuthoredAttempt;
-    if (saved?['v'] != 2 || saved?['level'] != _levelPlayed) return;
+    if (saved?['v'] != 2 || saved?['level'] != _levelPlayed || saved?['layout'] != _layout.name) return;
     final index = saved?['circle'];
     final sum = saved?['sum'];
     if (index is! int || index < 0 || index >= trackerCircles ||
@@ -202,7 +225,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         losses > trackerCircles - trackerCirclesToWin || hits > total) {
       return;
     }
-    final round = TrackerCircle.deal(_seed, _levelPlayed, index).round;
+    final round = TrackerCircle.deal(_seed, _levelPlayed, index, layout: _layout).round;
     final phase = _Phase.values.asNameMap()[saved?['phase']];
     final time = saved?['timeMs'];
     final carry = saved?['carryMs'];
@@ -252,6 +275,15 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     _phase = phase!;
     _carryMs = carry.toDouble();
     _selected.addAll(selected.cast<String>());
+  }
+
+  void _chooseLayout(TrackerLayout layout) {
+    if (_phase != _Phase.setup || layout == _layout) return;
+    setState(() {
+      _layout = layout;
+      _ladder.activateForCurrentScreen();
+    });
+    unawaited(widget.state.set(_layoutKey, layout.name));
   }
 
   void _pick(int level) {
@@ -308,7 +340,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
       _carryMs -= step;
       if (step == 0) return;
     }
-    final next = advanceTrackerWorld(round, before, step);
+    final next = _circle!.advance(before, step);
     setState(() => _world = next);
     if (next.timeMs >= round.durationMs) {
       _ticker.stop();
@@ -322,7 +354,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   void _step() {
     if (_phase != _Phase.moving || isGameHeld()) return;
     final round = _round!;
-    final next = advanceTrackerWorld(round, _world!, _reducedStepMs);
+    final next = _circle!.advance(_world!, _reducedStepMs);
     setState(() => _world = next);
     if (next.timeMs >= round.durationMs) setState(() => _phase = _Phase.selection);
     saveAuthoredAttempt();
@@ -388,9 +420,9 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     final passed = _wins >= trackerCirclesToWin;
     var counted = false;
     if (passed) {
-      counted = await _ladder.win(errors: _losses, advance: _ranked);
+      counted = await _ladder.win(errors: _losses, advance: _ranked, details: {'layout': _layout.name});
     } else {
-      await _ladder.fail(errors: _losses, advance: _ranked);
+      await _ladder.fail(errors: _losses, advance: _ranked, details: {'layout': _layout.name});
     }
     await seen.future;
     if (!mounted || attempt != _attempt) return;
@@ -431,7 +463,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   Widget _setupField() {
     // The sample uses the same level geometry, but must not show the actual
     // marked balls that have to be remembered after Start.
-    final circle = TrackerCircle.deal('tracker-setup-$_playLevel', _playLevel, 0);
+    final circle = TrackerCircle.deal('tracker-setup-$_playLevel', _playLevel, 0, layout: _layout);
     return FittedBox(
       key: const Key('tracker-setup-field'),
       fit: BoxFit.scaleDown,
@@ -458,6 +490,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         GameSetupLead.ranked(
+          key: ValueKey('tracker-lead-${_layout.name}'),
           slug: 'object-tracker',
           icon: Icons.adjust,
           ladder: _ladder,
@@ -467,6 +500,27 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         ),
         if (_playLevel != _ladder.level)
           Text('${L.t('level')}: $_playLevel'),
+        Align(
+          child: SegmentedButton<TrackerLayout>(
+            key: const Key('tracker-layout'),
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: TrackerLayout.grid,
+                icon: const Icon(Icons.grid_on),
+                label: Text(L.t('layoutGrid')),
+              ),
+              ButtonSegment(
+                value: TrackerLayout.free,
+                icon: const Icon(Icons.scatter_plot),
+                label: Text(L.t('layoutScatter')),
+              ),
+            ],
+            selected: {_layout},
+            onSelectionChanged: (picked) => _chooseLayout(picked.single),
+          ),
+        ),
+        const SizedBox(height: 12),
         Text(L.t('objectTrackerDesc'), style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 4),
         Text(L.t('trkThreeRounds')),
