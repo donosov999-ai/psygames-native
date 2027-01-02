@@ -20,8 +20,22 @@ PuzzleFrame puzzleStyledFrame(
 ) {
   if (!GamePlaySurface.usesCrystal(context)) return frame;
   if (mode == 'Magnets') return styleMagnetFrame(frame);
+  if (mode == 'Dominosa') return styleDominosaFrame(frame);
   return isPuzzleLoop(mode) ? styleLoopFrame(mode, frame) : frame;
 }
+
+/// «Домино» рисует числа на сплошной бумаге, и где чья клетка, видно только после первой кости
+/// (отчёт 3a9402ab, 01.01.2027: «плохо выделяются клетки»). Пустой клетке — тонкая рамка; координаты
+/// и нажатия остаются движку.
+PuzzleFrame styleDominosaFrame(PuzzleFrame frame) => PuzzleFrame([
+  for (final op in frame.ops) ...[
+    op,
+    if (op case OpRect(:final x, :final y, :final w, :final h, colour: 0) when w == h && x > 0 && y > 0)
+      OpPoly(-1, _cellGrid, [x, y, x + w, y, x + w, y + h, x, y + h]),
+  ],
+], frame.unknown);
+
+const _cellGrid = 61;
 
 /// Tatham uses slot 4 for both clue errors (on paper) and pole errors (on
 /// saturated ink). Separate only the sign primitives so both stay legible.
@@ -274,6 +288,7 @@ Map<int, Color> puzzleBoardSurface(
       0: paper,
       2: Color.lerp(paper, GameColors.aurora(brightness).correct, .23)!,
     },
+    'Dominosa' => {0: paper, _cellGrid: Color.lerp(paper, edgeInk, .42)!},
     'Rectangles' ||
     'Map' ||
     'Net' ||
@@ -282,7 +297,6 @@ Map<int, Color> puzzleBoardSurface(
     'Range' ||
     'Palisade' ||
     'Light Up' ||
-    'Dominosa' ||
     'Galaxies' ||
     'Towers' ||
     'Keen' ||

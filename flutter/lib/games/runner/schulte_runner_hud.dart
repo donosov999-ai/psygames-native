@@ -41,6 +41,13 @@ class SchulteRunnerHud extends StatelessWidget {
           key: const Key('runner-schulte-target'),
           style: TextStyle(color: ink, fontWeight: FontWeight.w700),
         ),
+        // Первый шаг — ряд. Без этой строки большие кнопки внизу казались зависшими (отчёт b1262c1f).
+        Text(
+          L.t('runnerNativeChooseRow'),
+          key: const Key('runner-schulte-hint'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: ink, fontSize: 13),
+        ),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(
@@ -75,9 +82,14 @@ class SchulteRunnerHud extends StatelessWidget {
                       ),
                     ),
                     for (var column = 0; column < side; column++)
-                      gridCell(
-                        '${cells[row * side + column]}',
-                        active: run.row == row,
+                      // Нажатие на само число выбирает его ряд: искать маленький номер слева не нужно.
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: run.canSelect ? () => onRow(row) : null,
+                        child: gridCell(
+                          '${cells[row * side + column]}',
+                          active: run.row == row,
+                        ),
                       ),
                   ],
                 ),

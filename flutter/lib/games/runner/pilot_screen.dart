@@ -1759,6 +1759,9 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   }
 
   Widget _gateCaption(LanePilotRun gates, int lane, String choice, int count) {
+    if (gates is SchulteRunner && !gates.canChoose) {
+      return FittedBox(fit: BoxFit.scaleDown, child: Text('${L.t('a11yRow')} ${lane + 1}', maxLines: 1));
+    }
     if (gates is ObjectTrackerRoad && choice != BoardPathRunner.blank) {
       return Text(
         choice,
@@ -1910,11 +1913,14 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
                       (gates is NbackRunner && lane != 0) ||
                       (gates is SemanticRunner && lane == 1) ||
                       (gates is ScholarsRunner && !gates.canChoose(lane)) ||
-                      (gates is SchulteRunner && !gates.canChoose) ||
+                      (gates is SchulteRunner && !gates.canChoose && !gates.canSelect) ||
                       (gates is NativeBoardRunner && !gates.canChoose) ||
                       (gates is WordPairsRunner &&
                           gates.visibleOptions[lane] == null)
                   ? null
+                  // Ряд ещё не выбран — эти же кнопки выбирают ряд, а не молчат.
+                  : gates is SchulteRunner && !gates.canChoose
+                  ? () => setState(() => gates.selectRow(lane))
                   : () => setState(() => gates.choose(lane)),
               style: OutlinedButton.styleFrom(
                 backgroundColor: gates is StroopRunner
