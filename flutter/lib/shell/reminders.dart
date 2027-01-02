@@ -38,6 +38,15 @@ class PsyGamesReminders implements ReminderSource {
 
   final SharedState state;
 
+  /// Человек вернулся из игры и ему уже есть что продолжить: спросить разрешение телефона.
+  /// Один раз за всё время — дальше [Reminders.asked] молчит.
+  static Future<void> askAfterGame() async {
+    final reminders = instance;
+    if (reminders == null || reminders.asked || !reminders.prefs.on) return;
+    if (await reminders.source.comeback() == null) return;
+    await reminders.askOnce();
+  }
+
   @override
   String? read(String key) => state.get(key);
 

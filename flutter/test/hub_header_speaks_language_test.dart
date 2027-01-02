@@ -18,6 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   final data = jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map<String, dynamic>;
   const fields = ['titleKey', 'descKey', 'footnoteKey', 'pickKey'];
+  // Подпись «Объёма памяти» была служебной («биомаркер max_span») и снята 02.01.2027.
+  const noFootnote = {'/games/span'};
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +35,10 @@ void main() {
       final m = meta[hub] as Map<String, dynamic>?;
       for (final f in fields) {
         final key = m?[f];
+        if (f == 'footnoteKey' && noFootnote.contains(hub)) {
+          if (key != null) problems.add('$hub: подпись вернулась — убрать из исключений');
+          continue;
+        }
         if (key is! String || key.isEmpty) {
           problems.add('$hub: нет $f');
         } else if (!ru.containsKey(key) || !en.containsKey(key)) {

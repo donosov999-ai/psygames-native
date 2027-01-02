@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/games/span_hub/trail_credit.dart';
 import 'package:psygames_flutter/games/span_hub/trail_map.g.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -173,7 +174,7 @@ void main() {
       await tester.pumpAndSettle();
       final stars = SharedLevelStore(state, profile: _profile);
       expect(await stars.readStars('picture_pairs'), {1: 2});
-      expect((await stars.readStars(spanCreditHub))[position], 2);
+      expect(AuthoredTrailProgress.read(state, _profile, spanCreditHub), containsPair(_id, 2));
       expect(spanCreditedTrailStars(state, _profile), {_id: 2});
       expect(state.get(_personalLevel), '1');
       expect(state.get(resume), before);

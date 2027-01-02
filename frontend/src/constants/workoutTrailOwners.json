@@ -576,7 +576,7 @@
   "/games/nut-sort"
  ],
  "/games/object-tracker": [
-  "search_hub_trail",
+  "span_grid_trail",
   "/games/object-tracker"
  ],
  "/games/one-line": [
@@ -962,6 +962,10 @@
  "/games/pyramid-climbers": [
   "search_hub_trail",
   "/games/visual-search"
+ ],
+ "/games/quick-count": [
+  "span_grid_trail",
+  "/games/memory-matrix"
  ],
  "/games/rain-clouds": [
   "/games/sudoku",

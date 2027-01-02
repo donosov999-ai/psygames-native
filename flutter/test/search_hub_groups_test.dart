@@ -40,7 +40,8 @@ void main() {
       for (final profile in (json['layouts'] as Map).values)
         ...(profile[hub] as List? ?? const []).cast<String>(),
     };
-    expect(originalRoutes, hasLength(17));
+    // «Трекер» 02.01.2027 переехал в «Объём памяти».
+    expect(originalRoutes, hasLength(16));
     expect(originalRoutes, contains('/games/logical-fleet'));
   });
 

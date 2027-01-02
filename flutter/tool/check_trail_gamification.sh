@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # From flutter/: a fast gate before the full widget suite.
 set -euo pipefail
-flutter test --reporter expanded \
+# На Маке несколько чатов сразу: локальный гейт передаёт JOBS. На GitHub машина своя, предела нет.
+flutter test ${JOBS:+-j "$JOBS"} --reporter expanded \
   test/design/hardcoded_colors_ratchet_test.dart \
   test/game_clock_discipline_test.dart \
   test/l10n_keys_are_bundled_test.dart \

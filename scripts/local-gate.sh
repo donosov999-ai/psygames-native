@@ -39,6 +39,10 @@ echo "▶ изменено файлов: $(wc -l < "$CHANGED" | tr -d ' ')"
 
 # ── Нагрузка Мака: на перегруженной машине пробы падают по таймауту ложно ─────
 CORES="${CORES:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}"
+# 🔴 Проб одновременно — две, а не «по числу ядер». 02.01.2027 ступень троп шла без ограничения:
+# семь процессов, подкачка 14,4 из 15 ГБ, место на диске кончилось у всех чатов Мака.
+# Свободный Мак и никого рядом — `JOBS=4 scripts/local-gate.sh`.
+export JOBS="${JOBS:-2}"
 LOAD="$(sysctl -n vm.loadavg 2>/dev/null | awk '{print int($2)}')"
 if [ -n "$LOAD" ] && [ "$LOAD" -gt "$CORES" ]; then
   echo "⚠️  нагрузка $LOAD при $CORES ядрах — закрой симулятор/сборки, иначе будут ложные таймауты"
@@ -158,7 +162,7 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   fi
   if has '^(flutter/(lib/(games/(puzzles|sudoku)/|shell/)|test/(sudoku_counting_wave1|tatham_soft_entry_completion|lesson_button_and_player|puzzle_drag_and_second_action|puzzle_rules_reach_the_screen)_test\.dart)|frontend/src/games/tatham-bridge/)'; then
     if [ -f flutter/build/tatham/libtatham.dylib ] || [ -f flutter/build/tatham/libtatham.so ]; then
-      step "Flutter: нативные партии Тэтхэма" flutter flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart test/tatham_soft_entry_deals_test.dart test/tatham_soft_entry_phases_test.dart test/tatham_soft_entry_matrix_test.dart test/sudoku_counting_wave1_test.dart test/lesson_button_and_player_test.dart test/puzzle_drag_and_second_action_test.dart test/puzzle_rules_reach_the_screen_test.dart
+      step "Flutter: нативные партии Тэтхэма" flutter flutter test -j "$JOBS" --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart test/tatham_soft_entry_deals_test.dart test/tatham_soft_entry_phases_test.dart test/tatham_soft_entry_matrix_test.dart test/sudoku_counting_wave1_test.dart test/lesson_button_and_player_test.dart test/puzzle_drag_and_second_action_test.dart test/puzzle_rules_reach_the_screen_test.dart
     else
       echo "   · локальный движок Тэтхэма не собран; эти партии будут проверены в CI (flutter/tool/build_tatham.sh)"
     fi
@@ -167,7 +171,7 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh
   fi
   if [ $FULL -eq 1 ]; then
-    step "Flutter — ВСЕ пробы"               flutter flutter test -j "$((CORES > 4 ? CORES - 3 : 2))"
+    step "Flutter — ВСЕ пробы"               flutter flutter test -j "$JOBS"
   else
     FLIST="$LOG/flutter.txt"; : > "$FLIST"
     grep -E '^flutter/test/.*_test\.dart$' "$CHANGED" | sed 's#^flutter/##' >> "$FLIST"
@@ -194,7 +198,7 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
     fi
     sort -u "$FLIST" > "$FLIST.u"; N="$(wc -l < "$FLIST.u" | tr -d ' ')"
     if [ "$N" -gt 0 ]; then
-      step "Flutter — затронутые пробы ($N)" flutter flutter test -j "$((CORES > 4 ? CORES - 3 : 2))" $(tr '\n' ' ' < "$FLIST.u")
+      step "Flutter — затронутые пробы ($N)" flutter flutter test -j "$JOBS" $(tr '\n' ' ' < "$FLIST.u")
     fi
   fi
   [ -d "$LOG" ] && ls "$ROOT/flutter/assets/web" >/dev/null 2>&1 && \
@@ -202,7 +206,7 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
 fi
 for pkg in practice_kit ecosystem_coach reminders_kit; do
   if has "^packages/$pkg/"; then
-    step "пакет $pkg: анализатор + пробы" "packages/$pkg" bash -c 'flutter pub get >/dev/null && flutter analyze && flutter test'
+    step "пакет $pkg: анализатор + пробы" "packages/$pkg" bash -c 'flutter pub get >/dev/null && flutter analyze && flutter test -j "$JOBS"'
   fi
 done
 

@@ -102,7 +102,8 @@ void main() {
       final search = HubCardRoster(
         state,
         '/games/search-hub',
-      ).resolve(catalog).cards;
+        // «Трекер» 02.01.2027 переехал в «Объём памяти», но в «Тропе поиска» остался.
+      ).resolve(catalog, additional: const [objectTrackerCard]).cards;
       const monsters = (id: 'monster-traits', label: 'Монстры');
       final roster = HubTrailRoster(
         search,

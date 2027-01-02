@@ -169,8 +169,10 @@ String _entryRoad(Session s, StatsRules r) {
 /// `String(x)` веба для частей ключа: число 5 — «5», а не «5.0».
 String _js(Object? v) => v is double && v.isFinite && v == v.truncateToDouble() ? '${v.toInt()}' : '$v';
 
-Object _historyType(Session s) =>
-    sessionStatsType(s) == 'corsi_grid' ? 'corsi_grid' : sessionGameType(s);
+Object _historyType(Session s) {
+  final bucket = sessionStatsType(s);
+  return statsCatalogType(bucket) == bucket ? sessionGameType(s) : bucket;
+}
 
 /// `taskKey`: упражнение + уровень + дорога + настройки.
 String taskKey(Session s, StatsRules r) => [

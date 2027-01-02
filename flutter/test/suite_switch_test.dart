@@ -78,7 +78,7 @@ void main() {
     expect(find.text(L.t('suiteGameLabel')), findsOneWidget, reason: 'подпись «Игра» над плашками набора');
     for (final (route, key) in [
       ('/games/memory-matrix', 'suiteModeGrid'),
-      ('/games/corsi', 'suiteModeCorsi'),
+      ('/games/corsi', 'corsi'),
       ('/games/spatial-span', 'suiteModeBackward'),
     ]) {
       expect(find.descendant(of: chip(route), matching: find.text(L.t(key))), findsOneWidget, reason: route);

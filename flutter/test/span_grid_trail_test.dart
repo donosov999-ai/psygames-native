@@ -17,6 +17,7 @@ import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/games/quick_count/model.dart' as quick;
 import 'package:psygames_flutter/games/quick_count/screen.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/games/span_hub/trail_map.g.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
@@ -272,7 +273,6 @@ void main() {
         const hub = '/games/span';
         const route = '/games/span-trail';
         const progress = 'psygames_span_grid_trail_level___shared__';
-        const stars = 'psygames_span_grid_trail_stars___shared__';
         const personalLevel = 'psygames_memory_matrix_level___shared__';
         const personalStars = 'psygames_memory_matrix_stars___shared__';
         SharedPreferences.setMockInitialValues({
@@ -282,6 +282,7 @@ void main() {
           if (returning) personalStars: '{"20":2}',
         });
         var state = await _openPublishedCampaign();
+        Map<String, int> stars() => AuthoredTrailProgress.read(state, state.activeProfile, 'span_grid_trail');
         final effects = LevelResult.effects;
         final delay = LevelTransition.closeDelay;
         final resolve = LevelTransition.resolve;
@@ -403,7 +404,7 @@ void main() {
         final opening = lit();
         await runMatrix(pass: false);
         expect(state.get(progress) ?? '1', '1');
-        expect(state.get(stars), isNull);
+        expect(stars(), isEmpty);
         expect(journey, findsNothing);
         final retry = find.byKey(const Key('level-result-next'));
         await waitFrames(() => retry.hitTestable().evaluate().isNotEmpty);
@@ -423,8 +424,8 @@ void main() {
           expect(t.getCenter(cat), isNot(before));
           await waitFrames(() => journey.evaluate().isEmpty);
           await t.pumpAndSettle();
-          won['$level'] = 3;
-          expect(jsonDecode(state.get(stars)!), won);
+          won['matrix/static/$level'] = 3;
+          expect(stars(), won);
           expect(state.get(progress), '${level + 1}');
         }
 
@@ -441,7 +442,7 @@ void main() {
           t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
           4,
         );
-        expect(jsonDecode(state.get(stars)!), won);
+        expect(stars(), won);
         expect(state.get(personalLevel), returning ? '21' : null);
         expect(state.get(personalStars), returning ? '{"20":2}' : null);
       },
@@ -1269,7 +1270,6 @@ void main() {
     t,
   ) async {
     const level = 'psygames_span_grid_trail_level___shared__';
-    const stars = 'psygames_span_grid_trail_stars___shared__';
     const mine = 'psygames_targets_level___shared__';
     const mineStars = 'psygames_targets_stars___shared__';
     const map = Key('level-advance-trail');
@@ -1284,6 +1284,7 @@ void main() {
       mineStars: '{"7":3}',
     });
     final state = await _openPublishedCampaign();
+    Map<String, int> stars() => AuthoredTrailProgress.read(state, state.activeProfile, 'span_grid_trail');
     final voice = _VoiceSpy();
     List<VoiceClip> outcomes() => voice.cues
         .where(
@@ -1366,7 +1367,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 940));
     await t.pumpAndSettle();
     expect(state.get(level), '$position');
-    expect(state.get(stars), isNull);
+    expect(stars(), isEmpty);
     expect(find.byKey(map), findsNothing);
     expect(outcomes(), [ArcadeCue.roundLost]);
 
@@ -1388,7 +1389,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(state.get(level), '${position + 1}');
-    expect(state.get(stars), contains('"$position":3'));
+    expect(stars().values, [3]);
 
     expect(GamePreset.str('mode'), 'joker');
     expect(GamePreset.num('lvl', 0), 1);
@@ -1396,7 +1397,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 940));
     await t.pumpAndSettle();
     expect(state.get(level), '${position + 2}');
-    expect(state.get(stars), contains('"${position + 1}":3'));
+    expect(stars().values, [3, 3]);
     expect(
       find.byKey(map),
       findsOneWidget,

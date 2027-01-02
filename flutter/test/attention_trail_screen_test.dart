@@ -16,6 +16,7 @@ import 'support/trail_settings.dart';
 import 'package:psygames_flutter/games/stroop/model.dart';
 import 'package:psygames_flutter/games/stroop/screen.dart';
 import 'package:psygames_flutter/games/stroop_emotional/screen.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -267,7 +268,6 @@ void main() {
         const hub = '/games/attention-conflict';
         const trail = '/games/attention-trail';
         const levelKey = 'psygames_attention_trail_level___shared__';
-        const starsKey = 'psygames_attention_trail_stars___shared__';
         const personal = 'psygames_stroop_level___shared__';
         const personalStars = 'psygames_stroop_stars___shared__';
         SharedPreferences.setMockInitialValues({
@@ -277,6 +277,7 @@ void main() {
           if (returning) personalStars: '{"5":2}',
         });
         var state = await SharedState.open();
+        Map<String, int> stars() => AuthoredTrailProgress.read(state, state.activeProfile, 'attention_trail');
         // Legacy opening remains reachable for a profile that already owns
         // those positions; a fresh default is exercised separately above.
         final plan = AttentionPlan.decode(
@@ -404,7 +405,7 @@ void main() {
         final attempt = GamePreset.str('ladderRun');
         await play(1, correct: false);
         expect(state.get(levelKey) ?? '1', '1');
-        expect(state.get(starsKey), isNull);
+        expect(stars(), isEmpty);
         expect(journey, findsNothing);
         final retry = find.byKey(const Key('level-result-next'));
         await frames(() => retry.hitTestable().evaluate().isNotEmpty);
@@ -423,8 +424,8 @@ void main() {
           expect(t.getCenter(cat), isNot(from));
           await frames(() => journey.evaluate().isEmpty);
           await t.pumpAndSettle();
-          won['$level'] = 3;
-          expect(jsonDecode(state.get(starsKey)!), won);
+          won['/games/stroop|regular|$level'] = 3;
+          expect(stars(), won);
           expect(state.get(levelKey), '${level + 1}');
         }
 
@@ -443,7 +444,7 @@ void main() {
           t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
           4,
         );
-        expect(jsonDecode(state.get(starsKey)!), won);
+        expect(stars(), won);
         expect(state.get(personal), returning ? '6' : null);
         expect(state.get(personalStars), returning ? '{"5":2}' : null);
       },

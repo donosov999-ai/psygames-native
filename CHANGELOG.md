@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.28] — 2027-01-02
+
+- Quick Count and Object Tracker have two modes: in a grid and scattered. Each mode has its own levels and stars.
+- Both games are now in Memory Span, on the “Repeat the sequence” card. Your levels are saved.
+- Every game you turned on now comes up in a trail within one round. Passed levels no longer come back after Skip or a change of profile.
+- After a break the game can invite you back, once a day at most. You can turn this off in Settings.
+
 ## [2.75.27] — 2027-01-02
 
 - Mahjong has a 3D board. Tiles you can take are bright, the rest are grey. There are hints now, and undo has no limit.

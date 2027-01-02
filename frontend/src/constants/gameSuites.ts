@@ -100,7 +100,7 @@ export const GAME_SUITES: GameSuite[] = [
     descKey: 'suitePositionsDesc',
     modes: [
       { route: '/games/memory-matrix', labelKey: 'suiteModeGrid' },
-      { route: '/games/corsi', labelKey: 'suiteModeCorsi' },
+      { route: '/games/corsi', labelKey: 'corsi' },
       { route: '/games/spatial-span', labelKey: 'suiteModeBackward' },
     ],
   },

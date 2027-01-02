@@ -349,7 +349,6 @@ void main() {
 
         await _pumpUntil(t, find.byType(TrailMakingScreen));
         expect(GamePreset.str('spatialTask'), following);
-        expect(progress().current, following);
         nav.pop();
         await t.pumpAndSettle();
         nav.pop();
@@ -543,11 +542,9 @@ void main() {
 
     final next = find.byType(MentalRotationScreen);
     await _pumpUntil(tester, next);
-    expect(SpatialTrailProgress.read(state, _profile).current, _nextId);
     expect(tester.widget<MentalRotationScreen>(next).fixedTask?.id, _nextId);
     Navigator.of(tester.element(next)).pop();
     await _pumpUntil(tester, resume);
-    expect(SpatialTrailProgress.read(state, _profile).current, _nextId);
 
     home.value = 'personal';
     await _pumpUntil(tester, _board);

@@ -262,6 +262,7 @@
     "/games/puzzles?mode=Unruly": 12,
     "/games/puzzles?mode=Untangle": 20,
     "/games/pyramid-climbers": 10,
+    "/games/quick-count": null,
     "/games/rain-clouds": 5,
     "/games/reading-span": null,
     "/games/rectangle-count": 10,

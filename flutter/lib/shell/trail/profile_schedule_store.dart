@@ -117,9 +117,25 @@ class TrailProfileScheduleStore {
   final SharedState state;
   final String hub;
 
-  String _key(String profile) {
-    final scope = base64Url.encode(utf8.encode(jsonEncode([hub, profile])));
-    return 'psygames_trail_schedule_v1_$scope';
+  static const _prefix = 'psygames_trail_schedule_v1_';
+
+  String _key(String profile) =>
+      '$_prefix${base64Url.encode(utf8.encode(jsonEncode([hub, profile])))}';
+
+  /// Самый длинный пройденный порядок этой тропы среди профилей.
+  List<String> longestReached() {
+    var longest = const <String>[];
+    for (final key in state.keys.where((key) => key.startsWith(_prefix))) {
+      try {
+        final scope = jsonDecode(utf8.decode(base64Url.decode(key.substring(_prefix.length))));
+        if (scope is! List || scope.first != hub) continue;
+        final reached = TrailProfileScheduleState._decode(state.get(key)!).protectedPrefix;
+        if (reached.length > longest.length) longest = reached;
+      } on FormatException {
+        // Чужая или битая запись порядка не даёт.
+      }
+    }
+    return longest;
   }
 
   TrailProfileScheduleState? read(String profile) {

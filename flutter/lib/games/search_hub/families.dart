@@ -32,7 +32,6 @@ const searchFamilies = <HubFamily>[
   ]),
   HubFamily('familyTrack', [
     HubModeSection('familyTrack', [
-      '/games/object-tracker',
       '/games/search-runner',
     ]),
   ]),

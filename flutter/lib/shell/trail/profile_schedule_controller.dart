@@ -102,6 +102,7 @@ class TrailProfileScheduleController<T> {
       isOff: value.offModes.isEmpty
           ? null
           : (task) => value.offModes.contains(modeOf?.call(task)),
+      modeOf: modeOf,
       protectedPrefix: value.protectedPrefix,
       levelsPerGame: value.levelsPerGame,
       defaultLevelsPerGame: defaultLevelsPerGame,

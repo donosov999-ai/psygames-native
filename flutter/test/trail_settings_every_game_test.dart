@@ -86,7 +86,8 @@ void main() {
       final paths = {for (final route in games) Uri.parse(route).path};
       expect(
         rows.difference(games).where((r) => !paths.contains(Uri.parse(r).path)),
-        isEmpty,
+        // «Трекер» стоит в «Объёме памяти», а его ступени в «Тропе поиска» остались (02.01.2027).
+        hub == '/games/search-hub' ? ['/games/object-tracker'] : isEmpty,
       );
       for (final row in await trailSettingsGames(t)) {
         // Беглость речи и пересказ включает сам игрок.
@@ -133,7 +134,8 @@ void main() {
 
     test('его ступени уходят, остальные стоят как стояли, выбор переживает перезапуск', () async {
       final schedule = open();
-      expect(schedule.route, ['a/1', 'b/1', 'a+/1', 'b/2', 'a/2', 'a+/2']);
+      // За круг — каждая строка настроек по разу, семьи чередуются.
+      expect(schedule.route, ['a/1', 'b/1', 'a+/1', 'a/2', 'b/2', 'a+/2']);
       await schedule.apply(
         schedule.saved.withChoices(
           selectedGames: const ['a', 'b'],

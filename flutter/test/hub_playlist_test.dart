@@ -18,6 +18,7 @@ import 'package:psygames_flutter/games/sorting_hub/course_groups.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart';
+import 'package:psygames_flutter/games/object_tracker/screen.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/games/sudoku/junior.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
@@ -539,7 +540,8 @@ void main() {
     ),
     (
       hub: '/games/span',
-      added: 58,
+      // 58 уровней «Целей» и первые 20 «Трекера»: его лестница без потолка (02.01.2027).
+      added: 78,
       seed: (List<String> ids) => {
         'psygames_span_grid_trail_level___shared__': '${ids.length + 1}',
         'psygames_span_grid_trail_stars___shared__': jsonEncode({
@@ -635,7 +637,8 @@ void main() {
         setup.onStart(setup.current!);
         final level = int.parse(id.split('/').last);
         final screen = find.byType(
-          hub == '/games/span' ? TargetsScreen : SpatialLabScreen,
+          id.contains('/object-tracker/') ? ObjectTrackerScreen
+              : hub == '/games/span' ? TargetsScreen : SpatialLabScreen,
         );
         for (var i = 0; i < 100 && screen.evaluate().isEmpty; i++) {
           await tester.runAsync(
@@ -645,7 +648,8 @@ void main() {
         }
         expect(screen, findsOneWidget);
         expect(GamePreset.num('lvl', 0), level);
-        expect(id, contains('mode=${GamePreset.str('mode')}/'));
+        final mode = GamePreset.str('mode');
+        expect(id, mode.isEmpty ? isNot(contains('mode=')) : contains('mode=$mode/'));
         await tester.pumpWidget(const SizedBox());
         GamePreset.set(const {});
       }

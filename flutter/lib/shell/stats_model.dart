@@ -238,12 +238,16 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
     for (final st in stats)
       if (st.totalSessions > 0 && (scopeAll || inp.access.allows(statsCatalogType(st.gameType)))) st,
   ];
-  final hasGrid = scoped.any((s) => sessionStatsType(s) == 'corsi_grid');
-  String modeName(Object type, String base) => switch (type) {
-    'corsi_grid' => '$base · ${L.t('corsiGridLabel')}',
-    'corsi' when hasGrid => '$base · ${L.t('classicLabel')}',
-    _ => base,
-  };
+  final played = {for (final s in scoped) sessionStatsType(s)};
+  // Имя режима нужно, только когда сыграны оба: иначе человеку не с чем сравнивать.
+  String modeName(Object type, String base) {
+    for (final mode in layoutStats) {
+      if (type == mode.bucket) return '$base · ${L.t(mode.label)}';
+      if (type == mode.game && played.contains(mode.bucket)) return '$base · ${L.t(mode.base)}';
+    }
+    return base;
+  }
+
   return {
     'v': 1,
     'title': L.t('statistics'),

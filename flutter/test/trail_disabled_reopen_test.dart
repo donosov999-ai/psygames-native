@@ -114,10 +114,12 @@ void main() {
           state,
           hub: host,
         ).read(profile)!;
-        expect(saved.protectedPrefix, isNot(contains(old.first)));
-        expect(saved.protectedPrefix, contains(old[1]));
-        expect(map.stars.values, contains(3));
-        if (positional) expect(map.stars[2], 3);
+        // Прежние тропы считали такую ступень пройденной: она закрыта без звезды, и номер уровня
+        // у человека не меняется. Общая тропа её не засчитывала — выключенная игра уходит.
+        final numbered = kind != 'authored';
+        expect(saved.protectedPrefix, numbered ? old : old.skip(1));
+        expect(map.stars, {numbered ? 2 : 1: 3});
+        expect(map.current, numbered ? 3 : 2);
         expect(map.previewAt!(map.current!)!.taskId, old[2]);
         expect(t.takeException(), isNull);
       },

@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/mnemonics/screen.dart';
 import 'package:psygames_flutter/games/reading_span/model.dart';
 import 'package:psygames_flutter/games/span_hub/trail_map.g.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -152,8 +153,8 @@ void main() {
         await t.pumpAndSettle();
         final options = await trailSettingsGames(t);
         if (defaults) {
-          // Девять карточек раздела, у «Позиций» — три режима, каждый своей строкой.
-          expect(options, hasLength(11));
+          // Одиннадцать карточек раздела, у «Позиций» — три режима, каждый своей строкой.
+          expect(options, hasLength(13));
           expect(options.every((row) => row.value == true), isTrue);
           expect(
             t
@@ -234,7 +235,7 @@ void main() {
       expect(GamePreset.str(_task), 'ospan/main/1');
       expect(state.get(personal), '12');
       expect(schedule.read('nzt48')?.protectedPrefix, [id, 'ospan/main/1']);
-      expect(state.get('psygames_span_grid_trail_stars___shared__'), '{"1":3}');
+      expect(AuthoredTrailProgress.read(state, 'nzt48', 'span_grid_trail'), {id: 3});
       await _ready(t, 'равенство');
       await t.pumpAndSettle();
       final letters = <String>[];

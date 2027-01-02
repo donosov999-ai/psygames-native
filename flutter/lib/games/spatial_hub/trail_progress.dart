@@ -1,13 +1,15 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
-import '../../shell/level_access.dart';
+import '../../shell/authored_hub_trail.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/profile_schedule_store.dart';
 
 const spatialTrailSettingsHost = 'spatial_rotation_trail';
 
-/// Projects the current map ordering into the shared ladder, but commits
-/// progress and stars by stable task ID in one profile-scoped record.
+/// Прогресс карты уровней «Ментальной ротации». Её задания входят и в «Тропу пространства»,
+/// поэтому звёзды у них одни: запись тропы ведёт [AuthoredTrailProgress].
 class SpatialTrailProgress
     implements LevelStore, StarsStore, TrailJourneyStore {
   SpatialTrailProgress({
@@ -15,25 +17,49 @@ class SpatialTrailProgress
     required this.profile,
     required this.taskIds,
     required this.playedLevel,
-    this.replay = false,
-    this.scored = false,
-    this.isEnabled,
-    this.hasUnfinishedAttempt,
   });
 
   final SharedState state;
   final String profile;
   final List<String> taskIds;
   final int playedLevel;
-  final bool replay;
-  final bool scored;
-  final bool Function(String)? isEnabled;
-  final bool Function(String)? hasUnfinishedAttempt;
 
   static String key(String profile) =>
       SharedState.gamePreferenceKey('spatial_trail');
 
   static ({String? current, Map<String, int> stars}) read(
+    SharedState state,
+    String profile,
+  ) {
+    final own = _own(state, profile);
+    return (
+      current: own.current,
+      stars: AuthoredTrailProgress.combine(
+        own.stars, AuthoredTrailProgress.read(state, profile, spatialTrailSettingsHost),
+      ),
+    );
+  }
+
+  /// До 2.75.28 тропа вела свою запись. Один раз переносим её в общую: звёзды как есть, а
+  /// пропущенное раньше текущей ступени закрыто без звезды — назад тропа не возвращается.
+  static Future<void> adopt(SharedState state, List<String> catalog) async {
+    final profile = state.activeProfile;
+    final trail = AuthoredTrailProgress.key(profile, spatialTrailSettingsHost);
+    if (state.get(trail) != null) return;
+    final saved = _own(state, profile);
+    final reached = TrailProfileScheduleStore(state, hub: spatialTrailSettingsHost).longestReached();
+    // Закреплённого порядка нет только у самых давних записей: там шли по каталогу.
+    final route = reached.isEmpty ? catalog : reached;
+    final current = saved.map || saved.current == null ? -1 : route.indexOf(saved.current!);
+    // Пишем и пустую запись: второй раз по старой ступени тропу двигать нельзя.
+    await state.set(trail, jsonEncode({
+      for (final id in route.take(math.max(0, current))) id: 0,
+      ...saved.stars,
+    }));
+  }
+
+  /// `map` — ступень выбрана на карте «Ментальной ротации», а не пройдена в тропе.
+  static ({String? current, Map<String, int> stars, bool map}) _own(
     SharedState state,
     String profile,
   ) {
@@ -61,13 +87,13 @@ class SpatialTrailProgress
             }
           }
           final current = value['current'];
-          return (current: current is String ? current : null, stars: stars);
+          return (current: current is String ? current : null, stars: stars, map: value['map'] == true);
         }
       } on FormatException {
         // A bad local payload must not break opening the catalog.
       }
     }
-    return (current: null, stars: {});
+    return (current: null, stars: {}, map: false);
   }
 
   Future<void> _write(Map<String, int> stars, String? current) async {
@@ -76,14 +102,18 @@ class SpatialTrailProgress
       key(profile),
       jsonEncode({
         'current': ?current,
+        'map': true,
         'done': stars.keys.toList(),
         'stars': stars,
       }),
     );
+    // Тропу ещё не открывали — её запись возьмёт эти звёзды сама ([adopt]).
+    if (state.get(AuthoredTrailProgress.key(profile, spatialTrailSettingsHost)) != null) {
+      await AuthoredTrailProgress.keep(state, profile, spatialTrailSettingsHost, stars);
+    }
   }
 
   Future<void> markCurrent() async {
-    if (replay) return;
     await _write(read(state, profile).stars, taskIds[playedLevel - 1]);
   }
 
@@ -96,21 +126,8 @@ class SpatialTrailProgress
   }
 
   @override
-  int? nextJourneyPosition(int playedLevel) {
-    if (!scored) return playedLevel < taskIds.length ? playedLevel + 1 : null;
-    if (replay) return null;
-    final saved = read(state, profile);
-    final next = TrailStepAccess.nextIndex(
-      taskIds,
-      saved.stars,
-      wonHere: saved.stars,
-      activeId: saved.current,
-      after: playedLevel - 1,
-      isEnabled: isEnabled,
-      hasUnfinishedAttempt: hasUnfinishedAttempt,
-    );
-    return next < 0 ? null : next + 1;
-  }
+  int? nextJourneyPosition(int playedLevel) =>
+      playedLevel < taskIds.length ? playedLevel + 1 : null;
 
   @override
   Future<int?> readInt(String key) async {
@@ -140,23 +157,6 @@ class SpatialTrailProgress
     if (count != null && count > (saved.stars[id] ?? 0)) {
       saved.stars[id] = count;
     }
-    final next = scored && !replay
-        ? TrailStepAccess.nextIndex(
-            taskIds,
-            saved.stars,
-            wonHere: saved.stars,
-            after: playedLevel - 1,
-            isEnabled: isEnabled,
-            hasUnfinishedAttempt: hasUnfinishedAttempt,
-          )
-        : -1;
-    await _write(
-      saved.stars,
-      replay && saved.current != id
-          ? saved.current
-          : next < 0
-          ? null
-          : taskIds[next],
-    );
+    await _write(saved.stars, null);
   }
 }

@@ -182,8 +182,8 @@ export const GAMES: GameConfig[] = [
     icon: 'radio-button-on',
     route: '/games/object-tracker',
     category: 'attention',
-    // слежение глазами за целями среди отвлекающих
-    mergedInto: 'search_group',
+    // удержать помеченные шары среди одинаковых: семья «Повтори ряд» (Денис 02.01.2027)
+    mergedInto: 'span_group',
   },
   {
     id: 'eye_gym',
