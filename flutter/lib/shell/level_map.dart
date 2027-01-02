@@ -21,6 +21,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'app_look.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'game_shell.dart';
@@ -30,6 +31,7 @@ import 'level_access.dart';
 import 'level_ladder.dart' show LevelLadder, LevelSector;
 import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
+import 'design_template.dart';
 import 'game_colors.dart';
 import 'game_pet.dart' show PetHost;
 import 'pet_cat.dart';
@@ -501,6 +503,7 @@ class _LevelMapState extends State<_LevelMap>
     final c = _MapColors(context);
     final from = widget.advanceFrom;
     final travelling = from != null;
+    final theme = AppLook.mapTheme.value;
     final levelValue = travelling || widget.open ? '$_current' : '${widget.current}/$_last';
     // 🔴 ШАПКА И НИЖНИЙ РЯД — ОБЩИЕ, КАРКАСА (канон APP_CHROME_DESIGN_STANDARD_REF.md §1, §3): карта — экран
     // на [GameShell], как любая игра. Своей шапки и своего тулбара у карты нет (ошибка 11.11, Денис:
@@ -511,6 +514,7 @@ class _LevelMapState extends State<_LevelMap>
       levelMap: false,
       intermission: travelling,
       auroraTransparentField: true,
+      fieldBackground: theme == null ? null : _themeBackdrop(theme, c),
       auxRow: travelling ? null : AuxBar(children: [
         AuxAction(key: const Key('level-map-current'), icon: Icons.my_location_rounded, label: L.t('level'), onPressed: _toCurrent),
         AuxAction(key: const Key('level-map-play'), icon: Icons.play_arrow_rounded, label: L.t('start'), onPressed: () => Navigator.of(context).pop()),
@@ -518,11 +522,21 @@ class _LevelMapState extends State<_LevelMap>
       field: (context, _) => Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
-          child: Text(
-            travelling ? '${L.t('sdkNextLevel')} · $from → ${widget.current}' : L.t('tapNodeToReplay'),
-            key: travelling ? const Key('level-advance-trail') : null,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: c.textSoft),
+          // На картинке из магазина подпись терялась (замер 02.01.2027: контраст от 2,4), поэтому под ней плашка.
+          child: DecoratedBox(
+            key: const Key('level-map-hint'),
+            decoration: theme == null
+                ? const BoxDecoration()
+                : BoxDecoration(color: _veil(c).withValues(alpha: .86), borderRadius: BorderRadius.circular(14)),
+            child: Padding(
+              padding: theme == null ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                travelling ? '${L.t('sdkNextLevel')} · $from → ${widget.current}' : L.t('tapNodeToReplay'),
+                key: travelling ? const Key('level-advance-trail') : null,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: c.textSoft),
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -556,6 +570,19 @@ class _LevelMapState extends State<_LevelMap>
       ]),
     );
   }
+
+  Color _veil(_MapColors c) => (c.aurora ? auroraToken('background', dark: c.dark) : null) ?? c.scheme.surface;
+
+  /// Тема из магазина — картинка за картой под дымкой цвета фона, чтобы узлы и подписи читались.
+  Decoration _themeBackdrop(String theme, _MapColors c) => BoxDecoration(
+        color: _veil(c),
+        image: DecorationImage(
+          image: AssetImage('assets/map-themes/$theme.webp'),
+          fit: BoxFit.cover,
+          colorFilter: ColorFilter.mode(_veil(c).withValues(alpha: c.dark ? .6 : .45), BlendMode.srcOver),
+          onError: (_, _) {}, // неизвестная тема — ровный фон, а не ошибка на экране
+        ),
+      );
 
   Widget _synapse(double width, _MapColors c, VictoryStyle style) {
     const size = 72.0;

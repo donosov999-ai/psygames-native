@@ -113,7 +113,7 @@ class ShopActions {
         final item = _find(data.cosmetics, id);
         if (item == null || id == null || owned.contains(id)) return noWrite();
         final type = item['type'], value = item['value'];
-        if ((const {'theme', 'background', 'badge'}.contains(type) &&
+        if ((const {'background', 'badge'}.contains(type) &&
                 value == profile) ||
             (type == 'digits' && value == data.digitDefault(profile))) {
           return noWrite();

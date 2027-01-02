@@ -3530,7 +3530,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "Elegant",
   "cosName_profile_item": "Profilstil",
   "cosDesc_digits_generic": "Gezeichnete Sudoku-Ziffern — Auswahl in den Partie-Einstellungen",
-  "cosDesc_theme_generic": "Levelkarten-Hintergrund im Stil eines anderen Profils",
+  "cosDesc_theme_generic": "Levelkarten-Hintergrund im Stil des Profils",
   "cosDesc_background_generic": "Startbildschirm-Hintergrund im Stil eines anderen Profils",
   "cosDesc_badge_generic": "Abzeichen eines anderen Profils auf deinem Chip",
   "digitsLockedShop": "Dieses Ziffernset gibt es im Shop",

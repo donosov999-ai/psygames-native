@@ -30,6 +30,9 @@ class AppLook {
   /// Акцент текущего профиля (или надетый). Экраны оболочки красят им кнопки и тумблеры.
   static final accent = ValueNotifier<Color>(const Color(0xFF0A84FF));
 
+  /// Надетая в магазине тема карты уровней; `null` — карта без картинки, как всегда.
+  static final mapTheme = ValueNotifier<String?>(null);
+
   static UiTemplate template = UiTemplate.classic;
 
   static const overrideKey = '${SharedState.prefix}theme_override';
@@ -77,10 +80,21 @@ class AppLook {
     return hexColor(hex ?? _profile(p)['accent'] as String?) ?? const Color(0xFF0A84FF);
   }
 
+  static const _mapThemePrefix = 'theme_';
+  static String? mapThemeOf(SharedState s) {
+    try {
+      final id = (jsonDecode(s.get(equippedKey(s.activeProfile)) ?? '{}') as Map)['theme'];
+      return id is String && id.startsWith(_mapThemePrefix) ? id.substring(_mapThemePrefix.length) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static void refresh(SharedState s) {
     template = parseUiTemplate(s.get(uiTemplateKey));
     mode.value = isDark(s) ? ThemeMode.dark : ThemeMode.light;
     accent.value = accentOf(s);
+    mapTheme.value = mapThemeOf(s);
   }
 
   /// Цвет токена веба (`background`, `surface`, `card`, `text`, `textSecondary`, `border`…).

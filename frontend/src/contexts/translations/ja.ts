@@ -2689,7 +2689,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "エレガント",
   "cosName_profile_item": "プロフィールスタイル",
   "cosDesc_digits_generic": "手描きの数独数字 — 対局設定で選べます",
-  "cosDesc_theme_generic": "別プロフィールのスタイルのレベルマップ背景",
+  "cosDesc_theme_generic": "プロフィールのスタイルのレベルマップ背景",
   "cosDesc_background_generic": "別プロフィールのスタイルのホーム画面背景",
   "cosDesc_badge_generic": "ホームチップに別プロフィールのバッジを表示",
   "digitsLockedShop": "この数字セットはショップで販売中",

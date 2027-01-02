@@ -159,9 +159,10 @@ Map<String, Object?> shopModelFrom(
   }
 
   /// `shopItems`: свой арт профиля и свои цифры по умолчанию не продаются — они и так применяются.
+  /// Тема карты уровней сама не надевается никому, поэтому продаются все 12 (Денис, 02.01.2027).
   bool forSale(Map<String, Object?> c) {
     final type = c['type'];
-    if ((type == 'theme' || type == 'background' || type == 'badge') && c['value'] == pid) return false;
+    if ((type == 'background' || type == 'badge') && c['value'] == pid) return false;
     return !(type == 'digits' && c['value'] == digitDefault);
   }
 

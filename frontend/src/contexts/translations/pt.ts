@@ -3530,7 +3530,7 @@ const t: Record<string, string> = {
   "cosName_digits_elegant": "Elegante",
   "cosName_profile_item": "Estilo de perfil",
   "cosDesc_digits_generic": "Dígitos desenhados para sudoku — escolha nas opções da partida",
-  "cosDesc_theme_generic": "Fundo do mapa de níveis no estilo de outro perfil",
+  "cosDesc_theme_generic": "Fundo do mapa de níveis no estilo do perfil",
   "cosDesc_background_generic": "Fundo da tela inicial no estilo de outro perfil",
   "cosDesc_badge_generic": "Emblema de outro perfil no seu chip",
   "digitsLockedShop": "Este set de dígitos é vendido na loja",
