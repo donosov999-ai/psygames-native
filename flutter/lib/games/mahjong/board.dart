@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -207,7 +208,7 @@ class _LayerShadow extends CustomPainter {
 
   @override
   bool shouldRepaint(_LayerShadow old) =>
-      old.g.tile != g.tile || old.g.aspect != g.aspect || old.faces.length != faces.length;
+      old.g.tile != g.tile || old.g.aspect != g.aspect || !listEquals(old.faces, faces);
 }
 
 class _TileBody extends CustomPainter {

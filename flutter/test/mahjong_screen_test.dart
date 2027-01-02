@@ -879,4 +879,34 @@ void main() {
       }
     },
   );
+
+  testWidgets('новая доска с тем же числом плиток получает свою тень, а не прежнюю', (t) async {
+    // Так меняется расклад на экране выбора уровня: виджет тот же, места другие.
+    Future<CustomPainter> shadowOf(List<int> columns) async {
+      await t.pumpWidget(MaterialApp(
+        home: MahjongBoard(
+          tiles: [
+            for (final (i, x) in columns.indexed) Tile(id: i, x: x, y: 0, layer: 0, symbol: 0),
+          ],
+          alive: List<bool>.filled(columns.length, true),
+          selected: null,
+          blockers: const [],
+          hidden: false,
+          won: false,
+          height: 224,
+        ),
+      ));
+      return t
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((w) => w.painter)
+          .whereType<CustomPainter>()
+          .firstWhere((p) => '${p.runtimeType}' == '_LayerShadow');
+    }
+
+    final before = await shadowOf([0, 2, 8]);
+    final same = await shadowOf([0, 2, 8]);
+    expect(same.shouldRepaint(before), isFalse, reason: 'та же доска — перерисовывать нечего');
+    final after = await shadowOf([0, 6, 8]);
+    expect(after.shouldRepaint(before), isTrue, reason: 'плитка переехала, тень обязана переехать с ней');
+  });
 }
