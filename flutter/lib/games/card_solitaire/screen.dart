@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/game_effect_audio.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
@@ -315,13 +317,14 @@ class _CardSolitaireScreenState extends State<CardSolitaireScreen> {
         last.options.length > 1 &&
         _history.isNotEmpty) {
       final next = (last.index + 1) % last.options.length;
+      final home = _history.last.foundations.fold(0, (sum, n) => sum + n);
       setState(() {
         _game = _history.removeLast();
         _moves.removeLast();
         _do(last.options[next]);
         _lastTap = (card: card, options: last.options, index: next);
       });
-      unawaited(_feedback.show(true, true));
+      _moveCue(home);
       return;
     }
     final options = g.tapTargets(s);
@@ -329,17 +332,25 @@ class _CardSolitaireScreenState extends State<CardSolitaireScreen> {
       unawaited(_feedback.show(false, true));
       return;
     }
+    final home = _atHome;
     setState(() {
       _do(options.first);
       _lastTap = (card: card, options: options, index: 0);
     });
-    unawaited(_feedback.show(true, true));
+    _moveCue(home);
   }
+
+  /// Карта ушла в «дом» — звук сбора, легла в столбец — звук карты.
+  void _moveCue(int homeBefore) => unawaited(_feedback.show(true, true,
+      move: _atHome > homeBefore ? GameSound.group : GameSound.landing));
+
+  int get _atHome => _game!.foundations.fold(0, (sum, n) => sum + n);
 
   void _tapStock() {
     final g = _game!;
     if (g.won || !g.canDraw()) return;
     setState(() => _do(const KMove.draw()));
+    unawaited(GameCues(widget.state).move());
   }
 
   @override

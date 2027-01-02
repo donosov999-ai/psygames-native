@@ -182,8 +182,9 @@ class AnswerFeedback {
 
   /// Отклик на ответ: подсветка, вибрация, звук; вернётся через [hold], когда подсветка снята.
   /// `right` — для игр, где «верно» не сводится к равенству (несколько верных вариантов).
-  Future<void> show(Object? picked, Object? correct, {bool? right, bool haptic = true}) =>
-      _present(picked, correct, right: right, haptic: haptic);
+  /// `move` — звук принятого хода вместо «верно»: положил карту, собрал ряд. Ошибка звучит ошибкой всегда.
+  Future<void> show(Object? picked, Object? correct, {bool? right, bool haptic = true, GameSound? move}) =>
+      _present(picked, correct, right: right, haptic: haptic, move: move);
 
   /// A delayed outcome can acknowledge the accepted input without revealing
   /// whether it was right. On reveal, suppress the second light click.
@@ -205,7 +206,7 @@ class AnswerFeedback {
       _present(picked, correct, right: right, remaining: remaining);
 
   Future<void> _present(Object? picked, Object? correct,
-      {bool? right, Duration? remaining, bool haptic = true}) async {
+      {bool? right, Duration? remaining, bool haptic = true, GameSound? move}) async {
     if (_disposed) return;
     _cancelWait();
     final ok = right ?? picked == correct;
@@ -233,7 +234,7 @@ class AnswerFeedback {
       unawaited(ok ? _haptics.hit() : _haptics.miss());
     }
     if (remaining == null && delivery.sound) {
-      _audio.emit(ok ? GameSound.correct : GameSound.wrong, 'answer$seq');
+      _audio.emit(ok ? move ?? GameSound.correct : GameSound.wrong, 'answer$seq');
     }
     if (!timed) return;
     _timer = gameTimeout(visibleFor, () {
