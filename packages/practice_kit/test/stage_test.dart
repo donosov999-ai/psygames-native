@@ -22,6 +22,7 @@ import 'package:practice_kit/practice_kit.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   _phaseClockTests();
+  _ownArtworkTests();
 
   test('🔴 в вырезку каждого набора не попадает ни одна рука', () async {
     // Исходник читается по пикселям: руки на нём — отдельные непрозрачные
@@ -292,3 +293,69 @@ int _boxIndex(int edge) => const {0: 2, 1: 0, 2: 3, 3: 1}[edge]!;
 
 String _edgeName(int edge) =>
     const {0: 'левая', 1: 'верхняя', 2: 'правая', 3: 'нижняя'}[edge]!;
+
+/// Рисунок приложения: встаёт вместо рисунка пакета, а без него вид прежний.
+void _ownArtworkTests() {
+  final engine = Practices(
+    jsonDecode(File('assets/practices.json').readAsStringSync()),
+  );
+  Json cue(String set, String program, String step, [double progress = .25]) =>
+      {
+        'setId': set,
+        'programId': program,
+        'stepId': step,
+        'title': step,
+        'progress': progress,
+      };
+  const own = Key('own');
+  Future<List<(String, Offset?)>> pump(
+    WidgetTester t,
+    Json step, {
+    bool artwork = true,
+  }) async {
+    final asked = <(String, Offset?)>[];
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PracticeStage(
+            engine: engine,
+            cues: [step],
+            elapsed: 0,
+            artwork: artwork
+                ? (c, ms, gaze) {
+                    asked.add((c['stepId'] as String, gaze));
+                    return const SizedBox.expand(key: own);
+                  }
+                : null,
+          ),
+        ),
+      ),
+    );
+    return asked;
+  }
+
+  for (final (set, program, step, was) in [
+    ('postures', 'horse-shallow', 'horse-hold', PracticeArtwork),
+    ('face-massage', 'gua-sha-jaw', 'jaw-left', PracticeArtwork),
+    ('breathing', 'coherent', 'inhale', BreathVisual),
+    ('abdomen', 'level-1', 'release', MuscleBodyVisual),
+  ]) {
+    testWidgets('свой рисунок вместо $was: $set', (t) async {
+      await pump(t, cue(set, program, step), artwork: false);
+      expect(find.byType(was), findsOneWidget);
+      expect(await pump(t, cue(set, program, step)), [(step, null)]);
+      expect(find.byKey(own), findsOneWidget);
+      expect(find.byType(was), findsNothing);
+    });
+  }
+
+  testWidgets('глаза: рисунок знает, где точка, и точка остаётся', (t) async {
+    // Четверть круга из трёх: точка внизу.
+    final asked = await pump(t, cue('eye-gym', 'desk', 'circle', 1 / 12));
+    expect(asked.single.$2!.dy, greaterThan(.8));
+    expect(
+      find.byWidgetPredicate((w) => w is CustomPaint && w.painter is FlyingEye),
+      findsOneWidget,
+    );
+  });
+}

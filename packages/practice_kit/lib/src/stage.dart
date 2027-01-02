@@ -33,6 +33,11 @@ class PracticeStage extends StatelessWidget {
   /// расслабление, изометрия, осознанное движение). Включает само приложение:
   /// вид «Паузы» PsyGames решением Дениса остаётся прежним.
   final bool bodyMotion;
+
+  /// Свой рисунок приложения для шага; null — рисунок пакета. Кадр обязан
+  /// зависеть только от шага и его `progress`: на паузе они не меняются.
+  /// `gaze` — где сейчас точка для глаз: x вправо, y вниз, от −1 до 1.
+  final Widget? Function(Json cue, int durationMs, Offset? gaze)? artwork;
   const PracticeStage({
     super.key,
     this.onEyeHit,
@@ -42,6 +47,7 @@ class PracticeStage extends StatelessWidget {
     this.running = true,
     this.locale = 'ru',
     this.bodyMotion = false,
+    this.artwork,
   });
   @override
   Widget build(BuildContext context) {
@@ -71,7 +77,27 @@ class PracticeStage extends StatelessWidget {
       builder: (context, box) {
         final w = box.maxWidth, h = box.maxHeight;
         final sceneWidth = w;
-        final massage = picture?['setId'] == 'face-massage';
+        // Одно дыхание без других практик тоже может показать человек; в паре
+        // его ведёт рамка, а место в ней занимает вторая практика.
+        final leader = picture ?? (eye == null ? breath : null);
+        final own = leader == null
+            ? null
+            : artwork?.call(leader, _duration(leader), null);
+        // Лицо показывает, как ведут глазами, а следят по-прежнему за точкой.
+        // В играх «поймай» и «две точки» середина поля занята самой игрой.
+        final target = eye == null || specialEye
+            ? null
+            : eyePosition(eye, size: Size(w, h));
+        final face = eye == null || specialEye || cues.length > 1
+            ? null
+            : artwork?.call(
+                eye,
+                _duration(eye),
+                target == null
+                    ? null
+                    : Offset(target.dx * 2 - 1, target.dy * 2 - 1),
+              );
+        final massage = own == null && picture?['setId'] == 'face-massage';
         // Картинка — ВНУТРИ рамки фаз и по её центру: геометрия у них одна
         // (`phaseFrame`). Массаж лица рамки не имеет и остаётся своим полем.
         final frame = phaseFrame(Size(sceneWidth, h)).deflate(10);
@@ -87,6 +113,22 @@ class PracticeStage extends StatelessWidget {
           label: cues.map((c) => c['title']).join(', '),
           child: Stack(
             children: [
+              if (face != null)
+                Center(
+                  child: SizedBox.square(
+                    dimension: math.min(w * .62, h * .5),
+                    // Рамки здесь нет, и крупный план обрывался бы квадратом:
+                    // края тают.
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: const RadialGradient(
+                        colors: [Color(0xffffffff), Color(0x00ffffff)],
+                        stops: [.84, 1],
+                      ).createShader,
+                      child: face,
+                    ),
+                  ),
+                ),
               if (picture != null && massage)
                 Center(
                   child: SizedBox.square(
@@ -96,7 +138,21 @@ class PracticeStage extends StatelessWidget {
                 ),
               // Рамка — круг или многоугольник: картинка обрезается кругом,
               // иначе её углы торчали бы за линию.
-              if (picture != null && !massage && !bodyZones)
+              // Круг режет только по самой линии: стопы в нём целы, а крупный
+              // план не вылезает наружу.
+              if (own != null)
+                Positioned.fromRect(
+                  rect: frame.inflate(10),
+                  child: round
+                      ? ClipOval(
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: own,
+                          ),
+                        )
+                      : Padding(padding: const EdgeInsets.all(10), child: own),
+                ),
+              if (own == null && picture != null && !massage && !bodyZones)
                 Positioned.fromRect(
                   rect: frame,
                   child: round
@@ -124,7 +180,7 @@ class PracticeStage extends StatelessWidget {
                 ),
               // A separate orb would cover the anatomical illustration.
               // In combinations, the perimeter remains the breathing guide.
-              if (bodyZones)
+              if (bodyZones && own == null)
                 Positioned.fromRect(
                   rect: frame,
                   child: MuscleBodyVisual(
@@ -137,6 +193,7 @@ class PracticeStage extends StatelessWidget {
               if (breath != null &&
                   eye == null &&
                   picture == null &&
+                  own == null &&
                   !bodyZones)
                 Align(
                   alignment: const Alignment(0, -.1),
@@ -172,10 +229,13 @@ class PracticeStage extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (eye != null && !specialEye && eyePosition(eye) != null)
+              // На сведении лицо ведёт глазами за своим пальцем: вторая цель
+              // спорила бы с ним.
+              if (target != null &&
+                  !(face != null && eye!['stepId'] == 'converge'))
                 Builder(
                   builder: (_) {
-                    final p = eyePosition(eye, size: Size(w, h))!;
+                    final p = target;
                     // 🔴 ЗА ЧЕМ СЛЕДИТЬ ГЛАЗАМИ — САМ ГЛАЗ (ТЗ Дениса 23.09.2026:
                     // «для зарядки глаз цвет тоже надо поменять или вообще
                     // отрисовать глазик летающий, круглый»). Бирюзовый кружок
