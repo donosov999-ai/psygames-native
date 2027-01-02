@@ -1432,6 +1432,7 @@
 "feedbackSendingProgress":"Enviando… {n} s",
 "feedbackSendingSlow":"Subiendo la captura y la grabación: suele tardar hasta 10 segundos. No cierres esta ventana.",
 "feedbackTabDialog":"Diálogo",
+"feedbackWriteUs":"Escríbenos",
 "field":"Campo",
 "figAcorn":"Bellota",
 "figAnchor":"Ancla",

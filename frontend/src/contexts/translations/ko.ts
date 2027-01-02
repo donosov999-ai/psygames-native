@@ -2867,6 +2867,7 @@ const t: Record<string, string> = {
   "feedbackSendFailed": "전송에 실패했어요. 인터넷을 확인하고 다시 시도해 주세요.",
   "feedbackFabLabel": "문제 알리기",
   "feedbackTabWrite": "쓰기",
+  "feedbackWriteUs": "문의하기",
   "feedbackTabDialog": "대화",
   "bugFixTeam": "PsyGames 팀",
   "bugFixUnreadReply": "새 답변",

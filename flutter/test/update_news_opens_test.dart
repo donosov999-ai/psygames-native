@@ -78,6 +78,11 @@ void main() {
     await t.runAsync(server.stop);
   }
 
+  Finder key(String k) => find.byKey(ValueKey(k));
+  final form = <String, Object?>{
+    ...(jsonDecode(File('test/fixtures/feedback_model.json').readAsStringSync()) as Map).cast<String, Object?>(),
+    'open': true, 'messenger': true, 'title': 'BugFix', 'close': 'Закрыть', 'newsLabel': 'Что нового',
+  };
   const known = {'psygames_active_profile': 'free', 'psygames_onboarding_picked_free': '1'};
 
   for (final (title, seen) in [('со старой версии', older), ('версию раньше не запоминали', '')]) {
@@ -88,7 +93,9 @@ void main() {
       expect(FeedbackHost.freshVersion, version);
       expect(web.controllers.last.js.where((js) => js.contains('"#feedback"') && js.contains('.open(')), hasLength(1));
       expect(state.get(UpdateNews.seenKey), version);
-      Navigator.of(t.element(find.byType(FeedbackScreen))).pop();
+      ScreenUi.model(FeedbackHost.route).value = form;
+      await wait(t);
+      await t.tap(key(seen.isEmpty ? 'feedback-close' : 'feedback-got-it'));
       await wait(t);
       expect(find.byType(FeedbackScreen), findsNothing);
       expect(FeedbackHost.freshVersion, isNull, reason: 'дальше окно открывает человек, как обычно');
@@ -152,6 +159,7 @@ void main() {
     FeedbackHost.freshVersion = version;
     addTearDown(() => FeedbackHost.freshVersion = null);
     ScreenUi.model(FeedbackHost.route).value = {
+      ...(jsonDecode(File('test/fixtures/feedback_model.json').readAsStringSync()) as Map).cast<String, Object?>(),
       'open': true, 'messenger': true, 'title': 'BugFix', 'close': 'Закрыть', 'newsLabel': 'Что нового',
       'dialog': {'bubbles': [for (var i = 0; i < 12; i++) {'key': 'm$i', 'me': true, 'sender': 'Вы', 'text': 'сообщение $i', 'timestamp': '2026-12-${10 + i}T10:00:00Z'}]},
     };
@@ -169,8 +177,19 @@ void main() {
     expect(card, findsOneWidget);
     final line = (entries.first['ru'] as List).first as String;
     expect(find.textContaining(line), findsOneWidget, reason: 'заметки видны без нажатия');
+    final tile = t.widget<ExpansionTile>(find.descendant(of: card, matching: find.byType(ExpansionTile)));
+    expect(tile.shape, const Border(), reason: 'черта не торчит за скруглённые углы');
     expect(t.getRect(card).top, lessThan(260));
     expect(find.textContaining((entries[1]['ru'] as List).first as String), findsNothing);
+    // Два выхода, как в Chess & Go; форма отзыва ждёт за «Написать нам».
+    expect(key('feedback-close').hitTestable(), findsOneWidget);
+    expect(find.descendant(of: key('feedback-got-it'), matching: find.text('Понятно')), findsOneWidget);
+    expect(t.getSize(key('feedback-got-it')).height, greaterThanOrEqualTo(52));
+    expect(key('feedback-text'), findsNothing);
+    await t.tap(find.text('Написать нам'));
+    await t.pump();
+    expect(key('feedback-text'), findsOneWidget);
+    expect(key('feedback-got-it'), findsNothing);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 3));
   });

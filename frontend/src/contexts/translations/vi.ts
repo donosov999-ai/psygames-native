@@ -1436,6 +1436,7 @@ const t: Record<string, string> = {
   "feedbackSendingProgress": "Đang gửi… {n} giây",
   "feedbackSendingSlow": "Đang tải ảnh chụp màn hình và bản ghi — thường tới 10 giây. Vui lòng để màn hình này mở.",
   "feedbackTabDialog": "Trò chuyện",
+  "feedbackWriteUs": "Viết cho chúng tôi",
   "field": "Vùng",
   "figAcorn": "Quả sồi",
   "figAnchor": "Mỏ neo",

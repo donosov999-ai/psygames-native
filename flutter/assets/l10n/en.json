@@ -1432,6 +1432,7 @@
 "feedbackSendingProgress":"Sending… {n}s",
 "feedbackSendingSlow":"Uploading the screenshot and recording — usually up to 10 seconds. Please keep this open.",
 "feedbackTabDialog":"Dialog",
+"feedbackWriteUs":"Write to us",
 "field":"Field",
 "figAcorn":"Acorn",
 "figAnchor":"Anchor",

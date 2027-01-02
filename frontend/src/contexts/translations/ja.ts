@@ -2030,6 +2030,7 @@ const t: Record<string, string> = {
   "feedbackSendFailed": "送信できませんでした。通信環境を確認してもう一度お試しください。",
   "feedbackFabLabel": "フィードバックを送る",
   "feedbackTabWrite": "書く",
+  "feedbackWriteUs": "メッセージを送る",
   "feedbackTabDialog": "ダイアログ",
   "bugFixTeam": "PsyGames チーム",
   "bugFixUnreadReply": "新しい返信",

@@ -1432,6 +1432,7 @@
 "feedbackSendingProgress":"보내는 중… {n}초",
 "feedbackSendingSlow":"스크린샷과 녹음을 업로드하고 있어요. 보통 10초 정도 걸립니다. 창을 닫지 마세요.",
 "feedbackTabDialog":"대화",
+"feedbackWriteUs":"문의하기",
 "field":"게임판",
 "figAcorn":"도토리",
 "figAnchor":"닻",

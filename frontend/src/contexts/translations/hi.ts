@@ -2686,6 +2686,7 @@ const t: Record<string, string> = {
   "feedbackSendFailed": "भेजा नहीं जा सका। इंटरनेट जांचें और फिर कोशिश करें।",
   "feedbackFabLabel": "समस्या बताएं",
   "feedbackTabWrite": "लिखें",
+  "feedbackWriteUs": "हमें लिखें",
   "feedbackTabDialog": "संवाद",
   "bugFixTeam": "PsyGames टीम",
   "bugFixUnreadReply": "नया जवाब",

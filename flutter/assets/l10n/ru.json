@@ -1432,6 +1432,7 @@
 "feedbackSendingProgress":"Отправляем… {n} с",
 "feedbackSendingSlow":"Снимок экрана и запись уходят на сервер — обычно до 10 секунд. Не закрывайте окно.",
 "feedbackTabDialog":"Диалог",
+"feedbackWriteUs":"Написать нам",
 "field":"Поле",
 "figAcorn":"Жёлудь",
 "figAnchor":"Якорь",

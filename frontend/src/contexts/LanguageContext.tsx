@@ -6072,6 +6072,7 @@ const translations: Translations = {
   feedbackSendFailed: { ru: 'Не удалось отправить. Проверь интернет и попробуй ещё раз.', en: 'Failed to send. Check your connection and try again.' },
   feedbackFabLabel: { ru: 'Сообщить о проблеме', en: 'Send feedback' },
   feedbackTabWrite: { ru: 'Написать', en: 'Write' },
+  feedbackWriteUs: { ru: 'Написать нам', en: 'Write to us' },
   feedbackTabDialog: { ru: 'Диалог', en: 'Dialog' },
   bugFixTeam: { ru: 'Команда PsyGames', en: 'PsyGames team' },
   bugFixUnreadReply: { ru: 'Новый ответ', en: 'New reply' },
