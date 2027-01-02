@@ -549,6 +549,9 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     final langs = _langs;
     final seconds = [for (final l in langs) if (l != _target) l];
     final theme = Theme.of(context);
+    // Пауза и окно победы берут «текущую» лестницу: это лестница режима, который на экране,
+    // а не та, что загрузилась последней. Режим меняют и кнопка, и язык, поэтому место одно.
+    _lad.activateForCurrentScreen();
     return SizedBox(
       height: h,
       child: SingleChildScrollView(
