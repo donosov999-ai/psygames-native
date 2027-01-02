@@ -65,10 +65,14 @@ void main() {
       // у адреса строк. Строка без режима играет один из режимов («Блоки»), он может совпасть с
       // соседней строкой: такую одну недостачу прощаем.
       final round = steps.take(rows.length);
+      int played(Iterable<Uri> round, String path, Set<String> names) => {
+        for (final step in round)
+          if (step.path == path) [for (final name in names) step.queryParameters[name]].join('|'),
+      }.length;
       final late_ = [
         for (final path in {for (final row in rows) row.path})
           if (rows.where((row) => row.path == path).toList() case final own)
-            if ({for (final step in round) if (step.path == path) step.queryParameters['mode']}.length <
+            if (played(round, path, {for (final row in own) ...row.queryParameters.keys}) <
                 own.length - (own.length > 1 && own.any((row) => !row.hasQuery) ? 1 : 0))
               path,
       ];

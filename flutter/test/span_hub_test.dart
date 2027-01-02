@@ -113,15 +113,15 @@ void main() {
     }
   });
 
-  testWidgets('🔴 шапка — та же, что у веб-развилки: заголовок, призыв и сноска раздела', (tester) async {
+  testWidgets('🔴 шапка раздела: заголовок и свой призыв, служебной сноски нет', (tester) async {
     final state = await SharedState.open();
     await boot(tester, SpanHubScreen(state: state, isNative: (r) => true));
     expect(find.text('Объём памяти'), findsWidgets, reason: 'заголовок развилки');
-    // До 30.09.2026 натив подставлял общее «Выбери упражнение» и терял сноску.
     expect(find.text('Выбери модальность'), findsOneWidget, reason: 'призыв развилки, а не общий');
-    await tester.scrollUntilVisible(find.textContaining('max_span'), 120,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('max_span'), findsOneWidget, reason: 'сноска веб-развилки');
+    // «Биомаркер max_span…» людям ничего не говорил, Денис убрал его по кадрам 02.01.2027.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('max_span', skipOffstage: false), findsNothing);
   });
 
   testWidgets('🔴 на карточке — уровень ИЗ ОБЩЕЙ ПАМЯТИ, а не единица', (tester) async {
