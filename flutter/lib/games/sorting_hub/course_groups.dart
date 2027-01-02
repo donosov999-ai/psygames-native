@@ -6,6 +6,81 @@ import '../pentomino/pento_paint_screen.dart';
 import '../pentomino/planet_rings_screen.dart';
 import '../pentomino/statue_park_screen.dart';
 import '../pentomino/placement_variants.dart';
+import '../sorting_pilot/boards.dart';
+import '../sorting_pilot/screen.dart';
+import '../sorting_workshop/registry.dart';
+import '../sorting_workshop/screen.dart';
+
+final sortingWorkshopGroup = HubModeGroup(
+  'workshopPlanning',
+  [for (final mode in WorkshopMode.values) mode.route],
+  extras: [
+    for (final mode in WorkshopMode.values)
+      HubCard(
+        route: mode.route,
+        icon: 'grid',
+        nameKey: mode.titleKey,
+        descKey: mode.ruleKey,
+        type: null,
+        levelKey: mode.id,
+      ),
+  ],
+  nativeHomeRoutes: workshopByRoute.keys.toSet(),
+  setupLevelLimits: {
+    for (final mode in WorkshopMode.values) mode.route: mode.levels.length,
+  },
+  modeExamples: {
+    for (final mode in WorkshopMode.values) mode.route: WorkshopPreview(mode),
+  },
+);
+
+const sortingPilotGroups = [
+  HubModeGroup(
+    'animalQueue',
+    ['/games/animal-queue', beforeQueueRoute, traitChainRoute],
+    extras: [
+      HubCard(
+        route: beforeQueueRoute,
+        icon: 'grid',
+        nameKey: 'sortingBeforeTitle',
+        descKey: 'sortingBeforeRule',
+        type: null,
+        levelKey: beforeQueueId,
+      ),
+      HubCard(
+        route: traitChainRoute,
+        icon: 'grid',
+        nameKey: 'sortingTraitChainTitle',
+        descKey: 'sortingTraitChainRule',
+        type: null,
+        levelKey: traitChainId,
+      ),
+    ],
+    nativeHomeRoutes: {beforeQueueRoute, traitChainRoute},
+    setupLevelLimits: {beforeQueueRoute: 6, traitChainRoute: 3},
+    modeExamples: {
+      beforeQueueRoute: SortingPilotPreview(route: beforeQueueRoute),
+      traitChainRoute: SortingPilotPreview(route: traitChainRoute),
+    },
+  ),
+  HubModeGroup(
+    'ballSort',
+    ['/games/ball-sort', flipTubesRoute],
+    extras: [
+      HubCard(
+        route: flipTubesRoute,
+        icon: 'grid',
+        nameKey: 'sortingFlipTitle',
+        descKey: 'sortingFlipRule',
+        type: null,
+        levelKey: flipTubesId,
+      ),
+    ],
+    nativeHomeRoutes: {flipTubesRoute},
+    setupLevelLimits: {flipTubesRoute: 3},
+    modeExamples: {flipTubesRoute: SortingPilotPreview(route: flipTubesRoute)},
+  ),
+];
 
 String _cardRoute(CardLayoutMode mode) => mode == CardLayoutMode.patience
     ? '/games/card-layout'

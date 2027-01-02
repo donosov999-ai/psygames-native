@@ -40,7 +40,7 @@ class DirectionPadAction {
   });
 
   final Key key;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final IconData? icon;
   final String? label;
 }
@@ -58,6 +58,7 @@ class DirectionPad extends StatelessWidget {
     this.emptyKey,
     this.latencyTag,
     this.buttonStyle,
+    this.buttonWrapper,
   });
 
   final Map<PadDirection, DirectionPadAction> slots;
@@ -67,6 +68,7 @@ class DirectionPad extends StatelessWidget {
   final Key? emptyKey;
   final String? latencyTag;
   final ButtonStyle? buttonStyle;
+  final Widget Function(PadDirection direction, Widget button)? buttonWrapper;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +116,9 @@ class DirectionPad extends StatelessWidget {
       );
       if (latencyTag case final tag?) {
         button = TapLatency(where: tag, child: button);
+      }
+      if (buttonWrapper case final wrap?) {
+        button = wrap(direction!, button);
       }
       return SizedBox.square(dimension: cell, child: button);
     }

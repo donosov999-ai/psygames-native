@@ -4,6 +4,13 @@ import 'aurora_scope.dart';
 import 'design_template.dart';
 import 'game_colors.dart';
 
+/// Soft board states keep the original ink readable on both templates.
+extension BoardStateFills on GameColors {
+  Color get selectionFill => Color.lerp(cell, selected, .24)!;
+  Color get clueFill => Color.lerp(cell, link, .16)!;
+  Color get goalFill => Color.lerp(cell, correct, .22)!;
+}
+
 /// Playfield colors, separate from the colors of the stimuli and of the chrome.
 class GamePlaySurface {
   GamePlaySurface._();

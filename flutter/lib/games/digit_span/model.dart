@@ -14,7 +14,7 @@ import '../../shell/voice.dart';
 enum Direction { forward, backward, ascending }
 
 /// Чем подан стимул: цифру ВИДНО по одной, её СЛЫШНО, или ВЕСЬ РЯД СРАЗУ (веб `Delivery`).
-enum Delivery { screen, voice, all }
+enum Delivery { screen, voice, all, chunked }
 
 /// Ступени темпа показа — живые только в шаге зарядки (веб `Pace`, см. [showTiming]).
 enum Pace { slow, normal, fast }
@@ -26,6 +26,20 @@ const dsVolumeTop = 14;
 const dsAfterShowMs = 300;
 const dsSubmitDelayMs = 250;
 const dsNextRowMs = 600;
+
+const dsChunkedLadderId = 'digit_span_chunked';
+const dsChunkedExample = [6, 1, 4, 8, 2, 3];
+
+/// Авторские ряды: ввод сохраняет нули и границы групп не являются частью ответа.
+/// Сначала десятичные числа, затем мягкий вход в двоичные и рост длины.
+const dsChunkedRows = [
+  '207461', '826049', '15078394', '59274068',
+  '607925184', '431706852', '0857326491', '7140653928',
+  '010110', '10001101', '0011010110', '100100111010',
+];
+
+List<int> dsChunkedRow(int level) =>
+    dsChunkedRows[level - 1].codeUnits.map((code) => code - 48).toList();
 
 /// Что задаёт уровень. Перенос `levelParams`.
 ///
@@ -112,7 +126,10 @@ const _paceMs = {
 /// явный режим только из плейлиста; личная игра помнит ручной выбор игрока.
 Delivery initialDelivery({required bool isWarmup, required String param, required String? stored}) {
   Delivery? byName(String? n) => Delivery.values.asNameMap()[n ?? ''];
-  if (isWarmup) return byName(param) ?? Delivery.all;
+  if (isWarmup) {
+    final delivery = byName(param);
+    return delivery == Delivery.chunked ? Delivery.all : delivery ?? Delivery.all;
+  }
   return byName(param) ?? byName(stored) ?? Delivery.all;
 }
 
@@ -127,7 +144,11 @@ Delivery effectiveDelivery(Delivery chosen, VoiceBlock? block) {
 /// уровень переезжает сам; голос и «разом» — свои лестницы с первого уровня.
 String ladderIdFor(Delivery chosen, VoiceBlock? block) {
   final eff = effectiveDelivery(chosen, block);
-  return eff == Delivery.screen ? 'digit_span' : 'digit_span_${eff.name}';
+  return switch (eff) {
+    Delivery.screen => 'digit_span',
+    Delivery.chunked => dsChunkedLadderId,
+    _ => 'digit_span_${eff.name}',
+  };
 }
 
 /// Что стоит рекордом в шапке по ходу партии: незачётная партия его не двигает даже на экране.
@@ -180,7 +201,7 @@ bool spanFinished(({int nextLen, bool cont, int atLenErrors, int streak}) step) 
 
 /// Партия — лесенка длин уровня. Что показали, что набрано, докуда дошли.
 class DigitSpanSession {
-  DigitSpanSession({required this.level, required this.isPreset, required this.direction, required this.startLen})
+  DigitSpanSession({required this.level, required this.isPreset, required this.direction, required this.startLen, this.fixedRow})
       : seqLen = startLen;
 
   /// Уровень правил партии: в шаге зарядки — первый (веб `effLevel`).
@@ -188,6 +209,7 @@ class DigitSpanSession {
   final bool isPreset;
   final Direction direction;
   final int startLen;
+  final List<int>? fixedRow;
 
   int seqLen;
   int round = 1;
@@ -204,7 +226,7 @@ class DigitSpanSession {
 
   /// Новый ряд текущей длины.
   void deal(double Function() rng) {
-    sequence = generateSeq(seqLen, rng);
+    sequence = fixedRow ?? generateSeq(seqLen, rng);
     entered.clear();
   }
 
@@ -236,6 +258,14 @@ class DigitSpanSession {
   /// Сдать ряд — шаг лесенки. true — партия кончена (длина и раунд тогда не двигаются).
   bool submit() {
     final correct = rowCorrect;
+    if (fixedRow != null) {
+      if (finished) return true;
+      if (!full) return false;
+      correctRounds = correct ? 1 : 0;
+      maxSpan = correct ? seqLen : 0;
+      errors = correct ? 0 : 1;
+      return finished = true;
+    }
     final step = spanStep(seqLen: seqLen, round: round, atLenErrors: atLenErrors, correct: correct, streak: streak);
     if (correct) {
       correctRounds += 1;

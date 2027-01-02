@@ -73,7 +73,8 @@ void main() {
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
     for (var i = 0; i < sprintCorrectToPass; i += 1) {
-      await type(tester, generateSprintProblem(level, rnd).answer);
+      final problem = sprintPracticeProblem(level, i) ?? generateSprintProblem(level, rnd);
+      await type(tester, problem.answer);
     }
     await tester.pump(const Duration(seconds: 61));
     await tester.pump();
@@ -169,7 +170,8 @@ void main() {
     LessonUsed.mark();   // человек открыл разбор посреди партии
     final rnd = createRng('разбор');
     for (var i = 0; i < sprintCorrectToPass; i += 1) {
-      await type(tester, generateSprintProblem(1, rnd).answer);
+      final problem = sprintPracticeProblem(1, i) ?? generateSprintProblem(1, rnd);
+      await type(tester, problem.answer);
     }
     await tester.pump(const Duration(seconds: 61));
     await tester.pump();

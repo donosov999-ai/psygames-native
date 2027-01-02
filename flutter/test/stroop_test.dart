@@ -87,6 +87,15 @@ void main() {
     }
   });
 
+  test('после 15 ступени появляются дополнительные помехи и смена правила', () {
+    expect(StroopLevel.of(15).decoys, 4);
+    expect(StroopLevel.of(1, extended: true).decoys, 5);
+    expect(StroopLevel.of(2, extended: true).decoys, 6);
+    expect(StroopLevel.of(3, extended: true).switchRate, greaterThan(StroopLevel.of(2, extended: true).switchRate));
+    expect(StroopLevel.of(999).decoys, StroopLevel.of(15).decoys);
+    expect(makeTrial(2, stroopColorsDefault, () => 0.9, extended: true).decoys.length, 6);
+  });
+
   test('🔴 помехи берутся те же и в том же числе', () {
     for (final raw in ref['decoys'] as List) {
       final e = raw as Map<String, dynamic>;

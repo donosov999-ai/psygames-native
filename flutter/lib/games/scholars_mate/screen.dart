@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
+import '../chess_mate_bank/screen.dart';
 import '../chess_common/trail_tape.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -662,6 +663,12 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen>
             ),
             child: Text(L.t('start')),
           ),
+          if (!GamePreset.isPreset && !GamePreset.isWarmup && !GamePreset.isTransit)
+            OutlinedButton(
+              key: const Key('sm-mate-bank'),
+              onPressed: () => openMateBank(context, widget.state, MateBank.beginner),
+              child: Text(mateBankTitle(MateBank.beginner)),
+            ),
         ],
       ),
     );

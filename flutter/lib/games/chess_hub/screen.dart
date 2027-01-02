@@ -5,6 +5,7 @@ import '../authored_trails/registry.dart';
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/warmup_bridge.dart';
+import '../chess_mate_bank/screen.dart';
 import 'families.dart';
 
 /// РАЗВИЛКА «ШАХМАТЫ» — тонкий маршрут поверх общего хаба, как в вебе.
@@ -47,4 +48,5 @@ HubScreen chessHubScreen({
   isNative: isNative,
   standaloneHomes: StandaloneGameHomes.chess,
   families: chessFamilies,
+  additionalCards: championshipChessCards,
 );

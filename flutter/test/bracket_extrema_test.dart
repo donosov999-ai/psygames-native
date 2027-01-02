@@ -47,7 +47,7 @@ void main() {
   });
 
   test('valid grouping below the absolute maximum gives no credit', () {
-    final round = BracketRound(BracketPuzzle.boards.last, BracketGoal.maximum);
+    final round = BracketRound(BracketPuzzle.boards[2], BracketGoal.maximum);
     for (final move in [2, 1, 1, 0, 0]) {
       round.group(move);
     }
@@ -113,7 +113,10 @@ void main() {
       expect(find.byKey(const Key('extrema-solved')), findsOneWidget);
       await tester.tap(find.byKey(const Key('level-result-next')));
       await tester.pumpAndSettle();
-      expect(find.text('Puzzle 2/3'), findsOneWidget);
+      expect(
+        find.text('Puzzle 2/${BracketPuzzle.boards.length}'),
+        findsOneWidget,
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(MathSliderScreen), findsOneWidget);

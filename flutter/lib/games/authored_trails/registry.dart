@@ -16,6 +16,8 @@ import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/credit_service.dart';
 import '../../shell/trail_step_preview.dart';
 import '../chess_blind/screen.dart';
+import '../chess_mate_bank/screen.dart' show championshipChessCards;
+import '../language_championship/hub_cards.dart';
 import 'existing_cards.dart';
 import '../chess_trail/source.dart';
 import '../chess_trail/puzzles.dart';
@@ -103,11 +105,16 @@ enum HubTrailKind {
       chess => AuthoredTrailComposition(
         hubRoute: '/games/chess-hub',
         trailRoute: route,
+        additionalCards: championshipChessCards,
       ),
       sorting => AuthoredTrailComposition(
         hubRoute: '/games/sorting-hub',
         trailRoute: route,
-        modeGroups: sortingCourseGroups,
+        modeGroups: [
+          ...sortingCourseGroups,
+          ...sortingPilotGroups,
+          sortingWorkshopGroup,
+        ],
         sourceRoute: (step) {
           final guest = step.preview!.route;
           return guest.startsWith('/games/block-puzzles?mode=')
@@ -121,11 +128,13 @@ enum HubTrailKind {
       hearing => AuthoredTrailComposition(
         hubRoute: '/games/hearing-hub',
         trailRoute: route,
+        additionalCards: championshipHearingCards,
         sourceRoute: (step) => Uri.parse(step.preview!.route).path,
       ),
       languages => AuthoredTrailComposition(
         hubRoute: '/games/languages-hub',
         trailRoute: route,
+        additionalCards: championshipLanguageCards,
         sourceRoute: (step) => Uri.parse(step.preview!.route).path,
       ),
       relaxation => AuthoredTrailComposition(

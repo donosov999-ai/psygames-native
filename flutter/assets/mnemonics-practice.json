@@ -1,0 +1,93 @@
+{
+  "strings": {
+    "ru": {
+      "eventsTitle": "Событие → год",
+      "eventsHint": "Запомните годы вымышленных событий. Тренировка без таймера.",
+      "eventsRecall": "Перейти к подбору",
+      "eventsStudy": "Запомните годы событий",
+      "eventsRules": "Прочитайте пять пар «событие — год». Когда запомните их, начните подбор. Нажмите событие и его год в любом порядке. Если ошиблись, попробуйте снова. Времени столько, сколько нужно.",
+      "householdTitle": "Домашний маршрут",
+      "householdHint": "Свяжите пять домашних мест с предметами и вспомните их в обе стороны.",
+      "householdRules": "Запомните порядок пяти мест и разложите по ним предметы. Представьте, как каждый предмет выглядит на своём месте. Затем назовите предмет для каждого места, сначала по пути вперёд, потом обратно.",
+      "writtenTitle": "Имя без вариантов",
+      "writtenHint": "Запомните лица и напишите имена по памяти.",
+      "writtenRules": "Запомните портреты и имена. После короткого отвлечения узнайте знакомое лицо и напишите имя по памяти. Подойдёт одно из написаний, показанных на карточке.",
+      "writtenInput": "Введите имя",
+      "writtenSubmit": "Ответить"
+    },
+    "en": {
+      "eventsTitle": "Event → year",
+      "eventsHint": "Remember the years of fictional events. Untimed practice.",
+      "eventsRecall": "Start matching",
+      "eventsStudy": "Remember when each event happened",
+      "eventsRules": "Read five event and year pairs. Start matching when you have memorized them. Select an event and its year in either order. If you make a mistake, try again. Take as much time as you need.",
+      "householdTitle": "A route through the house",
+      "householdHint": "Link five places at home to objects, then recall them in both directions.",
+      "householdRules": "Remember the order of five places and put one object in each. Picture the object in its place. Then recall the object for every place on the way forward and back.",
+      "writtenTitle": "Recall the name",
+      "writtenHint": "Study the faces, then type their names from memory.",
+      "writtenRules": "Study the portraits and names. After a brief distraction, recognize a familiar face and type the name from memory. Either spelling shown on the study card is accepted.",
+      "writtenInput": "Enter the name",
+      "writtenSubmit": "Submit name"
+    }
+  },
+  "events": [
+    [
+      {"year": 1428, "ru": "Часам приделали крылья", "en": "Wings were fitted to a clock"},
+      {"year": 1532, "ru": "Сад открыли под крышей", "en": "A garden opened under a roof"},
+      {"year": 1684, "ru": "Мост украсили фонарями", "en": "Lanterns were hung on a bridge"},
+      {"year": 1791, "ru": "Пекари испекли карту", "en": "Bakers made a map of bread"},
+      {"year": 1953, "ru": "На крыше зазвонил колокол", "en": "A bell rang on the roof"}
+    ],
+    [
+      {"year": 1316, "ru": "Почту доставили на санях", "en": "Mail arrived by sleigh"},
+      {"year": 1475, "ru": "В башне выросло дерево", "en": "A tree grew in a tower"},
+      {"year": 1629, "ru": "На лодке сыграли концерт", "en": "A concert was played on a boat"},
+      {"year": 1872, "ru": "Ворота выкрасили в серебро", "en": "Gates were painted silver"},
+      {"year": 2034, "ru": "Маяк запустил воздушного змея", "en": "A lighthouse flew a kite"}
+    ],
+    [
+      {"year": 1359, "ru": "Ключ отлили из воска", "en": "A key was cast in wax"},
+      {"year": 1518, "ru": "Хор выступил в оранжерее", "en": "A choir sang in a greenhouse"},
+      {"year": 1667, "ru": "Фонтан украсили зеркалами", "en": "Mirrors decorated a fountain"},
+      {"year": 1823, "ru": "Конверт опустился на парашюте", "en": "An envelope came down by parachute"},
+      {"year": 1986, "ru": "Галерею накрыли зонтом", "en": "A gallery was covered by an umbrella"}
+    ],
+    [
+      {"year": 1406, "ru": "Корзину сплели из лент", "en": "A basket was woven from ribbons"},
+      {"year": 1593, "ru": "В сквере устроили выставку часов", "en": "Clocks went on display in a park"},
+      {"year": 1735, "ru": "Трамвай привёз скрипку", "en": "A tram brought a violin"},
+      {"year": 1908, "ru": "Лампой осветили подводное окно", "en": "A lamp lit an underwater window"},
+      {"year": 2061, "ru": "Стеклянная дверь заиграла", "en": "A glass door played music"}
+    ],
+    [
+      {"year": 1247, "ru": "Садовник вырастил квадратный лимон", "en": "A gardener grew a square lemon"},
+      {"year": 1459, "ru": "На пирсе открыли читальню", "en": "A reading room opened on a pier"},
+      {"year": 1702, "ru": "Чемодан отправился по канату", "en": "A suitcase travelled along a rope"},
+      {"year": 1846, "ru": "На лестнице поставили телескоп", "en": "A telescope was placed on a staircase"},
+      {"year": 2014, "ru": "На празднике поймали бумажный снег", "en": "Paper snow was caught at a festival"}
+    ],
+    [
+      {"year": 1371, "ru": "Письмо спрятали в керамической чашке", "en": "A letter was hidden in a ceramic cup"},
+      {"year": 1540, "ru": "На балконе развернули карту неба", "en": "A star map unfolded on a balcony"},
+      {"year": 1766, "ru": "На ярмарке закрыли часы под стеклом", "en": "A clock was put under glass at a fair"},
+      {"year": 1927, "ru": "Синие флажки привязали к лодке", "en": "Blue flags were tied to a boat"},
+      {"year": 2078, "ru": "В мастерской зажгли ледяную свечу", "en": "An ice candle was lit in a workshop"}
+    ]
+  ],
+  "householdRoute": [
+    {"id": "practice-home-door", "order": 1, "motif": "door", "color": "#7356a8", "label": {"ru": "Входная дверь", "en": "Front door"}},
+    {"id": "practice-home-shelf", "order": 2, "motif": "shelf", "color": "#2c8db9", "label": {"ru": "Полка в прихожей", "en": "Hall shelf"}},
+    {"id": "practice-home-sofa", "order": 3, "motif": "sofa", "color": "#a55a38", "label": {"ru": "Диван", "en": "Sofa"}},
+    {"id": "practice-home-table", "order": 4, "motif": "table", "color": "#4e8054", "label": {"ru": "Кухонный стол", "en": "Kitchen table"}},
+    {"id": "practice-home-window", "order": 5, "motif": "window", "color": "#486895", "label": {"ru": "Подоконник", "en": "Windowsill"}}
+  ],
+  "householdRounds": [
+    ["apple", "book", "key", "leaf", "cup", "lamp", "boat"],
+    ["bell", "kite", "crown", "clock", "camera", "feather", "shell"],
+    ["compass", "violin", "pencil", "hourglass", "mushroom", "boot", "candle"],
+    ["cactus", "ring", "umbrella", "scissors", "fork", "teapot", "strawhat"],
+    ["mirror", "violet", "lemon", "walnut", "spoon", "ladder", "suitcase"],
+    ["backpack", "brick", "honeyjar", "anchor", "envelope", "chair", "wateringcan"]
+  ]
+}

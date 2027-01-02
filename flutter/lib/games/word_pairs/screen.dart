@@ -37,6 +37,7 @@ import '../languages/lang_names.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
 import '../languages/learning_setup.dart';
+import '../mnemonics_practice/content.dart';
 import 'learning_pairs.dart';
 import 'lesson.dart';
 import 'model.dart';
@@ -75,6 +76,9 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   GameTimer? _timer;
   bool _starting = false;
   bool _practice = false;
+  late final _practiceContent = MnemonicsPracticeContent.load();
+  MnemonicsPracticeContent? _eventPractice;
+  int _eventRound = 0;
   TrailCheckpoint? _guestResume;
   int? _guestSeed;
   final _recognitionWrites = <Future<void>>[];
@@ -224,7 +228,48 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     ).session.pairs;
   }
 
+  void _openEventPractice(MnemonicsPracticeContent content) {
+    if (_starting) return;
+    _eventPractice = content;
+    _eventRound = 0;
+    _playEventRound(content);
+  }
+
+  void _playEventRound(MnemonicsPracticeContent content) {
+    _timer?.cancel();
+    _answerFeedback.clear();
+    _attemptTime.restart();
+    final pairs = content.eventPairs(_eventRound);
+    final round = WordPairsSession(
+      pairs: pairs,
+      level: 1,
+      memorizeMs: 0,
+      random: Random(201 + _eventRound),
+    );
+    // A matched row must never make the whole exercise answerable by row.
+    if (round.right.asMap().entries.every((e) => e.value == pairs[e.key].right)) {
+      round.right = [...round.right.skip(1), round.right.first];
+    }
+    setState(() {
+      _session = round;
+      _unlimited = true;
+    });
+  }
+
+  void _closeEventPractice() {
+    _attemptTime.stop();
+    _answerFeedback.clear();
+    setState(() {
+      _eventPractice = null;
+      _session = null;
+    });
+  }
+
   Future<void> _start({bool restore = false}) async {
+    if (_eventPractice case final content?) {
+      _playEventRound(content);
+      return;
+    }
     if (_starting || _content == null) return;
     _starting = true;
     try {
@@ -385,6 +430,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   }
 
   void _saveGuest() {
+    if (_eventPractice != null) return;
     final resume = _guestResume;
     final session = _session;
     if (resume == null || session == null || session.phase == WordPairsPhase.result) return;
@@ -405,6 +451,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
 
   Future<void> _finish(WordPairsSession s) async {
     _attemptTime.stop();
+    if (_eventPractice != null) return;
     if (_guestResume case final resume?) await resume.clear();
     final timeSeconds = _attemptTime.seconds;
     final practice = _practice;
@@ -582,7 +629,10 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     }
     final s = _session;
     final home = showPersonalGameHome(s == null);
+    final events = _eventPractice;
     return GameShell(
+      levelMap: events == null,
+      onBack: events == null ? null : _closeEventPractice,
       timeProgress: s != null && s.phase == WordPairsPhase.memorize && !_unlimited
           ? GameTimeProgress.fromRemaining(
               remainingMs: _leftMs,
@@ -590,14 +640,35 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
             )
           : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
-      levelRule: LevelRuleSpot(gameId: 'word_pairs', level: _ladder.level, state: widget.state, calm: s == null || s.phase == WordPairsPhase.rules || s.phase == WordPairsPhase.result),
-      title: L.t('wordPairs'),
-      onLesson: _openLesson,
+      levelRule: events == null
+          ? LevelRuleSpot(
+              gameId: 'word_pairs',
+              level: _ladder.level,
+              state: widget.state,
+              calm: s == null ||
+                  s.phase == WordPairsPhase.rules ||
+                  s.phase == WordPairsPhase.result,
+            )
+          : null,
+      title: events?.text('eventsTitle') ?? L.t('wordPairs'),
+      onRules: events?.showRules(
+        context,
+        titleKey: 'eventsTitle',
+        ruleKey: 'eventsRules',
+      ),
+      onLesson: events == null ? _openLesson : null,
       allowPause: !home,
       startAction: home ? GameStartAction(key: const ValueKey('wp-start'), onTap: _start) : null,
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        if (_practice && s != null)
+        if (events == null)
+          HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined)
+        else
+          HudItem(
+            label: L.t('pgStudyPractice'),
+            value: '${_eventRound + 1}/${events.eventRoundCount}',
+            icon: Icons.school_outlined,
+          ),
+        if (events == null && _practice && s != null)
           HudItem(
             label: L.t('pgStudyPractice'),
             value: '${s.pairs.length}',
@@ -609,13 +680,15 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
           icon: Icons.link,
         ),
         HudItem(
-          label: s?.phase == WordPairsPhase.memorize ? L.t('timeLeftLabel') : L.t('errors'),
+          label: events == null && s?.phase == WordPairsPhase.memorize
+              ? L.t('timeLeftLabel')
+              : L.t('errors'),
           value: s == null
               ? '—'
-              : s.phase == WordPairsPhase.memorize
+              : events == null && s.phase == WordPairsPhase.memorize
                   ? (_unlimited ? '—' : '${(_leftMs / 1000).ceil()}')
                   : '${s.errors}',
-          icon: Icons.timer_outlined,
+          icon: events == null ? Icons.timer_outlined : Icons.error_outline,
         ),
       ],
       field: (context, h) => AnswerMark(
@@ -626,7 +699,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _start),
       ]),
-      toolbar: home ? null : _toolbar(s),
+      toolbar: home
+          ? null
+          : events == null
+              ? _toolbar(s)
+              : SizedBox(height: 68, child: _toolbar(s)),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _start),
       ],
@@ -666,6 +743,15 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                 onPick: (level) {
                   if (!_starting) setState(() => _ladder.selectForSetup(level));
                 },
+              ),
+            if (home)
+              MnemonicsPracticeEntry(
+                key: const ValueKey('wp-events-practice'),
+                content: _practiceContent,
+                titleKey: 'eventsTitle',
+                hintKey: 'eventsHint',
+                art: 'assets/championship_art/practice-events.webp',
+                onStart: _openEventPractice,
               ),
             Text(L.t('desc_word_pairs_rules'), textAlign: TextAlign.center),
             const SizedBox(height: 14),
@@ -723,7 +809,10 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       return _Pad(
         height: h,
         child: CenteredGameField.list(children: [
-          Text(L.t('label_memorize_word_pairs'), style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            _eventPractice?.text('eventsStudy') ?? L.t('label_memorize_word_pairs'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           for (final (i, pair) in s.pairs.indexed) ...[
             if (i > 0) const SizedBox(height: 6),
@@ -734,6 +823,33 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     }
     // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
     if (s.phase == WordPairsPhase.result) {
+      if (_eventPractice case final events?) {
+        final last = _eventRound + 1 == events.eventRoundCount;
+        return SizedBox(
+          height: h,
+          child: LevelResult.adapt(ReportOutcomeAdapter(
+            title: L.t('pgStudyPractice'),
+            goalMet: s.passed,
+            score: '${L.t('errors')}: ${s.errors}',
+            action: GameResultAction(
+              key: const ValueKey('wp-events-next'),
+              label: L.t(last ? 'restart' : 'nextLabel'),
+              icon: last ? Icons.replay : Icons.arrow_forward,
+              onTap: () {
+                _eventRound = (_eventRound + 1) % events.eventRoundCount;
+                _playEventRound(events);
+              },
+            ),
+            moreActions: [
+              GameResultAction(
+                label: L.t('settings'),
+                icon: Icons.tune_outlined,
+                onTap: _closeEventPractice,
+              ),
+            ],
+          )),
+        );
+      }
       return SizedBox(
         height: h,
         child: LevelResult.rankedRound(
@@ -807,7 +923,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
           _saveGuest();
         },
         icon: const Icon(Icons.check_circle_outline),
-        label: Text(L.t('check')),
+        label: Text(_eventPractice?.text('eventsRecall') ?? L.t('check')),
       ));
     }
     return null;

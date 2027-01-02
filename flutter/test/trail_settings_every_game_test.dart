@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/hub_families.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
@@ -97,6 +98,38 @@ void main() {
         expect(row.value, !typing, reason: '${row.key}');
       }
       expect(t.takeException(), isNull);
+    });
+  }
+
+  // У этих разделов семей нет: сверяем с карточками, которые раздел показывает сверх веб-списка.
+  // 02.01.2027 пять новых игр в тропы не попали, а проба семей этого не видела.
+  for (final (hub, trail) in [
+    ('/games/hearing-hub', '/games/hearing-trail'),
+    ('/games/languages-hub', '/games/languages-trail'),
+    ('/games/chess-hub', '/games/chess-trail'),
+  ]) {
+    testWidgets('$trail: новые карточки раздела тоже в настройках', (t) async {
+      final screen = HybridApp.native[hub]!(state) as HubScreen;
+      final extra = {
+        for (final card in screen.additionalCards)
+          if (!RegExp(r'-(trail|hub|3d|runner)$').hasMatch(card.route)) card.route,
+      };
+      expect(extra, isNotEmpty, reason: hub);
+      t.view.physicalSize = const Size(402, 874);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(home: HybridApp.native[trail]!(state)));
+      final gear = find.byKey(const Key('hub-trail-settings'));
+      for (var i = 0; i < 300 && gear.evaluate().isEmpty; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump(const Duration(milliseconds: 40));
+      }
+      await t.pumpAndSettle();
+      await t.tap(gear);
+      await t.pumpAndSettle();
+      expect(extra.difference(await trailSettingsRoutes(t)), isEmpty);
     });
   }
 

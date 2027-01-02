@@ -4,11 +4,26 @@ import 'puzzle_routes.g.dart';
 /// Composite modes keep their mini-hub; external callers never consult this registry.
 abstract final class StandaloneGameHomes {
   static const counting = {
+    '/games/math-sprint?mode=flash-sum',
+    '/games/math-sprint?mode=decimal-roots',
+    '/games/math-sprint?mode=signed-expressions',
+    '/games/math-sprint?mode=digit-filter',
+    '/games/math-sprint?mode=fraction-compare',
+    '/games/math-sprint?mode=largest-result',
+    '/games/math-sprint?mode=closest-denominator',
+    '/games/math-sprint?mode=fraction-sum',
+    '/games/math-sprint?mode=product-root',
+    '/games/math-sprint?mode=division-remainder',
+    '/games/math-sprint?mode=product-check',
+    '/games/calendar-weekday',
     '/games/puzzles?mode=Mines',
     '/games/puzzles?mode=Guess',
   };
 
   static const search = {
+    '/games/visual-search?mode=hidden-scenes',
+    '/games/visual-search?mode=pose-match',
+    '/games/visual-search?mode=prime-addresses',
     '/games/visual-search',
     '/games/submarines',
     '/games/submarines?duel=bot',
@@ -95,6 +110,9 @@ abstract final class StandaloneGameHomes {
   static const unranked = {
     '/games/block-puzzles?mode=daily',
     '/games/goods-sort-daily',
+    // These series resume by their own position, never by the main dictation ladder.
+    '/games/dictation?mode=championship-facts',
+    '/games/dictation?mode=championship-words',
   };
 
   static const all = {

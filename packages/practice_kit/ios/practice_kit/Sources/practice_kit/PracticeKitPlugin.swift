@@ -10,6 +10,8 @@ import AVFoundation
 public final class PracticeKitPlugin: NSObject, FlutterPlugin {
   private var engine: CHHapticEngine?
   private var player: CHHapticPatternPlayer?
+  /// Короткие удары игр. Свой проигрыватель: удержание практики они не обрывают.
+  private var tapPlayer: CHHapticPatternPlayer?
   private var observer: NSObjectProtocol?
   /// Импульсы системного вибромотора (см. `buzz`). Снимается в `stop()`.
   private var pulse: Timer?
@@ -68,6 +70,7 @@ public final class PracticeKitPlugin: NSObject, FlutterPlugin {
       return
     }
     if call.method == "stop" { stop(); result(nil); return }
+    if call.method == "taps" { result(taps(call.arguments, supported: supported)); return }
     guard call.method == "play" else { result(FlutterMethodNotImplemented); return }
     stop()
     guard UIApplication.shared.applicationState == .active else {
@@ -130,6 +133,41 @@ public final class PracticeKitPlugin: NSObject, FlutterPlugin {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: CGFloat(strength))
       }
       result(nil)
+    }
+  }
+
+  /// Удары для игр: у каждого своя сила и резкость, без системного гула `buzz`.
+  /// `false` — Core Haptics нет или отказал: запасной сигнал сыграет Flutter.
+  private func taps(_ arguments: Any?, supported: Bool) -> Bool {
+    guard supported, let list = arguments as? [[String: Any]] else { return false }
+    guard !list.isEmpty, UIApplication.shared.applicationState == .active else { return true }
+    func number(_ tap: [String: Any], _ key: String, _ fallback: Double) -> Double {
+      (tap[key] as? NSNumber)?.doubleValue ?? fallback
+    }
+    do {
+      if engine == nil {
+        engine = try CHHapticEngine()
+        engine?.playsHapticsOnly = true
+        engine?.resetHandler = { [weak self] in
+          DispatchQueue.main.async { self?.player = nil; self?.tapPlayer = nil }
+        }
+      }
+      try engine?.start()
+      try? tapPlayer?.stop(atTime: CHHapticTimeImmediate)
+      let events = list.prefix(6).map { tap in
+        CHHapticEvent(eventType: .hapticTransient, parameters: [
+          CHHapticEventParameter(parameterID: .hapticIntensity,
+                                 value: Float(min(1, max(0.05, number(tap, "strength", 0.5))))),
+          CHHapticEventParameter(parameterID: .hapticSharpness,
+                                 value: Float(min(1, max(0, number(tap, "sharpness", 0.5))))),
+        ], relativeTime: min(1, max(0, number(tap, "at", 0) / 1000)))
+      }
+      tapPlayer = try engine?.makePlayer(with: CHHapticPattern(events: Array(events), parameters: []))
+      try tapPlayer?.start(atTime: CHHapticTimeImmediate)
+      return true
+    } catch {
+      tapPlayer = nil
+      return false
     }
   }
 

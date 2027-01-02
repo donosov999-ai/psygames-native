@@ -25,6 +25,7 @@ import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hub_trail_setup.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
@@ -368,8 +369,17 @@ void main() {
         state.get(SharedState.gamePreferenceKey('words_trail_second_v1')),
         'de',
       );
+      await _until(t, 'language-trail-start');
+      final setup = t.widget<HubTrailSetup>(find.byType(HubTrailSetup));
+      expect(setup.previewAt!(setup.current!)!.route, '/games/vocab-srs');
       await _capture(t, frame, 'words-map-bilingual-en-de');
       await _tap(t, 'language-trail-start');
+      await t.runAsync(() async {
+        for (var i = 0; i < 100 && find.byType(VocabSrsScreen).evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await t.pump(const Duration(milliseconds: 30));
+        }
+      });
       await t.pumpAndSettle();
       await _capture(t, frame, '01b-vocab-srs-bilingual-en-de');
       expect(find.byType(VocabSrsScreen), findsOneWidget);

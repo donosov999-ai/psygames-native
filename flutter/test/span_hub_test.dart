@@ -65,6 +65,8 @@ void main() {
     '/games/reading-span': 'Reading Span: память',
     '/games/n-back': 'N-back: оперативная память',
     '/games/picture-pairs': 'Парные картинки',
+    '/games/picture-order': 'Порядок картинок',
+    '/games/card-order': 'Порядок карт',
     '/games/targets': 'Мишени: реакция',
     // 07.10.2026: переезды по решению Дениса 18.09 (задача 668bcc73): OSpan из «Счёта» и «Мнемоника: порядок» из «Мнемотехник».
     '/games/ospan': 'OSpan: счёт+память',
@@ -88,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('три карточки держат девять игр раздела, каждую под своим названием', (tester) async {
+  testWidgets('новые игры доступны в «Повтори ряд» через собственные входы', (tester) async {
     final state = await SharedState.open();
     await boot(tester, SpanHubScreen(state: state, isNative: (r) => true));
     for (final name in ['Повтори ряд', 'Помни и решай', 'Парные картинки']) {

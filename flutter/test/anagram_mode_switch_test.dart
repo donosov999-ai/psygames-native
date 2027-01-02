@@ -266,7 +266,9 @@ void main() {
       MaterialApp(home: HybridApp.native['/games/counting-hub']!(state)),
     );
     final hubs = [
-      for (final route in ['/games/sudoku-hub', '/games/words-hub'])
+      for (final route in [
+        '/games/sudoku-hub', '/games/words-hub', '/games/chess-hub', '/games/hearing-hub',
+      ])
         HybridApp.native[route]!(state) as HubScreen,
       tester.widget<HubScreen>(find.byType(HubScreen)),
     ];

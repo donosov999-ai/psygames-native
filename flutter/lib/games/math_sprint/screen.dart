@@ -146,6 +146,10 @@ class _MathSprintScreenState extends State<MathSprintScreen>
 
   SprintProblem _nextProblem() {
     final id = authoredTaskId;
+    if (id == null && showPersonalGameHome(true) && !GamePreset.isWarmup) {
+      final practice = sprintPracticeProblem(_levelPlayed, _correct + _errors);
+      if (practice != null) return practice;
+    }
     return generateSprintProblem(
       _levelPlayed,
       id == null ? _rng : TrailSeededRandom('$id/problem/${_correct + _errors}').nextDouble,

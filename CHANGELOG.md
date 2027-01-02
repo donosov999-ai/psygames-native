@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.31] — 2027-01-02
+
+- More than a hundred new games and modes: words, counting, routes, sorting, memory, attention, chess and languages.
+- Moves have sound: pick up, carry, place, collect. Try Klondike, the ball tubes and Sudoku.
+- Vibration follows the game: a right move, a mistake and a win each feel different.
+- New games are part of the trails in their sections.
+
 ## [2.75.30] — 2027-01-02
 
 - Games now have their own sounds: cards rustle, tiles click, balls drop. There is sound where there was only vibration before, and the win screen plays a sound.

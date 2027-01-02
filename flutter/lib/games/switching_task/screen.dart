@@ -108,9 +108,10 @@ TaskMeta taskMeta(StimMode mode, int idx) {
 }
 
 class SwitchingTaskScreen extends StatefulWidget {
-  const SwitchingTaskScreen({super.key, required this.state, this.mode = StimMode.mix, this.clock});
+  const SwitchingTaskScreen({super.key, required this.state, this.mode = StimMode.mix, this.clock, this.extended = false});
 
   final SharedState state;
+  final bool extended;
 
   /// Чем показывать стимул, пока его не задал адрес (`stimMode`) или выбор на экране.
   /// Режим — не ось сложности, а другой материал.
@@ -150,7 +151,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
       onFinish: _finish,
       encodeTrial: (trial) => encodeSwitchTrial(trial, _mode),
     );
-    _ladder = LevelLadder(gameId: 'switching_task', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: widget.extended ? 'switching_task_extended' : 'switching_task', store: SharedLevelStore(widget.state), maxLevel: widget.extended ? switchingExtraLevels : 999);
     _boot();
   }
 
@@ -202,11 +203,12 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
   void _reset() {
     final seed = _flow.seed;
     final level = _ladder.level;
-    final standard = SwitchLevel.of(level).trials;
+    final standard = SwitchLevel.of(level, extended: widget.extended).trials;
     final trials = GamePreset.isPreset ? GamePreset.num('trials', standard) : null;
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', p.trials)`).
     _game = SwitchingGame(
         level: level,
+        extended: widget.extended,
         mode: _mode,
         nowMs: _now,
         trialsOverride: trials,
@@ -219,7 +221,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
   }
 
   Future<void> _openLesson() async {
-    final canPractice = showPersonalGameHome(_phase == SwitchPhase.ready) &&
+    final canPractice = !widget.extended && showPersonalGameHome(_phase == SwitchPhase.ready) &&
         !GamePreset.isWarmup && _ladder.level == 1 && _mode == StimMode.mix;
     if (!canPractice) {
       await openDemoLesson(context, title: L.t('switchingTask'), trials: _demoTrials());
@@ -319,7 +321,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
       // Пока показан итог, на экране ещё сыгранный уровень. Правило нового
       // уровня не должно перекрывать победу, в том числе после боя с боссом.
       levelRule: LevelRuleSpot(gameId: 'switching_task', level: g.level, state: widget.state, calm: _phase == SwitchPhase.ready),
-      title: L.t('switchingTask'),
+      title: widget.extended ? L.t('switchingExtended') : L.t('switchingTask'),
       // ⚠️ Счётчика ошибок здесь нет намеренно: при подстройке сложности ошибки —
       // норма по построению, и красный счётчик наказывает ровно за то, чего
       // требует обучение (§12.4 карты геймификации). Так же и в веб-версии.

@@ -39,6 +39,7 @@ import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/trail_settings.dart';
 
 class _BreathRecorder implements BreathSound {
   final played = <BreathCue>[];
@@ -323,6 +324,14 @@ void main() {
         await t.pump();
         expect(t.widget<CheckboxListTile>(option).value, isFalse);
       }
+    }
+    // Три игры, добавленные в тропу 02.01.2027: здесь проверяются прежние три.
+    for (final route in [
+      '/games/listen-scene',
+      '/games/dictation?mode=championship-facts',
+      '/games/dictation?mode=championship-words',
+    ]) {
+      await setTrailGame(t, route, false);
     }
     await _tap(t, 'trail-settings-apply');
     await t.pumpAndSettle();

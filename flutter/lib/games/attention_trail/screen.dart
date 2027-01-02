@@ -9,6 +9,7 @@ import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail_step_preview.dart';
 import '../stroop/screen.dart' show StroopSetupPreview;
+import 'extra_cards.dart';
 import 'inventory.dart';
 import 'plan.dart';
 
@@ -43,6 +44,7 @@ class AttentionTrailScreen extends StatelessWidget {
       hubRoute: '/games/attention-conflict',
       trailRoute: '/games/attention-trail',
       suiteIds: attentionHubModeSuites,
+      additionalCards: attentionExtraCards,
       preferredFirst: '/games/stroop',
       orderByMastery: false,
       playlistStep: (step) => _step(AttentionStep(step.route, step.level), game: step.game),

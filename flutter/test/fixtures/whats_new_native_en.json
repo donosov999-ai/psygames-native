@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.31",
   "v2.75.30",
-  "v2.75.29",
-  "v2.75.28"
+  "v2.75.29"
  ],
  "entries": [
+  {
+   "version": "v2.75.31",
+   "date": "2027-01-02",
+   "items": [
+    "More than a hundred new games and modes: words, counting, routes, sorting, memory, attention, chess and languages.",
+    "Moves have sound: pick up, carry, place, collect. Try Klondike, the ball tubes and Sudoku.",
+    "Vibration follows the game: a right move, a mistake and a win each feel different.",
+    "New games are part of the trails in their sections."
+   ]
+  },
   {
    "version": "v2.75.30",
    "date": "2027-01-02",

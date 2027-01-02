@@ -767,8 +767,32 @@ class FacesNamesSession {
       invalidInteractions += 1;
       return;
     }
+    _recordName(answer, personId, personId == trial.targetPersonId, now);
+  }
+
+  /// Free recall accepts either spelling the study card actually showed.
+  bool submitWrittenName(String text, String locale, int now) {
+    if (phase != FacesNamesPhase.nameRecall) return false;
+    final trial = currentTrial;
+    final answer = answers.isEmpty ? null : answers.last;
+    if (trial == null || answer == null || answer.trialId != trial.id) {
+      return false;
+    }
+    String normalize(String value) =>
+        value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    final entered = normalize(text);
+    if (entered.isEmpty) return false;
+    final target = puzzle.person(trial.targetPersonId)!;
+    final localName = target.script(locale);
+    final correct = entered == normalize(target.name) ||
+        (localName != null && entered == normalize(localName));
+    _recordName(answer, correct ? target.id : null, correct, now);
+    return true;
+  }
+
+  void _recordName(RecallAnswer answer, String? personId, bool correct, int now) {
     answer.selectedNamePersonId = personId;
-    answer.nameCorrect = personId == trial.targetPersonId;
+    answer.nameCorrect = correct;
     if (puzzle.factRecallEnabled) {
       phase = FacesNamesPhase.factRecall;
       return;

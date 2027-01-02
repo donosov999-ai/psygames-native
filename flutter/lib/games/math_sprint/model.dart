@@ -14,6 +14,7 @@ library;
 import 'dart:math' as math;
 
 import '../../shell/js_compat.dart' show Rng;
+import 'practice_bank.dart';
 
 export '../../shell/js_compat.dart' show Rng, createRng;
 
@@ -151,6 +152,22 @@ SprintProblem generateSprintProblem(int level, Rng rnd) {
     default:
       return _mix[(rnd() * _mix.length).floor()](rnd, t);
   }
+}
+
+/// Every third question in a personal sprint can draw from the bank for the
+/// current band. Other callers keep the same seeded generator.
+SprintProblem? sprintPracticeProblem(int level, int answered) {
+  if (level < 1 || answered < 0 || answered % 3 != 2) return null;
+  final kind = sprintBandFor(level);
+  final bank = sprintPracticeBank[kind];
+  if (bank == null) return null;
+  final tier = math.max(0, (level - 1) % _bandSize - 1);
+  final (question: question, answer: answer) = bank[tier * 4 + answered ~/ 3 % 4];
+  return SprintProblem(
+    display: kind == 'equation' ? '$question,  x = ?' : '$question = ?',
+    answer: answer,
+    kind: kind,
+  );
 }
 
 // ─────────── Ступени для генератора уровней (звено 4 цепочки, задача 4e584381) ───────────

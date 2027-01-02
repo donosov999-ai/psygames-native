@@ -60,9 +60,14 @@ void main() {
         final cadenceField = find.byKey(const Key('trail-settings-cadence'));
         final games = await trailSettingsGames(t);
         // Все игры раздела, кроме забега «Поиск на ходу».
-        expect(games, hasLength(39));
+        expect(games, hasLength(42));
         expect(games.every((game) => game.value == true), isTrue);
         final keys = games.map((game) => game.key);
+        expect(keys, containsAll(const [
+          ValueKey('trail-settings-game-/games/visual-search?mode=hidden-scenes'),
+          ValueKey('trail-settings-game-/games/visual-search?mode=pose-match'),
+          ValueKey('trail-settings-game-/games/visual-search?mode=prime-addresses'),
+        ]));
         expect(
           keys,
           contains(const ValueKey('trail-settings-game-/games/schulte')),

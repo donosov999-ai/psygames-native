@@ -66,6 +66,11 @@ void main() {
     expect(last.decoys, 4);
   });
 
+  test('на новых ступенях больше помех без изменения доли переключения', () {
+    expect([SwitchLevel.of(15).decoys, for (var level = 1; level <= 2; level++) SwitchLevel.of(level, extended: true).decoys], [4, 5, 6]);
+    expect(SwitchLevel.of(2, extended: true).switchProbability, switchProb);
+  });
+
   test('🔴 пол окна 1400 мс держится и за потолком лестницы', () {
     // Формула 3400 − (L−1)·145 ушла бы ниже 1400 уже на L15, если снять max().
     expect(SwitchLevel.of(20).windowMs, 1400);

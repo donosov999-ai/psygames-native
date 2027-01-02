@@ -4,6 +4,14 @@ import '../cube_route/screen.dart' show markedCubeBoards, numberedCubeBoards;
 import '../dots_connect/level_bank.dart';
 import '../flip/switch_panel.dart';
 import '../navigator/cardinal_routes.dart';
+import '../navigator/route_challenges/model.dart';
+import '../navigator/route_challenges/screen.dart';
+import '../navigator/route_programs/model.dart';
+import '../navigator/route_programs/screen.dart';
+import '../navigator/route_networks/model.dart';
+import '../navigator/route_networks/screen.dart';
+import '../navigator/spatial_workshop/model.dart';
+import '../navigator/spatial_workshop/screen.dart';
 import '../navigator/dice_route.dart';
 import '../navigator/hex_routes.dart';
 import '../navigator/jump_sums.dart';
@@ -41,6 +49,90 @@ const spatialSnakeFamilyRoute = '/games/dots-connect';
 const spatialModeCatalogKeys = <String>[
   'navigatorColumnMaze',
   'navigatorColumnMazeRules',
+  'navigationLeft',
+  'navigationLeftRules',
+  'navigationSafe',
+  'navigationSafeRules',
+  'programBoardArrows',
+  'programBoardArrowsRules',
+  'programShared',
+  'programSharedRules',
+  'programGates',
+  'programGatesRules',
+  'programForks',
+  'programForksRules',
+  'networkRailFlow',
+  'networkRailFlowRules',
+  'networkRegionBorders',
+  'networkRegionBordersRules',
+  'networkLayerCrossing',
+  'networkLayerCrossingRules',
+  'networkBurningBridges',
+  'networkBurningBridgesRules',
+  'networkPipeBudget',
+  'networkPipeBudgetRules',
+  'networkReverse',
+  'networkReverseRules',
+  'networkCheckpoint',
+  'networkCheckpointRules',
+  'networkDrawings',
+  'networkDrawingsRules',
+  'networkComplement',
+  'networkComplementRules',
+  'workshopBeacons',
+  'workshopBeaconsRules',
+  'workshopMasks',
+  'workshopMasksRules',
+  'workshopGravity',
+  'workshopGravityRules',
+  'workshopRollers',
+  'workshopRollersRules',
+  'workshopPaint',
+  'workshopPaintRules',
+  'workshopSeeker',
+  'workshopSeekerRules',
+  'workshopPairs',
+  'workshopPairsRules',
+  'workshopStrokes',
+  'workshopStrokesRules',
+  'workshopAssembly',
+  'workshopAssemblyRules',
+  'workshopCounts',
+  'workshopCountsRules',
+  'workshopPixels',
+  'workshopPixelsRules',
+  'archiveTree',
+  'archiveTreeRules',
+  'archiveTraces',
+  'archiveTracesRules',
+  'archiveRouteRead',
+  'archiveRouteReadRules',
+  'archiveParts',
+  'archivePartsRules',
+  'archivePyramid',
+  'archivePyramidRules',
+  'archiveKeys',
+  'archiveKeysRules',
+  'archiveFlowers',
+  'archiveFlowersRules',
+  'archiveBuilding',
+  'archiveBuildingRules',
+  'archiveSeparator',
+  'archiveSeparatorRules',
+  'archiveTokens',
+  'archiveTokensRules',
+  'archiveLamps',
+  'archiveLampsRules',
+  'archiveSupplies',
+  'archiveSuppliesRules',
+  'archiveZones',
+  'archiveZonesRules',
+  'archiveBricks',
+  'archiveBricksRules',
+  'archiveBalloons',
+  'archiveBalloonsRules',
+  'archiveTileLanguage',
+  'archiveTileLanguageRules',
   'navigatorHexCycle',
   'navigatorHexCycleRules',
   'navigatorHexRally',
@@ -79,6 +171,17 @@ final spatialSnakeFamilyOrder = List<String>.unmodifiable([
 /// Presentation only. The original routes still own their boards and saves.
 /// Order follows the numbered review sheet approved for «Пространство».
 final spatialModeGroups = <HubModeGroup>[
+  _workshopGroup('familyOtherLines', [WorkshopMode.layers]),
+  _workshopGroup('puzzlesFlip', [WorkshopMode.logicLamps, WorkshopMode.tokens]),
+  _workshopGroup('familyHidden', [WorkshopMode.zones, WorkshopMode.supplies]),
+  _workshopGroup('familyParts', [WorkshopMode.balloons, WorkshopMode.bricks, WorkshopMode.separator, WorkshopMode.building, WorkshopMode.parts]),
+  _workshopGroup('navigator', [WorkshopMode.tileLanguage, WorkshopMode.flowers, WorkshopMode.keys, WorkshopMode.pyramid, WorkshopMode.routeRead, WorkshopMode.tree]),
+  _workshopGroup('familyHidden', [WorkshopMode.beacons, WorkshopMode.seeker]),
+  _workshopGroup('familyParts', [WorkshopMode.masks, WorkshopMode.assembly]),
+  _workshopGroup('familyOtherLines', [WorkshopMode.strokes]),
+  _workshopGroup('puzzlesFlip', [WorkshopMode.counts, WorkshopMode.pixels]),
+  _workshopGroup('mentalRotation', [WorkshopMode.pairs]),
+  _workshopGroup('familyMove', [WorkshopMode.gravity, WorkshopMode.rollers, WorkshopMode.paint]),
   HubModeGroup(
     'puzzlesNet',
     [
@@ -209,6 +312,9 @@ final spatialModeGroups = <HubModeGroup>[
       stoneRoute,
       columnMazeRoute,
       diceRoute,
+      for (final mode in RouteChallenge.values) mode.route,
+      for (final mode in ProgramMode.values) mode.route,
+      for (final mode in NetworkMode.values) mode.route,
       for (final mode in worldNumberFamily) mode.route,
     ],
     nativeHomeRoutes: {
@@ -221,9 +327,55 @@ final spatialModeGroups = <HubModeGroup>[
       stoneRoute,
       columnMazeRoute,
       diceRoute,
+      for (final mode in RouteChallenge.values) mode.route,
+      for (final mode in ProgramMode.values) mode.route,
+      for (final mode in NetworkMode.values) mode.route,
+    },
+    modeExamples: {
+      for (final mode in RouteChallenge.values)
+        mode.route: RouteChallengePreview(mode: mode),
+      for (final mode in ProgramMode.values)
+        mode.route: RouteProgramPreview(mode: mode),
+      for (final mode in NetworkMode.values)
+        mode.route: RouteNetworkPreview(mode: mode),
+    },
+    setupLevelLimits: {
+      for (final mode in RouteChallenge.values)
+        mode.route: routeChallengeBoards[mode]!.length,
+      for (final mode in ProgramMode.values)
+        mode.route: programBoards[mode]!.length,
+      for (final mode in NetworkMode.values)
+        mode.route: networkBoards[mode]!.length,
     },
     extras: [
       ...worldCards(worldNumberFamily),
+      for (final mode in NetworkMode.values)
+        HubCard(
+          route: mode.route,
+          icon: 'git-network',
+          nameKey: mode.key,
+          descKey: mode.rulesKey,
+          type: null,
+          levelKey: mode.gameId,
+        ),
+      for (final mode in ProgramMode.values)
+        HubCard(
+          route: mode.route,
+          icon: 'navigate',
+          nameKey: mode.key,
+          descKey: mode.rulesKey,
+          type: null,
+          levelKey: mode.gameId,
+        ),
+      for (final mode in RouteChallenge.values)
+        HubCard(
+          route: mode.route,
+          icon: mode == RouteChallenge.leftOnly ? 'navigate' : 'git-network',
+          nameKey: mode.textKey,
+          descKey: mode.rulesKey,
+          type: null,
+          levelKey: mode.gameId,
+        ),
       HubCard(
         route: stoneRoute,
         icon: 'diamond',
@@ -589,3 +741,26 @@ final spatialModeGroups = <HubModeGroup>[
     nativeHomeRoutes: {'/games/traffic-jam'},
   ),
 ];
+
+HubModeGroup _workshopGroup(String title, List<WorkshopMode> modes) => HubModeGroup(
+  title,
+  [for (final mode in modes) mode.route],
+  nativeHomeRoutes: {for (final mode in modes) mode.route},
+  modeExamples: {
+    for (final mode in modes) mode.route: WorkshopPreview(mode: mode),
+  },
+  setupLevelLimits: {
+    for (final mode in modes) mode.route: workshopBoards[mode]!.length,
+  },
+  extras: [
+    for (final mode in modes)
+      HubCard(
+        route: mode.route,
+        icon: 'shapes',
+        nameKey: mode.key,
+        descKey: mode.rulesKey,
+        type: null,
+        levelKey: mode.gameId,
+      ),
+  ],
+);

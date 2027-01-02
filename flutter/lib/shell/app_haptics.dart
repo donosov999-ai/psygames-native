@@ -1,5 +1,9 @@
 import 'package:flutter/services.dart';
+import 'package:practice_kit/practice_kit.dart' show HapticTaps;
 
+import 'game_effect_audio.dart' show GameSound;
+import 'game_sound_family.dart';
+import 'game_touch.dart';
 import 'shared_state.dart';
 import 'sound_pack.dart';
 
@@ -46,19 +50,40 @@ class AppHaptics {
   // Надет звуковой набор из магазина — у этих же трёх событий свой рисунок ([SoundPack]).
 
   /// Ход принят: верная клетка, верный ответ, найденный предмет.
-  Future<void> hit() => _pattern((p) => p.hit, selection);
+  Future<void> hit() => feel(GameSound.correct);
 
   /// Раунд или уровень собран.
-  Future<void> win() => _pattern((p) => p.win, medium);
+  Future<void> win() => feel(GameSound.victory);
 
   /// Ошибка: неверная клетка или ответ, проигранный раунд.
-  Future<void> miss() => _pattern((p) => p.miss, heavy);
+  Future<void> miss() => feel(GameSound.wrong);
 
-  Future<void> _pattern(HapticPattern Function(SoundPack) pick, Future<void> Function() plain) async {
+  /// Удар под событие игры ([GameTouch]). Телефон, где силой управлять нельзя, играет системный сигнал.
+  Future<void> feel(GameSound event) async {
+    if (!on || event == GameSound.transfer) return;
     final pack = _try ?? SoundPack.of(_state);
+    final pattern = switch (event) {
+      GameSound.wrong => pack?.miss,
+      GameSound.victory => pack?.win,
+      GameSound.selection => null, // тик выбора у всех наборов один
+      _ => pack?.hit,
+    };
     final turn = ++_turn; // новый ответ обрывает дробь прежнего
-    if (pack == null) return plain();
-    final pattern = pick(pack);
+    if (!HapticTaps.unavailable) {
+      final done = await HapticTaps.play(
+        pattern == null ? GameTouch.of(event, GameSoundScope.family) : GameTouch.ofPack(pattern),
+      );
+      if (done || turn != _turn || !on) return;
+    }
+    return _system(pattern, turn, switch (event) {
+      GameSound.wrong => heavy,
+      GameSound.victory => medium,
+      _ => selection,
+    });
+  }
+
+  Future<void> _system(HapticPattern? pattern, int turn, Future<void> Function() plain) async {
+    if (pattern == null) return plain();
     for (final (i, beat) in pattern.beats.indexed) {
       if (i > 0) await Future<void>.delayed(pattern.gap);
       if (!on || turn != _turn) return;

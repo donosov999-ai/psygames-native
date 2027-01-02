@@ -34,7 +34,7 @@ import 'dart:math';
 
 import '../../shell/phased_trail_attempt.dart';
 import '../../shell/phased_trail_flow.dart';
-import '../stroop/model.dart' show makeDecoys, decoysMax;
+import '../stroop/model.dart' show makeDecoys, decoysMax, stroopExtendedDecoysMax;
 
 
 /// Чем показывают стимул. Задачи внутри режима свои, но правило одно: «ОЦЕНИ»
@@ -46,6 +46,7 @@ const double switchProb = 0.5;
 
 /// Потолок лестницы.
 const int switchingMaxLevel = 15;
+const int switchingExtraLevels = 2;
 
 /// Time to read the next rule before the stimulus and response clock start.
 const int switchingPreDelayMs = 500;
@@ -106,13 +107,13 @@ class SwitchLevel {
   /// различимых ступеней.
   final int decoys;
 
-  static SwitchLevel of(int level) {
-    final l = level;
+  static SwitchLevel of(int level, {bool extended = false}) {
+    final l = extended ? 15 + level.clamp(1, switchingExtraLevels) : min(level, switchingMaxLevel);
     return SwitchLevel(
       trials: l <= 5 ? 12 : (l <= 10 ? 16 : 20),
       switchProbability: switchProb,
       windowMs: max(1400, 3400 - (l - 1) * 145),
-      decoys: l <= 3 ? 0 : (l <= 8 ? 2 : decoysMax),
+      decoys: l <= 3 ? 0 : (l <= 8 ? 2 : (l <= 15 ? decoysMax : (l == 16 ? 5 : 6))),
     );
   }
 }
@@ -179,8 +180,8 @@ List<SwitchTrial> switchDemoTrials(StimMode mode) {
 /// поэтому предыдущая передаётся явно.
 ///
 /// ⚠️ Очередь случайных: выбор задачи → стимул (одно число или два) → помехи.
-SwitchTrial makeTrial(StimMode mode, int level, int? last, double Function() rnd) {
-  final params = SwitchLevel.of(level);
+SwitchTrial makeTrial(StimMode mode, int level, int? last, double Function() rnd, {bool extended = false}) {
+  final params = SwitchLevel.of(level, extended: extended);
   int taskIdx;
   if (last == null) {
     taskIdx = rnd() < 0.5 ? 0 : 1;
@@ -193,7 +194,7 @@ SwitchTrial makeTrial(StimMode mode, int level, int? last, double Function() rnd
   final stim = genStim(mode, rnd);
   // Помехи рождаются ВМЕСТЕ с пробой, а не в отрисовке: иначе они менялись бы на
   // каждом кадре, и мельтешение добавляло бы к пробе другую нагрузку.
-  final decoys = makeDecoys(params.decoys, rnd);
+  final decoys = makeDecoys(params.decoys, rnd, maximum: stroopExtendedDecoysMax);
   return SwitchTrial(
     taskIdx: taskIdx,
     num: stim.num,
@@ -226,13 +227,15 @@ class SwitchingGame implements PhasedTrailGuest<SwitchTrial> {
     int Function()? nowMs,
     int? trialsOverride,
     this.schedule,
-  })  : params = SwitchLevel.of(level),
+    this.extended = false,
+  })  : params = SwitchLevel.of(level, extended: extended),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        trialsTotal = trialsOverride ?? SwitchLevel.of(level).trials;
+        trialsTotal = trialsOverride ?? SwitchLevel.of(level, extended: extended).trials;
 
   @override
   final int level;
+  final bool extended;
   final StimMode mode;
   final SwitchLevel params;
   final int trialsTotal;
@@ -276,7 +279,7 @@ class SwitchingGame implements PhasedTrailGuest<SwitchTrial> {
   @override
   bool nextTrial() {
     if (round >= trialsTotal) return false;
-    final t = schedule?[round].trial ?? makeTrial(mode, level, _lastTask, _next);
+    final t = schedule?[round].trial ?? makeTrial(mode, level, _lastTask, _next, extended: extended);
     round += 1;
     _lastTask = t.taskIdx;
     trial = t;

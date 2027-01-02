@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../hub_families.dart';
 import '../../shell/answer_feedback.dart';
+import '../../shell/game_effect_audio.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/design_template.dart';
 import '../../shell/ability_wallet.dart';
@@ -1471,6 +1473,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _paintCell(r, c, paint);
       return;
     }
+    if (_selected != (r: r, c: c)) GameSoundScope.play(GameSound.selection);
     setState(() {
       _selected = (r: r, c: c);
       _clearHelp();
@@ -1562,7 +1565,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
 
     final correct = solution[sel.r][sel.c];
     final right = value == 0 || value == correct;
-    unawaited(_feedback.show(value, value == 0 ? 0 : correct, right: right));
+    unawaited(_feedback.show(value, value == 0 ? 0 : correct, right: right,
+        move: value == 0 ? GameSound.landing : _closesLine(sel, solution) ? GameSound.group : null));
     setState(() {
       final was = _grid[sel.r][sel.c];
       if (was != 0 && was != value) _backtracks += 1;
@@ -1580,6 +1584,13 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _checkWin();
     });
     _persist();
+  }
+
+  /// Верная цифра закрывает строку или столбец: остальные клетки там уже верны.
+  bool _closesLine(({int r, int c}) at, List<List<int>> solution) {
+    bool ok(int r, int c) => (r == at.r && c == at.c) || _grid[r][c] == solution[r][c];
+    return _grid[at.r][at.c] != solution[at.r][at.c] &&
+        (Iterable<int>.generate(_n).every((c) => ok(at.r, c)) || Iterable<int>.generate(_n).every((r) => ok(r, at.c)));
   }
 
   /// Ход клетки Шрёдингера: клавиша добавляет цифру или убирает её; «Стереть» чистит клетку. Ошибка —

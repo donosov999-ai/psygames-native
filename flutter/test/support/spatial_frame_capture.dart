@@ -132,7 +132,11 @@ class SpatialFrameCapture {
     await save(name, settleArt: false);
   }
 
-  Future<void> save(String name, {bool settleArt = true}) async {
+  Future<void> save(
+    String name, {
+    bool settleArt = true,
+    double pixelRatio = 3,
+  }) async {
     await tester.runAsync(
       () => Future.wait([
         for (final element in find.byType(Image).evaluate())
@@ -151,7 +155,7 @@ class SpatialFrameCapture {
     await tester.runAsync(() async {
       final boundary =
           _frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 3);
+      final image = await boundary.toImage(pixelRatio: pixelRatio);
       try {
         final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
         Directory(directory).createSync(recursive: true);

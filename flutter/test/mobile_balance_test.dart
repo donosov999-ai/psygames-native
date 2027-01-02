@@ -11,13 +11,27 @@ import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/victory_probe.dart';
+
 void main() {
   const answers = [
     [20, 8, 12, 2, 6, 9, 3],
     [26, 18, 8, 6, 12, 2, 4, 3, 9],
+    [20, 12, 8, 7, 5, 2, 6],
+    [26, 18, 8, 4, 14, 5, 3],
+    [39, 15, 24, 7, 8, 14, 10],
+    [32, 20, 12, 6, 14, 4, 8],
+    [34, 18, 16, 8, 10, 2, 14],
+    [36, 12, 24, 4, 8, 9, 15],
+    [48, 30, 18, 20, 10, 5, 15, 4, 6],
+    [45, 30, 15, 18, 12, 16, 2, 9, 3],
+    [56, 49, 7, 21, 28, 15, 6, 18, 10],
+    [42, 36, 6, 24, 12, 9, 15, 4, 8],
+    [54, 45, 9, 27, 18, 12, 15, 16, 2],
+    [56, 42, 14, 27, 15, 9, 18, 3, 12],
   ];
 
-  test('either mobile accepts the known solution and conserves weights', () {
+  test('each mobile accepts the known solution and conserves weights', () {
     for (final (i, board) in MobileBalance.levels().indexed) {
       for (final (node, weight) in answers[i].indexed) {
         if (!board.given.containsKey(node)) {
@@ -77,10 +91,16 @@ void main() {
     }
   });
 
-  Future<SharedState> open(WidgetTester tester) async {
+  Future<SharedState> open(WidgetTester tester, {bool oldCap = false}) async {
     L.useForTest('en', {'mobileBalance': 'Balance Mobile'});
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
+    if (oldCap) {
+      final store = SharedLevelStore(state);
+      await store.writeInt('mobile_balance.level', 2);
+      await store.writeInt('mobile_balance.best', 2);
+      await store.writeStars('mobile_balance', {1: 2, 2: 3});
+    }
     await tester.pumpWidget(
       MaterialApp(home: MobileBalanceScreen(state: state)),
     );
@@ -164,7 +184,7 @@ void main() {
         findsOneWidget,
       );
       for (final node in [1, 3, 4, 5, 6, 7, 8]) {
-        await place(tester, node, answers.last[node]);
+        await place(tester, node, answers[1][node]);
       }
       await tester.pump();
       expect(outcomes, [true]);
@@ -175,4 +195,50 @@ void main() {
       expect(ResumeStore(state, 'mobile_balance', 1).peek(), isNull);
     },
   );
+
+  testWidgets('old final board still opens and leads to the first new board', (
+    tester,
+  ) async {
+    GamePreset.clear();
+    LevelLadder.newScreen();
+    final effects = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = effects);
+    final state = await open(tester, oldCap: true);
+    final store = SharedLevelStore(state);
+    await tester.tap(find.byKey(const Key('mobile-balance-start')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('mobile-weight-0')),
+        matching: find.text('26'),
+      ),
+      findsOneWidget,
+    );
+    for (final node in [1, 3, 4, 5, 6, 7, 8]) {
+      await place(tester, node, answers[1][node]);
+    }
+    await finishVictoryCelebration(tester);
+    expect(await store.readStars('mobile_balance'), {1: 2, 2: 3});
+    expect(await store.readInt('mobile_balance.level'), 3);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    // Карта уровней проигрывает переход сама; «назад» на ней значило бы остаться на месте.
+    final next = find.descendant(
+      of: find.byKey(const Key('mobile-weight-0')),
+      matching: find.text('20'),
+    );
+    for (var i = 0; i < 160 && next.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('mobile-weight-0')),
+        matching: find.text('20'),
+      ),
+      findsOneWidget,
+    );
+    await place(tester, 1, answers[2][1]);
+    expect(await store.readStars('mobile_balance'), {1: 2, 2: 3});
+  });
 }

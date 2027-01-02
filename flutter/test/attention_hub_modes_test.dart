@@ -162,7 +162,16 @@ void main() {
               await _tap(tester, _mode(primary));
             }
             expect(find.byType(HubModePicker), findsOneWidget);
-            expect(find.byKey(const Key('hub-mode-preview')), findsOneWidget);
+            // Selecting a mode can leave the list scrolled below the preview.
+            // Check what the player sees when returning to the top of the picker.
+            final scroll = find.descendant(
+              of: find.byKey(const Key('hub-family-setup-scroll')),
+              matching: find.byType(Scrollable),
+            ).first;
+            tester.state<ScrollableState>(scroll).position.jumpTo(0);
+            await tester.pumpAndSettle();
+            expect(find.byKey(const Key('hub-mode-preview')), findsOneWidget,
+                reason: '$primary ($mode)');
             expect(
               find.byKey(ValueKey('attention-family-example-$primary')),
               findsOneWidget,
@@ -172,7 +181,8 @@ void main() {
               findsOneWidget,
             );
             for (final sibling in suite.modes) {
-              await tester.ensureVisible(_mode(sibling.route));
+              await tester.scrollUntilVisible(_mode(sibling.route), 100,
+                  scrollable: scroll);
               expect(_mode(sibling.route), findsOneWidget);
               expect(_gear(sibling.route), findsOneWidget);
             }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/game_effect_audio.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -91,8 +93,11 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     _transfer = null;
   }
 
+  /// Последний ход собрал сосуд целиком.
+  bool _collected = false;
+
   void _completePourFeedback() {
-    unawaited(_answerFeedback.show('board', 'board'));
+    unawaited(_answerFeedback.show('board', 'board', move: _collected ? GameSound.group : GameSound.landing));
     if (_won) _scheduleNext();
   }
 
@@ -328,6 +333,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
           return;
         }
         _sel = i;
+        unawaited(GameCues(widget.state).pick());
         return;
       }
       if (_sel == i) {
@@ -375,12 +381,14 @@ class _SortTubesScreenState extends State<SortTubesScreen>
         progress: _pourAnimation,
       );
     }
+    _collected = after.tubes[to].isNotEmpty && after.isDone(to);
     final sealed = sealDone(after);
     _field = sealed.field;
     if (sealed.sealed > 0) _hidden = _shiftHidden(_hidden, after, sealed.field);
     _refusal = null;
     _won = _field!.isSolved;
     if (animate) {
+      GameSoundScope.play(GameSound.transfer);
       _pourAnimation.forward(from: 0);
     } else {
       _completePourFeedback();

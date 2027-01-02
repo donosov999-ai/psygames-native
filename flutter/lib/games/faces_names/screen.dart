@@ -32,6 +32,7 @@ import '../../shell/level_result.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../mnemonics_practice/content.dart';
 import 'face_painter.dart';
 import 'lesson.dart';
 import 'model.dart';
@@ -56,6 +57,10 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
   FacesNamesLibrary? _lib;
   FacesNamesSession? _session;
   bool _booting = true;
+  late final _practiceContent = MnemonicsPracticeContent.load();
+  final _writtenName = TextEditingController();
+  MnemonicsPracticeContent? _writtenPractice;
+  int _writtenRound = 0;
 
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
@@ -68,6 +73,7 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
 
   @override
   void dispose() {
+    _writtenName.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -107,7 +113,53 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
     _session = FacesNamesSession.create(lib, 'faces-names-$level', level);
   }
 
+  void _openWrittenPractice(MnemonicsPracticeContent content) {
+    _writtenPractice = content;
+    _writtenRound = 0;
+    _playWrittenRound();
+  }
+
+  void _playWrittenRound() {
+    _writtenName.clear();
+    _answerFeedback.clear();
+    setState(() {
+      _session = FacesNamesSession.create(
+        _lib!,
+        'written-names-$_writtenRound',
+        1,
+      )..start(_now);
+    });
+  }
+
+  void _closeWrittenPractice() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _writtenName.clear();
+    setState(() {
+      _writtenPractice = null;
+      _newRound();
+    });
+  }
+
+  void _restartCurrent(FacesNamesSession session) {
+    if (_writtenPractice != null) {
+      _playWrittenRound();
+    } else {
+      setState(() => session.restart(_now));
+    }
+  }
+
+  void _submitWrittenName() {
+    var submitted = false;
+    _step((round) {
+      submitted = round.submitWrittenName(_writtenName.text, L.locale, _now);
+    });
+    if (!submitted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _writtenName.clear();
+  }
+
   Future<void> _finish(FacesNamesMetrics m) async {
+    if (_writtenPractice != null) return;
     final s = _session;
     final seconds = (m.durationMs / 1000).round();
     var counted = false;
@@ -128,6 +180,9 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
     final s = _session;
     if (s == null) return;
     final answersBefore = s.answers.length;
+    final previous = s.answers.lastOrNull;
+    final nameBefore = previous?.nameCorrect;
+    final factBefore = previous?.factCorrect;
     final interferenceBefore = s.interferenceIndex;
     final interferenceHits = s.interferenceCorrect;
     setState(() => action(s));
@@ -135,6 +190,13 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
       final answer = s.answers.last;
       final right = answer.factCorrect ?? answer.nameCorrect ?? answer.recognitionCorrect;
       unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    } else if (previous != null) {
+      // Name and fact recall fill in the existing face answer in place.
+      final checkedFact = factBefore == null ? previous.factCorrect : null;
+      final checkedName = nameBefore == null ? previous.nameCorrect : null;
+      if ((checkedFact ?? checkedName) case final bool right) {
+        unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+      }
     } else if (s.interferenceIndex > interferenceBefore) {
       final right = s.interferenceCorrect > interferenceHits;
       unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
@@ -254,17 +316,28 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
     }
     final phase = s.phase;
     final home = showPersonalGameHome(phase == FacesNamesPhase.rules);
+    final written = _writtenPractice;
     return GameShell(
-      title: lib.s(L.locale, 'title'),
+      title: written?.text('writtenTitle') ?? lib.s(L.locale, 'title'),
+      levelMap: written == null,
+      onBack: written == null ? null : _closeWrittenPractice,
       allowPause: !home,
       startAction: home ? GameStartAction(
         key: const ValueKey('fn-start'),
         label: lib.s(L.locale, 'start'),
         onTap: () => setState(() => s.start(_now)),
       ) : null,
-      onLesson: _openLesson,
+      onRules: written?.showRules(
+        context,
+        titleKey: 'writtenTitle',
+        ruleKey: 'writtenRules',
+      ),
+      onLesson: written == null ? _openLesson : null,
       hud: [
-        HudItem(label: L.t('level'), value: '$_roundLevel', icon: Icons.flag_outlined),
+        if (written == null)
+          HudItem(label: L.t('level'), value: '$_roundLevel', icon: Icons.flag_outlined)
+        else
+          HudItem(label: L.t('pgStudyPractice'), value: '${_writtenRound + 1}', icon: Icons.school_outlined),
         HudItem(
           label: lib.s(L.locale, _phaseKey(phase)),
           value: _hudRightValue(s),
@@ -282,15 +355,19 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
           inPause: true,
           icon: Icons.refresh,
           label: lib.s(L.locale, 'restart'),
-          onPressed: () => setState(() => s.restart(_now)),
+          onPressed: () => _restartCurrent(s),
         ),
       ]),
-      toolbar: home ? null : _toolbar(context, s, lib),
+      toolbar: home
+          ? null
+          : written == null
+              ? _toolbar(context, s, lib)
+              : SizedBox(height: 84, child: _toolbar(context, s, lib)),
       pauseActions: [
         PauseAction(
           label: lib.s(L.locale, 'restart'),
           icon: Icons.refresh,
-          onPressed: () => setState(() => s.restart(_now)),
+          onPressed: () => _restartCurrent(s),
         ),
       ],
     );
@@ -338,6 +415,15 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
                   _ladder.selectForSetup(level);
                   _newRound();
                 }),
+              ),
+            if (showPersonalGameHome(true))
+              MnemonicsPracticeEntry(
+                key: const ValueKey('fn-written-practice'),
+                content: _practiceContent,
+                titleKey: 'writtenTitle',
+                hintKey: 'writtenHint',
+                art: 'assets/championship_art/practice-written.webp',
+                onStart: _openWrittenPractice,
               ),
             Text(lib.s(L.locale, 'rulesTitle'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -434,6 +520,32 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
       // лестница уже на следующем уровне), «Настройки» — экран правил с «Начать». Счёт по частям — под итогом.
       case FacesNamesPhase.result:
         final m = s.result!;
+        if (_writtenPractice != null) {
+          return SizedBox(
+            height: height.isFinite ? height : null,
+            child: LevelResult.adapt(ReportOutcomeAdapter(
+              title: L.t('pgStudyPractice'),
+              goalMet: m.passed,
+              score: '${lib.s(L.locale, 'nameRecall')}: ${m.nameRecallCorrect}/${m.nameRecallTotal}',
+              action: GameResultAction(
+                key: const ValueKey('fn-written-next'),
+                label: L.t('nextLabel'),
+                icon: Icons.arrow_forward,
+                onTap: () {
+                  _writtenRound += 1;
+                  _playWrittenRound();
+                },
+              ),
+              moreActions: [
+                GameResultAction(
+                  label: L.t('settings'),
+                  icon: Icons.tune_outlined,
+                  onTap: _closeWrittenPractice,
+                ),
+              ],
+            )),
+          );
+        }
         return SizedBox(
           height: height.isFinite ? height : null,
           child: LevelResult.rankedRound(
@@ -538,6 +650,38 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
             ),
         ]);
       case FacesNamesPhase.nameRecall:
+        if (_writtenPractice case final written?) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('fn-written-name'),
+                  controller: _writtenName,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submitWrittenName(),
+                  decoration: InputDecoration(
+                    labelText: written.text('writtenInput'),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ValueListenableBuilder(
+                valueListenable: _writtenName,
+                builder: (context, value, _) => IconButton.filled(
+                  key: const ValueKey('fn-written-submit'),
+                  tooltip: written.text('writtenSubmit'),
+                  onPressed: value.text.trim().isEmpty ? null : _submitWrittenName,
+                  icon: const Icon(Icons.check),
+                ),
+              ),
+            ]),
+          );
+        }
         final trial = s.currentTrial;
         if (trial == null) return null;
         return _Bar(children: [

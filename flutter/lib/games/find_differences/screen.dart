@@ -52,6 +52,12 @@ const List<IconData> findDifferenceSprites = [
   Icons.spa, Icons.park, Icons.savings, Icons.rocket_launch,
 ];
 
+const _mapSprites = [
+  Icons.park, Icons.home, Icons.water_drop, Icons.hiking,
+  Icons.local_florist, Icons.landscape, Icons.terrain, Icons.local_cafe,
+  Icons.pedal_bike, Icons.cabin, Icons.sailing, Icons.forest,
+];
+
 class _FindDifferencesScreenState extends State<FindDifferencesScreen>
     with WidgetsBindingObserver, AuthoredAttempt<FindDifferencesScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -200,8 +206,12 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen>
     // объекты обязаны лечь внутрь него, а не «примерно».
     final logical = hasAuthoredAttempt ? const SceneSize(320, 240) : _scene;
     final rng = hasAuthoredAttempt ? createRng('$_authorId/scene/$_round') : _rng;
-    final scene = generateScene(logical.width, logical.height, _params.objectCount, _params.spriteAlphabet, rng);
-    final alt = withDifference(scene, _params.diffCount, _params.spriteAlphabet, rng, subtlety: _params.subtlety);
+    final map = _practiceMapId;
+    final pair = map == null ? null : fdPracticeMap(map, logical);
+    final scene = pair?.left ??
+        generateScene(logical.width, logical.height, _params.objectCount, _params.spriteAlphabet, rng);
+    final alt = pair?.right ??
+        withDifference(scene, _params.diffCount, _params.spriteAlphabet, rng, subtlety: _params.subtlety);
     _left = hasAuthoredAttempt ? _resize(scene, logical, _scene) : scene;
     _right = hasAuthoredAttempt ? _resize(alt.shapes, logical, _scene) : alt.shapes;
     _diffIdx = alt.diffIdx;
@@ -244,9 +254,17 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen>
     'gap': ?_betweenRounds?.remainingMs,
   };
 
+  int? get _practiceMapId =>
+      !hasAuthoredAttempt && !GamePreset.isTransit && !GamePreset.isWarmup &&
+      !GamePreset.autostart
+      ? fdPracticeMapId(_levelPlayed, _round)
+      : null;
+
   void _tap(double x, double y) {
     if (_phase != _Phase.playing) return;
-    final idx = hitTest(_right, x, y);
+    final idx = _practiceMapId == null
+        ? hitTest(_right, x, y)
+        : hitPracticeMap(_right, x, y);
     if (idx == null || _found.contains(idx)) return;
     if (!_diffIdx.contains(idx)) {
       unawaited(_answerFeedback.show('answer', null, right: false));
@@ -446,10 +464,12 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen>
           );
         }
         final s = sceneSize(c.maxWidth, h);
-        if (hasAuthoredAttempt && _left.isNotEmpty &&
+        final map = _practiceMapId;
+        if ((hasAuthoredAttempt || map != null) && _left.isNotEmpty &&
             (s.width != _scene.width || s.height != _scene.height)) {
-          _left = _resize(_left, _scene, s);
-          _right = _resize(_right, _scene, s);
+          final pair = map == null ? null : fdPracticeMap(map, s);
+          _left = pair?.left ?? _resize(_left, _scene, s);
+          _right = pair?.right.shapes ?? _resize(_right, _scene, s);
         }
         // Размер сцены нужен первой раздаче, не предпросмотру.
         _scene = s;
@@ -478,9 +498,14 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen>
               ),
             ),
             const SizedBox(height: 12),
-            _Scene(key: const Key('сцена-лево'), shapes: _left, size: s, found: const {}, onTap: null),
+            _Scene(
+              key: const Key('сцена-лево'), shapes: _left, size: s,
+              found: map == null ? const {} : _found, mapMarkers: map != null,
+              onTap: map != null && _phase == _Phase.playing ? _tap : null,
+            ),
             const SizedBox(height: 18),
             _Scene(key: const Key('сцена-право'), shapes: _right, size: s, found: _found,
+                mapMarkers: map != null,
                 onTap: _phase == _Phase.playing ? _tap : null),
           ]),
         );
@@ -495,16 +520,19 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen>
 
 /// Одна сцена. Нажатие ловит контейнер по координате — см. `hitTest`.
 class _Scene extends StatelessWidget {
-  const _Scene({super.key, required this.shapes, required this.size, required this.found, this.onTap});
+  const _Scene({super.key, required this.shapes, required this.size, required this.found, this.onTap,
+    this.mapMarkers = false});
 
   final List<Shape> shapes;
   final SceneSize size;
   final Set<int> found;
   final void Function(double, double)? onTap;
+  final bool mapMarkers;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final roles = GameColors.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: onTap == null ? null : (d) => onTap!(d.localPosition.dx, d.localPosition.dy),
@@ -512,7 +540,7 @@ class _Scene extends StatelessWidget {
         width: size.width,
         height: size.height,
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
+          color: mapMarkers ? roles.stimulusField : scheme.surfaceContainerHighest,
           border: Border.all(color: scheme.outlineVariant, width: 2),
           borderRadius: BorderRadius.circular(10),
         ),
@@ -521,21 +549,30 @@ class _Scene extends StatelessWidget {
             // Ключа у объекта нет намеренно: пробы нажимают ПО КООРДИНАТЕ, как
             // палец, а ключ с интерполяцией ещё и считался бы зашитым текстом.
             Positioned(
-              left: shapes[i].x - shapes[i].size / 2,
-              top: shapes[i].y - shapes[i].size / 2,
+              left: shapes[i].x - shapes[i].size / 2 - (mapMarkers ? 2 : 0),
+              top: shapes[i].y - shapes[i].size / 2 - (mapMarkers ? 2 : 0),
               child: Transform.rotate(
                 angle: shapes[i].rot * math.pi / 180,
                 child: Container(
                   width: shapes[i].size,
                   height: shapes[i].size,
-                  decoration: found.contains(i)
+                  decoration: mapMarkers
+                      ? BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: roles.cellAlt,
+                          border: Border.all(
+                            color: found.contains(i) ? roles.highlight : roles.boardLineStrong,
+                            width: found.contains(i) ? 3 : 1,
+                          ),
+                        )
+                      : found.contains(i)
                       ? BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(color: _auroraOr(context, GameColors.of(context).highlight, const Color(0xFF22C55E)), width: 3),
                         )
                       : null,
                   child: Icon(
-                    findDifferenceSprites[shapes[i].sprite % findDifferenceSprites.length],
+                    (mapMarkers ? _mapSprites : findDifferenceSprites)[shapes[i].sprite % spriteCount],
                     size: shapes[i].size * 0.8,
                     color: scheme.primary,
                   ),

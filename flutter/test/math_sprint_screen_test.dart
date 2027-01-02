@@ -129,6 +129,9 @@ void main() {
     expect(find.byKey(const Key('level-result')), findsOneWidget);
   });
 
+  SprintProblem personalProblem(int level, int answered, Rng rng) =>
+      sprintPracticeProblem(level, answered) ?? generateSprintProblem(level, rng);
+
   testWidgets('eleven correct and zero errors still miss the speed goal; history keeps actual stats', (tester) async {
     final reports = <Map<String, dynamic>>[];
     SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
@@ -137,7 +140,7 @@ void main() {
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
     for (var i = 0; i < sprintCorrectToPass - 1; i++) {
-      await type(tester, generateSprintProblem(1, rnd).answer);
+      await type(tester, personalProblem(1, i, rnd).answer);
     }
     expect(find.text('11/12'), findsOneWidget);
     final score = [for (var i = 1; i <= 11; i++) pointsForStreak(i)].reduce((a, b) => a + b);
@@ -157,7 +160,7 @@ void main() {
     await tester.pump();
 
     for (var i = 0; i < sprintCorrectToPass; i += 1) {
-      final p = generateSprintProblem(1, rnd);
+      final p = personalProblem(1, i, rnd);
       expect(taskOnScreen(tester), p.display, reason: 'задача ${i + 1} — та, что раздал генератор');
       await type(tester, p.answer, settle: false);   // верный ответ засчитывается САМ
       expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
@@ -179,7 +182,7 @@ void main() {
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
     for (var i = 0; i < sprintCorrectToPass; i++) {
-      await type(tester, generateSprintProblem(1, rnd).answer);
+      await type(tester, personalProblem(1, i, rnd).answer);
     }
     await tester.pump(const Duration(seconds: 61));
     await finishVictoryCelebration(tester);
@@ -205,14 +208,14 @@ void main() {
 
     // Три верных подряд — серия видна в счётчиках.
     for (var i = 0; i < 3; i += 1) {
-      final p = generateSprintProblem(1, rnd);
+      final p = personalProblem(1, i, rnd);
       await type(tester, p.answer);
     }
     expect(find.text('3'), findsWidgets, reason: 'серия из трёх показана');
     final scoreAfterThree = 12 + 14 + 16;   // 10 + серия×2
     expect(find.text('$scoreAfterThree'), findsOneWidget, reason: 'очки считаются по серии');
 
-    final p = generateSprintProblem(1, rnd);
+    final p = personalProblem(1, 3, rnd);
     final last = p.answer.abs() % 10;
     final wrong = p.answer + (p.answer < 0 ? -1 : 1) * (last == 9 ? -1 : 1);
     await type(tester, wrong, settle: false);
@@ -290,7 +293,7 @@ void main() {
       await tester.tap(find.byKey(const Key('начать')));
       await tester.pump();
       for (var i = 0; i < sprintCorrectToPass; i += 1) {
-        await type(tester, generateSprintProblem(level, rnd).answer);
+        await type(tester, personalProblem(level, i, rnd).answer);
       }
       await tester.pump(const Duration(seconds: 61));
     });

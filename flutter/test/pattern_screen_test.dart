@@ -55,6 +55,9 @@ void main() {
     return out;
   }
 
+  Sequence personalSequence(int level, int round, Rng rng) =>
+      practiceSequence(level, round) ?? makeSequence(level, rng);
+
   testWidgets('settings show a real generated sequence without dealing the round', (tester) async {
     const level = 35;
     await open(tester, level: level, screen: const Size(312, 568), seed: 'round', start: false);
@@ -82,7 +85,7 @@ void main() {
 
     for (var i = 1; i <= trialsPerRound; i += 1) {
       expect(find.text('$i/$trialsPerRound'), findsOneWidget, reason: 'проба $i');
-      final seq = makeSequence(1, rng);
+      final seq = personalSequence(1, i, rng);
       makeOptions(seq.answer, rng, tail: tailLure(seq.items));   // тот же бросок, что у экрана
       expect(rowOnScreen(tester), seq.items.map(showNumber).toList(),
           reason: 'на экране тот ряд, что раздал генератор');
@@ -105,7 +108,7 @@ void main() {
       final rng = createRng('кнопки$level');
       await open(tester, level: level, seed: 'кнопки$level');
       for (var i = 0; i < 3; i += 1) {
-        final seq = makeSequence(level, rng);
+        final seq = personalSequence(level, i + 1, rng);
         final opts = makeOptions(seq.answer, rng, tail: tailLure(seq.items));
         for (final o in opts) {
           expect(find.byKey(Key('ответ$o')), findsOneWidget, reason: 'L$level кнопка $o на экране');
@@ -121,7 +124,7 @@ void main() {
   testWidgets('🔴 подсказка идёт двумя ступенями и опускает потолок звёзд', (tester) async {
     final rng = createRng('подсказка');
     await open(tester, seed: 'подсказка');
-    final seq = makeSequence(1, rng);
+    final seq = personalSequence(1, 1, rng);
     makeOptions(seq.answer, rng, tail: tailLure(seq.items));
 
     expect(find.byKey(const Key('подсказка')), findsNothing);
@@ -141,7 +144,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       if (i < trialsPerRound) {
-        s = makeSequence(1, rng);
+        s = personalSequence(1, i + 1, rng);
         makeOptions(s.answer, rng, tail: tailLure(s.items));   // та же тень экрана (на L1 хвост = ответ)
       }
     }
@@ -168,7 +171,7 @@ void main() {
     await tester.pump();
     final rng = createRng(seed);
     for (var i = 0; i < trialsPerRound; i++) {
-      final seq = makeSequence(1, rng);
+      final seq = personalSequence(1, i + 1, rng);
       makeOptions(seq.answer, rng, tail: tailLure(seq.items));
       await tester.tap(find.byKey(Key('ответ${seq.answer}')));
       await tester.pump();
@@ -186,7 +189,7 @@ void main() {
     final rng = createRng('порог');
     await open(tester, seed: 'порог');
     for (var i = 1; i <= trialsPerRound; i += 1) {
-      final seq = makeSequence(1, rng);
+      final seq = personalSequence(1, i, rng);
       final opts = makeOptions(seq.answer, rng, tail: tailLure(seq.items));
       final wrong = opts.firstWhere((o) => o != seq.answer);
       await tester.tap(find.byKey(Key('ответ${i <= 4 ? wrong : seq.answer}')));

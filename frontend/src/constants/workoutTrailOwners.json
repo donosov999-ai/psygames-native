@@ -19,6 +19,30 @@
   "sorting_hub_trail",
   "/games/animal-queue"
  ],
+ "/games/animal-queue?mode=before": [
+  "sorting_hub_trail",
+  "/games/animal-queue?mode=before"
+ ],
+ "/games/animal-queue?mode=coin-cycle": [
+  "sorting_hub_trail",
+  "/games/animal-queue?mode=coin-cycle"
+ ],
+ "/games/animal-queue?mode=merge-queues": [
+  "sorting_hub_trail",
+  "/games/animal-queue?mode=merge-queues"
+ ],
+ "/games/animal-queue?mode=neighbor-swap": [
+  "sorting_hub_trail",
+  "/games/animal-queue?mode=neighbor-swap"
+ ],
+ "/games/animal-queue?mode=seating": [
+  "sorting_hub_trail",
+  "/games/animal-queue?mode=seating"
+ ],
+ "/games/animal-queue?mode=trait-chain": [
+  "sorting_hub_trail",
+  "/games/animal-queue?mode=trait-chain"
+ ],
  "/games/ant": [
   "attention_trail",
   "/games/flanker"
@@ -38,6 +62,18 @@
  "/games/ball-sort": [
   "sorting_hub_trail",
   "/games/ball-sort"
+ ],
+ "/games/ball-sort?mode=bead-sequence": [
+  "sorting_hub_trail",
+  "/games/ball-sort?mode=bead-sequence"
+ ],
+ "/games/ball-sort?mode=flip": [
+  "sorting_hub_trail",
+  "/games/ball-sort?mode=flip"
+ ],
+ "/games/ball-sort?mode=two-ends": [
+  "sorting_hub_trail",
+  "/games/ball-sort?mode=two-ends"
  ],
  "/games/bart": [
   "attention_trail",
@@ -87,6 +123,10 @@
   "sorting_hub_trail",
   "/games/cake-sort"
  ],
+ "/games/calendar-weekday": [
+  "counting_hub_trail",
+  "/games/calendar-weekday"
+ ],
  "/games/card-layout": [
   "sorting_hub_trail",
   "/games/card-layout"
@@ -102,6 +142,10 @@
  "/games/card-layout?mode=snake": [
   "sorting_hub_trail",
   "/games/card-layout?mode=snake"
+ ],
+ "/games/card-order": [
+  "span_grid_trail",
+  "/games/card-order"
  ],
  "/games/card-solitaire": [
   "sorting_hub_trail",
@@ -195,6 +239,14 @@
   "hearing_trail",
   "/games/dictation"
  ],
+ "/games/dictation?mode=championship-facts": [
+  "hearing_trail",
+  "/games/dictation?mode=championship-facts"
+ ],
+ "/games/dictation?mode=championship-words": [
+  "hearing_trail",
+  "/games/dictation?mode=championship-words"
+ ],
  "/games/digit-span": [
   "span_grid_trail",
   "/games/digit-span"
@@ -267,6 +319,10 @@
   "chess_hub_trail",
   "/games/find-move"
  ],
+ "/games/find-move?mode=mate-bank": [
+  "chess_hub_trail",
+  "/games/find-move?mode=mate-bank"
+ ],
  "/games/fish-ships": [
   "search_hub_trail",
   "/games/logical-fleet"
@@ -294,6 +350,38 @@
  "/games/goods-sort-workshop": [
   "sorting_hub_trail",
   "/games/goods-sort"
+ ],
+ "/games/goods-sort?mode=bouquet": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=bouquet"
+ ],
+ "/games/goods-sort?mode=crew-schedule": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=crew-schedule"
+ ],
+ "/games/goods-sort?mode=first-fit": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=first-fit"
+ ],
+ "/games/goods-sort?mode=kits": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=kits"
+ ],
+ "/games/goods-sort?mode=parking-stacks": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=parking-stacks"
+ ],
+ "/games/goods-sort?mode=preferences": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=preferences"
+ ],
+ "/games/goods-sort?mode=rail-transfer": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=rail-transfer"
+ ],
+ "/games/goods-sort?mode=weight-bins": [
+  "sorting_hub_trail",
+  "/games/goods-sort?mode=weight-bins"
  ],
  "/games/grid-ribbons": [
   "/games/sudoku",
@@ -343,6 +431,26 @@
   "sorting_hub_trail",
   "/games/kids-sort"
  ],
+ "/games/kids-sort?mode=card-runs": [
+  "sorting_hub_trail",
+  "/games/kids-sort?mode=card-runs"
+ ],
+ "/games/kids-sort?mode=decision-sort": [
+  "sorting_hub_trail",
+  "/games/kids-sort?mode=decision-sort"
+ ],
+ "/games/kids-sort?mode=domino-chain": [
+  "sorting_hub_trail",
+  "/games/kids-sort?mode=domino-chain"
+ ],
+ "/games/kids-sort?mode=intersections": [
+  "sorting_hub_trail",
+  "/games/kids-sort?mode=intersections"
+ ],
+ "/games/kids-sort?mode=two-criteria": [
+  "sorting_hub_trail",
+  "/games/kids-sort?mode=two-criteria"
+ ],
  "/games/knights-queens": [
   "chess_hub_trail",
   "/games/knights-queens"
@@ -354,6 +462,10 @@
  "/games/knights-queens?mode=chess-diogen-071": [
   "chess_hub_trail",
   "/games/knights-queens"
+ ],
+ "/games/language-rule": [
+  "languages_hub_trail",
+  "/games/language-rule"
  ],
  "/games/largest-number": [
   "counting_hub_trail",
@@ -374,6 +486,10 @@
  "/games/linesweeper-pair": [
   "counting_hub_trail",
   "/games/linesweeper-pair"
+ ],
+ "/games/listen-scene": [
+  "hearing_trail",
+  "/games/listen-scene"
  ],
  "/games/listening-span": [
   "span_grid_trail",
@@ -467,6 +583,54 @@
   "counting_hub_trail",
   "/games/math-sprint"
  ],
+ "/games/math-sprint?mode=closest-denominator": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=closest-denominator"
+ ],
+ "/games/math-sprint?mode=decimal-roots": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=decimal-roots"
+ ],
+ "/games/math-sprint?mode=digit-filter": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=digit-filter"
+ ],
+ "/games/math-sprint?mode=division-remainder": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=division-remainder"
+ ],
+ "/games/math-sprint?mode=flash-sum": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=flash-sum"
+ ],
+ "/games/math-sprint?mode=fraction-compare": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=fraction-compare"
+ ],
+ "/games/math-sprint?mode=fraction-sum": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=fraction-sum"
+ ],
+ "/games/math-sprint?mode=largest-result": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=largest-result"
+ ],
+ "/games/math-sprint?mode=product-check": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=product-check"
+ ],
+ "/games/math-sprint?mode=product-root": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=product-root"
+ ],
+ "/games/math-sprint?mode=signed-expressions": [
+  "counting_hub_trail",
+  "/games/math-sprint?mode=signed-expressions"
+ ],
+ "/games/meaning-sets": [
+  "languages_hub_trail",
+  "/games/meaning-sets"
+ ],
  "/games/memory-matrix": [
   "span_grid_trail",
   "/games/memory-matrix"
@@ -507,9 +671,21 @@
   "spatial_rotation_trail",
   "/games/navigator"
  ],
+ "/games/navigator-arrow-boards": [
+  "spatial_rotation_trail",
+  "/games/navigator-arrow-boards"
+ ],
+ "/games/navigator-checkpoint-banks": [
+  "spatial_rotation_trail",
+  "/games/navigator-checkpoint-banks"
+ ],
  "/games/navigator-column-maze": [
   "spatial_rotation_trail",
   "/games/navigator-column-maze"
+ ],
+ "/games/navigator-complement-links": [
+  "spatial_rotation_trail",
+  "/games/navigator-complement-links"
  ],
  "/games/navigator-dice-route": [
   "spatial_rotation_trail",
@@ -527,9 +703,57 @@
   "spatial_rotation_trail",
   "/games/navigator-jump-sums"
  ],
+ "/games/navigator-layer-crossing": [
+  "spatial_rotation_trail",
+  "/games/navigator-layer-crossing"
+ ],
+ "/games/navigator-left-turns": [
+  "spatial_rotation_trail",
+  "/games/navigator-left-turns"
+ ],
+ "/games/navigator-numbered-drawings": [
+  "spatial_rotation_trail",
+  "/games/navigator-numbered-drawings"
+ ],
+ "/games/navigator-one-way-back": [
+  "spatial_rotation_trail",
+  "/games/navigator-one-way-back"
+ ],
+ "/games/navigator-pipe-budget": [
+  "spatial_rotation_trail",
+  "/games/navigator-pipe-budget"
+ ],
+ "/games/navigator-rail-flow": [
+  "spatial_rotation_trail",
+  "/games/navigator-rail-flow"
+ ],
+ "/games/navigator-region-borders": [
+  "spatial_rotation_trail",
+  "/games/navigator-region-borders"
+ ],
+ "/games/navigator-reverse-route": [
+  "spatial_rotation_trail",
+  "/games/navigator-reverse-route"
+ ],
+ "/games/navigator-safe-tunnels": [
+  "spatial_rotation_trail",
+  "/games/navigator-safe-tunnels"
+ ],
+ "/games/navigator-shared-program": [
+  "spatial_rotation_trail",
+  "/games/navigator-shared-program"
+ ],
  "/games/navigator-stone-route": [
   "spatial_rotation_trail",
   "/games/navigator-stone-route"
+ ],
+ "/games/navigator-switching-forks": [
+  "spatial_rotation_trail",
+  "/games/navigator-switching-forks"
+ ],
+ "/games/navigator-timed-gates": [
+  "spatial_rotation_trail",
+  "/games/navigator-timed-gates"
  ],
  "/games/number-bonds": [
   "counting_hub_trail",
@@ -702,6 +926,10 @@
  "/games/phonemic-fluency": [
   "languages_hub_trail",
   "/games/phonemic-fluency"
+ ],
+ "/games/picture-order": [
+  "span_grid_trail",
+  "/games/picture-order"
  ],
  "/games/picture-pairs": [
   "span_grid_trail",
@@ -999,6 +1227,10 @@
   "chess_hub_trail",
   "/games/scholars-mate"
  ],
+ "/games/scholars-mate?mode=mate-bank": [
+  "chess_hub_trail",
+  "/games/scholars-mate?mode=mate-bank"
+ ],
  "/games/schulte": [
   "search_hub_trail",
   "/games/schulte"
@@ -1027,6 +1259,22 @@
   "spatial_rotation_trail",
   "/games/spatial-arrow-loop"
  ],
+ "/games/spatial-balloon-frame": [
+  "spatial_rotation_trail",
+  "/games/spatial-balloon-frame"
+ ],
+ "/games/spatial-beacons": [
+  "spatial_rotation_trail",
+  "/games/spatial-beacons"
+ ],
+ "/games/spatial-brick-transfer": [
+  "spatial_rotation_trail",
+  "/games/spatial-brick-transfer"
+ ],
+ "/games/spatial-building-order": [
+  "spatial_rotation_trail",
+  "/games/spatial-building-order"
+ ],
  "/games/spatial-city-wall": [
   "spatial_rotation_trail",
   "/games/spatial-city-wall"
@@ -1034,6 +1282,10 @@
  "/games/spatial-counted-loop": [
   "spatial_rotation_trail",
   "/games/spatial-counted-loop"
+ ],
+ "/games/spatial-crossing-traces": [
+  "spatial_rotation_trail",
+  "/games/spatial-crossing-traces"
  ],
  "/games/spatial-cube-number-loop": [
   "spatial_rotation_trail",
@@ -1051,6 +1303,10 @@
   "spatial_rotation_trail",
   "/games/spatial-fewest-cuts"
  ],
+ "/games/spatial-flower-copy": [
+  "spatial_rotation_trail",
+  "/games/spatial-flower-copy"
+ ],
  "/games/spatial-hex-arrows": [
   "spatial_rotation_trail",
   "/games/spatial-hex-arrows"
@@ -1066,6 +1322,10 @@
  "/games/spatial-honeycomb-loops": [
   "spatial_rotation_trail",
   "/games/spatial-honeycomb-loops"
+ ],
+ "/games/spatial-key-paths": [
+  "spatial_rotation_trail",
+  "/games/spatial-key-paths"
  ],
  "/games/spatial-keypad-swap": [
   "spatial_rotation_trail",
@@ -1087,9 +1347,33 @@
   "spatial_rotation_trail",
   "/games/spatial-lab?mode=twiddle"
  ],
+ "/games/spatial-logic-lamps": [
+  "spatial_rotation_trail",
+  "/games/spatial-logic-lamps"
+ ],
  "/games/spatial-marked-hex-loop": [
   "spatial_rotation_trail",
   "/games/spatial-marked-hex-loop"
+ ],
+ "/games/spatial-moving-target": [
+  "spatial_rotation_trail",
+  "/games/spatial-moving-target"
+ ],
+ "/games/spatial-overpaint": [
+  "spatial_rotation_trail",
+  "/games/spatial-overpaint"
+ ],
+ "/games/spatial-part-transform": [
+  "spatial_rotation_trail",
+  "/games/spatial-part-transform"
+ ],
+ "/games/spatial-picture-assembly": [
+  "spatial_rotation_trail",
+  "/games/spatial-picture-assembly"
+ ],
+ "/games/spatial-pixel-stages": [
+  "spatial_rotation_trail",
+  "/games/spatial-pixel-stages"
  ],
  "/games/spatial-polygon-corners": [
   "spatial_rotation_trail",
@@ -1099,13 +1383,41 @@
   "spatial_rotation_trail",
   "/games/spatial-prime-snakes"
  ],
+ "/games/spatial-pyramid-paths": [
+  "spatial_rotation_trail",
+  "/games/spatial-pyramid-paths"
+ ],
+ "/games/spatial-ring-supplies": [
+  "spatial_rotation_trail",
+  "/games/spatial-ring-supplies"
+ ],
  "/games/spatial-robot-loop": [
   "spatial_rotation_trail",
   "/games/spatial-robot-loop"
  ],
+ "/games/spatial-rollers": [
+  "spatial_rotation_trail",
+  "/games/spatial-rollers"
+ ],
+ "/games/spatial-route-reading": [
+  "spatial_rotation_trail",
+  "/games/spatial-route-reading"
+ ],
  "/games/spatial-section-snake": [
   "spatial_rotation_trail",
   "/games/spatial-section-snake"
+ ],
+ "/games/spatial-separating-line": [
+  "spatial_rotation_trail",
+  "/games/spatial-separating-line"
+ ],
+ "/games/spatial-shape-masks": [
+  "spatial_rotation_trail",
+  "/games/spatial-shape-masks"
+ ],
+ "/games/spatial-shape-pairs": [
+  "spatial_rotation_trail",
+  "/games/spatial-shape-pairs"
  ],
  "/games/spatial-similar-cuts": [
   "spatial_rotation_trail",
@@ -1119,9 +1431,17 @@
   "span_grid_trail",
   "/games/memory-matrix"
  ],
+ "/games/spatial-square-counts": [
+  "spatial_rotation_trail",
+  "/games/spatial-square-counts"
+ ],
  "/games/spatial-striped-snake": [
   "spatial_rotation_trail",
   "/games/spatial-striped-snake"
+ ],
+ "/games/spatial-stroke-arrangement": [
+  "spatial_rotation_trail",
+  "/games/spatial-stroke-arrangement"
  ],
  "/games/spatial-symmetric-line": [
   "spatial_rotation_trail",
@@ -1131,13 +1451,33 @@
   "spatial_rotation_trail",
   "/games/spatial-ten-pieces"
  ],
+ "/games/spatial-tile-language": [
+  "spatial_rotation_trail",
+  "/games/spatial-tile-language"
+ ],
+ "/games/spatial-token-transitions": [
+  "spatial_rotation_trail",
+  "/games/spatial-token-transitions"
+ ],
+ "/games/spatial-tree-growth": [
+  "spatial_rotation_trail",
+  "/games/spatial-tree-growth"
+ ],
  "/games/spatial-triangle-cuts": [
   "spatial_rotation_trail",
   "/games/spatial-triangle-cuts"
  ],
+ "/games/spatial-turning-floor": [
+  "spatial_rotation_trail",
+  "/games/spatial-turning-floor"
+ ],
  "/games/spatial-unique-route": [
   "spatial_rotation_trail",
   "/games/spatial-unique-route"
+ ],
+ "/games/spatial-zone-search": [
+  "spatial_rotation_trail",
+  "/games/spatial-zone-search"
  ],
  "/games/square-differences": [
   "/games/sudoku",
@@ -1263,6 +1603,18 @@
   "search_hub_trail",
   "/games/visual-search"
  ],
+ "/games/visual-search?mode=hidden-scenes": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
+ "/games/visual-search?mode=pose-match": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
+ "/games/visual-search?mode=prime-addresses": [
+  "search_hub_trail",
+  "/games/visual-search"
+ ],
  "/games/vocab-srs": [
   "languages_hub_trail",
   "/games/vocab-srs"
@@ -1278,6 +1630,10 @@
  "/games/word-pairs": [
   "mnemonics_trail",
   "/games/word-pairs"
+ ],
+ "/games/work-queues": [
+  "sorting_hub_trail",
+  "/games/work-queues"
  ],
  "/games/world-adjacent-walk": [
   "spatial_rotation_trail",

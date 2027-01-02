@@ -71,6 +71,8 @@ String stroopLabelColor(String hex) {
 /// Ось доли конфликтных заморожена (см. шапку), поэтому трудность растят четыре
 /// другие: объём проб, окно ответа, смена правила внутри партии и помехи вокруг слова.
 const int stroopRegularMaxLevel = 15;
+const int stroopExtraLevels = 3;
+const int stroopExtendedDecoysMax = 6;
 
 class StroopLevel {
   const StroopLevel({
@@ -92,22 +94,24 @@ class StroopLevel {
   /// Сколько знаков-помех вокруг слова.
   final int decoys;
 
-  static StroopLevel of(int level) {
-    final l = max(1, min(stroopRegularMaxLevel, level));
+  static StroopLevel of(int level, {bool extended = false}) {
+    final l = extended ? 15 + level.clamp(1, stroopExtraLevels) : max(1, min(stroopRegularMaxLevel, level));
     final trials = l <= 5 ? 20 : (l <= 10 ? 24 : min(34, 24 + (l - 10) * 2));
     final windowMs = max(1200, 3500 - (l - 1) * 165);
     // TS округляет долю до трёх знаков (toFixed(3)) — переносим вместе с округлением,
     // иначе сверка с эталоном разойдётся в третьем знаке.
-    final switchRate = l <= 4 ? 0.0 : double.parse((((l - 4) * 0.40) / 11).toStringAsFixed(3));
-    final decoys = l <= 3 ? 0 : (l <= 8 ? 2 : decoysMax);
+    final switchRate = l <= 4 ? 0.0 : l <= 15
+        ? double.parse((((l - 4) * 0.40) / 11).toStringAsFixed(3))
+        : (l == 18 ? 0.45 : 0.4);
+    final decoys = l <= 3 ? 0 : (l <= 8 ? 2 : (l <= 15 ? decoysMax : (l == 16 ? 5 : 6)));
     return StroopLevel(trials: trials, windowMs: windowMs, switchRate: switchRate, decoys: decoys);
   }
 }
 
 /// Помехи для ОДНОЙ пробы. Зовётся при рождении пробы, а не в отрисовке: иначе
 /// знаки менялись бы на каждом кадре и мельтешение добавляло бы свою нагрузку.
-List<String> makeDecoys(int n, double Function() rnd) {
-  final count = max(0, min(decoysMax, n));
+List<String> makeDecoys(int n, double Function() rnd, {int maximum = decoysMax}) {
+  final count = max(0, min(maximum, n));
   return List.generate(count, (_) => decoyGlyphs[(rnd() * decoyGlyphs.length).floor()]);
 }
 
@@ -123,9 +127,9 @@ class StroopTrial {
 /// Рождение пробы. ⚠️ Порядок обращений к случайности тот же, что в TS: слово →
 /// помехи → согласованность → чернила. Помехи раздаются ДО ветвления, одинаково
 /// обеим половинам, иначе ось помех попала бы прямо в интерференцию.
-StroopTrial makeTrial(int level, List<StroopColor> palette, double Function() rnd) {
+StroopTrial makeTrial(int level, List<StroopColor> palette, double Function() rnd, {bool extended = false}) {
   final word = palette[(rnd() * palette.length).floor()];
-  final decoys = makeDecoys(StroopLevel.of(level).decoys, rnd);
+  final decoys = makeDecoys(StroopLevel.of(level, extended: extended).decoys, rnd, maximum: stroopExtendedDecoysMax);
   if (rnd() >= incongruentRatio) {
     return StroopTrial(word: word, ink: word, congruent: true, decoys: decoys);
   }
@@ -201,13 +205,15 @@ class StroopGame {
     int Function()? nowMs,
     int? trialsOverride,
     this.schedule,
-  })  : params = StroopLevel.of(level),
-        trialsTotal = trialsOverride ?? StroopLevel.of(level).trials,
+    this.extended = false,
+  })  : params = StroopLevel.of(level, extended: extended),
+        trialsTotal = trialsOverride ?? StroopLevel.of(level, extended: extended).trials,
         palette = palette ?? stroopColorsDefault,
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final int level;
+  final bool extended;
 
   /// Базовое правило партии: 'ink' — называть цвет чернил, 'word' — слово.
   final String mode;
@@ -245,7 +251,7 @@ class StroopGame {
     if (round >= trialsTotal) return false;
     final planned = schedule?[round];
     round += 1;
-    trial = planned?.stimulus ?? makeTrial(level, palette, _next);
+    trial = planned?.stimulus ?? makeTrial(level, palette, _next, extended: extended);
     trialRule = planned?.rule ?? ruleForTrial(mode, params.switchRate, _next);
     if (trialRule != mode) switchedTrials += 1;
     _answered = false;

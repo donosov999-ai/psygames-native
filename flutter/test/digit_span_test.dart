@@ -66,10 +66,35 @@ void main() {
     expect(a.surpriseDir && b.surpriseDir, isTrue, reason: 'направление объявляется после показа');
   });
 
-  test('списки режимов — те же и в том же порядке, что у веба', () {
-    expect(Delivery.values.map((d) => d.name).toList(), ref['deliveries']);
+  test('три базовые подачи — как у веба, банк добавлен в нативные настройки', () {
+    expect(Delivery.values.map((d) => d.name).toList(), [...ref['deliveries'] as List, 'chunked']);
     expect(Direction.values.map((d) => d.name).toList(), ref['directions'], reason: 'порядок важен: по нему разыгрывается ось 9');
     expect(Pace.values.map((p) => p.name).toList(), ref['paceSteps']);
+  });
+
+  test('банк из 12 рядов: префикс не засчитывается, полный ответ засчитывается один раз', () {
+    expect(dsChunkedRows, hasLength(12));
+    expect(dsChunkedRows.toSet(), hasLength(12));
+    expect(dsChunkedRows.skip(8), everyElement(matches(r'^[01]+$')));
+    expect(dsChunkedRows.map((row) => row.length), [6, 6, 8, 8, 9, 9, 10, 10, 6, 8, 10, 12]);
+    expect(ladderIdFor(Delivery.chunked, null), dsChunkedLadderId);
+    expect(initialDelivery(isWarmup: true, param: 'chunked', stored: 'chunked'), Delivery.all);
+    for (var level = 1; level <= dsChunkedRows.length; level++) {
+      final row = dsChunkedRow(level);
+      final session = DigitSpanSession(
+        level: level, isPreset: false, direction: Direction.forward,
+        startLen: row.length, fixedRow: row,
+      )..deal(() => throw StateError('Банк не должен генерировать случайный ряд'));
+      expect(session.sequence.join(), dsChunkedRows[level - 1]);
+      expect(session.submit(), isFalse);
+      expect(session.passed, isFalse);
+      row.forEach(session.enter);
+      expect(session.submit(), isTrue);
+      expect(session.submit(), isTrue);
+      expect(session.correctRounds, 1);
+      expect(session.passed, isTrue);
+      expect(session.enter(0), isFalse);
+    }
   });
 
   test('🔴 правила уровня объявлены с тех же ступеней, что исполняются', () {

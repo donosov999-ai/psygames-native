@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/championship_count/model.dart';
 import 'package:psygames_flutter/games/counting_hub/families.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
@@ -108,12 +109,19 @@ void main() {
   });
 
   testWidgets(
-    'четыре карточки раздела: каждый режим прежних групп запускается из своей семьи',
+    'четыре карточки раздела: прежние и новые режимы запускаются из своей семьи',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
       expect(countingModeGroups, hasLength(4));
-      expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(24));
+      final routes = countingModeGroups.expand((g) => g.routes).toList();
+      final series = ChampionshipCountMode.values
+          .where((mode) => mode != ChampionshipCountMode.weekday)
+          .map((mode) => mode.route)
+          .toSet();
+      expect(routes.toSet(), hasLength(routes.length));
+      expect(routes, containsAll(series));
+      expect(routes.where((route) => !series.contains(route)), hasLength(24));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
           // «Числовой забег» стоит среди 3D-забегов: `test/runner_catalogue_test.dart`.
@@ -147,9 +155,10 @@ void main() {
           await t.tap(groupCard);
           await t.pumpAndSettle();
           final mode = find.byKey(Key('hub-mode-$route'));
+          await showHubMode(t, route);
           expect(mode, findsOneWidget, reason: route);
           final settings = find.byKey(Key('hub-mode-settings-$route'));
-          await t.ensureVisible(settings);
+          await Scrollable.ensureVisible(t.element(settings), alignment: .5);
           await t.pumpAndSettle();
           expect(settings.hitTestable(), findsOneWidget, reason: route);
           await t.tap(settings.hitTestable());
@@ -164,6 +173,7 @@ void main() {
             await t.ensureVisible(groupCard);
             await t.tap(groupCard);
             await t.pumpAndSettle();
+            await showHubMode(t, route);
           } else {
             expect(
               find.byKey(const Key('hub-mode-home-preview')),
@@ -176,7 +186,7 @@ void main() {
             await t.pageBack();
             await t.pumpAndSettle();
           }
-          await t.ensureVisible(mode);
+          await Scrollable.ensureVisible(t.element(mode), alignment: .5);
           await t.pumpAndSettle();
           expect(mode.hitTestable(), findsOneWidget, reason: route);
           await t.tap(mode.hitTestable());

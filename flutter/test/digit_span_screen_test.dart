@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/digit_span/model.dart';
 import 'package:psygames_flutter/games/digit_span/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
+import 'package:psygames_flutter/shell/app_haptics.dart';
 import 'package:psygames_flutter/shell/demo_lesson.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -169,6 +171,76 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump();
     }
+  }
+
+  for (final wrong in [false, true]) {
+    testWidgets('Числа блоками: автономный зачёт, ошибка=$wrong', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(312, 680);
+      addTearDown(tester.view.reset);
+      final haptics = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await boot(tester, level: 7, prefs: {hapticKey: wrong ? 'false' : 'true'});
+      final choice = find.byKey(const Key('ds-delivery-chunked'));
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
+      await settle(tester);
+      expect(text(tester, 'ds-setup-digit'), dsChunked(dsChunkedExample));
+      await tester.tap(find.byKey(const Key('ds-start')));
+      await settle(tester);
+      final shown = text(tester, 'ds-digit');
+      expect(shown, '207 · 461');
+      final digits = RegExp(r'[0-9]').allMatches(shown)
+          .map((m) => int.parse(m.group(0)!)).toList();
+      expect(inputOpen(tester), isFalse);
+      final zero = find.byKey(const Key('ds-key-0'));
+      final zeroBefore = tester.getRect(zero);
+      await pumpUntil(tester, () => find.byKey(const Key('ds-holding')).evaluate().isNotEmpty);
+      expect(text(tester, 'ds-digit').trim(), isEmpty);
+      expect(inputOpen(tester), isFalse);
+      await pumpUntil(tester, () => inputOpen(tester));
+      expect(tester.getRect(zero), zeroBefore);
+      final order = [...digits];
+      if (wrong) {
+        order[0] = digits[1];
+        order[1] = digits[0];
+      }
+      haptics.clear();
+      await type(tester, order.take(2).toList());
+      expect(haptics, wrong ? isEmpty : equals(List.filled(2, 'HapticFeedbackType.selectionClick')));
+      expect(sent, isEmpty, reason: 'ввод префикса не оценивается');
+      await tester.tap(find.byKey(const Key('ds-key-erase')));
+      await tester.pump();
+      await type(tester, order.skip(1).toList());
+      await tester.pump(const Duration(milliseconds: dsSubmitDelayMs + 10));
+      await settle(tester);
+      expect(sent, hasLength(1));
+      expect(sent.single['mode'], 'chunked');
+      expect(sent.single['details']['delivery'], 'chunked');
+      final bankKey = SharedState.levelKey(dsChunkedLadderId, state.activeProfile);
+      expect(state.get(bankKey) ?? '1', wrong ? '1' : '2');
+      expect(state.get(SharedState.levelKey('digit_span', state.activeProfile)), '7');
+      expect(state.get(dsDeliveryKey(state.activeProfile)), 'chunked');
+      if (wrong) {
+        expect(haptics, isEmpty);
+        expect(text(tester, 'ds-result'), '${L.t('label_was')}: ${digits.join()}');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(MaterialApp(home: DigitSpanScreen(
+        state: state,
+        voice: VoiceLayer(backend: voiceDevice, soundOn: () => true),
+        strings: DsStrings.fromJson(stringsJson, L.locale),
+      )));
+      await settle(tester);
+      expect(tester.widget<ChoiceChip>(choice).selected, isTrue);
+      expect(hud('level', wrong ? '1' : '2'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('🔴 уровень — лесенка длин: верно → длиннее, две ошибки на длине → конец; отчёт метками веба',

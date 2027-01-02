@@ -7,13 +7,19 @@ const attentionFamilies = <HubFamily>[
   HubFamily('suiteStroop', [
     HubModeSection('suiteStroop', [
       '/games/stroop',
+      '/games/stroop-extended',
       '/games/stroop-emotional',
+      '/games/conflict-number-size',
+      '/games/conflict-nested-shapes',
     ]),
   ]),
   HubFamily('suiteArrows', [
     HubModeSection('suiteArrows', [
       '/games/flanker',
+      '/games/flanker-extended',
       '/games/simon',
+      '/games/simon-extended',
+      '/games/conflict-opposite',
       '/games/choice-rt',
       '/games/ant',
       '/games/posner',
@@ -26,6 +32,7 @@ const attentionFamilies = <HubFamily>[
       '/games/stop-signal',
       '/games/cpt',
       '/games/switching-task',
+      '/games/switching-extended',
     ]),
   ]),
   HubFamily('suiteDecisions', [
@@ -35,6 +42,7 @@ const attentionFamilies = <HubFamily>[
       '/games/bart',
       '/games/wcst',
       '/games/roll-and-bank',
+      '/games/conflict-odd-digit',
     ]),
   ]),
 ];

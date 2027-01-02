@@ -12,6 +12,9 @@ const searchFamilies = <HubFamily>[
   HubFamily('familyFind', [
     HubModeSection('familyFind', [
       '/games/visual-search',
+      '/games/visual-search?mode=hidden-scenes',
+      '/games/visual-search?mode=pose-match',
+      '/games/visual-search?mode=prime-addresses',
       '/games/find-differences',
       '/games/kids-find',
       '/games/monster-traits',
