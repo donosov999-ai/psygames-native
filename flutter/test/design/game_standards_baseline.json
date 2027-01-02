@@ -17,7 +17,6 @@
     "lib/games/posner/screen.dart",
     "lib/games/roll_and_bank/screen.dart",
     "lib/games/simon/screen.dart",
-    "lib/games/span_hub/trail_screen.dart",
     "lib/games/stop_signal/screen.dart",
     "lib/games/stroop/screen.dart",
     "lib/games/stroop_emotional/screen.dart",
@@ -30,13 +29,11 @@
     "lib/games/languages/learning_progress.dart",
     "lib/games/languages/trail/screen.dart",
     "lib/games/proofreading/series/series_play.dart",
-    "lib/games/schulte/series_screen.dart",
-    "lib/games/span_hub/trail_screen.dart"
+    "lib/games/schulte/series_screen.dart"
   ],
   "пауза": [
     "lib/games/anagrams/course/screen.dart",
-    "lib/games/languages/trail/screen.dart",
-    "lib/games/span_hub/trail_screen.dart"
+    "lib/games/languages/trail/screen.dart"
   ],
   "карта уровней": [
     "lib/games/anagrams/guess/screen.dart",
