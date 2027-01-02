@@ -318,13 +318,16 @@ class _ChampionshipWordScreenState extends State<ChampionshipWordScreen> {
             ? CenteredGameField.list(
                 padding: const EdgeInsets.all(10),
                 children: [
-                  _RoundBody(
-                    key: const Key('championship-playing-field'),
+                  _Zoomed(
                     board: _board,
-                    history: _history,
-                    input: _input,
-                    wrong: _wrong,
-                    play: _editable ? _play : null,
+                    child: _RoundBody(
+                      key: const Key('championship-playing-field'),
+                      board: _board,
+                      history: _history,
+                      input: _input,
+                      wrong: _wrong,
+                      play: _editable ? _play : null,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   SizedBox(
@@ -436,6 +439,33 @@ class _ChampionshipWordScreenState extends State<ChampionshipWordScreen> {
       nextLabel: _level == _bank.length ? L.t('done') : null,
     );
   }
+}
+
+/// Короткое задание занимало четверть экрана. Поле крупнее на треть, строка букв — в полтора раза; длинным полям (кроссворд столбцом,
+/// два слова с банком) ширины и так едва хватает, их не трогаем.
+class _Zoomed extends StatelessWidget {
+  const _Zoomed({required this.board, required this.child});
+
+  final ChampionshipBoard board;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (board) {
+    TwinGuessBoard() || CrosswordBuildBoard() || RebusCrosswordBoard() => child,
+    _ => LayoutBuilder(
+      builder: (_, box) => FittedBox(
+        fit: BoxFit.fitWidth,
+        child: SizedBox(
+          width:
+              box.maxWidth /
+              (board is PathChampionshipBoard || board is CrosswordLoopBoard
+                  ? 1.3
+                  : 1.55),
+          child: child,
+        ),
+      ),
+    ),
+  };
 }
 
 class _RoundBody extends StatefulWidget {

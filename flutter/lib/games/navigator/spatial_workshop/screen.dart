@@ -12,12 +12,15 @@ import '../../../shell/game_shell.dart';
 import '../../../shell/l10n.dart';
 import '../../../shell/lesson.dart';
 import '../../../shell/level_ladder.dart';
+import '../../../shell/puzzle_pieces.dart';
 import '../../../shell/shared_level_store.dart';
 import '../../../shell/shared_state.dart';
 import '../../diogen/board_completion.dart';
 import '../../spatial_hub/course.dart';
 import '../../spatial_hub/native_lesson.dart';
 import 'model.dart';
+
+part 'archive_field.dart';
 
 class WorkshopScreen extends StatefulWidget {
   const WorkshopScreen({super.key, required this.state, required this.mode});
@@ -250,7 +253,13 @@ class _WorkshopField extends StatelessWidget {
     final state = board.play(actions);
     final puzzle = board;
     if (puzzle is ArchivePuzzle) {
-      return _archiveField(context, puzzle, state);
+      return _ArchiveField(
+        puzzle: puzzle,
+        move: state,
+        rejected: rejected,
+        onPick: onPick,
+        playing: playing,
+      );
     }
     if (puzzle is ToggleBoard) {
       return _toggle(context, puzzle, state.cells);
@@ -299,104 +308,6 @@ class _WorkshopField extends StatelessWidget {
     );
   }
 
-  Widget _archiveField(
-    BuildContext context,
-    ArchivePuzzle puzzle,
-    WorkshopMove state,
-  ) {
-    final palette = GamePlaySurface.boardOf(context);
-    final buttons = puzzle.buttons;
-    final perRow = buttons.length <= 5 ? buttons.length : 5;
-    final diagram = puzzle.diagram(state);
-    Widget chip(String label) => Container(
-      margin: const EdgeInsets.all(2),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: label == '·' ? palette.cell : palette.clueFill,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: palette.onCell, fontSize: 17),
-      ),
-    );
-    Widget diagramView() {
-      if (puzzle is TreeGrowth) {
-        return Center(
-          child: AspectRatio(
-            aspectRatio: 1.35,
-            child: CustomPaint(painter: _GrowthPainter(puzzle, palette)),
-          ),
-        );
-      }
-      if (puzzle is TraceLayers) {
-        return Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 1.6,
-                  child: CustomPaint(
-                    painter: _CrossingsPainter(
-                      puzzle.crossings,
-                      puzzle.buttons,
-                      palette,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [for (final label in diagram.last) chip(label)],
-            ),
-          ],
-        );
-      }
-      return Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final row in diagram)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [for (final token in row) chip(token)],
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        Expanded(child: diagramView()),
-        if (!playing && puzzle.singleAnswer && state.cells.isNotEmpty)
-          chip(buttons[state.cells.single]),
-        if (playing)
-          for (var start = 0; start < buttons.length; start += perRow)
-            Row(
-              children: [
-                for (var i = start; i < start + perRow; i++)
-                  Expanded(
-                    child: i >= buttons.length
-                        ? const SizedBox()
-                        : _button(
-                            context,
-                            i,
-                            FittedBox(child: Text(buttons[i])),
-                            true,
-                          ),
-                  ),
-              ],
-            ),
-      ],
-    );
-  }
-
   Widget _toggle(BuildContext context, ToggleBoard puzzle, List<int> cells) {
     final initial = puzzle is PixelStages ? puzzle.draw(puzzle.initial) : null;
     final clues = puzzle is SquareCounts ? puzzle.hint : null;
@@ -404,16 +315,12 @@ class _WorkshopField extends StatelessWidget {
       padding: const EdgeInsets.all(2),
       child: Material(
         color: _color(GamePlaySurface.boardOf(context), cells[index]),
-        borderRadius: BorderRadius.circular(5),
+        shape: _cellShape(context, 8),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('workshop-action-$index'),
           onTap: onPick == null ? null : () => onPick!(index),
-          child: Center(
-            child: Icon(
-              cells[index] == 1 ? Icons.square : Icons.square_outlined,
-              size: 16,
-            ),
-          ),
+          child: const SizedBox.expand(),
         ),
       ),
     );
@@ -443,7 +350,10 @@ class _WorkshopField extends StatelessWidget {
                         for (var x = 0; x < puzzle.width; x++)
                           Expanded(
                             child: Center(
-                              child: Text('${clues[puzzle.height + x]}'),
+                              child: Text(
+                                '${clues[puzzle.height + x]}',
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                              ),
                             ),
                           ),
                       ],
@@ -453,7 +363,14 @@ class _WorkshopField extends StatelessWidget {
                       child: Row(
                         children: [
                           if (clues != null)
-                            Expanded(child: Center(child: Text('${clues[y]}'))),
+                            Expanded(
+                              child: Center(
+                                child: Text(
+                                  '${clues[y]}',
+                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
                           for (var x = 0; x < puzzle.width; x++)
                             Expanded(child: cell(y * puzzle.width + x)),
                         ],
@@ -465,7 +382,23 @@ class _WorkshopField extends StatelessWidget {
           ),
         ),
         if (clues != null)
-          Text('↘ ${clues[clues.length - 2]}    ↙ ${clues.last}'),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (icon, clue) in [
+                (Icons.south_east_rounded, clues[clues.length - 2]),
+                (Icons.south_west_rounded, clues.last),
+              ]) ...[
+                const SizedBox(width: 18),
+                Icon(icon, size: 24),
+                const SizedBox(width: 4),
+                Text(
+                  '$clue',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ],
+          ),
       ],
     );
   }
@@ -612,11 +545,21 @@ class _WorkshopField extends StatelessWidget {
     );
   }
 
+  ShapeBorder _cellShape(BuildContext context, double radius) =>
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(
+          color: GamePlaySurface.boardOf(context).boardLine,
+          width: 1.2,
+        ),
+      );
+
+  /// Пустая клетка темнее фона и обведена, закрашенная — насыщенным цветом: бледные сливались с полем.
   Color _color(GameColors colors, int value) => switch (value) {
-    1 => colors.selectionFill,
-    2 => colors.goalFill,
-    3 => colors.clueFill,
-    _ => colors.cell,
+    1 => PieceHues.of(0),
+    2 => PieceHues.of(3),
+    3 => PieceHues.of(2),
+    _ => colors.cellAlt,
   };
 
   Widget _grid(BuildContext context, List<int> cells, {BeaconField? beacons}) {
@@ -665,7 +608,7 @@ class _WorkshopField extends StatelessWidget {
       padding: const EdgeInsets.all(2),
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(7),
+        shape: _cellShape(context, 7),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: beacons == null ? null : ValueKey('workshop-action-$index'),
@@ -679,14 +622,24 @@ class _WorkshopField extends StatelessWidget {
             child: FittedBox(
               child: mark == null
                   ? cell == 3 && beacons != null
-                        ? const Icon(Icons.place)
+                        ? const Icon(Icons.place, color: PieceHues.ink)
                         : const SizedBox()
-                  : Text(
-                      '${mark.visible ? '✓' : '×'}${mark.range}',
-                      style: TextStyle(
-                        color: colors.onCell,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  : Row(
+                      children: [
+                        Icon(
+                          mark.visible ? Icons.check_rounded : Icons.close_rounded,
+                          size: 26,
+                          color: cell == 0 ? colors.onCell : PieceHues.ink,
+                        ),
+                        Text(
+                          '${mark.range}',
+                          style: TextStyle(
+                            color: cell == 0 ? colors.onCell : PieceHues.ink,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ),
@@ -768,8 +721,19 @@ class _WorkshopField extends StatelessWidget {
     if (puzzle is TurningFloor) {
       return Column(
         children: [
-          Text(
-            '${actions.length}/${puzzle.sequence.length}   ${actions.length.isEven ? '↻' : '↺'}',
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 10,
+            children: [
+              Text(
+                '${actions.length}/${puzzle.sequence.length}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              Icon(
+                actions.length.isEven ? Icons.rotate_right : Icons.rotate_left,
+                size: 24,
+              ),
+            ],
           ),
           Row(
             children: [
@@ -800,9 +764,9 @@ class _WorkshopField extends StatelessWidget {
                   child: _button(
                     context,
                     y,
-                    Text('→ ${y + 1}', style: TextStyle(color: colors.onCell)),
+                    Text('→ ${y + 1}'),
                     enabled,
-                    fill: colors.selectionFill,
+                    fill: PieceHues.of(0),
                   ),
                 ),
             ],
@@ -814,9 +778,9 @@ class _WorkshopField extends StatelessWidget {
                   child: _button(
                     context,
                     puzzle.height + x,
-                    Text('↓ ${x + 1}', style: TextStyle(color: colors.onCell)),
+                    Text('↓ ${x + 1}'),
                     enabled,
-                    fill: colors.goalFill,
+                    fill: PieceHues.of(3),
                   ),
                 ),
             ],
@@ -837,7 +801,9 @@ class _WorkshopField extends StatelessWidget {
   }
 
   Widget _seeker(BuildContext context, MovingTarget puzzle, bool won) {
-    return Column(
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(width: 360, child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
@@ -847,19 +813,42 @@ class _WorkshopField extends StatelessWidget {
                 child: _button(
                   context,
                   i,
-                  Text('${i + 1}'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Column(
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          won && actions.last == i
+                              ? Icons.pets_rounded
+                              : Icons.inventory_2_rounded,
+                          size: 36,
+                        ),
+                        Text('${i + 1}'),
+                      ],
+                    ),
+                  ),
                   actions.length < puzzle.solution.length && !won,
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text('${actions.length}/${puzzle.solution.length}'),
+        const SizedBox(height: 18),
+        PuzzleProgress(
+          actions.length,
+          puzzle.solution.length,
+          icon: Icons.search_rounded,
+        ),
+        const SizedBox(height: 10),
         SizedBox(
-          height: 24,
-          child: Text(actions.map((i) => i + 1).join(' · ')),
+          height: 30,
+          child: Text(
+            actions.map((i) => i + 1).join('  →  '),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
         ),
       ],
+    )),
     );
   }
 
@@ -877,10 +866,24 @@ class _WorkshopField extends StatelessWidget {
         key: ValueKey('workshop-action-$index'),
         style: FilledButton.styleFrom(
           padding: EdgeInsets.zero,
-          backgroundColor: rejected == index ? colors.wrongFill : fill,
+          minimumSize: const Size(0, 52),
+          backgroundColor: rejected == index
+              ? colors.wrongFill
+              : fill ?? colors.selectionFill,
+          foregroundColor: rejected == index || fill == null
+              ? colors.onCell
+              : PieceHues.ink,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: colors.boardLine, width: 1.2),
+          ),
         ),
         onPressed: !enabled || onPick == null ? null : () => onPick!(index),
-        child: child,
+        // Размер и насыщенность — сверху, чтобы шрифт темы остался прежним.
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          child: child,
+        ),
       ),
     );
   }
@@ -1071,8 +1074,15 @@ class _AssemblyClockState extends State<_AssemblyClock>
   @override
   Widget build(BuildContext context) {
     final seconds = _elapsed.elapsedMs ~/ 1000;
-    return Text(
-      '◷ ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+    return Row(
+      spacing: 4,
+      children: [
+        const Icon(Icons.timer_outlined, size: 22),
+        Text(
+          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+      ],
     );
   }
 }
@@ -1245,67 +1255,4 @@ class _GrowthPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GrowthPainter oldDelegate) =>
       oldDelegate.board != board || oldDelegate.palette != palette;
-}
-
-class _CrossingsPainter extends CustomPainter {
-  const _CrossingsPainter(this.crossings, this.labels, this.palette);
-  final List<(int, int)> crossings;
-  final List<String> labels;
-  final GameColors palette;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final colors = [
-      palette.inkPlaced,
-      palette.correct,
-      palette.link,
-      palette.wrong,
-    ];
-    final cellWidth = size.width / crossings.length;
-    for (final (i, (lower, upper)) in crossings.indexed) {
-      final x = (i + 0.5) * cellWidth;
-      final y = size.height / 2;
-      final reach = math.min(cellWidth * 0.34, size.height * 0.23);
-      final a = Offset(x - reach, y - reach);
-      final b = Offset(x + reach, y + reach);
-      final c = Offset(x - reach, y + reach);
-      final d = Offset(x + reach, y - reach);
-      final stroke = Paint()
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 7;
-      canvas.drawLine(a, b, stroke..color = colors[lower]);
-      canvas.drawLine(
-        c,
-        d,
-        stroke
-          ..color = palette.cell
-          ..strokeWidth = 15,
-      );
-      canvas.drawLine(
-        c,
-        d,
-        stroke
-          ..color = colors[upper]
-          ..strokeWidth = 7,
-      );
-      _label(canvas, labels[lower], a.translate(-4, -17), colors[lower]);
-      _label(canvas, labels[upper], c.translate(-4, 5), colors[upper]);
-    }
-  }
-
-  void _label(Canvas canvas, String label, Offset at, Color color) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(color: color, fontSize: 15),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, at);
-    painter.dispose();
-  }
-
-  @override
-  bool shouldRepaint(_CrossingsPainter oldDelegate) =>
-      oldDelegate.crossings != crossings || oldDelegate.palette != palette;
 }

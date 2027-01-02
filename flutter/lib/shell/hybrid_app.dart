@@ -230,6 +230,7 @@ import 'workout_trail_guest.dart';
 import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
 import '../games/span_hub/trail_screen.dart';
+import '../games/attention_trail/extra_cards.dart';
 import '../games/attention_trail/families.dart';
 import '../games/attention_trail/screen.dart';
 import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
@@ -931,32 +932,8 @@ class HybridApp extends StatefulWidget {
       nativeModeSuites: attentionHubModeSuites,
       nativeModeSetupLevels: attentionFamilyLevels,
       nativeModeSetupExamples: attentionFamilyExamples,
-      families: attentionDisplayFamilies,
-      additionalCards: [
-        const HubCard(route: '/games/stroop-extended', icon: 'color-palette', nameKey: 'stroopExtended', descKey: '', type: null, levelKey: 'stroop_extended'),
-        const HubCard(route: '/games/flanker-extended', icon: 'arrow-forward', nameKey: 'flankerExtended', descKey: '', type: null, levelKey: 'flanker_extended'),
-        const HubCard(route: '/games/simon-extended', icon: 'contrast', nameKey: 'simonExtended', descKey: '', type: null, levelKey: 'simon_extended'),
-        const HubCard(route: '/games/switching-extended', icon: 'git-compare', nameKey: 'switchingExtended', descKey: '', type: null, levelKey: 'switching_task_extended'),
-        for (final game in ConflictGame.values)
-          HubCard(
-            route: conflictGameRoutes[game]!,
-            icon: switch (game) {
-              ConflictGame.numberSize => 'calculator',
-              ConflictGame.nestedShapes => 'grid-outline',
-              ConflictGame.opposite => 'git-compare',
-              ConflictGame.oddDigit => 'eye-outline',
-            },
-            nameKey: conflictGameKeys[game]!,
-            descKey: switch (game) {
-              ConflictGame.numberSize => 'conflictRuleValue',
-              ConflictGame.nestedShapes => 'conflictRuleOuter',
-              ConflictGame.opposite => 'conflictRuleReverse',
-              ConflictGame.oddDigit => 'conflictRuleUnique',
-            },
-            type: null,
-            levelKey: 'conflict_${game.name}',
-          ),
-      ],
+      families: attentionFamilies,
+      additionalCards: attentionExtraCards,
     ),
     '/games/conflict-number-size': (s) => ConflictNewScreen(state: s, game: ConflictGame.numberSize),
     '/games/conflict-nested-shapes': (s) => ConflictNewScreen(state: s, game: ConflictGame.nestedShapes),

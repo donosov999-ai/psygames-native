@@ -213,7 +213,12 @@ class _ChampionshipCountScreenState extends State<ChampionshipCountScreen> {
       );
     }
     final exercise = _exercise(level);
-    final prompt = exercise?.prompt ?? championshipPrompt(_mode, level);
+    // Дата — как принято в языке игрока, без дня недели: это и есть ответ.
+    String day(DateTime date) =>
+        MaterialLocalizations.of(context).formatShortDate(date);
+    final prompt = _calendar
+        ? day(championshipDate(level))
+        : exercise?.prompt ?? championshipPrompt(_mode, level);
     if (prompt.isEmpty) {
       return Text(
         preview ? exercise!.choices.join('\n') : _rule,
@@ -234,7 +239,7 @@ class _ChampionshipCountScreenState extends State<ChampionshipCountScreen> {
         ),
         if (_calendar)
           Text(
-            '${isoDay(championshipAnchor(level))} · '
+            '${day(championshipAnchor(level))} · '
             '${_weekday(championshipAnchor(level).weekday)}',
             textAlign: TextAlign.center,
           ),

@@ -27,7 +27,6 @@ void main() {
       final solved = board.play(board.solution);
       expect(solved.legal, isTrue, reason: '${board.runtimeType}');
       expect(solved.won, isTrue, reason: '${board.runtimeType}');
-      expect(board.diagram(solved).every((row) => row.isNotEmpty), isTrue);
     }
   });
 

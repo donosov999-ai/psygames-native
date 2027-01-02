@@ -72,12 +72,13 @@ void main() {
       await tester.pumpAndSettle();
       final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
       expect(map.current, 1);
-      expect(map.last, count);
+      // Сверх списка тропы — 33 ступени восьми новых игр раздела (02.01.2027): 3+3+3+2 и 6+6+5+5.
+      expect(map.last, count + 33);
       expect(find.text(L.t('stroop')), findsNothing);
       await tester.tap(find.byKey(const Key('hub-trail-settings')));
       await tester.pumpAndSettle();
       final games = await trailSettingsGames(tester);
-      expect(games, hasLength(17));
+      expect(games, hasLength(17 + 8));
       expect(games.every((game) => game.value == true), isTrue);
       expect(
         games.map((game) => game.key),

@@ -5,12 +5,21 @@ import '../../shell/hub_screen.dart' show HubModeSection;
 /// зависят. Новая игра раздела ставится сюда же, иначе `test/hub_families_test.dart` краснеет.
 const attentionFamilies = <HubFamily>[
   HubFamily('suiteStroop', [
-    HubModeSection('suiteStroop', ['/games/stroop', '/games/stroop-emotional']),
+    HubModeSection('suiteStroop', [
+      '/games/stroop',
+      '/games/stroop-extended',
+      '/games/stroop-emotional',
+      '/games/conflict-number-size',
+      '/games/conflict-nested-shapes',
+    ]),
   ]),
   HubFamily('suiteArrows', [
     HubModeSection('suiteArrows', [
       '/games/flanker',
+      '/games/flanker-extended',
       '/games/simon',
+      '/games/simon-extended',
+      '/games/conflict-opposite',
       '/games/choice-rt',
       '/games/ant',
       '/games/posner',
@@ -23,6 +32,7 @@ const attentionFamilies = <HubFamily>[
       '/games/stop-signal',
       '/games/cpt',
       '/games/switching-task',
+      '/games/switching-extended',
     ]),
   ]),
   HubFamily('suiteDecisions', [
@@ -32,6 +42,7 @@ const attentionFamilies = <HubFamily>[
       '/games/bart',
       '/games/wcst',
       '/games/roll-and-bank',
+      '/games/conflict-odd-digit',
     ]),
   ]),
 ];
@@ -42,31 +53,4 @@ const attentionFamilyKeys = <String>[
   'suiteArrows',
   'suiteInhibition',
   'suiteDecisions',
-];
-
-// Additional difficulty modes are grouped on the hub screen only. The shared
-// trail settings continue to use attentionFamilies and the existing sources.
-const _advancedRoutes = <String, String>{
-  '/games/stroop': '/games/stroop-extended',
-  '/games/flanker': '/games/flanker-extended',
-  '/games/simon': '/games/simon-extended',
-  '/games/switching-task': '/games/switching-extended',
-};
-
-final attentionDisplayFamilies = <HubFamily>[
-  for (final family in attentionFamilies)
-    HubFamily(
-      family.titleKey,
-      [
-        for (final section in family.sections)
-          HubModeSection(section.titleKey, [
-            for (final route in section.routes) ...[
-              route,
-              ?_advancedRoutes[route],
-            ],
-          ]),
-      ],
-      labels: family.labels,
-      prefixes: family.prefixes,
-    ),
 ];

@@ -18,14 +18,12 @@ void main() {
   });
 
   for (final (lead, route, title) in [
-    ('/games/kids-sort', beforeQueueRoute, () => 'Кто раньше?'),
+    ('/games/goods-sort', beforeQueueRoute, () => 'Кто раньше?'),
     ('/games/goods-sort', flipTubesRoute, () => 'Перевёртыши'),
-    ('/games/kids-sort', traitChainRoute, () => 'Цепочка по признаку'),
+    ('/games/goods-sort', traitChainRoute, () => 'Цепочка по признаку'),
     for (final mode in WorkshopMode.values)
       (
-        mode.parent == goodsRoute || mode.parent == ballsRoute
-            ? '/games/goods-sort'
-            : '/games/kids-sort',
+        '/games/goods-sort',
         mode.route,
         () => L.t(mode.titleKey),
       ),

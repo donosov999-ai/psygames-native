@@ -8,7 +8,6 @@ String _letter(int value) => _letters[value];
 
 abstract class ArchivePuzzle extends WorkshopPuzzle {
   const ArchivePuzzle(int buttons) : super(1, 1, buttons);
-  List<List<String>> diagram(WorkshopMove state);
   List<String> get buttons;
   bool get singleAnswer => false;
 }
@@ -63,24 +62,11 @@ class TileLanguage extends ArchiveChoice {
     return end == null ? states.isNotEmpty : states.contains(end);
   }
 
-  String _stateLabel(int node) => labels == null
-      ? _symbol(node)
-      : '${_letter(node)}${_symbol(_tile(node))}';
-
   @override
   int get answer =>
       patterns.indexed.singleWhere((option) => !accepts(option.$2)).$1;
   @override
   List<String> get buttons => ['A', 'B', 'C'];
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    if (start != null) ['⚑', _stateLabel(start!), '→', '◎', _stateLabel(end!)],
-    for (final (i, edges) in arrows.indexed)
-      if (edges.isNotEmpty) [_stateLabel(i), '→', ...edges.map(_stateLabel)],
-    for (final (i, pattern) in patterns.indexed)
-      [_letter(i), ...pattern.map(_symbol)],
-  ];
 }
 
 typedef Balloon = ({int x, int y, int dx, int dy});
@@ -145,34 +131,6 @@ class BalloonFrame extends ArchivePuzzle {
       failed: actions.length == example.length && !won,
     );
   }
-
-  List<List<String>> frame(List<int> lengths) {
-    final colors = <int, String>{
-      for (final (index, length) in lengths.indexed)
-        for (final cell in squares(index, length)) cell: _letter(index),
-    };
-    return [
-      for (var y = 0; y < side; y++)
-        [for (var x = 0; x < side; x++) colors[y * side + x] ?? '·'],
-    ];
-  }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    ...frame(target),
-    ['↓'],
-    ...frame(state.cells),
-    [
-      for (final (i, stem) in stems.indexed)
-        '${_letter(i)} ${stem.dx == 1
-            ? '→'
-            : stem.dx == -1
-            ? '←'
-            : stem.dy == 1
-            ? '↓'
-            : '↑'}',
-    ],
-  ];
 }
 
 class BrickTransfer extends ArchivePuzzle {
@@ -256,27 +214,6 @@ class BrickTransfer extends ArchivePuzzle {
       won: position.take(columns).every((height) => height == 0),
     );
   }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (var y = rows - 1; y >= 0; y--)
-      [
-        for (var col = 0; col < columns; col++)
-          _symbol(y < state.cells[col] ? from[col][y] : -1),
-        '→',
-        for (var col = 0; col < columns; col++)
-          y < state.cells[columns + col]
-              ? _symbol(destination[col][y])
-              : y < destination[col].length
-              ? '(${_symbol(destination[col][y])})'
-              : '·',
-      ],
-    [
-      for (var i = 1; i <= columns; i++) '$i',
-      '→',
-      for (var i = 1; i <= columns; i++) '$i',
-    ],
-  ];
 }
 
 class ZoneSearch extends ArchivePuzzle {
@@ -344,19 +281,6 @@ class ZoneSearch extends ArchivePuzzle {
     );
   }
 
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (var row = 0; row < (regions + 3) ~/ 4; row++)
-      [
-        for (var col = 0; col < 4 && row * 4 + col < regions; col++)
-          _zone(state.cells[0], state.cells[1], row * 4 + col),
-      ],
-    [
-      '?${state.cells[2]}/$minimum',
-      const ['', '−', '+'][state.cells[3] + 1],
-    ],
-  ];
-
   int _bitCount(int mask) {
     var count = 0;
     while (mask != 0) {
@@ -364,13 +288,6 @@ class ZoneSearch extends ArchivePuzzle {
       count++;
     }
     return count;
-  }
-
-  String _zone(int allowed, int picked, int index) {
-    final mask = 1 << index;
-    if (allowed & mask == 0) return '·';
-    if (picked & mask != 0) return '${_letter(index)}●';
-    return _letter(index);
   }
 }
 
@@ -421,20 +338,6 @@ class RingSupplies extends ArchivePuzzle {
     }
     return _state([mask], won: won, failed: failed);
   }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    ['Σ', '$total'],
-    for (final clue in clues)
-      [clue.neighbors.map(_letter).join(' '), '=', '${clue.count}'],
-    [
-      for (var cell = 0; cell < regions; cell++)
-        if (state.cells.single & (1 << cell) != 0)
-          '${_letter(cell)}●'
-        else
-          _letter(cell),
-    ],
-  ];
 }
 
 class LogicLamps extends ArchivePuzzle {
@@ -481,23 +384,6 @@ class LogicLamps extends ArchivePuzzle {
     }
     return _state(selected, won: won, failed: failed);
   }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    [for (final (i, on) in input.indexed) '${_letter(i)} ${on ? '●' : '○'}'],
-    for (final (i, gate) in gates.indexed)
-      [
-        _letter(gate.$1),
-        gate.$3 ? '⊕' : '∧',
-        _letter(gate.$2),
-        '→',
-        _letter(input.length + i),
-      ],
-    [
-      for (final (i, output) in outputs.indexed)
-        '${_letter(output)} ${state.cells[i] == 1 ? '●' : '○'}',
-    ],
-  ];
 }
 
 class TokenTransitions extends ArchivePuzzle {
@@ -536,22 +422,6 @@ class TokenTransitions extends ArchivePuzzle {
     }
     return _state([position], legal: legal, won: position == goal);
   }
-
-  String _set(int mask) => [
-    for (var cell = 0; cell < places; cell++)
-      if (mask & (1 << cell) != 0) _letter(cell),
-  ].join(' ');
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    [
-      for (var cell = 0; cell < places; cell++)
-        '${_letter(cell)} ${state.cells.single & (1 << cell) != 0 ? '●' : '○'}',
-    ],
-    ['◎', _set(goal)],
-    for (final (i, (source, target)) in transitions.indexed)
-      ['${i + 1}', _set(source), '→', _set(target)],
-  ];
 }
 
 typedef GridPoint = (int, int);
@@ -616,22 +486,6 @@ class SeparatingLine extends ArchiveChoice {
 
   @override
   List<String> get buttons => ['●', '▲', '?'];
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (var y = 0; y < 6; y++)
-      [
-        for (var x = 0; x < 6; x++)
-          if ((x, y) == probe)
-            '?'
-          else if (first.contains((x, y)))
-            '●'
-          else if (second.contains((x, y)))
-            '▲'
-          else
-            '·',
-      ],
-  ];
 }
 
 class BuildingOrder extends ArchiveChoice {
@@ -660,13 +514,6 @@ class BuildingOrder extends ArchiveChoice {
       buildings.indexed.singleWhere((entry) => !allowed(entry.$2)).$1;
   @override
   List<String> get buttons => ['A', 'B', 'C'];
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    ['A', 'B', 'C'],
-    for (var row = 0; row < buildings.first.length; row++)
-      [for (final shape in buildings) shape[row].split('').join(' ')],
-  ];
 }
 
 class FlowerCopy extends ArchivePuzzle {
@@ -716,18 +563,6 @@ class FlowerCopy extends ArchivePuzzle {
       legal: actions.length <= signs.length,
     );
   }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    [
-      for (final (i, value) in signs.indexed)
-        '${i == start ? '⚑' : ''}${_symbol(value)}',
-    ],
-    [
-      for (var i = 0; i < signs.length; i++)
-        _symbol(i < state.cells.length ? state.cells[i] : -1),
-    ],
-  ];
 }
 
 class KeyPaths extends ArchivePuzzle {
@@ -773,16 +608,6 @@ class KeyPaths extends ArchivePuzzle {
     }
     return _state(selected, won: won, failed: finished && !won);
   }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (final (i, target) in next.indexed)
-      [_letter(i), if (i == goal) '⚑' else '→ ${_letter(target)}'],
-    [
-      for (final (i, chosen) in state.cells.indexed)
-        '${_letter(i)} ${chosen == 1 ? '●' : '○'}',
-    ],
-  ];
 }
 
 typedef Melody = (int, int, int);
@@ -849,20 +674,6 @@ class PyramidPaths extends ArchivePuzzle {
       failed: checked && !won,
     );
   }
-
-  String _piece(List<int> values, int cell) =>
-      '${cell + 1}${values.last == cell ? '▸' : ' '}${_symbol(values[cell])}';
-  String _melody(Melody path) =>
-      [_symbol(path.$1), _symbol(path.$2), _symbol(path.$3)].join(' → ');
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    [_piece(state.cells, 0)],
-    [_piece(state.cells, 1), _piece(state.cells, 2)],
-    [_piece(state.cells, 3), _piece(state.cells, 4), _piece(state.cells, 5)],
-    for (final wanted in must) ['✓', _melody(wanted)],
-    for (final forbidden in banned) ['×', _melody(forbidden)],
-  ];
 }
 
 typedef Features = (int, int, int);
@@ -881,16 +692,6 @@ class PartTransform extends ArchiveChoice {
   int get answer => options.indexOf(transform(before, stimulus));
   @override
   List<String> get buttons => ['A', 'B', 'C'];
-
-  List<String> _parts(Features f) => ['◉${f.$1}', '◒${f.$2}', '◈${f.$3}'];
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (final (base, input, result) in examples)
-      [..._parts(base), '+', ..._parts(input), '→', ..._parts(result)],
-    [..._parts(before), '+', ..._parts(stimulus), '→', '?'],
-    for (final (i, option) in options.indexed) [_letter(i), ..._parts(option)],
-  ];
 }
 
 class RouteRead extends ArchiveChoice {
@@ -915,19 +716,6 @@ class RouteRead extends ArchiveChoice {
       options.indexed.singleWhere((pair) => _same(collect(), pair.$2)).$1;
   @override
   List<String> get buttons => ['A', 'B', 'C'];
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (final (i, toward) in next.indexed)
-      [
-        '${i == start ? '⚑' : ''}${_letter(i)}',
-        _symbol(objects[i]),
-        '→',
-        toward < 0 ? '◎' : _letter(toward),
-      ],
-    for (final (i, option) in options.indexed)
-      [_letter(i), ...option.map(_symbol)],
-  ];
 }
 
 class TraceLayers extends ArchivePuzzle {
@@ -976,16 +764,6 @@ class TraceLayers extends ArchivePuzzle {
       failed: legal && actions.length == layers && !won,
     );
   }
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [
-    for (final (below, above) in crossings)
-      [_symbol(below), '↓', _symbol(above)],
-    [
-      ...state.cells.map(_symbol),
-      for (var i = state.cells.length; i < layers; i++) '·',
-    ],
-  ];
 }
 
 class TreeGrowth extends ArchiveChoice {
@@ -1005,7 +783,4 @@ class TreeGrowth extends ArchiveChoice {
   int get answer => estimates.indexOf(heightInEdges);
   @override
   List<String> get buttons => estimates.map((steps) => '$steps').toList();
-
-  @override
-  List<List<String>> diagram(WorkshopMove state) => [];
 }

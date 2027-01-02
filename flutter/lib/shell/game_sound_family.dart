@@ -75,7 +75,8 @@ enum GameSoundFamily {
     cards: '''
       card-solitaire card-layout poker-divider picture-pairs faces-names set-game monster-traits hidden-character
       kids-sort semantic-sort iowa prl wcst memory-palace mnemonics word-pairs vocab-srs rmet find-differences
-      goods-sort goods-sort-daily goods-sort-workshop animal-queue dice-poker''',
+      goods-sort goods-sort-daily goods-sort-workshop animal-queue dice-poker
+      card-order picture-order work-queues''',
     blocks: '''
       mahjong domino-hitori domino-square domino-construction pentomino block-puzzles falling-blocks hanoi
       submarines logical-fleet fish-ships knights-queens find-move chess-blind solitaire-chess scholars-mate
@@ -91,11 +92,16 @@ enum GameSoundFamily {
       puzzles:Dominosa puzzles:Map puzzles:Mines puzzles:Mosaic puzzles:Pattern puzzles:Range puzzles:Light_Up
       puzzles:Tents puzzles:Magnets puzzles:Rectangles puzzles:Palisade puzzles:Pegs puzzles:Slide
       puzzles:Sokoban puzzles:Galaxies puzzles:Cube puzzles:Black_Box puzzles:Fifteen puzzles:Sixteen
-      puzzles:Twiddle puzzles:Netslide puzzles:Flip puzzles:Undead''',
+      puzzles:Twiddle puzzles:Netslide puzzles:Flip puzzles:Undead
+      spatial-beacons spatial-shape-masks spatial-turning-floor spatial-rollers spatial-overpaint
+      spatial-moving-target spatial-shape-pairs spatial-picture-assembly spatial-square-counts spatial-pixel-stages
+      spatial-part-transform spatial-building-order spatial-zone-search spatial-brick-transfer spatial-tile-language
+      spatial-ring-supplies spatial-token-transitions spatial-separating-line''',
     drops: '''
       ball-sort nut-sort water-sort cake-sort pizza-sort cake-place tower-london cats counting-circles quick-count
       object-tracker bart spatial-five-rings spatial-pinball
-      puzzles:Unruly puzzles:Flood puzzles:Same_Game puzzles:Guess puzzles:Inertia''',
+      puzzles:Unruly puzzles:Flood puzzles:Same_Game puzzles:Guess puzzles:Inertia
+      spatial-balloon-frame spatial-flower-copy''',
     symbols: '''
       sudoku sudoku-classic sudoku-linked sudoku-hex-flower sudoku-parity-polyomino sudoku-samurai sudoku-fractal
       sudoku-fractal-deep sudoku-creasing sudoku-alternating-stripes sudoku-flame-path sudoku-pinocchio sudoku-clone
@@ -106,7 +112,8 @@ enum GameSoundFamily {
       math-slider math-sprint number-bonds counter pattern ospan digit-span n-back sdmt schulte
       anagrams word-connections word-search common-letters letter-weights vowel-letter-pairs word-crossword
       word-labyrinth cloze lexical-decision phonemic-fluency proofreading
-      puzzles:Singles puzzles:Keen puzzles:Solo puzzles:Towers puzzles:Unequal puzzles:Filling''',
+      puzzles:Singles puzzles:Keen puzzles:Solo puzzles:Towers puzzles:Unequal puzzles:Filling
+      calendar-weekday language-rule meaning-sets''',
     lines: '''
       dots-connect one-line trail-making navigator navigator-stone-route navigator-column-maze navigator-dice-route
       navigator-hex-cycle navigator-hex-rally navigator-jump-sums linesweeper linesweeper-pair grid-ribbons
@@ -117,13 +124,22 @@ enum GameSoundFamily {
       spatial-four-winds spatial-distances spatial-triangle-labels spatial-hex-arrows spatial-slide-pipe
       chess-diogen-111
       puzzles:Signpost puzzles:Loopy puzzles:Pearl puzzles:Slant puzzles:Bridges puzzles:Train_Tracks
-      puzzles:Untangle puzzles:Net''',
+      puzzles:Untangle puzzles:Net
+      navigator-left-turns navigator-safe-tunnels navigator-arrow-boards navigator-shared-program
+      navigator-timed-gates navigator-switching-forks navigator-rail-flow navigator-region-borders
+      navigator-layer-crossing navigator-one-way-back navigator-pipe-budget navigator-reverse-route
+      navigator-checkpoint-banks navigator-numbered-drawings navigator-complement-links
+      spatial-stroke-arrangement spatial-tree-growth spatial-crossing-traces spatial-route-reading
+      spatial-pyramid-paths spatial-key-paths spatial-logic-lamps''',
     quick: '''
       stroop stroop-emotional flanker simon go-no-go stop-signal choice-rt posner switching-task targets inhibition
-      ant cpt visual-search kids-find number-run search-runner''',
+      ant cpt visual-search kids-find number-run search-runner
+      stroop-extended flanker-extended simon-extended switching-extended conflict-number-size
+      conflict-nested-shapes conflict-opposite conflict-odd-digit''',
     calm: '''
       pause breathing eye-gym reading-span listening-span story-recall pseudoword-echo phoneme-pairs chinese-tones
-      dictation rhythm-pitch''',
+      dictation rhythm-pitch
+      listen-scene''',
   };
 }
 
