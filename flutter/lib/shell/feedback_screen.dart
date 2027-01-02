@@ -32,6 +32,9 @@ class FeedbackHost {
 
   /// Корень приложения — кадр для снимка (`main.dart`, `MaterialApp.builder`).
   static final shotKey = GlobalKey();
+  /// Версия, ради которой окно открылось само после обновления (`update_news.dart`); `null` — открыл человек.
+  static String? freshVersion;
+
   static Future<Map<String, Object?>> Function() reportMetadata =
       loadFeedbackReportMetadata;
 
@@ -94,6 +97,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _repeatFocus = FocusNode();
   final _replyAnchor = GlobalKey();
   final _timeline = ScrollController();
+  final _freshAnchor = GlobalKey();
+  /// Модель заметок пишет версию с «v».
+  late final String? _fresh = switch (FeedbackHost.freshVersion) { final v? => 'v$v', _ => null };
+  bool _freshShown = false;
   List<_M> _news = const [];
   int? _knownTimelineSize;
   bool _loadingNews = false;
@@ -337,7 +344,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     if (settled && _knownTimelineSize != entries.length) {
       final first = _knownTimelineSize == null;
       _knownTimelineSize = entries.length;
-      if (target == null &&
+      if (_fresh != null && !_freshShown) {
+        // Новость наверх; пока карточки нет (архив ещё читается), лента не прыгает в конец.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final card = _freshAnchor.currentContext;
+          if (!mounted || card == null) return;
+          _freshShown = true;
+          Scrollable.ensureVisible(card);
+        });
+      } else if (target == null &&
           (first ||
               (_timeline.hasClients && _timeline.position.extentAfter < 72))) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -376,7 +391,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       ),
                     for (final (_, item) in ordered)
                       if (item['publicRelease'] == true)
-                        _releaseCard(web, item, _s(m['newsLabel']))
+                        KeyedSubtree(
+                          key: item['version'] == _fresh ? _freshAnchor : null,
+                          child: _releaseCard(web, item, _s(m['newsLabel'])),
+                        )
                       else
                         _bubble(web, item, dialog, primary),
                     if (_opt(m['thanks']) case final th?)
@@ -536,6 +554,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       side: BorderSide(color: web.border),
     ),
     child: ExpansionTile(
+      initiallyExpanded: entry['version'] == _fresh,
       leading: Icon(Icons.campaign_outlined, color: web.textSecondary),
       title: Text(
         '$label · ${entry['version']}',

@@ -195,6 +195,7 @@ import '../games/sum_mixed/screen.dart';
 import '../games/find_differences/screen.dart';
 import '../games/counting_hub/screen.dart';
 import '../games/authored_trails/registry.dart';
+import 'update_news.dart';
 import 'workout_trail_guest.dart';
 import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
@@ -1632,6 +1633,14 @@ class _HybridAppState extends State<HybridApp> {
     ]);
   }
 
+  /// После обновления: то же окно, карточка новой версии развёрнута и наверху. Не новый отчёт — без снимка.
+  void _openUpdateNews(String source, String version) {
+    if (_feedbackRoute != null || !mounted) return;
+    FeedbackHost.freshVersion = version;
+    _showFeedback();
+    unawaited(ScreenUi.actWhenReady(FeedbackHost.route, 'open', [source, null, null, null, '']));
+  }
+
   void _showFeedback() {
     if (_feedbackRoute != null || !mounted) return;
     _feedbackSeenOpen = false;
@@ -1639,6 +1648,7 @@ class _HybridAppState extends State<HybridApp> {
     _feedbackRoute = r;
     Navigator.of(context).push(r).whenComplete(() {
       if (_feedbackRoute == r) _feedbackRoute = null;
+      FeedbackHost.freshVersion = null;
     });
   }
 
@@ -1826,6 +1836,7 @@ class _HybridAppState extends State<HybridApp> {
         HybridApp.startRoute.isEmpty &&
         needsFirstProfile(widget.state.snapshot());
     if (_firstProfile) {
+      unawaited(UpdateNews.skipFor(widget.state));
       _firstProfiles = Profiles.current.list.isEmpty
           ? Profiles.load()
           : Future.value(Profiles.current);
@@ -3088,6 +3099,8 @@ class _HybridAppState extends State<HybridApp> {
                 ),
               ),
             ),
+          if (NativeTabs.tabs.any((t) => t.route == here) && !waiting && !_loading && !_firstProfile)
+            UpdateNewsGate(state: widget.state, onOpen: (version) => _openUpdateNews(here, version)),
         ],
       ),
     );

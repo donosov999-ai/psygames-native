@@ -19,9 +19,9 @@ to a GitHub Release automatically.
 ## [2.75.30] — 2027-01-02
 
 - Games now have their own sounds: cards rustle, tiles click, balls drop. There is sound where there was only vibration before, and the win screen plays a sound.
-- CPT shows which letter is the target for the whole round.
+- CPT shows which letter is the target for the whole round, and every cell in Dominosa has a border.
 - 3D runs tell you what to do first. In the Schulte run the big buttons pick the row, then the column.
-- Every cell in Dominosa now has a border.
+- After an update, this list opens by itself again in the BugFix window.
 
 ## [2.75.29] — 2027-01-02
 
