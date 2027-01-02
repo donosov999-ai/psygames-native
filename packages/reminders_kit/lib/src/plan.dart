@@ -5,7 +5,7 @@ const remindersAhead = 3;
 /// Столько тишины до «Продолжим?».
 const comebackSilence = Duration(hours: 24);
 
-/// Выбор человека. По умолчанию всё выключено.
+/// Выбор человека. Что включено до его выбора, говорит приложение: `Reminders.defaults`.
 class ReminderPrefs {
   const ReminderPrefs({this.daily = false, this.hour = 9, this.comeback = false});
 

@@ -162,7 +162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _checkReminders() async {
     final reminders = PsyGamesReminders.instance;
     _remindersDenied =
-        reminders != null && reminders.prefs.on && !await reminders.allowed();
+        reminders != null && reminders.prefs.on && !await reminders.askOnce();
     _redraw();
   }
   void _redraw() { if (mounted) setState(() {}); }

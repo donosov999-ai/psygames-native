@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
@@ -17,12 +19,19 @@ import 'hybrid_overlay_route_repro_test.dart' show resetHarnessSingletons;
 import 'native_tabs_shell_test.dart' show RecWebViewPlatform;
 
 class _Phone implements ReminderPhone {
+  _Phone({this.granted = true});
+  bool granted;
+  int asked = 0;
   @override
   set onOpen(void Function(String open) open) {}
   @override
-  Future<bool> ask() async => true;
+  Future<bool> ask() async {
+    asked++;
+    return granted = true;
+  }
+
   @override
-  Future<bool> allowed() async => true;
+  Future<bool> allowed() async => granted;
   @override
   Future<String?> launchedWith() async => null;
   @override
@@ -108,6 +117,33 @@ void main() {
     await wait(t);
     expect(find.byType(CorsiScreen), findsOneWidget);
     expect(find.byType(SettingsScreen, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('вышел из первой сыгранной игры — телефон спросил разрешение, один раз', (t) async {
+    final phone = _Phone(granted: false);
+    PsyGamesReminders.instance = PsyGamesReminders.open(state, phone: phone);
+    await start(t);
+    await pageLoads(t);
+    Future<void> visit(String route) async {
+      HybridApp.open!(route);
+      await wait(t);
+      expect(phone.asked, lessThan(2), reason: 'посреди игры не спрашиваем');
+      Navigator.of(t.element(find.byType(HybridApp, skipOffstage: false))).popUntil((r) => r.isFirst);
+      await wait(t);
+    }
+
+    await visit('/games/corsi');
+    expect(phone.asked, 0, reason: 'партии не было');
+    await state.set('psygames_sessions', jsonEncode([
+      {'game_type': 'corsi', 'profile_id': 'free', 'time_seconds': 60,
+        'timestamp': DateTime.now().toUtc().toIso8601String()},
+    ]));
+    await visit('/settings');
+    expect(phone.asked, 0, reason: 'из настроек — не из игры');
+    await visit('/games/corsi');
+    expect(phone.asked, 1);
+    await visit('/games/corsi');
+    expect(phone.asked, 1);
   });
 
   testWidgets('та же игра уже открыта — партию не трогаем', (t) async {

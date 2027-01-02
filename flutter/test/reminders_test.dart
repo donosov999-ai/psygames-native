@@ -39,7 +39,8 @@ class _Phone implements ReminderPhone {
   }
 }
 
-/// Решение Дениса 01.01.2027: «главное не перегрузить, чтобы не было слишком много».
+/// Решения Дениса: «главное не перегрузить, чтобы не было слишком много» (01.01.2027);
+/// «Продолжим?» включено у всех, разрешение просим сами один раз (02.01.2027).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final noon = DateTime(2027, 1, 5, 12);
@@ -65,18 +66,79 @@ void main() {
       return PsyGamesReminders.open(state, phone: phone, clock: () => now);
     }
 
-    test('пока не включил, телефон не трогаем и ничего не спрашиваем', () async {
-      final reminders = await open();
+    final played = [
+      {'game_type': 'sudoku', 'timestamp': DateTime(2027, 1, 5, 9).toUtc().toIso8601String()},
+    ];
+
+    test('включено у всех; при запуске не спрашиваем и без разрешения ничего не ставим', () async {
+      final reminders = await open(sessions: played);
+      expect((reminders.prefs.comeback, reminders.prefs.daily), (true, false));
       await reminders.start();
       await reminders.refresh();
       expect((phone.asked, phone.calls), (0, 0));
+      expect(state.get('psygames_reminders_plan_v1'), isNull);
+    });
+
+    test('после первой игры телефон спрашивает один раз; разрешил — «Продолжим?» стоит', () async {
+      PsyGamesReminders.instance = await open();
+      addTearDown(() => PsyGamesReminders.instance = null);
+      await PsyGamesReminders.askAfterGame();
+      expect(phone.asked, 0, reason: 'ещё не играл — звать некуда, рано');
+      await state.set('psygames_sessions', jsonEncode([
+        for (final s in played) {'profile_id': 'free', 'time_seconds': 60, ...s},
+      ]));
+      await PsyGamesReminders.askAfterGame();
+      await PsyGamesReminders.askAfterGame();
+      expect(phone.asked, 1);
+      expect(phone.set.single.open, contains('sudoku'));
+      expect(phone.set.single.at, DateTime(2027, 1, 6, 12));
+    });
+
+    test('отказал — сами больше не просим, выключатель работает и без разрешения', () async {
+      final reminders = PsyGamesReminders.instance = await open(sessions: played);
+      addTearDown(() => PsyGamesReminders.instance = null);
+      phone.answer = false;
+      await PsyGamesReminders.askAfterGame();
+      await PsyGamesReminders.askAfterGame();
+      await reminders.askOnce();
+      await reminders.start();
+      expect((phone.asked, phone.calls), (1, 0));
+      expect(await reminders.save(const ReminderPrefs()), isTrue);
+      expect(reminders.prefs.on, isFalse);
+      // Разрешил потом в настройках телефона и включил — заработало.
+      phone.granted = true;
+      await reminders.save(const ReminderPrefs(comeback: true));
+      expect(phone.set, hasLength(1));
+    });
+
+    test('обновление: свой выбор человека не меняется', () async {
+      for (final (saved, want) in [
+        ('{"daily":false,"hour":9,"comeback":false}', (false, false)),
+        ('{"daily":true,"hour":21,"comeback":false}', (true, false)),
+      ]) {
+        final reminders = PsyGamesReminders.instance = await open(sessions: played);
+        await state.set('psygames_reminders_v1', saved);
+        await reminders.start();
+        await PsyGamesReminders.askAfterGame();
+        expect((reminders.prefs.daily, reminders.prefs.comeback), want);
+        expect(phone.asked, want.$1 ? 1 : 0);
+        PsyGamesReminders.instance = null;
+      }
+    });
+
+    test('обновление: разрешение уже есть, выбора не было — встаёт без вопросов', () async {
+      final reminders = await open(sessions: played);
+      phone.granted = true;
+      await reminders.start();
+      expect(phone.asked, 0);
+      expect(phone.set, hasLength(1));
     });
 
     test('отказал — ничего не включилось, при запуске снова не спрашиваем', () async {
       final reminders = await open();
       phone.answer = false;
       expect(await reminders.save(const ReminderPrefs(daily: true)), isFalse);
-      expect(reminders.prefs.on, isFalse);
+      expect(reminders.prefs.daily, isFalse);
       await reminders.start();
       expect(phone.asked, 1);
       expect(phone.set, isEmpty);
