@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:practice_kit/practice_kit.dart' show Practices;
 
 import '../../shell/game_clock.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_rules.dart';
@@ -2514,6 +2515,8 @@ class RunnerLaneBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!runnerWaitsForPanel(gates)) return buttons;
+    // Дорога одна в обоих видах, поэтому и подсказка всегда в ночных тонах палитры.
+    const tones = GameColors.auroraDark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
       child: Container(
@@ -2522,20 +2525,20 @@ class RunnerLaneBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xff183c42),
+          color: tones.cellAlt,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white70),
+          border: Border.all(color: tones.boardLineStrong),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.arrow_upward_rounded, size: 20, color: Colors.white),
+            Icon(Icons.arrow_upward_rounded, size: 20, color: tones.onCell),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 L.t('runnerPanelFirst'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                style: TextStyle(color: tones.onCell, fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
           ],

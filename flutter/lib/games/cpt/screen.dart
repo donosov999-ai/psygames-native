@@ -568,7 +568,7 @@ class CptTargetCue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface;
+    final ink = GameColors.of(context).onCell;
     final style = TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink);
     final pair = params.mode == CptMode.ax;
     return Semantics(
