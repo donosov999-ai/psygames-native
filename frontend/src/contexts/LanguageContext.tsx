@@ -1042,6 +1042,12 @@ const translations: Translations = {
     en: 'When the dots disappear, tap the button with their number below. Dots flash briefly — estimate how many without counting one by one. Trains numerosity perception (subitizing) — a skill distinct from arithmetic, the instant sense of quantity.'
   },
   quickCountLookHint: { ru: 'Смотри — не считай!', en: 'Look — don’t count!' },
+  layoutGrid: { ru: 'Сетка', en: 'In a grid' },
+  layoutScatter: { ru: 'Вразброс', en: 'Scattered' },
+  qcFreeIntro: { ru: 'Шары вспыхнут по всему полю, а потом придёт вопрос. Вопросы этого уровня:', en: 'Balls flash all over the field, then a question appears. Questions on this level:' },
+  qcAskColour: { ru: 'Сколько было таких?', en: 'How many of these were there?' },
+  qcAskMore: { ru: 'Каких было больше?', en: 'Which were there more of?' },
+  qcAskSum: { ru: 'Сколько всего в двух вспышках?', en: 'How many in both flashes together?' },
   quickCountAnswerHint: { ru: 'Сколько было точек?', en: 'How many dots were there?' },
   benefitQuickCount1: { ru: 'Быстро оценивать количество на глаз (очередь, товары, люди)', en: 'Quickly judge quantities by eye (queues, goods, people)' },
   benefitQuickCount2: { ru: 'Развивает мгновенное восприятие, а не подсчёт', en: 'Develops instant perception, not counting' },

@@ -26,10 +26,11 @@ List<int> trackerPicks(TrackerCircle c, {required bool right}) {
 }
 
 /// Весь уровень одинаково: два круга взяты или два потеряны.
-Future<void> playTracker(WidgetTester t, {required int level, required bool passed, String? seed}) async {
+Future<void> playTracker(WidgetTester t, {required int level, required bool passed, String? seed,
+    TrackerLayout layout = TrackerLayout.free}) async {
   for (var k = 0; k < trackerCirclesToWin; k++) {
     await watchTracker(t);
-    final c = TrackerCircle.deal(seed ?? 'object-tracker-$level', level, k);
+    final c = TrackerCircle.deal(seed ?? 'object-tracker-$level', level, k, layout: layout);
     for (final i in trackerPicks(c, right: passed)) {
       await t.tap(find.byKey(Key('шарик$i')));
       await t.pump();
