@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.27] — 2027-01-02
+
+- Mahjong has a 3D board. Tiles you can take are bright, the rest are grey. There are hints now, and undo has no limit.
+- Object Tracker is livelier: three rounds per level and you need to win two. Up to 16 balls, and new obstacles from level 12. Mark the last target and the answer is in, no button.
+- Stars in Goods Sort and Tower of Hanoi now depend on how many moves you make.
+- Workout reminders can now be turned on on Android. Tapping a reminder opens your workout.
+
 ## [2.75.26] — 2027-01-02
 
 - Eight sections are simpler: 38 cards instead of 122. Every game is still there, grouped inside its card, with filters and search.
