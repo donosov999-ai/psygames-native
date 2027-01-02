@@ -187,14 +187,28 @@ void main() {
     t,
   ) async {
     await boot(t, '/games/spatial-hub', spatial: true);
+    final search = find.byKey(const ValueKey('hub-search'));
+    await t.ensureVisible(search);
+    await t.enterText(search, L.t('mentalRotation'));
+    await t.pumpAndSettle();
+    final rotation = hubCard('/games/mental-rotation');
+    await t.ensureVisible(rotation);
+    await t.pumpAndSettle();
+    await t.tap(rotation.hitTestable());
+    await t.pumpAndSettle();
+    await showHubMode(t, '/games/mental-rotation');
     expect(
-      t
-          .widget<Text>(
-            find.byKey(const ValueKey('hub-level-/games/mental-rotation')),
-          )
-          .data,
-      '${L.t('unitLevelShort')} 7',
+      find.descendant(
+        of: find.byKey(const ValueKey('hub-mode-/games/mental-rotation')),
+        matching: find.text('${L.t('unitLevelShort')} 7'),
+      ),
+      findsOneWidget,
     );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.ensureVisible(search);
+    await t.enterText(search, L.t('puzzlesNet'));
+    await t.pumpAndSettle();
     final pipes = hubCard('/games/spatial-lab?mode=net');
     await t.ensureVisible(pipes);
     await t.pumpAndSettle();

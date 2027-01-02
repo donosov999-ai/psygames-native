@@ -38,6 +38,10 @@ final _nextCard = {
     r"key: const ValueKey\('ks-next'\),\s*onTap: _finishing \? null : _next,\s*"
     r"icon: Icons\.arrow_forward,\s*label: s\.passed \? L\.t\('nextLabel'\) : L\.t\('retry'\)",
   ),
+  'lib/games/faces_names/screen.dart': RegExp(
+    r"LevelResult\.adapt\(ReportOutcomeAdapter\([\s\S]*?action: GameResultAction\(\s*"
+    r"key: const ValueKey\('fn-written-next'\),\s*label: L\.t\('nextLabel'\)",
+  ),
 };
 
 void main() {

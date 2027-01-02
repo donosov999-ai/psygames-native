@@ -31,8 +31,15 @@ void main() {
 
   // The shared trail and its setup delegate their chrome to GameShell, too. Require
   // the actual shell import; don't exempt any game directory or screen.
+  final orderCourse = File('lib/games/sorting_hub/order_course.dart').readAsStringSync();
+  final rankedCourse = File('lib/games/sorting_hub/ranked_course.dart').readAsStringSync();
+  final sortingUsesShell = orderCourse.contains('return GameShell(') &&
+      rankedCourse.contains('=> GameShell(');
   bool usesShell(String text) =>
       text.contains('GameShell(') ||
+      (sortingUsesShell &&
+          text.contains("sorting_hub/order_course.dart'") &&
+          RegExp(r'=>\s*SortingOrderCourse<[^>]+>\(').hasMatch(text)) ||
       (text.contains("shell/authored_hub_trail.dart'") &&
           text.contains('AuthoredHubTrail(')) ||
       (text.contains("shell/hub_trail_setup.dart'") &&

@@ -61,14 +61,19 @@ class AnswerFeedbackDelivery {
 }
 
 class StandardAnswerFeedbackAdapter implements AnswerFeedbackAdapter {
-  const StandardAnswerFeedbackAdapter({this.sound = true});
+  const StandardAnswerFeedbackAdapter({
+    this.sound = true,
+    this.position = AnswerCuePosition.center,
+  });
 
   final bool sound;
+  final AnswerCuePosition position;
 
   @override
   AnswerFeedbackDelivery adapt(AnswerMarkState signal) => AnswerFeedbackDelivery(
     choice: signal,
     center: signal,
+    position: position,
     haptic: true,
     sound: sound,
     hold: AnswerFeedback.hold,

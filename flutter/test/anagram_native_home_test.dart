@@ -175,6 +175,12 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
                 '/games/anagrams?mode=hexa',
                 '/games/anagrams?course=native',
                 '/games/anagrams?course=foreign',
+                '/games/anagrams?mode=shared-rack',
+                '/games/anagrams?mode=twin-guess',
+                '/games/anagrams?mode=clue-bank',
+                '/games/anagrams?mode=link-bank',
+                '/games/anagrams?mode=spare-tile',
+                '/games/anagrams?mode=repeat-edit',
               ]),
             );
             expect(
@@ -189,6 +195,12 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
                 'anagrams_hexa_words_ru',
                 'anagrams-course-native-ru-ru-none-$anagramCourseContentVersion',
                 'anagrams-course-foreign-ru-en-none-$anagramCourseContentVersion',
+                'words_championship_sharedRack_ru',
+                'words_championship_twinGuess_ru',
+                'words_championship_classicBank_ru',
+                'words_championship_linksBank_ru',
+                'words_championship_spareTile_ru',
+                'words_championship_repeatedEdit_ru',
               ]),
             );
             expect(

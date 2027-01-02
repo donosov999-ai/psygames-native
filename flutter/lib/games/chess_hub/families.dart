@@ -10,6 +10,8 @@ const chessFamilies = <HubFamily>[
       '/games/find-move',
       '/games/find-move?mode=chess-diogen-044',
       '/games/find-move?mode=chess-diogen-044-challenge',
+      '/games/scholars-mate?mode=mate-bank',
+      '/games/find-move?mode=mate-bank',
     ]),
   ]),
   HubFamily('chessBlind', [

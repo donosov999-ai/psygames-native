@@ -32,6 +32,13 @@ class CountingHubScreen extends StatelessWidget {
     gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
     isNative: isNative,
     modeGroups: countingTrailModeGroups,
+    additionalCards: const [
+      HubCard(
+        route: '/games/calendar-weekday', icon: 'calendar',
+        nameKey: 'champCalendarTitle', descKey: 'champCalendarRule',
+        type: null, levelKey: 'calendar_weekday',
+      ),
+    ],
     families: countingFamilies,
     // Забег лежит среди 3D-забегов раздела; в тропе и поиске он прежний.
     absorbedRoutes: const {numberRunRoute},

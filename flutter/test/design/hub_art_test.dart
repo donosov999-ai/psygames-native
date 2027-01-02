@@ -30,13 +30,15 @@ void main() {
       final art = await HubArt.load();
       final mapped = (art['byRoute'] as Map).keys.cast<String>().toSet();
       expect(mapped.difference(routes), isEmpty);
-      expect(routes.difference(mapped), isEmpty, reason: 'Missing hub cover');
       final decoded = <String>{};
       for (final route in routes) {
         for (final theme in Brightness.values) {
-          final asset = HubArt.themed(art, route, theme);
+          final standard = HubArt.themed(art, route, theme);
+          final asset = standard ?? HubArt.resolve(art, route, theme);
           expect(asset, isNotNull, reason: '$route ${theme.name}');
-          expect(asset, startsWith('assets/hub_art/${theme.name}/'));
+          if (mapped.contains(route)) {
+            expect(standard, startsWith('assets/hub_art/${theme.name}/'));
+          }
           if (!decoded.add(asset!)) continue;
           final image = await ui.instantiateImageCodec(
             File(asset).readAsBytesSync(),

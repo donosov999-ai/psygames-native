@@ -14,7 +14,7 @@ library;
 
 import 'dart:math' as math;
 
-import '../../shell/js_compat.dart' show Rng, jsRound;
+import '../../shell/js_compat.dart' show Rng, createRng, jsRound;
 
 export '../../shell/js_compat.dart' show Rng, createRng;
 
@@ -192,6 +192,53 @@ class Altered {
   const Altered(this.shapes, this.diffIdx);
   final List<Shape> shapes;
   final List<int> diffIdx;
+}
+
+/// Three pairs of map rounds in the personal ladder's five-difference band.
+int? fdPracticeMapId(int level, int round) =>
+    level >= 10 && level <= 12 && (round == 2 || round == 3)
+    ? (level - 10) * 2 + round - 2
+    : null;
+
+({List<Shape> left, Altered right}) fdPracticeMap(int id, SceneSize size) {
+  const plans = [
+    (4, [0, 3, 5, 8, 10]),
+    (4, [1, 4, 6, 9, 11]),
+    (5, [0, 4, 6, 10, 13]),
+    (5, [2, 5, 8, 12, 14]),
+    (5, [1, 3, 7, 9, 11]),
+    (5, [0, 2, 5, 10, 14]),
+  ];
+  final (cols, differences) = plans[id];
+  final tileWidth = size.width / cols;
+  final tileHeight = size.height / 3;
+  final side = math.min(tileWidth, tileHeight) * .78;
+  final rng = createRng('practice-map-$id');
+  final left = [
+    for (var i = 0; i < cols * 3; i++)
+      Shape(
+        sprite: (rng() * spriteCount).floor(),
+        x: (i % cols + .5) * tileWidth,
+        y: (i ~/ cols + .5) * tileHeight,
+        size: side,
+        rot: 0,
+      ),
+  ];
+  final right = [for (final shape in left) shape.copy()];
+  for (final (i, cell) in differences.indexed) {
+    right[cell].sprite = (left[cell].sprite + 1 + i) % spriteCount;
+  }
+  return (left: left, right: Altered(right, differences));
+}
+
+/// A map marker's visible circular rim is also its tap boundary.
+int? hitPracticeMap(List<Shape> markers, double x, double y) {
+  for (final (index, marker) in markers.indexed) {
+    final dx = x - marker.x;
+    final dy = y - marker.y;
+    if (dx * dx + dy * dy <= marker.size * marker.size / 4) return index;
+  }
+  return null;
 }
 
 /// Вторая сцена: те же объекты, но у нескольких изменён зверь, размер или поворот.

@@ -10,6 +10,8 @@ import 'puzzle_cover_art.dart';
 abstract final class HubArt {
   static const manifest = 'assets/hub_art/index.json';
   static const worldManifest = 'assets/world_art/index.json';
+  static const championshipManifest = 'assets/championship_art/index.json';
+  static const championshipDirectory = 'assets/championship_art/';
   static const mentalRotation = 'mental-rotation.webp';
 
   static Future<Map<String, dynamic>> load() async {
@@ -22,14 +24,16 @@ abstract final class HubArt {
       ) as Map<String, dynamic>;
     }
 
-    final [standard, world] = await Future.wait([
+    final [standard, world, championship] = await Future.wait([
       read(manifest),
       read(worldManifest),
+      read(championshipManifest),
     ]);
     return {
       ...standard,
       'worldByRoute': world['byRoute'],
       'byFamily': world['byFamily'],
+      'championshipByRoute': championship['byRoute'],
     };
   }
 
@@ -47,7 +51,8 @@ abstract final class HubArt {
   ) =>
       PuzzleCoverArt.forRoute(route) ??
       themed(index, route, brightness) ??
-      _themePath((index['worldByRoute'] as Map?)?[route], brightness);
+      _themePath((index['worldByRoute'] as Map?)?[route], brightness) ??
+      ((index['championshipByRoute'] as Map?)?[route] as String?);
 
   /// Only artwork specifically supplied for this theme and route.
   static String? themed(

@@ -127,7 +127,26 @@ void main() {
   testWidgets('🔴 уровень на карточке берётся из ОБЩЕЙ памяти, а не заводится заново',
       (tester) async {
     await boot(tester);
-    expect(find.text('ур. 7'), findsOneWidget, reason: 'уровень «Ротации» из ключа веб-стороны');
+    const rotation = '/games/mental-rotation';
+    final rotationCard = hubCard(rotation);
+    await Scrollable.ensureVisible(tester.element(rotationCard), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(rotationCard.hitTestable());
+    await tester.pumpAndSettle();
+    await showHubMode(tester, rotation);
+    final rotationRow = find.byKey(const Key('hub-mode-$rotation'));
+    expect(
+      find.descendant(of: rotationRow, matching: find.text('ур. 7')),
+      findsOneWidget,
+      reason: 'в семье уровень «Ротации» по-прежнему из ключа веб-стороны',
+    );
+    final shapes = find.byKey(const Key('hub-mode-/games/spatial-shape-pairs'));
+    await showHubMode(tester, '/games/spatial-shape-pairs');
+    expect(find.descendant(of: shapes, matching: find.text('ур. 1')), findsOneWidget);
+    final back = find.byKey(const Key('game-back')).hitTestable();
+    expect(back, findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
     final pipes = hubCard('/games/spatial-lab?mode=net');
     await Scrollable.ensureVisible(tester.element(pipes), alignment: .5);
     await tester.pumpAndSettle();
@@ -149,8 +168,9 @@ void main() {
         findsNWidgets(spatialFamilies.length + 2));
     final expected = <String>[];
     for (final group in spatialModeGroups) {
-      final card = hubCard(group.routes.first);
       for (final route in group.routes) {
+        // A source group can feed more than one user-facing family.
+        final card = hubCard(route);
         expect(HybridApp.native.containsKey(HybridApp.routeOf(route)), isTrue,
             reason: 'the picker must hand off a real Flutter route: $route');
         await Scrollable.ensureVisible(tester.element(card), alignment: .5);
@@ -159,6 +179,7 @@ void main() {
         await tester.pumpAndSettle();
         final mode = find.byKey(Key('hub-mode-$route'));
         await showHubMode(tester, route);
+        expect(mode, findsOneWidget, reason: 'mode row must be reachable: $route');
         if (route == '/games/spatial-fewest-cuts') {
           expect(find.text('Разрежь на части'), findsOneWidget, reason: 'family header');
           expect(
@@ -172,7 +193,7 @@ void main() {
         final gear = find.byKey(Key('hub-mode-settings-$route'));
         final showGear = group.showSetupShortcut || !group.opensSetupOnPlay(route);
         expect(gear, findsOneWidget);
-        if (showGear && (group.setupLevelLimits.isNotEmpty ||
+        if (showGear && (group.setupLevelLimits.containsKey(route) ||
             !group.nativeHomeRoutes.contains(route))) {
           await tester.tap(gear);
           await tester.pumpAndSettle();

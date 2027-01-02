@@ -58,8 +58,8 @@ void main() {
       expect(StandaloneGameHomes.all, isNot(contains('/games/kids-find')));
       expect(StandaloneGameHomes.all, isNot(contains('/games/search-runner')));
       expect(StandaloneGameHomes.all, isNot(contains('/games/one-line')));
-      // The additional Sorting, Connect Dots and Duel modes have exact homes.
-      expect(StandaloneGameHomes.all, hasLength(71));
+      // The previous 71 homes plus twelve Counting and three Search entries.
+      expect(StandaloneGameHomes.all, hasLength(86));
       for (final route in StandaloneGameHomes.all) {
         final url = Uri.parse(route);
         final withLaunch = url

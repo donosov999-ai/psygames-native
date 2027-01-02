@@ -30,13 +30,24 @@ import '../games/find_move/screen.dart';
 import '../games/knights_queens/screen.dart';
 import '../games/solitaire_chess/screen.dart';
 import '../games/picture_pairs/screen.dart';
+import '../games/order_recall/model.dart' show RecallKind;
+import '../games/order_recall/screen.dart' show OrderRecallScreen;
 import '../games/digit_span/screen.dart';
 import '../games/listening_span/screen.dart';
+import '../games/language_championship/screen.dart'
+    show ChampionshipGame, LanguageChampionshipScreen;
+import '../games/language_championship/dictation_series.dart'
+    show DictationSeriesKind, DictationSeriesScreen;
+import '../games/chess_mate_bank/screen.dart' show MateBank, MateBankScreen;
+import '../games/language_championship/hub_cards.dart'
+    show championshipHearingCards, championshipLanguageCards;
 import '../games/ant/screen.dart';
 import '../games/bart/screen.dart';
 import '../games/choice_rt/screen.dart';
 import '../games/cpt/screen.dart';
 import '../games/flanker/screen.dart';
+import '../games/conflict_new/model.dart';
+import '../games/conflict_new/screen.dart';
 import '../games/gonogo/screen.dart';
 import '../games/inhibition/screen.dart';
 import '../games/iowa/screen.dart';
@@ -68,6 +79,9 @@ import '../games/anagrams/letter_grids/hexa_bank.dart';
 import '../games/anagrams/letter_grids/model.dart';
 import '../games/anagrams/letter_grids/screen.dart';
 import '../games/word_connections/screen.dart';
+import '../games/words_hub/championship/model.dart' show WordChampionshipMode;
+import '../games/words_hub/championship/screen.dart'
+    show ChampionshipWordScreen, championshipWordGroup;
 import '../games/words_hub/families.dart';
 import '../games/common_letters/screen.dart';
 import '../games/alphabet_link/screen.dart';
@@ -113,6 +127,12 @@ import '../games/pentomino/statue_park_screen.dart';
 import '../games/pentomino/screen.dart';
 import '../games/tower_london/screen.dart';
 import '../games/animal_queue/screen.dart';
+import '../games/sorting_pilot/boards.dart'
+    show beforeQueueRoute, traitChainRoute, flipTubesRoute;
+import '../games/sorting_pilot/screen.dart'
+    show beforeQueueScreen, traitChainScreen, flipTubesScreen;
+import '../games/sorting_workshop/registry.dart' as sorting_workshop;
+import '../games/sorting_workshop/screen.dart' show workshopScreen;
 import '../games/kids_find/screen.dart';
 import '../games/kids_sort/screen.dart';
 import '../games/card_solitaire/screen.dart';
@@ -128,6 +148,14 @@ import '../games/hidden_character/screen.dart';
 import '../games/sort_tubes/screen.dart';
 import '../games/mental_rotation/screen.dart';
 import '../games/navigator/cardinal_routes.dart';
+import '../games/navigator/route_challenges/model.dart' show RouteChallenge;
+import '../games/navigator/route_challenges/screen.dart' show RouteChallengeScreen;
+import '../games/navigator/route_programs/model.dart' show ProgramMode;
+import '../games/navigator/route_programs/screen.dart' show RouteProgramScreen;
+import '../games/navigator/route_networks/model.dart' show NetworkMode;
+import '../games/navigator/route_networks/screen.dart' show RouteNetworkScreen;
+import '../games/navigator/spatial_workshop/model.dart' as spatial_workshop;
+import '../games/navigator/spatial_workshop/screen.dart' show WorkshopScreen;
 import '../games/navigator/dice_route.dart';
 import '../games/navigator/hex_routes.dart';
 import '../games/navigator/jump_sums.dart';
@@ -185,6 +213,8 @@ import '../games/linesweeper/screen.dart';
 import '../games/linesweeper_pair/screen.dart';
 import '../games/mobile_balance/screen.dart';
 import '../games/math_slider/screen.dart';
+import '../games/championship_count/model.dart' show ChampionshipCountMode;
+import '../games/championship_count/screen.dart' show ChampionshipCountScreen;
 import '../games/math_sprint/screen.dart';
 import '../games/number_bonds/screen.dart';
 import '../games/number_triplets/screen.dart';
@@ -213,6 +243,8 @@ import '../games/fish_ships/screen.dart';
 import '../games/domino_hitori/screen.dart';
 import '../games/domino_square/screen.dart';
 import '../games/open_pairs/screen.dart';
+import '../games/championship_search/model.dart' show ChampionshipSearchMode;
+import '../games/championship_search/screen.dart' show ChampionshipSearchScreen;
 import '../games/visual_search/screen.dart';
 import '../games/set_game/screen.dart';
 import '../games/object_tracker/screen.dart';
@@ -384,6 +416,8 @@ class HybridApp extends StatefulWidget {
 
   /// Игра перенесена → строится нативно. Ключ — путь маршрута веб-сборки.
   static Map<String, Widget Function(SharedState)> get native => {
+    for (final bank in MateBank.values)
+      bank.route: (s) => MateBankScreen(state: s, bank: bank),
     for (final game in diogenLogicGames)
       game.route: (s) => DiogenScreen.logic(state: s, game: game),
     suguruDiceRoute: (s) => SuguruDiceScreen(state: s),
@@ -469,6 +503,9 @@ class HybridApp extends StatefulWidget {
     '/games/corsi': (s) => CorsiScreen(state: s),
     '/games/n-back': (s) => NBackScreen(state: s),
     '/games/picture-pairs': (s) => PicturePairsScreen(state: s),
+    '/games/picture-order': (s) =>
+        OrderRecallScreen(state: s, kind: RecallKind.pictures),
+    '/games/card-order': (s) => OrderRecallScreen(state: s, kind: RecallKind.cards),
     '/games/listening-span': (s) => ListeningSpanScreen(state: s),
     '/games/schulte': (s) => SchulteScreen(state: s),
     // Серия блоков — шаг зарядки `schulte-blocks` шлёт `?series=1` (задача 1b6338c1).
@@ -494,6 +531,11 @@ class HybridApp extends StatefulWidget {
     '/games/quick-count': (s) => QuickCountScreen(state: s),
     '/games/pattern': (s) => PatternScreen(state: s),
     '/games/math-sprint': (s) => MathSprintScreen(state: s),
+    for (final mode in ChampionshipCountMode.values)
+      if (mode != ChampionshipCountMode.weekday)
+        mode.route: (s) => ChampionshipCountScreen(state: s, mode: mode),
+    '/games/calendar-weekday': (s) =>
+        ChampionshipCountScreen(state: s, mode: ChampionshipCountMode.weekday),
     '/games/number-bonds': (s) => NumberBondsScreen(state: s),
     '/games/ospan': (s) => OspanScreen(state: s),
     '/games/sdmt': (s) => SdmtScreen(state: s),
@@ -516,6 +558,8 @@ class HybridApp extends StatefulWidget {
     openPairsRoute: (s) => OpenPairsScreen(state: s),
     rectangleCountRoute: (s) => RectangleCountScreen(state: s),
     '/games/visual-search': (s) => VisualSearchScreen(state: s),
+    for (final mode in ChampionshipSearchMode.values)
+      mode.route: (s) => ChampionshipSearchScreen(state: s, mode: mode),
     '/games/stroop': (s) => StroopScreen(state: s),
     '/games/flanker': (s) => FlankerScreen(state: s),
     '/games/simon': (s) => SimonScreen(state: s),
@@ -650,6 +694,14 @@ class HybridApp extends StatefulWidget {
     columnMazeRoute: (s) =>
         CardinalRouteScreen(state: s, mode: CardinalRouteMode.maze),
     diceRoute: (s) => DiceRouteScreen(state: s),
+    for (final mode in RouteChallenge.values)
+      mode.route: (s) => RouteChallengeScreen(state: s, mode: mode),
+    for (final mode in ProgramMode.values)
+      mode.route: (s) => RouteProgramScreen(state: s, mode: mode),
+    for (final mode in NetworkMode.values)
+      mode.route: (s) => RouteNetworkScreen(state: s, mode: mode),
+    for (final mode in spatial_workshop.WorkshopMode.values)
+      mode.route: (s) => WorkshopScreen(state: s, mode: mode),
     hexCycleRoute: (s) => HexRouteScreen(state: s, mode: HexRouteMode.cycle),
     hexRallyRoute: (s) => HexRouteScreen(state: s, mode: HexRouteMode.rally),
     jumpSumsRoute: (s) => JumpSumsScreen(state: s),
@@ -777,6 +829,11 @@ class HybridApp extends StatefulWidget {
     '/games/tower-london': (s) => TowerLondonScreen(state: s),
     // MindLab (решение Дениса 30.09.2026): только нативные, веб-двойника у них нет.
     '/games/animal-queue': (s) => AnimalQueueScreen(state: s),
+    beforeQueueRoute: beforeQueueScreen,
+    traitChainRoute: traitChainScreen,
+    for (final mode in sorting_workshop.WorkshopMode.values)
+      mode.route: (state) => workshopScreen(state, mode),
+    flipTubesRoute: flipTubesScreen,
     '/games/kids-sort': (s) => KidsSortScreen(state: s),
     // «Косынка» (19.12.2026): карточный пасьянс в «Сортировке», экран только нативный.
     '/games/card-solitaire': (s) => CardSolitaireScreen(state: s),
@@ -874,8 +931,41 @@ class HybridApp extends StatefulWidget {
       nativeModeSuites: attentionHubModeSuites,
       nativeModeSetupLevels: attentionFamilyLevels,
       nativeModeSetupExamples: attentionFamilyExamples,
-      families: attentionFamilies,
+      families: attentionDisplayFamilies,
+      additionalCards: [
+        const HubCard(route: '/games/stroop-extended', icon: 'color-palette', nameKey: 'stroopExtended', descKey: '', type: null, levelKey: 'stroop_extended'),
+        const HubCard(route: '/games/flanker-extended', icon: 'arrow-forward', nameKey: 'flankerExtended', descKey: '', type: null, levelKey: 'flanker_extended'),
+        const HubCard(route: '/games/simon-extended', icon: 'contrast', nameKey: 'simonExtended', descKey: '', type: null, levelKey: 'simon_extended'),
+        const HubCard(route: '/games/switching-extended', icon: 'git-compare', nameKey: 'switchingExtended', descKey: '', type: null, levelKey: 'switching_task_extended'),
+        for (final game in ConflictGame.values)
+          HubCard(
+            route: conflictGameRoutes[game]!,
+            icon: switch (game) {
+              ConflictGame.numberSize => 'calculator',
+              ConflictGame.nestedShapes => 'grid-outline',
+              ConflictGame.opposite => 'git-compare',
+              ConflictGame.oddDigit => 'eye-outline',
+            },
+            nameKey: conflictGameKeys[game]!,
+            descKey: switch (game) {
+              ConflictGame.numberSize => 'conflictRuleValue',
+              ConflictGame.nestedShapes => 'conflictRuleOuter',
+              ConflictGame.opposite => 'conflictRuleReverse',
+              ConflictGame.oddDigit => 'conflictRuleUnique',
+            },
+            type: null,
+            levelKey: 'conflict_${game.name}',
+          ),
+      ],
     ),
+    '/games/conflict-number-size': (s) => ConflictNewScreen(state: s, game: ConflictGame.numberSize),
+    '/games/conflict-nested-shapes': (s) => ConflictNewScreen(state: s, game: ConflictGame.nestedShapes),
+    '/games/conflict-opposite': (s) => ConflictNewScreen(state: s, game: ConflictGame.opposite),
+    '/games/conflict-odd-digit': (s) => ConflictNewScreen(state: s, game: ConflictGame.oddDigit),
+    '/games/stroop-extended': (s) => StroopScreen(state: s, extended: true),
+    '/games/flanker-extended': (s) => FlankerScreen(state: s, extended: true),
+    '/games/simon-extended': (s) => SimonScreen(state: s, extended: true),
+    '/games/switching-extended': (s) => SwitchingTaskScreen(state: s, extended: true),
     '/games/iowa': (s) => IowaScreen(state: s),
     '/games/prl': (s) => PrlScreen(state: s),
     '/games/bart': (s) => BartScreen(state: s),
@@ -906,6 +996,8 @@ class HybridApp extends StatefulWidget {
     kropkiWordPairRoute: (s) => KropkiWordPairScreen(state: s),
     for (final mode in WordFillMode.values)
       mode.route: (s) => WordFillScreen(state: s, mode: mode),
+    for (final mode in WordChampionshipMode.values)
+      mode.route: (s) => ChampionshipWordScreen(state: s, mode: mode),
     for (final mode in WordCrosswordMode.values)
       mode.route: (s) => WordCrosswordScreen(state: s, mode: mode),
     for (final mode in LetterWalkMode.values)
@@ -920,6 +1012,10 @@ class HybridApp extends StatefulWidget {
     '/games/lexical-decision': (s) => LexicalDecisionScreen(state: s),
     '/games/story-recall': (s) => StoryRecallScreen(state: s),
     '/games/phonemic-fluency': (s) => PhonemicFluencyScreen(state: s),
+    for (final game in ChampionshipGame.values)
+      game.route: (state) => LanguageChampionshipScreen(state: state, game: game),
+    for (final kind in DictationSeriesKind.values)
+      kind.route: (state) => DictationSeriesScreen(state: state, kind: kind),
     '/games/pseudoword-echo': (s) => PseudowordEchoScreen(state: s),
     '/games/phoneme-pairs': (s) => PhonemePairsScreen(state: s),
     '/games/chinese-tones': (s) => ChineseTonesScreen(state: s),
@@ -931,6 +1027,7 @@ class HybridApp extends StatefulWidget {
     '/games/hearing-hub': (s) => HubScreen(
       state: s,
       hubRoute: '/games/hearing-hub',
+      additionalCards: championshipHearingCards,
       pinnedTrail: HubTrailKind.hearing.previewCard,
       icon: Icons.hearing,
       gradient: const [Color(0xFF0D9488), Color(0xFF84CC16)],
@@ -970,12 +1067,14 @@ class HybridApp extends StatefulWidget {
         ?wordSearchHubGroup(s.wordLanguage),
         ?letterWalkGroup(s.wordLanguage),
         ?wordCrosswordGroup(s.wordLanguage),
+        ?championshipWordGroup(s.wordLanguage),
       ],
       families: wordsFamilies,
     ),
     '/games/languages-hub': (s) => HubScreen(
       state: s,
       hubRoute: '/games/languages-hub',
+      additionalCards: championshipLanguageCards,
       pinnedTrail: HubTrailKind.languages.previewCard,
       icon: Icons.translate,
       gradient: const [_languagesAccent, Color(0xFFA855F7)],

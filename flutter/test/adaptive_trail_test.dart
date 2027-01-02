@@ -49,6 +49,16 @@ void main() {
       expect(pick.reason, contains('A1'));
     });
 
+    test('new equal games do not reorder the published opening', () async {
+      final games = {'A', 'B', for (var i = 0; i < 70; i++) 'new-$i'};
+      expect(controller.pickLocomotive(games), 'A');
+      expect(controller.pickLocomotive(games, preferred: 'B'), 'B');
+      expect(controller.pickLocomotive(games, preferred: 'disabled'), 'A');
+      expect(controller.pickLocomotive({}), isNull);
+      await controller.recordOutcome('B1', passed: true, self: true);
+      expect(controller.pickLocomotive(games, preferred: 'A'), 'B');
+    });
+
     test('skipping A1 returns B1 and defers all of game A', () async {
       await controller.load();
       await controller.recordSkipped('A1');

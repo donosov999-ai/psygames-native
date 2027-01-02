@@ -12,6 +12,18 @@ class BracketPuzzle {
   final List<int> numbers;
   final List<ArithmeticSign> signs;
 
+  static BracketPuzzle _practice(List<int> numbers, String operators) =>
+      BracketPuzzle(numbers, [
+        for (final symbol in operators.split(''))
+          switch (symbol) {
+            '+' => ArithmeticSign.add,
+            '-' => ArithmeticSign.subtract,
+            '*' => ArithmeticSign.multiply,
+            '/' => ArithmeticSign.divide,
+            _ => throw ArgumentError.value(symbol),
+          },
+      ]);
+
   static final boards = List.unmodifiable([
     BracketPuzzle(
       [4, 6, 3, 2],
@@ -36,6 +48,18 @@ class BracketPuzzle {
         ArithmeticSign.add,
       ],
     ),
+    _practice([8, 3, 2, 4], '-*+'),
+    _practice([7, 2, 3, 6], '+*-'),
+    _practice([9, 4, 2, 3], '-/+'),
+    _practice([8, 2, 5, 3], '/-*'),
+    _practice([9, 3, 3, 2, 5], '/-+*'),
+    _practice([4, 7, 2, 5, 3], '*+/-'),
+    _practice([6, 2, 8, 3, 4], '-*/+'),
+    _practice([5, 8, 4, 2, 6], '+/-*'),
+    _practice([9, 6, 3, 4, 2, 7], '-/+*-'),
+    _practice([6, 5, 2, 4, 3, 8], '*/-+*'),
+    _practice([8, 2, 7, 4, 5, 3], '/+*-/'),
+    _practice([3, 8, 2, 5, 4, 7], '+*/-+'),
   ]);
 
   late final List<BracketGroup> initialGroups = List.unmodifiable([

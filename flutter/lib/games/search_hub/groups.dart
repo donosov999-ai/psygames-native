@@ -27,6 +27,9 @@ final searchModeGroups = [
     'visualSearch',
     [
       '/games/visual-search',
+      '/games/visual-search?mode=hidden-scenes',
+      '/games/visual-search?mode=pose-match',
+      '/games/visual-search?mode=prime-addresses',
       rectangleCountRoute,
       openPairsRoute,
       pointingCrowdRoute,
@@ -34,6 +37,18 @@ final searchModeGroups = [
     ],
     nativeHomes: true,
     extras: const [
+      HubCard(route: '/games/visual-search?mode=hidden-scenes', icon: 'locate', nameKey: 'champScenesTitle',
+        descKey: 'champScenesRule', type: null, levelKey: 'hidden_scenes'),
+      HubCard(route: '/games/visual-search?mode=pose-match', icon: 'body', nameKey: 'champPoseTitle',
+        descKey: 'champPoseRule', type: null, levelKey: 'pose_match'),
+      HubCard(
+        route: '/games/visual-search?mode=prime-addresses',
+        icon: 'home',
+        nameKey: 'champPrimeAddressesTitle',
+        descKey: 'champPrimeAddressesRule',
+        type: null,
+        levelKey: 'prime_addresses',
+      ),
       HubCard(
         route: pointingCrowdRoute,
         icon: 'navigate',

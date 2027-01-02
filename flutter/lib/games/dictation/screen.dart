@@ -6,11 +6,13 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../language_championship/dictation_series.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_mode_page.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -793,6 +795,7 @@ class _DictationScreenState extends State<DictationScreen> {
     return SizedBox(
       height: h,
       child: ListView(
+        key: const Key('dictation-setup-scroll'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           if (shellOwnsStart)
@@ -831,6 +834,27 @@ class _DictationScreenState extends State<DictationScreen> {
               if (!_preparing) _pickLang(code);
             },
           ),
+          if (_trail == null && !GamePreset.autostart && !GamePreset.isTransit)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                for (final kind in DictationSeriesKind.values)
+                  OutlinedButton(
+                    key: ValueKey('dictation-series-${kind.name}'),
+                    onPressed: () => openGameMode(
+                      context,
+                      route: kind.route,
+                      builder: (_) => DictationSeriesScreen(
+                        state: widget.state,
+                        kind: kind,
+                        voice: widget.voice,
+                      ),
+                    ),
+                    child: Text(kind.title),
+                  ),
+              ],
+            ),
           const SizedBox(height: 12),
           Text(
             '${L.t('level')} ${_ladder.level}',

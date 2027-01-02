@@ -27,6 +27,8 @@ export interface NativeOnlyGame {
 }
 
 export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
+    { route: '/games/picture-order', nameKey: 'spanPictureOrder', descKey: 'spanPictureOrderDesc' },
+    { route: '/games/card-order', nameKey: 'spanCardOrder', descKey: 'spanCardOrderDesc' },
   { route: '/games/animal-queue', nameKey: 'animalQueue', descKey: 'animalQueueDesc' },
   { route: '/games/kids-sort', nameKey: 'kidsSort', descKey: 'kidsSortDesc' },
   // MindLab у координатора (задача f5034811): четыре игры из пилота Codex — по развилкам
@@ -68,6 +70,7 @@ export const NATIVE_ONLY_GAMES: readonly NativeOnlyGame[] = [
   { route: '/games/block-puzzles', nameKey: 'blockPuzzles', descKey: 'blockPuzzlesDesc' },
   { route: '/games/falling-blocks', nameKey: 'fallFamily', descKey: 'fallRule_numbers' },
   { route: '/games/number-chains', nameKey: 'numberChains', descKey: 'numberChainsRule' },
+  { route: '/games/calendar-weekday', nameKey: 'champCalendarTitle', descKey: 'champCalendarRule' },
   { route: '/games/number-slide', nameKey: 'numberSlide', descKey: 'numberSlideRule' },
   { route: '/games/cake-place', nameKey: 'cakePlace', descKey: 'cakePlaceDesc' },
   { route: '/games/counting-circles', nameKey: 'diogenCircles', descKey: 'diogenCirclesRule' },

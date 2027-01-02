@@ -153,8 +153,15 @@ void main() {
         await t.pumpAndSettle();
         final options = await trailSettingsGames(t);
         if (defaults) {
-          // Одиннадцать карточек раздела, у «Позиций» — три режима, каждый своей строкой.
-          expect(options, hasLength(13));
+          // Старые 13 входов и две самостоятельных игры семьи «Повтори ряд».
+          expect(options, hasLength(15));
+          expect(
+            options.map((row) => row.key),
+            containsAll([
+              const ValueKey('trail-settings-game-/games/picture-order'),
+              const ValueKey('trail-settings-game-/games/card-order'),
+            ]),
+          );
           expect(options.every((row) => row.value == true), isTrue);
           expect(
             t

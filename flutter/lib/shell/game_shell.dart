@@ -109,6 +109,7 @@ class GameShell extends StatelessWidget {
     this.auroraTransparentField = false,
     this.fieldBackground,
     this.attentionPlayfield = false,
+    this.attentionPlayfieldMaxSize,
     this.auroraJewelPause = true,
     this.practice,
   });
@@ -124,6 +125,8 @@ class GameShell extends StatelessWidget {
   /// A game may supply continuous artwork under the existing shared chrome.
   final Decoration? fieldBackground;
   final bool attentionPlayfield;
+  /// Opt-in maximum size for a compact, centered attention card.
+  final Size? attentionPlayfieldMaxSize;
   final bool suppressAnswerCue;
   final bool allowPause;
 
@@ -298,7 +301,7 @@ class GameShell extends StatelessWidget {
       if (!_stableAttention) {
         return board;
       }
-      return AttentionPlayfield(child: board);
+      return AttentionPlayfield(maxSize: attentionPlayfieldMaxSize, child: board);
     });
     final plates = suiteSwitch;
     final ladder = setupLadder;
@@ -1793,7 +1796,7 @@ class _Header extends StatelessWidget {
             if (onFeedback != null)
               GameHeaderBug(onPressed: onFeedback!),
             if (onBack != null)
-              IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: L.t('back')),
+              IconButton(key: const Key('game-back'), onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: L.t('back')),
           ],
         ),
       ));

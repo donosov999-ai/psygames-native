@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../games/sorting_workshop/registry.dart' show workshopByRoute;
 import '../games/cats/one_map.dart';
 import '../games/diogen/modal_catalog.dart';
 import '../games/puzzles/ladder.dart' show PuzzleModes;
@@ -317,6 +318,7 @@ const Map<String, IconData> hubIcons = {
   'arrow-forward': Icons.arrow_forward,
   'basket': Icons.shopping_basket_outlined,
   'calendar': Icons.today_outlined,
+  'filter': Icons.filter_alt_outlined,
   'bed-outline': Icons.bed_outlined,
   'boat': Icons.directions_boat_outlined,
   'body': Icons.accessibility_new,
@@ -1203,7 +1205,7 @@ class _HubScreenState extends State<HubScreen> {
           .firstOrNull;
       return profile.includes(widget.hubRoute, hub?.id);
     }
-    final original = switch (card.route) {
+    final original = workshopByRoute[card.route]?.parent ?? switch (card.route) {
       '/games/sudoku-classic' => '/games/sudoku',
       '/games/pentomino?mode=blokus' ||
       '/games/pentomino?mode=kissing-polyominoes' ||
@@ -1220,6 +1222,9 @@ class _HubScreenState extends State<HubScreen> {
       '/games/goods-sort-daily' || '/games/goods-sort-workshop' =>
         '/games/goods-sort',
       '/games/card-solitaire?mode=freecell' => '/games/card-solitaire',
+      '/games/animal-queue?mode=before' ||
+      '/games/animal-queue?mode=trait-chain' => '/games/animal-queue',
+      '/games/ball-sort?mode=flip' => '/games/ball-sort',
       '/games/falling-blocks?mode=sand' ||
       '/games/falling-blocks?mode=fruit' => '/games/falling-blocks',
       '/games/number-slide?mode=easy' ||
@@ -1432,6 +1437,7 @@ class _HubScreenState extends State<HubScreen> {
             examples: {
               for (final mode in options)
                 mode.route: ?(_modeExamples[mode.route] ??
+                    widget.nativeModeSetupExamples[mode.route] ??
                     (previewAboveModes &&
                             (family?.previewRoutes?.contains(mode.route) ?? true)
                         ? HubModeFieldExample(
@@ -1607,7 +1613,8 @@ class _HubScreenState extends State<HubScreen> {
   /// Обложки троп, забегов и головоломок нарисованы одной картинкой на обе темы.
   Widget _cover(HubCard card, Widget image, {String? asset}) =>
       card.coverAsset == null &&
-          !(asset?.startsWith(PuzzleCoverArt.directory) ?? false)
+          !(asset?.startsWith(PuzzleCoverArt.directory) ?? false) &&
+          !(asset?.startsWith(HubArt.championshipDirectory) ?? false)
       ? image
       : HubArt.atNight(context, image);
 

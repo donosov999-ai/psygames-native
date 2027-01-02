@@ -152,7 +152,11 @@ class _PatternScreenState extends State<PatternScreen>
     _hintStage = 0;
     _right = null;
     _pendingAnswer = null;
-    final s = makeSequence(_ladder.level, _rng);
+    final practice =
+        authoredTaskId == null && showPersonalGameHome(true) && !GamePreset.isWarmup
+        ? practiceSequence(_ladder.level, _round)
+        : null;
+    final s = practice ?? makeSequence(_ladder.level, _rng);
     _seq = s;
     // Приманка у хвоста: «последний + последний шаг» стоит среди вариантов (задача 94f9c7c1).
     _options = makeOptions(s.answer, _rng, tail: tailLure(s.items));

@@ -60,9 +60,10 @@ const bool flankerAutostart = bool.fromEnvironment('AUTOSTART');
 const int flankerFeedbackMs = 600;
 
 class FlankerScreen extends StatefulWidget {
-  const FlankerScreen({super.key, required this.state, this.clock, this.rnd});
+  const FlankerScreen({super.key, required this.state, this.clock, this.rnd, this.extended = false});
 
   final SharedState state;
+  final bool extended;
 
   /// Часы для замеров и проб. Не заданы — настоящие.
   final int Function()? clock;
@@ -99,8 +100,9 @@ class _FlankerScreenState extends State<FlankerScreen>
     WidgetsBinding.instance.addObserver(this);
     _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _ladder = LevelLadder(
-      gameId: 'flanker',
+      gameId: widget.extended ? 'flanker_extended' : 'flanker',
       store: SharedLevelStore(widget.state),
+      maxLevel: widget.extended ? flankerExtraLevels : 999,
     );
     _boot();
   }
@@ -188,6 +190,7 @@ class _FlankerScreenState extends State<FlankerScreen>
     final trials = GamePreset.isPreset ? GamePreset.num('trials', 20) : null;
     _game = FlankerGame(
       level: level,
+      extended: widget.extended,
       nowMs: _now,
       rnd: widget.rnd,
       trialsOverride: trials,
@@ -221,7 +224,7 @@ class _FlankerScreenState extends State<FlankerScreen>
       for (final t in flankerDemoTrials())
         DemoTrial(
           text: '',
-          art: FlankerRow(trial: t, gapPx: g.params.gapPx, centerColor: color),
+          art: FlankerRow(trial: t, gapPx: g.params.gapPx, targetSize: g.params.targetSize, centerColor: color),
           // ⚠️ Ключи — ЛИТЕРАЛАМИ в каждой ветке. Сборщик словаря
           // (`tools/embed-l10n.mjs`) видит только `L.t('имя')`, и запись
           // `L.t(условие ? 'a' : 'b')` он молча пропустил бы: замер показал
@@ -357,7 +360,7 @@ class _FlankerScreenState extends State<FlankerScreen>
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
-      title: L.t('flanker'),
+      title: widget.extended ? L.t('flankerExtended') : L.t('flanker'),
       hud: [
         HudItem(
           label: L.t('level'),
@@ -402,6 +405,7 @@ class _FlankerScreenState extends State<FlankerScreen>
               preview: true,
               trial: flankerDemoTrials().firstWhere((t) => t.kind == FlankerKind.incongruent),
               gapPx: g.params.gapPx,
+              targetSize: g.params.targetSize,
               centerColor: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -574,6 +578,7 @@ class _Field extends StatelessWidget {
                     ? FlankerRow(
                         trial: t,
                         gapPx: game.params.gapPx,
+                        targetSize: game.params.targetSize,
                         centerColor: fb,
                       )
                     // До показа — точка фиксации: человек знает, куда смотреть.
@@ -627,12 +632,14 @@ class FlankerRow extends StatelessWidget {
     required this.trial,
     required this.gapPx,
     required this.centerColor,
+    this.targetSize = 56,
     this.preview = false,
   });
 
   final FlankerTrial trial;
   final double gapPx;
   final Color centerColor;
+  final double targetSize;
   final bool preview;
 
   Widget _arrow(FlankerDirection d, double size, Color color) => Icon(
@@ -653,11 +660,11 @@ class FlankerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = trial.flankers;
     Widget flank(int i) => f == null ? _dash() : _arrow(f[i], 36, _flankGrey);
-    // Shrink the full stimulus together, only when its native width doesn't fit.
-    // Never change just the target's size or the target-to-flank spacing.
+    // The entire row scales together when necessary. Target size is a level
+    // parameter; the gaps between adjacent symbols remain equal.
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Row(
+      child: SizedBox(height: 56, child: Row(
         key: Key(preview ? 'setup-flanker-row' : 'flanker-row'),
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -667,17 +674,17 @@ class FlankerRow extends StatelessWidget {
           SizedBox(width: gapPx),
           flank(1),
           SizedBox(width: gapPx),
-          // Цель крупнее флангов: 56 против 36, как в веб-версии.
+          // Цель крупнее флангов и постепенно уменьшается на новых уровнях.
           Container(
             key: Key(preview ? 'setup-flanker-stimulus' : 'flanker-stimulus'),
-            child: _arrow(trial.center, 56, centerColor),
+            child: _arrow(trial.center, targetSize, centerColor),
           ),
           SizedBox(width: gapPx),
           flank(2),
           SizedBox(width: gapPx),
           flank(3),
         ],
-      ),
+      )),
     );
   }
 }

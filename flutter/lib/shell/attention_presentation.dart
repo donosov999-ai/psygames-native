@@ -55,9 +55,10 @@ class AttentionRoundBody extends StatelessWidget {
 /// only: it never shrinks the signal or intercepts a response (including
 /// Go/No-Go, where the whole field is the input).
 class AttentionPlayfield extends StatelessWidget {
-  const AttentionPlayfield({super.key, required this.child});
+  const AttentionPlayfield({super.key, required this.child, this.maxSize});
 
   final Widget child;
+  final Size? maxSize;
 
   static bool contains(BuildContext context) =>
       context.findAncestorWidgetOfExactType<AttentionPlayfield>() != null;
@@ -67,7 +68,7 @@ class AttentionPlayfield extends StatelessWidget {
     final roles =
         AuroraFrame.of(context)?.extension<GameColors>() ??
         GameColors.of(context);
-    return Stack(
+    final surface = Stack(
       fit: StackFit.expand,
       children: [
         Positioned.fill(
@@ -88,6 +89,22 @@ class AttentionPlayfield extends StatelessWidget {
         ),
         Align(alignment: Alignment.center, child: child),
       ],
+    );
+    final size = maxSize;
+    if (size == null) return surface;
+    // Only the passive card shrinks; the answer dock and shell keep their sizes.
+    return LayoutBuilder(
+      builder: (context, bounds) => Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: size.width + 24,
+            maxHeight: (bounds.maxHeight * .88)
+                .clamp(0.0, size.height + 12)
+                .toDouble(),
+          ),
+          child: surface,
+        ),
+      ),
     );
   }
 }

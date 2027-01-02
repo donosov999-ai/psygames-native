@@ -92,5 +92,17 @@ class EqualExpressionStrips {
   static const boards = [
     EqualExpressionStrips(3, '145872203'),
     EqualExpressionStrips(5, '1459284268735336007613691'),
+    EqualExpressionStrips(3, '223411530'),
+    EqualExpressionStrips(3, '135313016'),
+    EqualExpressionStrips(3, '097433146'),
+    EqualExpressionStrips(3, '830127602'),
+    EqualExpressionStrips(3, '643465198'),
+    EqualExpressionStrips(3, '535208199'),
+    EqualExpressionStrips(5, '7334832150158046505441915'),
+    EqualExpressionStrips(5, '7528640117317314156025501'),
+    EqualExpressionStrips(5, '6108233368969231266031521'),
+    EqualExpressionStrips(5, '7118762164732104510704982'),
+    EqualExpressionStrips(5, '8485049276029749911486114'),
+    EqualExpressionStrips(5, '9624731514137931989194003'),
   ];
 }

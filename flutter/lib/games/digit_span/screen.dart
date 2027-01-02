@@ -120,6 +120,13 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   /// Выбор на экране настроек: способ подачи; в шаге зарядки — ещё темп, направление и длина.
   Delivery _delivery = Delivery.all;
+  int _deliveryChange = 0;
+  bool _choosingDelivery = false;
+  bool get _bankAllowed => !GamePreset.isWarmup && !GamePreset.isTransit;
+  bool get _bankSelected => _delivery == Delivery.chunked;
+
+  String _visibleRow(DigitSpanSession session) =>
+      _playDelivery == Delivery.chunked ? dsChunked(session.sequence) : session.sequence.join(' ');
   Pace _pace = Pace.normal;
   Direction _presetDir = Direction.forward;
   int _presetLen = 4;
@@ -193,6 +200,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       param: GamePreset.str('delivery', ''),
       stored: widget.state.get(dsDeliveryKey(widget.state.activeProfile)),
     );
+    if (_bankSelected && !_bankAllowed) _delivery = Delivery.all;
     _pace = Pace.values.asNameMap()[GamePreset.str('pace', 'normal')] ?? Pace.normal;
     _presetDir = Direction.values.asNameMap()[GamePreset.str('mode', 'forward')] ?? Direction.forward;
     _presetLen = GamePreset.num('startLen', 4);
@@ -200,7 +208,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     _ds = ds;
     _block = await voice.blockedReason(L.locale);
     _storedBest = int.tryParse(widget.state.get(dsPersonalBestKey) ?? '');
-    await _useLadder();
+    _ladder = await _loadLadder(_delivery);
     if (!mounted) return;
     setState(() {
       _loaded = true;
@@ -211,18 +219,31 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
   }
 
   /// Лестница по ЭФФЕКТИВНОЙ подаче: голос без голоса играет экраном и двигает экранную.
-  Future<void> _useLadder() async {
-    final id = ladderIdFor(_delivery, _block);
+  Future<LevelLadder> _loadLadder(Delivery delivery) async {
+    final id = ladderIdFor(delivery, _block);
     final ladder = _ladders.putIfAbsent(
-        id, () => LevelLadder(gameId: id, sessionType: 'digit_span', store: SharedLevelStore(widget.state)));
+      id, () => LevelLadder(
+        gameId: id,
+        sessionType: 'digit_span',
+        maxLevel: id == dsChunkedLadderId ? dsChunkedRows.length : 999,
+        store: SharedLevelStore(widget.state),
+      ),
+    );
     if (!identical(ladder, _ladder)) await ladder.load();
-    _ladder = ladder;
+    return ladder;
   }
 
-  Future<void> _chooseDelivery(Delivery d) async {
-    _delivery = d;
-    await _useLadder();
-    if (mounted) setState(_reset);
+  Future<void> _chooseDelivery(Delivery delivery) async {
+    final change = ++_deliveryChange;
+    setState(() => _choosingDelivery = true);
+    final ladder = await _loadLadder(delivery);
+    if (!mounted || change != _deliveryChange) return;
+    setState(() {
+      _choosingDelivery = false;
+      _delivery = delivery;
+      _ladder = ladder;
+      _reset();
+    });
   }
 
   void _reset() {
@@ -250,11 +271,13 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
   }
 
   Future<void> _start() async {
-    if (_phase != DsPhase.ready || !_loaded) return;
+    if (_phase != DsPhase.ready || !_loaded || _choosingDelivery) return;
+    final change = _deliveryChange;
     // Голос мог пропасть с экрана настроек (выключили звук) — причина пересчитывается на старте.
     _block = await _voice!.blockedReason(L.locale);
-    await _useLadder();
-    if (!mounted || _phase != DsPhase.ready) return;
+    final ladder = await _loadLadder(_delivery);
+    if (!mounted || _phase != DsPhase.ready || change != _deliveryChange) return;
+    _ladder = ladder;
     if (showPersonalGameHome(true)) {
       unawaited(widget.state.set(dsDeliveryKey(widget.state.activeProfile), _delivery.name));
     }
@@ -264,13 +287,16 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final timing = showTiming(isPreset: isPreset, level: effLevel, pace: _pace);
     _showMs = timing.showMs;
     _gapMs = timing.gapMs;
-    _holdMs = isPreset ? 0 : p.holdMs;   // шаг зарядки идёт мимо лестницы
+    _holdMs = _bankSelected ? 700 : (isPreset ? 0 : p.holdMs);   // шаг зарядки идёт мимо лестницы
     // Ось 9: выше порога направление разыгрывается и объявляется только на вводе.
-    _surprise = !isPreset && p.surpriseDir;
+    _surprise = !_bankSelected && !isPreset && p.surpriseDir;
     final seed = _seed;
-    final dir = _surprise
-        ? drawDirection(seed == null ? _rng : Random(seed).nextDouble)
-        : (isPreset ? _presetDir : (p.reverse ? Direction.backward : Direction.forward));
+    final dir = switch ((_bankSelected, _surprise, isPreset)) {
+      (true, _, _) => Direction.forward,
+      (_, true, _) => drawDirection(seed == null ? _rng : Random(seed).nextDouble),
+      (_, _, true) => _presetDir,
+      _ => p.reverse ? Direction.backward : Direction.forward,
+    };
     _playDelivery = effectiveDelivery(_delivery, _block);
     // Пробный заход решается ДО первого стимула (в шаге зарядки его не бывает) и в рекорд не идёт.
     final practice = _practice.decide(allowed: !isPreset && !GamePreset.isTransit);
@@ -281,7 +307,14 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final startLen = isPreset
         ? capPresetByLevel(want: _presetLen, atLevel: p.startLen, atTop: p.startLen >= 9)
         : p.startLen;
-    _s = DigitSpanSession(level: effLevel, isPreset: isPreset, direction: dir, startLen: startLen);
+    final fixedRow = _bankSelected ? dsChunkedRow(effLevel) : null;
+    _s = DigitSpanSession(
+      level: effLevel,
+      isPreset: isPreset,
+      direction: dir,
+      startLen: fixedRow?.length ?? startLen,
+      fixedRow: fixedRow,
+    );
     _startedAt = gameNow();
     LessonUsed.reset();
     if (!_restoreTrail()) _showRow();
@@ -414,14 +447,16 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       _phase = DsPhase.showing;
       _feedback = null;
       _holding = false;
-      _showIdx = switch (_playDelivery) { Delivery.screen => 0, Delivery.all => -3, Delivery.voice => -2 };
+      _showIdx = switch (_playDelivery) { Delivery.screen => 0, Delivery.all || Delivery.chunked => -3, Delivery.voice => -2 };
     });
     switch (_playDelivery) {
       case Delivery.voice:
         unawaited(_speakRow(run));
       case Delivery.all:
+      case Delivery.chunked:
         // Весь ряд держится столько же, сколько шёл бы показ по одной цифре.
-        _after(allAtOnceMs(s.seqLen, _gapMs), () {
+        final gapMs = _playDelivery == Delivery.chunked ? 650 : _gapMs;
+        _after(allAtOnceMs(s.seqLen, gapMs), () {
           setState(() => _showIdx = -2);
           _after(dsAfterShowMs, () => _openInput(run));
         });
@@ -485,6 +520,8 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       _submitting = true;
       final run = _runId;
       _after(dsSubmitDelayMs, () => _submit(run));
+    } else if (s.fixedRow != null) {
+      _answerFeedback.acceptedInput();
     }
     _saveTrail();
   }
@@ -541,13 +578,14 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       'direction': s.direction.name,
       'delivery': _playDelivery.name,
     };
+    final mode = s.fixedRow != null ? 'chunked' : labels.mode;
     var counted = false;
     if (s.passed) {
       counted = await ladder.win(
-          score: s.score, timeSeconds: seconds, errors: s.errors, mode: labels.mode, difficulty: labels.difficulty, details: details);
+          score: s.score, timeSeconds: seconds, errors: s.errors, mode: mode, difficulty: labels.difficulty, details: details);
     } else {
       await ladder.fail(
-          score: s.score, timeSeconds: seconds, errors: s.errors, mode: labels.mode, difficulty: labels.difficulty, details: details);
+          score: s.score, timeSeconds: seconds, errors: s.errors, mode: mode, difficulty: labels.difficulty, details: details);
     }
     // Рекорд пишется локально тем же ключом, что у веба; отправка в общую таблицу — общий слой.
     if (_counts && identical(_s, s)) {
@@ -600,19 +638,19 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     void start() => unawaited(_start());
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа.
-      levelRule: LevelRuleSpot(gameId: 'digit_span', level: ladder.level, state: widget.state, calm: calm),
+      levelRule: _bankSelected ? null : LevelRuleSpot(gameId: 'digit_span', level: ladder.level, state: widget.state, calm: calm),
       title: L.t('digitSpan'),
       allowPause: !home,
-      startAction: home ? GameStartAction(key: const Key('ds-start'), onTap: start) : null,
-      onLesson: () => openDemoLesson(context, title: L.t('digitSpan'), trials: digitSpanLessonTrials()),
+      startAction: home ? GameStartAction(key: const Key('ds-start'), onTap: _choosingDelivery ? null : start) : null,
+      onLesson: () => openDemoLesson(context, title: L.t('digitSpan'), trials: _bankSelected ? _chunkedLesson() : digitSpanLessonTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${ladder.level}', icon: Icons.flag_outlined),
         _phase == DsPhase.showing
             ? HudItem(label: L.t('memorize'), value: '${s?.seqLen ?? 0}', icon: Icons.visibility_outlined)
-            : HudItem(label: L.t('lengthLabel'), value: '${s?.seqLen ?? p.startLen}', icon: Icons.pin_outlined),
+            : HudItem(label: L.t('lengthLabel'), value: '${s?.seqLen ?? (_bankSelected ? dsChunkedRows[ladder.level - 1].length : p.startLen)}', icon: Icons.pin_outlined),
         HudItem(label: L.t('round'), value: s == null ? '—' : '${s.round}', icon: Icons.repeat),
         HudItem(label: L.t('hud_span'), value: '${s?.maxSpan ?? 0}', icon: Icons.trending_up),
-        HudItem(label: L.t('personalBest'), value: record == null ? '—' : '$record', icon: Icons.emoji_events_outlined),
+        if (!_bankSelected) HudItem(label: L.t('personalBest'), value: record == null ? '—' : '$record', icon: Icons.emoji_events_outlined),
       ],
       field: (context, h) => switch (_phase) {
         DsPhase.ready => _Ready(
@@ -631,6 +669,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
             delivery: _delivery,
             block: _block,
             preset: GamePreset.isPreset,
+            bankAllowed: _bankAllowed,
             pace: _pace,
             presetDir: _presetDir,
             presetLen: _presetLen,
@@ -645,7 +684,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
             height: h,
             holding: _holding,
             voice: _playDelivery == Delivery.voice,
-            text: _showIdx == -3 ? s!.sequence.join(' ') : (_showIdx >= 0 ? '${s!.sequence[_showIdx]}' : ' '),
+            text: _showIdx == -3 ? _visibleRow(s!) : (_showIdx >= 0 ? '${s!.sequence[_showIdx]}' : ' '),
             listening: _ds.t('listening'),
           ),
         DsPhase.done || DsPhase.revealed => _result(s!, h),
@@ -683,7 +722,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   Widget _setupPreview(int level, LevelParams params) {
     final delivery = effectiveDelivery(_delivery, _block);
-    final sample = generateSeq(
+    final sample = _bankSelected ? dsChunkedExample : generateSeq(
       delivery == Delivery.all ? params.startLen : 1,
       Random(level * 131).nextDouble,
     );
@@ -692,7 +731,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       height: 146,
       holding: false,
       voice: delivery == Delivery.voice,
-      text: sample.join(' '),
+      text: _bankSelected ? dsChunked(sample) : sample.join(' '),
       listening: _ds.t('listening'),
       preview: true,
     );
@@ -728,6 +767,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
           ),
         ),
         ]),
+        nextLabel: s.fixedRow != null && s.passed && s.level == dsChunkedRows.length ? L.t('retry') : null,
         next: () {
           setState(_reset);
           unawaited(_start());
@@ -748,6 +788,7 @@ class _Ready extends StatelessWidget {
     required this.delivery,
     required this.block,
     required this.preset,
+    required this.bankAllowed,
     required this.pace,
     required this.presetDir,
     required this.presetLen,
@@ -767,6 +808,7 @@ class _Ready extends StatelessWidget {
   final Delivery delivery;
   final VoiceBlock? block;
   final bool preset;
+  final bool bankAllowed;
   final Pace pace;
   final Direction presetDir;
   final int presetLen;
@@ -783,7 +825,7 @@ class _Ready extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final voiceOff = block != null;
     // Что за ряд ждёт в личной игре: направление задаёт уровень, выше потолка — объявят после показа.
-    final what = params.surpriseDir
+    final what = delivery == Delivery.chunked ? L.t('dsChunkedRule') : params.surpriseDir
         ? L.t('lr_digit_span_surprise_dir_rule')
         : (params.reverse ? L.t('typeReversed') : L.t('typeAsShown'));
     Widget label(String s) => Padding(
@@ -812,13 +854,23 @@ class _Ready extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final d in Delivery.values)
+                      for (final d in Delivery.values.where((d) => bankAllowed || d != Delivery.chunked))
                         ChoiceChip(
                           key: Key('ds-delivery-${d.name}'),
+                          avatar: d == Delivery.chunked
+                              ? ClipOval(
+                                  child: Image.asset(
+                                    'assets/championship_art/practice-chunked.webp',
+                                    width: 24,
+                                    height: 24,
+                                  ),
+                                )
+                              : null,
                           label: Text(switch (d) {
                             Delivery.screen => ds.t('deliveryScreen'),
                             Delivery.voice => ds.t('deliveryVoice'),
                             Delivery.all => ds.t('deliveryAll'),
+                            Delivery.chunked => L.t('dsChunkedDelivery'),
                           }),
                           selected: delivery == d && !(d == Delivery.voice && voiceOff),
                           onSelected: d == Delivery.voice && voiceOff ? null : (_) => onDelivery(d),
@@ -988,7 +1040,7 @@ class _Answer extends StatelessWidget {
       (_, null) => (text: '${s.entered.length}/${s.seqLen} — ${L.t('hint_autocheck')}', color: scheme.onSurfaceVariant),
       // «+1 уровень» (на деле — +1 цифра) говорим только когда длина взяла шаг; первый из двух верных
       // рядов подряд — просто «Верно»: длина та же, нужен ещё один.
-      (_, true) => (text: s.streak == 0 ? L.t('msg_correct_level_up') : L.t('hud_correct'), color: roles.correct),
+      (_, true) => (text: s.fixedRow == null && s.streak == 0 ? L.t('msg_correct_level_up') : L.t('hud_correct'), color: roles.correct),
       (_, false) => (text: '${L.t('label_was')}: ${s.expected.join()}', color: roles.wrong),
     };
     return SingleChildScrollView(
@@ -1166,3 +1218,12 @@ List<DemoTrial> digitSpanLessonTrials({double Function()? rng}) {
     ),
   ];
 }
+
+List<DemoTrial> _chunkedLesson() => [
+  DemoTrial(
+    text: '',
+    art: DsRowView(dsChunked(dsChunkedExample)),
+    answer: dsChunkedExample.join(),
+    rule: L.t('dsChunkedRule'),
+  ),
+];

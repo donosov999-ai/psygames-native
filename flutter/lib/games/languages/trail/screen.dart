@@ -16,6 +16,7 @@ import '../../anagrams/board.dart';
 import '../../anagrams/hub_group.dart';
 import '../../vocab_srs/model.dart';
 import '../../vocab_srs/shared_deck_store.dart';
+import '../../words_hub/championship/screen.dart' show championshipWordGroup;
 import '../bilingual.dart';
 import '../lang_names.dart';
 import '../learning_profile.dart';
@@ -524,8 +525,15 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       composition: AuthoredTrailComposition(
         hubRoute: '/games/words-hub',
         trailRoute: '/games/words-trail',
+        // Let a newly selected language pair begin with an exercise that uses
+        // both languages. Saved steps and profile exclusions still win.
+        preferredFirst: _bilingual ? '/games/vocab-srs' : null,
         additionalCards: wordsHubCards(widget.state.wordLanguage, trailLanguage: base),
-        modeGroups: [anagrams, semantic],
+        modeGroups: [
+          anagrams,
+          semantic,
+          ?championshipWordGroup(widget.state.wordLanguage),
+        ],
         displayGroups: {
           for (final route in anagrams.routes)
             route: (id: '/games/anagrams', label: L.t('anagrams')),

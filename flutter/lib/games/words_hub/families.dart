@@ -16,6 +16,12 @@ const wordsFamilies = <HubFamily>[
       '/games/anagrams?mode=hexa',
       '/games/anagrams?course=native',
       '/games/anagrams?course=foreign',
+      '/games/anagrams?mode=shared-rack',
+      '/games/anagrams?mode=twin-guess',
+      '/games/anagrams?mode=clue-bank',
+      '/games/anagrams?mode=link-bank',
+      '/games/anagrams?mode=spare-tile',
+      '/games/anagrams?mode=repeat-edit',
     ]),
   ], labels: {'/games/anagrams': 'anagrams'}),
   HubFamily('wordCrosswordFamilyTitle', [
@@ -30,6 +36,10 @@ const wordsFamilies = <HubFamily>[
       '/games/word-crossword?mode=snakes',
       '/games/kropki-loop-crossword',
       '/games/word-labyrinth',
+      '/games/word-crossword?mode=loop',
+      '/games/word-crossword?mode=clue-build',
+      '/games/word-crossword?mode=letter-pairs',
+      '/games/word-labyrinth?mode=directed-pairs',
     ]),
   ]),
   HubFamily('wordSearchFamilyTitle', [
@@ -39,6 +49,10 @@ const wordsFamilies = <HubFamily>[
       '/games/letter-walk?mode=boggle',
       '/games/letter-walk?mode=cocktail',
       '/games/letter-walk?mode=tangled',
+      '/games/word-search?mode=find-and-read',
+      '/games/letter-walk?mode=theme-paths',
+      '/games/letter-walk?mode=nested-paths',
+      '/games/letter-walk?mode=knight-paths',
     ]),
   ]),
   HubFamily('familyLetters', [
@@ -48,6 +62,7 @@ const wordsFamilies = <HubFamily>[
       '/games/letter-weights',
       '/games/alphabet-link',
       '/games/vowel-letter-pairs',
+      '/games/word-connections?mode=overlap',
     ]),
   ]),
   HubFamily('familyVocabulary', [
@@ -59,6 +74,8 @@ const wordsFamilies = <HubFamily>[
       '/games/semantic-sort?mode=odd-word',
       '/games/phonemic-fluency',
       '/games/story-recall',
+      '/games/semantic-sort?mode=category-overlap',
+      '/games/cloze?mode=trim-phrase',
     ]),
   ], labels: {'/games/semantic-sort': 'semanticSort'}),
 ];

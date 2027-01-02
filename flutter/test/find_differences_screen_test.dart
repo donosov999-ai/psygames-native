@@ -66,6 +66,72 @@ void main() {
     await tester.pump();
   }
 
+  test('six map pairs have exactly five visible differences with precise rims', () {
+    const size = SceneSize(288, 146);
+    final signatures = <String>{};
+    for (var level = 10; level <= 12; level++) {
+      expect(fdPracticeMapId(level, 1), isNull);
+      for (final round in [2, 3]) {
+        final pair = fdPracticeMap(fdPracticeMapId(level, round)!, size);
+        final differences = [
+          for (final (i, icon) in pair.left.indexed)
+            if (icon.sprite != pair.right.shapes[i].sprite) i,
+        ];
+        expect(differences, pair.right.diffIdx);
+        expect(differences, hasLength(levelParams(level).diffCount));
+        expect(signatures.add(pair.left.map((s) => s.sprite).join(',')), isTrue);
+        for (final (i, s) in pair.left.indexed) {
+          final other = pair.right.shapes[i];
+          expect((other.x, other.y, other.size), (s.x, s.y, s.size));
+          expect(hitPracticeMap(pair.left, s.x + s.size / 2 - .5, s.y), i);
+          expect(hitPracticeMap(pair.left, s.x + s.size / 2 + .5, s.y), isNull);
+        }
+      }
+    }
+    expect(signatures, hasLength(6));
+    expect(fdPracticeMapId(9, 2), isNull);
+    expect(fdPracticeMapId(13, 3), isNull);
+  });
+
+  testWidgets('map round accepts either panel at the rim and ignores repeats', (tester) async {
+    const seed = 'map-rim';
+    await open(tester, level: 10, screen: const Size(312, 680), seed: seed);
+    final size = sceneOnScreen(tester);
+    final p = levelParams(10);
+    final rng = createRng(seed);
+    final classic = generateScene(size.width, size.height, p.objectCount, p.spriteAlphabet, rng);
+    final altered = withDifference(classic, p.diffCount, p.spriteAlphabet, rng);
+    for (final i in altered.diffIdx) {
+      await tapShape(tester, altered.shapes[i]);
+    }
+    await tester.pump(const Duration(milliseconds: 800));
+    final left = find.byKey(const Key('сцена-лево'));
+    final right = find.byKey(const Key('сцена-право'));
+    final leftBox = tester.getRect(left);
+    final rightBox = tester.getRect(right);
+    final round = fdPracticeMap(fdPracticeMapId(10, 2)!, size);
+    final first = round.left[round.right.diffIdx.first];
+    final center = Offset(first.x, first.y);
+    await tester.tapAt(leftBox.topLeft + center + Offset(first.size / 2 + .5, 0));
+    await tester.pump();
+    expect(find.text('0/5'), findsOneWidget);
+    await tester.tapAt(leftBox.topLeft + center + Offset(first.size / 2 - .5, 0));
+    await tester.pump();
+    expect(find.text('1/5'), findsOneWidget);
+    await tester.tapAt(rightBox.topLeft + center);
+    await tester.pump();
+    expect(find.text('1/5'), findsOneWidget);
+    expect(tester.getRect(left), leftBox);
+    expect(tester.getRect(right), rightBox);
+    for (final i in round.right.diffIdx.skip(1)) {
+      await tapShape(tester, round.right.shapes[i]);
+    }
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('3/3'), findsOneWidget);
+    expect(await LevelLadder.current!.stars(), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('🔴 раунды закрываются нажатиями по отличиям, уровень взят', (tester) async {
     await open(tester, seed: 'раунды');
     final p = levelParams(1);

@@ -1,5 +1,7 @@
 import '../../shell/hub_family.dart';
 import '../../shell/hub_screen.dart' show HubModeSection;
+import '../sorting_pilot/boards.dart';
+import '../sorting_workshop/registry.dart';
 
 /// Карточки раздела: состав утвердил Денис 01.01.2027. Адреса, пройденное и тропа от него не
 /// зависят. Новая игра раздела ставится сюда же, иначе `test/hub_families_test.dart` краснеет.
@@ -13,7 +15,21 @@ const sortingFamilies = <HubFamily>[
     HubModeSection('familyTubes', [
       '/games/water-sort',
       '/games/ball-sort',
+      flipTubesRoute,
+      twoEndsRoute,
+      subsequenceRoute,
       '/games/nut-sort',
+    ]),
+    HubModeSection('workshopPlanning', [
+      kitBuildRoute,
+      parkingStacksRoute,
+      weightBinsRoute,
+      preferencesRoute,
+      firstFitRoute,
+      railTransferRoute,
+      crewScheduleRoute,
+      bouquetRoute,
+      dispatchRoute,
     ]),
     HubModeSection('familyFood', [
       '/games/cake-sort',
@@ -91,6 +107,17 @@ const sortingFamilies = <HubFamily>[
     HubModeSection('familyKids', [
       '/games/kids-sort',
       '/games/animal-queue',
+      beforeQueueRoute,
+      traitChainRoute,
+      neighborSwapRoute,
+      twoCriteriaRoute,
+      intersectionsRoute,
+      seatingRoute,
+      coinCycleRoute,
+      queueMergeRoute,
+      dominoChainRoute,
+      decisionSortRoute,
+      runScoreRoute,
     ]),
   ]),
 ];

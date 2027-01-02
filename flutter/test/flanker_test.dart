@@ -60,6 +60,14 @@ void main() {
     expect(FlankerLevel.of(1).gapPx - FlankerLevel.of(15).gapPx, 24);
   });
 
+  test('на новых уровнях цель постепенно приближается к размеру флангов', () {
+    expect([FlankerLevel.of(15).targetSize, for (var level = 1; level <= 3; level++) FlankerLevel.of(level, extended: true).targetSize],
+        [56, 52, 48, 44]);
+    expect(FlankerLevel.of(3, extended: true).pCong, flankerPCong);
+    expect(FlankerLevel.of(3, extended: true).pIncong, flankerPIncong);
+    expect(FlankerLevel.of(999).targetSize, 56);
+  });
+
   test('🔴 ряд стимулов влезает в телефон 360 px на каждом уровне', () {
     // То же требование, что стережёт веб-гейт: при разносе 34 px ряд 336 px
     // вылезал за экран, и это ровно та жалоба «экран разъезжается».

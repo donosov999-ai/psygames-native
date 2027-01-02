@@ -1,0 +1,93 @@
+{"version":1,"language":"en","modes":{
+  "sharedRack": [
+    {"type":"rack","clues":[{"clue":"Pet that purrs","answer":"CAT"},{"clue":"Tool with teeth for cutting wood","answer":"SAW"}],"tiles":["W","S","A","C","T","A"],"spare":0},
+    {"type":"rack","clues":[{"clue":"Meal cooked in a pot with broth","answer":"SOUP"},{"clue":"Cut with your teeth","answer":"BITE"}],"tiles":["E","I","P","O","S","U","B","T"],"spare":0},
+    {"type":"rack","clues":[{"clue":"Bird active at night","answer":"OWL"},{"clue":"Heats food in a kitchen","answer":"OVEN"},{"clue":"Plant with a coiled frond","answer":"FERN"}],"tiles":["N","E","N","V","L","O","W","O","E","F","R"],"spare":0}
+  ],
+  "findAndRead": [
+    {"type":"paths","columns":5,"letters":"MADAMLQZJIPOPXKYSNUISAGAS","words":[{"word":"MADAM"},{"word":"POP"},{"word":"SAGAS"}],"straight":true,"deletions":["MADAM","POP","SAGAS"]},
+    {"type":"paths","columns":5,"letters":"SOLOSJQXYZDIDMBXYJQZRADAR","words":[{"word":"SOLOS"},{"word":"DID"},{"word":"RADAR"}],"straight":true,"deletions":["SOLOS","DID","RADAR"]},
+    {"type":"paths","columns":5,"letters":"LEVELMYXJIPOPGEDIDZURADAR","words":[{"word":"LEVEL"},{"word":"POP"},{"word":"DID"},{"word":"RADAR"}],"straight":true,"deletions":["LEVEL","POP","DID","RADAR"]}
+  ],
+  "themePaths": [
+    {"type":"paths","columns":2,"letters":"CADTOGOX","words":[{"word":"CAT"},{"word":"DOG"},{"word":"OX"}],"cover":true,"spanWord":"CAT"},
+    {"type":"paths","columns":4,"letters":"GOLDIRONZINC","words":[{"word":"GOLD"},{"word":"IRON"},{"word":"ZINC"}],"cover":true,"spanWord":"IRON"},
+    {"type":"paths","columns":4,"letters":"DUCKLAKEREED","words":[{"word":"DUCK"},{"word":"LAKE"},{"word":"REED"}],"cover":true,"spanWord":"REED"}
+  ],
+  "crosswordLoop": [
+    {"type":"loop","clues":[{"clue":"Vehicle with four wheels","answer":"CAR"},{"clue":"Unhappy","answer":"SAD"},{"clue":"Sticky dark paving substance","answer":"TAR"}],"options":["TAR","SAD","CAR","BAR"],"readings":["CARD","RATS"]},
+    {"type":"loop","clues":[{"clue":"Broad expanse of salt water","answer":"SEA"},{"clue":"Was seated","answer":"SAT"},{"clue":"Mesh for catching fish","answer":"NET"}],"options":["SET","SEA","SAT","NET"],"readings":["SEAT","TENS"]},
+    {"type":"loop","clues":[{"clue":"Body part for hearing","answer":"EAR"},{"clue":"Male child","answer":"SON"},{"clue":"Faucet","answer":"TAP"}],"options":["SON","TAP","EAR","BAN"],"readings":["EARN","PATS"]}
+  ],
+  "crosswordClues": [
+    {"type":"crossword","starts":["Fruit that often","Large animal that"],"ends":["has a trunk","builds a nest","has a core"],"answers":["HEN","APPLE","ELEPHANT"],"solutions":[[2,1],[0,2]],"joinAt":[4,0]},
+    {"type":"crossword","starts":["Tool used to cut","Young cat that"],"ends":["may purr","swims in a river","paper or fabric"],"answers":["FISH","SCISSORS","KITTEN"],"solutions":[[2,1],[0,2]],"joinAt":[2,1]},
+    {"type":"crossword","starts":["Place where people borrow","Object that measures"],"ends":["the time of day","fits around a finger","books"],"answers":["RING","LIBRARY","CLOCK"],"solutions":[[2,1],[0,2]],"joinAt":[0,1]}
+  ],
+  "crosswordRebus": [
+    {"type":"rebus","across":{"clue":"Before all others","answer":"FIRST"},"down":{"clue":"A light puff of air","answer":"BURST"},"tiles":["F","I","R","S","T","B","U","TR","RS"],"acrossPair":2,"downPair":2},
+    {"type":"rebus","across":{"clue":"Baked staple made with flour","answer":"BREAD"},"down":{"clue":"The one not living","answer":"DEAD"},"tiles":["B","R","E","A","D","AD","EA"],"acrossPair":2,"downPair":1},
+    {"type":"rebus","across":{"clue":"Water that falls from clouds","answer":"RAIN"},"down":{"clue":"Travel on rails","answer":"TRAIN"},"tiles":["R","A","I","N","T","IA","AI"],"acrossPair":1,"downPair":2}
+  ],
+  "categoryOverlap": [
+    {"type":"category","titles":["Can fly","A mammal"],"options":["BAT","OWL","MOUSE","SALMON"],"groups":[[0,1],[0,2]]},
+    {"type":"category","titles":["A fruit","Usually yellow when ripe"],"options":["LIME","WHEAT","LEMON","GRAPE"],"groups":[[0,2,3],[1,2]]},
+    {"type":"category","titles":["A stone used for jewels","Usually red","Has four English letters"],"options":["RUBY","LEAF","GARNET","JADE"],"groups":[[0,2,3],[0,2],[0,1,3]]}
+  ],
+  "twinGuess": [
+    {"type":"twin","answers":["STONE","PLANE"],"vocabulary":["STONE","PLANE","LIGHT","NIGHT","CLOUD","MOUSE","RIGHT","SMILE","BRICK","SHARE","GREEN","MONEY","BREAD","GRAIN","SOUND","EARTH","ROUND","HEART","DREAM","GHOST","CRANE","SEATS","GRASS","TRACK"],"maxTries":6},
+    {"type":"twin","answers":["LIGHT","NIGHT"],"vocabulary":["STONE","PLANE","LIGHT","NIGHT","CLOUD","MOUSE","RIGHT","SMILE","BRICK","SHARE","GREEN","MONEY","BREAD","GRAIN","SOUND","EARTH","ROUND","HEART","DREAM","GHOST","CRANE","SEATS","GRASS","TRACK"],"maxTries":6},
+    {"type":"twin","answers":["CLOUD","MOUSE"],"vocabulary":["STONE","PLANE","LIGHT","NIGHT","CLOUD","MOUSE","RIGHT","SMILE","BRICK","SHARE","GREEN","MONEY","BREAD","GRAIN","SOUND","EARTH","ROUND","HEART","DREAM","GHOST","CRANE","SEATS","GRASS","TRACK"],"maxTries":6}
+  ],
+  "classicBank": [
+    {"type":"rack","clues":[{"clue":"A vehicle on rails","answer":"TRAM"}],"tiles":["M","R","T","A"],"spare":0},
+    {"type":"rack","clues":[{"clue":"A grain ground into grits","answer":"CORN"}],"tiles":["N","O","C","R"],"spare":0},
+    {"type":"rack","clues":[{"clue":"It tells the time","answer":"CLOCK"}],"tiles":["K","O","C","L","C"],"spare":0},
+    {"type":"rack","clues":[{"clue":"Can be played with a bow","answer":"CELLO"}],"tiles":["O","L","C","E","L"],"spare":0},
+    {"type":"rack","clues":[{"clue":"Spotted cat from the Americas","answer":"JAGUAR"}],"tiles":["R","U","A","J","G","A"],"spare":0},
+    {"type":"rack","clues":[{"clue":"Shines a portable light","answer":"TORCH"}],"tiles":["H","R","T","O","C"],"spare":0}
+  ],
+  "linksBank": [
+    {"type":"chain","start":"TAP","clues":[{"clue":"Touch gently with the palm","answer":"PAT"},{"clue":"Pet that purrs","answer":"CAT"}],"choices":["PAT","CAT","CUT","DOG"],"alternate":true},
+    {"type":"chain","start":"TAR","clues":[{"clue":"Small animal with a long tail","answer":"RAT"},{"clue":"A mammal that flies at night","answer":"BAT"}],"choices":["RAT","BAT","TAP","EAR"],"alternate":true},
+    {"type":"chain","start":"TEA","clues":[{"clue":"Take food in","answer":"EAT"},{"clue":"An animal in a house","answer":"CAT"}],"choices":["EAT","CAT","HIT","BIT"],"alternate":true},
+    {"type":"chain","start":"DUST","clues":[{"clue":"Decorative metal knob","answer":"STUD"},{"clue":"Short piece left from a pencil","answer":"STUB"}],"choices":["STUD","STUB","STOP","DUSK"],"alternate":true},
+    {"type":"chain","start":"PAN","clues":[{"clue":"A short sleep","answer":"NAP"},{"clue":"A faucet","answer":"TAP"}],"choices":["NAP","TAP","CAP","PAT"],"alternate":true},
+    {"type":"chain","start":"EAST","clues":[{"clue":"A place to sit","answer":"SEAT"},{"clue":"A surface joining two pieces of fabric","answer":"SEAM"}],"choices":["SEAT","STEM","SEAM","BEAT"],"alternate":true}
+  ],
+  "spareTile": [
+    {"type":"rack","clues":[{"clue":"Young frog","answer":"TADPOLE"}],"tiles":["X","L","P","A","T","D","O","E"],"spare":1},
+    {"type":"rack","clues":[{"clue":"Wheeled rail transport in a city","answer":"TRAM"}],"tiles":["P","A","T","R","M"],"spare":1},
+    {"type":"rack","clues":[{"clue":"A bird with a long curving neck","answer":"SWAN"}],"tiles":["E","A","S","W","N"],"spare":1}
+  ],
+  "overlapWords": [
+    {"type":"overlap","left":{"clue":"You can shine it in your eyes","answer":"SUNLIGHT"},"right":{"clue":"A tower giving guidance to ships","answer":"LIGHTHOUSE"},"prefix":"SUN","suffix":"HOUSE","choices":["LAMP","GLOW","LIGHT"]},
+    {"type":"overlap","left":{"clue":"Wear it on your forearm to tell the time","answer":"WRISTWATCH"},"right":{"clue":"A tall structure built for observing","answer":"WATCHTOWER"},"prefix":"WRIST","suffix":"TOWER","choices":["WATCH","RING","VIEW"]},
+    {"type":"overlap","left":{"clue":"Fruit with spiky leaves and rough skin","answer":"PINEAPPLE"},"right":{"clue":"Orchard plant that grows a crisp fruit","answer":"APPLETREE"},"prefix":"PINE","suffix":"TREE","choices":["PEACH","APPLE","PEAR"]}
+  ],
+  "repeatedEdit": [
+    {"type":"edit","examples":[["MAP","PAM"],["LIME","EMIL"]],"testWord":"COAL","choices":["LAOC","LACO","LCAO"],"edit":"reverse"},
+    {"type":"edit","examples":[["CART","TARC"],["ROLL","LOLR"]],"testWord":"MILK","choices":["KILM","KLIM","ILKM"],"edit":"swapEnds"},
+    {"type":"edit","examples":[["FOLD","FLD"],["WIND","WND"]],"testWord":"HAND","choices":["HAD","HND","AND"],"edit":"dropSecond"}
+  ],
+  "trimPhrase": [
+    {"type":"trim","tokens":["a","piece","blue","of","cake"],"restored":"a piece of cake"},
+    {"type":"trim","tokens":["break","softly","the","ice"],"restored":"break the ice"},
+    {"type":"trim","tokens":["once","near","in","a","blue","moon"],"restored":"once in a blue moon"}
+  ],
+  "nestedPaths": [
+    {"type":"paths","columns":4,"letters":"CATDYAKRSELKBOAT","words":[{"word":"CAT","area":[0,1,2,4,5,6,8,9,10]},{"word":"YAK","area":[0,1,2,4,5,6,8,9,10]},{"word":"BOAT"}]},
+    {"type":"paths","columns":4,"letters":"HENXANTYPIGZWOLF","words":[{"word":"HEN","area":[0,1,2,4,5,6,8,9,10]},{"word":"ANT","area":[0,1,2,4,5,6,8,9,10]},{"word":"PIG","area":[0,1,2,4,5,6,8,9,10]},{"word":"WOLF"}],"blanks":[1,13]},
+    {"type":"paths","columns":4,"letters":"ASHZOAKLELMYPINE","words":[{"word":"ASH","area":[0,1,2,4,5,6,8,9,10]},{"word":"OAK","area":[0,1,2,4,5,6,8,9,10]},{"word":"ELM","area":[0,1,2,4,5,6,8,9,10]},{"word":"PINE"}],"blanks":[2,4,14]}
+  ],
+  "directedPairs": [
+    {"type":"directed","clue":{"clue":"Piece of paper with a diagram of places","answer":"MAP"},"tiles":["P","M","A"],"edges":[["M","A"],["A","P"],["M","P"]]},
+    {"type":"directed","clue":{"clue":"A large musical instrument with keys","answer":"PIANO"},"tiles":["O","A","P","I","N"],"edges":[["P","I"],["I","A"],["A","N"],["N","O"],["N","I"],["P","A"]]},
+    {"type":"directed","clue":{"clue":"Visible mass of droplets in the sky","answer":"CLOUD"},"tiles":["D","O","C","L","U"],"edges":[["C","L"],["L","O"],["O","U"],["U","D"],["C","O"],["L","U"],["O","D"]]}
+  ],
+  "knightPaths": [
+    {"type":"paths","columns":4,"letters":"PRCDGRESQROSQRCT","words":[{"word":"PET"},{"word":"DOG"}],"knight":true},
+    {"type":"paths","columns":4,"letters":"OSRFZTNMROCASXAM","words":[{"word":"MOON"},{"word":"STAR"},{"word":"MARS"}],"knight":true},
+    {"type":"paths","columns":4,"letters":"SOEMTXTOWNELQADO","words":[{"word":"STONE"},{"word":"METAL"},{"word":"WOOD"}],"knight":true}
+  ]
+}}

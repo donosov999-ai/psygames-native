@@ -121,6 +121,8 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     // своими строками. «Трекер» пришёл из «Поиска», «Быстрый счёт» был третьим режимом «Корси».
     { route: '/games/quick-count', icon: 'flash', nameKey: 'quickCount', descKey: 'quickCountDesc' },
     { route: '/games/object-tracker', icon: 'locate', nameKey: 'objectTracker', descKey: 'objectTrackerDesc' },
+    { route: '/games/picture-order', icon: 'albums', nameKey: 'spanPictureOrder', descKey: 'spanPictureOrderDesc' },
+    { route: '/games/card-order', icon: 'copy', nameKey: 'spanCardOrder', descKey: 'spanCardOrderDesc' },
   ],
 
   '/games/mnemonics-hub': [
@@ -399,6 +401,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/number-triplets', icon: 'grid-outline', nameKey: 'numberTriplets', descKey: 'numberTripletsDesc' },
     { route: '/games/number-run', icon: 'trending-up', nameKey: 'numberRun', descKey: 'numberRunDesc' },
     { route: '/games/math-sprint', icon: 'flash', nameKey: 'mathSprint', descKey: 'mathSprintDesc' },
+    { route: '/games/calendar-weekday', icon: 'calendar', nameKey: 'champCalendarTitle', descKey: 'champCalendarRule' },
     // 04.09.2026: перенесён из «Объёма памяти» по решению Дениса (отчёт a0df2925)
     /**
      * «Паттерны» пришли 12.09.2026 из расформированной «Гибкости» (вариант Г,

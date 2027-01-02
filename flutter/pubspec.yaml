@@ -259,6 +259,8 @@ flutter:
     - assets/profile_picker/
     # Isolated Aurora catalogue artwork. Classic and the source icon registry stay intact.
     - assets/hub_art/index.json
+    - assets/championship_art/
+    - assets/championship_content/
     - assets/hub_art/light/
     - assets/hub_art/dark/
     - assets/hub_art/puzzle_covers/
@@ -291,6 +293,7 @@ flutter:
     - assets/rmet.json
     - assets/word-pairs.json
     - assets/mnemonics.json
+    - assets/mnemonics-practice.json
     - assets/rmet/
     - assets/words/
     - assets/rings/

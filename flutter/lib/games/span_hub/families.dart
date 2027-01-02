@@ -10,6 +10,8 @@ const spanFamilies = <HubFamily>[
       '/games/listening-span',
       '/games/memory-matrix',
       '/games/corsi',
+      '/games/picture-order',
+      '/games/card-order',
       '/games/spatial-span',
       '/games/mnemonics',
       '/games/quick-count',

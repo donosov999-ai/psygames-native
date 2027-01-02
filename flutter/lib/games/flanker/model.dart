@@ -34,10 +34,11 @@ const double flankerGapMin = 4;
 
 /// Ширина ряда стимулов: четыре фланга по 36, центр 56 и четыре зазора.
 /// Считается там же, где рисуется, — этим числом сторожится «ряд влезает в 360».
-double flankerRowWidthPx(double gapPx) => 4 * 36 + 56 + 4 * gapPx;
+double flankerRowWidthPx(double gapPx, {double targetSize = 56}) => 4 * 36 + targetSize + 4 * gapPx;
 
 /// Что задаёт уровень: объём, окно ответа и разнос. Доли — константы, не ручки.
 const int flankerRegularMaxLevel = 15;
+const int flankerExtraLevels = 3;
 
 class FlankerLevel {
   const FlankerLevel({
@@ -46,6 +47,7 @@ class FlankerLevel {
     required this.pCong,
     required this.pIncong,
     required this.gapPx,
+    this.targetSize = 56,
   });
 
   /// Проб в партии: 20 → 26 → 32. Объём — третья ось: половина разности
@@ -59,9 +61,11 @@ class FlankerLevel {
 
   /// Разнос «цель ↔ фланги», px: 28 на L1 → 4 на L15 (ось Эриксена).
   final double gapPx;
+  /// On additional levels the central arrow becomes closer in size to its neighbours.
+  final double targetSize;
 
-  static FlankerLevel of(int level) {
-    final l = max(1, min(flankerRegularMaxLevel, level));
+  static FlankerLevel of(int level, {bool extended = false}) {
+    final l = extended ? 15 + level.clamp(1, flankerExtraLevels) : max(1, min(flankerRegularMaxLevel, level));
     final trials = l <= 5 ? 20 : (l <= 10 ? 26 : 32);
     final windowMs = l <= 5
         ? 3000 - (l - 1) * 200
@@ -76,6 +80,7 @@ class FlankerLevel {
       pCong: flankerPCong,
       pIncong: flankerPIncong,
       gapPx: gapPx,
+      targetSize: l <= 15 ? 56 : (56 - (l - 15) * 4).toDouble(),
     );
   }
 }
@@ -164,13 +169,14 @@ typedef FlankerPrompt = ({FlankerTrial trial, int delayMs});
 /// ⚠️ Часы передаются снаружи (`nowMs`): проба обязана уметь проиграть партию на
 /// поддельных часах, а замер отклика — на настоящих.
 class FlankerGame {
-  FlankerGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule})
-      : params = FlankerLevel.of(level),
+  FlankerGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule, this.extended = false})
+      : params = FlankerLevel.of(level, extended: extended),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        trialsTotal = trialsOverride ?? FlankerLevel.of(level).trials;
+        trialsTotal = trialsOverride ?? FlankerLevel.of(level, extended: extended).trials;
 
   final int level;
+  final bool extended;
   final FlankerLevel params;
 
   /// Сколько проб в этой партии. В личной игре — из уровня; зарядка задаёт своё.

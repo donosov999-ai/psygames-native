@@ -40,9 +40,10 @@ const bool simonAutostart = bool.fromEnvironment('AUTOSTART');
 const int simonFeedbackMs = 600;
 
 class SimonScreen extends StatefulWidget {
-  const SimonScreen({super.key, required this.state, this.clock, this.rnd});
+  const SimonScreen({super.key, required this.state, this.clock, this.rnd, this.extended = false});
 
   final SharedState state;
+  final bool extended;
 
   /// Часы для замеров и проб. Не заданы — настоящие.
   final int Function()? clock;
@@ -77,8 +78,9 @@ class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _ladder = LevelLadder(
-      gameId: 'simon',
+      gameId: widget.extended ? 'simon_extended' : 'simon',
       store: SharedLevelStore(widget.state),
+      maxLevel: widget.extended ? simonExtraLevels : 999,
     );
     _boot();
   }
@@ -164,13 +166,15 @@ class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
     _answers.clear();
     _trialPhase = TrailTrialPhase.between;
     _finishing = false;
+    final gameLevel = _ladder.level;
     _game = SimonGame(
-      level: _ladder.level,
+      level: gameLevel,
+      extended: widget.extended,
       nowMs: _now,
       rnd: widget.rnd,
       schedule: _trail == null
           ? null
-          : simonSchedule(_ladder.level, _trail!.seed),
+          : simonSchedule(gameLevel, _trail!.seed),
     );
     _phase = SimonPhase.ready;
     _flash = null;
@@ -193,7 +197,7 @@ class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
     for (final t in simonDemoTrials())
       DemoTrial(
         text: '',
-        art: SimonStimulus(trial: t),
+        art: SimonStimulus(trial: t, stimulusSize: _game!.params.stimulusSize),
         answer: correctSide(t.color) == SimonSide.left
             ? L.t('a11yLeft')
             : L.t('a11yRight'),
@@ -322,7 +326,7 @@ class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
-      title: L.t('simon'),
+      title: widget.extended ? L.t('simonExtended') : L.t('simon'),
       hud: [
         HudItem(
           label: L.t('level'),
@@ -366,7 +370,7 @@ class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
             child: SizedBox(
               width: 320,
               height: 160,
-              child: SimonStimulus(trial: simonDemoTrials().last, preview: true),
+              child: SimonStimulus(trial: simonDemoTrials().last, preview: true, stimulusSize: g.params.stimulusSize),
             ),
           ),
           onPick: (level) => setState(() {
@@ -421,6 +425,7 @@ class SimonStimulus extends StatelessWidget {
     this.border,
     this.thick = false,
     this.preview = false,
+    this.stimulusSize = 64,
   });
 
   final SimonTrial trial;
@@ -428,6 +433,7 @@ class SimonStimulus extends StatelessWidget {
   final Color? border;
   final bool thick;
   final bool preview;
+  final double stimulusSize;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -464,8 +470,8 @@ class SimonStimulus extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 30),
                 child: Container(
                   key: Key('${preview ? 'setup-' : ''}simon-stimulus-${trial.position.name}'),
-                  width: 64,
-                  height: 64,
+                  width: stimulusSize,
+                  height: stimulusSize,
                   decoration: BoxDecoration(
                     color: _hex(
                       trial.color == SimonColor.blue
@@ -598,6 +604,7 @@ class _Field extends StatelessWidget {
               // и именно эта сторона мешает ответу по цвету.
               SimonStimulus(
                 trial: t,
+                stimulusSize: game.params.stimulusSize,
                 shown: game.stimulusShown,
                 border: border,
                 thick: flash != null,

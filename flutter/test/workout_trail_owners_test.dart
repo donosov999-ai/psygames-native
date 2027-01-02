@@ -49,6 +49,18 @@ void main() {
       }
       // Обычный адрес классики в тропе «Судоку» — отдельная карточка.
       owners[sudoku] = [sudoku, '/games/sudoku-classic'];
+      // The tracker can play in Search as well, but it belongs to Memory.
+      // Preserve the settings chosen on its primary trail for workouts.
+      add(
+        spanCreditHub,
+        await HubTrailRoster.forHub(
+          state: state,
+          hubRoute: '/games/span',
+          trailRoute: '',
+          suiteIds: {'suite_positions'},
+          displayGroups: spanTrailGroups(),
+        ),
+      );
       for (final kind in HubTrailKind.values) {
         final trail = kind.build(state);
         final composition = trail.composition;
@@ -64,13 +76,15 @@ void main() {
             state: state,
             hubRoute: composition.hubRoute,
             trailRoute: composition.trailRoute,
+            additional: composition.additionalCards,
+            only: composition.only,
+            suiteIds: composition.suiteIds,
             modeGroups: composition.modeGroups,
             displayGroups: composition.displayGroups,
           ),
         );
       }
       for (final (hub, host, suites, groups) in [
-        ('/games/span', spanCreditHub, {'suite_positions'}, <HubModeGroup>[]),
         ('/games/spatial-hub', spatialTrailSettingsHost, <String>{}, spatialModeGroups),
         (
           '/games/attention-conflict',
@@ -86,7 +100,6 @@ void main() {
             hubRoute: hub,
             trailRoute: '',
             suiteIds: suites,
-            displayGroups: host == spanCreditHub ? spanTrailGroups() : const {},
             modeGroups: groups,
           ),
         );

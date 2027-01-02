@@ -270,6 +270,8 @@ class SortingHubScreen extends StatelessWidget {
       _chainModes,
       _slideModes,
       _solitaires,
+      ...sortingPilotGroups,
+      sortingWorkshopGroup,
     ],
     modeHomes: true,
   );

@@ -7,6 +7,18 @@ const countingFamilies = <HubFamily>[
   HubFamily('familyCountFast', [
     HubModeSection('familyCountFast', [
       '/games/math-sprint',
+      '/games/math-sprint?mode=flash-sum',
+      '/games/math-sprint?mode=decimal-roots',
+      '/games/math-sprint?mode=signed-expressions',
+      '/games/math-sprint?mode=digit-filter',
+      '/games/math-sprint?mode=fraction-compare',
+      '/games/math-sprint?mode=largest-result',
+      '/games/math-sprint?mode=closest-denominator',
+      '/games/math-sprint?mode=fraction-sum',
+      '/games/math-sprint?mode=product-root',
+      '/games/math-sprint?mode=division-remainder',
+      '/games/math-sprint?mode=product-check',
+      '/games/calendar-weekday',
       '/games/math-slider',
       '/games/counter',
       '/games/number-bonds',

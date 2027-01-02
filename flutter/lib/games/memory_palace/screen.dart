@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/app_haptics.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
@@ -43,6 +44,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
+import '../mnemonics_practice/content.dart';
+import '../mnemonics_practice/household_item_art.dart';
 import 'lesson.dart';
 import 'model.dart';
 import 'resume.dart';
@@ -107,6 +110,9 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   Map<String, Object?>? _savedRaw;
   ({MemoryPalaceSession session, String seed, int level})? _savedPreview;
   bool _savedSelected = false;
+  late final _practiceContent = MnemonicsPracticeContent.load();
+  MnemonicsPracticeContent? _homePractice;
+  int _homeRound = 0;
   final Random _random = Random();
   late final _trail = TrailCheckpoint.current(widget.state, host: 'mnemonics_trail');
 
@@ -193,6 +199,39 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     });
   }
 
+  void _openHouseholdPractice(MnemonicsPracticeContent content) {
+    _homePractice = content;
+    _homeRound = 0;
+    _playHouseholdRound(content);
+  }
+
+  void _playHouseholdRound(MnemonicsPracticeContent content) {
+    final stock = _content!;
+    final itemsById = {for (final item in stock.items) item.id: item};
+    final practice = MemoryPalaceContent(
+      route: content.householdRoute,
+      items: [
+        for (final id in content.householdRounds[_homeRound]) itemsById[id]!,
+      ],
+    );
+    _answerFeedback.clear();
+    setState(() {
+      _partyLevel = 1;
+      _session = MemoryPalaceSession.create(
+        practice,
+        'household-practice-$_homeRound',
+        _partyLevel,
+      )..start(_now);
+    });
+  }
+
+  void _closeHouseholdPractice() {
+    setState(() {
+      _homePractice = null;
+      _newRound();
+    });
+  }
+
   void _newRound() {
     final c = _content;
     if (c == null) return;
@@ -211,7 +250,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   /// Партия изменилась — отложенная запись перезаводится (веб: createPartySaver): подряд идущие
   /// касания дают ОДНУ запись, и пишется ПОСЛЕДНЕЕ состояние, а не первое.
   void _changed() {
-    if (!_personal && _trail == null) return;
+    if (_homePractice != null || (!_personal && _trail == null)) return;
     _saveTimer?.cancel();
     // Игровые часы (храповик game_clock_discipline): на паузе запись ждёт, а уход в фон и снос
     // экрана дописывают партию сразу (`didChangeAppLifecycleState`, `dispose`).
@@ -221,7 +260,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   void _flush() {
     _saveTimer?.cancel();
     _saveTimer = null;
-    if (!_personal && _trail == null) return;
+    if (_homePractice != null || (!_personal && _trail == null)) return;
     final snap = memoryPalaceSnapshot(_session, _partyLevel, _now);
     if (snap == null) return;
     final trail = _trail;
@@ -239,6 +278,10 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
 
   /// «Заново» — новая партия со свежим зерном (веб: start()), недоигранная запись стирается.
   void _restart() {
+    if (_homePractice case final content?) {
+      _playHouseholdRound(content);
+      return;
+    }
     _saveTimer?.cancel();
     if (_personal) unawaited(_resume.clear());
     unawaited(_trail?.clear());
@@ -249,6 +292,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   }
 
   Future<void> _finish(MemoryPalaceMetrics m) async {
+    if (_homePractice != null) return;
     // Партия доиграна — незаконченной больше нет, иначе «Продолжить» звало бы в закрытый маршрут.
     _saveTimer?.cancel();
     final s = _session;
@@ -361,17 +405,34 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     final home = _personal && s.phase == MemoryPalacePhase.rules;
     final saved = home && _savedSelected ? _savedPreview : null;
     final shown = saved?.session ?? s;
+    final practice = _homePractice;
+    final phaseInFooter = practice != null &&
+        GameShell.auroraFrameOf(context) != null;
     return GameShell(
-      title: c.s(L.locale, 'title'),
+      title: practice?.text('householdTitle') ?? c.s(L.locale, 'title'),
+      levelMap: practice == null,
+      onBack: practice == null ? null : _closeHouseholdPractice,
       allowPause: !home,
       startAction: home ? GameStartAction(
         key: const ValueKey('mp-start'),
         label: saved == null ? c.s(L.locale, 'start') : L.t('exitConfirmStay'),
         onTap: _startFromHome,
       ) : null,
-      onLesson: _openLesson,
+      onRules: practice?.showRules(
+        context,
+        titleKey: 'householdTitle',
+        ruleKey: 'householdRules',
+      ),
+      onLesson: practice == null ? _openLesson : null,
       hud: [
-        HudItem(label: L.t('level'), value: '${saved?.level ?? _partyLevel}', icon: Icons.flag_outlined),
+        if (practice == null)
+          HudItem(label: L.t('level'), value: '${saved?.level ?? _partyLevel}', icon: Icons.flag_outlined)
+        else
+          HudItem(
+            label: L.t('pgStudyPractice'),
+            value: '${_homeRound + 1}/${practice.householdRounds.length}',
+            icon: Icons.school_outlined,
+          ),
         HudItem(label: c.s(L.locale, 'route'), value: '${shown.round.lociCount}', icon: Icons.route_outlined),
         HudItem(label: c.s(L.locale, _phaseKey(shown.phase)), value: _progress(shown), icon: Icons.checklist_outlined),
       ],
@@ -388,8 +449,13 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
           label: c.s(L.locale, 'restart'),
           onPressed: _restart,
         ),
+        if (phaseInFooter) _householdPhaseAction(s, c),
       ]),
-      toolbar: home ? null : _toolbar(context, s, c),
+      toolbar: home || phaseInFooter
+          ? null
+          : practice == null
+              ? _toolbar(context, s, c)
+              : SizedBox(height: 68, child: _toolbar(context, s, c)),
       pauseActions: [
         PauseAction(
           label: c.s(L.locale, 'restart'),
@@ -401,6 +467,18 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   }
 
   String _phaseKey(MemoryPalacePhase phase) {
+    if (_homePractice != null) {
+      return switch (phase) {
+        MemoryPalacePhase.rules => 'rulesTitle',
+        MemoryPalacePhase.route => 'routeTitle',
+        MemoryPalacePhase.place => 'placeTitle',
+        MemoryPalacePhase.study => 'studyTitle',
+        MemoryPalacePhase.recallForward => 'forward',
+        MemoryPalacePhase.transition || MemoryPalacePhase.recallReverse => 'reverse',
+        MemoryPalacePhase.paused => 'pause',
+        MemoryPalacePhase.result => 'resultTitle',
+      };
+    }
     switch (phase) {
       case MemoryPalacePhase.route:
         return 'route';
@@ -462,6 +540,15 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
                     }),
                   ),
                 ),
+              if (_personal)
+                MnemonicsPracticeEntry(
+                  key: const ValueKey('mp-household-practice'),
+                  content: _practiceContent,
+                  titleKey: 'householdTitle',
+                  hintKey: 'householdHint',
+                  art: 'assets/championship_art/practice-household.webp',
+                  onStart: _openHouseholdPractice,
+                ),
               if (_savedPreview != null)
                 TextButton(
                   key: const Key('mp-resume-choice'),
@@ -510,12 +597,22 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
           height: h,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(
-              c.s(L.locale, s.phase == MemoryPalacePhase.recallForward ? 'recallForward' : 'recallReverse'),
+              c.s(L.locale, s.phase == MemoryPalacePhase.recallForward
+                  ? (_homePractice == null ? 'recallForward' : 'forward')
+                  : (_homePractice == null ? 'recallReverse' : 'reverse')),
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 6),
-            Text(locus?.title(L.locale) ?? '',
-                style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+            if (_homePractice != null && locus != null)
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(_householdIcon(locus.motif)),
+                const SizedBox(width: 6),
+                Flexible(child: Text(locus.title(L.locale),
+                    style: Theme.of(context).textTheme.titleLarge)),
+              ])
+            else
+              Text(locus?.title(L.locale) ?? '',
+                  style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 10),
             Flexible(child: _candidates(context, s, c)),
           ]),
@@ -526,7 +623,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.swap_vert, size: 40, color: scheme.primary),
             const SizedBox(height: 10),
-            Text(c.s(L.locale, 'recallReverse'),
+            Text(c.s(L.locale, _homePractice == null ? 'recallReverse' : 'transitionTitle'),
                 style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
           ]),
         );
@@ -534,6 +631,33 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
         // Итог — общий каркаса ([LevelResult], задача e90a53d5): «дальше» сразу начинает новый круг
         // (раньше кнопка уводила на экран правил), точность опроса в обе стороны — в подробностях.
         final m = s.result!;
+        if (_homePractice case final practice?) {
+          final last = _homeRound + 1 == practice.householdRounds.length;
+          return _Pad(
+            height: h,
+            child: LevelResult.adapt(ReportOutcomeAdapter(
+              title: L.t('pgStudyPractice'),
+              goalMet: m.passed,
+              score: '${L.t('score')}: ${m.score}',
+              action: GameResultAction(
+                key: const ValueKey('mp-household-next'),
+                label: L.t(last ? 'restart' : 'nextLabel'),
+                icon: last ? Icons.replay : Icons.arrow_forward,
+                onTap: () {
+                  _homeRound = (_homeRound + 1) % practice.householdRounds.length;
+                  _playHouseholdRound(practice);
+                },
+              ),
+              moreActions: [
+                GameResultAction(
+                  label: L.t('settings'),
+                  icon: Icons.tune_outlined,
+                  onTap: _closeHouseholdPractice,
+                ),
+              ],
+            )),
+          );
+        }
         return _Pad(
           height: h,
           child: LevelResult.rankedRound(
@@ -582,6 +706,8 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
                 width: width,
                 height: PalaceLayout.tileHeight(phase),
                 phase: phase,
+                placeIcon: _homePractice == null ? null : _householdIcon(s.round.loci[i].motif),
+                householdArt: _homePractice != null && !preview,
                 locale: L.locale,
                 item: phase == 'route' ? null : s.round.item(s.placements[i] ?? ''),
                 selected: s.selectedLocusIndex == i,
@@ -614,6 +740,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
           dimmed: placed.contains(item.id),
           selected: s.selectedItemId == item.id,
           showName: palaceShowsItemNames(s.round.level),
+          householdArt: _homePractice != null,
           onTap: () => _act(() => s.selectItem(item.id)),
         );
       },
@@ -647,9 +774,10 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   /// Кандидаты опроса — ПОЛНОЙ плиткой, с подписью: спрашивают словом.
   Widget _candidates(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c, {bool preview = false}) {
     final used = s.currentResponses.toSet();
-    final choices = Wrap(
-        spacing: PalaceLayout.itemGap,
-        runSpacing: PalaceLayout.itemGap,
+    final household = _homePractice != null && !preview;
+    Widget choices(double size, double gap) => Wrap(
+        spacing: gap,
+        runSpacing: gap,
         alignment: WrapAlignment.center,
         children: [
           for (final item in s.round.recallCandidates)
@@ -657,18 +785,73 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
               key: ValueKey('${preview ? 'setup-' : ''}candidate-${item.id}'),
               item: item,
               locale: L.locale,
-              size: PalaceLayout.itemTile,
+              size: size,
               dimmed: used.contains(item.id),
               selected: false,
               showName: true,
+              householdArt: household,
               onTap: preview || used.contains(item.id) ? null : () => _step((x) => x.selectRecallItem(item.id, _now)),
             ),
         ],
     );
-    return preview ? choices : SingleChildScrollView(child: choices);
+    if (!household) {
+      final original = choices(PalaceLayout.itemTile, PalaceLayout.itemGap);
+      return preview ? original : SingleChildScrollView(child: original);
+    }
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Four columns fit seven objects in two rows on a compact phone.
+        // Large text keeps the full-size, vertically scrollable tiles.
+        const gap = 6.0;
+        final compact = bounds.maxWidth >= 254 &&
+            bounds.maxWidth < 360 &&
+            MediaQuery.textScalerOf(context).scale(12) <= 15;
+        final size = compact
+            ? ((bounds.maxWidth - gap * 3) / 4).floorToDouble()
+            : PalaceLayout.itemTile;
+        return SingleChildScrollView(
+          key: const Key('household-candidate-scroll'),
+          child: choices(size, gap),
+        );
+      },
+    );
   }
 
   /* ─────────────────────────── ряд под полем ─────────────────────────── */
+
+  Widget _householdPhaseAction(MemoryPalaceSession s, MemoryPalaceContent c) {
+    final phase = switch (s.phase) {
+      MemoryPalacePhase.route =>
+        ('mp-to-place', 'placeTitle', Icons.arrow_forward, s.continueToPlacement),
+      MemoryPalacePhase.place => (
+        'mp-confirm', 'studyPlacements', Icons.check,
+        s.placementComplete ? s.confirmPlacements : null,
+      ),
+      MemoryPalacePhase.study =>
+        ('mp-to-recall', 'startRecall', Icons.play_arrow, s.startRecall),
+      MemoryPalacePhase.transition =>
+        ('mp-to-reverse', 'continueReverse', Icons.arrow_forward, s.continueToReverse),
+      _ => null,
+    };
+    final (key, label, icon, action) = phase ?? ('', '', Icons.arrow_forward, null);
+    // Keep the same measured footer while the player is recalling items.
+    return Visibility(
+      visible: phase != null,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: AuxAction(
+        key: phase == null ? null : ValueKey(key),
+        icon: icon,
+        label: phase == null ? '' : c.s(L.locale, label),
+        auroraCaptionHeight: 16,
+        onPressed: action == null ? null : () {
+          unawaited(AppHaptics(widget.state).selection());
+          _act(action);
+        },
+      ),
+    );
+  }
 
   Widget? _toolbar(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c) {
     Widget bar(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), child: child);
@@ -699,14 +882,14 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
           key: const ValueKey('mp-to-recall'),
           onPressed: () => _act(s.startRecall),
           icon: const Icon(Icons.help_outline),
-          label: Text(c.s(L.locale, 'recallTitle')),
+          label: Text(c.s(L.locale, _homePractice == null ? 'recallTitle' : 'startRecall')),
         ));
       case MemoryPalacePhase.transition:
         return bar(FilledButton.icon(
           key: const ValueKey('mp-to-reverse'),
           onPressed: () => _act(s.continueToReverse),
           icon: const Icon(Icons.arrow_forward),
-          label: Text(c.s(L.locale, 'recallReverse')),
+          label: Text(c.s(L.locale, _homePractice == null ? 'recallReverse' : 'continueReverse')),
         ));
       default:
         return null;
@@ -732,6 +915,8 @@ class _Pad extends StatelessWidget {
 class PalaceLocusTile extends StatelessWidget {
   const PalaceLocusTile({
     super.key,
+    this.placeIcon,
+    this.householdArt = false,
     required this.locus,
     required this.width,
     required this.height,
@@ -744,6 +929,8 @@ class PalaceLocusTile extends StatelessWidget {
   });
 
   final PalaceLocus locus;
+  final IconData? placeIcon;
+  final bool householdArt;
   final double width;
   final double height;
   final String phase;
@@ -772,14 +959,20 @@ class PalaceLocusTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (showOrder)
-              Container(
-                width: 22,
-                height: 22,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-                child: Text('${locus.order}',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GameColors.of(context).onStrong)),
-              ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                if (placeIcon != null) ...[
+                  Icon(placeIcon, size: 18, color: scheme.primary),
+                  const SizedBox(width: 4),
+                ],
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+                  child: Text('${locus.order}',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GameColors.of(context).onStrong)),
+                ),
+              ]),
             const SizedBox(height: 2),
             Flexible(
               child: Text(
@@ -792,7 +985,11 @@ class PalaceLocusTile extends StatelessWidget {
             ),
             if (phase != 'route') ...[
               const SizedBox(height: 2),
-              PalaceItemShape(item: item, size: 20),
+              PalaceItemShape(
+                item: item,
+                size: 20,
+                householdArt: householdArt,
+              ),
               if (phase == 'study') ...[
                 const SizedBox(height: 2),
                 Flexible(
@@ -823,6 +1020,7 @@ class _ItemTile extends StatelessWidget {
     required this.dimmed,
     required this.selected,
     required this.showName,
+    this.householdArt = false,
     this.onTap,
   });
 
@@ -832,6 +1030,7 @@ class _ItemTile extends StatelessWidget {
   final bool dimmed;
   final bool selected;
   final bool showName;
+  final bool householdArt;
   final VoidCallback? onTap;
 
   @override
@@ -855,7 +1054,11 @@ class _ItemTile extends StatelessWidget {
             children: [
               // Подпись ВНУТРИ плитки, а не под ней: под ней она вернула бы
               // беготню между лентой и сценой (жалоба afa77c5a).
-              PalaceItemShape(item: item, size: showName ? 26 : 34),
+              PalaceItemShape(
+                item: item,
+                size: householdArt ? min(36.0, size * .48) : showName ? 26 : 34,
+                householdArt: householdArt,
+              ),
               if (showName) ...[
                 const SizedBox(height: 2),
                 Flexible(
@@ -864,7 +1067,11 @@ class _ItemTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 9, height: 1.15, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: householdArt ? 10 : 9,
+                      height: 1.15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -878,10 +1085,16 @@ class _ItemTile extends StatelessWidget {
 
 /// Фигура предмета: круг, квадрат, ромб, треугольник, капсула, арка.
 class PalaceItemShape extends StatelessWidget {
-  const PalaceItemShape({super.key, required this.item, required this.size});
+  const PalaceItemShape({
+    super.key,
+    required this.item,
+    required this.size,
+    this.householdArt = false,
+  });
 
   final PalaceItem? item;
   final double size;
+  final bool householdArt;
 
   @override
   Widget build(BuildContext context) {
@@ -896,7 +1109,22 @@ class PalaceItemShape extends StatelessWidget {
         ),
       );
     }
-    return CustomPaint(size: Size(size, size), painter: _ShapePainter(i));
+    Widget shape() =>
+        CustomPaint(size: Size(size, size), painter: _ShapePainter(i));
+    final asset = householdArt ? householdPracticeItemAsset(i.id) : null;
+    if (asset == null) return shape();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(5),
+      child: Image.asset(
+        asset,
+        key: ValueKey('household-art-${i.id}'),
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => shape(),
+      ),
+    );
   }
 }
 
@@ -970,3 +1198,11 @@ Color _hex(String hex) {
   final clean = hex.replaceFirst('#', '');
   return Color(int.parse(clean.length == 6 ? 'FF$clean' : clean, radix: 16));
 }
+
+IconData _householdIcon(String motif) => switch (motif) {
+  'door' => Icons.meeting_room_outlined,
+  'shelf' => Icons.shelves,
+  'sofa' => Icons.weekend_outlined,
+  'table' => Icons.table_restaurant_outlined,
+  _ => Icons.window_outlined,
+};

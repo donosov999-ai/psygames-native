@@ -333,8 +333,6 @@
   ],
   "в тропах": [
     "/games/anagrams-runner",
-    "/games/anagrams?course=foreign",
-    "/games/anagrams?course=native",
     "/games/anagrams?mode=classic",
     "/games/anagrams?mode=guess",
     "/games/animal-queue-runner",

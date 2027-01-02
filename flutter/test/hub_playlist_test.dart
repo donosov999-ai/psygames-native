@@ -19,6 +19,7 @@ import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart';
 import 'package:psygames_flutter/games/object_tracker/screen.dart';
+import 'package:psygames_flutter/games/order_recall/screen.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/games/sudoku/junior.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
@@ -141,6 +142,21 @@ void main() {
       // trail roster decides whether to schedule any of these routes.
       final routes = {
         ...(await tester.runAsync(() => _hubRoutes(state, hub)))!,
+        if (hub == '/games/sorting-hub')
+          for (final group in [...sortingPilotGroups, sortingWorkshopGroup])
+            for (final card in group.extras) card.route,
+        // Measure the additional games and modes on the real hub screen.
+        // Its live trail may deliberately use another settings roster.
+        if (HybridApp.native[hub]?.call(state) case final HubScreen screen) ...{
+          for (final card in screen.additionalCards)
+            if (HybridApp.native.containsKey(card.route) &&
+                !card.route.endsWith('-trail') &&
+                !card.route.endsWith('-hub'))
+              card.route,
+          for (final group in screen.modeGroups)
+            for (final card in group.extras)
+              if (HybridApp.native.containsKey(card.route)) card.route,
+        },
         for (final card in HubCardRoster(state, hub).resolve(catalog).cards)
           if (card.standaloneOnly) card.route,
       };
@@ -540,8 +556,8 @@ void main() {
     ),
     (
       hub: '/games/span',
-      // 58 уровней «Целей» и первые 20 «Трекера»: его лестница без потолка (02.01.2027).
-      added: 78,
+      // 58 уровней «Целей», первые 20 «Трекера» и две новые лестницы по 9.
+      added: 96,
       seed: (List<String> ids) => {
         'psygames_span_grid_trail_level___shared__': '${ids.length + 1}',
         'psygames_span_grid_trail_stars___shared__': jsonEncode({
@@ -589,6 +605,14 @@ void main() {
           )
           .toList();
       expect(isNew, hasLength(added));
+      if (hub == '/games/span') {
+        for (final mode in ['picture-order', 'card-order']) {
+          expect(
+            isNew.where((id) => id.startsWith('playlist/v1/games/$mode/')),
+            hasLength(9),
+          );
+        }
+      }
 
       // Прошлая версия знала только подобранные задания; пройдены первые сорок.
       final list = jsonDecode(
@@ -638,6 +662,7 @@ void main() {
         final level = int.parse(id.split('/').last);
         final screen = find.byType(
           id.contains('/object-tracker/') ? ObjectTrackerScreen
+              : id.contains('/picture-order/') || id.contains('/card-order/') ? OrderRecallScreen
               : hub == '/games/span' ? TargetsScreen : SpatialLabScreen,
         );
         for (var i = 0; i < 100 && screen.evaluate().isEmpty; i++) {

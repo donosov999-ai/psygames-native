@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/attention_trail/families.dart';
 import 'package:psygames_flutter/games/chess_hub/families.dart';
+import 'package:psygames_flutter/games/conflict_new/screen.dart'
+    show conflictGameRoutes;
 import 'package:psygames_flutter/games/counting_hub/families.dart';
 import 'package:psygames_flutter/games/runner/catalogue.dart';
 import 'package:psygames_flutter/games/search_hub/families.dart';
@@ -22,15 +24,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Состав восьми разделов утвердил Денис 01.01.2027: 122 карточки собраны в 38 семей. Числа —
 /// игры в каждой семье по его списку; разошлось число — игра потеряна или добавлена без него.
-const _hubs = <String, (List<HubFamily>, List<int>)>{
-  'spatial-hub': (spatialFamilies, [1, 76, 18, 18, 23, 4]),
-  'sorting-hub': (sortingFamilies, [9, 11, 19, 3, 2, 2]),
-  'words-hub': (wordsFamilies, [10, 10, 5, 5, 7]),
-  'search-hub': (searchFamilies, [1, 11, 2, 1, 11, 13]),
-  'counting-hub': (countingFamilies, [8, 21, 14, 8]),
-  'attention-conflict': (attentionFamilies, [2, 5, 5, 5]),
-  'span': (spanFamilies, [8, 4, 1]),
-  'chess-hub': (chessFamilies, [4, 1, 4, 4]),
+final _hubs = <String, (List<HubFamily>, List<int>)>{
+  'spatial-hub': (spatialFamilies, [2, 79, 38, 25, 30, 8]),
+  'sorting-hub': (sortingFamilies, [21, 11, 19, 3, 2, 13]),
+  'words-hub': (wordsFamilies, [16, 14, 9, 6, 9]),
+  'search-hub': (searchFamilies, [1, 14, 2, 1, 11, 13]),
+  'counting-hub': (countingFamilies, [20, 21, 14, 8]),
+  'attention-conflict': (attentionDisplayFamilies, [3, 7, 6, 5]),
+  'span': (spanFamilies, [10, 4, 1]),
+  'chess-hub': (chessFamilies, [6, 1, 4, 4]),
 };
 
 const _languages = [
@@ -90,7 +92,7 @@ void main() {
         expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
       }
     }
-    expect(seen, hasLength(356));
+    expect(seen, hasLength(461));
     expect(seen, isNot(contains(numberRunRoute)));
   });
 
@@ -102,7 +104,16 @@ void main() {
       for (final profile in profiles) {
         await open(t, hub, profile: profile);
         final shown = cards();
-        expect(shown.skip(2), leads, reason: profile);
+        if (hub == 'attention-conflict') {
+          expect(shown.skip(2).take(leads.length), leads, reason: profile);
+          expect(
+            shown.skip(2 + leads.length),
+            unorderedEquals(conflictGameRoutes.values),
+            reason: profile,
+          );
+        } else {
+          expect(shown.skip(2), leads, reason: profile);
+        }
         expect(shown[1], '/games/$hub-3d', reason: profile);
       }
     });

@@ -21,8 +21,10 @@ import '../prl/screen.dart';
 import '../simon/model.dart';
 import '../simon/screen.dart';
 import '../stop_signal/screen.dart';
+import '../stroop/model.dart' show stroopExtraLevels;
 import '../stroop/screen.dart';
 import '../stroop_emotional/screen.dart';
+import '../switching_task/model.dart' show switchingExtraLevels;
 import '../switching_task/screen.dart';
 
 // Presentation for modes whose progress is owned by the native game. The
@@ -43,6 +45,10 @@ const attentionFamilyLevels = <String, int>{
   '/games/prl': prlMaxLevel,
   '/games/iowa': iowaMaxLevel,
   '/games/bart': bartMaxLevel,
+  '/games/stroop-extended': stroopExtraLevels,
+  '/games/flanker-extended': flankerExtraLevels,
+  '/games/simon-extended': simonExtraLevels,
+  '/games/switching-extended': switchingExtraLevels,
 };
 
 final attentionFamilyExamples = <String, Widget>{
@@ -61,17 +67,17 @@ class _AttentionFamilyExample extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sample = switch (route) {
-      '/games/stroop' => const StroopSetupPreview(),
+      '/games/stroop' || '/games/stroop-extended' => const StroopSetupPreview(),
       '/games/stroop-emotional' => const EmotionalStroopExample(),
-      '/games/flanker' => FlankerRow(
+      '/games/flanker' || '/games/flanker-extended' => FlankerRow(
         preview: true,
         trial: flankerDemoTrials().firstWhere(
           (trial) => trial.kind == FlankerKind.incongruent,
         ),
-        gapPx: FlankerLevel.of(1).gapPx,
+        gapPx: FlankerLevel.of(1, extended: route.endsWith('-extended')).gapPx,
         centerColor: GameColors.of(context).onCell,
       ),
-      '/games/simon' => SizedBox(
+      '/games/simon' || '/games/simon-extended' => SizedBox(
         width: 300,
         height: 152,
         child: SimonStimulus(trial: simonDemoTrials().last, preview: true),
@@ -86,7 +92,7 @@ class _AttentionFamilyExample extends StatelessWidget {
           fontWeight: FontWeight.w800,
         ),
       ),
-      '/games/switching-task' => const SwitchingSetupExample(),
+      '/games/switching-task' || '/games/switching-extended' => const SwitchingSetupExample(),
       '/games/inhibition' => const Row(
         mainAxisSize: MainAxisSize.min,
         children: [

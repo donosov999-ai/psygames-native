@@ -167,27 +167,31 @@ class AdaptiveTrailController {
   /// Выбрать локомотив из набора игр по наивысшей освоенности.
   ///
   /// [preferred] используется как tie-breaker при равных метриках
-  /// (например, когда истории ещё нет).
+  /// (например, когда истории ещё нет). Без него сохраняется порядок
+  /// опубликованной тропы, даже когда каталог разрастается.
   String? pickLocomotive(Set<String> games, {String? preferred}) {
-    if (games.isEmpty) return null;
-    final candidates = games.toList();
-    candidates.sort((a, b) {
-      final ma = mastery(a).index;
-      final mb = mastery(b).index;
-      if (ma != mb) return mb.compareTo(ma);
-      final sa = strength(a);
-      final sb = strength(b);
-      if (sa.selfWins != sb.selfWins) {
-        return sb.selfWins.compareTo(sa.selfWins);
+    String? bestGame;
+    GameStrength? bestStrength;
+    for (final game in games) {
+      final candidate = strength(game);
+      final best = bestStrength;
+      final rank = best == null
+          ? 1
+          : _compareLocomotiveStrength(candidate, best);
+      if (rank > 0 || (rank == 0 && game == preferred)) {
+        bestGame = game;
+        bestStrength = candidate;
       }
-      final dc = sa.dropRate.compareTo(sb.dropRate);
-      if (dc != 0) return dc;
-      if (preferred == null) return 0;
-      if (a == preferred) return -1;
-      if (b == preferred) return 1;
-      return 0;
-    });
-    return candidates.first;
+    }
+    return bestGame;
+  }
+
+  static int _compareLocomotiveStrength(GameStrength a, GameStrength b) {
+    final mastery = a.mastery.index.compareTo(b.mastery.index);
+    if (mastery != 0) return mastery;
+    final wins = a.selfWins.compareTo(b.selfWins);
+    if (wins != 0) return wins;
+    return b.dropRate.compareTo(a.dropRate);
   }
 
   /// Запомнить выбранный локомотив.

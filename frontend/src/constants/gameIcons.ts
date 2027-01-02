@@ -110,6 +110,9 @@ export const GAME_ICONS: Record<string, any> = {
  * её экрана, без текста). Читает выгрузка в приложение `flutter/tools/embed-game-icons.mjs`.
  */
 export const MODE_ICONS: Record<string, any> = {
+  '/games/picture-order': require('../../assets/images/game_icons/championship-picture-order.webp'),
+  '/games/card-order': require('../../assets/images/game_icons/championship-card-order.webp'),
+  '/games/calendar-weekday': require('../../assets/images/game_icons/championship-calendar-weekday.webp'),
   '/games/arrow-clearance': require('../../assets/images/game_icons/arrow-clearance.webp'),
   '/games/falling-blocks': require('../../assets/images/game_icons/falling-blocks.webp'),
   '/games/falling-blocks?mode=fruit': require('../../assets/images/game_icons/falling-fruit.webp'),

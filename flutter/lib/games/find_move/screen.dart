@@ -11,6 +11,7 @@ import '../chess_diogen/chain_challenge_screen.dart';
 import '../chess_diogen/screen.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
+import '../chess_mate_bank/screen.dart';
 import '../chess_common/trail_tape.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
@@ -455,6 +456,12 @@ class _FindMoveScreenState extends State<FindMoveScreen>
               preview: _setupField(level),
               previewHeight: ChessSetupField.height,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
+          if (!GamePreset.isPreset && !GamePreset.isWarmup && !GamePreset.isTransit)
+            OutlinedButton(
+              key: const Key('fm-mate-bank'),
+              onPressed: () => openMateBank(context, widget.state, MateBank.advanced),
+              child: Text(mateBankTitle(MateBank.advanced)),
             ),
           Text(
             L.t('findMoveDesc'),

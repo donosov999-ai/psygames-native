@@ -33,6 +33,7 @@ SimonSide correctSide(SimonColor c) => c == SimonColor.blue ? SimonSide.left : S
 
 /// Что задаёт уровень: объём, окно ответа и темп подачи.
 const int simonRegularMaxLevel = 16;
+const int simonExtraLevels = 3;
 
 class SimonLevel {
   const SimonLevel({
@@ -40,6 +41,7 @@ class SimonLevel {
     required this.windowMs,
     required this.preMinMs,
     required this.preJitterMs,
+    this.stimulusSize = 64,
   });
 
   /// Проб в партии: 16 → 20 → 24.
@@ -53,15 +55,17 @@ class SimonLevel {
 
   /// Дрожание паузы, мс: 600 → 200. Темп подачи — вторая ось.
   final int preJitterMs;
+  final double stimulusSize;
 
-  static SimonLevel of(int level) {
-    final l = min(simonRegularMaxLevel, level);
+  static SimonLevel of(int level, {bool extended = false}) {
+    final l = extended ? 16 + level.clamp(1, simonExtraLevels) : min(simonRegularMaxLevel, level);
     final trials = l <= 5 ? 16 : (l <= 10 ? 20 : 24);
     return SimonLevel(
       trials: trials,
       windowMs: max(900, 2600 - (l - 1) * 120),
       preMinMs: max(250, 500 - (l - 1) * 18),
       preJitterMs: max(200, 600 - (l - 1) * 29),
+      stimulusSize: l <= 16 ? 64 : (64 - (l - 16) * 8).toDouble(),
     );
   }
 }
@@ -109,13 +113,14 @@ enum SimonOutcome { hit, wrong, miss }
 /// и отсчёт с рождения пробы увеличил бы каждое время на случайную величину.
 /// Разностью `simonEffectMs` это не ловится — она сдвиг сокращает.
 class SimonGame {
-  SimonGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule})
-      : params = SimonLevel.of(level),
+  SimonGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule, this.extended = false})
+      : params = SimonLevel.of(level, extended: extended),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        trialsTotal = trialsOverride ?? SimonLevel.of(level).trials;
+        trialsTotal = trialsOverride ?? SimonLevel.of(level, extended: extended).trials;
 
   final int level;
+  final bool extended;
   final SimonLevel params;
   final int trialsTotal;
   final List<TrailPrompt<SimonTrial>>? schedule;

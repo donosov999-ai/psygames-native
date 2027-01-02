@@ -538,6 +538,45 @@ Sequence makeSequence(int level, Rng rng) {
   return _arithmetic(rng);   // практически недостижимо
 }
 
+/// Original sequences for the personal game, in the same classes as its ladder.
+Sequence? practiceSequence(int level, int round) {
+  if (round < 3 || round > 9 || round.isEven) return null;
+  const arithmetic = [(8, 4), (11, 5), (3, 7), (14, 6)];
+  const geometric = [(4, 2), (5, 2), (4, 3), (5, 3)];
+  const interleaved = [(2, 3, 8, 7), (3, 2, 10, 6), (5, 4, 12, 5), (2, 5, 9, 3)];
+  final pick = (round - 3) ~/ 2;
+  final Sequence candidate;
+  if (level >= 1 && level <= 4) {
+    final linear = level <= 2;
+    final (start, step) = (linear ? arithmetic : geometric)[pick];
+    final terms = [
+      for (var i = 0; i <= 4; i++)
+        linear ? start + step * i : start * math.pow(step, i).toInt(),
+    ];
+    candidate = Sequence(
+      items: terms.sublist(0, 4),
+      answer: terms.last,
+      classKey: linear ? 'patternClassArithmetic' : 'patternClassGeometric',
+      ruleKey: linear ? 'patternRuleArithmetic' : 'patternRuleGeometric',
+      ruleParams: {'n': step},
+    );
+  } else if (level == 13 || level == 14) {
+    final (odd, a, even, b) = interleaved[pick];
+    candidate = Sequence(
+      items: [for (var i = 0; i < 3; i++) ...[odd + i * a, even + i * b]],
+      answer: odd + 3 * a,
+      classKey: 'patternClassInterleaved',
+      ruleKey: 'patternRuleInterleaved',
+      ruleParams: {'a': a, 'b': b},
+    );
+  } else {
+    return null;
+  }
+  return fair(candidate.items, candidate.answer, proof: level <= 4)
+      ? candidate
+      : null;
+}
+
 /// ВАРИАНТЫ ОТВЕТА. 🔴 По одним числам вариантов, не глядя на ряд, ответ не
 /// угадать: места равноправны. До правки 17.09.2026 неверные ставились вокруг
 /// ответа, и приём «бери ближайший к среднему» угадывал 73–85 % при случайных 25 %.

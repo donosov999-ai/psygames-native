@@ -27,6 +27,12 @@ void main() {
     expect(simonIncongruentProb, ref['incongruentProb']);
   });
 
+  test('на новых уровнях квадрат уменьшается, сохраняя старые времена', () {
+    expect([SimonLevel.of(16).stimulusSize, for (var l = 1; l <= 3; l++) SimonLevel.of(l, extended: true).stimulusSize], [64, 56, 48, 40]);
+    expect(SimonLevel.of(3, extended: true).windowMs, SimonLevel.of(16).windowMs);
+    expect(SimonLevel.of(999).stimulusSize, 64);
+  });
+
   test('🔴 лестница уровней совпадает с эталоном по всем полям', () {
     for (final row in (ref['levels'] as List).cast<Map<String, dynamic>>()) {
       final l = SimonLevel.of(row['level'] as int);

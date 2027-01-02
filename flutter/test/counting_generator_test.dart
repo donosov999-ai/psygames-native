@@ -12,7 +12,7 @@ import 'package:psygames_flutter/games/number_bonds/screen.dart';
 import 'package:psygames_flutter/games/ospan/model.dart' show ospanStepKey, ospanStepKeys;
 import 'package:psygames_flutter/games/ospan/screen.dart';
 import 'package:psygames_flutter/games/pattern/model.dart'
-    show createRng, makeOptions, makeSequence, mixFrom, patternStepKey, patternStepKeys, trialsPerRound;
+    show createRng, makeOptions, makeSequence, mixFrom, patternStepKey, patternStepKeys, practiceSequence, tailLure, trialsPerRound;
 import 'package:psygames_flutter/games/pattern/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/generator/contract.dart';
@@ -225,8 +225,8 @@ void main() {
     expectDeal('pattern', patternStepKey(1), 1);
     final rng = createRng('тень');
     for (var i = 0; i < trialsPerRound; i += 1) {
-      final seq = makeSequence(1, rng);
-      final options = makeOptions(seq.answer, rng);   // тот же бросок, что у экрана
+      final seq = practiceSequence(1, i + 1) ?? makeSequence(1, rng);
+      final options = makeOptions(seq.answer, rng, tail: tailLure(seq.items));
       await tester.tap(find.byKey(Key('ответ${options.firstWhere((o) => o != seq.answer)}')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));

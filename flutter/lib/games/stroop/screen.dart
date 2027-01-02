@@ -63,9 +63,11 @@ class StroopScreen extends StatefulWidget {
     required this.state,
     this.mode = 'ink',
     this.clock,
+    this.extended = false,
   });
 
   final SharedState state;
+  final bool extended;
 
   /// Базовое правило партии: 'ink' — назови цвет чернил, 'word' — назови слово.
   final String mode;
@@ -103,8 +105,9 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
     _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _mode = stroopModeFor(widget.mode);
     _ladder = LevelLadder(
-      gameId: 'stroop',
+      gameId: widget.extended ? 'stroop_extended' : 'stroop',
       store: SharedLevelStore(widget.state),
+      maxLevel: widget.extended ? stroopExtraLevels : 999,
     );
     _boot();
   }
@@ -205,13 +208,15 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
   void _reset() {
     _window?.cancel();
     _feedback.clear();
+    final gameLevel = _ladder.level;
     _game = StroopGame(
-      level: _ladder.level,
+      level: gameLevel,
+      extended: widget.extended,
       mode: _mode,
       nowMs: _now,
-      schedule: _trail == null ? null : stroopTrailSchedule(_ladder.level, _mode, _trail!.seed),
+      schedule: _trail == null ? null : stroopTrailSchedule(gameLevel, _mode, _trail!.seed),
       trialsOverride: GamePreset.isPreset
-          ? GamePreset.num('trials', StroopLevel.of(_ladder.level).trials)
+          ? GamePreset.num('trials', StroopLevel.of(gameLevel).trials)
           : null,
     );
     _answers.clear();
@@ -232,7 +237,7 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
   }
 
   Future<void> _openLesson() async {
-    final canPractice = showPersonalGameHome(_phase == StroopPhase.ready) &&
+    final canPractice = !widget.extended && showPersonalGameHome(_phase == StroopPhase.ready) &&
         !GamePreset.isWarmup && _ladder.level == 1 && _mode == 'ink';
     if (!canPractice) {
       await openDemoLesson(context, title: L.t('stroop'), trials: _demoTrials());
@@ -379,7 +384,7 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
         calm: _phase != StroopPhase.playing,
       ),
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
-      title: L.t('stroop'),
+      title: widget.extended ? L.t('stroopExtended') : L.t('stroop'),
       hud: [
         HudItem(
           label: L.t('level'),
