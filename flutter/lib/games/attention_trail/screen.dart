@@ -120,6 +120,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
                   'unavailable-trail-task',
               enabledGames: () => schedule.enabledGames,
               enabledTask: schedule.isEnabledTask,
+              // Как в «Судоку»: пройденное ниже личного уровня очередь не предлагает.
+              earnedSteps: () => ladder.best - 1,
             );
       await adaptive?.load();
       _stars = stars;
@@ -204,14 +206,17 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       TrailCheckpoint.forTask(widget.state, profile: profile, host: _host,
         id: step.key).read() != null;
 
-  int? _nextEnabled(List<AttentionStep> order, int from) {
+  /// Первая ступень не раньше [from], которую ещё надо пройти. Взятые по личной очереди впереди
+  /// пропущенной перешагиваем; [replay] — ступень выбрана очередью, её звезда ни при чём.
+  int? _nextEnabled(List<AttentionStep> order, int from, {bool replay = false}) {
     final schedule = _schedule;
     final profile = _profile;
+    final stars = replay || schedule == null ? const <int, int>{} : _savedStars();
     for (var position = from; position >= 1 && position <= order.length; position++) {
       final step = order[position - 1];
-      if (schedule == null ||
-          schedule.isEnabledTask(step.key) ||
-          (profile != null && _hasAttempt(step, profile))) {
+      final attempt = profile != null && _hasAttempt(step, profile);
+      if (attempt ||
+          ((schedule == null || schedule.isEnabledTask(step.key)) && (stars[position] ?? 0) == 0)) {
         return position;
       }
     }
@@ -268,6 +273,18 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
     }
   }
 
+  /// Звёзды из памяти, а не из [_stars]: тот снимок обновляется лишь по возвращении на карту,
+  /// и «Пропустить» посреди серии не видел её побед: тропа начиналась с первого уровня
+  /// (проверка после отзыва 02.01.2027).
+  Map<int, int> _savedStars() => decodeLevelStars(
+    widget.state.get('${SharedState.prefix}${_host}_stars_${SharedState.progressProfile(widget.state.activeProfile)}'),
+  );
+
+  Map<String, int> _queueStars(List<AttentionStep> order) => {
+    for (final entry in _savedStars().entries)
+      if (entry.key <= order.length) order[entry.key - 1].key: entry.value,
+  };
+
   Future<void> _skipCurrent() async {
     final ladder = _ladder;
     final order = _order;
@@ -287,10 +304,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
     try {
       await adaptive.recordSkipped(order[current - 1].key);
       if (!_ownsRoute) return;
-      final stars = {
-        for (final entry in _stars.entries)
-          if (entry.key <= order.length) order[entry.key - 1].key: entry.value,
-      };
+      final stars = _queueStars(order);
       final pick = adaptive.pickNext(stars: stars, nextIndex: current - 1);
       _busy = false;
       await _play(queuedPosition: pick.index + 1);
@@ -342,7 +356,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
           widget.state.activeProfile == profile &&
           ModalRoute.of(context)?.isCurrent != false &&
           active.level <= order.length) {
-        final played = _nextEnabled(order, active.level);
+        final played = _nextEnabled(order, active.level, replay: queuedPosition != null);
         if (played == null) break;
         if (played != active.level) {
           if (queuedPosition == null) {
@@ -373,11 +387,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         if (outcome == TransitOutcome.skipped && _adaptive != null) {
           await _adaptive!.recordSkipped(step.key, hasAttempt: true);
           if (!_ownsRoute) return;
-          final stars = {
-            for (final entry in _stars.entries)
-              if (entry.key <= order.length)
-                order[entry.key - 1].key: entry.value,
-          };
+          final stars = _queueStars(order);
           final pick = _adaptive!.pickNext(stars: stars, nextIndex: played - 1);
           _busy = false;
           await _play(queuedPosition: pick.index + 1);
@@ -390,13 +400,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
             outcome == TransitOutcome.passed &&
             _adaptive != null) {
           final adaptive = _adaptive!;
-          final savedStars = await active.stars();
-          if (savedStars.length < order.length) {
-            final stars = {
-              for (final entry in savedStars.entries)
-                if (entry.key <= order.length)
-                  order[entry.key - 1].key: entry.value,
-            };
+          final stars = _queueStars(order);
+          if (stars.length < order.length) {
             final pick = adaptive.pickNext(stars: stars, nextIndex: played);
             _busy = false;
             await _play(queuedPosition: pick.index + 1);

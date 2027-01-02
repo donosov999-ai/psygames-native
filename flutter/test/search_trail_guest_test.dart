@@ -132,6 +132,7 @@ void main() {
       profile: 'nzt48',
       hub: 'search-test',
       taskIds: [selected.taskId],
+      earnedSteps: AdaptiveTrailController.starsOnly,
       gameOf: (_) => selected.route,
     );
     final host = LevelLadder(gameId: 'search-test', store: MemoryLevelStore());

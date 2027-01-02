@@ -19,6 +19,7 @@ flutter test --reporter expanded \
   test/hub_trail_memory_hearing_flow_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/shared_trail_core_test.dart \
+  test/trail_skip_keeps_progress_test.dart \
   test/trail_credit_service_test.dart \
   test/span_trail_real_credit_test.dart \
   test/sorting_trail_transit_test.dart \

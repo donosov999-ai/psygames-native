@@ -184,6 +184,7 @@ class AuthoredTrailProgress
   int _next(Map<String, int> stars) => TrailStepAccess.nextIndex(
     ids,
     stars,
+    wonHere: read(state, profile, host),
     hasUnfinishedAttempt: hasUnfinishedAttempt,
     isEnabled: isEnabled,
   );
@@ -441,6 +442,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           hub: widget.host,
           taskIds: steps.map((s) => s.id).toList(),
           gameOf: playable.gameOfId,
+          earnedSteps: AdaptiveTrailController.starsOnly,
           enabledGames: () => _schedule?.enabledGames ?? defaultGames,
           enabledTask: (id) => _schedule?.isEnabledTask(id) ?? true,
         );
@@ -521,6 +523,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   int _next(List<String> ids, Map<String, int> stars) =>
       TrailStepAccess.nextIndex(
         ids, stars,
+        wonHere: _ownStars(),
         hasUnfinishedAttempt: _hasAttempt,
         isEnabled: _schedule?.isEnabledTask,
       );
