@@ -223,6 +223,8 @@ flutter:
     - assets/stats_rules.json
     # «Магазин» на Dart (вариант Б): вкладки, способности, товары с образцами, ставка — проба flutter-shop-asset-fresh.
     - assets/shop.json
+    # Подложки карты уровней из магазина (копия frontend/assets/images/level-map-themes).
+    - assets/map-themes/
     # Переключатель профилей на Dart (вариант Б): ярус, значок, источник фразы, значки разделов — проба flutter-switcher-asset-fresh.
     - assets/switcher.json
     # «Знакомство» на Dart (вариант Б): игры, подбор на 27 сочетаний, вопросы, слайды — проба flutter-onboarding-asset-fresh.
