@@ -174,6 +174,8 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         gameOf: playable.gameOfId,
         enabledGames: () => schedule.enabledGames,
         enabledTask: schedule.isEnabledTask,
+        // Как в «Судоку»: пройденное ниже личного уровня очередь не предлагает.
+        earnedSteps: () => _ladder.best - 1,
       );
       await _adaptive!.load();
       _stars = await _store.readStars(spanCreditHub);
@@ -217,11 +219,12 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
 
   int? _nextPlayable(int from) {
     final steps = _steps;
-    final credited = spanCreditedTrailStars(widget.state, _profile);
+    // Взятое по личной очереди впереди пропущенной ступени перешагиваем.
+    final passed = _queueStars();
     for (var at = from - 1; at < steps.length; at++) {
       final id = steps[at].id;
       if (_canContinue(steps[at]) &&
-          (!credited.containsKey(id) || _hasAttempt(id))) {
+          (!passed.containsKey(id) || _hasAttempt(id))) {
         return at + 1;
       }
     }
@@ -239,6 +242,21 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
     }
     return saved;
   }
+
+  /// Пройденное для личной очереди. Зачёт задания сдают только «Парные картинки», у остальных
+  /// игр победа видна лишь по звезде уровня: по одному зачёту «Пропустить» возвращало тропу
+  /// к первым уровням (проверка после отзыва 02.01.2027).
+  Map<String, int> _queueStars() {
+    final saved = _savedStars(), credited = spanCreditedTrailStars(widget.state, _profile);
+    return {
+      for (final (index, step) in _steps.indexed)
+        step.id: ?(credited[step.id] ?? saved[index + 1]),
+    };
+  }
+
+  Map<int, int> _savedStars() => decodeLevelStars(
+    widget.state.get('${SharedState.prefix}${spanCreditHub}_stars_${SharedState.progressProfile(_profile)}'),
+  );
 
   Future<void> _editSchedule() async {
     final schedule = _schedule;
@@ -297,7 +315,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
       await adaptive.recordSkipped(_steps[next - 1].id);
       if (!mounted || widget.state.activeProfile != _profile) return;
       final pick = adaptive.pickNext(
-        stars: spanCreditedTrailStars(widget.state, _profile),
+        stars: _queueStars(),
         nextIndex: next - 1,
       );
       _opening = false;
@@ -370,7 +388,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
         if (result == TransitOutcome.skipped && _adaptive != null) {
           await _adaptive!.recordSkipped(step.id, hasAttempt: true);
           final pick = _adaptive!.pickNext(
-            stars: spanCreditedTrailStars(widget.state, _profile),
+            stars: _queueStars(),
             nextIndex: played - 1,
           );
           _opening = false;
@@ -387,7 +405,7 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
           final next = _next;
           if (next <= _steps.length) {
             final pick = adaptive.pickNext(
-              stars: spanCreditedTrailStars(widget.state, _profile),
+              stars: _queueStars(),
               nextIndex: next - 1,
             );
             _opening = false;
