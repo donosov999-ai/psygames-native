@@ -8,6 +8,7 @@
  * перехвачен нативной картой, иначе карточка снова ведёт в пустоту.
  */
 import { GAMES } from '@/src/constants/games';
+import { HUB_CONTENTS } from '@/src/constants/hubContents';
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 import { разобрать as parsePlaylists } from '@/src/services/playlistOverride';
 
@@ -42,7 +43,13 @@ describe('игры только с нативным экраном', () => {
 
   it('🔴 заводской состав держит их карточки, и разбор их не отбрасывает', () => {
     const fileText = readFileSync(PLAYLISTS_FILE, 'utf8');
-    expect(NATIVE_ONLY_ROUTES.filter((r) => !fileText.includes(`"маршрут":"${r}"`))).toEqual([]);
+    // Раздел, которого в файле нет ни у одного профиля («Объём памяти»), берёт состав из HUB_CONTENTS.
+    const factory = new Set(
+      Object.entries(HUB_CONTENTS)
+        .filter(([hub]) => !fileText.includes(`"${hub}":[`))
+        .flatMap(([, cards]) => cards.map((card) => (typeof card === 'string' ? card : card.route))),
+    );
+    expect(NATIVE_ONLY_ROUTES.filter((r) => !fileText.includes(`"маршрут":"${r}"`) && !factory.has(r))).toEqual([]);
     const parsed = parsePlaylists(fileText);
     expect(parsed.отброшено.filter((line) => NATIVE_ONLY_ROUTES.some((r) => line.includes(r)))).toEqual([]);
   });

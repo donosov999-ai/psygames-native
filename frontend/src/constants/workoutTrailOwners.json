@@ -239,6 +239,14 @@
   "hearing_trail",
   "/games/dictation"
  ],
+ "/games/dictation?mode=championship-facts": [
+  "hearing_trail",
+  "/games/dictation?mode=championship-facts"
+ ],
+ "/games/dictation?mode=championship-words": [
+  "hearing_trail",
+  "/games/dictation?mode=championship-words"
+ ],
  "/games/digit-span": [
   "span_grid_trail",
   "/games/digit-span"
@@ -455,6 +463,10 @@
   "chess_hub_trail",
   "/games/knights-queens"
  ],
+ "/games/language-rule": [
+  "languages_hub_trail",
+  "/games/language-rule"
+ ],
  "/games/largest-number": [
   "counting_hub_trail",
   "/games/largest-number"
@@ -474,6 +486,10 @@
  "/games/linesweeper-pair": [
   "counting_hub_trail",
   "/games/linesweeper-pair"
+ ],
+ "/games/listen-scene": [
+  "hearing_trail",
+  "/games/listen-scene"
  ],
  "/games/listening-span": [
   "span_grid_trail",
@@ -610,6 +626,10 @@
  "/games/math-sprint?mode=signed-expressions": [
   "counting_hub_trail",
   "/games/math-sprint?mode=signed-expressions"
+ ],
+ "/games/meaning-sets": [
+  "languages_hub_trail",
+  "/games/meaning-sets"
  ],
  "/games/memory-matrix": [
   "span_grid_trail",

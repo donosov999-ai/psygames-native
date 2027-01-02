@@ -222,10 +222,13 @@ void main() {
     expect(await store.readStars('mobile_balance'), {1: 2, 2: 3});
     expect(await store.readInt('mobile_balance.level'), 3);
     await tester.tap(find.byKey(const Key('level-result-next')));
-    await tester.pump(const Duration(milliseconds: 350));
-    final map = find.byKey(const Key('level-advance-trail'));
-    if (map.evaluate().isNotEmpty) {
-      Navigator.of(tester.element(map)).pop();
+    // Карта уровней проигрывает переход сама; «назад» на ней значило бы остаться на месте.
+    final next = find.descendant(
+      of: find.byKey(const Key('mobile-weight-0')),
+      matching: find.text('20'),
+    );
+    for (var i = 0; i < 160 && next.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
     expect(
