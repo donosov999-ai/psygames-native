@@ -1436,6 +1436,7 @@ const t: Record<string, string> = {
   "feedbackSendingProgress": "Wysyłanie… {n} s",
   "feedbackSendingSlow": "Przesyłanie zrzutu ekranu i nagrania — zwykle do 10 sekund. Nie zamykaj tego okna.",
   "feedbackTabDialog": "Rozmowa",
+  "feedbackWriteUs": "Napisz do nas",
   "field": "Pole",
   "figAcorn": "Żołądź",
   "figAnchor": "Kotwica",

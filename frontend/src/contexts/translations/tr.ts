@@ -4830,6 +4830,7 @@ const t: Record<string, string> = {
   "feedbackSendFailed": "Gönderilemedi. Bağlantını kontrol edip yeniden dene.",
   "feedbackTitle": "💬 Sorun ne?",
   "feedbackTabWrite": "Yaz",
+  "feedbackWriteUs": "Bize yaz",
   "dialogOffline": "Yazışma yüklenemedi. Bağlantını kontrol edip Yazışma'yı yeniden aç.",
   "dialogUnavailable": "Ekip yanıtları şu anda kullanılamıyor. Yine de Yaz sekmesinden mesaj gönderebilirsin.",
   "dialogEmpty": "Mesajların ve yanıtlarımız burada görünecek. İlk mesajı sen yaz!",

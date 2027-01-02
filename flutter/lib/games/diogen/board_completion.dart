@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../shell/answer_feedback.dart';
-import '../../shell/app_haptics.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -13,20 +13,20 @@ import '../../shell/shared_state.dart';
 /// Shared feedback and finish flow for Diogen boards. Non-final edits use
 /// the same cue; a solved board uses the separate victory cue once.
 final class DiogenBoardCompletion {
-  DiogenBoardCompletion(SharedState state, this.ladder, {this.playVictorySound = false})
-    : _haptics = AppHaptics(state),
+  DiogenBoardCompletion(SharedState state, this.ladder, {this.playVictorySound = true})
+    : _haptics = GameCues(state),
       _answer = AnswerFeedback(state);
 
   final LevelLadder ladder;
   final bool playVictorySound;
-  final AppHaptics _haptics;
+  final GameCues _haptics;
   final AnswerFeedback _answer;
 
   void _victoryCue() {
     if (playVictorySound) {
       _answer.victory();
     } else {
-      unawaited(_haptics.win());
+      _answer.victory(sound: false);
     }
   }
   bool _completed = false;

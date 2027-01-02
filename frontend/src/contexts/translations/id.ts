@@ -1436,6 +1436,7 @@ const t: Record<string, string> = {
   "feedbackSendingProgress": "Mengirim… {n} dtk",
   "feedbackSendingSlow": "Mengunggah tangkapan layar dan rekaman — biasanya sampai 10 detik. Mohon biarkan tetap terbuka.",
   "feedbackTabDialog": "Dialog",
+  "feedbackWriteUs": "Tulis kepada kami",
   "field": "Bidang",
   "figAcorn": "Biji Ek",
   "figAnchor": "Jangkar",

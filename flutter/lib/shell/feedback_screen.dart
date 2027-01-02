@@ -32,6 +32,9 @@ class FeedbackHost {
 
   /// Корень приложения — кадр для снимка (`main.dart`, `MaterialApp.builder`).
   static final shotKey = GlobalKey();
+  /// Версия, ради которой окно открылось само после обновления (`update_news.dart`); `null` — открыл человек.
+  static String? freshVersion;
+
   static Future<Map<String, Object?>> Function() reportMetadata =
       loadFeedbackReportMetadata;
 
@@ -94,6 +97,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _repeatFocus = FocusNode();
   final _replyAnchor = GlobalKey();
   final _timeline = ScrollController();
+  final _freshAnchor = GlobalKey();
+  /// Модель заметок пишет версию с «v».
+  late final String? _fresh = switch (FeedbackHost.freshVersion) { final v? => 'v$v', _ => null };
+  bool _freshShown = false;
+
+  /// После обновления внизу «Понятно»; форма ждёт за «Написать нам» — как в Chess & Go (Денис, 02.01.2027).
+  late bool _writing = _fresh == null;
   List<_M> _news = const [];
   int? _knownTimelineSize;
   bool _loadingNews = false;
@@ -337,7 +347,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     if (settled && _knownTimelineSize != entries.length) {
       final first = _knownTimelineSize == null;
       _knownTimelineSize = entries.length;
-      if (target == null &&
+      if (_fresh != null && !_freshShown) {
+        // Новость наверх; пока карточки нет (архив ещё читается), лента не прыгает в конец.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final card = _freshAnchor.currentContext;
+          if (!mounted || card == null) return;
+          _freshShown = true;
+          Scrollable.ensureVisible(card);
+        });
+      } else if (target == null &&
           (first ||
               (_timeline.hasClients && _timeline.position.extentAfter < 72))) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -376,7 +394,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       ),
                     for (final (_, item) in ordered)
                       if (item['publicRelease'] == true)
-                        _releaseCard(web, item, _s(m['newsLabel']))
+                        KeyedSubtree(
+                          key: item['version'] == _fresh ? _freshAnchor : null,
+                          child: _releaseCard(web, item, _s(m['newsLabel'])),
+                        )
                       else
                         _bubble(web, item, dialog, primary),
                     if (_opt(m['thanks']) case final th?)
@@ -390,7 +411,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 constraints: BoxConstraints(maxHeight: box.maxHeight * .61),
                 child: SingleChildScrollView(
                   key: const ValueKey('feedback-composer'),
-                  child: Column(
+                  child: !_writing ? _gotIt(primary) : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ExpansionTile(
@@ -446,6 +467,42 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       ),
     );
   }
+
+  static Color _inkOn(Color fill) =>
+      ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
+      ? _white
+      : const Color(0xFF17131D);
+
+  /// Второй выход, под большим пальцем: «Закрыть» в шапке замечают не все.
+  Widget _gotIt(Color primary) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton(
+          key: const ValueKey('feedback-got-it'),
+          style: FilledButton.styleFrom(
+            backgroundColor: primary,
+            foregroundColor: _inkOn(primary),
+            minimumSize: const Size(0, 52),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: _close,
+          child: Text(
+            L.t('btn_got_it'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('feedback-write-us'),
+          style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+          onPressed: () => setState(() => _writing = true),
+          child: Text(L.t('feedbackWriteUs'), textAlign: TextAlign.center),
+        ),
+      ],
+    ),
+  );
 
   Widget _messengerHeader(BuildContext context, _M m) {
     final ink = _diamond.foreground;
@@ -536,6 +593,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       side: BorderSide(color: web.border),
     ),
     child: ExpansionTile(
+      initiallyExpanded: entry['version'] == _fresh,
+      shape: const Border(), // иначе черта раскрытой плитки торчит за скруглённые углы карточки
       leading: Icon(Icons.campaign_outlined, color: web.textSecondary),
       title: Text(
         '$label · ${entry['version']}',
@@ -1247,10 +1306,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     Color primary = _red,
   }) {
     final sending = f['sending'] == true;
-    final sendInk =
-        ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
-        ? _white
-        : const Color(0xFF17131D);
+    final sendInk = _inkOn(primary);
     const spinner = SizedBox.square(
       dimension: 20,
       child: CircularProgressIndicator(strokeWidth: 2.5, color: _white),

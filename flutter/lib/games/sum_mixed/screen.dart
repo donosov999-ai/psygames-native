@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/authored_attempt.dart';
 import '../../shell/boss_round.dart';
@@ -62,7 +62,7 @@ class _SumMixedScreenState extends State<SumMixedScreen>
   static const _resetDelay = Duration(milliseconds: 300);
   static const _tickMs = 100;
 
-  late final AppHaptics _haptics = AppHaptics(widget.state);
+  late final GameCues _haptics = GameCues(widget.state);
   late LevelLadder _ladder;
   late Rng _rng;
   late MixedCfg _cfg;

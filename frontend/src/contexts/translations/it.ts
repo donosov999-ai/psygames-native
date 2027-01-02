@@ -2867,6 +2867,7 @@ const t: Record<string, string> = {
   "feedbackSendFailed": "Invio non riuscito. Controlla la connessione e riprova.",
   "feedbackFabLabel": "Segnala un problema",
   "feedbackTabWrite": "Scrivere",
+  "feedbackWriteUs": "Scrivici",
   "feedbackTabDialog": "Dialogo",
   "bugFixTeam": "Team PsyGames",
   "bugFixUnreadReply": "Nuova risposta",

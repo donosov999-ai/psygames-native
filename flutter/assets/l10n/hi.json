@@ -1432,6 +1432,7 @@
 "feedbackSendingProgress":"भेजा जा रहा है… {n} से.",
 "feedbackSendingSlow":"स्क्रीनशॉट और रिकॉर्डिंग अपलोड हो रही है — आमतौर पर 10 सेकंड तक। कृपया इसे बंद न करें।",
 "feedbackTabDialog":"संवाद",
+"feedbackWriteUs":"हमें लिखें",
 "field":"क्षेत्र",
 "figAcorn":"बलूत",
 "figAnchor":"लंगर",

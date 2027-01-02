@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
@@ -251,7 +251,7 @@ class _WordCrosswordState extends State<WordCrosswordScreen> {
 
   Future<void> _change(CrosswordCell? start) async {
     if (_busy || _won != null) return;
-    final feedback = AppHaptics(widget.state);
+    final feedback = GameCues(widget.state);
     if (_shadeTool && start != null) {
       if (_tiles().containsKey(start)) {
         setState(() => _error = start);
@@ -292,7 +292,7 @@ class _WordCrosswordState extends State<WordCrosswordScreen> {
     await _completeMove(feedback, start != null);
   }
 
-  Future<void> _completeMove(AppHaptics feedback, bool placed) async {
+  Future<void> _completeMove(GameCues feedback, bool placed) async {
     try {
       final board = _shadedBoard;
       if (_placed.length == _board.words.length &&

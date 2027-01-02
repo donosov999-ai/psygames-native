@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
@@ -45,7 +45,7 @@ class ChainChallengeScreen extends StatefulWidget {
 }
 
 class _ChainChallengeScreenState extends State<ChainChallengeScreen> {
-  late final _haptics = AppHaptics(widget.state);
+  late final _haptics = GameCues(widget.state);
   late final String _profile = widget.state.activeProfile;
   late ChainChallengeRound _round;
   late ResumeStore _resume;

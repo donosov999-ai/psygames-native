@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
@@ -105,7 +105,7 @@ class _ChessDiogenScreenState extends State<ChessDiogenScreen> {
           _resume(level, legacy: true).peek() != null);
 
   final _moves = <int>[];
-  late final _haptics = AppHaptics(widget.state);
+  late final _haptics = GameCues(widget.state);
   final _cells = <int, int>{};
   Future<void> _pending = Future.value();
   var _selected = 0;

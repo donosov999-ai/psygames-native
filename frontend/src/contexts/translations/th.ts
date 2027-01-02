@@ -1436,6 +1436,7 @@ const t: Record<string, string> = {
   "feedbackSendingProgress": "กำลังส่ง… {n} วิ",
   "feedbackSendingSlow": "กำลังอัปโหลดภาพหน้าจอและวิดีโอ — ปกติไม่เกิน 10 วินาที โปรดเปิดหน้านี้ไว้",
   "feedbackTabDialog": "บทสนทนา",
+  "feedbackWriteUs": "เขียนถึงเรา",
   "field": "พื้นที่",
   "figAcorn": "ลูกโอ๊ก",
   "figAnchor": "สมอเรือ",

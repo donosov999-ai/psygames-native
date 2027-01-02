@@ -216,6 +216,7 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first,
+      maxScrolls: 400, // архив растёт с каждым выпуском: запаса в 50 прокруток хватило до 2.75.29
     );
     // Длина заметок меняется каждый выпуск: кнопка могла остаться под нижней панелью.
     await Scrollable.ensureVisible(t.element(key(id)), alignment: 0.5);

@@ -179,6 +179,13 @@ flutter:
     - assets/game_sfx_packs/deep/
     - assets/game_sfx_packs/chipbass/
     - assets/game_sfx_packs/buzz/
+    - assets/game_sfx_families/cards/
+    - assets/game_sfx_families/blocks/
+    - assets/game_sfx_families/drops/
+    - assets/game_sfx_families/symbols/
+    - assets/game_sfx_families/lines/
+    - assets/game_sfx_families/quick/
+    - assets/game_sfx_families/calm/
     - assets/arcade_announcer/en/
     - assets/coach_voice/ru/
     - assets/coach_voice/en/

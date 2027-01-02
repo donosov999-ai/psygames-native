@@ -1432,6 +1432,7 @@
 "feedbackSendingProgress":"Gönderiliyor… {n} sn",
 "feedbackSendingSlow":"Ekran görüntüsü ve kayıt gönderiliyor, genellikle 10 saniyeye kadar sürer. Lütfen bu pencereyi kapatma.",
 "feedbackTabDialog":"Yazışma",
+"feedbackWriteUs":"Bize yaz",
 "field":"Alan",
 "figAcorn":"Meşe palamudu",
 "figAnchor":"Çapa",

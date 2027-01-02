@@ -2683,6 +2683,7 @@ const t: Record<string, string> = {
   "feedbackSendFailed": "发送失败。请检查网络后重试。",
   "feedbackFabLabel": "反馈问题",
   "feedbackTabWrite": "写信",
+  "feedbackWriteUs": "联系我们",
   "feedbackTabDialog": "对话",
   "bugFixTeam": "PsyGames 团队",
   "bugFixUnreadReply": "新回复",
