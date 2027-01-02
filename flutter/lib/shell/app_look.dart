@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'shared_state.dart';
 import 'design_template.dart';
+import 'sound_pack.dart';
 
 /// 🔴 ВИД ПРИЛОЖЕНИЯ — ТЕМ ЖЕ ПРАВИЛОМ, ЧТО У ВЕБА (задача eae0879c).
 ///
@@ -95,6 +96,7 @@ class AppLook {
     mode.value = isDark(s) ? ThemeMode.dark : ThemeMode.light;
     accent.value = accentOf(s);
     mapTheme.value = mapThemeOf(s);
+    SoundPack.worn.value = SoundPack.of(s);
   }
 
   /// Цвет токена веба (`background`, `surface`, `card`, `text`, `textSecondary`, `border`…).

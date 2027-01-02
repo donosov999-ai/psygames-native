@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flame_audio/flame_audio.dart' as flame;
 import 'package:flutter_soloud/flutter_soloud.dart' as so;
 
+import 'sound_pack.dart';
+
 /// An explicit comparison build opts in. Normal builds initialize neither engine.
 const gameSfxEngine = String.fromEnvironment('PSYGAMES_SFX_ENGINE', defaultValue: 'off');
 enum GameSound { selection, transfer, landing, group, victory, correct, wrong }
@@ -80,9 +82,17 @@ GameSoundBackend? pilotSoundBackend() => switch (gameSfxEngine) {
   _ => null,
 };
 
+/// Файл звука: надетого набора из магазина или обычный.
+String gameSoundAsset(GameSound sound, SoundPack? pack) =>
+    pack?.asset(sound.name) ?? 'game_sfx_pilot/${_files[sound]}';
+
 class FlameSoundBackend implements GameSoundBackend {
+  FlameSoundBackend({this.pack});
+
+  /// Набор, который пробуют в магазине; обычно `null` — берётся надетый.
+  final SoundPack? pack;
   final _players = <flame.AudioPlayer>{};
-  final _cache = flame.AudioCache(prefix: 'assets/game_sfx_pilot/');
+  final _cache = flame.AudioCache(prefix: 'assets/');
   @override
   Future<void> play(GameSound sound, double volume, bool Function() current) async {
     if (!current()) return;
@@ -94,7 +104,7 @@ class FlameSoundBackend implements GameSoundBackend {
         android: const flame.AudioContextAndroid(audioFocus: flame.AndroidAudioFocus.none),
       ));
       await player.setReleaseMode(flame.ReleaseMode.stop);
-      await player.setSource(flame.AssetSource(_files[sound]!));
+      await player.setSource(flame.AssetSource(gameSoundAsset(sound, pack ?? SoundPack.worn.value)));
       await player.setVolume(volume);
       if (!current() || !_players.contains(player)) return;
       player.onPlayerComplete.listen((_) { unawaited(_release(player)); });

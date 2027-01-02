@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sudoku/symbols.dart';
 import 'package:psygames_flutter/shell/app_look.dart';
 import 'package:psygames_flutter/shell/collection_model.dart';
+import 'package:psygames_flutter/shell/game_effect_audio.dart';
 import 'package:psygames_flutter/shell/home_inputs.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
@@ -14,6 +15,7 @@ import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/shop_actions.dart';
 import 'package:psygames_flutter/shell/shop_model.dart';
+import 'package:psygames_flutter/shell/sound_pack.dart';
 import 'package:psygames_flutter/shell/training_history.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,10 +26,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// и смотрит глазами того места, которое его показывает. Новый тип товара без показа — красное.
 const profile = 'free';
 final day = DateTime(2027);
-
-/// ⚠️ ДОЛГ, а не образец: звуковые наборы магазин продаёт, а звуки приложения их не спрашивают.
-/// Список только уменьшается; пункт уходит, когда набор начинает звучать.
-const knownDebts = {'sound'};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -71,6 +69,7 @@ void main() {
   Object? shown(String type) => switch (type) {
         'accent' => AppLook.accentOf(state),
         'theme' => AppLook.mapThemeOf(state),
+        'sound' => gameSoundAsset(GameSound.correct, SoundPack.of(state)),
         'coat' => PetCat.coat(state),
         'pet' => PetCat.wear(state),
         'background' => (header()['images']! as Map)['profileBg'],
@@ -93,7 +92,6 @@ void main() {
     final dead = <String>[];
     for (final item in data.cosmetics) {
       final type = item['type']! as String;
-      if (knownDebts.contains(type)) continue;
       await open();
       if (item['value'] == profile || item['value'] == data.digitDefault(profile)) {
         if (type != 'theme') continue; // своё и так надето и не продаётся
@@ -103,11 +101,6 @@ void main() {
       if (shown(type) == before) dead.add('${item['id']}');
     }
     expect(dead, isEmpty, reason: 'монеты уходят, вид не меняется');
-  });
-
-  test('долги — только те, что есть в магазине', () async {
-    await open();
-    expect({for (final item in data.cosmetics) item['type']}, containsAll(knownDebts));
   });
 
   test('все 12 тем карты продаются в каждом профиле, своя тоже', () async {

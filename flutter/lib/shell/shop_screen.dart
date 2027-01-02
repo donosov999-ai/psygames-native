@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:synapse_pet/synapse_pet.dart' show SynapseFace;
 
+import 'app_haptics.dart';
+import 'audio_host.dart' show appSoundOn;
 import 'chrome_art.dart';
 import 'feedback_fab.dart' show FabRules;
 import 'game_colors.dart';
+import 'game_effect_audio.dart';
 import 'info_screens.dart' show ModelPage, circleBack;
 import 'ion_icon.dart';
 import 'l10n.dart';
@@ -14,6 +17,7 @@ import 'screen_ui.dart';
 import 'shared_state.dart';
 import 'shop_actions.dart';
 import 'shop_model.dart';
+import 'sound_pack.dart';
 import 'stats_model.dart' show activeProfileOf;
 import 'tab_chrome.dart';
 import 'training_history.dart' show Wall, deviceWall;
@@ -51,6 +55,10 @@ class ShopScreen extends StatefulWidget {
   static int Function() now = () => DateTime.now().millisecondsSinceEpoch;
   @visibleForTesting
   static Wall wall = deviceWall;
+
+  /// Звуковой движок прослушивания наборов. Пробы подставляют свой.
+  @visibleForTesting
+  static GameSoundBackend? Function(SoundPack pack) soundBackend = (pack) => FlameSoundBackend(pack: pack);
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
@@ -171,6 +179,8 @@ class _ShopScreenState extends State<ShopScreen> {
     }
     _debounce?.cancel();
     _own.dispose();
+    _listening++;
+    unawaited(_audio?.dispose());
     super.dispose();
   }
 
@@ -185,6 +195,34 @@ class _ShopScreenState extends State<ShopScreen> {
       _lostFrom = ScreenUi.model(ShopScreen.route).value;
     }
     ScreenUi.act(ShopScreen.route, action, args);
+  }
+
+  GameEffectAudio? _audio;
+  int _listening = 0;
+
+  /// Дать послушать набор: «верно», «ошибка», «победа» — со своей вибрацией. До покупки и при надевании.
+  /// Тумблеры «Звук» и «Вибрация» действуют и здесь.
+  Future<void> _listen(String? id) async {
+    final state = widget.state;
+    final pack = SoundPack.byValue([
+      for (final c in _data?.cosmetics ?? const <Map<String, Object?>>[]) if (c['id'] == id) c['value'],
+    ].firstOrNull);
+    if (state == null || pack == null) return;
+    final turn = ++_listening;
+    await _audio?.dispose();
+    if (!mounted || turn != _listening) return;
+    final audio = _audio = GameEffectAudio(backend: ShopScreen.soundBackend(pack), enabled: () => appSoundOn(state));
+    final haptics = AppHaptics(state, pack: pack);
+    for (final (sound, touch) in [
+      (GameSound.correct, haptics.hit),
+      (GameSound.wrong, haptics.miss),
+      (GameSound.victory, haptics.win),
+    ]) {
+      if (!mounted || turn != _listening) return;
+      audio.emit(sound, 'listen$turn');
+      unawaited(touch());
+      await Future<void>.delayed(const Duration(milliseconds: 620));
+    }
   }
 
   Future<void> _perform(String action, String? id) async {
@@ -202,6 +240,10 @@ class _ShopScreenState extends State<ShopScreen> {
         action, id: id, profile: profile, today: ShopScreen.wall(ShopScreen.now()),
       );
       if (result.changed.isNotEmpty) await widget.syncWrites!(result.changed);
+      // «Тапни «Надеть» — сразу слышно» (shopSoundSection).
+      if (action == 'toggle' && result.changed.contains(ShopActions.soundKey) && state.get(ShopActions.soundKey) != null) {
+        unawaited(_listen(id));
+      }
       if (!mounted || state.activeProfile != profile) return;
       _lost = false;
       _noteProfile = profile;
@@ -491,7 +533,22 @@ class _ShopScreenState extends State<ShopScreen> {
             'shop-item-${it['id']}',
             edge: on ? accent : null,
             edgeW: on ? 2 : 1,
-            lead: swatch(_map(it['swatch'])),
+            lead: sec['type'] == 'sound'
+                ? Semantics(
+                    button: true,
+                    label: '${L.t('srsListen')}: ${_s(it['name'])}',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: Key('shop-listen-${it['id']}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => unawaited(_listen(it['id'] as String?)),
+                      child: SizedBox.square(
+                        dimension: 44,
+                        child: Center(child: swatch({..._map(it['swatch']), 'icon': 'play'})),
+                      ),
+                    ),
+                  )
+                : swatch(_map(it['swatch'])),
             texts: [name(it['name']), desc(it['desc']), if (!catalog || owned) price(it['price'], dim: owned)],
             buttons: [
               if (owned)
