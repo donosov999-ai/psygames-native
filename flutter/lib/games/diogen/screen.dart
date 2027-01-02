@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/aux_action.dart';
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/aurora_scope.dart';
@@ -107,7 +107,7 @@ class _DiogenScreenState extends State<DiogenScreen>
         'counting_circles',
         'broken_calculator',
       }.contains(_gameId);
-  late final _haptics = AppHaptics(widget.state);
+  late final _haptics = GameCues(widget.state);
   int get _pencilSize =>
       _numbers?.n ??
       switch (_logic?.symbols) {

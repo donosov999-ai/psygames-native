@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../../shell/app_haptics.dart';
+import '../../../shell/game_sound_family.dart';
 import '../../../shell/game_colors.dart';
 import '../../../shell/game_play_surface.dart';
 import '../../../shell/game_preset.dart';
@@ -34,7 +34,7 @@ class LetterGridScreen extends StatefulWidget {
 }
 
 class _LetterGridState extends State<LetterGridScreen> {
-  late final _haptics = AppHaptics(widget.state);
+  late final _haptics = GameCues(widget.state);
   late final bool _personal;
   late final _language = wordPuzzleLocale(widget.state.wordLanguage);
   late final AuthoredAnagramBank _bank;

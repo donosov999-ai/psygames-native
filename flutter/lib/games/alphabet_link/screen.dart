@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/hub_screen.dart';
@@ -113,7 +113,7 @@ class _AlphabetLinkState extends State<AlphabetLinkScreen> {
         ..clear()
         ..addAll(game.paths);
     });
-    final feedback = AppHaptics(widget.state);
+    final feedback = GameCues(widget.state);
     try {
       if (game.isWon) {
         unawaited(feedback.win());

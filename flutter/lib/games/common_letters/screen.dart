@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -129,7 +129,7 @@ class _CommonLettersState extends State<CommonLettersScreen> {
         _selected = _nextFree(_selected + 1) ?? _selected;
       }
     });
-    final feedback = AppHaptics(widget.state);
+    final feedback = GameCues(widget.state);
     try {
       if (_board.accepts(_entries)) {
         unawaited(feedback.win());

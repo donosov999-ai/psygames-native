@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -135,7 +135,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
       await _win();
       return;
     }
-    final haptics = AppHaptics(widget.state);
+    final haptics = GameCues(widget.state);
     unawaited(incorrect ? haptics.miss() : haptics.hit());
     if (!_personal) return;
     await widget.state.set(
@@ -146,7 +146,7 @@ class _WordConnectionsState extends State<WordConnectionsScreen> {
 
   Future<void> _win() async {
     setState(() => saving = true);
-    unawaited(AppHaptics(widget.state).win());
+    unawaited(GameCues(widget.state).win());
     try {
       final counted = await ladder.win(stars: 3);
       if (_personal) await widget.state.set(draftKey, '');

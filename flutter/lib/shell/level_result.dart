@@ -32,6 +32,7 @@ import 'game_shell.dart';
 import 'pet_cat.dart';
 import 'l10n.dart';
 import 'leaderboard_panel.dart';
+import 'game_sound_family.dart';
 import 'level_ladder.dart';
 import 'level_map.dart';
 import 'lesson.dart';
@@ -580,6 +581,7 @@ class _LevelResultState extends State<LevelResult>
         return;
       }
       final saved = ladder?.lastSavedWin;
+      GameSoundScope.victoryOnce();
       announcer?.win(
         route,
         widget.level,
