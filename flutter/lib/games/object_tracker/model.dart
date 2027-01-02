@@ -111,6 +111,15 @@ class ObjectTrackerRound {
   final int closeApproachTier;
 
   double get objectRadius => trackerObjectRadius;
+
+  /// Тот же круг с другим списком целей (число прежнее).
+  ObjectTrackerRound withTargets(List<String> ids) => ObjectTrackerRound(
+    id: id, seed: seed, level: level, difficulty: difficulty,
+    objectCount: objectCount, targetCount: targetCount, targetIds: ids,
+    initialWorld: initialWorld, speed: speed, speedTier: speedTier,
+    durationMs: durationMs, durationTier: durationTier,
+    closeApproachStrength: closeApproachStrength, closeApproachTier: closeApproachTier,
+  );
 }
 
 // ──────────────────────────────── Раздача круга ──────────────────────────────
@@ -137,20 +146,23 @@ double trackerSpeedForLevel(int level) {
   return 0.085 + math.min(10, ((math.max(1, level) - 1) / 3).floor()) * 0.012;
 }
 
-ObjectTrackerRound generateObjectTrackerRound(String seed, int requestedLevel) {
+/// Нагрузка круга, заданная сверху (`circle.dart`); без неё — лестница веба, байт в байт.
+typedef TrackerLoad = ({int objects, int targets, double speed, int durationMs});
+
+ObjectTrackerRound generateObjectTrackerRound(String seed, int requestedLevel, {TrackerLoad? load}) {
   final normalizedSeed = normalizeSeed(seed);
   // Уровни 1…41 — прежние байт в байт; выше растёт только скорость (шарики, цели,
   // длительность и сближения к 41-му уже на своём верху).
   final level = math.max(1, requestedLevel.floor());
   final rng = createRng('$normalizedSeed:$level:$trackerGeneratorVersion');
-  final objectCount = objectCountForLevel(level);
-  final targetCount = targetCountForLevel(level, objectCount);
+  final objectCount = load?.objects ?? objectCountForLevel(level);
+  final targetCount = load?.targets ?? targetCountForLevel(level, objectCount);
   final above = math.max(0, level - trackerLevels);
   final speedTier = above > 0 ? 10 + (above / 3).floor() : math.min(10, ((level - 1) / 3).floor());
   final durationTier = math.min(10, ((level - 1) / 4).floor());
   final closeApproachTier = math.min(8, ((level - 1) / 5).floor());
-  final speed = trackerSpeedForLevel(level);
-  final durationMs = 2800 + durationTier * 450;
+  final speed = load?.speed ?? trackerSpeedForLevel(level);
+  final durationMs = load?.durationMs ?? 2800 + durationTier * 450;
   final closeApproachStrength = closeApproachTier / 8;
   final positions = shuffle(rng, gridPositions(objectCount));
 
@@ -424,8 +436,8 @@ TrackerWorldValidation validateTrackerWorld(
 
 List<String> validateObjectTrackerRound(ObjectTrackerRound round) {
   final issues = <String>[];
-  if (round.objectCount < 4 || round.objectCount > 12) issues.add('шариков ${round.objectCount}');
-  if (round.targetCount < 1 || round.targetCount > 5 || round.targetCount >= round.objectCount) {
+  if (round.objectCount < 4 || round.objectCount > 16) issues.add('шариков ${round.objectCount}');
+  if (round.targetCount < 1 || round.targetCount > 7 || round.targetCount >= round.objectCount) {
     issues.add('целей ${round.targetCount}');
   }
   if (round.targetIds.length != round.targetCount ||
@@ -437,7 +449,8 @@ List<String> validateObjectTrackerRound(ObjectTrackerRound round) {
   if (round.initialWorld.timeMs != 0) issues.add('время старта не ноль');
   if (round.durationMs < 2000 || round.durationMs > 10000) issues.add('длительность вне договора');
   // Договор веба — до 0,3; выше 41-го уровня скорость растёт без потолка, и предел — её же формула.
-  if (round.speed <= 0 || round.speed > math.max(0.3, trackerSpeedForLevel(round.level) + 1e-12)) {
+  // Круги уровня (`circle.dart`) быстрее лестницы веба — до 1,6 её предела.
+  if (round.speed <= 0 || round.speed > 1.6 * math.max(0.3, trackerSpeedForLevel(round.level))) {
     issues.add('скорость вне договора');
   }
   if (round.closeApproachStrength < 0 || round.closeApproachStrength > 1) {

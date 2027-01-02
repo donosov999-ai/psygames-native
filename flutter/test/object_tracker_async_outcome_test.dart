@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/object_tracker/model.dart';
+import 'package:psygames_flutter/games/object_tracker/circle.dart';
 import 'package:psygames_flutter/games/object_tracker/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -12,6 +12,8 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/tracker_play.dart';
 
 String ballLabel(WidgetTester tester, int index) => tester
     .widget<Semantics>(
@@ -25,41 +27,19 @@ String ballLabel(WidgetTester tester, int index) => tester
     .properties
     .label!;
 
-// Read the preview targets from the real UI, then let the real ticker finish.
-// No private handlers/state or fabricated completion metrics.
-Future<int> selectRound(WidgetTester tester, {required bool passed}) async {
-  final balls = find.byKey(const Key('поле'));
-  expect(balls, findsOneWidget);
-  final targets = <int>[];
-  var count = 0;
-  while (find.byKey(Key('шарик$count')).evaluate().isNotEmpty) {
-    if (ballLabel(tester, count).contains(L.t('trkA11yTarget'))) {
-      targets.add(count);
-    }
-    count += 1;
-  }
-  expect(targets, isNotEmpty);
-  await tester.tap(find.byKey(const Key('поехали')));
-  await tester.pump();
-  for (var i = 0; i < 600; i++) {
-    if (find.byKey(const Key('готово')).evaluate().isNotEmpty) break;
-    await tester.pump(const Duration(milliseconds: 16));
-  }
-  expect(find.byKey(const Key('готово')), findsOneWidget);
-  final selected = passed
-      ? targets
-      : [
-          List.generate(
-            count,
-            (i) => i,
-          ).firstWhere((i) => !targets.contains(i)),
-        ];
-  for (final index in selected) {
-    await tester.tap(find.byKey(Key('шарик$index')));
-    await tester.pump();
-    expect(ballLabel(tester, index), contains(L.t('trkA11yChosen')));
-  }
-  return selected.first;
+// Оба круга сыграны нажатиями; возвращает последний выбранный шарик.
+Future<int> selectRound(WidgetTester tester, {required bool passed, int level = 1}) async {
+  await playTracker(tester, level: level, passed: passed);
+  return trackerPicks(
+    TrackerCircle.deal('object-tracker-$level', level, trackerCirclesToWin - 1),
+    right: passed,
+  ).last;
+}
+
+/// Ответ держится на поле чуть больше секунды — часы идут только по явному pump.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 1300));
+  await tester.pumpAndSettle();
 }
 
 Future<void> boot(WidgetTester tester, SharedState state) async {
@@ -140,25 +120,18 @@ void main() {
           await boot(tester, state);
           final selected = await selectRound(tester, passed: passed);
           final before = ballLabel(tester, selected);
-          final submit = find.byKey(const Key('готово'));
-          // Two real taps before rebuild also exercise the stale enabled button.
-          await tester.tap(submit);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(
             outcomes,
             isEmpty,
             reason: 'outcome follows the existing save contract',
           );
-          final disabled =
-              tester.widget<FilledButton>(submit).onPressed == null;
-          await tester.tap(submit);
           await tester.tap(find.byKey(Key('шарик$selected')));
-          await tester.pumpAndSettle();
+          await settle(tester);
           final after = ballLabel(tester, selected);
           expect(find.byKey(const Key('level-result-next')), findsNothing);
           gate.complete();
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(
             reports,
             hasLength(1),
@@ -167,20 +140,18 @@ void main() {
           expect(outcomes, [
             passed,
           ], reason: 'one actual outcome, including frozen presets');
-          expect(disabled, isTrue, reason: 'submit is disabled while saving');
           expect(after, before, reason: 'selection is frozen while saving');
           checkReport(reports.single, kind);
           expect(
             state.get('psygames_object_tracker_level___shared__'),
             kind == 'ordinary' && passed ? '2' : '1',
           );
-          final round = generateObjectTrackerRound('object-tracker-1', 1);
           expect(
             tester.widget<Text>(find.byKey(const Key('level-result-score'))).data,
             L.f('trkResultWin', {
-              'hits': passed ? '${round.targetCount}' : '0',
-              'total': '${round.targetCount}',
-              'extra': passed ? '0' : '1',
+              'hits': passed ? '2' : '0',
+              'total': '2',
+              'extra': passed ? '0' : '2',
             }),
           );
           expect(
@@ -189,9 +160,9 @@ void main() {
           );
           await tester.tap(find.byKey(const Key('level-result-next')));
           await tester.pumpAndSettle();
-          await selectRound(tester, passed: passed);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
+          // Личная победа ведёт на следующий уровень, остальное — повтор того же.
+          await selectRound(tester, passed: passed, level: kind == 'ordinary' && passed ? 2 : 1);
+          await settle(tester);
           expect(
             reports,
             hasLength(2),
@@ -217,15 +188,14 @@ void main() {
           LevelLadder.onOutcome = (result, lesson) => outcomes.add(result);
           await boot(tester, state);
           await selectRound(tester, passed: passed);
-          await tester.tap(find.byKey(const Key('готово')));
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(reports, hasLength(1));
           expect(outcomes, isEmpty);
           await tester.tap(find.bySemanticsLabel(L.t('restart')).first);
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(find.byKey(const Key('поехали')), findsOneWidget);
           gate.complete();
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(outcomes, [
             passed,
           ], reason: 'submitted old attempt still finishes its report');
@@ -237,8 +207,7 @@ void main() {
           );
           expect(find.byKey(const Key('level-result-next')), findsNothing);
           await selectRound(tester, passed: !passed);
-          await tester.tap(find.byKey(const Key('готово')));
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(reports, hasLength(2));
           expect(outcomes, [passed, !passed]);
           expect(
@@ -257,9 +226,8 @@ void main() {
     var reports = 0;
     SessionReport.sink = (_) async { reports += 1; };
     await boot(tester, state);
-    await selectRound(tester, passed: true);
-    await tester.tap(find.byKey(const Key('готово')));
-    await tester.pumpAndSettle();
+    await selectRound(tester, passed: true, level: 2);
+    await settle(tester);
     final outcome = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(outcome.report, isNotNull);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
@@ -281,11 +249,10 @@ void main() {
     LevelLadder.onOutcome = (result, lesson) => outcomes.add(result);
     await boot(tester, state);
     await selectRound(tester, passed: false);
-    await tester.tap(find.byKey(const Key('готово')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.pumpWidget(const SizedBox.shrink());
     gate.complete();
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(reports, 1);
     expect(outcomes, [false]);
     expect(tester.takeException(), isNull);
