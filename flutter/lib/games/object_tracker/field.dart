@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
+import 'ball.dart';
 import 'circle.dart';
 import 'model.dart';
-
-/// Шары фиолетовые у всех профилей: золотое кольцо цели на оранжевой теме терялось.
-final Color _tone = MagicPuzzlePalette.gem(0);
 
 enum TrackerStage { preview, moving, selection, answer }
 
@@ -74,14 +72,20 @@ class TrackerField extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       final size = sizeFor(c.maxWidth, height);
       final ball = math.min(size.width, math.max(minBall, size.width * circle.round.objectRadius * 2));
+      // На сетке нажимается вся клетка, а шар в неё вписан: на узком телефоне клетка ниже шара.
+      final grid = circle.grid;
+      final box = grid == null ? Size.square(ball) : Size(size.width / grid.cols, size.height / grid.rows);
+      final drawn = math.min(ball, box.shortestSide * (grid == null ? 1 : .88));
       Widget ballAt(int i) {
         final object = world.objects[i];
         final mark = markOf(object.id);
         final live = stage == TrackerStage.selection && onTap != null;
         return Positioned(
           key: Key('${setup ? 'setup-' : ''}шарик$i'),
-          left: (object.x * size.width - ball / 2).clamp(0.0, size.width - ball),
-          top: (object.y * size.height - ball / 2).clamp(0.0, size.height - ball),
+          left: (object.x * size.width - box.width / 2).clamp(0.0, size.width - box.width),
+          top: (object.y * size.height - box.height / 2).clamp(0.0, size.height - box.height),
+          width: box.width,
+          height: box.height,
           child: Semantics(
             button: live,
             label: [
@@ -93,7 +97,9 @@ class TrackerField extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: live ? () => onTap!(object.id) : null,
-              child: CustomPaint(size: Size.square(ball), painter: _Ball(roles, mark)),
+              child: Center(
+                child: CustomPaint(size: Size.square(drawn), painter: GlossyBall(roles, mark)),
+              ),
             ),
           ),
         );
@@ -110,16 +116,9 @@ class TrackerField extends StatelessWidget {
           key: Key(setup ? 'setup-поле' : 'поле'),
           size: size,
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color.lerp(roles.cellAlt, _tone, 0.22)!, roles.stimulusField],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: roles.reward, width: 2),
-            ),
+            decoration: ballFieldDecoration(roles),
             child: Stack(clipBehavior: Clip.none, children: [
+              if (grid != null) ..._cells(grid, size, roles),
               for (var i = 0; i < world.objects.length; i += 1)
                 if (!above.contains(i)) ballAt(i),
               if (closed > 0) _shutter(size, closed, roles),
@@ -129,6 +128,23 @@ class TrackerField extends StatelessWidget {
         ),
       );
     });
+  }
+
+  List<Widget> _cells(TrackerGrid grid, Size size, GameColors roles) {
+    final w = size.width / grid.cols, h = size.height / grid.rows;
+    return [
+      for (var i = 0; i < grid.cols * grid.rows; i += 1)
+        Positioned(
+          key: ValueKey('${setup ? 'setup-' : ''}tracker-cell-$i'),
+          left: i % grid.cols * w + 3,
+          top: i ~/ grid.cols * h + 3,
+          width: w - 6,
+          height: h - 6,
+          child: DecoratedBox(
+            decoration: ballCellDecoration(roles),
+          ),
+        ),
+    ];
   }
 
   /// Две створки сходятся к середине полосы.
@@ -161,78 +177,4 @@ class TrackerField extends StatelessWidget {
       child: IgnorePointer(child: Stack(children: [side(true), side(false)])),
     );
   }
-}
-
-enum TrackerMark { none, target, flash, right, wrong, missed }
-
-/// Шар: свет сверху слева, тень под ним, знак — кольцом поверх.
-class _Ball extends CustomPainter {
-  const _Ball(this.roles, this.mark);
-
-  final GameColors roles;
-  final TrackerMark mark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final center = Offset(r, r);
-    final body = r * 0.86;
-    final light = roles.onCell, dark = roles.stimulusField;
-    final tone = mark == TrackerMark.right ? roles.correct : _tone;
-    canvas.drawOval(
-      Rect.fromCenter(center: center + Offset(r * 0.14, r * 0.80), width: body * 1.7, height: body * 0.6),
-      Paint()
-        ..color = dark.withValues(alpha: 0.75)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.16),
-    );
-    final sphere = Rect.fromCircle(center: center, radius: body);
-    canvas.drawCircle(
-      center,
-      body,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.45),
-          radius: 0.95,
-          colors: [
-            Color.lerp(tone, light, 0.75)!,
-            Color.lerp(tone, light, 0.18)!,
-            tone,
-            Color.lerp(tone, dark, 0.55)!,
-          ],
-          stops: const [0, 0.28, 0.6, 1],
-        ).createShader(sphere),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: center - Offset(body * 0.32, body * 0.46), width: body * 0.56, height: body * 0.32),
-      Paint()..color = light.withValues(alpha: 0.7),
-    );
-    final ring = switch (mark) {
-      TrackerMark.none => null,
-      TrackerMark.target || TrackerMark.missed => roles.warning,
-      TrackerMark.flash => light,
-      TrackerMark.right => roles.correct,
-      TrackerMark.wrong => roles.wrong,
-    };
-    if (ring == null) return;
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = r * 0.16
-      ..color = ring;
-    canvas.drawCircle(center, r * 0.96, pen);
-    if (mark == TrackerMark.wrong) {
-      final k = body * 0.34;
-      canvas.drawLine(center - Offset(k, k), center + Offset(k, k), pen);
-      canvas.drawLine(center + Offset(-k, k), center + Offset(k, -k), pen);
-    }
-    if (mark == TrackerMark.flash) {
-      for (var i = 0; i < 8; i += 1) {
-        final a = Offset.fromDirection(i * math.pi / 4);
-        canvas.drawLine(center + a * (r * 1.2), center + a * (r * 1.5), pen);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Ball old) => old.mark != mark;
 }

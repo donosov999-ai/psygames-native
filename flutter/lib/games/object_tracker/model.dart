@@ -112,11 +112,11 @@ class ObjectTrackerRound {
 
   double get objectRadius => trackerObjectRadius;
 
-  /// Тот же круг с другим списком целей (число прежнее).
-  ObjectTrackerRound withTargets(List<String> ids) => ObjectTrackerRound(
+  /// Тот же круг с другим списком целей (число прежнее) или с другой расстановкой.
+  ObjectTrackerRound withTargets(List<String> ids, {TrackerWorld? world}) => ObjectTrackerRound(
     id: id, seed: seed, level: level, difficulty: difficulty,
     objectCount: objectCount, targetCount: targetCount, targetIds: ids,
-    initialWorld: initialWorld, speed: speed, speedTier: speedTier,
+    initialWorld: world ?? initialWorld, speed: speed, speedTier: speedTier,
     durationMs: durationMs, durationTier: durationTier,
     closeApproachStrength: closeApproachStrength, closeApproachTier: closeApproachTier,
   );

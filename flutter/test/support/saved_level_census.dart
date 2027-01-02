@@ -1,8 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/attention_trail/plan.dart';
+import 'package:psygames_flutter/games/puzzles/engine.dart';
+import 'package:psygames_flutter/games/sudoku/junior.dart';
+import 'package:psygames_flutter/games/sudoku/modes.dart';
+import 'package:psygames_flutter/games/sudoku/one_map.dart';
+import 'package:psygames_flutter/games/sudoku/recorded_progress.dart';
+import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -19,8 +27,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Не здесь: тропы (свой гейт), хабы (меню) и 3D-забеги: у них уровень — первый сценарий без
 /// звезды (`RunnerProgressStore`), а прямой адрес открывает названный сценарий.
+/// Экраны без уровней: у каждого причина.
+const _noLevels = {
+  '/games/anagrams?mode=guess': 'одно слово дня на всех',
+  '/games/sudoku?mode=free': 'размер и вид поля выбирает игрок',
+};
+
+/// Победа режима «Судоку» — той же записью, что делает экран (`_finiteWin`).
+Future<void> _winSudokuMode(SharedState state, SudokuScreen screen, int from, int last) async {
+  final mode = screen.mode;
+  if (mode == SideMode.classic) {
+    await SudokuMapProgress.classic(state).recordWin(from, 3);
+  } else if (screen.junior) {
+    final map = juniorOneMap(await KidsBoards.load(), await SideModes.load());
+    await SudokuMapProgress.junior(state, map).recordWin(from, 3);
+  } else {
+    final track = SideProgress(state, mode!,
+        sizeGrowth: last == sudokuGrowthSteps && prefersSudokuGrowth(state, mode));
+    await recordFiniteSudokuWin(state: state, gameId: track.gameId, stepKey: track.key,
+        played: from, current: from, last: last, stars: 3);
+  }
+}
+
 void savedLevelCensus(int shard, int shards) {
-  setUpAll(() => L.load('ru'));
+  // Головоломкам нужен собранный движок; нет его — они и только они пропускаются явно.
+  final engine = '${Directory.current.path}/build/tatham/${TathamEngine.libraryName}';
+  final hasEngine = File(engine).existsSync();
+  setUpAll(() async {
+    await L.load('ru');
+    if (hasEngine) TathamEngine.debugLibraryPath = engine;
+  });
+  tearDownAll(() => TathamEngine.debugLibraryPath = null);
   final routes = HybridApp.native.keys.where((route) {
     final path = route.split('?').first;
     return path.startsWith('/games/') && !path.endsWith('-trail') && !path.endsWith('-hub') &&
@@ -50,18 +87,28 @@ void savedLevelCensus(int shard, int shards) {
       }
 
       late SharedState state;
+      final map = find.byType(LevelSetupTrail, skipOffstage: false);
+      int? shown() => t.widgetList<LevelSetupTrail>(map).firstOrNull?.current;
+      // Свой счётчик ступени вместо общей лестницы — только у режимов «Судоку».
+      SudokuScreen? sudokuMode() => t
+          .widgetList<SudokuScreen>(find.byType(SudokuScreen, skipOffstage: false))
+          .where((screen) => screen.mode != null || screen.junior).firstOrNull;
+
       Future<LevelLadder?> enter() async {
-        rootBundle.evict(AttentionPlan.asset);
+        // Недочитанный прошлой пробой файл остался бы в общем кэше навсегда «грузящимся».
+        rootBundle.clear();
         GamePreset.clear();
         LevelLadder.newScreen();
-        final map = find.byType(LevelSetupTrail, skipOffstage: false);
         await quietly(() async {
           await t.pumpWidget(MaterialApp(home: HybridApp.native[route]!(state)));
           await t.runAsync(() async {
-            for (var i = 0; i < 45; i++) {
+            // Ждём саму карту уровней: у больших банков заданий она приходит не сразу. Экран
+            // без карты, но с лестницей получает 15 кадров, дальше карты у него и нет.
+            final wait = Stopwatch()..start();
+            for (var i = 0; map.evaluate().isEmpty && wait.elapsed < const Duration(seconds: 8); i++) {
+              if (LevelLadder.current != null && i > 14 && sudokuMode() == null) break;
               await Future<void>.delayed(const Duration(milliseconds: 8));
               await t.pump(const Duration(milliseconds: 40));
-              if (LevelLadder.current != null && (map.evaluate().isNotEmpty || i > 14)) break;
             }
             for (var i = 0; i < 4; i++) {
               await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -72,9 +119,6 @@ void savedLevelCensus(int shard, int shards) {
         return LevelLadder.current;
       }
 
-      int? shown() => t
-          .widgetList<LevelSetupTrail>(find.byType(LevelSetupTrail, skipOffstage: false))
-          .firstOrNull?.current;
       Future<void> leave() async {
         await quietly(() async {
           await t.pumpWidget(const SizedBox());
@@ -88,20 +132,48 @@ void savedLevelCensus(int shard, int shards) {
       });
       state = await SharedState.open();
       var ladder = await enter();
-      if (ladder == null) {
-        // Головоломкам Тэтхэма нужен собранный движок (`tool/build_tatham.sh`).
-        markTestSkipped('$route: лестницы на экране нет');
+
+      // Молча пропускать нельзя: нет уровней — либо это раздел, либо игра в списке с причиной.
+      if (find.byType(HubScreen).evaluate().isNotEmpty || _noLevels.containsKey(route)) {
+        expect(shown(), isNull, reason: '$route: карта уровней появилась — убрать из исключений');
         await leave();
         return;
       }
-      final id = ladder.gameId;
+
+      if (sudokuMode() case final screen?) {
+        for (var visit = 1; visit <= 2; visit++) {
+          final from = shown(), last = t.widgetList<LevelSetupTrail>(map).firstOrNull?.last;
+          expect(from, isNotNull, reason: '$route: карты уровней на экране нет');
+          await t.runAsync(() => _winSudokuMode(state, screen, from!, last!).timeout(const Duration(seconds: 10)));
+          await leave();
+          await enter();
+          expect(shown(), from! < last! ? from + 1 : from, reason: '$route: победа на $from из $last');
+        }
+        await leave();
+        return;
+      }
+
+      if (ladder == null && !hasEngine && route.startsWith('/games/puzzles')) {
+        markTestSkipped('$route: нет движка головоломок, собрать `tool/build_tatham.sh`');
+        await leave();
+        return;
+      }
+      expect(ladder, isNotNull, reason: '$route: лестницы на экране нет');
+      final id = ladder!.gameId;
       for (var visit = 1; visit <= 2; visit++) {
-        final from = ladder!.level, top = ladder.lastLevel ?? ladder.maxLevel;
-        await t.runAsync(() => ladder!.win(stars: 3));
+        final from = ladder!.best, top = ladder.lastLevel ?? ladder.maxLevel;
+        // «Логический флот» сохраняет открытую доску сразу, и вход стоит на ней. Здесь победа взята
+        // без решения доски, поэтому достигнутый уровень выбирается на карте, как сделал бы игрок.
+        final fleet = id.startsWith('logical_fleet');
+        if (fleet) ladder.selectForSetup(from);
+        // Срок стоит ВНУТРИ runAsync: зависшая игра краснеет сама, а не вешает все следующие.
+        await t.runAsync(() => ladder!.win(stars: 3).timeout(const Duration(seconds: 10)));
         await leave();
         ladder = await enter();
         final next = from < top ? from + 1 : from;
-        expect(ladder?.level, next, reason: '$route ($id): победа на $from из $top, новый вход не на $next');
+        expect(ladder?.best, next, reason: '$route ($id): победа на $from из $top, новый вход не на $next');
+        if (fleet) continue;
+        expect(ladder?.level, next, reason: '$route ($id): достигнут $next, а вход не на нём');
         expect(shown(), anyOf(isNull, next), reason: '$route ($id): карта стоит не на $next');
       }
       await leave();

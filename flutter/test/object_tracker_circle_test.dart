@@ -87,4 +87,35 @@ void main() {
       }
     }
   });
+
+  test('🔴 сетка: один шар в клетке, цели двигаются, соседи не слипаются, скорость растёт', () {
+    TrackerGrid? before;
+    for (final level in [1, 5, 9, 12, 20, 30, 41, 60, 100]) {
+      for (var k = 0; k < trackerCircles; k++) {
+        final c = TrackerCircle.deal('object-tracker-grid-$level', level, k, layout: TrackerLayout.grid);
+        final grid = c.grid!;
+        for (final row in grid.cells) {
+          expect(row.toSet(), hasLength(row.length), reason: 'L$level: двое в одной клетке');
+        }
+        for (final id in c.round.targetIds) {
+          final i = c.round.initialWorld.objects.indexWhere((o) => o.id == id);
+          expect({for (final row in grid.cells) row[i]}.length, greaterThan(1), reason: 'L$level: цель $id стояла');
+        }
+        for (var ms = 0.0; ms <= c.round.durationMs; ms += 16) {
+          final o = grid.worldAt(c.round, ms).objects;
+          for (var i = 0; i < o.length; i++) {
+            expect(o[i].x >= 0 && o[i].x <= 1 && o[i].y >= 0 && o[i].y <= 1, isTrue);
+            for (var j = i + 1; j < o.length; j++) {
+              final dx = (o[i].x - o[j].x) * grid.cols, dy = (o[i].y - o[j].y) * grid.rows;
+              expect(dx * dx + dy * dy, greaterThan(.3), reason: 'L$level $ms: $i и $j слились');
+            }
+          }
+        }
+        if (k == 0) {
+          if (before != null) expect(grid.hopMs, lessThanOrEqualTo(before.hopMs));
+          before = grid;
+        }
+      }
+    }
+  });
 }
