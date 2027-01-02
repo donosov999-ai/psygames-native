@@ -5760,6 +5760,7 @@ const t: Record<string, string> = {
   "runnerFlip": "Ribaltamento · Corsa 3D",
   "runnerFlipDesc": "Scegli una riga e un varco di colonna. Lo schema sulla casella mostra quali tessere vicine ribalta. Rendi tutto il campo chiaro.",
   "runnerNativeBoardUnavailable": "Il campo del livello non è disponibile",
+  "runnerPanelFirst": "Prima il pannello in alto",
   "runnerNativeChooseRow": "Scegli una riga, poi un varco di colonna",
   "runnerCloze": "Cloze: frasi · Corsa 3D",
   "runnerClozeDesc": "Completa la frase in inglese passando uno dei quattro varchi con le parole. Hai 14 secondi per frase; ne servono 5 su 6.",

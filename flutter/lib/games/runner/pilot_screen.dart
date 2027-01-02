@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:practice_kit/practice_kit.dart' show Practices;
 
 import '../../shell/game_clock.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_rules.dart';
@@ -1759,6 +1760,9 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
   }
 
   Widget _gateCaption(LanePilotRun gates, int lane, String choice, int count) {
+    if (gates is SchulteRunner && !gates.canChoose) {
+      return FittedBox(fit: BoxFit.scaleDown, child: Text('${L.t('a11yRow')} ${lane + 1}', maxLines: 1));
+    }
     if (gates is ObjectTrackerRoad && choice != BoardPathRunner.blank) {
       return Text(
         choice,
@@ -1895,7 +1899,9 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
     return count > 3 ? FittedBox(fit: BoxFit.scaleDown, child: label) : label;
   }
 
-  Widget _controls(LanePilotRun gates, RunnerQuestion q) => Row(
+  Widget _controls(LanePilotRun gates, RunnerQuestion q) => RunnerLaneBar(
+    gates: gates,
+    buttons: Row(
     textDirection: TextDirection.ltr,
     children: [
       for (final (lane, choice) in q.choices.indexed)
@@ -1904,17 +1910,11 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: OutlinedButton(
               key: ValueKey('runner-pilot-lane-$lane'),
-              onPressed:
-                  (gates is BinaryGateRun && lane == 1) ||
-                      (gates is ReactiveLaneRun && !gates.canAim(lane)) ||
-                      (gates is NbackRunner && lane != 0) ||
-                      (gates is SemanticRunner && lane == 1) ||
-                      (gates is ScholarsRunner && !gates.canChoose(lane)) ||
-                      (gates is SchulteRunner && !gates.canChoose) ||
-                      (gates is NativeBoardRunner && !gates.canChoose) ||
-                      (gates is WordPairsRunner &&
-                          gates.visibleOptions[lane] == null)
+              onPressed: !laneButtonLive(gates, lane)
                   ? null
+                  // Ряд ещё не выбран — эти же кнопки выбирают ряд, а не молчат.
+                  : gates is SchulteRunner && !gates.canChoose
+                  ? () => setState(() => gates.selectRow(lane))
                   : () => setState(() => gates.choose(lane)),
               style: OutlinedButton.styleFrom(
                 backgroundColor: gates is StroopRunner
@@ -1942,6 +1942,7 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
           ),
         ),
     ],
+  ),
   );
 
   Widget _fireControl(SpaceRun flight) => Align(
@@ -2478,6 +2479,69 @@ class _RunnerPilotScreenState extends State<RunnerPilotScreen>
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Отвечает ли большая кнопка полосы [lane] на нажатие. Одно правило для экрана и для пробы
+/// `runner_silent_buttons_test.dart`: все кнопки молчат — человек видит зависшую игру.
+bool laneButtonLive(LanePilotRun gates, int lane) =>
+    !((gates is BinaryGateRun && lane == 1) ||
+        (gates is ReactiveLaneRun && !gates.canAim(lane)) ||
+        (gates is NbackRunner && lane != 0) ||
+        (gates is SemanticRunner && lane == 1) ||
+        (gates is ScholarsRunner && !gates.canChoose(lane)) ||
+        (gates is SchulteRunner && !gates.canChoose && !gates.canSelect) ||
+        (gates is NativeBoardRunner && !gates.canChoose) ||
+        (gates is WordPairsRunner && gates.visibleOptions[lane] == null));
+
+/// Забег ждёт выбора на панели вверху: сами по себе большие кнопки не оживут.
+bool runnerWaitsForPanel(LanePilotRun gates) {
+  final count = gates.question?.choices.length ?? 0;
+  return count > 0 && !Iterable<int>.generate(count).any((lane) => laneButtonLive(gates, lane));
+}
+
+/// Ряд больших кнопок внизу. Пока они не работают, вместо мёртвых «—» — что сделать сначала.
+///
+/// Отчёт b1262c1f (01.01.2027): «висят все, не реагирует» — в забеге Шульте. Перепись 02.01.2027: так
+/// начинались 59 забегов из 124.
+class RunnerLaneBar extends StatelessWidget {
+  const RunnerLaneBar({super.key, required this.gates, required this.buttons});
+  final LanePilotRun gates;
+  final Widget buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!runnerWaitsForPanel(gates)) return buttons;
+    // Дорога одна в обоих видах, поэтому и подсказка всегда в ночных тонах палитры.
+    const tones = GameColors.auroraDark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+      child: Container(
+        key: const Key('runner-panel-first'),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tones.cellAlt,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: tones.boardLineStrong),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.arrow_upward_rounded, size: 20, color: tones.onCell),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                L.t('runnerPanelFirst'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: tones.onCell, fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
       ),
     );

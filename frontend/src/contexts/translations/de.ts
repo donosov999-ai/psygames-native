@@ -5765,6 +5765,7 @@ const t: Record<string, string> = {
   "runnerFlip": "Umschlag · 3D-Lauf",
   "runnerFlipDesc": "Wähle eine Reihe und ein Spaltentor. Das Schema auf der gewählten Kachel zeigt, welche Nachbarkacheln sie umdreht. Mach das ganze Feld hell.",
   "runnerNativeBoardUnavailable": "Das Level-Feld ist nicht verfügbar",
+  "runnerPanelFirst": "Zuerst die Tafel oben",
   "runnerNativeChooseRow": "Wähle eine Reihe, dann ein Spaltentor",
   "runnerCloze": "Cloze: Sätze · 3D-Lauf",
   "runnerClozeDesc": "Ergänze den englischen Satz, indem du durch eines von vier Wörtertoren fährst. Pro Satz hast du 14 Sekunden, nötig sind 5 von 6.",

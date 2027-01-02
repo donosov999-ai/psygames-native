@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"记住图片",
 "runnerPalisadeRoad":"栅栏 · 3D 跑酷",
 "runnerPalisadeRoadDesc":"选一个格子，用箭头拱门切换它的一条边。把场地分成面积相等的区域。格子里的数字表示它被围住的边数。",
+"runnerPanelFirst":"先看上方面板",
 "runnerPathCancelLine":"取消这条路线",
 "runnerPathCar":"{n} 号车",
 "runnerPathEraseLine":"擦除线条",

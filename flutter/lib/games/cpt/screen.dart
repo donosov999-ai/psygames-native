@@ -521,7 +521,9 @@ class _Field extends StatelessWidget {
         final t = game.current;
         return SizedBox(
           height: height,
-          child: Center(
+          child: Column(children: [
+            CptTargetCue(game.params),
+            Expanded(child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -548,9 +550,49 @@ class _Field extends StatelessWidget {
                 ),
               ],
             ),
-          ),
+            )),
+          ]),
         );
     }
+  }
+}
+
+/// КАКАЯ БУКВА — МИШЕНЬ, видно всю партию (отчёт ed52d291, 02.01.2027: «не очевидно, что мишень»).
+///
+/// Правило стояло только на экране перед партией, а в партии кнопка говорила «Мишень» и не говорила
+/// какая. Строка не мигает и не меняет высоту: «Мишень: X», с уровней пары — «Мишень: A → X», цвет
+/// буквы — цвет правила.
+class CptTargetCue extends StatelessWidget {
+  const CptTargetCue(this.params, {super.key});
+  final CptLevel params;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = GameColors.of(context).onCell;
+    final style = TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink);
+    final pair = params.mode == CptMode.ax;
+    return Semantics(
+      label: '${L.t('cptTapBtn')}: ${pair ? 'A, ' : ''}${params.target}',
+      excludeSemantics: true,
+      child: Padding(
+        key: const Key('cpt-target-cue'),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('${L.t('cptTapBtn')}: ', style: style.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+            if (pair) ...[
+              Text('A', style: style),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Icon(Icons.arrow_forward_rounded, size: 20, color: ink),
+              ),
+            ],
+            Text(params.target, style: params.colorRule ? style.copyWith(color: cptStimulusInk(context, StimColor.red)) : style),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

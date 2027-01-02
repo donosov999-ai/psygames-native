@@ -3467,6 +3467,7 @@ const t: Record<string, string> = {
   "runnerNativeBoardUnavailable": "Không mở được bảng của cấp",
   "runnerNativeChooseCell": "Chọn một ô",
   "runnerNativeChooseIsland": "Chọn một hòn đảo",
+  "runnerPanelFirst": "Trước tiên: bảng phía trên",
   "runnerNativeChooseRow": "Chọn hàng, rồi chọn cổng cột",
   "runnerNativeLinkTool": "Công cụ: đường",
   "runnerNativeNoLinkTool": "Công cụ: loại trừ",

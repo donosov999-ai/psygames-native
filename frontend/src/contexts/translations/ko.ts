@@ -5761,6 +5761,7 @@ const t: Record<string, string> = {
   "runnerFlip": "뒤집기 · 3D 러너",
   "runnerFlipDesc": "행을 고르고 열 문을 선택하세요. 고른 타일에 있는 그림은 뒤집힐 이웃 타일을 보여 줘요. 보드 전체를 밝게 만드세요.",
   "runnerNativeBoardUnavailable": "레벨 보드를 불러올 수 없어요",
+  "runnerPanelFirst": "먼저 위쪽 패널",
   "runnerNativeChooseRow": "행을 고른 뒤 열 문을 통과하세요",
   "runnerCloze": "빈칸 채우기: 문장 · 3D 러너",
   "runnerClozeDesc": "네 개의 단어 문 중 하나를 통과해 영어 문장을 완성하세요. 문장마다 14초가 주어지고, 6문장 중 5개를 맞춰야 해요.",

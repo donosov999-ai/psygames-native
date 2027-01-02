@@ -3467,6 +3467,7 @@ const t: Record<string, string> = {
   "runnerNativeBoardUnavailable": "กระดานของระดับใช้งานไม่ได้",
   "runnerNativeChooseCell": "เลือกช่อง",
   "runnerNativeChooseIsland": "เลือกเกาะ",
+  "runnerPanelFirst": "เริ่มที่แผงด้านบน",
   "runnerNativeChooseRow": "เลือกแถว แล้วเลือกประตูคอลัมน์",
   "runnerNativeLinkTool": "เครื่องมือ: เส้น",
   "runnerNativeNoLinkTool": "เครื่องมือ: ตัดออก",

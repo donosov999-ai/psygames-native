@@ -5760,6 +5760,7 @@ const t: Record<string, string> = {
   "runnerFlip": "反転 · 3Dランナー",
   "runnerFlipDesc": "行を選んでから、列のゲートをくぐろう。選んだマスの図は、どの隣のマスが裏返るかを示すよ。盤面を全部明るくしよう。",
   "runnerNativeBoardUnavailable": "レベルの盤面が使えません",
+  "runnerPanelFirst": "まず上のパネルへ",
   "runnerNativeChooseRow": "行を選んでから、列のゲートをくぐろう",
   "runnerCloze": "穴うめ：フレーズ · 3Dランナー",
   "runnerClozeDesc": "4つの単語ゲートのどれか1つをくぐって、英語のフレーズを完成させよう。1フレーズ14秒。6問中5問正解でクリア！",

@@ -4430,6 +4430,7 @@ const translations: Translations = {
   runnerFlip: { ru: 'Переворот · 3D-забег', en: 'Flip · 3D Runner' },
   runnerFlipDesc: { ru: 'Выбери строку и ворота столбца. Схема на клетке показывает, какие соседние фишки она перевернёт. Сделай всё поле светлым.', en: 'Pick a row and a column gate. The diagram on the chosen tile shows which neighbouring tiles it flips. Turn the whole board light.' },
   runnerNativeBoardUnavailable: { ru: 'Доска уровня недоступна', en: 'The level board is unavailable' },
+  runnerPanelFirst: { ru: 'Сначала — панель вверху', en: 'First, the panel above' },
   runnerNativeChooseRow: { ru: 'Выбери строку, затем ворота столбца', en: 'Pick a row, then a column gate' },
   runnerCloze: { ru: 'Cloze: фразы · 3D-забег', en: 'Cloze Phrases · 3D Runner' },
   runnerClozeDesc: { ru: 'Вставь слово в английскую фразу: выбери одни из четырёх ворот. На фразу 14 секунд, для победы нужно 5 из 6.', en: 'Complete the English phrase by driving through one of four word gates. You have 14 seconds per phrase; get 5 out of 6.' },
