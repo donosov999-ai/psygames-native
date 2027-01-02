@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:practice_kit/practice_kit.dart' show HapticTaps;
 import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
@@ -21,5 +22,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   PetCatBody.motionless = true;
   // Отклик на ответ в пробах — без звукового движка (подсветка, пауза и вибрация остаются).
   AnswerFeedback.backendFactory = () => null;
+  // Вибромодуля в пробах нет: сразу системный сигнал. Короткие удары проверяет `game_touch_test.dart`.
+  HapticTaps.answerForTest(false);
   await testMain();
 }

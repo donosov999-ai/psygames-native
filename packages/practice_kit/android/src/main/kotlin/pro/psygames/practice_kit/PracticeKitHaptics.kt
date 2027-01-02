@@ -50,6 +50,7 @@ object PracticeKitHaptics {
             result.success(mapOf("supported" to supported, "continuous" to amplitude)); return
         }
         if (call.method == "stop") { stop(); result.success(null); return }
+        if (call.method == "taps") { taps(call, result, amplitude); return }
         if (call.method != "play") { result.notImplemented(); return }
         stop()
         if (!supported || alarm || !foreground) { result.success(null); return }
@@ -77,6 +78,37 @@ object PracticeKitHaptics {
             }
             ownedUntil = SystemClock.uptimeMillis() + if (doubleCue) 250L else if (amplitude) duration else 100L
             result.success(null)
+        } catch (e: RuntimeException) {
+            ownedUntil = 0L
+            result.error("haptics_unavailable", "Haptics unavailable", null)
+        }
+    }
+
+    /**
+     * Короткие удары для игр: у каждого своя сила. Без управления силой отвечаем `false` —
+     * там длинное «бзз» хуже системного щелчка, его сыграет Flutter.
+     * USAGE_GAME: удар зависит от выключателя приложения, а не от системного «отклика при касании».
+     */
+    private fun taps(call: MethodCall, result: MethodChannel.Result, amplitude: Boolean) {
+        val list = (call.arguments as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+        if (!amplitude || Build.VERSION.SDK_INT < 26) { result.success(false); return }
+        if (list.isEmpty() || alarm || !foreground) { result.success(true); return }
+        val timings = ArrayList<Long>()
+        val amplitudes = ArrayList<Int>()
+        var clock = 0L
+        for (tap in list.take(6)) {
+            val at = ((tap["at"] as? Number)?.toLong() ?: 0L).coerceAtMost(1000L).coerceAtLeast(clock)
+            val ms = ((tap["ms"] as? Number)?.toLong() ?: 12L).coerceIn(5L, 40L)
+            val strength = ((tap["strength"] as? Number)?.toDouble() ?: .5).coerceIn(.05, 1.0)
+            if (at > clock) { timings.add(at - clock); amplitudes.add(0) }
+            timings.add(ms); amplitudes.add((strength * 255).toInt().coerceIn(1, 255))
+            clock = at + ms
+        }
+        try {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()
+            vibrator?.vibrate(VibrationEffect.createWaveform(timings.toLongArray(), amplitudes.toIntArray(), -1), attributes)
+            ownedUntil = SystemClock.uptimeMillis() + clock
+            result.success(true)
         } catch (e: RuntimeException) {
             ownedUntil = 0L
             result.error("haptics_unavailable", "Haptics unavailable", null)

@@ -231,7 +231,7 @@ class AnswerFeedback {
       current.value = null;
     }
     if (remaining == null && delivery.haptic && haptic) {
-      unawaited(ok ? _haptics.hit() : _haptics.miss());
+      unawaited(_haptics.feel(ok ? move ?? GameSound.correct : GameSound.wrong));
     }
     if (remaining == null && delivery.sound) {
       _audio.emit(ok ? move ?? GameSound.correct : GameSound.wrong, 'answer$seq');

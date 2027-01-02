@@ -13,6 +13,7 @@ library;
 
 export 'src/practices.dart';
 export 'src/practice_haptics.dart';
+export 'src/haptic_taps.dart';
 export 'src/step_now.dart';
 export 'src/eye_modes.dart';
 export 'src/eye_geometry.dart';

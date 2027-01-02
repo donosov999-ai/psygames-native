@@ -146,6 +146,9 @@ class GameSoundScope extends StatefulWidget {
     if (_open.isNotEmpty) _open.last._play(sound);
   }
 
+  /// Палец ведёт линию через десяток клеток в секунду: отзывается не каждая, иначе выходит треск и жужжание.
+  static bool takeMove() => _open.isEmpty || _open.last._takeMove();
+
   /// Победа на общем итоге: молчит, если игра только что сыграла её сама.
   static void victoryOnce() {
     final last = GameEffectAudio.lastVictory;
@@ -177,15 +180,14 @@ class _GameSoundScopeState extends State<GameSoundScope> {
     if (old.route != widget.route) _family = GameSoundFamily.of(widget.route);
   }
 
-  void _play(GameSound sound) {
-    if (sound == GameSound.landing) {
-      // Палец ведёт линию через десяток клеток в секунду: звучит не каждая, иначе выходит треск.
-      final now = GameEffectAudio.clock.elapsed, last = _lastMove;
-      if (last != null && now - last < const Duration(milliseconds: 90)) return;
-      _lastMove = now;
-    }
-    _audio.emit(sound, 'cue${++_seq}');
+  bool _takeMove() {
+    final now = GameEffectAudio.clock.elapsed, last = _lastMove;
+    if (last != null && now - last < const Duration(milliseconds: 90)) return false;
+    _lastMove = now;
+    return true;
   }
+
+  void _play(GameSound sound) => _audio.emit(sound, 'cue${++_seq}');
 
   @override
   void dispose() {
@@ -205,37 +207,22 @@ class GameCues extends AppHaptics {
 
   /// Ход принят.
   @override
-  Future<void> hit() {
-    GameSoundScope.play(GameSound.landing);
-    return super.hit();
-  }
-
-  @override
-  Future<void> miss() {
-    GameSoundScope.play(GameSound.wrong);
-    return super.miss();
-  }
-
-  @override
-  Future<void> win() {
-    GameSoundScope.play(GameSound.victory);
-    return super.win();
+  Future<void> hit() async {
+    if (GameSoundScope.takeMove()) await feel(GameSound.landing);
   }
 
   /// Взял фишку или карту.
-  Future<void> pick() => _light(GameSound.selection);
+  Future<void> pick() => feel(GameSound.selection);
 
-  /// Несёт или переливает.
-  Future<void> move() => _light(GameSound.transfer);
+  /// Несёт или переливает: только звук, рука ждёт приземления.
+  Future<void> move() => feel(GameSound.transfer);
 
   /// Собрал группу, ряд или стопку.
-  Future<void> collect() {
-    GameSoundScope.play(GameSound.group);
-    return super.win();
-  }
+  Future<void> collect() => feel(GameSound.group);
 
-  Future<void> _light(GameSound sound) {
-    GameSoundScope.play(sound);
-    return selection();
+  @override
+  Future<void> feel(GameSound event) {
+    GameSoundScope.play(event);
+    return super.feel(event);
   }
 }
