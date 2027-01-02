@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flame_audio/flame_audio.dart' as flame;
 import 'package:flutter_soloud/flutter_soloud.dart' as so;
 
+import 'game_sound_family.dart';
 import 'sound_pack.dart';
 
 /// An explicit comparison build opts in. Normal builds initialize neither engine.
@@ -37,6 +38,10 @@ class GameEffectAudio {
   int _epoch = 0;
   Future<void> _work = Future.value();
   final _seen = <String>{};
+
+  /// Когда в приложении последний раз прозвучала победа: общий итог не повторяет её за игрой.
+  static final clock = Stopwatch()..start();
+  static Duration? lastVictory;
   String? lastError;
   void _error(Object error) {
     lastError = error.runtimeType.toString();
@@ -47,6 +52,7 @@ class GameEffectAudio {
   void emit(GameSound sound, String token) {
     if (_closed || _suspended || !enabled() || backend == null) return;
     if (!_seen.add('$token:${sound.name}')) return;
+    if (sound == GameSound.victory) lastVictory = clock.elapsed;
     final epoch = _epoch;
     bool current() => !_closed && !_suspended && epoch == _epoch && enabled();
     _work = _work.then((_) async {
@@ -82,9 +88,9 @@ GameSoundBackend? pilotSoundBackend() => switch (gameSfxEngine) {
   _ => null,
 };
 
-/// Файл звука: надетого набора из магазина или обычный.
-String gameSoundAsset(GameSound sound, SoundPack? pack) =>
-    pack?.asset(sound.name) ?? 'game_sfx_pilot/${_files[sound]}';
+/// Файл звука: надетого набора из магазина, семейства игры или обычный.
+String gameSoundAsset(GameSound sound, SoundPack? pack, [GameSoundFamily? family]) =>
+    pack?.asset(sound.name) ?? family?.asset(sound) ?? 'game_sfx_pilot/${_files[sound]}';
 
 class FlameSoundBackend implements GameSoundBackend {
   FlameSoundBackend({this.pack});
@@ -104,7 +110,7 @@ class FlameSoundBackend implements GameSoundBackend {
         android: const flame.AudioContextAndroid(audioFocus: flame.AndroidAudioFocus.none),
       ));
       await player.setReleaseMode(flame.ReleaseMode.stop);
-      await player.setSource(flame.AssetSource(gameSoundAsset(sound, pack ?? SoundPack.worn.value)));
+      await player.setSource(flame.AssetSource(gameSoundAsset(sound, pack ?? SoundPack.worn.value, GameSoundScope.family)));
       await player.setVolume(volume);
       if (!current() || !_players.contains(player)) return;
       player.onPlayerComplete.listen((_) { unawaited(_release(player)); });

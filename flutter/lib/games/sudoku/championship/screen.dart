@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../shell/app_haptics.dart';
+import '../../../shell/game_sound_family.dart';
 import '../../../shell/aux_action.dart';
 import '../../../shell/game_clock.dart';
 import '../../../shell/game_preset.dart';
@@ -75,7 +75,7 @@ class _ChampionshipSudokuScreenState extends State<ChampionshipSudokuScreen>
     profile: _profile,
   );
   final _clock = GameAttemptTime();
-  late final _haptics = AppHaptics(widget.state);
+  late final _haptics = GameCues(widget.state);
   List<ChampionshipPuzzle> _bank = [];
   LevelLadder? _ladder;
   late ChampionshipPuzzle _puzzle;

@@ -287,6 +287,7 @@ import 'crystal_palette.dart';
 import 'design_template.dart';
 import 'game_rules.dart';
 import 'level_transition.dart';
+import 'game_sound_family.dart';
 import 'game_shell.dart';
 import 'puzzle_routes.g.dart';
 import '../games/chess_blind/screen.dart';
@@ -1837,7 +1838,7 @@ class _HybridAppState extends State<HybridApp> {
       // Тем же правилом, что `_openNative`: неготовая игра и под «Авророй» — классическая.
       return game == null
           ? null
-          : (SharedState s) => AuroraGameScope(route: route!, child: game(s));
+          : (SharedState s) => GameSoundScope(state: s, route: route!, child: AuroraGameScope(route: route, child: game(s)));
     };
     // 🔴 ПРИЁМНИК ПАРТИЙ. Перенесённая игра не хранит партию сама — она отдаёт
     // результат сюда, а здесь он уходит в ТУ ЖЕ `saveSession` веб-половины,
@@ -2538,7 +2539,7 @@ class _HybridAppState extends State<HybridApp> {
             ),
           )
         : game != null
-        ? (SharedState s) => AuroraGameScope(route: route, child: game(s))
+        ? (SharedState s) => GameSoundScope(state: s, route: route, child: AuroraGameScope(route: route, child: game(s)))
         : HybridApp.shell[route];
     if (nativeBuilder == null) return false;
     Widget build(SharedState state) {

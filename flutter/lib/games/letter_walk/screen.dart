@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
@@ -169,7 +169,7 @@ class _LetterWalkState extends State<LetterWalkScreen> {
       }
       _refreshWords();
     });
-    final feedback = AppHaptics(widget.state);
+    final feedback = GameCues(widget.state);
     try {
       if (_board.accepts(_entries)) {
         unawaited(feedback.win());

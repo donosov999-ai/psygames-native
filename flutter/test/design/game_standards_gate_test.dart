@@ -77,8 +77,8 @@ final _rules = <String, _Rule>{
     broken: _lacks('LevelResult'),
   ),
   'вибрация': (
-    why: 'нет отклика на ход: AppHaptics (hit/miss/win) или AnswerFeedback',
-    broken: _lacks('AppHaptics|AnswerFeedback'),
+    why: 'нет отклика на ход: GameCues или AppHaptics (hit/miss/win) либо AnswerFeedback',
+    broken: _lacks('GameCues|AppHaptics|AnswerFeedback'),
   ),
   'пауза': (
     why: 'стандартная пауза выключена (allowPause: false)',

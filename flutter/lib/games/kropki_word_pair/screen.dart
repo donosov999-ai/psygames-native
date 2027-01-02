@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../shell/app_haptics.dart';
+import '../../shell/game_sound_family.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/game_preset.dart';
@@ -56,7 +56,7 @@ class _KropkiWordPairState extends State<KropkiWordPairScreen> {
   );
   late final _resume = ResumeStore(widget.state, _id, 1);
   late final _personal = !GamePreset.isTransit && !GamePreset.isWarmup;
-  late final _haptics = AppHaptics(widget.state);
+  late final _haptics = GameCues(widget.state);
 
   final _links = <LoopEdge>{};
   final _words = <String, _Placement>{};
