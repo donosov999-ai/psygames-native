@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"그림을 기억해",
 "runnerPalisadeRoad":"울타리 · 3D 달리기",
 "runnerPalisadeRoadDesc":"칸을 고르고 화살표 아치로 한 변을 켜거나 꺼. 판을 크기가 같은 영역들로 나눠. 칸의 숫자는 그 칸에서 울타리가 쳐진 변의 수야.",
+"runnerPanelFirst":"먼저 위쪽 패널",
 "runnerPathCancelLine":"이 경로 취소",
 "runnerPathCar":"차 {n}",
 "runnerPathEraseLine":"선 지우기",

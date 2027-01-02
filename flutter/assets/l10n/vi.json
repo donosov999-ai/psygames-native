@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"Nhớ các hình",
 "runnerPalisadeRoad":"Hàng rào vùng · Chạy 3D",
 "runnerPalisadeRoadDesc":"Chọn một ô và dùng cổng mũi tên để bật tắt một cạnh của nó. Chia sân thành các vùng bằng nhau. Gợi ý đếm số cạnh có rào của ô.",
+"runnerPanelFirst":"Trước tiên: bảng phía trên",
 "runnerPathCancelLine":"Hủy đường này",
 "runnerPathCar":"Xe {n}",
 "runnerPathEraseLine":"Xóa đường",

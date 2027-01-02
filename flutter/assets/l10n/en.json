@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"Remember the pictures",
 "runnerPalisadeRoad":"Palisade · 3D Run",
 "runnerPalisadeRoadDesc":"Pick a square and use an arrow gate to toggle one of its sides. Divide the field into equal-sized regions. A clue counts the fenced sides of its square.",
+"runnerPanelFirst":"First, the panel above",
 "runnerPathCancelLine":"Cancel this path",
 "runnerPathCar":"Car {n}",
 "runnerPathEraseLine":"Erase the line",

@@ -3467,6 +3467,7 @@ const t: Record<string, string> = {
   "runnerNativeBoardUnavailable": "關卡棋盤暫不可用",
   "runnerNativeChooseCell": "選擇一個格子",
   "runnerNativeChooseIsland": "選擇一座島",
+  "runnerPanelFirst": "先看上方面板",
   "runnerNativeChooseRow": "先選橫列，再選直行門",
   "runnerNativeLinkTool": "工具：連線",
   "runnerNativeNoLinkTool": "工具：排除",

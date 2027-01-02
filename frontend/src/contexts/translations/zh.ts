@@ -5766,6 +5766,7 @@ const t: Record<string, string> = {
   "runnerFlip": "翻转 · 3D跑酷",
   "runnerFlipDesc": "选一行和一扇列门。选中的格子上的图示显示它会翻转哪些相邻格子。让整块棋盘都变亮。",
   "runnerNativeBoardUnavailable": "关卡棋盘暂不可用",
+  "runnerPanelFirst": "先看上方面板",
   "runnerNativeChooseRow": "先选行，再选列门",
   "runnerCloze": "Cloze：短语 · 3D跑酷",
   "runnerClozeDesc": "穿过四扇单词门之一，补全英文短语。每句限时14秒，答对5题即可通过（共6题）。",

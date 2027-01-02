@@ -3467,6 +3467,7 @@ const t: Record<string, string> = {
   "runnerNativeBoardUnavailable": "Papan level tidak tersedia",
   "runnerNativeChooseCell": "Pilih kotak",
   "runnerNativeChooseIsland": "Pilih pulau",
+  "runnerPanelFirst": "Pertama, panel di atas",
   "runnerNativeChooseRow": "Pilih baris, lalu gerbang kolom",
   "runnerNativeLinkTool": "Alat: garis",
   "runnerNativeNoLinkTool": "Alat: kecualikan",

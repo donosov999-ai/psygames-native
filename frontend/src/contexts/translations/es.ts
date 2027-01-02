@@ -5765,6 +5765,7 @@ const t: Record<string, string> = {
   "runnerFlip": "Volteo · 3D Carrera",
   "runnerFlipDesc": "Elige una fila y una puerta de columna. El diagrama de la casilla muestra qué fichas vecinas voltea. Deja todo el tablero claro.",
   "runnerNativeBoardUnavailable": "El tablero del nivel no está disponible",
+  "runnerPanelFirst": "Primero, el panel de arriba",
   "runnerNativeChooseRow": "Elige una fila y luego una puerta de columna",
   "runnerCloze": "Cloze: frases · 3D Carrera",
   "runnerClozeDesc": "Completa la frase en inglés cruzando una de cuatro puertas de palabras. Tienes 14 segundos por frase; consigue 5 de 6.",

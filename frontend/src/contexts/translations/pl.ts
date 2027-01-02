@@ -3467,6 +3467,7 @@ const t: Record<string, string> = {
   "runnerNativeBoardUnavailable": "Plansza poziomu jest niedostępna",
   "runnerNativeChooseCell": "Wybierz pole",
   "runnerNativeChooseIsland": "Wybierz wyspę",
+  "runnerPanelFirst": "Najpierw panel u góry",
   "runnerNativeChooseRow": "Wybierz wiersz, potem bramkę kolumny",
   "runnerNativeLinkTool": "Narzędzie: linia",
   "runnerNativeNoLinkTool": "Narzędzie: wykluczenie",

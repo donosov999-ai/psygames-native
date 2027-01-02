@@ -5760,6 +5760,7 @@ const t: Record<string, string> = {
   "runnerFlip": "Bascule · 3D-course",
   "runnerFlipDesc": "Choisis une ligne et une porte de colonne. Le schéma de la case indique les voisines qu'elle retourne. Rends tout le plateau clair.",
   "runnerNativeBoardUnavailable": "Le plateau du niveau n'est pas disponible",
+  "runnerPanelFirst": "D’abord, le panneau en haut",
   "runnerNativeChooseRow": "Choisis une ligne, puis la porte de la colonne",
   "runnerCloze": "Cloze : phrases · 3D-course",
   "runnerClozeDesc": "Complète la phrase anglaise en passant par une des quatre portes de mots. Tu as 14 secondes par phrase ; il faut en réussir 5 sur 6.",

@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"تذكّر الصور",
 "runnerPalisadeRoad":"سياج · سباق 3D",
 "runnerPalisadeRoadDesc":"اختر خلية واستخدم بوابة السهم لتبديل أحد أضلاعها. قسّم الحقل إلى مناطق متساوية الحجم. الرقم في الخلية يحسب الأضلاع المسيّجة فيها.",
+"runnerPanelFirst":"أولًا: اللوحة في الأعلى",
 "runnerPathCancelLine":"ألغِ هذا المسار",
 "runnerPathCar":"السيارة {n}",
 "runnerPathEraseLine":"امسح الخط",

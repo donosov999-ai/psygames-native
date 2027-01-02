@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"記住圖片",
 "runnerPalisadeRoad":"柵欄 · 3D 跑酷",
 "runnerPalisadeRoadDesc":"選一個格子，用箭頭拱門切換它的一條邊。把場地分成面積相等的區域。格子裡的數字表示它被圍住的邊數。",
+"runnerPanelFirst":"先看上方面板",
 "runnerPathCancelLine":"取消這條路線",
 "runnerPathCar":"{n} 號車",
 "runnerPathEraseLine":"擦除線條",

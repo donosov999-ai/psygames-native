@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"Mémorise les images",
 "runnerPalisadeRoad":"Palissade · Course 3D",
 "runnerPalisadeRoadDesc":"Choisis une case et utilise une porte fléchée pour basculer un de ses côtés. Divise le champ en zones de même taille. Le chiffre compte les côtés clôturés de sa case.",
+"runnerPanelFirst":"D’abord, le panneau en haut",
 "runnerPathCancelLine":"Annule ce tracé",
 "runnerPathCar":"Voiture {n}",
 "runnerPathEraseLine":"Efface la ligne",

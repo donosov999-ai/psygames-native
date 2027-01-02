@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"Запомни картинки",
 "runnerPalisadeRoad":"Частокол · 3D-забег",
 "runnerPalisadeRoadDesc":"Выбери клетку и аркой со стрелкой отметь её сторону. Раздели поле на области одинакового размера. Число в клетке показывает, сколько её сторон огорожено.",
+"runnerPanelFirst":"Сначала — панель вверху",
 "runnerPathCancelLine":"Отменить прокладку",
 "runnerPathCar":"Машина {n}",
 "runnerPathEraseLine":"Стереть линию",

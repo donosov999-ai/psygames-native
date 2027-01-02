@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"จำภาพไว้",
 "runnerPalisadeRoad":"รั้วแบ่งเขต · วิ่ง 3D",
 "runnerPalisadeRoadDesc":"เลือกช่องแล้วใช้ประตูลูกศรสลับด้านหนึ่งของมัน แบ่งพื้นที่เป็นบริเวณขนาดเท่ากัน คำใบ้นับด้านที่มีรั้วของช่องนั้น",
+"runnerPanelFirst":"เริ่มที่แผงด้านบน",
 "runnerPathCancelLine":"ยกเลิกเส้นทางนี้",
 "runnerPathCar":"รถ {n}",
 "runnerPathEraseLine":"ลบเส้น",

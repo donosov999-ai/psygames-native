@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"絵を覚えよう",
 "runnerPalisadeRoad":"柵 · 3Dラン",
 "runnerPalisadeRoadDesc":"マスを選んで、矢印のアーチで辺をひとつ切り替えよう。盤面を同じ大きさの領域に分けてね。数字は、そのマスの囲まれた辺の数だよ。",
+"runnerPanelFirst":"まず上のパネルへ",
 "runnerPathCancelLine":"この線をやめる",
 "runnerPathCar":"車{n}",
 "runnerPathEraseLine":"線を消す",

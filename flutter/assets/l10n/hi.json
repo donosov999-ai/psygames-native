@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"चित्र याद रखो",
 "runnerPalisadeRoad":"बाड़ · 3D दौड़",
 "runnerPalisadeRoadDesc":"एक खाना चुनो और तीर वाले द्वार से उसकी एक भुजा बदलो। मैदान को बराबर आकार के क्षेत्रों में बाँटो। खाने का अंक उसकी बंद भुजाएँ गिनता है।",
+"runnerPanelFirst":"पहले ऊपर का पैनल",
 "runnerPathCancelLine":"यह रेखा रद्द करो",
 "runnerPathCar":"गाड़ी {n}",
 "runnerPathEraseLine":"रेखा मिटाओ",

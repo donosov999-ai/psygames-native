@@ -1566,6 +1566,7 @@ const t: Record<string, string> = {
   "runnerFlip": "Çevirme · 3D Koşu",
   "runnerFlipDesc": "Bir satır ve bir sütun kapısı seç. Seçilen karedeki şema, hangi komşu fişleri çevireceğini gösterir. Tüm tahtayı aydınlat.",
   "runnerNativeBoardUnavailable": "Seviye tahtası kullanılamıyor",
+  "runnerPanelFirst": "Önce üstteki panel",
   "runnerNativeChooseRow": "Bir satır seç, sonra sütun kapısını seç",
   "runnerCloze": "Boşluk Doldurma: Cümleler · 3D Koşu",
   "runnerClozeDesc": "Dört kelime kapısından birinden geçerek İngilizce cümleyi tamamla. Cümle başına 14 saniyen var; 6 cümlenin 5'ini doğru yap.",

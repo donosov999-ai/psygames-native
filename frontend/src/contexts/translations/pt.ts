@@ -5765,6 +5765,7 @@ const t: Record<string, string> = {
   "runnerFlip": "Virada · Corrida 3D",
   "runnerFlipDesc": "Escolha uma linha e um portal de coluna. O diagrama na peça escolhida mostra quais peças vizinhas ela vira. Deixe o tabuleiro todo claro.",
   "runnerNativeBoardUnavailable": "O tabuleiro do nível não está disponível",
+  "runnerPanelFirst": "Primeiro, o painel de cima",
   "runnerNativeChooseRow": "Escolha uma linha e depois um portal de coluna",
   "runnerCloze": "Cloze: frases · Corrida 3D",
   "runnerClozeDesc": "Complete a frase em inglês passando por um de quatro portais de palavras. Você tem 14 segundos por frase; acerte 5 de 6.",

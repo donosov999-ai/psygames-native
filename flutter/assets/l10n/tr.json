@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"Resimleri hatırla",
 "runnerPalisadeRoad":"Çit · 3D Koşu",
 "runnerPalisadeRoadDesc":"Bir kare seç ve ok kapısıyla kenarlarından birini değiştir. Alanı eşit büyüklükte bölgelere ayır. Bir ipucu, karenin çitle kapalı kenar sayısını gösterir.",
+"runnerPanelFirst":"Önce üstteki panel",
 "runnerPathCancelLine":"Bu yolu iptal et",
 "runnerPathCar":"Araba {n}",
 "runnerPathEraseLine":"Çizgiyi sil",

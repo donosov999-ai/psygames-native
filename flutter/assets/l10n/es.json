@@ -3507,6 +3507,7 @@
 "runnerPairsWatch":"Memoriza las imágenes",
 "runnerPalisadeRoad":"Empalizada · 3D Carrera",
 "runnerPalisadeRoadDesc":"Elige una casilla y usa un arco con flecha para alternar uno de sus lados. Divide el campo en regiones del mismo tamaño. El número indica cuántos lados de su casilla están cercados.",
+"runnerPanelFirst":"Primero, el panel de arriba",
 "runnerPathCancelLine":"Cancelar este camino",
 "runnerPathCar":"Coche {n}",
 "runnerPathEraseLine":"Borrar la línea",
