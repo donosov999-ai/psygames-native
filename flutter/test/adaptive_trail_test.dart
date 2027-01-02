@@ -38,6 +38,7 @@ void main() {
         profile: 'test',
         hub: 'search_hub_trail',
         taskIds: ['A1', 'A2', 'B1'],
+        earnedSteps: AdaptiveTrailController.starsOnly,
         gameOf: (id) => id.startsWith('A') ? 'A' : 'B',
       );
     });
@@ -84,6 +85,7 @@ void main() {
         profile: 'test',
         hub: 'search_hub_trail',
         taskIds: ['A1', 'A2', 'B1'],
+        earnedSteps: AdaptiveTrailController.starsOnly,
         gameOf: (id) => id.startsWith('A') ? 'A' : 'B',
       );
       await restarted.load();
@@ -104,6 +106,7 @@ void main() {
         profile: 'test',
         hub: 'search_hub_trail',
         taskIds: ['A1', 'C1', 'B1'],
+        earnedSteps: AdaptiveTrailController.starsOnly,
         gameOf: (id) => {'A1': 'A', 'B1': 'B', 'C1': 'C'}[id]!,
       );
       await reopened.load();
@@ -160,6 +163,7 @@ void main() {
         profile: 'test',
         hub: 'search_hub_trail',
         taskIds: ids,
+        earnedSteps: AdaptiveTrailController.starsOnly,
         gameOf: (id) => id.substring(0, 1),
       );
       await controller.load();
@@ -228,6 +232,7 @@ void main() {
         profile: 'test',
         hub: 'search_hub_trail',
         taskIds: ['A1', 'A2', 'B1'],
+        earnedSteps: AdaptiveTrailController.starsOnly,
         gameOf: (id) => id.startsWith('A') ? 'A' : 'B',
       );
       await restarted.load();

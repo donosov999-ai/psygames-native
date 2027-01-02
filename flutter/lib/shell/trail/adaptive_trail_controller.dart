@@ -82,9 +82,9 @@ class AdaptiveTrailController {
     required this.hub,
     required this.taskIds,
     required this.gameOf,
+    required this.earnedSteps,
     this.enabledGames,
     this.enabledTask,
-    this.earnedSteps,
     this.pilotThreshold = 5,
   });
 
@@ -106,9 +106,15 @@ class AdaptiveTrailController {
       (enabledGames?.call().contains(gameOf(taskId)) ?? true) &&
       (enabledTask?.call(taskId) ?? true);
 
-  /// Сколько первых ступеней уже позади по сохранённому личному уровню. Даёт только тропа со
-  /// своей лестницей: у остальных пройденное видно лишь по звёздам.
-  final int Function()? earnedSteps;
+  /// Сколько первых ступеней уже позади по сохранённому личному уровню.
+  ///
+  /// 🔴 ОБЯЗАТЕЛЬНО, ЧТОБЫ НЕ ЗАБЫЛИ. Пока поле было необязательным, его дало только «Судоку»,
+  /// а «Конфликт внимания» и «Объём памяти» после «Пропустить» отбрасывали человека к первым
+  /// уровням (02.01.2027). Тропа без своей лестницы пишет [starsOnly] — осознанно.
+  final int Function() earnedSteps;
+
+  /// Своей лестницы у тропы нет: всё пройденное видно по звёздам заданий.
+  static int starsOnly() => 0;
 
   /// Порог частоты показов для сводки разработчика.
   final int pilotThreshold;
@@ -338,7 +344,7 @@ class AdaptiveTrailController {
     required Map<String, int> stars,
     required int nextIndex,
   }) {
-    _markBehind(earnedSteps?.call() ?? 0);
+    _markBehind(earnedSteps());
     _pruneCompleted(stars);
     _ensureQueue(stars);
 
@@ -388,7 +394,7 @@ class AdaptiveTrailController {
     return 0;
   }
 
-  /// Ступени ниже личного уровня: они пройдены, даже если звезды нет (её тогда не давали).
+  /// Пройденное без звезды: ступени ниже личного уровня (её тогда не давали) и свои победы.
   ///
   /// 🔴 ПРОПУСК ЭТОГО НЕ ОТМЕНЯЕТ. После «Пропустить» партии личной очереди уровень не двигают,
   /// он растёт только победой на своей ступени: пропущенная ступень всегда не ниже его. Раньше
@@ -396,7 +402,12 @@ class AdaptiveTrailController {
   /// старом уровне, держало человека с 92-го уровня на 2-м (отзыв 30.12.2026).
   Set<String> _behind = const {};
 
-  void _markBehind(int earned) => _behind = taskIds.take(earned).toSet();
+  void _markBehind(int earned) => _behind = {
+    ...taskIds.take(earned),
+    // Победы из собственного журнала: экран мог передать звёзды, снятые до начала серии.
+    for (final event in _events)
+      if (event.kind == AdaptiveTrailEventKind.passed && event.outcome == 'self') event.taskId,
+  };
 
   bool _done(String id, Map<String, int> stars) =>
       (stars[id] ?? 0) > 0 || _behind.contains(id);

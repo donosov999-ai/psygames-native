@@ -40,16 +40,21 @@ abstract final class TrailStepAccess {
     int after = -1,
     bool Function(String id)? hasUnfinishedAttempt,
     bool Function(String id)? isEnabled,
+    Map<String, int> wonHere = const {},
   }) {
-    bool available(String id) =>
-        (isEnabled?.call(id) ?? true) || (hasUnfinishedAttempt?.call(id) ?? false);
+    // 🔴 ВЗЯТОЕ В САМОЙ ТРОПЕ ЗАКРЫТО. Начатая партия удерживает ступень, только если звезда
+    // пришла со стороны (та же доска решена в обычной игре). Переиграл старый уровень и вышел
+    // на середине — тропа стоит, где стояла, а не на нём (Денис 02.01.2027).
+    bool holds(String id) =>
+        !wonHere.containsKey(id) && (hasUnfinishedAttempt?.call(id) ?? false);
+    bool available(String id) => (isEnabled?.call(id) ?? true) || holds(id);
     if (activeId != null) {
       final active = ids.indexOf(activeId);
       if (active >= 0 && available(activeId)) return active;
     }
     bool unfinished(String id) =>
         available(id) &&
-        ((stars[id] ?? 0) == 0 || (hasUnfinishedAttempt?.call(id) ?? false));
+        ((stars[id] ?? 0) == 0 || holds(id));
     final forward = ids.indexWhere(unfinished, after + 1);
     if (forward >= 0 || after < 0) return forward;
     return ids.indexWhere(unfinished);

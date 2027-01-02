@@ -103,6 +103,7 @@ class SpatialTrailProgress
     final next = TrailStepAccess.nextIndex(
       taskIds,
       saved.stars,
+      wonHere: saved.stars,
       activeId: saved.current,
       after: playedLevel - 1,
       isEnabled: isEnabled,
@@ -143,6 +144,7 @@ class SpatialTrailProgress
         ? TrailStepAccess.nextIndex(
             taskIds,
             saved.stars,
+            wonHere: saved.stars,
             after: playedLevel - 1,
             isEnabled: isEnabled,
             hasUnfinishedAttempt: hasUnfinishedAttempt,

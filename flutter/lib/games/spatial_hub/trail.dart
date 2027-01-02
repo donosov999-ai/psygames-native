@@ -298,6 +298,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         hub: _host,
         taskIds: route.map((task) => task.id).toList(),
         gameOf: playable.gameOfId,
+        earnedSteps: AdaptiveTrailController.starsOnly,
         enabledGames: () => _schedule!.enabledGames,
         enabledTask: (id) => _schedule!.isEnabledTask(id),
       );
@@ -376,6 +377,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
     final next = TrailStepAccess.nextIndex(
       ids,
       saved.stars,
+      wonHere: saved.stars,
       activeId: saved.current,
       isEnabled: isEnabled,
       hasUnfinishedAttempt: hasAttempt,
@@ -466,6 +468,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           final next = TrailStepAccess.nextIndex(
             ids,
             fresh.stars,
+            wonHere: fresh.stars,
             activeId: fresh.current,
             isEnabled: isEnabled,
             hasUnfinishedAttempt: hasAttempt,
@@ -489,6 +492,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         index = TrailStepAccess.nextIndex(
           ids,
           fresh.stars,
+          wonHere: fresh.stars,
           activeId: fresh.current,
           isEnabled: isEnabled,
           hasUnfinishedAttempt: hasAttempt,
@@ -528,6 +532,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
       final next = TrailStepAccess.nextIndex(
         [for (final task in tasks) task.id],
         saved.stars,
+        wonHere: saved.stars,
         activeId: saved.current,
         isEnabled: schedule?.isEnabledTask,
         hasUnfinishedAttempt: (id) =>

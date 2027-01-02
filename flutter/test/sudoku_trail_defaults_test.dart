@@ -199,6 +199,7 @@ void main() {
         profile: profile,
         hub: 'sudoku-authored',
         taskIds: ids.keys.toList(),
+        earnedSteps: AdaptiveTrailController.starsOnly,
         gameOf: (id) => ids[id]!,
         enabledGames: () => trail.enabledGames,
       );
