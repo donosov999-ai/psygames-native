@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок напоминаний зовут только по имени из Dart (lib/shell/reminders.dart). Сжатие ресурсов
+     такой вызов не видит, считает значок лишним и выбрасывает: напоминания тогда не включаются,
+     и только в релизе. Проверка готового пакета — scripts/check_android_reminder_icon.py. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_reminder" />

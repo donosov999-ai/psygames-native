@@ -1034,6 +1034,27 @@ class HybridApp extends StatefulWidget {
   /// `warmup_bridge.dart`. Снимается вместе с хостом, как [open].
   static Future<Object?> Function(String js)? runJs;
 
+  /// Увести страницу на [route] её же роутером: [push] — в историю, иначе заменой.
+  ///
+  /// Сразу после загрузки документа роутера ещё нет. Просить `location.replace` в этот миг
+  /// нельзя: страница тут же встаёт на Главную своим `replaceState` и отменяет переход. Замер
+  /// 02.01.2027: холодный запуск нажатием на «Зарядку» приводил на Главную. Поэтому ждём
+  /// роутер (до 15 с); новая просьба отменяет прежнюю.
+  static String pageGoJs(String origin, String route, {bool push = false}) {
+    final target = jsonEncode(route);
+    final full = jsonEncode('$origin$route');
+    final go = push ? '__psyPush' : '__psyReplace';
+    return '(function () {'
+        'var left = 300, mine = window.__psyGo = (window.__psyGo || 0) + 1;'
+        '(function go() {'
+        'if (window.__psyGo !== mine) return;'
+        'if (window.$go) { try { window.$go($target); return; } catch (e) {} }'
+        'if (left-- > 0) { setTimeout(go, 50); return; }'
+        'location.${push ? 'assign' : 'replace'}($full);'
+        '})();'
+        '})();';
+  }
+
   /// Путь маршрута из любого вида ссылки: и `…/games/one-line.html`, и
   /// `file:///…/games/one-line`, и с якорем или запросом.
   static String? routeOf(String url) {
@@ -1495,11 +1516,7 @@ class _HybridAppState extends State<HybridApp> {
       );
       _holdUntilPainted(before, route);
     }
-    final target = jsonEncode(route);
-    final full = jsonEncode('${widget.server.origin}$route');
-    await _c.runJavaScript(
-      'window.__psyReplace ? window.__psyReplace($target) : location.replace($full);',
-    );
+    await _c.runJavaScript(HybridApp.pageGoJs(widget.server.origin, route));
   }
 
   /// Лист отзыва поверх всего, пока он открыт; null — закрыт.
@@ -1680,10 +1697,8 @@ class _HybridAppState extends State<HybridApp> {
       await _openNative(native, query: HybridApp.queryOf(route));
       return;
     }
-    final target = jsonEncode(route);
-    final full = jsonEncode('${widget.server.origin}$route');
     await _c.runJavaScript(
-      'window.__psyPush ? window.__psyPush($target) : location.assign($full);',
+      HybridApp.pageGoJs(widget.server.origin, route, push: true),
     );
   }
 
