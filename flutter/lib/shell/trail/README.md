@@ -25,6 +25,7 @@ hubs.json, game_suites.json          что есть в хабе (игры и р
 | Плейлист | `hub_playlist.dart`, `assets/hub_playlists.json` | уровни каждой игры; `HubPlaylist.stepsFor` отдаёт генератору тропы всё, чего в ней нет: игры целиком и недостающие уровни |
 | Порядок | `generator.dart`, `profile_schedule.dart`, `profile_schedule_controller.dart` | чередование игр, закреплённое начало |
 | Пропуск и подбор | `adaptive_trail_controller.dart` | отложить игру, выбрать следующую |
+| Ведущий | `../authored_hub_trail.dart` | один на все тропы: следующий шаг, запись взятого, «Пропустить», настройки, начатая партия |
 | Начальные настройки | `default_settings.dart` | что включено до выбора игрока |
 
 Подобранные разделами задания (`assets/levels/*trail*.json`, каталоги в `lib/games`) остаются:

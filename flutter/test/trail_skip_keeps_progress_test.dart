@@ -27,13 +27,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Партию не играем: победу и пропуск подаём теми же вызовами, что и настоящая игра.
 
-/// Кто ведёт личную очередь «Пропустить». Появился новый файл — тропа со своим экраном: она
-/// обязана открываться адресом `/games/…-trail`, чтобы пройти этот гейт, и потом войти в список.
+/// Кто ведёт личную очередь «Пропустить». Следующий шаг выбирает ОДИН код на все тропы
+/// (Денис 02.01.2027: «генератор должен быть один»). Раздел объявляет задания, а не ведёт сам.
 const _queueOwners = {
   'lib/shell/authored_hub_trail.dart',
-  'lib/games/attention_trail/screen.dart',
-  'lib/games/span_hub/trail_screen.dart',
-  'lib/games/spatial_hub/trail.dart',
   'lib/games/sudoku/screen.dart', // играет на своём экране: `sudoku_trail_queue_test.dart`
 };
 
@@ -50,7 +47,7 @@ void main() {
             file.readAsStringSync().contains('AdaptiveTrailController('))
           file.path,
     };
-    expect(owners, _queueOwners, reason: 'новая очередь «Пропустить»: добавьте её тропу в этот гейт');
+    expect(owners, _queueOwners, reason: 'тропа ведёт себя сама: задания отдать в AuthoredHubTrail');
     expect(trails, hasLength(greaterThanOrEqualTo(12)));
   });
 
@@ -274,5 +271,26 @@ void main() {
         await t.pump(const Duration(seconds: 5));
       });
     }
+  }
+
+  // Прогресс общий для всех профилей (Денис 16.12.2026).
+  for (final route in trails) {
+    testWidgets('$route: после смены профиля пройденное не открывается снова', (t) async {
+      await open(t, route, const {});
+      await go(t, () => t.tap(startOf(route)));
+      await go(t, () => win(t));
+      await go(t, () => win(t));
+      final won = {for (final step in opened.take(2)) step.task};
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+      await state.set('psygames_active_profile', 'nzt48');
+      GamePreset.clear();
+      LevelLadder.newScreen();
+      await show(t, route);
+      await go(t, () => t.tap(startOf(route)));
+      expect(won, isNot(contains(opened.last.task)), reason: 'в другом профиле снова открыт ${opened.last}');
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+    });
   }
 }

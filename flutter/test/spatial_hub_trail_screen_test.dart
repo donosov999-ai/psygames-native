@@ -20,6 +20,7 @@ import 'package:psygames_flutter/games/traffic_jam/model.dart';
 import 'package:psygames_flutter/games/traffic_jam/parking_art.dart';
 import 'package:psygames_flutter/games/traffic_jam/screen.dart';
 import 'package:psygames_flutter/games/trail_making/screen.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/hub_trail_setup.dart';
 import 'package:psygames_flutter/shell/trail/hub_roster.dart';
@@ -193,36 +194,22 @@ void main() {
       });
       final state = await SharedState.open();
       const ids = ['first', 'already-won', 'next'];
-      final progress = SpatialTrailProgress(
-        state: state,
-        profile: profile,
-        taskIds: ids,
-        playedLevel: 1,
-        scored: true,
-      );
+      const trail = 'spatial_rotation_trail';
+      await SpatialTrailProgress.adopt(state, ids);
       final host = LevelLadder(
-        gameId: 'spatial_rotation_trail',
-        store: progress,
+        gameId: trail,
+        store: AuthoredTrailProgress(state, profile, trail, ids, 1),
         maxLevel: 4,
         lastLevel: 3,
       );
       await host.load();
       await host.win(report: false);
       expect(host.lastUnlock, (from: 1, to: 3, stars: 3));
-      expect(SpatialTrailProgress.read(state, profile).current, 'next');
 
-      final replay = SpatialTrailProgress(
-        state: state,
-        profile: profile,
-        taskIds: ids,
-        playedLevel: 2,
-        scored: true,
-        replay: true,
-      );
-      await replay.markCurrent();
-      await replay.writeStars('spatial_rotation_trail', {2: 1});
-      expect(SpatialTrailProgress.read(state, profile).current, 'next');
-      expect(SpatialTrailProgress.read(state, profile).stars['already-won'], 2);
+      final replay = AuthoredTrailProgress(state, profile, trail, ids, 2);
+      await replay.writeStars(trail, {2: 1});
+      expect(replay.nextJourneyPosition(2), 3);
+      expect(SpatialTrailProgress.read(state, profile).stars, {'first': 3, 'already-won': 2});
     },
   );
 
