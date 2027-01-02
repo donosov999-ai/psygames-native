@@ -243,7 +243,7 @@ void main() {
   });
 
   testWidgets('🔴 «Сетка»: свой уровень, выбор запоминается, шары вписаны в клетки', (tester) async {
-    for (final screen in [const Size(312, 680), const Size(390, 844)]) {
+    for (final screen in [const Size(312, 568), const Size(390, 844)]) {
       await open(tester, level: 7, screen: screen, start: false);
       await state.set('${SharedState.prefix}object_tracker_grid_level___shared__', '41');
       await tester.pumpWidget(MaterialApp(home: ObjectTrackerScreen(key: ValueKey('сетка$screen'), state: state)));
@@ -261,7 +261,7 @@ void main() {
         final ball = tester.getRect(find.descendant(of: find.byKey(Key('шарик$i')), matching: find.byType(CustomPaint)).last);
         final cell = cells.singleWhere((c) => c.contains(ball.center));
         expect((cell.center - ball.center).distance, lessThan(.5), reason: '$screen: шар $i посреди клетки');
-        expect(ball.width, lessThanOrEqualTo(cell.shortestSide + 6), reason: '$screen: шар $i не шире клетки');
+        expect(ball.width, lessThanOrEqualTo(cell.shortestSide + 3), reason: '$screen: шар $i не шире клетки');
       }
       await playTracker(tester, level: 41, passed: true, seed: 'object-tracker-grid-41', layout: TrackerLayout.grid);
       await tester.pump(const Duration(milliseconds: 1300));
