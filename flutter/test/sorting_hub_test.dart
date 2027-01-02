@@ -230,6 +230,8 @@ void main() {
         await tester.tap(find.byKey(const Key('hub-mode-play')));
       } else {
         await tester.pumpAndSettle();
+        // В семье «Сортировка» 32 игры: дальняя строка появляется при прокрутке.
+        await showHubMode(tester, route);
         final gear = find.byKey(Key('hub-mode-settings-$route'));
         await tester.ensureVisible(gear);
         await tester.pumpAndSettle();
