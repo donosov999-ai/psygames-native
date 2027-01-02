@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/attention_trail/inventory.dart'
     show attentionHubModeSuites;
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/span_hub/trail_credit.dart' show spanCreditHub;
+import 'package:psygames_flutter/games/span_hub/trail_screen.dart' show spanTrailGroups;
 import 'package:psygames_flutter/games/spatial_hub/groups.dart'
     show spatialModeGroups;
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart' show spatialTrailSettingsHost;
@@ -85,6 +86,7 @@ void main() {
             hubRoute: hub,
             trailRoute: '',
             suiteIds: suites,
+            displayGroups: host == spanCreditHub ? spanTrailGroups() : const {},
             modeGroups: groups,
           ),
         );

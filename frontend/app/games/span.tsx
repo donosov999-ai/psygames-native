@@ -125,9 +125,6 @@ export default function SpanGame() {
           * из 17 у профиля «Бесплатный» и 4 из 17 у «Детей».
           */}
         {карточки.length === 0 ? <HubEmpty accent={GRADIENT[0]} /> : null}
-        <Text style={[styles.footnote, { color: colors.textSecondary }]}>
-          {t('spanFootnote')}
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -149,5 +146,4 @@ const styles = StyleSheet.create({
   cardName: { fontSize: 16, fontWeight: '700' },
   cardDesc: { fontSize: 12 },
   cardTag: { fontSize: 11, fontWeight: '700', marginTop: 2 },
-  footnote: { fontSize: 11, textAlign: 'center', marginTop: 12, lineHeight: 15, paddingHorizontal: 8 },
 });

@@ -6,6 +6,7 @@ import '../../shell/level_transition.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/hub_playlist.dart';
+import '../../shell/trail/profile_schedule.dart' show TrailSettingsGame;
 import '../../shell/trail_step_preview.dart';
 import '../memory_matrix/screen.dart' show MatrixSetupPreview;
 import '../picture_pairs/model.dart' show pairsResumeVersion;
@@ -17,10 +18,13 @@ import 'trail_sources.dart';
 final spanTrailSteps = spanTrailStepsFrom(spanTrailSources());
 
 /// Match one checkbox per catalogue game, not per layout, delivery or seed.
-String spanTrailRosterRoute(SpanTrailStep step) {
-  final path = Uri.parse(step.route).path;
-  return path == '/games/quick-count' ? '/games/corsi' : path;
-}
+String spanTrailRosterRoute(SpanTrailStep step) => Uri.parse(step.route).path;
+
+/// «Быстрый счёт» был режимом «Корси» и стоял в настройках тропы в наборе «Позиции». Он там и
+/// остаётся своей строкой: у того, кто выбирал игры сам, его ступени не пропадут.
+Map<String, TrailSettingsGame> spanTrailGroups() => {
+  '/games/quick-count': (id: '/games/memory-matrix', label: L.t('suitePositions')),
+};
 
 /// Адрес режима без служебной пометки тропы.
 String _playRoute(String route) {
@@ -52,6 +56,7 @@ class SpanTrailScreen extends StatelessWidget {
       hubRoute: '/games/span',
       trailRoute: '/games/span-trail',
       suiteIds: const {'suite_positions'},
+      displayGroups: spanTrailGroups(),
       orderByMastery: false,
       playlistStep: _fromPlaylist,
     ),

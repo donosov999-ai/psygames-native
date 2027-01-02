@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
 import '../games/authored_trails/existing_cards.dart';
 import '../games/span_hub/trail_credit.dart' show spanCreditHub;
+import '../games/span_hub/trail_screen.dart' show spanTrailGroups;
 import '../games/spatial_hub/groups.dart' show spatialModeGroups;
 import '../games/spatial_hub/trail_progress.dart' show spatialTrailSettingsHost;
 import '../games/authored_trails/registry.dart';
@@ -170,6 +171,7 @@ class _WorkoutTrailGuestState extends State<WorkoutTrailGuest> {
         hubRoute: hub,
         trailRoute: trail,
         suiteIds: suites,
+        displayGroups: host == spanCreditHub ? spanTrailGroups() : const {},
         modeGroups: modeGroups,
       );
       final game =

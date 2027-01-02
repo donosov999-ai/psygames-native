@@ -4097,7 +4097,6 @@
 "sourceWiktionaryVoiceName":"維基詞典發音錄音",
 "sourcesIntro":"來自開放資源的資料與圖像，以及使用條款。",
 "sourcesTitle":"資料來源",
-"spanFootnote":"Wechsler / Corsi 範式。生物標誌物 max_span 按各模態分別儲存——言語 vs 空間工作記憶可在同一統計介面上比較。",
 "spanGroup":"記憶廣度",
 "spanGroupDesc":"數字或空間，順序或倒序",
 "spanGroupIntroDesc":"這不是一項獨立練習，而是一個入口：點按卡片會進入一組記憶廣度測試。裡面有數字序列和空間序列，也有順序回憶與倒序回憶。\n\n順序回憶顯示你能保留多少個項目；倒序回憶還要求你在腦中重新排列它們，同時不能漏掉任何一個，所以通常會明顯更難。進入後選擇你想做的版本。",

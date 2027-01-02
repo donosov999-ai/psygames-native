@@ -4097,7 +4097,6 @@
 "sourceWiktionaryVoiceName":"Bản ghi phát âm Wiktionary",
 "sourcesIntro":"Dữ liệu và hình ảnh lấy từ nguồn mở, cùng điều khoản sử dụng của chúng.",
 "sourcesTitle":"Nguồn",
-"spanFootnote":"Mô hình Wechsler / Corsi. Chỉ số max_span được lưu riêng cho từng dạng — trí nhớ làm việc ngôn ngữ và không gian so sánh được trên một màn hình Thống kê.",
 "spanGroup":"Độ dài nhớ",
 "spanGroupDesc":"Chữ số hay không gian, xuôi hay ngược",
 "spanGroupIntroDesc":"Đây không phải một bài tập mà là một mục chung: thẻ này mở ra nhóm bài đo dung lượng trí nhớ. Bên trong có chữ số và vị trí, thứ tự xuôi và ngược.\n\nThứ tự xuôi cho biết bạn giữ được bao nhiêu món. Thứ tự ngược còn đòi hỏi lật chúng lại trong đầu mà không rơi mất món nào — vì vậy kết quả thấp hơn rõ rệt. Chọn kiểu bạn muốn ở bên trong.",

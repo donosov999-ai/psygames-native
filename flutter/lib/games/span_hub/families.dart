@@ -1,7 +1,7 @@
 import '../../shell/hub_family.dart';
 import '../../shell/hub_screen.dart' show HubModeSection;
 
-/// Карточки раздела: состав утвердил Денис 01.01.2027. Адреса, пройденное и тропа от него не
+/// Карточки раздела: состав утвердил Денис 01.01.2027, «Быстрый счёт» и «Трекер» — 02.01.2027. Адреса, пройденное и тропа от него не
 /// зависят. Новая игра раздела ставится сюда же, иначе `test/hub_families_test.dart` краснеет.
 const spanFamilies = <HubFamily>[
   HubFamily('familyRepeat', [
@@ -12,6 +12,8 @@ const spanFamilies = <HubFamily>[
       '/games/corsi',
       '/games/spatial-span',
       '/games/mnemonics',
+      '/games/quick-count',
+      '/games/object-tracker',
     ]),
   ], labels: {'/games/spatial-span': 'spatialSpan'}),
   HubFamily('familyHold', [

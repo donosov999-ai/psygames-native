@@ -113,6 +113,39 @@ void main() {
     expect(history.first.entries.single.prev, isNull);
   });
 
+  // У «Трекера» и «Быстрого счёта» режимы «Сетка» и «Вразброс» идут по своим лестницам: пятый
+  // уровень одного с пятым другого не сравнивается. Запись без `layout` — прежний режим игры.
+  for (final (game, bucket, own, was) in [
+    ('object_tracker', 'object_tracker_grid', 'grid', 'free'),
+    ('quick_count', 'quick_count_free', 'free', null),
+  ]) {
+    test('$game: «Сетка» и «Вразброс» считаются раздельно', () async {
+      lang('ru');
+      final state = (await stateOf('ru')).$1;
+      Map<String, Object?> play(int day, String? layout, int seconds) => {
+        'game_type': game, 'mode': null, 'score': 1, 'time_seconds': seconds,
+        'timestamp': '2026-12-${day}T12:00:00Z', 'profile_id': state.activeProfile,
+        'details': {'level': 5, 'layout': ?layout},
+      };
+      final sessions = [play(10, null, 45), play(11, was, 50), play(12, own, 12)];
+      await state.set('psygames_sessions', jsonEncode(sessions));
+      final now = DateTime.parse('2026-12-13T12:00:00Z').millisecondsSinceEpoch;
+      final view = statsModel(
+        statsInputsFrom(state, rules: rules, catalog: catalog, profilesJson: profilesJson,
+            profiles: profiles, loc: loc, now: now, wall: wallOf(0)),
+        scopeAll: true, textSecondary: '#123456',
+      );
+      final cards = {for (final card in (view['games'] as List).cast<Map>()) card['id']: card['name']};
+      final grid = own == 'grid' ? bucket : game, scattered = own == 'grid' ? game : bucket;
+      expect(cards[grid], contains(L.t('layoutGrid')));
+      expect(cards[scattered], contains(L.t('layoutScatter')));
+      final entries = [for (final day in buildTrainingHistory(sessions, rules, wallOf(0))) ...day.entries];
+      final newest = entries.singleWhere((entry) => entry.gameType == bucket);
+      expect((newest.level, newest.prev), (5, null));
+      expect(entries.where((entry) => entry.gameType == game), hasLength(2));
+    });
+  }
+
   test('файл состава: без раздела «профили» — без слоя; пусто — заводской слой; «убрать» закрывает', () async {
     final p = profiles.byId('vasilyeva')!;
     SharedPreferences.setMockInitialValues({'psygames_playlists_override': '{"наборы":[]}'});

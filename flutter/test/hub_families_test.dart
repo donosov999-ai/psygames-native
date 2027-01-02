@@ -26,10 +26,10 @@ const _hubs = <String, (List<HubFamily>, List<int>)>{
   'spatial-hub': (spatialFamilies, [1, 76, 18, 18, 23, 4]),
   'sorting-hub': (sortingFamilies, [9, 11, 19, 3, 2, 2]),
   'words-hub': (wordsFamilies, [10, 10, 5, 5, 7]),
-  'search-hub': (searchFamilies, [1, 11, 2, 2, 11, 13]),
+  'search-hub': (searchFamilies, [1, 11, 2, 1, 11, 13]),
   'counting-hub': (countingFamilies, [8, 21, 14, 8]),
   'attention-conflict': (attentionFamilies, [2, 5, 5, 5]),
-  'span': (spanFamilies, [6, 4, 1]),
+  'span': (spanFamilies, [8, 4, 1]),
   'chess-hub': (chessFamilies, [4, 1, 4, 4]),
 };
 
@@ -90,7 +90,7 @@ void main() {
         expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
       }
     }
-    expect(seen, hasLength(355));
+    expect(seen, hasLength(356));
     expect(seen, isNot(contains(numberRunRoute)));
   });
 

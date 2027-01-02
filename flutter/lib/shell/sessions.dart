@@ -52,15 +52,31 @@ Object sessionGameType(Session s) {
   return t;
 }
 
+/// Режимы с собственной лестницей: игра, `details.layout` партии и имя отдельной корзины. Запись
+/// без `layout` — прежний режим игры, она остаётся под именем самой игры.
+const layoutStats = <({String game, String layout, String bucket, String label, String base})>[
+  (game: 'corsi', layout: 'grid', bucket: 'corsi_grid', label: 'corsiGridLabel', base: 'classicLabel'),
+  (game: 'object_tracker', layout: 'grid', bucket: 'object_tracker_grid', label: 'layoutGrid', base: 'layoutScatter'),
+  (game: 'quick_count', layout: 'free', bucket: 'quick_count_free', label: 'layoutScatter', base: 'layoutGrid'),
+];
+
 /// A separate comparison bucket, not a new game or reward category.
 Object sessionStatsType(Session s) {
   final type = s['game_type'] ?? '';
   final details = s['details'];
-  return type == 'corsi' && details is Map && details['layout'] == 'grid'
-      ? 'corsi_grid' : type;
+  final layout = details is Map ? details['layout'] : null;
+  for (final mode in layoutStats) {
+    if (mode.game == type && mode.layout == layout) return mode.bucket;
+  }
+  return type;
 }
 
-Object statsCatalogType(Object type) => type == 'corsi_grid' ? 'corsi' : type;
+Object statsCatalogType(Object type) {
+  for (final mode in layoutStats) {
+    if (mode.bucket == type) return mode.game;
+  }
+  return type;
+}
 
 /// `migrateSession`: старые имена мнемоники и разведение самурая — при каждом чтении.
 Session migrateSession(Session s, Map<String, String> legacy) {

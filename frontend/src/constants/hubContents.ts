@@ -117,6 +117,10 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/targets', icon: 'locate', nameKey: 'targets', descKey: 'targetsDesc', typeKey: 'acTypeTargets' },
     { route: '/games/ospan', icon: 'calculator', nameKey: 'ospan', descKey: 'ospanDesc' },
     { route: '/games/mnemonics', icon: 'bulb', nameKey: 'mnemonics', descKey: 'mnemonicsDesc' },
+    // Решение Дениса 02.01.2027: обе игры — про «запомни и повтори», стоят в семье «Повтори ряд»
+    // своими строками. «Трекер» пришёл из «Поиска», «Быстрый счёт» был третьим режимом «Корси».
+    { route: '/games/quick-count', icon: 'flash', nameKey: 'quickCount', descKey: 'quickCountDesc' },
+    { route: '/games/object-tracker', icon: 'locate', nameKey: 'objectTracker', descKey: 'objectTrackerDesc' },
   ],
 
   '/games/mnemonics-hub': [
@@ -192,7 +196,6 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/find-differences', icon: 'copy', nameKey: 'findDiff', descKey: 'findDiffDesc' },
     { route: '/games/mahjong', icon: 'grid', nameKey: 'mahjong', descKey: 'mahjongDesc' },
     { route: '/games/schulte', icon: 'apps', nameKey: 'schulteTable', descKey: 'schulteTableDesc' },
-    { route: '/games/object-tracker', icon: 'locate', nameKey: 'objectTracker', descKey: 'objectTrackerDesc' },
     /**
      * SDMT и SET пришли 12.09.2026 из расформированной «Гибкости» (задача
      * 8f0b0428). Довод из определения самой развилки — «найти нужное среди
@@ -525,7 +528,6 @@ const BASE_NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
   '/games/sudoku-anti-clone': '/games/sudoku-classic',
   '/games/sudoku-creasing': '/games/sudoku-classic',
   '/games/sudoku-alternating-stripes': '/games/sudoku-classic',
-  '/games/quick-count': '/games/corsi',
 };
 
 export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {

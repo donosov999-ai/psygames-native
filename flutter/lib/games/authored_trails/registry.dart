@@ -142,6 +142,8 @@ enum HubTrailKind {
       search => AuthoredTrailComposition(
         hubRoute: '/games/search-hub',
         trailRoute: route,
+        // «Трекер» стоит в «Объёме памяти», но его ступени в этой тропе остаются (Денис 02.01.2027).
+        additionalCards: const [objectTrackerCard],
         preferredFirst: SchulteTrailTable.route,
         displayGroups: {
           for (final address in [

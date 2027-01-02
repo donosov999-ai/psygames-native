@@ -51,6 +51,14 @@ const attentionTrailCard = HubCard(
   levelKey: 'attention_trail',
 );
 
+const objectTrackerCard = HubCard(
+  route: '/games/object-tracker',
+  icon: 'locate',
+  nameKey: 'objectTracker',
+  descKey: 'objectTrackerDesc',
+  type: null,
+);
+
 const wordsTrailCard = HubCard(
   route: '/games/words-trail',
   icon: 'apps',
