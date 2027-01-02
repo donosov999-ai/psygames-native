@@ -25,7 +25,12 @@ abstract final class UpdateNews {
 
   /// Первая установка: всё, что есть в этой версии, для человека уже не новость.
   static Future<void> skipFor(SharedState state) async {
-    if ((state.get(seenKey) ?? '').isEmpty) await seen(state, await WhatsNewScreen.appVersion());
+    if ((state.get(seenKey) ?? '').isNotEmpty) return;
+    try {
+      await seen(state, await WhatsNewScreen.appVersion());
+    } catch (_) {
+      // Версию узнать не удалось — запуску это не мешает.
+    }
   }
 
   static Future<void> seen(SharedState state, String version) => state.set(seenKey, version);
