@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.30] — 2027-01-02
+
+- Games now have their own sounds: cards rustle, tiles click, balls drop. There is sound where there was only vibration before, and the win screen plays a sound.
+- CPT shows which letter is the target for the whole round.
+- 3D runs tell you what to do first. In the Schulte run the big buttons pick the row, then the column.
+- Every cell in Dominosa now has a border.
+
 ## [2.75.29] — 2027-01-02
 
 - Level map themes from the shop now work. Put one on and its picture appears behind the level map. All 12 are there.

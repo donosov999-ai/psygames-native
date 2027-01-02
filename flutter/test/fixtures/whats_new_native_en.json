@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.30",
   "v2.75.29",
-  "v2.75.28",
-  "v2.75.27"
+  "v2.75.28"
  ],
  "entries": [
+  {
+   "version": "v2.75.30",
+   "date": "2027-01-02",
+   "items": [
+    "Games now have their own sounds: cards rustle, tiles click, balls drop. There is sound where there was only vibration before, and the win screen plays a sound.",
+    "CPT shows which letter is the target for the whole round.",
+    "3D runs tell you what to do first. In the Schulte run the big buttons pick the row, then the column.",
+    "Every cell in Dominosa now has a border."
+   ]
+  },
   {
    "version": "v2.75.29",
    "date": "2027-01-02",

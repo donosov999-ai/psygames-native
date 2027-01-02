@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.75.30",
+   "date": "2027-01-02",
+   "en": [
+    "Games now have their own sounds: cards rustle, tiles click, balls drop. There is sound where there was only vibration before, and the win screen plays a sound.",
+    "CPT shows which letter is the target for the whole round.",
+    "3D runs tell you what to do first. In the Schulte run the big buttons pick the row, then the column.",
+    "Every cell in Dominosa now has a border."
+   ],
+   "ru": [
+    "У игр появились свои звуки: карты шелестят, фишки стучат, шарики капают. Звук есть и там, где раньше была только вибрация, а победа звучит на экране итога.",
+    "В CPT всю партию видно, какую букву ловить.",
+    "3D-забеги подсказывают, что сделать сначала. В забеге Шульте большие кнопки выбирают строку, потом столбец.",
+    "В «Домино» у каждой клетки есть рамка."
+   ]
+  },
+  {
    "version": "2.75.29",
    "date": "2027-01-02",
    "en": [
