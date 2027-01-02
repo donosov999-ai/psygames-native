@@ -349,6 +349,29 @@ void _ownArtworkTests() {
     });
   }
 
+  testWidgets('живот вместе с тазовым дном — схема с обеими мышцами', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PracticeStage(
+            engine: engine,
+            cues: [
+              cue('abdomen', 'level-1', 'exhale-engage'),
+              cue('pelvic-floor', 'holds', 'long-squeeze'),
+            ],
+            elapsed: 0,
+            artwork: (_, _, _) => const SizedBox.expand(key: own),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(own), findsNothing);
+    expect(find.byKey(const Key('muscle-zone-abdomen')), findsOneWidget);
+    expect(find.byKey(const Key('muscle-zone-kegel')), findsOneWidget);
+  });
+
   testWidgets('глаза: рисунок знает, где точка, и точка остаётся', (t) async {
     // Четверть круга из трёх: точка внизу.
     final asked = await pump(t, cue('eye-gym', 'desk', 'circle', 1 / 12));

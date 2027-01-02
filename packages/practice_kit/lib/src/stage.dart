@@ -80,7 +80,9 @@ class PracticeStage extends StatelessWidget {
         // Одно дыхание без других практик тоже может показать человек; в паре
         // его ведёт рамка, а место в ней занимает вторая практика.
         final leader = picture ?? (eye == null ? breath : null);
-        final own = leader == null
+        // Живот и тазовое дно вместе (или с дыханием) показывает схема: на ней
+        // видны обе мышцы, а фигура показала бы одну.
+        final own = leader == null || (bodyZones && cues.length > 1)
             ? null
             : artwork?.call(leader, _duration(leader), null);
         // Лицо показывает, как ведут глазами, а следят по-прежнему за точкой.
