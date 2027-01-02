@@ -8,8 +8,9 @@ import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/hidden_character/model.dart' as hidden;
 import 'package:psygames_flutter/games/kids_find/model.dart' as kids;
 import 'package:psygames_flutter/games/mahjong/model.dart' as mahjong;
+import 'package:psygames_flutter/games/mahjong/screen.dart' show MahjongBoard;
 import 'package:psygames_flutter/games/monster_traits/model.dart' as monsters;
-import 'package:psygames_flutter/games/object_tracker/model.dart' as tracker;
+import 'package:psygames_flutter/games/object_tracker/circle.dart';
 import 'package:psygames_flutter/games/proofreading/model.dart' as proof;
 import 'package:psygames_flutter/games/search_trail/plan.dart' as search;
 import 'package:psygames_flutter/games/sdmt/model.dart' as sdmt;
@@ -25,6 +26,7 @@ import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/game_clock_fake.dart';
+import 'support/tracker_play.dart';
 
 const _search = HubTrailKind.search;
 const _profile = 'nzt48';
@@ -190,7 +192,6 @@ void main() {
     (t) async {
       final game = _GuestRun(t, '/games/object-tracker', 'object_tracker');
       await game.mount();
-      final model = tracker.generateObjectTrackerRound(game.current.taskId, 1);
       await game.start('поехали');
       await game.tap('tracker-gentle-action');
       await game.tap('поехали');
@@ -202,18 +203,24 @@ void main() {
       final restored = game.checkpoint.read()!;
       expect(restored['timeMs'], before['timeMs']);
       expect(restored['objects'], before['objects']);
-      for (
-        var step = 0;
-        step < 30 && _key('шаг').evaluate().isNotEmpty;
-        step++
-      ) {
-        await game.tap('шаг');
+      for (var k = 0; k < trackerCirclesToWin; k++) {
+        // Пошаговый режим ждёт нажатия и перед вторым кругом.
+        if (_key('поехали').evaluate().isNotEmpty) await game.tap('поехали');
+        while (_key('шаг').evaluate().isNotEmpty) {
+          await game.tap('шаг');
+        }
+        final circle = TrackerCircle.deal(game.current.taskId, 1, k);
+        for (final i in trackerPicks(circle, right: true)) {
+          await game.tap('шарик$i');
+        }
+        if (k == 0) {
+          // Вышел, увидев ответ, — вернулся к следующему кругу, взятый не потерян.
+          await game.reopen('поехали');
+          expect(game.checkpoint.read()!['circle'], 1);
+          expect((game.checkpoint.read()!['sum'] as List).first, 1);
+        }
       }
-      final objects = model.initialWorld.objects;
-      for (final id in model.targetIds) {
-        await game.tap('шарик${objects.indexWhere((o) => o.id == id)}');
-      }
-      await game.tap('готово');
+      await t.pump(const Duration(milliseconds: 1300));
       await game.expectVictory();
     },
   );
@@ -246,6 +253,32 @@ void main() {
       }
     }
     await game.expectVictory();
+  });
+
+  testWidgets('🔴 шаг «Маджонга», начатый на прежней раскладке, доигрывается на ней', (t) async {
+    final layouts = mahjong.MahjongLayouts.fromJson(
+      File('assets/levels/mahjong_layouts.json').readAsStringSync(),
+    );
+    const level = 20;
+    final former = layouts.formerLevel(level)!;
+    expect(layouts.forLevel(level)!.layout.id, isNot(former.layout.id));
+    final game = _GuestRun(t, '/games/mahjong', 'mahjong', level: level);
+    await game.mount();
+    final tiles = mahjong.dealSolvable(
+      former.places, 36, rnd: TrailSeededRandom(game.current.taskId).nextDouble,
+    ).tiles;
+    final rows = [
+      for (final x in tiles) {'id': x.id, 'x': x.x, 'y': x.y, 'layer': x.layer, 'symbol': x.symbol},
+    ];
+    await game.checkpoint.save({
+      'level': level, 'tiles': rows, 'pairsTotal': tiles.length ~/ 2, 'matched': 0, 'errors': 0,
+      'score': 0, 'shufflesUsed': 0, 'undosUsed': 0, 'elapsed': 30, 'trailVersion': 1,
+      'trailTiles': rows, 'trailHistory': <Object?>[], 'trailSelected': null,
+    });
+    await game.start('плитка0');
+    final board = t.widget<MahjongBoard>(find.byType(MahjongBoard));
+    expect([for (final x in board.tiles) (x.x, x.y, x.layer, x.symbol)],
+        [for (final x in tiles) (x.x, x.y, x.layer, x.symbol)]);
   });
 
   testWidgets(

@@ -58,6 +58,7 @@ export function ruleSources(): RuleSource[] {
   const сет = require('@/src/games/set-game/core/nativeRules');
   const шульте = require('@/src/games/schulte/core/levelRules');
   const маджонг = require('@/src/games/mahjong/nativeRules');
+  const трекер = require('@/src/games/object-tracker/nativeRules');
   const счёт = require('@/src/games/quick-count/core/levelRules');
   // Игры без веб-экрана: механика в Dart, таблица уровней — в списке нативных игр.
   const nativeOnly = require('@/src/constants/nativeOnlyGames');
@@ -78,6 +79,7 @@ export function ruleSources(): RuleSource[] {
     s(['listening_span'], игра('listening-span').LISTENINGSPAN_RULES),
     // Веб-правила первыми, нативные следом: на 29-м и выше действует последнее подошедшее.
     s(['mahjong'], [...игра('mahjong').MAHJONG_RULES, ...маджонг.MJ_NATIVE_RULES]),
+    s(['object_tracker'], трекер.OT_NATIVE_RULES),
     s(['math_sprint'], игра('math-sprint').MS_RULES),
     s(['memory_matrix'], игра('memory-matrix').MEMORYMATRIX_RULES),
     s(['mental_rotation'], игра('mental-rotation').MR_RULES),

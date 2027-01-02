@@ -6,8 +6,6 @@ import 'package:flutter/scheduler.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
-import '../../shell/design_template.dart';
-import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
@@ -21,6 +19,9 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
+import '../../shell/level_rules.dart';
+import 'circle.dart';
+import 'field.dart';
 import 'model.dart';
 
 /// «Трекер объектов» на общем каркасе — игра про удержание нескольких целей.
@@ -42,14 +43,13 @@ class ObjectTrackerScreen extends StatefulWidget {
   State<ObjectTrackerScreen> createState() => _ObjectTrackerScreenState();
 }
 
-enum _Phase { setup, preview, moving, selection, result }
+enum _Phase { setup, preview, moving, selection, reveal, result }
 
 class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver, AuthoredAttempt<ObjectTrackerScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
-  static const double _minBall = 48;
-  static const double _fieldMax = 640;
-  static const double _fieldPad = 8;
+  static const Duration _previewFor = Duration(milliseconds: 1800);
+  static const Duration _revealFor = Duration(milliseconds: 1200);
   static const double _reducedStepMs = 250;
 
   late LevelLadder _ladder;
@@ -57,11 +57,20 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   late final VoidCallback _stopListeningToHold;
   Duration _lastTick = Duration.zero;
 
-  ObjectTrackerRound? _round;
+  TrackerCircle? _circle;
+  ObjectTrackerRound? get _round => _circle?.round;
+
+  /// Который круг уровня идёт (с нуля) и сколько их взято и потеряно.
+  int _index = 0, _wins = 0, _losses = 0;
+
+  /// Сумма по кругам — строка итога говорит про весь уровень.
+  int _hits = 0, _total = 0, _extra = 0;
+  GameTimer? _queued;
+  bool get _decided =>
+      _wins >= trackerCirclesToWin || _losses > trackerCircles - trackerCirclesToWin;
   TrackerWorld? _world;
   _Phase _phase = _Phase.setup;
   final List<String> _selected = [];
-  ObjectTrackerMetrics? _result;
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
   bool _reduced = false;
@@ -89,6 +98,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   @override
   void dispose() {
     closeAuthoredAttempt();
+    _queued?.cancel();
     _ticker.dispose();
     _stopListeningToHold();
     unawaited(_answerFeedback.dispose());
@@ -120,7 +130,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
 
   void _preview({bool restoreTrail = false}) {
     _attempt += 1;
-    _submitted = false;
+    _wins = _losses = _hits = _total = _extra = 0;
     _countedWin = false;
     _levelPlayed = _playLevel;
     _ranked = _levelPlayed == _ladder.level || GamePreset.isWarmup;
@@ -129,38 +139,70 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     _ticker.stop();
     _lastTick = Duration.zero;
     _carryMs = 0;
-    final round = generateObjectTrackerRound(_seed, _playLevel);
-    _round = round;
-    _world = round.initialWorld.copy();
-    _phase = _Phase.preview;
-    _selected.clear();
-    _result = null;
-    if (restoreTrail && hasAuthoredAttempt) _restoreTrail(round);
+    _load(0);
+    if (restoreTrail && hasAuthoredAttempt) _restoreTrail();
     if (_phase == _Phase.moving && !_reduced) _ticker.start();
     saveAuthoredAttempt();
+  }
+
+  /// Круг [index] того же уровня. Второй и третий стартуют сами: цели показаны —
+  /// и поехали; пошаговый режим по-прежнему ждёт нажатия.
+  void _load(int index) {
+    _queued?.cancel();
+    _queued = null;
+    _submitted = false;
+    _index = index;
+    _circle = TrackerCircle.deal(_seed, _levelPlayed, index);
+    _world = _round!.initialWorld.copy();
+    _lastTick = Duration.zero;
+    _carryMs = 0;
+    _phase = _Phase.preview;
+    _selected.clear();
+    if (index > 0 && !_reduced) _queued = gameTimeout(_previewFor, _begin);
   }
 
   @override
   Map<String, Object?>? authoredSnapshot() {
     final world = _world;
-    if (world == null || _phase == _Phase.setup || _phase == _Phase.result || _submitted) return null;
+    if (world == null || _phase == _Phase.setup || _phase == _Phase.result || (_submitted && _decided)) return null;
+    // Ответ уже показан: возвращаться надо к следующему кругу, а не к тому же выбору.
+    final answered = _phase == _Phase.reveal;
+    final shown = answered
+        ? TrackerCircle.deal(_seed, _levelPlayed, _index + 1).round.initialWorld
+        : world;
     return {
-      'v': 1,
+      'v': 2,
       'level': _levelPlayed,
-      'phase': _phase.name,
-      'selected': List<String>.of(_selected),
+      'circle': answered ? _index + 1 : _index,
+      'sum': [_wins, _losses, _hits, _total, _extra],
+      'phase': answered ? _Phase.preview.name : _phase.name,
+      'selected': answered ? const <String>[] : List<String>.of(_selected),
       'gentle': _reduced,
-      'timeMs': world.timeMs,
-      'carryMs': _carryMs,
-      'close': world.closeApproaches,
-      'pairs': world.closePairs,
-      'objects': world.objects.map((item) => item.toJson()).toList(),
+      'timeMs': shown.timeMs,
+      'carryMs': answered ? 0 : _carryMs,
+      'close': shown.closeApproaches,
+      'pairs': shown.closePairs,
+      'objects': shown.objects.map((item) => item.toJson()).toList(),
     };
   }
 
-  void _restoreTrail(ObjectTrackerRound round) {
+  /// Снимок v1 — один круг прежнего уровня: с тремя кругами он не стыкуется, и шаг
+  /// начинается заново (терялось бы три секунды игры).
+  void _restoreTrail() {
     final saved = savedAuthoredAttempt;
-    if (saved?['v'] != 1 || saved?['level'] != round.level) return;
+    if (saved?['v'] != 2 || saved?['level'] != _levelPlayed) return;
+    final index = saved?['circle'];
+    final sum = saved?['sum'];
+    if (index is! int || index < 0 || index >= trackerCircles ||
+        sum is! List || sum.length != 5 || sum.any((n) => n is! int || n < 0)) {
+      return;
+    }
+    final [wins, losses, hits, total, extra] = sum.cast<int>();
+    if (wins + losses != index || wins >= trackerCirclesToWin ||
+        losses > trackerCircles - trackerCirclesToWin || hits > total) {
+      return;
+    }
+    final round = TrackerCircle.deal(_seed, _levelPlayed, index).round;
     final phase = _Phase.values.asNameMap()[saved?['phase']];
     final time = saved?['timeMs'];
     final carry = saved?['carryMs'];
@@ -169,7 +211,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     final data = saved?['objects'];
     final gentle = saved?['gentle'];
     final selected = saved?['selected'];
-    if (phase == null || phase == _Phase.setup || phase == _Phase.result ||
+    if (!const [_Phase.preview, _Phase.moving, _Phase.selection].contains(phase) ||
         time is! num || !time.isFinite || time < 0 || time > round.durationMs ||
         (phase == _Phase.preview && time != 0) ||
         ((phase == _Phase.selection) != (time == round.durationMs)) ||
@@ -178,7 +220,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         pairs is! List || pairs.any((pair) => pair is! String) ||
         gentle is! bool ||
         data is! List || data.length != round.objectCount ||
-        selected is! List || selected.length > round.targetCount ||
+        selected is! List || selected.length >= round.targetCount ||
         selected.toSet().length != selected.length ||
         (phase != _Phase.selection && selected.isNotEmpty)) {
       return;
@@ -187,21 +229,27 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     final ids = initial.map((item) => item.id).toSet();
     if (!ids.containsAll(selected)) return;
     final objects = <TrackerObjectState>[];
-    for (final (index, item) in data.indexed) {
-      if (item is! Map || item['id'] != initial[index].id) return;
+    for (final (i, item) in data.indexed) {
+      if (item is! Map || item['id'] != initial[i].id) return;
       final coordinates = [item['x'], item['y'], item['vx'], item['vy']];
       if (coordinates.any((value) => value is! num || !value.isFinite)) return;
       final [x, y, vx, vy] = coordinates.cast<num>().map((v) => v.toDouble()).toList();
-      objects.add(TrackerObjectState(id: initial[index].id, x: x, y: y, vx: vx, vy: vy));
+      objects.add(TrackerObjectState(id: initial[i].id, x: x, y: y, vx: vx, vy: vy));
     }
     final world = TrackerWorld(
       timeMs: time.toDouble(), objects: objects,
       closeApproaches: close, closePairs: pairs.cast<String>().toList(),
     );
     if (!validateTrackerWorld(round, world).insideField) return;
-    _world = world;
-    _phase = phase;
     _reduced = gentle;
+    _load(index);
+    _wins = wins;
+    _losses = losses;
+    _hits = hits;
+    _total = total;
+    _extra = extra;
+    _world = world;
+    _phase = phase!;
     _carryMs = carry.toDouble();
     _selected.addAll(selected.cast<String>());
   }
@@ -219,10 +267,11 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         _preview();
       } else {
         _attempt += 1;
+        _queued?.cancel();
         _ticker.stop();
         _answerFeedback.clear();
         _phase = _Phase.setup;
-        _round = null;
+        _circle = null;
         _world = null;
       }
     });
@@ -236,6 +285,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
 
   void _begin() {
     if (_phase != _Phase.preview || isGameHeld()) return;
+    _queued?.cancel();
     setState(() => _phase = _Phase.moving);
     saveAuthoredAttempt();
     if (_reduced) return;   // в щадящем режиме мир двигают нажатием, а не кадрами
@@ -287,33 +337,64 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         _selected.add(id);
       }
     });
-    saveAuthoredAttempt();
+    // Отмечено столько, сколько было целей, — это и есть ответ: отдельной кнопки нет
+    // (Денис 02.01.2027). Передумать можно до последнего шарика.
+    if (_selected.length == _round!.targetCount) {
+      unawaited(_submit());
+    } else {
+      saveAuthoredAttempt();
+    }
   }
 
   Future<void> _submit() async {
     if (_phase != _Phase.selection || _submitted || _selected.isEmpty) return;
-    // Claim before awaiting storage: even a second tap before rebuild is inert.
-    setState(() => _submitted = true);
-    clearAuthoredAttempt();
     final attempt = _attempt;
-    final round = _round!;
     final metrics = scoreObjectTrackerCompletion(
-      round,
+      _circle!.answer,
       List<String>.of(_selected),
       durationMs: _world!.timeMs.round(),
       closeApproaches: _world!.closeApproaches,
     );
     final right = isPassed(metrics);
+    final seen = Completer<void>();
+    // Claim before awaiting storage: even a second tap before rebuild is inert.
+    setState(() {
+      _submitted = true;
+      _phase = _Phase.reveal;
+      right ? _wins += 1 : _losses += 1;
+      _hits += metrics.hits;
+      _total += metrics.hits + metrics.misses;
+      _extra += metrics.falseSelections;
+    });
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
-    var counted = false;
-    if (right) {
-      counted = await _ladder.win(advance: _ranked);
-    } else {
-      await _ladder.fail(advance: _ranked);
+    // Ответ виден на самом поле, и только потом — следующий круг или итог.
+    final next = _index + 1;
+    _queued = gameTimeout(_revealFor, () {
+      if (_decided) {
+        seen.complete();
+      } else if (mounted) {
+        setState(() {
+          _answerFeedback.clear();
+          _load(next);
+        });
+        saveAuthoredAttempt();
+      }
+    });
+    if (!_decided) {
+      saveAuthoredAttempt();
+      return;
     }
+    clearAuthoredAttempt();
+    final passed = _wins >= trackerCirclesToWin;
+    var counted = false;
+    if (passed) {
+      counted = await _ladder.win(errors: _losses, advance: _ranked);
+    } else {
+      await _ladder.fail(errors: _losses, advance: _ranked);
+    }
+    await seen.future;
     if (!mounted || attempt != _attempt) return;
     setState(() {
-      _result = metrics;
       _countedWin = counted;
       _phase = _Phase.result;
     });
@@ -329,9 +410,9 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         return L.t('trkMoving');
       case _Phase.selection:
         return L.t('trkSelect');
+      case _Phase.reveal:
       case _Phase.result:
-        final m = _result!;
-        return L.f('trkResultWin', {'hits': '${m.hits}', 'total': '${m.hits + m.misses}', 'extra': '${m.falseSelections}'});
+        return L.f('trkResultWin', {'hits': '$_hits', 'total': '$_total', 'extra': '$_extra'});
     }
   }
 
@@ -350,22 +431,18 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
   Widget _setupField() {
     // The sample uses the same level geometry, but must not show the actual
     // marked balls that have to be remembered after Start.
-    final round = generateObjectTrackerRound('tracker-setup-$_playLevel', _playLevel);
+    final circle = TrackerCircle.deal('tracker-setup-$_playLevel', _playLevel, 0);
     return FittedBox(
       key: const Key('tracker-setup-field'),
       fit: BoxFit.scaleDown,
       child: SizedBox.square(
         dimension: 340,
-        child: _Field(
-          round: round,
-          world: round.initialWorld,
-          phase: _Phase.preview,
+        child: TrackerField(
+          circle: circle,
+          world: circle.round.initialWorld,
+          stage: TrackerStage.preview,
           selected: const [],
           height: 340,
-          minBall: _minBall,
-          fieldMax: _fieldMax,
-          pad: _fieldPad,
-          onTap: null,
           setup: true,
         ),
       ),
@@ -391,6 +468,8 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
         if (_playLevel != _ladder.level)
           Text('${L.t('level')}: $_playLevel'),
         Text(L.t('objectTrackerDesc'), style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(L.t('trkThreeRounds')),
         const SizedBox(height: 8),
         Material(
           type: MaterialType.transparency,
@@ -412,11 +491,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     if (_phase == _Phase.setup) return _setup();
     final round = _round!;
     final world = _world!;
-    final left = round.durationMs - world.timeMs;
     final inPlay = _phase != _Phase.result;
     return GameShell(
       title: _title,
-      timeProgress: _phase == _Phase.moving && !_reduced
+      profilePlaySurface: true,
+      // Полоса стоит весь круг, а не только пока шары едут: появляясь, она сдвигала поле.
+      timeProgress: inPlay && !_reduced
           ? GameTimeProgress(
               elapsedMs: world.timeMs.round(),
               totalMs: round.durationMs.round(),
@@ -425,16 +505,23 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
       onLesson: _openLesson,
       allowPause: inPlay || GamePreset.isWarmup,
       playLevel: (level) async => _restart(level: level),
+      // Новая помеха объявляется до круга, в спокойный момент.
+      levelRule: LevelRuleSpot(
+        gameId: 'object_tracker',
+        level: _levelPlayed,
+        state: widget.state,
+        calm: !inPlay || (_phase == _Phase.preview && _index == 0),
+      ),
       hud: inPlay ? [
         HudItem(label: L.t('level'), value: '$_levelPlayed', icon: Icons.flag_outlined),
-        HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
+        HudItem(label: L.t('round'), value: '${_index + 1}/$trackerCircles', icon: Icons.repeat),
         HudItem(label: L.t('trkTargets'), value: '${round.targetCount}', icon: Icons.adjust),
+        // Счётчик один на весь раунд: время показывает полоса, а смена подписи
+        // меняла высоту строки и двигала поле.
         HudItem(
-          label: _phase == _Phase.moving ? L.t('timeLeftLabel') : L.t('puzzleHudMarked'),
-          value: _phase == _Phase.moving
-              ? '${(left / 1000).ceil()} ${L.t('secShort')}'
-              : '${_selected.length}/${round.targetCount}',
-          icon: _phase == _Phase.moving ? Icons.timer_outlined : Icons.check_circle_outline,
+          label: L.t('puzzleHudMarked'),
+          value: '${_selected.length}/${round.targetCount}',
+          icon: Icons.check_circle_outline,
         ),
       ] : const [],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень, а снимок
@@ -446,50 +533,50 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
           ? SizedBox(
               height: h,
               child: LevelResult.rankedRound(
-                passed: isPassed(_result!),
+                passed: _wins >= trackerCirclesToWin,
                 countedWin: _countedWin,
                 playedLevel: _levelPlayed,
                 ladder: _ladder,
                 personal: _ranked,
                 score: _line,
-                details: _Field(
-                  round: round,
+                details: TrackerField(
+                  circle: _circle!,
                   world: world,
-                  phase: _phase,
+                  stage: TrackerStage.answer,
                   selected: _selected,
                   height: math.min(h * 0.3, 220),
-                  minBall: _minBall,
-                  fieldMax: _fieldMax,
-                  pad: _fieldPad,
-                  onTap: null,
                 ),
                 next: _next,
                 settings: () => _restart(),
               ),
             )
-          : _Field(
-              round: round,
+          : TrackerField(
+              circle: _circle!,
               world: world,
-              phase: _phase,
+              stage: switch (_phase) {
+                _Phase.preview => TrackerStage.preview,
+                _Phase.moving => TrackerStage.moving,
+                _Phase.selection => TrackerStage.selection,
+                _ => TrackerStage.answer,
+              },
               selected: _selected,
               height: h,
-              minBall: _minBall,
-              fieldMax: _fieldMax,
-              pad: _fieldPad,
               onTap: _submitted ? null : _toggle,
             ),
         ),
       auxRow: inPlay ? AuxBar(children: [
-        if (_phase == _Phase.preview)
+        // Кнопка стоит весь круг и только гаснет: исчезая, она меняла высоту ряда и двигала поле.
           AuxAction(
             key: const Key('tracker-gentle-action'),
             icon: Icons.slow_motion_video,
             label: L.t('trkGentle'),
             active: _reduced,
-            onPressed: () {
-              setState(() => _reduced = !_reduced);
-              saveAuthoredAttempt();
-            },
+            onPressed: _phase == _Phase.preview && _index == 0
+                ? () {
+                    setState(() => _reduced = !_reduced);
+                    saveAuthoredAttempt();
+                  }
+                : null,
           ),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'),
           onPressed: () => _restart(play: true)),
@@ -497,29 +584,40 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
       toolbar: inPlay ? Padding(
         padding: const EdgeInsets.all(12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_line, key: const Key('строка'), textAlign: TextAlign.center),
+          // Две строки отведены всегда: длинная подпись переносилась и двигала поле.
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(20) * 2,
+            child: Center(
+              child: Text(
+                _line,
+                key: Key('tracker-line-${_phase.name}'),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
-          if (_phase == _Phase.preview)
-            FilledButton.icon(
-              key: const Key('поехали'),
-              onPressed: _begin,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(L.t('onbSlideGoTitle')),
-            ),
-          if (_phase == _Phase.moving && _reduced)
-            FilledButton.icon(
-              key: const Key('шаг'),
-              onPressed: _step,
-              icon: const Icon(Icons.skip_next),
-              label: Text(L.t('hud_step')),
-            ),
-          if (_phase == _Phase.selection)
-            FilledButton.icon(
-              key: const Key('готово'),
-              onPressed: _submitted || _selected.isEmpty ? null : _submit,
-              icon: const Icon(Icons.check),
-              label: Text(L.t('storyDone')),
-            ),
+          // Место кнопки занято всегда: без него поле прыгало бы между показом,
+          // движением и выбором.
+          SizedBox(
+            height: 48,
+            child: switch (_phase) {
+              _Phase.preview when _index == 0 || _reduced => FilledButton.icon(
+                key: const Key('поехали'),
+                onPressed: _begin,
+                icon: const Icon(Icons.play_arrow),
+                label: Text(L.t('onbSlideGoTitle')),
+              ),
+              _Phase.moving when _reduced => FilledButton.icon(
+                key: const Key('шаг'),
+                onPressed: _step,
+                icon: const Icon(Icons.skip_next),
+                label: Text(L.t('hud_step')),
+              ),
+              _ => null,
+            },
+          ),
         ]),
       ) : null,
       pauseActions: [
@@ -528,134 +626,3 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
     );
   }
 }
-
-/// Квадратное поле: сторона берётся у МЕНЬШЕЙ из величин — ширины и высоты,
-/// которую отдал каркас. Шарик не мельче 48 точек, иначе в него не попасть пальцем.
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.round,
-    required this.world,
-    required this.phase,
-    required this.selected,
-    required this.height,
-    required this.minBall,
-    required this.fieldMax,
-    required this.pad,
-    required this.onTap,
-    this.setup = false,
-  });
-
-  final ObjectTrackerRound round;
-  final TrackerWorld world;
-  final _Phase phase;
-  final List<String> selected;
-  final double height, minBall, fieldMax, pad;
-  final void Function(String)? onTap;
-  final bool setup;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(builder: (context, c) {
-      final side = math.min(fieldMax, math.max(0.0, math.min(c.maxWidth, height) - pad * 2));
-      final diameter = math.max(minBall, side * round.objectRadius * 2);
-      final targets = round.targetIds.toSet();
-
-      return Center(
-        child: SizedBox(
-          key: Key(setup ? 'setup-поле' : 'поле'),
-          width: side,
-          height: side,
-          child: Stack(children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-            for (var i = 0; i < world.objects.length; i += 1)
-              _Ball(
-                key: Key('${setup ? 'setup-' : ''}шарик$i'),
-                index: i,
-                object: world.objects[i],
-                side: side,
-                diameter: diameter,
-                marked: phase == _Phase.preview && targets.contains(world.objects[i].id),
-                chosen: selected.contains(world.objects[i].id),
-                revealed: phase == _Phase.result && targets.contains(world.objects[i].id),
-                enabled: phase == _Phase.selection && onTap != null,
-                onTap: () => onTap?.call(world.objects[i].id),
-              ),
-          ]),
-        ),
-      );
-    });
-  }
-}
-
-class _Ball extends StatelessWidget {
-  const _Ball({
-    super.key,
-    required this.index,
-    required this.object,
-    required this.side,
-    required this.diameter,
-    required this.marked,
-    required this.chosen,
-    required this.revealed,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final int index;
-  final TrackerObjectState object;
-  final double side, diameter;
-  final bool marked, chosen, revealed, enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // Место шарика прижато к полю ТЕМ ЖЕ зажимом, что в вебе: центр не даёт
-    // шарику вылезти краем за поле, когда диаметр поднят до минимальных 48.
-    final leftPx = math.min(side - diameter, math.max(0.0, object.x * side - diameter / 2));
-    final topPx = math.min(side - diameter, math.max(0.0, object.y * side - diameter / 2));
-    final outlined = marked || chosen || revealed;
-    return Positioned(
-      left: leftPx,
-      top: topPx,
-      child: Semantics(
-        button: enabled,
-        label: [
-          L.f('trkBallA11y', {'n': '${index + 1}'}),
-          if (marked) L.t('trkA11yTarget'),
-          if (chosen) L.t('trkA11yChosen'),
-          if (revealed) L.t('trkA11yWasTarget'),
-        ].join(', '),
-        child: GestureDetector(
-          onTap: enabled ? onTap : null,
-          child: Container(
-            width: diameter,
-            height: diameter,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: chosen ? 0.9 : 0.55),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: outlined ? _auroraOr(context, GameColors.of(context).highlight, scheme.tertiary) : Colors.transparent,
-                width: outlined ? 5 : 0,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// «Аврора» — роль `GameColors`, Classic — прежний цвет игры: Classic до ворот Г3/Г4 не меняется
-/// (`flutter/DESIGN_SYSTEM.md`, правило 6). Там, где classic-значение роли совпадает с прежним цветом,
-/// роль стоит напрямую.
-Color _auroraOr(BuildContext context, Color role, Color classic) =>
-    Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora ? role : classic;

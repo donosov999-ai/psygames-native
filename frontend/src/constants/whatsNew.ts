@@ -17,6 +17,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.27',
+    date: '2027-01-02',
+    en: [
+      'Mahjong has a 3D board. Tiles you can take are bright, the rest are grey. There are hints now, and undo has no limit.',
+      'Object Tracker is livelier: three rounds per level and you need to win two. Up to 16 balls, and new obstacles from level 12. Mark the last target and the answer is in, no button.',
+      'Stars in Goods Sort and Tower of Hanoi now depend on how many moves you make.',
+      'Workout reminders can now be turned on on Android. Tapping a reminder opens your workout.',
+    ],
+    ru: [
+      'В «Маджонге» объёмная доска: плитки, которые можно снять, яркие, остальные серые. Появилась подсказка, а отменять ходы можно без ограничений.',
+      '«Трекер объектов» стал живее: в уровне три раунда, взять нужно два. До 16 шариков, с 12-го уровня появляются помехи. Отметили последнюю цель — ответ принят, кнопка не нужна.',
+      'Звёзды в «Сортировке товаров» и «Ханойской башне» теперь зависят от числа ходов.',
+      'Напоминания о зарядке теперь включаются и на Android. Нажатие на напоминание открывает «Зарядку».',
+    ],
+  },
+  {
     version: '2.75.26',
     date: '2027-01-02',
     en: [

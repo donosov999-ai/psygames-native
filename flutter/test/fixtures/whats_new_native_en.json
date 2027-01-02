@@ -8,11 +8,21 @@
  "primary": "#a855f7",
  "check": "Check for updates",
  "recentVersions": [
+  "v2.75.27",
   "v2.75.26",
-  "v2.75.25",
-  "v2.75.24"
+  "v2.75.25"
  ],
  "entries": [
+  {
+   "version": "v2.75.27",
+   "date": "2027-01-02",
+   "items": [
+    "Mahjong has a 3D board. Tiles you can take are bright, the rest are grey. There are hints now, and undo has no limit.",
+    "Object Tracker is livelier: three rounds per level and you need to win two. Up to 16 balls, and new obstacles from level 12. Mark the last target and the answer is in, no button.",
+    "Stars in Goods Sort and Tower of Hanoi now depend on how many moves you make.",
+    "Workout reminders can now be turned on on Android. Tapping a reminder opens your workout."
+   ]
+  },
   {
    "version": "v2.75.26",
    "date": "2027-01-02",

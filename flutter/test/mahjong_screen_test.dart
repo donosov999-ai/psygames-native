@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/mahjong/model.dart';
@@ -195,6 +197,127 @@ void main() {
     await tester.pump();
     expect(find.byKey(Key('плитка${a.key}')), findsOneWidget);
     expect(find.byKey(Key('плитка${b.key}')), findsOneWidget);
+  });
+
+  /// Решение доски первого уровня — то же зерно, что у экрана.
+  Deal firstDeal() => dealSolvable(
+    MahjongLayouts.fromJson(
+      File('assets/levels/mahjong_layouts.json').readAsStringSync(),
+    ).forLevel(1)!.places,
+    36,
+    rnd: Random(seed).nextDouble,
+  );
+
+  Future<void> tapTile(WidgetTester t, int i) async {
+    await t.tap(find.byKey(Key('плитка$i')));
+    await t.pump();
+  }
+
+  testWidgets('🔴 выбрать другую плитку — не ошибка: победа на три звезды', (t) async {
+    final reports = <Map<String, dynamic>>[];
+    SessionReport.sink = (v) async => reports.add(jsonDecode(v) as Map<String, dynamic>);
+    await open(t);
+    final deal = firstDeal();
+    final wrong = deal.tiles.indexWhere((x) =>
+        x.symbol != deal.tiles[deal.peelOrder.first[0]].symbol &&
+        isFree(deal.tiles, List.filled(deal.tiles.length, true), x.id));
+    await tapTile(t, wrong);
+    for (final pair in deal.peelOrder) {
+      for (final i in pair) {
+        await tapTile(t, i);
+      }
+    }
+    await t.pump();
+    expect(reports.single['errors'], 0);
+    expect(state.get('psygames_mahjong_stars___shared__'), '{"1":3}');
+  });
+
+  testWidgets('🔴 подсказка подсвечивает пару, считается один раз и стоит звезды', (t) async {
+    await open(t);
+    MahjongBoard board() => t.widget<MahjongBoard>(find.byType(MahjongBoard));
+    final hint = find.byKey(const Key('mahjong-hint'));
+    await t.tap(hint);
+    await t.pump();
+    final pair = board().hint;
+    expect(pair, hasLength(2));
+    expect(board().tiles[pair[0]].symbol, board().tiles[pair[1]].symbol);
+    await t.tap(hint);
+    await t.pump();
+    expect((await ResumeStore(state, 'mahjong', 1).load())?['hintsUsed'], 1);
+    for (final i in pair) {
+      await tapTile(t, i);
+    }
+    expect(board().hint, isEmpty);
+    while (find.byType(MahjongBoard).evaluate().isNotEmpty) {
+      for (final i in mahjongHint(board().tiles, board().alive)!) {
+        await tapTile(t, i);
+      }
+    }
+    await t.pump();
+    expect(state.get('psygames_mahjong_stars___shared__'), '{"1":2}');
+  });
+
+  testWidgets('🔴 отмена без ограничения: пять пар подряд возвращаются', (t) async {
+    await open(t);
+    final deal = firstDeal();
+    for (final pair in deal.peelOrder.take(5)) {
+      for (final i in pair) {
+        await tapTile(t, i);
+      }
+    }
+    expect(tilesOnScreen(t), hasLength(deal.tiles.length - 10));
+    for (var n = 0; n < 5; n++) {
+      await t.tap(find.byKey(const Key('mahjong-undo')));
+      await t.pump();
+    }
+    expect(tilesOnScreen(t), hasLength(deal.tiles.length));
+    expect(
+      MahjongResume.read(await ResumeStore(state, 'mahjong', 1).load())?.undosUsed,
+      5,
+      reason: 'партия с пятью отменами поднимается из хранилища',
+    );
+  });
+
+  testWidgets('🔴 яркость значит «можно снять», а не уровень плитки', (t) async {
+    // Слой 0: свободная плитка в стороне. Слой 1: ряд из трёх, средняя заперта.
+    final tiles = [
+      Tile(id: 0, x: 8, y: 0, layer: 0, symbol: 1),
+      for (var i = 0; i < 3; i++) Tile(id: i + 1, x: i * 2, y: 0, layer: 0, symbol: 2),
+      for (var i = 0; i < 3; i++) Tile(id: i + 4, x: i * 2, y: 0, layer: 1, symbol: 3),
+    ];
+    final paper = GlobalKey();
+    await t.pumpWidget(MaterialApp(
+      home: Center(
+        child: RepaintBoundary(
+          key: paper,
+          child: SizedBox(
+            width: 380,
+            height: 200,
+            child: MahjongBoard(
+              tiles: tiles, alive: List.filled(7, true), selected: null,
+              blockers: const [], hidden: false, won: false, height: 200,
+            ),
+          ),
+        ),
+      ),
+    ));
+    final box = t.getRect(find.byKey(paper));
+    late ByteData bytes;
+    late int width;
+    await t.runAsync(() async {
+      final image = await (paper.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+      width = image.width;
+      bytes = (await image.toByteData())!;
+    });
+    /// Светлота кости у левого края лица, где нет ни рисунка, ни тени соседа.
+    double light(int i) {
+      final r = t.getRect(find.byKey(Key('плитка$i'))).shift(-box.topLeft);
+      final at = ((r.center.dy.round() * width) + (r.left + r.width * .12).round()) * 4;
+      return (bytes.getUint8(at) + bytes.getUint8(at + 1) + bytes.getUint8(at + 2)) / 765;
+    }
+
+    expect(light(0), closeTo(light(4), .03), reason: 'свободная внизу светла так же, как свободная наверху');
+    expect(light(0) - light(5), greaterThan(.25), reason: 'запертая наверху заметно темнее свободной внизу');
   });
 
   testWidgets('🔴 на скрытом уровне накрытые плитки лежат лицом вниз', (
@@ -430,7 +553,7 @@ void main() {
   );
 
   testWidgets(
-    'снять пару → отменить → снять → выйти → та же доска, счёт и бюджет',
+    'снять пару → отменить → снять → выйти → та же доска и счёт',
     (t) async {
       await open(t);
       final layouts = MahjongLayouts.fromJson(
@@ -445,7 +568,7 @@ void main() {
       final store = ResumeStore(state, 'mahjong', 1);
       await removePair(t, pair);
       expect((await store.load())?['score'], 20);
-      await t.tap(find.byTooltip('${L.t('btn_undo')} (3)').hitTestable().first);
+      await t.tap(find.byKey(const Key('mahjong-undo')));
       await t.pump();
       expect((await store.load())?['score'], 0);
       await removePair(t, pair);
@@ -471,7 +594,6 @@ void main() {
             tile.id: (tile.x, tile.y, tile.layer, tile.symbol),
       });
       expect(find.text('1/${deal.tiles.length ~/ 2}'), findsOneWidget);
-      expect(find.byTooltip('${L.t('btn_undo')} (2)'), findsOneWidget);
     },
   );
 
@@ -757,4 +879,34 @@ void main() {
       }
     },
   );
+
+  testWidgets('новая доска с тем же числом плиток получает свою тень, а не прежнюю', (t) async {
+    // Так меняется расклад на экране выбора уровня: виджет тот же, места другие.
+    Future<CustomPainter> shadowOf(List<int> columns) async {
+      await t.pumpWidget(MaterialApp(
+        home: MahjongBoard(
+          tiles: [
+            for (final (i, x) in columns.indexed) Tile(id: i, x: x, y: 0, layer: 0, symbol: 0),
+          ],
+          alive: List<bool>.filled(columns.length, true),
+          selected: null,
+          blockers: const [],
+          hidden: false,
+          won: false,
+          height: 224,
+        ),
+      ));
+      return t
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((w) => w.painter)
+          .whereType<CustomPainter>()
+          .firstWhere((p) => '${p.runtimeType}' == '_LayerShadow');
+    }
+
+    final before = await shadowOf([0, 2, 8]);
+    final same = await shadowOf([0, 2, 8]);
+    expect(same.shouldRepaint(before), isFalse, reason: 'та же доска — перерисовывать нечего');
+    final after = await shadowOf([0, 6, 8]);
+    expect(after.shouldRepaint(before), isTrue, reason: 'плитка переехала, тень обязана переехать с ней');
+  });
 }
