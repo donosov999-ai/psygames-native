@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/object_tracker/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -238,6 +239,37 @@ void main() {
         expect(ball.left >= field.left - 0.01 && ball.right <= field.right + 0.01, isTrue, reason: '$screen $i вбок');
         expect(ball.top >= field.top - 0.01 && ball.bottom <= field.bottom + 0.01, isTrue, reason: '$screen $i ввысь');
       }
+    }
+  });
+
+  testWidgets('🔴 «Сетка»: свой уровень, выбор запоминается, шары вписаны в клетки', (tester) async {
+    for (final screen in [const Size(312, 680), const Size(390, 844)]) {
+      await open(tester, level: 7, screen: screen, start: false);
+      await state.set('${SharedState.prefix}object_tracker_grid_level___shared__', '41');
+      await tester.pumpWidget(MaterialApp(home: ObjectTrackerScreen(key: ValueKey('сетка$screen'), state: state)));
+      await tester.pump();
+      await tester.pump();
+      final toggle = find.text(L.t('layoutGrid'));
+      await tester.scrollUntilVisible(toggle, 120, scrollable: find.byType(Scrollable).first);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(LevelLadder.current!.gameId, 'object_tracker_grid');
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+      final cells = [for (var i = 0; i < 30; i++) tester.getRect(find.byKey(ValueKey('tracker-cell-$i')))];
+      for (var i = 0; i < 16; i++) {
+        final ball = tester.getRect(find.descendant(of: find.byKey(Key('шарик$i')), matching: find.byType(CustomPaint)).last);
+        final cell = cells.singleWhere((c) => c.contains(ball.center));
+        expect((cell.center - ball.center).distance, lessThan(.5), reason: '$screen: шар $i посреди клетки');
+        expect(ball.width, lessThanOrEqualTo(cell.shortestSide + 6), reason: '$screen: шар $i не шире клетки');
+      }
+      await playTracker(tester, level: 41, passed: true, seed: 'object-tracker-grid-41', layout: TrackerLayout.grid);
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pump();
+      expect(state.get('${SharedState.prefix}object_tracker_grid_level___shared__'), '42');
+      expect(state.get('${SharedState.prefix}object_tracker_level___shared__'), '7', reason: '«Вразброс» не тронут');
+      expect(state.get(SharedState.gamePreferenceKey('object_tracker_layout')), 'grid');
+      await tester.pumpWidget(const SizedBox());
     }
   });
 }
