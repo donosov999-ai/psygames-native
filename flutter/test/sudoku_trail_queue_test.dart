@@ -151,6 +151,58 @@ void main() {
     await survivesRestart(tester, 96);
   });
 
+  /// Отзыв 02.01.2027 (2.75.20): пройден 96-й уровень, и сам собой открылся второй. Круг очереди
+  /// кончался на 96-м, а первым в следующем стоял уровень 2: на нём когда-то нажали «Пропустить».
+  for (final (saved, why) in [(92, 'личный уровень отстал от очереди'), (96, 'личный уровень тот же')]) {
+    testWidgets('после победы на 96-м открывается 97-й, а не пропущенный второй: $why', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await boot(tester, {
+        'psygames_sudoku_level___shared__': '$saved',
+        'psygames_sudoku_stars___shared__': jsonEncode({'1': 3, for (var n = 40; n < 96; n++) '$n': 3}),
+      }, useTrail: true, prepare: (s) async {
+        await TrailProfileScheduleStore(s, hub: '/games/sudoku')
+            .save('nzt48', TrailProfileScheduleState(selectedGames: [classic]));
+        final trail = (await openSudokuTrail(s, await SudokuLevels.load()))!;
+        final ids = [
+          for (var p = 1; p <= trail.levels.lastStep; p++)
+            SudokuTrailStep.fromJson(trail.levels.transitRow(p)!).taskId,
+        ];
+        await s.set(AdaptiveTrailController.storageKey('nzt48', 'sudoku-authored'), jsonEncode({
+          'events': [
+            {'task_id': ids[0], 'kind': 'passed', 'outcome': 'self', 'has_attempt': true},
+            {'task_id': ids[1], 'kind': 'skipped'},
+            {'task_id': ids[95], 'kind': 'shown'},
+          ],
+          'queue': [ids[95]],
+          'deferred': [ids[1], ...ids.skip(96)],
+          'round': 2,
+        }));
+      });
+      expect(stored()['level'], 96);
+      final s = sudokuFromSnapshot(stored())!;
+      for (var r = 0; r < s.n; r++) {
+        for (var c = 0; c < s.n; c++) {
+          if (s.grid[r][c] == 0) await put(tester, r, c, s.solution[r][c]);
+        }
+      }
+      await settle(tester);
+      expect(jsonDecode(state.get('psygames_sudoku_stars___shared__')!), containsPair('96', 3));
+      // После 96-го — босс: либо приглашение в другую игру, либо короткий бой на время.
+      final later = find.byKey(const Key('ladderboss-later')), next = find.byKey(const Key('next'));
+      for (var i = 0; i < 8 && next.evaluate().isEmpty; i++) {
+        if (later.evaluate().isNotEmpty) await tester.tap(later);
+        await settle(tester);
+      }
+      await tester.tap(find.byKey(const Key('next')).first, warnIfMissed: false);
+      await settle(tester);
+      expect(stored()['level'], 97);
+      await leave(tester);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
   /// Телефон с 2.75.19, 29.12.2026: личный уровень 92, за ранние ступени звёзд нет (пройдены до
   /// их появления), был пропуск, очередь кончилась. Карта открывалась на уровне 1.
   ///
